@@ -5,8 +5,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { Eye, EyeOff } from 'lucide-react'
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import { useRouter } from 'next/navigation'
 
 export default function PageJs() {
+  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -25,7 +27,7 @@ export default function PageJs() {
         password,
       })
       if (error) throw error
-      // Redirect or handle successful login
+      router.push('/home')
     } catch (error) {
       setError(error.message)
     }
