@@ -10,8 +10,13 @@ export async function middleware(req) {
   } = await supabase.auth.getSession()
 
   // If no session and trying to access protected route, redirect to signin
-  if (!session && req.nextUrl.pathname === '/home') {
+  if (!session && req.nextUrl.pathname.startsWith('/home')) {
     return NextResponse.redirect(new URL('/signin', req.url))
+  }
+
+  // If session exists and on root path, redirect to /home
+  if (session && req.nextUrl.pathname === '/') {
+    return NextResponse.redirect(new URL('/home', req.url))
   }
 
   return res
@@ -19,7 +24,8 @@ export async function middleware(req) {
 
 export const config = {
   matcher: [
+    '/',
     '/home',
-    '/home/:path*'  // This will also protect any nested routes under /home
+    '/home/:path*'
   ]
 } 
