@@ -1,25 +1,23 @@
-'use client'
+"use client";
 
-import { useSearchParams, useRouter } from 'next/navigation'
+import { useSearchParams, useRouter } from "next/navigation";
 
 export default function EmailVerification() {
-  const searchParams = useSearchParams()
-  const router = useRouter()
-  
-  const status = searchParams.get('status')
-  const message = searchParams.get('message')
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const status = searchParams.get("status");
+  const message = searchParams.get("message");
 
   const handleContinue = () => {
-    router.push('/home') // or wherever your main application starts
-  }
+    router.push("/home"); // or wherever your main application starts
+  };
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4">
-      {status === 'success' ? (
+      {status === "success" ? (
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-white mb-4">
-            Email Verification Successful!
-          </h1>
+          <h1 className="text-2xl font-bold text-white mb-4">Email Verification Successful!</h1>
           <p className="mb-6 text-gray-300">
             Your email has been successfully verified. You can now continue to the application.
           </p>
@@ -32,14 +30,12 @@ export default function EmailVerification() {
         </div>
       ) : (
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-red-500 mb-4">
-            Verification Failed
-          </h1>
+          <h1 className="text-2xl font-bold text-red-500 mb-4">Verification Failed</h1>
           <p className="text-red-400 mb-6">
-            {decodeURIComponent(message || 'Something went wrong during verification')}
+            {decodeURIComponent(message || "Something went wrong during verification")}
           </p>
           <button
-            onClick={() => router.push('/signup')}
+            onClick={() => router.push("/signup")}
             className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
             Back to Sign Up
@@ -47,5 +43,5 @@ export default function EmailVerification() {
         </div>
       )}
     </div>
-  )
+  );
 }

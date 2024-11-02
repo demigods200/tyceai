@@ -1,6 +1,3 @@
-
 export default function EmptyHome() {
-  return (
-    <div />
-  );
+  return <div />;
 }

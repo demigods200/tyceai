@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+import { useRouter } from "next/navigation";
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
 
 export default function HomePage() {
   const router = useRouter();
@@ -9,7 +9,7 @@ export default function HomePage() {
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
-    router.replace('/signin');
+    router.replace("/signin");
   };
 
   return (

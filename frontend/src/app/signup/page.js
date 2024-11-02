@@ -1,36 +1,37 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import Image from 'next/image'
-import Link from 'next/link'
-import { Eye, EyeOff } from 'lucide-react'
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import { useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
 
 export default function SignUpPage() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [showPassword, setShowPassword] = useState(false)
-  const [error, setError] = useState(null)
-  const [isSubmitted, setIsSubmitted] = useState(false)
-  const [emailError, setEmailError] = useState('')
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState(null);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [emailError, setEmailError] = useState("");
 
-  const supabase = createClientComponentClient()
+  const supabase = createClientComponentClient();
 
   const validateEmail = (email) => {
-    const emailRegex = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
-    return emailRegex.test(email)
-  }
+    const emailRegex =
+      /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+    return emailRegex.test(email);
+  };
 
   const handleSignUp = async (e) => {
-    e.preventDefault()
-    setError(null)
-    setEmailError('')
-    
+    e.preventDefault();
+    setError(null);
+    setEmailError("");
+
     if (!validateEmail(email)) {
-      setEmailError('Please enter a valid email address')
-      return
+      setEmailError("Please enter a valid email address");
+      return;
     }
-    
+
     try {
       const { error } = await supabase.auth.signUp({
         email,
@@ -38,13 +39,13 @@ export default function SignUpPage() {
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
-      })
-      if (error) throw error
-      setIsSubmitted(true)
+      });
+      if (error) throw error;
+      setIsSubmitted(true);
     } catch (error) {
-      setError(error.message)
+      setError(error.message);
     }
-  }
+  };
 
   return (
     <div className="flex min-h-screen bg-black text-white">
@@ -60,8 +61,10 @@ export default function SignUpPage() {
           </div>
         </div>
         <p className="text-3xl font-light leading-snug">
-          A sales content platform,<br />
-          with you every step of your<br />
+          A sales content platform,
+          <br />
+          with you every step of your
+          <br />
           sales journey.
         </p>
       </div>
@@ -72,14 +75,18 @@ export default function SignUpPage() {
             <div className="text-center space-y-4">
               <h3 className="text-xl font-medium">Check your email</h3>
               <p className="text-gray-400">
-                We've sent you a confirmation email. Please check your inbox and follow the instructions to complete your registration.
+                We&apos;ve sent you a confirmation email. Please check your inbox and follow the
+                instructions to complete your registration.
               </p>
             </div>
           ) : (
             <div>
               <h2 className="mb-2 text-3xl font-semibold">Sign Up</h2>
               <p className="mb-8 text-sm text-gray-400">
-                Already have an account? <Link href="/signin" className="text-blue-500 hover:underline">Sign In</Link>
+                Already have an account?{" "}
+                <Link href="/signin" className="text-blue-500 hover:underline">
+                  Sign In
+                </Link>
               </p>
               <form onSubmit={handleSignUp} className="space-y-6">
                 <div className="space-y-2">
@@ -93,7 +100,7 @@ export default function SignUpPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className={`h-12 w-full rounded-lg border-0 bg-white px-4 text-black shadow-sm ring-0 focus:ring-2 focus:ring-blue-500 ${
-                      emailError ? 'ring-2 ring-red-500' : ''
+                      emailError ? "ring-2 ring-red-500" : ""
                     }`}
                     placeholder="e.g. adam@example.com"
                   />
@@ -106,7 +113,7 @@ export default function SignUpPage() {
                   <div className="relative">
                     <input
                       id="password"
-                      type={showPassword ? 'text' : 'password'}
+                      type={showPassword ? "text" : "password"}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -135,5 +142,5 @@ export default function SignUpPage() {
         </div>
       </div>
     </div>
-  )
+  );
 }

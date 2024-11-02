@@ -1,6 +1,6 @@
 # Tyce Frontend in NextJS
-## Getting Started
 
+## Getting Started
 
 1. Make sure your npm and node versions are up to date.
 
