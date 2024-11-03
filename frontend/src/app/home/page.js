@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 
-export default function Home() {
+function HomeContent() {
   const deals = [
     {
       title: "App Development",
@@ -49,10 +49,19 @@ export default function Home() {
     router.replace("/signin");
   };
 
+  // Add state for sidebar expansion
+  const [isExpanded, setIsExpanded] = React.useState(false);
+
   return (
-    <SidebarProvider>
       <div className="flex h-screen w-screen">
-        <Sidebar>
+        <Sidebar 
+          collapsible="none"
+          className={`fixed top-0 left-0 h-full transition-all duration-200 z-50 ${
+            isExpanded ? "w-64" : "w-16"
+          }`}
+          onMouseEnter={() => setIsExpanded(true)}
+          onMouseLeave={() => setIsExpanded(false)}
+        >
           <SidebarHeader>
             <div className="flex items-center h-14 px-2">
               <img src="/tyce-logo.svg" alt="Tyce Logo" className="h-6 w-6" />
@@ -61,27 +70,27 @@ export default function Home() {
           <SidebarContent className="pt-0 ml-2">
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Create Project">
+                <SidebarMenuButton tooltip="Create Project" className={isExpanded ? "" : "justify-center px-2"}>
                   <Plus className="h-4 w-4" />
-                  <span>Create Project</span>
+                  <span className={isExpanded ? "" : "hidden"}>Create Project</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Projects">
+                <SidebarMenuButton tooltip="Projects" className={isExpanded ? "" : "justify-center px-2"}>
                   <FileText className="h-4 w-4" />
-                  <span>Projects</span>
+                  <span className={isExpanded ? "" : "hidden"}>Projects</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Sales Dashboard">
+                <SidebarMenuButton tooltip="Sales Dashboard" className={isExpanded ? "" : "justify-center px-2"}>
                   <BarChart3 className="h-4 w-4" />
-                  <span>Sales Dashboard</span>
+                  <span className={isExpanded ? "" : "hidden"}>Sales Dashboard</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Admin Settings">
+                <SidebarMenuButton tooltip="Admin Settings" className={isExpanded ? "" : "justify-center px-2"}>
                   <Settings className="h-4 w-4" />
-                  <span>Admin Settings</span>
+                  <span className={isExpanded ? "" : "hidden"}>Admin Settings</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -89,35 +98,45 @@ export default function Home() {
           <SidebarFooter className="mb-4">
             <SidebarMenu>
               <SidebarMenuItem>
-                <Button variant="ghost" size="sm" className="w-full justify-start p-2 h-auto min-h-[40px]">
-                  <div className="flex items-center gap-2">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className={`${
+                    isExpanded ? "w-full justify-start p-2" : "w-auto p-2 justify-center"
+                  } h-auto min-h-[40px]`}
+                >
+                  <div className={`flex items-center ${isExpanded ? "gap-2" : ""}`}>
                     <Avatar className="h-6 w-6">
                       <AvatarImage src="/profile-photo.jpeg" alt="User" />
                       <AvatarFallback>AC</AvatarFallback>
                     </Avatar>
-                    <span className="text-sm font-medium">Account</span>
+                    <span className={`text-sm font-medium ${isExpanded ? "" : "hidden"}`}>Account</span>
                   </div>
                 </Button>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <Button variant="ghost" size="sm" className="w-full justify-start">
-                  <LogOut onClick={handleSignOut} className="mr-2 h-4 w-4" />
-                  Logout
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className={`${isExpanded ? "w-full justify-start" : "w-auto justify-center"}`}
+                >
+                  <LogOut onClick={handleSignOut} className={`h-4 w-4 ${isExpanded ? "mr-2" : ""}`} />
+                  <span className={isExpanded ? "" : "hidden"}>Logout</span>
                 </Button>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarFooter>
         </Sidebar>
 
-        <div className="flex flex-col flex-1">
-          <nav className="flex items-center justify-between px-4 h-14 border-b">
-            <div></div>
-            <h1 className="text-xl font-semibold">New Project</h1>
-            <div></div>
+        <div className="flex flex-col flex-1 ml-16">
+          <nav className="flex items-center h-14 border-b">
+            <div className="w-full flex items-center justify-center px-4">
+              <h1 className="text-xl font-semibold">New Project</h1>
+            </div>
           </nav>
 
           <main className="flex-1 overflow-auto">
-            <div className="container mx-auto max-w-4xl p-8">
+            <div className="max-w-4xl w-full mx-auto p-8">
               <div className="mt-12 text-center">
                 <div className="mx-auto max-w-2xl">
                   <h2 className="text-2xl font-semibold">Hi Kim, I'm Tyce, your Sales Partner.</h2>
@@ -204,6 +223,13 @@ export default function Home() {
           </main>
         </div>
       </div>
-    </SidebarProvider>
   )
+}
+
+export default function HomePage() {
+  return (
+    <SidebarProvider>
+      <HomeContent />
+    </SidebarProvider>
+  );
 }
