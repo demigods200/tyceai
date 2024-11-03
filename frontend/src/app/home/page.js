@@ -46,9 +46,9 @@ export default function HomePage() {
             <div className="max-w-4xl w-full mx-auto p-8">
               <div className="mt-12 text-center">
                 <div className="mx-auto max-w-2xl">
-                  <h2 className="text-2xl font-semibold">Hi Kim, I'm Tyce, your Sales Partner.</h2>
+                  <h2 className="text-2xl font-semibold">Hi Kim, I&apos;m Tyce, your Sales Partner.</h2>
                   <p className="mt-2 text-xl text-muted-foreground">
-                    I'm here to help you sell projects.
+                    I&apos;m here to help you sell projects.
                   </p>
 
                   <h3 className="mt-8 text-lg font-medium">

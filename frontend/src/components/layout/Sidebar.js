@@ -15,6 +15,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import Image from "next/image"
 
 export default function Sidebar() {
   const router = useRouter()
@@ -36,7 +37,7 @@ export default function Sidebar() {
       onMouseLeave={() => setIsExpanded(false)}>
       <SidebarHeader>
         <div className="flex items-center h-14 px-2">
-          <img src="/tyce-logo.svg" alt="Tyce Logo" className="h-6 w-6" />
+          <Image src="/tyce-logo.svg" alt="Tyce Logo" width={24} height={24} />
         </div>
       </SidebarHeader>
       <SidebarContent className="pt-0 ml-2">
