@@ -1,17 +1,17 @@
-"use client";
+"use client"
 
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation"
 
 export default function EmailVerification() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
+  const searchParams = useSearchParams()
+  const router = useRouter()
 
-  const status = searchParams.get("status");
-  const message = searchParams.get("message");
+  const status = searchParams.get("status")
+  const message = searchParams.get("message")
 
   const handleContinue = () => {
-    router.push("/home"); // or wherever your main application starts
-  };
+    router.push("/home") // or wherever your main application starts
+  }
 
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white p-4">
@@ -23,8 +23,7 @@ export default function EmailVerification() {
           </p>
           <button
             onClick={handleContinue}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-          >
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
             Access Tyce
           </button>
         </div>
@@ -36,12 +35,11 @@ export default function EmailVerification() {
           </p>
           <button
             onClick={() => router.push("/signup")}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-          >
+            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
             Back to Sign Up
           </button>
         </div>
       )}
     </div>
-  );
+  )
 }

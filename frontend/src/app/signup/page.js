@@ -1,35 +1,35 @@
-"use client";
+"use client"
 
-import { useState } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
+import { useState } from "react"
+import Image from "next/image"
+import Link from "next/link"
+import { Eye, EyeOff } from "lucide-react"
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 export default function SignUpPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState(null);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [emailError, setEmailError] = useState("");
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState(null)
+  const [isSubmitted, setIsSubmitted] = useState(false)
+  const [emailError, setEmailError] = useState("")
 
-  const supabase = createClientComponentClient();
+  const supabase = createClientComponentClient()
 
   const validateEmail = (email) => {
     const emailRegex =
-      /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-    return emailRegex.test(email);
-  };
+      /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/
+    return emailRegex.test(email)
+  }
 
   const handleSignUp = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setEmailError("");
+    e.preventDefault()
+    setError(null)
+    setEmailError("")
 
     if (!validateEmail(email)) {
-      setEmailError("Please enter a valid email address");
-      return;
+      setEmailError("Please enter a valid email address")
+      return
     }
 
     try {
@@ -39,13 +39,13 @@ export default function SignUpPage() {
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
-      });
-      if (error) throw error;
-      setIsSubmitted(true);
+      })
+      if (error) throw error
+      setIsSubmitted(true)
     } catch (error) {
-      setError(error.message);
+      setError(error.message)
     }
-  };
+  }
 
   return (
     <div className="flex min-h-screen bg-black text-white">
@@ -123,8 +123,7 @@ export default function SignUpPage() {
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500"
-                    >
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-500">
                       {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                     </button>
                   </div>
@@ -132,8 +131,7 @@ export default function SignUpPage() {
                 {error && <p className="text-sm text-red-500">{error}</p>}
                 <button
                   type="submit"
-                  className="w-full rounded-md bg-blue-600 px-4 py-2 text-md font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
-                >
+                  className="w-full rounded-md bg-blue-600 px-4 py-2 text-md font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
                   Create Account
                 </button>
               </form>
@@ -142,5 +140,5 @@ export default function SignUpPage() {
         </div>
       </div>
     </div>
-  );
+  )
 }
