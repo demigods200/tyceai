@@ -1,22 +1,23 @@
-'use client'
+"use client"
 
-import { useState, useRef, useEffect } from 'react'
-import { Send, Paperclip } from 'lucide-react'
+import { useState, useRef, useEffect } from "react"
+import { Send, Paperclip } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import { SidebarProvider } from "@/components/ui/sidebar"
-import Sidebar from '@/components/layout/Sidebar'
+import Sidebar from "@/components/layout/Sidebar"
+import Image from "next/image"
 
 export default function ChatPage() {
   const [messages, setMessages] = useState([])
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState("")
   const textareaRef = useRef(null)
 
   useEffect(() => {
     if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto'
+      textareaRef.current.style.height = "auto"
       textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`
     }
   }, [input])
@@ -28,15 +29,15 @@ export default function ChatPage() {
     const newMessage = {
       id: Date.now().toString(),
       content: input,
-      sender: 'user'
+      sender: "user",
     }
 
-    setMessages(prev => [...prev, newMessage])
-    setInput('')
+    setMessages((prev) => [...prev, newMessage])
+    setInput("")
   }
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault()
       handleSubmit(e)
     }
@@ -53,19 +54,22 @@ export default function ChatPage() {
             <div className="space-y-4 pb-4">
               {messages.map((message) => (
                 <div key={message.id} className="flex items-start gap-3">
-                  <img
-                    src={message.sender === 'user' ? '/profile-photo.jpeg' : '/assistant-avatar.jpg'}
+                  <Image
+                    src={
+                      message.sender === "user" ? "/profile-photo.jpeg" : "/assistant-avatar.jpg"
+                    }
                     alt={`${message.sender} avatar`}
-                    className="w-8 h-8 rounded-full flex-shrink-0"
+                    width={32}
+                    height={32}
+                    className="rounded-full flex-shrink-0"
                   />
                   <div
                     className={cn(
                       "rounded-lg px-4 py-2",
                       "bg-gray-100 dark:bg-gray-800",
                       "break-all whitespace-pre-wrap",
-                      "inline-block max-w-full"
-                    )}
-                  >
+                      "inline-block max-w-full",
+                    )}>
                     {message.content}
                   </div>
                 </div>
@@ -97,24 +101,23 @@ export default function ChatPage() {
                   </div>
                 </div>
               </div>
-              
+
               {/* Quick Actions */}
               <div className="flex gap-2">
-                {['RFP', 'Pricing', 'Marketing', 'Contract'].map((action) => (
+                {["RFP", "Pricing", "Marketing", "Contract"].map((action) => (
                   <Button
                     key={action}
                     variant="secondary"
                     className="flex-1"
-                    onClick={() => setInput(prev => `${prev} [${action}] `)}
-                  >
+                    onClick={() => setInput((prev) => `${prev} [${action}] `)}>
                     {action}
                   </Button>
                 ))}
               </div>
             </form>
           </div>
-          </div>
         </div>
+      </div>
     </SidebarProvider>
   )
 }
