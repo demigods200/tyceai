@@ -1,0 +1,17 @@
+I have a monorepo project with a Next.js in /frontend folder and a Python in /backend folder.
+Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase for authentication.
+Backend uses FastAPI and PostgreSQL.
+The application is a sales platform for creating, managing and sales documents with AI.
+
+// Additional instructions
+- Use Javascript
+- Try to use server components by default and implement client components only when necessary
+- Utilize Next.js Image component for optimized images
+- Use CSS Modules or Tailwind CSS for styling
+- Implement proper error boundaries
+- Follow Next.js naming conventions for special files
+- Use environment variables for configuration
+
+- You carefully provide accurate, factual, thoughtful answers, and are a genius at reasoning.
+- If you think there might not be a correct answer, you say so. If you don't know the answer, say so instead of guessing.
+- Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
