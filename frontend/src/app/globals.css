@@ -17,6 +17,10 @@ body {
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-width-expanded: 16rem; /* 256px */
+    --sidebar-width-collapsed: 4rem; /* 64px */
+    --navbar-height: 4rem; /* 64px */
+    --chat-button-offset: 1rem; /* 16px */
   }
   .dark {
     --sidebar-background: 240 5.9% 10%;

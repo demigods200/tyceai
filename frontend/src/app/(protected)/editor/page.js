@@ -3,9 +3,12 @@
 import { useState, useRef } from "react"
 import ChatSection from "@/components/chat/ChatSection"
 import Image from "next/image"
+import { X, MessageSquare } from "lucide-react"
+import { Button } from "@/components/ui/button"
 
 export default function EditorPage() {
   const [splitPosition, setSplitPosition] = useState(40)
+  const [isChatOpen, setIsChatOpen] = useState(true)
   const isDragging = useRef(false)
 
   const handleMouseDown = (e) => {
@@ -36,27 +39,45 @@ export default function EditorPage() {
 
   return (
     <div id="split-container" className="flex h-full w-full">
-      {/* Chat Section */}
-      <div style={{ width: `${splitPosition}%` }} className="h-full">
-        <ChatSection containerClassName="h-full p-4" showQuickActions={true} />
-      </div>
+      {isChatOpen ? (
+        <>
+          <div style={{ width: `${splitPosition}%` }} className="h-full relative">
+            <button
+              onClick={() => setIsChatOpen(false)}
+              className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <ChatSection containerClassName="h-full p-4" showQuickActions={true} />
+          </div>
 
-      {/* Resizer */}
-      <div
-        className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors"
-        onMouseDown={handleMouseDown}
-      />
+          <div
+            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors"
+            onMouseDown={handleMouseDown}
+          />
+        </>
+      ) : (
+        <Button
+          variant="ghost"
+          size="icon"
+          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-50"
+          onClick={() => setIsChatOpen(true)}
+        >
+          <MessageSquare className="h-5 w-5" />
+        </Button>
+      )}
 
-      {/* Document Section */}
       <div 
-        style={{ width: `${100 - splitPosition}%` }} 
+        style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }} 
         className="h-full bg-gray-100 dark:bg-gray-900 flex flex-col"
       >
         {/* Document Header */}
-        <div className="p-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h2 className="text-xl font-semibold">SOW Contract</h2>
-            <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
+        <div className="px-8 py-4">
+          <div className="max-w-[1000px] mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <h2 className="text-xl font-semibold">SOW Contract</h2>
+              <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
+            </div>
           </div>
         </div>
 
