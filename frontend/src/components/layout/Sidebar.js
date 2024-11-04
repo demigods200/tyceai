@@ -16,17 +16,50 @@ import {
 } from "@/components/ui/sidebar"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import Image from "next/image"
+import { useToast } from "@/hooks/use-toast"
+
 
 export default function Sidebar() {
   const router = useRouter()
   const supabase = createClientComponentClient()
+  const { toast } = useToast()
 
   const handleSignOut = async () => {
-    await supabase.auth.signOut()
-    router.replace("/signin")
+    try {
+      const { error } = await supabase.auth.signOut()
+      
+      if (error) {
+        console.error('Error signing out:', error.message)
+        toast({
+          variant: "destructive",
+          title: "Sign out failed",
+          description: error.message
+        })
+        return
+      }
+
+      // Check if user is actually signed out
+      const { data: { session } } = await supabase.auth.getSession()
+      
+      if (!session) {
+        console.log('Successfully signed out')
+        router.replace('/signin')
+      } else {
+        console.error('Sign out appeared successful but session still exists')
+        // You might want to show a toast/notification here
+      }
+    } catch (error) {
+      console.error('Unexpected error during sign out:', error)
+      toast({
+        variant: "destructive",
+        title: "Sign out failed",
+        description: "An unexpected error occurred. Please try again."
+      })
+    }
   }
   const [isExpanded, setIsExpanded] = React.useState(false)
 
+  console.log("HERE")
   return (
     <SidebarComponent
       collapsible="none"
@@ -37,7 +70,21 @@ export default function Sidebar() {
       onMouseLeave={() => setIsExpanded(false)}>
       <SidebarHeader>
         <div className="flex items-center h-14 px-2">
-          <Image src="/tyce-logo.svg" alt="Tyce Logo" width={24} height={24} />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="p-0 hover:bg-transparent"
+            onClick={() => router.push("/home")}
+            aria-label="Go to home page"
+          >
+            <Image 
+              src="/tyce-logo.svg" 
+              alt="Tyce Logo" 
+              width={24} 
+              height={24} 
+              className="cursor-pointer"
+            />
+          </Button>
         </div>
       </SidebarHeader>
       <SidebarContent className="pt-0 ml-2">
@@ -98,8 +145,9 @@ export default function Sidebar() {
             <Button
               variant="ghost"
               size="sm"
+              onClick={handleSignOut}
               className={`${isExpanded ? "w-full justify-start" : "w-auto justify-center"}`}>
-              <LogOut onClick={handleSignOut} className={`h-4 w-4 ${isExpanded ? "mr-2" : ""}`} />
+              <LogOut className={`h-4 w-4 ${isExpanded ? "mr-2" : ""}`} />
               <span className={isExpanded ? "" : "hidden"}>Logout</span>
             </Button>
           </SidebarMenuItem>

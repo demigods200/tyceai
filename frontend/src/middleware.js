@@ -9,8 +9,14 @@ export async function middleware(req) {
     data: { session },
   } = await supabase.auth.getSession()
 
-  // If no session and trying to access protected routes, redirect to signin
-  if (!session && req.nextUrl.pathname.startsWith("/home")) {
+  // Authentication-protected routes
+  const protectedRoutes = ['/home', '/chat', '/editor']
+  const isProtectedRoute = protectedRoutes.some(route => 
+    req.nextUrl.pathname.startsWith(route)
+  )
+
+  // If no session and trying to access protected routes, redirect to /signin
+  if (!session && isProtectedRoute) {
     return NextResponse.redirect(new URL("/signin", req.url))
   }
 
@@ -22,5 +28,12 @@ export async function middleware(req) {
 }
 
 export const config = {
-  matcher: ["/", "/(protected)/:path*"],
+  matcher: [
+    '/',
+    '/home',
+    '/chat',
+    '/editor',
+    '/signin',
+    '/signup'
+  ]
 }
