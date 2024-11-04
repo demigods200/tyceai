@@ -59,7 +59,6 @@ export default function Sidebar() {
   }
   const [isExpanded, setIsExpanded] = React.useState(false)
 
-  console.log("HERE")
   return (
     <SidebarComponent
       collapsible="none"
