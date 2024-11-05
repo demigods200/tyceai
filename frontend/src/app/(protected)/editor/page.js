@@ -58,7 +58,7 @@ export default function EditorPage() {
         </>
       ) : (
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
           className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-50"
           onClick={() => setIsChatOpen(true)}
