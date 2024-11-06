@@ -7,6 +7,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 
 export default function ChatSection({ 
   messages, 
@@ -54,10 +56,31 @@ export default function ChatSection({
                 className={cn(
                   "rounded-lg px-4 py-2",
                   "bg-gray-100 dark:bg-gray-800",
-                  "break-all whitespace-pre-wrap",
-                  "inline-block max-w-full"
+                  "break-all",
+                  "inline-block max-w-full prose dark:prose-invert prose-sm",
                 )}>
-                {message.content}
+                {message.role === 'assistant' ? (
+                  <ReactMarkdown 
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      p: ({ children }) => <p className="mb-0">{children}</p>,
+                      pre: ({ node, ...props }) => (
+                        <div className="overflow-auto my-2 p-2 bg-gray-200 dark:bg-gray-900 rounded-md">
+                          <pre {...props} />
+                        </div>
+                      ),
+                      code: ({ node, inline, ...props }) => (
+                        inline ? 
+                          <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} /> :
+                          <code {...props} />
+                      )
+                    }}
+                  >
+                    {message.content.trim()}
+                  </ReactMarkdown>
+                ) : (
+                  message.content
+                )}
               </div>
             </div>
           ))}
