@@ -1,4 +1,4 @@
-"use client";
+"use client"
 // Inspired by react-hot-toast library
 import * as React from "react"
 
@@ -9,14 +9,14 @@ const actionTypes = {
   ADD_TOAST: "ADD_TOAST",
   UPDATE_TOAST: "UPDATE_TOAST",
   DISMISS_TOAST: "DISMISS_TOAST",
-  REMOVE_TOAST: "REMOVE_TOAST"
+  REMOVE_TOAST: "REMOVE_TOAST",
 }
 
 let count = 0
 
 function genId() {
   count = (count + 1) % Number.MAX_SAFE_INTEGER
-  return count.toString();
+  return count.toString()
 }
 
 const toastTimeouts = new Map()
@@ -43,14 +43,13 @@ export const reducer = (state, action) => {
       return {
         ...state,
         toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
-      };
+      }
 
     case "UPDATE_TOAST":
       return {
         ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === action.toast.id ? { ...t, ...action.toast } : t),
-      };
+        toasts: state.toasts.map((t) => (t.id === action.toast.id ? { ...t, ...action.toast } : t)),
+      }
 
     case "DISMISS_TOAST": {
       const { toastId } = action
@@ -73,8 +72,9 @@ export const reducer = (state, action) => {
                 ...t,
                 open: false,
               }
-            : t),
-      };
+            : t,
+        ),
+      }
     }
     case "REMOVE_TOAST":
       if (action.toastId === undefined) {
@@ -86,7 +86,7 @@ export const reducer = (state, action) => {
       return {
         ...state,
         toasts: state.toasts.filter((t) => t.id !== action.toastId),
-      };
+      }
   }
 }
 
@@ -101,9 +101,7 @@ function dispatch(action) {
   })
 }
 
-function toast({
-  ...props
-}) {
+function toast({ ...props }) {
   const id = genId()
 
   const update = (props) =>
@@ -142,14 +140,14 @@ function useToast() {
       if (index > -1) {
         listeners.splice(index, 1)
       }
-    };
+    }
   }, [state])
 
   return {
     ...state,
     toast,
     dismiss: (toastId) => dispatch({ type: "DISMISS_TOAST", toastId }),
-  };
+  }
 }
 
 export { useToast, toast }

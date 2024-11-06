@@ -7,16 +7,16 @@ import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 
-export default function ChatSection({ 
-  messages, 
-  isLoading, 
-  error, 
-  onSendMessage, 
+export default function ChatSection({
+  messages,
+  isLoading,
+  error,
+  onSendMessage,
   showQuickActions,
-  containerClassName = "" 
+  containerClassName = "",
 }) {
   const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
@@ -41,10 +41,7 @@ export default function ChatSection({
       <ScrollArea className="flex-1 mb-4">
         <div className="space-y-4 pb-4">
           {messages.map((message, index) => (
-            <div 
-              key={message.id || `message-${index}`} 
-              className="flex items-start gap-3"
-            >
+            <div key={message.id || `message-${index}`} className="flex items-start gap-3">
               <Image
                 src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
                 alt={`${message.role} avatar`}
@@ -59,8 +56,8 @@ export default function ChatSection({
                   "break-all",
                   "inline-block max-w-full prose dark:prose-invert prose-sm",
                 )}>
-                {message.role === 'assistant' ? (
-                  <ReactMarkdown 
+                {message.role === "assistant" ? (
+                  <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
                     components={{
                       p: ({ children }) => <p className="mb-0">{children}</p>,
@@ -69,13 +66,13 @@ export default function ChatSection({
                           <pre {...props} />
                         </div>
                       ),
-                      code: ({ node, inline, ...props }) => (
-                        inline ? 
-                          <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} /> :
+                      code: ({ node, inline, ...props }) =>
+                        inline ? (
+                          <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} />
+                        ) : (
                           <code {...props} />
-                      )
-                    }}
-                  >
+                        ),
+                    }}>
                     {message.content.trim()}
                   </ReactMarkdown>
                 ) : (
@@ -128,4 +125,4 @@ export default function ChatSection({
       </div>
     </div>
   )
-} 
+}

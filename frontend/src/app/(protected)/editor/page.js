@@ -44,8 +44,7 @@ export default function EditorPage() {
           <div style={{ width: `${splitPosition}%` }} className="h-full relative">
             <button
               onClick={() => setIsChatOpen(false)}
-              className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10"
-            >
+              className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10">
               <X className="h-5 w-5" />
             </button>
             <ChatSection containerClassName="h-full p-4" showQuickActions={true} />
@@ -61,16 +60,14 @@ export default function EditorPage() {
           variant="outline"
           size="icon"
           className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-50"
-          onClick={() => setIsChatOpen(true)}
-        >
+          onClick={() => setIsChatOpen(true)}>
           <MessageSquare className="h-5 w-5" />
         </Button>
       )}
 
-      <div 
-        style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }} 
-        className="h-full bg-gray-100 dark:bg-gray-900 flex flex-col"
-      >
+      <div
+        style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }}
+        className="h-full bg-gray-100 dark:bg-gray-900 flex flex-col">
         {/* Document Header */}
         <div className="px-8 py-4">
           <div className="max-w-[1000px] mx-auto flex items-center justify-between">

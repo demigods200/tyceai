@@ -18,7 +18,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import Image from "next/image"
 import { useToast } from "@/hooks/use-toast"
 
-
 export default function Sidebar() {
   const router = useRouter()
   const supabase = createClientComponentClient()
@@ -27,33 +26,35 @@ export default function Sidebar() {
   const handleSignOut = async () => {
     try {
       const { error } = await supabase.auth.signOut()
-      
+
       if (error) {
-        console.error('Error signing out:', error.message)
+        console.error("Error signing out:", error.message)
         toast({
           variant: "destructive",
           title: "Sign out failed",
-          description: error.message
+          description: error.message,
         })
         return
       }
 
       // Check if user is actually signed out
-      const { data: { session } } = await supabase.auth.getSession()
-      
+      const {
+        data: { session },
+      } = await supabase.auth.getSession()
+
       if (!session) {
-        console.log('Successfully signed out')
-        router.replace('/signin')
+        console.log("Successfully signed out")
+        router.replace("/signin")
       } else {
-        console.error('Sign out appeared successful but session still exists')
+        console.error("Sign out appeared successful but session still exists")
         // You might want to show a toast/notification here
       }
     } catch (error) {
-      console.error('Unexpected error during sign out:', error)
+      console.error("Unexpected error during sign out:", error)
       toast({
         variant: "destructive",
         title: "Sign out failed",
-        description: "An unexpected error occurred. Please try again."
+        description: "An unexpected error occurred. Please try again.",
       })
     }
   }
@@ -74,13 +75,12 @@ export default function Sidebar() {
             size="sm"
             className="p-0 hover:bg-transparent"
             onClick={() => router.push("/home")}
-            aria-label="Go to home page"
-          >
-            <Image 
-              src="/tyce-logo.svg" 
-              alt="Tyce Logo" 
-              width={24} 
-              height={24} 
+            aria-label="Go to home page">
+            <Image
+              src="/tyce-logo.svg"
+              alt="Tyce Logo"
+              width={24}
+              height={24}
               className="cursor-pointer"
             />
           </Button>
