@@ -24,6 +24,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
                 yield f"data: {json.dumps({'content': chunk})}\n\n"
                 
         except Exception as e:
+            print("ERROR: ", str(e))
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
         
         yield "data: [DONE]\n\n"

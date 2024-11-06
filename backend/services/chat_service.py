@@ -24,7 +24,7 @@ class ChatService:
 
         try:
             response = await self.client.chat.completions.create(
-                model="gpt-4o",
+                model="gpt-4o-mini",
                 messages=messages,
                 stream=True,
                 temperature=0.7,

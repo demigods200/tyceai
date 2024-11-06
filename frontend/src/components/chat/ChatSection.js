@@ -9,33 +9,22 @@ import { cn } from "@/lib/utils"
 import Image from "next/image"
 
 export default function ChatSection({ 
-  className,
-  showQuickActions = false,
-  containerClassName
+  messages, 
+  isLoading, 
+  error, 
+  onSendMessage, 
+  showQuickActions,
+  containerClassName = "" 
 }) {
-  const [messages, setMessages] = useState([])
-  const [input, setInput] = useState("")
+  const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
-
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto"
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`
-    }
-  }, [input])
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!input.trim()) return
+    if (!inputMessage.trim() || isLoading) return
 
-    const newMessage = {
-      id: Date.now().toString(),
-      content: input,
-      sender: "user",
-    }
-
-    setMessages((prev) => [...prev, newMessage])
-    setInput("")
+    onSendMessage(inputMessage)
+    setInputMessage("")
   }
 
   const handleKeyDown = (e) => {
@@ -47,13 +36,16 @@ export default function ChatSection({
 
   return (
     <div className={cn("flex flex-col", containerClassName)}>
-      <ScrollArea className={cn("flex-1 mb-4", className)}>
+      <ScrollArea className="flex-1 mb-4">
         <div className="space-y-4 pb-4">
-          {messages.map((message) => (
-            <div key={message.id} className="flex items-start gap-3">
+          {messages.map((message, index) => (
+            <div 
+              key={message.id || `message-${index}`} 
+              className="flex items-start gap-3"
+            >
               <Image
-                src={message.sender === "user" ? "/profile-photo.jpeg" : "/assistant-avatar.jpg"}
-                alt={`${message.sender} avatar`}
+                src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
+                alt={`${message.role} avatar`}
                 width={32}
                 height={32}
                 className="rounded-full flex-shrink-0"
@@ -78,8 +70,8 @@ export default function ChatSection({
             <div className="relative flex-1">
               <Textarea
                 ref={textareaRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
+                value={inputMessage}
+                onChange={(e) => setInputMessage(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Let me know how I can help you..."
                 className="pb-14 resize-none overflow-hidden"
@@ -103,7 +95,7 @@ export default function ChatSection({
                   key={action}
                   variant="secondary"
                   className="flex-1"
-                  onClick={() => setInput((prev) => `${prev} [${action}] `)}>
+                  onClick={() => setInputMessage((prev) => `${prev} [${action}] `)}>
                   {action}
                 </Button>
               ))}
