@@ -18,8 +18,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
         
         try:
             async for chunk in chat_service.generate_response(
-                message=chat_request.message,
-                history=chat_request.history
+                messages=chat_request.messages
             ):
                 yield f"data: {json.dumps({'content': chunk})}\n\n"
                 

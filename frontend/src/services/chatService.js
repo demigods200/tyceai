@@ -1,11 +1,11 @@
-export async function streamChat({ message, historyId = null, onMessage, onError, onDone }) {
+export async function streamChat({ messages, onMessage, onError, onDone }) {
   try {
     const response = await fetch("http://localhost:8000/chat/send", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ message, history_id: historyId }),
+      body: JSON.stringify({ messages }),
     })
 
     if (!response.ok) {

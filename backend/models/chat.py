@@ -6,5 +6,4 @@ class Message(BaseModel):
     content: str
 
 class ChatRequest(BaseModel):
-    message: str
-    history: List[Message] = []  # Full chat history sent with each request
+    messages: List[Message]  # Changed to only contain messages list

@@ -6,25 +6,31 @@ export function useChat({ messages, setMessages, onResponse } = {}) {
   const [error, setError] = useState(null)
 
   const sendMessage = async (message) => {
+    console.log("🚀 Starting sendMessage with:", message)
     setIsLoading(true)
     setError(null)
 
     const messageId = Date.now().toString()
-    const newUserMessage = { role: "user", content: message, id: `user-${messageId}` }
-    setMessages((prev) => [...prev, newUserMessage])
+    const newUserMessage = { role: 'user', content: message, id: `user-${messageId}` }
+    
+    // Update messages with new user message
+    const updatedMessages = [...messages, newUserMessage]
+    setMessages(updatedMessages)
 
-    let assistantMessage = {
-      role: "assistant",
-      content: "",
-      id: `assistant-${messageId}`,
+    let assistantMessage = { 
+      role: 'assistant', 
+      content: '', 
+      id: `assistant-${messageId}` 
     }
-    setMessages((prev) => [...prev, assistantMessage])
+    setMessages(prev => [...prev, assistantMessage])
 
-    let accumulatedContent = ""
+    let accumulatedContent = ''
+
+    // Prepare messages for API by removing 'id' field
+    const apiMessages = updatedMessages.map(({ role, content }) => ({ role, content }))
 
     await streamChat({
-      message,
-      historyId: null,
+      messages: apiMessages, // Removed message parameter
       onMessage: (data) => {
         if (data.content) {
           accumulatedContent += data.content

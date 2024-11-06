@@ -11,21 +11,19 @@ class ChatService:
 
     async def generate_response(
         self, 
-        message: str, 
-        history: list
+        messages: list
     ) -> AsyncGenerator[str, None]:
         # Format messages for OpenAI
-        messages = [{"role": "system", "content": self.system_prompt}]
-        messages.extend([
+        formatted_messages = [{"role": "system", "content": self.system_prompt}]
+        formatted_messages.extend([
             {"role": msg.role, "content": msg.content}
-            for msg in history
+            for msg in messages
         ])
-        messages.append({"role": "user", "content": message})
 
         try:
             response = await self.client.chat.completions.create(
                 model="gpt-4o-mini",
-                messages=messages,
+                messages=formatted_messages,
                 stream=True,
                 temperature=0.7,
             )
