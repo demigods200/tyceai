@@ -1,7 +1,7 @@
 from typing import AsyncGenerator
 from openai import AsyncOpenAI
 from config import settings
-
+from prompts.chat_prompts import get_chat_prompt
 
 class ChatService:
     def __init__(self):
@@ -11,10 +11,21 @@ class ChatService:
 
     async def generate_response(
         self, 
-        messages: list
+        messages: list,
+        chat_type: str = None
     ) -> AsyncGenerator[str, None]:
         # Format messages for OpenAI
         formatted_messages = [{"role": "system", "content": self.system_prompt}]
+        
+        # Add initial assistant message for specific chat types
+        if chat_type:
+            prompt = get_chat_prompt(chat_type)
+            if prompt:
+                formatted_messages.append({
+                    "role": "assistant",
+                    "content": prompt
+                })
+
         formatted_messages.extend([
             {"role": msg.role, "content": msg.content}
             for msg in messages

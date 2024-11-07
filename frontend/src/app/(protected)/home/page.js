@@ -21,6 +21,12 @@ export default function HomePage() {
     router.push('/chat')
   }
 
+  const handleContractClick = () => {
+    sessionStorage.setItem('initialMessage', "Hi Tyce, I need assistance to contract a project.")
+    sessionStorage.setItem('chatType', 'contract')
+    router.push('/chat')
+  }
+
   const deals = [
     {
       title: "App Development",
@@ -59,6 +65,7 @@ export default function HomePage() {
                 <Button
                   key={text}
                   variant="secondary"
+                  onClick={text === "Contract" ? handleContractClick : undefined}
                   className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
                   {text}
                 </Button>

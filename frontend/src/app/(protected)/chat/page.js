@@ -19,6 +19,7 @@ export default function ChatPage() {
         content: initialMessage
       }])
       sessionStorage.removeItem('initialMessage')
+      sessionStorage.removeItem('chatType')
       sendMessage(initialMessage)
     }
   }, [sendMessage])
