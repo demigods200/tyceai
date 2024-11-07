@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import ChatSection from "@/components/chat/ChatSection"
 import { useChat } from "@/hooks/use-chat"
 
@@ -10,6 +10,18 @@ export default function ChatPage() {
     messages,
     setMessages,
   })
+
+  useEffect(() => {
+    const initialMessage = sessionStorage.getItem('initialMessage')
+    if (initialMessage) {
+      setMessages([{
+        role: 'user',
+        content: initialMessage
+      }])
+      sessionStorage.removeItem('initialMessage')
+      sendMessage(initialMessage)
+    }
+  }, [sendMessage])
 
   return (
     <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto p-4">

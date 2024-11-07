@@ -5,8 +5,22 @@ import { Send, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
+import { useRouter } from "next/navigation"
+import { useState } from "react"
 
 export default function HomePage() {
+  const router = useRouter()
+  const [message, setMessage] = useState("")
+
+  const handleSubmit = (e) => {
+    e?.preventDefault()
+    if (!message.trim()) return
+    
+    // Store message in sessionStorage before navigation
+    sessionStorage.setItem('initialMessage', message)
+    router.push('/chat')
+  }
+
   const deals = [
     {
       title: "App Development",
@@ -52,16 +66,28 @@ export default function HomePage() {
             </div>
 
             <div className="mt-8">
-              <div className="relative">
+              <form onSubmit={handleSubmit} className="relative">
                 <Textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
                   placeholder="Let me know how I can help you!"
                   className="min-h-[100px] pr-12"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault()
+                      handleSubmit()
+                    }
+                  }}
                 />
-                <Button size="icon" className="absolute bottom-4 right-4">
+                <Button 
+                  type="submit"
+                  size="icon" 
+                  className="absolute bottom-4 right-4"
+                >
                   <Send className="h-4 w-4" />
                   <span className="sr-only">Send message</span>
                 </Button>
-              </div>
+              </form>
               <div className="mt-2">
                 <Button variant="secondary" className="w-full">
                   <Plus className="mr-2 h-4 w-4" />
