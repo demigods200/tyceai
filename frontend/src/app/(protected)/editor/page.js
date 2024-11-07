@@ -58,8 +58,8 @@ export default function EditorPage() {
               className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10">
               <X className="h-5 w-5" />
             </button>
-            <ChatSection 
-              containerClassName="h-full p-4" 
+            <ChatSection
+              containerClassName="h-full p-4"
               showQuickActions={true}
               messages={messages}
               isLoading={isLoading}

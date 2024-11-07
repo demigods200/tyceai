@@ -19,7 +19,6 @@ export async function streamChat({ messages, onMessage, onError, onDone }) {
       const { done, value } = await reader.read()
 
       if (done) {
-        console.log("Stream complete")
         onDone?.()
         break
       }
@@ -33,7 +32,6 @@ export async function streamChat({ messages, onMessage, onError, onDone }) {
         const jsonStr = msg.replace("data: ", "").trim()
 
         if (jsonStr === "[DONE]") {
-          console.log("Received [DONE] message")
           onDone?.()
           continue
         }

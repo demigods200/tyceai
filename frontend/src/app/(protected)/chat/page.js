@@ -12,14 +12,16 @@ export default function ChatPage() {
   })
 
   useEffect(() => {
-    const initialMessage = sessionStorage.getItem('initialMessage')
+    const initialMessage = sessionStorage.getItem("initialMessage")
     if (initialMessage) {
-      setMessages([{
-        role: 'user',
-        content: initialMessage
-      }])
-      sessionStorage.removeItem('initialMessage')
-      sessionStorage.removeItem('chatType')
+      setMessages([
+        {
+          role: "user",
+          content: initialMessage,
+        },
+      ])
+      sessionStorage.removeItem("initialMessage")
+      sessionStorage.removeItem("chatType")
       sendMessage(initialMessage)
     }
   }, [sendMessage])

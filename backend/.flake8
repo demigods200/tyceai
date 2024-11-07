@@ -1,0 +1,13 @@
+[flake8]
+max-line-length = 120
+extend-ignore = E203
+exclude = 
+    .git,
+    __pycache__,
+    .venv,
+    build,
+    dist
+
+# If you want to ignore specific errors in specific files:
+# per-file-ignores =
+#     __init__.py:F401 

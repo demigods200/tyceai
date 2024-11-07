@@ -15,16 +15,16 @@ export default function HomePage() {
   const handleSubmit = (e) => {
     e?.preventDefault()
     if (!message.trim()) return
-    
+
     // Store message in sessionStorage before navigation
-    sessionStorage.setItem('initialMessage', message)
-    router.push('/chat')
+    sessionStorage.setItem("initialMessage", message)
+    router.push("/chat")
   }
 
   const handleContractClick = () => {
-    sessionStorage.setItem('initialMessage', "Hi Tyce, I need assistance to contract a project.")
-    sessionStorage.setItem('chatType', 'contract')
-    router.push('/chat')
+    sessionStorage.setItem("initialMessage", "Hi Tyce, I need assistance to contract a project.")
+    sessionStorage.setItem("chatType", "contract")
+    router.push("/chat")
   }
 
   const deals = [
@@ -86,11 +86,7 @@ export default function HomePage() {
                     }
                   }}
                 />
-                <Button 
-                  type="submit"
-                  size="icon" 
-                  className="absolute bottom-4 right-4"
-                >
+                <Button type="submit" size="icon" className="absolute bottom-4 right-4">
                   <Send className="h-4 w-4" />
                   <span className="sr-only">Send message</span>
                 </Button>
