@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react"
 import ChatSection from "@/components/chat/ChatSection"
+import { useChat } from "@/hooks/use-chat"
 import Image from "next/image"
 import { X, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -10,6 +11,16 @@ export default function EditorPage() {
   const [splitPosition, setSplitPosition] = useState(40)
   const [isChatOpen, setIsChatOpen] = useState(true)
   const isDragging = useRef(false)
+
+  const [messages, setMessages] = useState([])
+  const { isLoading, error, sendMessage } = useChat({
+    messages,
+    setMessages,
+    onResponse: (data) => {
+      // Only implement if you need to perform specific actions with the response data
+      // For example: updating UI elements, triggering animations, etc.
+    },
+  })
 
   const handleMouseDown = (e) => {
     isDragging.current = true
@@ -47,7 +58,14 @@ export default function EditorPage() {
               className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10">
               <X className="h-5 w-5" />
             </button>
-            <ChatSection containerClassName="h-full p-4" showQuickActions={true} />
+            <ChatSection 
+              containerClassName="h-full p-4" 
+              showQuickActions={true}
+              messages={messages}
+              isLoading={isLoading}
+              error={error}
+              onSendMessage={sendMessage}
+            />
           </div>
 
           <div
