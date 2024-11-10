@@ -13,6 +13,8 @@ uvicorn = "^0.32.0"
 pydantic = "^2.9.2"
 openai = "^1.54.1"
 pydantic-settings = "^2.6.1"
+markdown = "^3.7"
+anthropic = "^0.39.0"
 
 
 [tool.poetry.group.dev.dependencies]
@@ -31,9 +33,6 @@ line-length = 120
 target-version = ['py312']
 include = '\.pyi?$'
 extend-exclude = '''
-# A regex preceded with ^/ will apply only to files and directories
-# in the root of the project.
-^/docs
 '''
 
 [tool.flake8]
