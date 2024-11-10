@@ -4,6 +4,7 @@ Backend uses Poetry (as package manager), FastAPI and PostgreSQL, I write API te
 The application is a sales platform for creating, managing and sales documents with AI.
 
 // Additional instructions
+- I am on MacOS Sonoma, M2 MacBook Air
 - Use Javascript
 - Try to use server components by default and implement client components only when necessary
 - Utilize Next.js Image component for optimized images
