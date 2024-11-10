@@ -7,11 +7,13 @@ from pathlib import Path
 
 load_dotenv()
 
-def process_with_claude(markdown_content: str) -> Optional[str]:
+def process_with_claude(markdown_content: str, prompt_type: str) -> Optional[str]:
     anthropic = Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
     
     prompt = '"""\n' + markdown_content + '\n"""\n'
-    prompt += "summarize the file above which is in github flavoured markdown format. Give an executive summary first, and the brief summary of each section, if there is a table in the section, summarize the table too. When giving a summary include key hightlights and most important details."
+    summary_prompt = "summarize the file above which is in github flavoured markdown format. Give an executive summary first, and the brief summary of each section, if there is a table in the section, summarize the table too. When giving a summary include key hightlights and most important details."
+    repeat_prompt = "repeat the file above which is in github flavoured markdown format. By repeating, I mean output the same content as in the triple quotes that I provided above. Do not add any other text or comments, output same characters and words as in the triple quotes."
+    prompt += summary_prompt if prompt_type == "summary" else repeat_prompt
     
     try:
         message = anthropic.messages.create(
@@ -42,9 +44,9 @@ def read_markdown_file(file_path: str) -> Optional[str]:
         return None
 
 
-def save_output(output: str, input_path: Path) -> str:
+def save_output(output: str, input_path: Path, output_filename: str) -> str:
     """Save Claude's output to a file"""
-    output_path = input_path.parent / f"{input_path.stem}_summary.md"
+    output_path = input_path.parent / output_filename
     with open(output_path, 'w', encoding='utf-8') as f:
         f.write(output)
     return str(output_path)
@@ -53,6 +55,8 @@ def save_output(output: str, input_path: Path) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description='Process markdown files with Claude AI')
     parser.add_argument('input_path', help='Path to the input markdown file')
+    parser.add_argument("--prompt-type", help="Type of prompt to use", choices=["recitation", "summary"],
+                        default="summary")
     args = parser.parse_args()
 
     input_path = Path(args.input_path)
@@ -62,9 +66,9 @@ def main() -> None:
 
     markdown_content = read_markdown_file(str(input_path))
     if markdown_content:
-        response = process_with_claude(markdown_content)
+        response = process_with_claude(markdown_content, args.prompt_type)
         if response:
-            output_path = save_output(response[0].text, input_path)
+            output_path = save_output(response[0].text, input_path, f"{input_path.stem}_{args.prompt_type}.md")
             print(f"Summary saved to: {output_path}")
         else:
             print("Failed to process with Claude")
@@ -72,5 +76,5 @@ def main() -> None:
 if __name__ == "__main__":
     main()
     """
-    python run_llm_on_markdown.py projects/cibc_digital_pods/template.md
+    python run_llm_on_markdown.py projects/cibc_digital_pods/template.md --prompt-type repeat
     """
