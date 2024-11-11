@@ -54,9 +54,7 @@ export default function HomePage() {
         <div className="mt-12 text-center">
           <div className="mx-auto max-w-2xl">
             <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Agent.</h2>
-            <p className="mt-2 text-xl text-muted-foreground">
-              I&apos;m here to help you sell projects.
-            </p>
+            <p className="mt-2 text-xl text-muted-foreground">I&apos;m here to help you sell projects.</p>
 
             <h3 className="mt-8 text-lg font-medium">What do you need assistance with today?</h3>
 
@@ -92,10 +90,9 @@ export default function HomePage() {
                 </Button>
               </form>
               <div>
-                <Button 
-                  variant="secondary" 
-                  className="w-full h-12 rounded-t-none text-[#828282] flex justify-start items-center"
-                >
+                <Button
+                  variant="secondary"
+                  className="w-full h-12 rounded-t-none text-[#828282] flex justify-start items-center">
                   <Image src="/paperclip.svg" alt="Attach" width={16} height={16} />
                   Add documents (meeting notes, client briefings) to start a new project
                 </Button>
@@ -107,12 +104,7 @@ export default function HomePage() {
                 <h3 className="text-lg font-medium">Top deals this quarter</h3>
                 <Button variant="ghost" size="icon">
                   <span className="sr-only">Expand section</span>
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 15 15"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg">
+                  <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
                       d="M4 6L7.5 9L11 6"
                       stroke="currentColor"
@@ -142,9 +134,7 @@ export default function HomePage() {
                         </div>
                       </div>
                       <div className="mt-4">
-                        <span className="rounded-full bg-secondary px-2 py-1 text-xs">
-                          {deal.industry}
-                        </span>
+                        <span className="rounded-full bg-secondary px-2 py-1 text-xs">{deal.industry}</span>
                       </div>
                     </CardContent>
                   </Card>

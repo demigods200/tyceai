@@ -75,8 +75,8 @@ export default function SignUpPage() {
             <div className="text-center space-y-4">
               <h3 className="text-xl font-medium">Check your email</h3>
               <p className="text-gray-400">
-                We&apos;ve sent you a confirmation email. Please check your inbox and follow the
-                instructions to complete your registration.
+                We&apos;ve sent you a confirmation email. Please check your inbox and follow the instructions to
+                complete your registration.
               </p>
             </div>
           ) : (

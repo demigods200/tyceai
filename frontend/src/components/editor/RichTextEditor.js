@@ -1,16 +1,17 @@
 "use client"
 
-import { useRef, useEffect } from 'react'
-import dynamic from 'next/dynamic'
-import { Spinner } from '@/components/ui/spinner'
+import { useRef, useEffect } from "react"
+import dynamic from "next/dynamic"
+import { Spinner } from "@/components/ui/spinner"
 
-const Editor = dynamic(
-  () => import('@tinymce/tinymce-react').then(mod => mod.Editor),
-  {
-    ssr: false,
-    loading: () => <div className="h-full flex items-center justify-center"><Spinner size={60}/></div>
-  }
-)
+const Editor = dynamic(() => import("@tinymce/tinymce-react").then((mod) => mod.Editor), {
+  ssr: false,
+  loading: () => (
+    <div className="h-full flex items-center justify-center">
+      <Spinner size={60} />
+    </div>
+  ),
+})
 
 export default function RichTextEditor({ content, onEditorChange, onInit }) {
   const editorRef = useRef(null)
@@ -39,20 +40,34 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
         resize: false,
         content_css: "tinymce-styles.css",
         plugins: [
-          'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
-          'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
-          'insertdatetime', 'media', 'table', 'help', 'wordcount'
+          "advlist",
+          "autolink",
+          "lists",
+          "link",
+          "image",
+          "charmap",
+          "preview",
+          "anchor",
+          "searchreplace",
+          "visualblocks",
+          "code",
+          "fullscreen",
+          "insertdatetime",
+          "media",
+          "table",
+          "wordcount",
         ],
-        toolbar: 'undo redo | blocks | ' +
-          'bold italic forecolor | alignleft aligncenter ' +
-          'alignright alignjustify | bullist numlist outdent indent | ' +
-          'removeformat | help',
-        content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:14px }',
+        toolbar:
+          "undo redo | blocks | " +
+          "bold italic forecolor | alignleft aligncenter " +
+          "alignright alignjustify | bullist numlist outdent indent | " +
+          "removeformat | help",
+        content_style: "body { font-family:Helvetica,Arial,sans-serif; font-size:14px }",
         setup: (editor) => {
-          editor.on('init', () => {
-            editor.getContainer().style.height = '100%'
+          editor.on("init", () => {
+            editor.getContainer().style.height = "100%"
           })
-        }
+        },
       }}
     />
   )

@@ -12,7 +12,7 @@ export default function EditorPage() {
   const [isChatOpen, setIsChatOpen] = useState(true)
   const isDragging = useRef(false)
   const editorRef = useRef(null)
-  const [content, setContent] = useState('<p>Loading...</p>')
+  const [content, setContent] = useState("<p>Loading...</p>")
 
   const [messages, setMessages] = useState([])
   const { isLoading, error, sendMessage } = useChat({
@@ -27,14 +27,14 @@ export default function EditorPage() {
   useEffect(() => {
     async function loadInitialContent() {
       try {
-        const response = await fetch('/cibc_digital_pods_sow_wo_css.html')
+        const response = await fetch("/cibc_digital_pods_sow_wo_css.html")
         if (!response.ok) {
-          throw new Error('Failed to load document')
+          throw new Error("Failed to load document")
         }
         const htmlContent = await response.text()
         setContent(htmlContent)
       } catch (error) {
-        setContent('<p>Error loading document. Please try again later.</p>')
+        setContent("<p>Error loading document. Please try again later.</p>")
       }
     }
 

@@ -7,7 +7,7 @@ import { useSelectedLayoutSegment } from "next/navigation"
 
 export default function ProtectedLayout({ children }) {
   const segment = useSelectedLayoutSegment()
-  
+
   const getTitle = () => {
     switch (segment) {
       case "home":

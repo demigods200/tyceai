@@ -63,9 +63,7 @@ export default function Sidebar() {
   return (
     <SidebarComponent
       collapsible="none"
-      className={`fixed top-0 left-0 h-full transition-all duration-200 z-50 ${
-        isExpanded ? "w-64" : "w-16"
-      }`}
+      className={`fixed top-0 left-0 h-full transition-all duration-200 z-50 ${isExpanded ? "w-64" : "w-16"}`}
       onMouseEnter={() => setIsExpanded(true)}
       onMouseLeave={() => setIsExpanded(false)}>
       <SidebarHeader>
@@ -76,46 +74,32 @@ export default function Sidebar() {
             className="p-0 hover:bg-transparent"
             onClick={() => router.push("/home")}
             aria-label="Go to home page">
-            <Image
-              src="/tyce-logo.svg"
-              alt="Tyce Logo"
-              width={24}
-              height={24}
-              className="cursor-pointer"
-            />
+            <Image src="/tyce-logo.svg" alt="Tyce Logo" width={24} height={24} className="cursor-pointer" />
           </Button>
         </div>
       </SidebarHeader>
       <SidebarContent className="pt-0 ml-2">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Create Project"
-              className={isExpanded ? "" : "justify-center px-2"}>
+            <SidebarMenuButton tooltip="Create Project" className={isExpanded ? "" : "justify-center px-2"}>
               <Plus className="h-4 w-4" />
               <span className={isExpanded ? "" : "hidden"}>Create Project</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Projects"
-              className={isExpanded ? "" : "justify-center px-2"}>
+            <SidebarMenuButton tooltip="Projects" className={isExpanded ? "" : "justify-center px-2"}>
               <FileText className="h-4 w-4" />
               <span className={isExpanded ? "" : "hidden"}>Projects</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Sales Dashboard"
-              className={isExpanded ? "" : "justify-center px-2"}>
+            <SidebarMenuButton tooltip="Sales Dashboard" className={isExpanded ? "" : "justify-center px-2"}>
               <BarChart3 className="h-4 w-4" />
               <span className={isExpanded ? "" : "hidden"}>Sales Dashboard</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton
-              tooltip="Admin Settings"
-              className={isExpanded ? "" : "justify-center px-2"}>
+            <SidebarMenuButton tooltip="Admin Settings" className={isExpanded ? "" : "justify-center px-2"}>
               <Settings className="h-4 w-4" />
               <span className={isExpanded ? "" : "hidden"}>Admin Settings</span>
             </SidebarMenuButton>
