@@ -3,14 +3,16 @@
 import { useState, useRef } from "react"
 import ChatSection from "@/components/chat/ChatSection"
 import { useChat } from "@/hooks/use-chat"
-import Image from "next/image"
 import { X, MessageSquare } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import RichTextEditor from "@/components/editor/RichTextEditor"
 
 export default function EditorPage() {
   const [splitPosition, setSplitPosition] = useState(40)
   const [isChatOpen, setIsChatOpen] = useState(true)
   const isDragging = useRef(false)
+  const editorRef = useRef(null)
+  const [content, setContent] = useState('<p>Initial content</p>')
 
   const [messages, setMessages] = useState([])
   const { isLoading, error, sendMessage } = useChat({
@@ -46,6 +48,10 @@ export default function EditorPage() {
     isDragging.current = false
     document.removeEventListener("mousemove", handleMouseMove)
     document.removeEventListener("mouseup", handleMouseUp)
+  }
+
+  const handleEditorInit = (evt, editor) => {
+    editorRef.current = editor
   }
 
   return (
@@ -97,15 +103,12 @@ export default function EditorPage() {
         </div>
 
         {/* Document Content */}
-        <div className="flex-1 overflow-auto px-8 py-4">
+        <div className="flex-1 overflow-auto px-8 py-4 h-full">
           <div className="max-w-[1000px] mx-auto h-full">
-            <Image
-              src="/sample-sales-agreement.png"
-              alt="Document Preview"
-              width={1000}
-              height={1414}
-              className="w-full h-auto"
-              priority
+            <RichTextEditor
+              content={content}
+              onEditorChange={(newContent) => setContent(newContent)}
+              onInit={handleEditorInit}
             />
           </div>
         </div>
