@@ -1,15 +1,28 @@
+"use client"
+
 import Sidebar from "@/components/layout/Sidebar"
 import Navbar from "@/components/layout/Navbar"
 import { SidebarProvider } from "@/components/ui/sidebar"
+import { useSelectedLayoutSegment } from "next/navigation"
 
 export default function ProtectedLayout({ children }) {
+  const segment = useSelectedLayoutSegment()
+  
+  const getTitle = () => {
+    switch (segment) {
+      case "home":
+        return "New Project"
+      default:
+        return "Meridian Web Application"
+    }
+  }
+
   return (
     <SidebarProvider>
       <div className="flex h-screen w-screen">
         <Sidebar />
         <div className="flex flex-col flex-1 ml-16">
-          <Navbar title="Meridian Web Application" />{" "}
-          {/* TODO: We'll need to handle dynamic titles */}
+          <Navbar title={getTitle()} />
           <main className="flex-1 overflow-auto">{children}</main>
         </div>
       </div>
