@@ -1,12 +1,12 @@
 "use client"
 
 import React from "react"
-import { Send, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Textarea } from "@/components/ui/textarea"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
+import Image from "next/image"
 
 export default function HomePage() {
   const router = useRouter()
@@ -53,7 +53,7 @@ export default function HomePage() {
       <div className="max-w-4xl w-full mx-auto p-8">
         <div className="mt-12 text-center">
           <div className="mx-auto max-w-2xl">
-            <h2 className="text-2xl font-semibold">Hi Kim, I&apos;m Tyce, your Sales Partner.</h2>
+            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Agent.</h2>
             <p className="mt-2 text-xl text-muted-foreground">
               I&apos;m here to help you sell projects.
             </p>
@@ -78,7 +78,7 @@ export default function HomePage() {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Let me know how I can help you!"
-                  className="min-h-[100px] pr-12"
+                  className="min-h-[80px] pr-12 resize-none"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault()
@@ -86,14 +86,17 @@ export default function HomePage() {
                     }
                   }}
                 />
-                <Button type="submit" size="icon" className="absolute bottom-4 right-4">
-                  <Send className="h-4 w-4" />
+                <Button variant="ghost" type="submit" size="icon" className="absolute top-1 right-1">
+                  <Image src="/send.svg" alt="Send" width={16} height={16} />
                   <span className="sr-only">Send message</span>
                 </Button>
               </form>
-              <div className="mt-2">
-                <Button variant="secondary" className="w-full">
-                  <Plus className="mr-2 h-4 w-4" />
+              <div>
+                <Button 
+                  variant="secondary" 
+                  className="w-full rounded-t-none text-[#828282] flex justify-start items-center"
+                >
+                  <Image src="/paperclip.svg" alt="Attach" width={16} height={16} />
                   Add documents (meeting notes, client briefings) to start a new project
                 </Button>
               </div>
