@@ -94,7 +94,7 @@ export default function HomePage() {
               <div>
                 <Button 
                   variant="secondary" 
-                  className="w-full rounded-t-none text-[#828282] flex justify-start items-center"
+                  className="w-full h-12 rounded-t-none text-[#828282] flex justify-start items-center"
                 >
                   <Image src="/paperclip.svg" alt="Attach" width={16} height={16} />
                   Add documents (meeting notes, client briefings) to start a new project
@@ -102,7 +102,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-12">
+            <div className="mt-20">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-medium">Top deals this quarter</h3>
                 <Button variant="ghost" size="icon">
