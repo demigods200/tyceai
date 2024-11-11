@@ -1,10 +1,9 @@
 "use client"
 
-import { useRef } from 'react'
+import { useRef, useEffect } from 'react'
 import dynamic from 'next/dynamic'
-import { Spinner } from '@/components/ui/spinner' // Assuming you have a spinner component
+import { Spinner } from '@/components/ui/spinner'
 
-// Dynamically import TinyMCE to avoid SSR issues
 const Editor = dynamic(
   () => import('@tinymce/tinymce-react').then(mod => mod.Editor),
   {
@@ -15,6 +14,14 @@ const Editor = dynamic(
 
 export default function RichTextEditor({ content, onEditorChange, onInit }) {
   const editorRef = useRef(null)
+  const initialContentRef = useRef(content)
+
+  // Handle external content updates and update tinyMCE's content
+  useEffect(() => {
+    if (editorRef.current && content !== editorRef.current.getContent()) {
+      editorRef.current.setContent(content)
+    }
+  }, [content])
 
   return (
     <Editor
@@ -23,12 +30,13 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
         editorRef.current = editor
         if (onInit) onInit(evt, editor)
       }}
-      initialValue={content}
-      value={content}
+      initialValue={initialContentRef.current}
       onEditorChange={onEditorChange}
       init={{
         height: "100%",
         menubar: true,
+        branding: false,
+        resize: false,
         plugins: [
           'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
           'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
