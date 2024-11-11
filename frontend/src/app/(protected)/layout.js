@@ -13,7 +13,7 @@ export default function ProtectedLayout({ children }) {
       case "home":
         return "New Project"
       default:
-        return "Meridian Web Application"
+        return "CIBC Digital Pods"
     }
   }
 

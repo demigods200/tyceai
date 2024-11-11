@@ -37,6 +37,7 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
         menubar: true,
         branding: false,
         resize: false,
+        content_css: "tinymce-styles.css",
         plugins: [
           'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
           'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',

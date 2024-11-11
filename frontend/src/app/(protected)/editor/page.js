@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
 import ChatSection from "@/components/chat/ChatSection"
 import { useChat } from "@/hooks/use-chat"
 import { X, MessageSquare } from "lucide-react"
@@ -12,7 +12,7 @@ export default function EditorPage() {
   const [isChatOpen, setIsChatOpen] = useState(true)
   const isDragging = useRef(false)
   const editorRef = useRef(null)
-  const [content, setContent] = useState('<p>Initial content</p>')
+  const [content, setContent] = useState('<p>Loading...</p>')
 
   const [messages, setMessages] = useState([])
   const { isLoading, error, sendMessage } = useChat({
@@ -23,6 +23,23 @@ export default function EditorPage() {
       // For example: updating UI elements, triggering animations, etc.
     },
   })
+
+  useEffect(() => {
+    async function loadInitialContent() {
+      try {
+        const response = await fetch('/cibc_digital_pods_sow_wo_css.html')
+        if (!response.ok) {
+          throw new Error('Failed to load document')
+        }
+        const htmlContent = await response.text()
+        setContent(htmlContent)
+      } catch (error) {
+        setContent('<p>Error loading document. Please try again later.</p>')
+      }
+    }
+
+    loadInitialContent()
+  }, [])
 
   const handleMouseDown = (e) => {
     isDragging.current = true
@@ -52,6 +69,9 @@ export default function EditorPage() {
 
   const handleEditorInit = (evt, editor) => {
     editorRef.current = editor
+    if (content !== editor.getContent()) {
+      editor.setContent(content)
+    }
   }
 
   return (
@@ -96,7 +116,7 @@ export default function EditorPage() {
         <div className="px-8 py-4">
           <div className="max-w-[1000px] mx-auto flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <h2 className="text-xl font-semibold">SOW Contract</h2>
+              <h2 className="text-xl font-semibold">Statement of Work</h2>
               <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
             </div>
           </div>
