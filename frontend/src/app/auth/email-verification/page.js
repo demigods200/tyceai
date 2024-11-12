@@ -1,8 +1,10 @@
 "use client"
 
 import { useSearchParams, useRouter } from "next/navigation"
+import { Suspense } from "react"
 
-export default function EmailVerification() {
+// Create a component for the verification content
+function VerificationContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
@@ -10,7 +12,7 @@ export default function EmailVerification() {
   const message = searchParams.get("message")
 
   const handleContinue = () => {
-    router.push("/home") // or wherever your main application starts
+    router.push("/home")
   }
 
   return (
@@ -41,5 +43,18 @@ export default function EmailVerification() {
         </div>
       )}
     </div>
+  )
+}
+
+// Main component with Suspense boundary
+export default function EmailVerification() {
+  return (
+    <Suspense fallback={
+      <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">
+        Loading...
+      </div>
+    }>
+      <VerificationContent />
+    </Suspense>
   )
 }
