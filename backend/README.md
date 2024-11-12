@@ -29,3 +29,9 @@ This is the backend API for the Tyce project built with FastAPI.
 
 #### Sort imports
 `poetry run sort-imports`
+
+
+## Deployment
+
+1. Install Heroky CLI
+`poetry export -f requirements.txt --output requirements.txt --without-hashes`
