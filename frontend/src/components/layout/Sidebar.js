@@ -124,7 +124,7 @@ export default function Sidebar() {
                 isExpanded ? "w-full justify-start p-2" : "w-auto p-2 justify-center"
               } h-auto min-h-[40px]`}>
               <div className={`flex items-center ${isExpanded ? "gap-3" : ""}`}>
-                <Avatar className="h-6 w-6">
+                <Avatar className="h-8 w-8">
                   <AvatarImage src="/profile-photo.jpeg" alt="User" />
                   <AvatarFallback>AC</AvatarFallback>
                 </Avatar>
@@ -137,8 +137,8 @@ export default function Sidebar() {
               variant="ghost"
               size="sm"
               onClick={handleSignOut}
-              className={`${isExpanded ? "w-full justify-start" : "w-auto p-2 justify-center"}`}>
-              <LogOut className={`h-4 w-4 ${isExpanded ? "mr-2" : ""}`} />
+              className={`${isExpanded ? "w-full justify-start p-2 ml-2 mt-2" : "w-auto p-2 ml-2 mt-2 justify-center h-auto"}`}>
+              <LogOut className="h-8 w-8" />
               <span className={isExpanded ? "text-md font-semibold" : "hidden"}>Logout</span>
             </Button>
           </SidebarMenuItem>
