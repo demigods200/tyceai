@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
+import { useRouter } from "next/navigation"
 
 export default function ChatSection({
   messages,
@@ -19,6 +20,7 @@ export default function ChatSection({
   showQuickActions,
   containerClassName = "",
 }) {
+  const router = useRouter()
   const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
 
@@ -35,6 +37,10 @@ export default function ChatSection({
       e.preventDefault()
       handleSubmit(e)
     }
+  }
+
+  const handleGenerateContract = () => {
+    router.push('/editor')
   }
 
   return (
@@ -92,10 +98,20 @@ export default function ChatSection({
               </div>
             </div>
           ))}
+
         </div>
       </ScrollArea>
 
       <div className="pt-4 w-full">
+        <div className="flex items-center justify-center mb-4">
+          <Button 
+            variant="secondary" 
+            size="sm"
+            onClick={handleGenerateContract}
+          >
+            <span className="ml-2">Generate Contract</span>
+          </Button>
+        </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
           <div className="flex items-end gap-2">
             <div className="relative flex-1">

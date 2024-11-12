@@ -192,7 +192,7 @@ export default function HomePage() {
                         </div>
                       </div>
                       <div className="mt-4">
-                        <span className="rounded-full bg-secondary px-2 py-1 text-xs">{deal.industry}</span>
+                        <span className="rounded-full bg-secondary px-2 py-1 text-md">{deal.industry}</span>
                       </div>
                     </CardContent>
                   </Card>

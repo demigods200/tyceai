@@ -14,7 +14,16 @@ export default function EditorPage() {
   const editorRef = useRef(null)
   const [content, setContent] = useState("<p>Loading...</p>")
 
-  const [messages, setMessages] = useState([])
+  const [messages, setMessages] = useState(() => {
+    // Load messages from sessionStorage on initial render
+    if (typeof window !== 'undefined') {
+      const saved = sessionStorage.getItem('chatMessages');
+      sessionStorage.removeItem('chatMessages');
+      return saved ? JSON.parse(saved) : [];
+    }
+    return [];
+  });
+
   const { isLoading, error, sendMessage } = useChat({
     messages,
     setMessages,
@@ -88,6 +97,7 @@ export default function EditorPage() {
               containerClassName="h-full p-4"
               showQuickActions={true}
               messages={messages}
+              attachedFiles={[]}
               isLoading={isLoading}
               error={error}
               onSendMessage={sendMessage}
