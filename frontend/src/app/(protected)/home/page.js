@@ -18,11 +18,11 @@ export default function HomePage() {
 
   const handleFileAttachment = (e) => {
     const files = Array.from(e.target.files)
-    setAttachedFiles(prev => [...prev, ...files])
+    setAttachedFiles((prev) => [...prev, ...files])
   }
 
   const handleFileDelete = (fileName) => {
-    setAttachedFiles(prev => prev.filter(file => file.name !== fileName))
+    setAttachedFiles((prev) => prev.filter((file) => file.name !== fileName))
   }
 
   const handleSubmit = async (e) => {
@@ -116,8 +116,7 @@ export default function HomePage() {
                     <Button
                       variant="secondary"
                       className="w-full h-12 text-[#828282] flex justify-start items-center rounded-t-none border-b border-gray-200"
-                      onClick={() => document.getElementById('file-upload').click()}
-                    >
+                      onClick={() => document.getElementById("file-upload").click()}>
                       <Image src="/paperclip.svg" alt="Attach" width={16} height={16} className="mr-2" />
                       Add documents (meeting notes, client briefings) to start a new project
                     </Button>
@@ -130,7 +129,7 @@ export default function HomePage() {
                     accept=".docx,.txt,.xlsx,.pdf"
                     onChange={handleFileAttachment}
                   />
-                  
+
                   {attachedFiles.length > 0 && (
                     <div className="p-2">
                       {attachedFiles.map((file, index) => (
@@ -144,15 +143,12 @@ export default function HomePage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleFileDelete(file.name)}
-                              className="text-gray-500 hover:text-gray-900"
-                            >
+                              className="text-gray-500 hover:text-gray-900">
                               <X className="h-4 w-4" />
                               <span className="sr-only">Delete</span>
                             </Button>
                           </div>
-                          {index < attachedFiles.length - 1 && (
-                            <div className="mx-2 border-b border-gray-200" />
-                          )}
+                          {index < attachedFiles.length - 1 && <div className="mx-2 border-b border-gray-200" />}
                         </div>
                       ))}
                     </div>

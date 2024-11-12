@@ -88,28 +88,22 @@ export default function Sidebar() {
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem  className="mb-2">
+          <SidebarMenuItem className="mb-2">
             <SidebarMenuButton tooltip="Projects" className="w-full flex justify-start items-center gap-4 ml-2">
               <Image src="/document.svg" alt="Projects" width={22} height={22} />
-              <div>
-                {isExpanded ? <span className="text-md font-semibold">Projects</span> : null}
-              </div>
+              <div>{isExpanded ? <span className="text-md font-semibold">Projects</span> : null}</div>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem  className="mb-2">
+          <SidebarMenuItem className="mb-2">
             <SidebarMenuButton tooltip="Sales Dashboard" className="w-full flex justify-start items-center gap-4 ml-2">
               <Image src="/chart-bar.svg" alt="Dashboard" width={22} height={22} />
-              <div>
-                {isExpanded ? <span className="text-md font-semibold">Sales Dashboard</span> : null}
-              </div>
+              <div>{isExpanded ? <span className="text-md font-semibold">Sales Dashboard</span> : null}</div>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Admin Settings" className="w-full flex justify-start items-center gap-4 ml-2">
               <Image src="/settings.svg" alt="Settings" width={22} height={22} />
-              <div>
-                {isExpanded ? <span className="text-md font-semibold">Settings</span> : null}
-              </div>
+              <div>{isExpanded ? <span className="text-md font-semibold">Settings</span> : null}</div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

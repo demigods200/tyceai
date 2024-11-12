@@ -15,17 +15,17 @@ export default function ChatPage() {
   const { getFiles, clearFiles } = useIndexedDB()
 
   useEffect(() => {
-    let mounted = true;
+    let mounted = true
 
     const initializeChat = async () => {
       const initialMessage = sessionStorage.getItem("initialMessage")
-      
+
       try {
         // Only fetch files if component is still mounted
         if (mounted) {
           const files = await getFiles()
           setAttachedFiles(files)
-          
+
           if (initialMessage) {
             setMessages([
               {
@@ -33,9 +33,9 @@ export default function ChatPage() {
                 content: initialMessage,
               },
             ])
-            
+
             await sendMessage(initialMessage)
-            
+
             sessionStorage.removeItem("initialMessage")
             sessionStorage.removeItem("chatType")
             await clearFiles()
