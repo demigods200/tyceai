@@ -67,41 +67,49 @@ export default function Sidebar() {
       onMouseEnter={() => setIsExpanded(true)}
       onMouseLeave={() => setIsExpanded(false)}>
       <SidebarHeader>
-        <div className="flex items-center h-14 px-2">
+        <div className="flex items-center h-14 ml-4">
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
             className="p-0 hover:bg-transparent"
             onClick={() => router.push("/home")}
             aria-label="Go to home page">
-            <Image src="/tyce-logo.svg" alt="Tyce Logo" width={24} height={24} className="cursor-pointer" />
+            <Image src="/tyce-logo.svg" alt="Tyce Logo" width={26} height={26} className="cursor-pointer" />
           </Button>
         </div>
       </SidebarHeader>
       <SidebarContent className="pt-0 ml-2">
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Create Project" className={isExpanded ? "" : "justify-center px-2"}>
-              <Plus className="h-4 w-4" />
-              <span className={isExpanded ? "" : "hidden"}>Create Project</span>
+          <SidebarMenuItem className="mb-2">
+            <SidebarMenuButton tooltip="Create Project" className="w-full flex justify-start items-center gap-4 ml-2">
+              <Image src="/plus.svg" alt="Create Project" width={26} height={26} />
+              <div className="flex items-center gap-2">
+                {isExpanded ? <span className="text-md font-semibold">Create Project</span> : null}
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem  className="mb-2">
+            <SidebarMenuButton tooltip="Projects" className="w-full flex justify-start items-center gap-4 ml-2">
+              <Image src="/document.svg" alt="Projects" width={22} height={22} />
+              <div>
+                {isExpanded ? <span className="text-md font-semibold">Projects</span> : null}
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem  className="mb-2">
+            <SidebarMenuButton tooltip="Sales Dashboard" className="w-full flex justify-start items-center gap-4 ml-2">
+              <Image src="/chart-bar.svg" alt="Dashboard" width={22} height={22} />
+              <div>
+                {isExpanded ? <span className="text-md font-semibold">Sales Dashboard</span> : null}
+              </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Projects" className={isExpanded ? "" : "justify-center px-2"}>
-              <FileText className="h-4 w-4" />
-              <span className={isExpanded ? "" : "hidden"}>Projects</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Sales Dashboard" className={isExpanded ? "" : "justify-center px-2"}>
-              <BarChart3 className="h-4 w-4" />
-              <span className={isExpanded ? "" : "hidden"}>Sales Dashboard</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Admin Settings" className={isExpanded ? "" : "justify-center px-2"}>
-              <Settings className="h-4 w-4" />
-              <span className={isExpanded ? "" : "hidden"}>Admin Settings</span>
+            <SidebarMenuButton tooltip="Admin Settings" className="w-full flex justify-start items-center gap-4 ml-2">
+              <Image src="/settings.svg" alt="Settings" width={22} height={22} />
+              <div>
+                {isExpanded ? <span className="text-md font-semibold">Settings</span> : null}
+              </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -115,12 +123,12 @@ export default function Sidebar() {
               className={`${
                 isExpanded ? "w-full justify-start p-2" : "w-auto p-2 justify-center"
               } h-auto min-h-[40px]`}>
-              <div className={`flex items-center ${isExpanded ? "gap-2" : ""}`}>
+              <div className={`flex items-center ${isExpanded ? "gap-3" : ""}`}>
                 <Avatar className="h-6 w-6">
                   <AvatarImage src="/profile-photo.jpeg" alt="User" />
                   <AvatarFallback>AC</AvatarFallback>
                 </Avatar>
-                <span className={`text-sm font-medium ${isExpanded ? "" : "hidden"}`}>Account</span>
+                <span className={`${isExpanded ? "text-md font-semibold" : "hidden"}`}>Account</span>
               </div>
             </Button>
           </SidebarMenuItem>
@@ -129,9 +137,9 @@ export default function Sidebar() {
               variant="ghost"
               size="sm"
               onClick={handleSignOut}
-              className={`${isExpanded ? "w-full justify-start" : "w-auto justify-center"}`}>
+              className={`${isExpanded ? "w-full justify-start" : "w-auto p-2 justify-center"}`}>
               <LogOut className={`h-4 w-4 ${isExpanded ? "mr-2" : ""}`} />
-              <span className={isExpanded ? "" : "hidden"}>Logout</span>
+              <span className={isExpanded ? "text-md font-semibold" : "hidden"}>Logout</span>
             </Button>
           </SidebarMenuItem>
         </SidebarMenu>
