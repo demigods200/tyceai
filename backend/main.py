@@ -11,8 +11,8 @@ app = FastAPI(title="Tyce API", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "tyce-h3iamv770-arthurs-projects-6990966c.vercel.app",
-        "app.tyce.io",
+        "https://tyce-h3iamv770-arthurs-projects-6990966c.vercel.app",
+        "https://app.tyce.io",
         "http://localhost:3000"
     ],
     allow_credentials=True,
