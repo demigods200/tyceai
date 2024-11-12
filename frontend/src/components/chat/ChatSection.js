@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef } from "react"
 import { Send, Paperclip } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -12,6 +12,7 @@ import remarkGfm from "remark-gfm"
 
 export default function ChatSection({
   messages,
+  attachedFiles,
   isLoading,
   error,
   onSendMessage,
@@ -77,6 +78,16 @@ export default function ChatSection({
                   </ReactMarkdown>
                 ) : (
                   message.content
+                )}
+                {index === 0 && attachedFiles.length > 0 && (
+                  <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
+                    {attachedFiles.map((file, fileIndex) => (
+                      <div key={fileIndex} className="flex items-center space-x-2">
+                        <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
+                        <span className="text-sm text-gray-700">{file.name}</span>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             </div>

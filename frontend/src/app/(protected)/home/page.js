@@ -7,23 +7,45 @@ import { Textarea } from "@/components/ui/textarea"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import Image from "next/image"
+import { X } from "lucide-react"
+import { useIndexedDB } from "@/hooks/use-indexed-db"
 
 export default function HomePage() {
   const router = useRouter()
   const [message, setMessage] = useState("")
+  const [attachedFiles, setAttachedFiles] = useState([])
+  const { saveFiles } = useIndexedDB()
 
-  const handleSubmit = (e) => {
-    e?.preventDefault()
-    if (!message.trim()) return
-
-    // Store message in sessionStorage before navigation
-    sessionStorage.setItem("initialMessage", message)
-    router.push("/chat")
+  const handleFileAttachment = (e) => {
+    const files = Array.from(e.target.files)
+    setAttachedFiles(prev => [...prev, ...files])
   }
 
-  const handleContractClick = () => {
+  const handleFileDelete = (fileName) => {
+    setAttachedFiles(prev => prev.filter(file => file.name !== fileName))
+  }
+
+  const handleSubmit = async (e) => {
+    e?.preventDefault()
+    if (!message.trim() && attachedFiles.length === 0) return
+
+    try {
+      sessionStorage.setItem("initialMessage", message)
+      if (attachedFiles.length > 0) {
+        await saveFiles(attachedFiles)
+      }
+      router.push("/chat")
+    } catch (error) {
+      console.error("Error saving files:", error)
+    }
+  }
+
+  const handleContractClick = async () => {
     sessionStorage.setItem("initialMessage", "Hi Tyce, I need assistance to contract a project.")
     sessionStorage.setItem("chatType", "contract")
+    if (attachedFiles.length > 0) {
+      await saveFiles(attachedFiles)
+    }
     router.push("/chat")
   }
 
@@ -54,7 +76,7 @@ export default function HomePage() {
         <div className="mt-8 text-center">
           <div className="mx-auto max-w-2xl">
             <Image src="/tyce-logo.svg" alt="Tyce" width={100} height={100} className="mx-auto mb-8" />
-            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Agent.</h2>
+            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Partner.</h2>
             <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
             <div className="mt-6 flex justify-center gap-4">
@@ -89,12 +111,53 @@ export default function HomePage() {
                 </Button>
               </form>
               <div>
-                <Button
-                  variant="secondary"
-                  className="w-full h-12 rounded-t-none text-[#828282] flex justify-start items-center">
-                  <Image src="/paperclip.svg" alt="Attach" width={16} height={16} />
-                  Add documents (meeting notes, client briefings) to start a new project
-                </Button>
+                <div className="bg-gray-50 rounded-lg">
+                  <label htmlFor="file-upload">
+                    <Button
+                      variant="secondary"
+                      className="w-full h-12 text-[#828282] flex justify-start items-center rounded-t-none border-b border-gray-200"
+                      onClick={() => document.getElementById('file-upload').click()}
+                    >
+                      <Image src="/paperclip.svg" alt="Attach" width={16} height={16} className="mr-2" />
+                      Add documents (meeting notes, client briefings) to start a new project
+                    </Button>
+                  </label>
+                  <input
+                    id="file-upload"
+                    type="file"
+                    className="hidden"
+                    multiple
+                    accept=".docx,.txt,.xlsx,.pdf"
+                    onChange={handleFileAttachment}
+                  />
+                  
+                  {attachedFiles.length > 0 && (
+                    <div className="p-2">
+                      {attachedFiles.map((file, index) => (
+                        <div key={file.name}>
+                          <div className="flex items-center justify-between p-2">
+                            <div className="flex items-center space-x-2">
+                              <Image src="/document.svg" alt="Document" width={16} height={16} />
+                              <span className="text-sm text-[#828282] font-medium">{file.name}</span>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleFileDelete(file.name)}
+                              className="text-gray-500 hover:text-gray-900"
+                            >
+                              <X className="h-4 w-4" />
+                              <span className="sr-only">Delete</span>
+                            </Button>
+                          </div>
+                          {index < attachedFiles.length - 1 && (
+                            <div className="mx-2 border-b border-gray-200" />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
