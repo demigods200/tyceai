@@ -51,14 +51,13 @@ export default function HomePage() {
   return (
     <main className="flex-1 overflow-auto">
       <div className="max-w-4xl w-full mx-auto p-8">
-        <div className="mt-12 text-center">
+        <div className="mt-8 text-center">
           <div className="mx-auto max-w-2xl">
+            <Image src="/tyce-logo.svg" alt="Tyce" width={100} height={100} className="mx-auto mb-8" />
             <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Agent.</h2>
-            <p className="mt-2 text-xl text-muted-foreground">I&apos;m here to help you sell projects.</p>
+            <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
-            <h3 className="mt-8 text-lg font-medium">What do you need assistance with today?</h3>
-
-            <div className="mt-4 flex justify-center gap-4">
+            <div className="mt-6 flex justify-center gap-4">
               {["RFP", "Pricing", "Marketing", "Contract"].map((text) => (
                 <Button
                   key={text}
@@ -75,7 +74,7 @@ export default function HomePage() {
                 <Textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Let me know how I can help you!"
+                  placeholder="Ask a question or perform an action on any document"
                   className="min-h-[80px] pr-12 resize-none"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
