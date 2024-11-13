@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 
 export default function ChatSection({
   messages,
@@ -21,6 +21,7 @@ export default function ChatSection({
   containerClassName = "",
 }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
 
@@ -103,15 +104,16 @@ export default function ChatSection({
       </ScrollArea>
 
       <div className="pt-4 w-full">
+        {messages.length >= 7 && pathname === '/chat' ? 
         <div className="flex items-center justify-center mb-4">
           <Button 
-            variant="secondary" 
+            variant="default" 
             size="sm"
             onClick={handleGenerateContract}
           >
-            <span className="ml-2">Generate Contract</span>
+            <span>Generate Contract</span>
           </Button>
-        </div>
+        </div> : <div/>}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
           <div className="flex items-end gap-2">
             <div className="relative flex-1">
