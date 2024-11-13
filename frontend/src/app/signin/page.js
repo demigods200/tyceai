@@ -39,7 +39,7 @@ export default function PageJs() {
       <div className="flex w-1/2 flex-col justify-center p-12">
         <div className="flex items-center gap-12 mb-8">
           <div>
-            <Image src="/tyce-logo.svg" alt="Tyce Logo" width={100} height={100} />
+            <Image src="/tyce-logo-white.svg" alt="Tyce Logo" width={100} height={100} />
           </div>
           <div>
             <h1 className="my-2 text-6xl font-bold">Tyce</h1>

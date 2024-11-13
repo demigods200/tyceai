@@ -28,7 +28,7 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
       const timer = setTimeout(() => {
         editorRef.current.setContent(content)
         setIsContentLoading(false)
-      }, 5000)
+      }, 6000)
 
       return () => clearTimeout(timer)
     }
