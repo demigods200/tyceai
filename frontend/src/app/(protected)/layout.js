@@ -19,7 +19,7 @@ export default function ProtectedLayout({ children }) {
 
   return (
     <SidebarProvider>
-      <div className="flex h-screen w-screen">
+      <div className="flex h-screen w-screen bg-main">
         <Sidebar />
         <div className="flex flex-col flex-1 ml-16">
           <Navbar title={getTitle()} />

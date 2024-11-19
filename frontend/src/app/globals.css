@@ -21,6 +21,9 @@ body {
     --sidebar-width-collapsed: 4rem; /* 64px */
     --navbar-height: 4rem; /* 64px */
     --chat-button-offset: 1rem; /* 16px */
+
+    --background-main: 0 0% 98% 100%;
+    --background-navbar: 0 0% 98% 100%;
   }
   .dark {
     --sidebar-background: 240 5.9% 10%;
@@ -31,5 +34,15 @@ body {
     --sidebar-accent-foreground: 240 4.8% 95.9%;
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer utilities {
+  .bg-main {
+    @apply bg-[hsl(var(--background-main))];
+  }
+  
+  .bg-navbar {
+    @apply bg-[hsl(var(--background-navbar))];
   }
 }

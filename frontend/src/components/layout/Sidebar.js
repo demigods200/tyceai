@@ -63,7 +63,7 @@ export default function Sidebar() {
   return (
     <SidebarComponent
       collapsible="none"
-      className={`fixed top-0 left-0 h-full transition-all duration-200 z-50 ${isExpanded ? "w-64" : "w-16"}`}
+      className={`fixed top-0 left-0 h-full transition-all duration-200 z-50 border-r shadow-lg ${isExpanded ? "w-64" : "w-16"}`}
       onMouseEnter={() => setIsExpanded(true)}
       onMouseLeave={() => setIsExpanded(false)}>
       <SidebarHeader>
