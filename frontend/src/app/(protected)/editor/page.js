@@ -113,7 +113,7 @@ export default function EditorPage() {
         <Button
           variant="outline"
           size="icon"
-          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-50"
+          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-10"
           onClick={() => setIsChatOpen(true)}>
           <MessageSquare className="h-5 w-5" />
         </Button>

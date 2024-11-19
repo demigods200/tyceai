@@ -107,7 +107,7 @@ export default function Sidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
 
-          <Collapsible defaultOpen className="group/collapsible mb-2">
+          <Collapsible className="group/collapsible mb-2">
             <SidebarMenuItem>
               <CollapsibleTrigger asChild>
                 <SidebarMenuButton tooltip="Projects" className="w-full flex justify-start items-center gap-4 ml-2">

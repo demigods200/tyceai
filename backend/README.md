@@ -35,3 +35,5 @@ This is the backend API for the Tyce project built with FastAPI.
 
 1. Install Heroky CLI
 `poetry export -f requirements.txt --output requirements.txt --without-hashes`
+
+From root project folder: `git subtree push --prefix backend heroku main`
