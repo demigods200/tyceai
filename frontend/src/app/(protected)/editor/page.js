@@ -123,7 +123,7 @@ export default function EditorPage() {
         style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }}
         className="h-full bg-gray-100 dark:bg-gray-900 flex flex-col">
         {/* Document Header */}
-        <div className="px-8 py-4">
+        <div className="px-8 pt-4">
           <div className="max-w-[1000px] mx-auto flex items-center justify-between">
             <div className="flex items-center gap-4">
               <h2 className="text-xl font-semibold">Statement of Work</h2>
