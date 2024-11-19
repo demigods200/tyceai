@@ -15,7 +15,7 @@ class ChatService:
 2. What type of contract you want to generate? Time & Material, Fixed Price or Staff Augmentation?
 
 3. {
-    "text": "What is the most relevant project that you want to include when generating this contract?",
+    "text": "I found 3 most relevant projects. What is the most relevant project that you want to include when generating this contract?",
     "type": "ProjectCard",
     "props": [
         {
