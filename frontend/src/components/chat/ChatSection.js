@@ -19,8 +19,8 @@ const ComponentRenderer = ({ content }) => {
     case "ProjectCard":
       return (
         <div className="space-y-4">
-          {text && <p className="text-sm font-small">{text}</p>}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {text && <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{text}</p>}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 auto-rows-fr">
             {Array.isArray(props) ? props.map((project, index) => (
               <ProjectCard key={index} {...project} />
             )) : <ProjectCard {...props} />}
