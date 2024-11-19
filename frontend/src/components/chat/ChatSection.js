@@ -10,6 +10,27 @@ import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { useRouter, usePathname } from "next/navigation"
+import ProjectCard from "./ProjectCard"
+
+const ComponentRenderer = ({ content }) => {
+  const { type, props, text } = content
+  
+  switch (type) {
+    case "ProjectCard":
+      return (
+        <div className="space-y-4">
+          {text && <p className="text-sm font-small">{text}</p>}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {Array.isArray(props) ? props.map((project, index) => (
+              <ProjectCard key={index} {...project} />
+            )) : <ProjectCard {...props} />}
+          </div>
+        </div>
+      )
+    default:
+      return <p>Unsupported component type: {type}</p>
+  }
+}
 
 export default function ChatSection({
   messages,
@@ -44,6 +65,57 @@ export default function ChatSection({
     router.push('/editor')
   }
 
+  const processContent = (content) => {
+    try {
+      if (content.startsWith('{')) {
+        try {
+          const jsonContent = JSON.parse(content);
+          return <ComponentRenderer content={jsonContent} />;
+        } catch {
+          // If JSON parsing fails, treat as regular content
+          return null;
+        }
+      }
+
+      // Regular text content
+      return (
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          components={{
+            p: ({ children }) => <p className="my-0">{children}</p>,
+            pre: ({ node, ...props }) => (
+              <div className="overflow-auto p-2 bg-gray-200 dark:bg-gray-900 rounded-md">
+                <pre {...props} />
+              </div>
+            ),
+            code: ({ node, inline, ...props }) =>
+              inline ? (
+                <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} />
+              ) : (
+                <code {...props} />
+              ),
+          }}>
+          {content}
+        </ReactMarkdown>
+      );
+    } catch (error) {
+      console.error('Error processing content:', error);
+      return content; // Fallback to raw content
+    }
+  };
+
+  const renderMessage = (message) => {
+    if (message.role === 'user') {
+      return message.content;
+    }
+
+    return (
+      <div>
+        {processContent(message.content)}
+      </div>
+    );
+  };
+
   return (
     <div className={cn("flex flex-col", containerClassName)}>
       <ScrollArea className="flex-1 mb-4">
@@ -59,33 +131,12 @@ export default function ChatSection({
               />
               <div
                 className={cn(
-                  "rounded-lg px-4 py-2",
+                  "rounded-lg px-4 py-4",
                   "bg-gray-100 dark:bg-gray-800",
                   "break-all",
                   "inline-block max-w-full prose dark:prose-invert prose-sm",
                 )}>
-                {message.role === "assistant" ? (
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      p: ({ children }) => <p className="mb-0">{children}</p>,
-                      pre: ({ node, ...props }) => (
-                        <div className="overflow-auto my-2 p-2 bg-gray-200 dark:bg-gray-900 rounded-md">
-                          <pre {...props} />
-                        </div>
-                      ),
-                      code: ({ node, inline, ...props }) =>
-                        inline ? (
-                          <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} />
-                        ) : (
-                          <code {...props} />
-                        ),
-                    }}>
-                    {message.content.trim()}
-                  </ReactMarkdown>
-                ) : (
-                  message.content
-                )}
+                {renderMessage(message)}
                 {index === 0 && attachedFiles.length > 0 && (
                   <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
                     {attachedFiles.map((file, fileIndex) => (

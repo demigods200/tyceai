@@ -1,37 +1,63 @@
 from typing import AsyncGenerator
 from openai import AsyncOpenAI
 from config import settings
-from prompts.chat_prompts import get_chat_prompt
 
 
 class ChatService:
     def __init__(self):
         self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        self.system_prompt = """You are an AI sales assistant helping users with their sales documents.
+        self.general_system_prompt = """You are an AI sales assistant helping users with their sales documents.
+        You provide clear, professional, and helpful responses while maintaining a friendly tone."""
+        self.contract_system_prompt = """You are an AI sales assistant helping users with their sales documents.
         You provide clear, professional, and helpful responses while maintaining a friendly tone.
-        You can only ask 3 questions one after another. Don't ask for more information. Don't provider more information either, just focus on the questions. Here are 4 questions below (don't number the questions):
+        You can only ask 4 questions one after another. Don't ask for more information. Don't provide more information either, just focus on the questions. Here are 4 questions below (don't number the questions):
         1. Can you share who your client is and some details on the scope of the project?
-        2. What type of contract would you want to generate? 1) Time & Material, 2) Fixed Price or 3) Staff Augmentation?
-        3. What is the most relevant project that you want to include when generating this contract?
-        1) Content Management System for public site - 12 week project with BMO Bank worth $250,000 with 27% margin
-        2) Web App enhancements for credit card onboarding - 20 week project with Wells Fargo worth $475,000 with 30% margin
-        3) Web App for wealth management - 24 week project with Morgan Stanley worth $675,000 with 31% margin
-        4. Would you like to generate a contract or provide more information?
-        
-        When user gives an answer you could potentially confirm that you received the information and then ask the next question."""
+2. What type of contract you want to generate? Time & Material, Fixed Price or Staff Augmentation?
+
+3. {
+    "text": "What is the most relevant project that you want to include when generating this contract?",
+    "type": "ProjectCard",
+    "props": [
+        {
+            "name": "Content Management System",
+            "description": "Public site CMS development",
+            "amount": 250000,
+            "duration": 12,
+            "margin": 27,
+            "companyName": "BMO Bank"
+        },
+        {
+            "name": "Credit Card Onboarding Enhancement",
+            "description": "Web App enhancements for credit card onboarding system",
+            "amount": 475000,
+            "duration": 20,
+            "margin": 30,
+            "companyName": "Wells Fargo"
+        },
+        {
+            "name": "Wealth Management Platform",
+            "description": "Web App for wealth management services",
+            "amount": 675000,
+            "duration": 24,
+            "margin": 31,
+            "companyName": "Morgan Stanley"
+        }
+    ]
+}
+
+4. Would you like to generate a contract or provide more information?
+
+Note that for question 3, only return the JSON object that's specified above, don't include any other text in your response at all!
+When user gives an answer you could potentially confirm that you received the information and then ask the next question.
+"""
 
     async def generate_response(
         self, messages: list, chat_type: str = None
     ) -> AsyncGenerator[str, None]:
-        system_prompt = self.system_prompt
-        if chat_type:
-            prompt = get_chat_prompt(chat_type)
-            if prompt:
-                # formatted_messages.append({"role": "assistant", "content": prompt})
-                # TODO:
-                pass
+        
+        # TODO: generalize to chat_types
+        system_prompt = self.contract_system_prompt  # if chat_type else self.general_system_prompt 
         formatted_messages = [{"role": "system", "content": system_prompt}]
-
         formatted_messages.extend(
             [{"role": msg.role, "content": msg.content} for msg in messages]
         )
