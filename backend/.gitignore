@@ -27,7 +27,6 @@ logs/
 
 
 # Poetry
-poetry.lock
 dist/
 *.pyc
 
