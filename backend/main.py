@@ -13,7 +13,8 @@ app.add_middleware(
     allow_origins=[
         "https://tyce-h3iamv770-arthurs-projects-6990966c.vercel.app",
         "https://app.tyce.io",
-        "http://localhost:3000"
+        "http://localhost:3000",
+        "https://tyce-backend-z5slp.ondigitalocean.app/"
     ],
     allow_credentials=True,
     allow_methods=["*"],
