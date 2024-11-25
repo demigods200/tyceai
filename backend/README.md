@@ -6,13 +6,24 @@ This is the backend API for the Tyce project built with FastAPI.
 
 - Python 3.12+
 - Poetry (Python package manager)
+- Docker and Docker Compose
 
 ## Installation
 
 1. Install Poetry (if not already installed), by following the instructions [here](https://python-poetry.org/docs/#installation).
 2. Install the dependencies:  
 `poetry install`
+3. Create `.env` file by copying `.env.example` and filling in the values.
 
+## Running locally
+
+1. `poetry shell`
+2. `poetry run uvicorn main:app --reload`
+
+## Running with Docker
+
+1. `docker build -t tyce-backend .`
+2. `docker run -p 8000:8000 --env-file .env tyce-backend`
 
 ## Poetry Commands
 #### Enter the Poetry shell
