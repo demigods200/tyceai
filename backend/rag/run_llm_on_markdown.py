@@ -1,14 +1,14 @@
 from anthropic import Anthropic
 import os
-from dotenv import load_dotenv
 from typing import Optional
 import argparse
 from pathlib import Path
 
-load_dotenv()
+from config import settings
+
 
 def process_with_claude(markdown_content: str, prompt_type: str) -> Optional[str]:
-    anthropic = Anthropic(api_key=os.getenv('ANTHROPIC_API_KEY'))
+    anthropic = Anthropic(api_key=settings.ANTHROPIC_API_KEY)
     
     prompt = '"""\n' + markdown_content + '\n"""\n'
     summary_prompt = "summarize the file above which is in github flavoured markdown format. Give an executive summary first, and the brief summary of each section, if there is a table in the section, summarize the table too. When giving a summary include key hightlights and most important details."

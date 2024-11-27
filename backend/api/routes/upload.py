@@ -1,11 +1,10 @@
 from fastapi import APIRouter, HTTPException
 import boto3
 from botocore.exceptions import ClientError
-import os
-from dotenv import load_dotenv
-from models.upload import PresignedUrlRequest
 
-load_dotenv()
+from models.upload import PresignedUrlRequest
+from config import settings
+
 
 router = APIRouter(prefix="/api/upload", tags=["upload"])
 
@@ -14,9 +13,9 @@ async def get_presigned_url(request: PresignedUrlRequest):
     try:
         s3_client = boto3.client(
             's3',
-            aws_access_key_id=os.getenv('AWS_ACCESS_KEY_ID'),
-            aws_secret_access_key=os.getenv('AWS_SECRET_ACCESS_KEY'),
-            region_name=os.getenv('AWS_REGION')
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION
         )
         
         urls = []
@@ -26,7 +25,7 @@ async def get_presigned_url(request: PresignedUrlRequest):
                 presigned_url = s3_client.generate_presigned_url(
                     'put_object',
                     Params={
-                        'Bucket': os.getenv('S3_BUCKET_NAME'),
+                        'Bucket': settings.S3_BUCKET_NAME,
                         'Key': s3_key,
                         'ContentType': content_type
                     },
