@@ -1,16 +1,20 @@
 "use client"
 
 import { useState, useRef } from "react"
-import { Send, Paperclip } from "lucide-react"
+import { Send, Paperclip, Upload, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/stylingUtils"
 import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import { useRouter, usePathname } from "next/navigation"
 import ProjectCard from "./ProjectCard"
+import { Progress } from "@/components/ui/progress"
+import { UploadFolder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
+import { useToast } from "@/hooks/use-toast"
+import { validateFiles } from "@/lib/fileUtils"
 
 const ComponentRenderer = ({ content }) => {
   const { type, props, text } = content
@@ -45,10 +49,14 @@ export default function ChatSection({
   const pathname = usePathname()
   const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
+  const [uploadingFiles, setUploadingFiles] = useState([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef(null);
+  const { toast } = useToast()
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    if (!inputMessage.trim() || isLoading) return
+    if (!inputMessage.trim() || isLoading || isUploading) return
 
     onSendMessage(inputMessage)
     setInputMessage("")
@@ -116,6 +124,69 @@ export default function ChatSection({
     );
   };
 
+  const handleFileSelect = async (e) => {
+    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files);
+
+    if (hasInvalidFiles) {
+      toast({
+        title: "Invalid file type",
+        description: "Only .doc, .docx, .txt, and .md files are allowed.",
+        variant: "destructive",
+      });
+    }
+
+    if (!validFiles.length) return;
+
+    setIsUploading(true);
+    setUploadingFiles(validFiles.map(file => ({
+      file,
+      progress: 0,
+      status: 'pending'
+    })));
+
+    try {
+      const { urls } = await getPresignedUrls(validFiles, UploadFolder.CHAT_UPLOADS);
+      
+      await Promise.all(
+        validFiles.map(async (file, index) => {
+          try {
+            await uploadFileToS3(
+              urls[index].presigned_url,
+              file,
+              (progress) => {
+                setUploadingFiles(current =>
+                  current.map((f, i) =>
+                    i === index ? { ...f, progress } : f
+                  )
+                );
+              }
+            );
+
+            setUploadingFiles(current =>
+              current.map((f, i) =>
+                i === index ? { ...f, status: 'completed' } : f
+              )
+            );
+          } catch (error) {
+            setUploadingFiles(current =>
+              current.map((f, i) =>
+                i === index ? { ...f, status: 'error' } : f
+              )
+            );
+          }
+        })
+      );
+    } catch (error) {
+      console.error('Upload error:', error);
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const removeFile = (index) => {
+    setUploadingFiles(current => current.filter((_, i) => i !== index));
+  };
+
   return (
     <div className={cn("flex flex-col", containerClassName)}>
       <ScrollArea className="flex-1 mb-4">
@@ -165,6 +236,26 @@ export default function ChatSection({
             <span>Generate Contract</span>
           </Button>
         </div> : <div/>}
+        {uploadingFiles.length > 0 && (
+          <div className="mb-4 space-y-2">
+            {uploadingFiles.map((file, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <div className="flex-1">
+                  <div className="flex justify-between mb-1">
+                    <span className="text-sm">{file.file.name}</span>
+                    <button
+                      onClick={() => removeFile(index)}
+                      className="text-gray-500 hover:text-gray-700"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <Progress value={file.progress} className="h-2" />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
           <div className="flex items-end gap-2">
             <div className="relative flex-1">
@@ -178,10 +269,29 @@ export default function ChatSection({
                 rows={1}
               />
               <div className="absolute bottom-2 right-2 left-2 flex justify-between bg-background">
-                <Button type="button" size="icon" variant="ghost">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  className="hidden"
+                  multiple
+                  accept=".doc,.docx,.txt,.md"
+                  onChange={handleFileSelect}
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                >
                   <Paperclip className="h-4 w-4" />
                 </Button>
-                <Button type="submit" size="icon" variant="ghost">
+                <Button
+                  type="submit"
+                  size="icon"
+                  variant="ghost"
+                  disabled={isUploading}
+                >
                   <Send className="h-4 w-4" />
                 </Button>
               </div>
