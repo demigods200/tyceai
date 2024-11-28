@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Query
 import boto3
 from botocore.exceptions import ClientError
 from config import settings
-from models.upload import S3Folder, PresignedUrlRequest
+from models.s3 import S3Folder, PresignedUrlRequest
 
 from config import settings
 
