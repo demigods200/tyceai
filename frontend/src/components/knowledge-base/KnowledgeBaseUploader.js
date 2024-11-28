@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect } from "react"
 import FileUpload from "@/components/shared/FileUpload"
 import { S3Folder } from "@/services/uploadService"
 import KnowledgeBaseFileList from "./KnowledgeBaseFileList"
@@ -16,37 +16,37 @@ export default function KnowledgeBaseUploader() {
   const fetchInitialFiles = async () => {
     try {
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` + 
-        new URLSearchParams({
-          folder: S3Folder.KNOWLEDGE_BASE_UPLOADS,
-          include_folders: 'false',
-          recursive: 'false'
-        })
+        `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
+          new URLSearchParams({
+            folder: S3Folder.KNOWLEDGE_BASE_UPLOADS,
+            include_folders: "false",
+            recursive: "false",
+          }),
       )
-      
-      if (!response.ok) throw new Error('Failed to fetch files')
+
+      if (!response.ok) throw new Error("Failed to fetch files")
       const data = await response.json()
-      
+
       const sortedFiles = data
-        .filter(file => !file.isFolder)
+        .filter((file) => !file.isFolder)
         .sort((a, b) => new Date(b.uploadDate) - new Date(a.uploadDate))
-      
+
       setFiles(sortedFiles)
     } catch (error) {
-      console.error('Error fetching files:', error)
+      console.error("Error fetching files:", error)
     }
   }
 
   const handleUploadProgress = (fileName, progress) => {
-    setUploadProgress(prev => ({
+    setUploadProgress((prev) => ({
       ...prev,
-      [fileName]: progress
+      [fileName]: progress,
     }))
   }
 
   const handleUploadComplete = (fileName, fileSize) => {
     // Remove from progress
-    setUploadProgress(prev => {
+    setUploadProgress((prev) => {
       const newProgress = { ...prev }
       delete newProgress[fileName]
       return newProgress
@@ -58,23 +58,20 @@ export default function KnowledgeBaseUploader() {
       name: fileName,
       size: fileSize,
       uploadDate: new Date().toISOString(),
-      isFolder: false
+      isFolder: false,
     }
 
-    setFiles(prev => [newFile, ...prev])
+    setFiles((prev) => [newFile, ...prev])
   }
 
   return (
     <div className="space-y-6">
-      <FileUpload 
+      <FileUpload
         folderType={S3Folder.KNOWLEDGE_BASE_UPLOADS}
         onUploadProgress={handleUploadProgress}
         onUploadComplete={handleUploadComplete}
       />
-      <KnowledgeBaseFileList 
-        files={files}
-        uploadProgress={uploadProgress} 
-      />
+      <KnowledgeBaseFileList files={files} uploadProgress={uploadProgress} />
     </div>
   )
 }

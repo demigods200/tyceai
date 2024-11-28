@@ -49,11 +49,10 @@ function VerificationContent() {
 // Main component with Suspense boundary
 export default function EmailVerification() {
   return (
-    <Suspense fallback={
-      <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">
-        Loading...
-      </div>
-    }>
+    <Suspense
+      fallback={
+        <div className="flex flex-col items-center justify-center min-h-screen bg-black text-white">Loading...</div>
+      }>
       <VerificationContent />
     </Suspense>
   )

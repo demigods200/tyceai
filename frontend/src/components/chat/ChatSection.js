@@ -18,16 +18,18 @@ import { validateFiles } from "@/lib/fileUtils"
 
 const ComponentRenderer = ({ content }) => {
   const { type, props, text } = content
-  
+
   switch (type) {
     case "ProjectCard":
       return (
         <div className="space-y-4">
           {text && <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{text}</p>}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
-            {Array.isArray(props) ? props.map((project, index) => (
-              <ProjectCard key={index} {...project} />
-            )) : <ProjectCard {...props} />}
+            {Array.isArray(props) ? (
+              props.map((project, index) => <ProjectCard key={index} {...project} />)
+            ) : (
+              <ProjectCard {...props} />
+            )}
           </div>
         </div>
       )
@@ -49,9 +51,9 @@ export default function ChatSection({
   const pathname = usePathname()
   const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
-  const [uploadingFiles, setUploadingFiles] = useState([]);
-  const [isUploading, setIsUploading] = useState(false);
-  const fileInputRef = useRef(null);
+  const [uploadingFiles, setUploadingFiles] = useState([])
+  const [isUploading, setIsUploading] = useState(false)
+  const fileInputRef = useRef(null)
   const { toast } = useToast()
 
   const handleSubmit = (e) => {
@@ -70,18 +72,18 @@ export default function ChatSection({
   }
 
   const handleGenerateContract = () => {
-    router.push('/editor')
+    router.push("/editor")
   }
 
   const processContent = (content) => {
     try {
-      if (content.startsWith('{')) {
+      if (content.startsWith("{")) {
         try {
-          const jsonContent = JSON.parse(content);
-          return <ComponentRenderer content={jsonContent} />;
+          const jsonContent = JSON.parse(content)
+          return <ComponentRenderer content={jsonContent} />
         } catch {
           // If JSON parsing fails, treat as regular content
-          return null;
+          return null
         }
       }
 
@@ -97,95 +99,73 @@ export default function ChatSection({
               </div>
             ),
             code: ({ node, inline, ...props }) =>
-              inline ? (
-                <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} />
-              ) : (
-                <code {...props} />
-              ),
+              inline ? <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} /> : <code {...props} />,
           }}>
           {content}
         </ReactMarkdown>
-      );
+      )
     } catch (error) {
-      console.error('Error processing content:', error);
-      return content; // Fallback to raw content
+      console.error("Error processing content:", error)
+      return content // Fallback to raw content
     }
-  };
+  }
 
   const renderMessage = (message) => {
-    if (message.role === 'user') {
-      return message.content;
+    if (message.role === "user") {
+      return message.content
     }
 
-    return (
-      <div>
-        {processContent(message.content)}
-      </div>
-    );
-  };
+    return <div>{processContent(message.content)}</div>
+  }
 
   const handleFileSelect = async (e) => {
-    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files);
+    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
 
     if (hasInvalidFiles) {
       toast({
         title: "Invalid file type",
         description: "Only .doc, .docx, .txt, and .md files are allowed.",
         variant: "destructive",
-      });
+      })
     }
 
-    if (!validFiles.length) return;
+    if (!validFiles.length) return
 
-    setIsUploading(true);
-    setUploadingFiles(validFiles.map(file => ({
-      file,
-      progress: 0,
-      status: 'pending'
-    })));
+    setIsUploading(true)
+    setUploadingFiles(
+      validFiles.map((file) => ({
+        file,
+        progress: 0,
+        status: "pending",
+      })),
+    )
 
     try {
-      const { urls } = await getPresignedUrls(validFiles, S3Folder.CHAT_UPLOADS);
-      
+      const { urls } = await getPresignedUrls(validFiles, S3Folder.CHAT_UPLOADS)
+
       await Promise.all(
         validFiles.map(async (file, index) => {
           try {
-            await uploadFileToS3(
-              urls[index].presigned_url,
-              file,
-              (progress) => {
-                setUploadingFiles(current =>
-                  current.map((f, i) =>
-                    i === index ? { ...f, progress } : f
-                  )
-                );
-              }
-            );
+            await uploadFileToS3(urls[index].presigned_url, file, (progress) => {
+              setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, progress } : f)))
+            })
 
-            setUploadingFiles(current =>
-              current.map((f, i) =>
-                i === index ? { ...f, status: 'completed' } : f
-              )
-            );
+            setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, status: "completed" } : f)))
           } catch (error) {
-            setUploadingFiles(current =>
-              current.map((f, i) =>
-                i === index ? { ...f, status: 'error' } : f
-              )
-            );
+            setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, status: "error" } : f)))
           }
-        })
-      );
+        }),
+      )
     } catch (error) {
-      console.error('Upload error:', error);
+      console.error("Upload error:", error)
     } finally {
-      setIsUploading(false);
+      setIsUploading(false)
     }
-  };
+  }
 
   const removeFile = (index) => {
-    setUploadingFiles(current => current.filter((_, i) => i !== index));
-  };
+    setUploadingFiles((current) => current.filter((_, i) => i !== index))
+  }
 
   return (
     <div className={cn("flex flex-col", containerClassName)}>
@@ -221,21 +201,19 @@ export default function ChatSection({
               </div>
             </div>
           ))}
-
         </div>
       </ScrollArea>
 
       <div className="pt-4 w-full">
-        {messages.length >= 7 && pathname === '/chat' ? 
-        <div className="flex items-center justify-center mb-4">
-          <Button 
-            variant="default" 
-            size="sm"
-            onClick={handleGenerateContract}
-          >
-            <span>Generate Contract</span>
-          </Button>
-        </div> : <div/>}
+        {messages.length >= 7 && pathname === "/chat" ? (
+          <div className="flex items-center justify-center mb-4">
+            <Button variant="default" size="sm" onClick={handleGenerateContract}>
+              <span>Generate Contract</span>
+            </Button>
+          </div>
+        ) : (
+          <div />
+        )}
         {uploadingFiles.length > 0 && (
           <div className="mb-4 space-y-2">
             {uploadingFiles.map((file, index) => (
@@ -243,10 +221,7 @@ export default function ChatSection({
                 <div className="flex-1">
                   <div className="flex justify-between mb-1">
                     <span className="text-sm">{file.file.name}</span>
-                    <button
-                      onClick={() => removeFile(index)}
-                      className="text-gray-500 hover:text-gray-700"
-                    >
+                    <button onClick={() => removeFile(index)} className="text-gray-500 hover:text-gray-700">
                       <X className="h-4 w-4" />
                     </button>
                   </div>
@@ -282,16 +257,10 @@ export default function ChatSection({
                   size="icon"
                   variant="ghost"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading}
-                >
+                  disabled={isUploading}>
                   <Paperclip className="h-4 w-4" />
                 </Button>
-                <Button
-                  type="submit"
-                  size="icon"
-                  variant="ghost"
-                  disabled={isUploading}
-                >
+                <Button type="submit" size="icon" variant="ghost" disabled={isUploading}>
                   <Send className="h-4 w-4" />
                 </Button>
               </div>

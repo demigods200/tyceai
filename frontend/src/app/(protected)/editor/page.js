@@ -16,13 +16,13 @@ export default function EditorPage() {
 
   const [messages, setMessages] = useState(() => {
     // Load messages from sessionStorage on initial render
-    if (typeof window !== 'undefined') {
-      const saved = sessionStorage.getItem('chatMessages');
-      sessionStorage.removeItem('chatMessages');
-      return saved ? JSON.parse(saved) : [];
+    if (typeof window !== "undefined") {
+      const saved = sessionStorage.getItem("chatMessages")
+      sessionStorage.removeItem("chatMessages")
+      return saved ? JSON.parse(saved) : []
     }
-    return [];
-  });
+    return []
+  })
 
   const { isLoading, error, sendMessage } = useChat({
     messages,

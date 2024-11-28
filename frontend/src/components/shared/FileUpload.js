@@ -1,10 +1,10 @@
 "use client"
 
-import { useState } from 'react'
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
-import { ALLOWED_FILE_EXTENSIONS, validateFiles } from '@/lib/fileUtils'
-import { getPresignedUrls, uploadFileToS3 } from '@/services/uploadService'
+import { ALLOWED_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
+import { getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
 
 export default function FileUpload({ folderType, onUploadProgress, onUploadComplete }) {
   const [uploading, setUploading] = useState(false)
@@ -30,16 +30,12 @@ export default function FileUpload({ folderType, onUploadProgress, onUploadCompl
 
     try {
       const presignedData = await getPresignedUrls(validFiles, folderType)
-      
+
       const uploadPromises = validFiles.map(async (file, index) => {
         const { presigned_url } = presignedData.urls[index]
-        
-        await uploadFileToS3(
-          presigned_url, 
-          file, 
-          (progress) => onUploadProgress?.(file.name, progress)
-        )
-        
+
+        await uploadFileToS3(presigned_url, file, (progress) => onUploadProgress?.(file.name, progress))
+
         onUploadComplete?.(file.name, file.size)
       })
 
@@ -50,7 +46,7 @@ export default function FileUpload({ folderType, onUploadProgress, onUploadCompl
         description: "Files uploaded successfully",
       })
     } catch (error) {
-      console.error('Upload error:', error)
+      console.error("Upload error:", error)
       toast({
         variant: "destructive",
         title: "Upload failed",
@@ -63,11 +59,8 @@ export default function FileUpload({ folderType, onUploadProgress, onUploadCompl
 
   return (
     <div className="space-y-4">
-      <Button
-        disabled={uploading}
-        onClick={() => document.getElementById('file-upload').click()}
-      >
-        {uploading ? 'Uploading...' : 'Upload Files'}
+      <Button disabled={uploading} onClick={() => document.getElementById("file-upload").click()}>
+        {uploading ? "Uploading..." : "Upload Files"}
       </Button>
       <input
         id="file-upload"
@@ -75,8 +68,8 @@ export default function FileUpload({ folderType, onUploadProgress, onUploadCompl
         multiple
         className="hidden"
         onChange={handleFileUpload}
-        accept={`.${ALLOWED_FILE_EXTENSIONS.join(',.')}`}
+        accept={`.${ALLOWED_FILE_EXTENSIONS.join(",.")}`}
       />
     </div>
   )
-} 
+}

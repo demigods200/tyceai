@@ -7,11 +7,11 @@ export function useChat({ messages, setMessages, onResponse } = {}) {
 
   const saveMessages = (updatedMessages) => {
     try {
-      sessionStorage.setItem('chatMessages', JSON.stringify(updatedMessages));
+      sessionStorage.setItem("chatMessages", JSON.stringify(updatedMessages))
     } catch (error) {
-      console.error('Error saving messages to sessionStorage:', error);
+      console.error("Error saving messages to sessionStorage:", error)
     }
-  };
+  }
 
   const sendMessage = async (message) => {
     console.log("🚀 Starting sendMessage with:", message)

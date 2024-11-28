@@ -51,16 +51,12 @@ Note that for question 3, only return the JSON object that's specified above, do
 When user gives an answer you could potentially confirm that you received the information and then ask the next question.
 """
 
-    async def generate_response(
-        self, messages: list, chat_type: str = None
-    ) -> AsyncGenerator[str, None]:
-        
+    async def generate_response(self, messages: list, chat_type: str = None) -> AsyncGenerator[str, None]:
+
         # TODO: generalize to chat_types
-        system_prompt = self.contract_system_prompt  # if chat_type else self.general_system_prompt 
+        system_prompt = self.contract_system_prompt  # if chat_type else self.general_system_prompt
         formatted_messages = [{"role": "system", "content": system_prompt}]
-        formatted_messages.extend(
-            [{"role": msg.role, "content": msg.content} for msg in messages]
-        )
+        formatted_messages.extend([{"role": msg.role, "content": msg.content} for msg in messages])
 
         try:
             response = await self.client.chat.completions.create(

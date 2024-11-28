@@ -41,7 +41,7 @@ body {
   .bg-main {
     @apply bg-[hsl(var(--background-main))];
   }
-  
+
   .bg-navbar {
     @apply bg-[hsl(var(--background-navbar))];
   }

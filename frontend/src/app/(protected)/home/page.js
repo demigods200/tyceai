@@ -12,7 +12,7 @@ import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { UploadFolder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
 import { Progress } from "@/components/ui/progress"
 import { useToast } from "@/hooks/use-toast"
-import { validateFiles } from "@/lib/fileUtils";
+import { validateFiles } from "@/lib/fileUtils"
 
 export default function HomePage() {
   const router = useRouter()
@@ -24,77 +24,60 @@ export default function HomePage() {
   const { toast } = useToast()
 
   const handleFileAttachment = async (e) => {
-    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files);
+    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
 
     if (hasInvalidFiles) {
       toast({
         title: "Invalid file type",
         description: "Only .doc, .docx, .txt, and .md files are allowed.",
         variant: "destructive",
-      });
+      })
     }
 
-    if (validFiles.length === 0) return;
+    if (validFiles.length === 0) return
 
-    setIsUploading(true);
-    setUploadingFiles(validFiles.map(file => ({
-      file,
-      progress: 0,
-      status: 'pending'
-    })));
+    setIsUploading(true)
+    setUploadingFiles(
+      validFiles.map((file) => ({
+        file,
+        progress: 0,
+        status: "pending",
+      })),
+    )
 
     try {
-      const { urls } = await getPresignedUrls(validFiles, UploadFolder.CHAT_UPLOADS);
-      
+      const { urls } = await getPresignedUrls(validFiles, UploadFolder.CHAT_UPLOADS)
+
       await Promise.all(
         validFiles.map(async (file, index) => {
           try {
-            await uploadFileToS3(
-              urls[index].presigned_url,
-              file,
-              (progress) => {
-                setUploadingFiles(current =>
-                  current.map((f, i) =>
-                    i === index ? { ...f, progress } : f
-                  )
-                );
-              }
-            );
+            await uploadFileToS3(urls[index].presigned_url, file, (progress) => {
+              setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, progress } : f)))
+            })
 
-            setUploadingFiles(current =>
-              current.map((f, i) =>
-                i === index ? { ...f, status: 'completed' } : f
-              )
-            );
+            setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, status: "completed" } : f)))
           } catch (error) {
-            setUploadingFiles(current =>
-              current.map((f, i) =>
-                i === index ? { ...f, status: 'error' } : f
-              )
-            );
-            console.error('Upload error:', error);
+            setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, status: "error" } : f)))
+            console.error("Upload error:", error)
           }
-        })
-      );
+        }),
+      )
 
       // Only add successfully uploaded files to attachedFiles
-      const successfulFiles = validFiles.filter((_, index) => 
-        uploadingFiles[index]?.status === 'completed'
-      );
-      setAttachedFiles(prev => [...prev, ...successfulFiles]);
-
+      const successfulFiles = validFiles.filter((_, index) => uploadingFiles[index]?.status === "completed")
+      setAttachedFiles((prev) => [...prev, ...successfulFiles])
     } catch (error) {
-      console.error('Upload error:', error);
-      setUploadingFiles([]);
+      console.error("Upload error:", error)
+      setUploadingFiles([])
       toast({
         title: "Upload failed",
         description: "There was an error uploading your files.",
         variant: "destructive",
-      });
+      })
     } finally {
-      setIsUploading(false);
+      setIsUploading(false)
     }
-  };
+  }
 
   const handleFileDelete = (fileName) => {
     setAttachedFiles((prev) => prev.filter((file) => file.name !== fileName))
@@ -117,7 +100,7 @@ export default function HomePage() {
         title: "Error",
         description: "There was an error processing your request.",
         variant: "destructive",
-      });
+      })
     }
   }
 
@@ -186,17 +169,14 @@ export default function HomePage() {
                     }
                   }}
                 />
-                <Button 
-                  variant="ghost" 
-                  type="submit" 
-                  size="icon" 
+                <Button
+                  variant="ghost"
+                  type="submit"
+                  size="icon"
                   disabled={isUploading}
-                  className="absolute top-1 right-1 disabled:opacity-50 disabled:cursor-not-allowed" 
-                >
+                  className="absolute top-1 right-1 disabled:opacity-50 disabled:cursor-not-allowed">
                   <Image src="/send.svg" alt="Send" width={16} height={16} />
-                  <span className="sr-only">
-                    {isUploading ? "Uploading files..." : "Send message"}
-                  </span>
+                  <span className="sr-only">{isUploading ? "Uploading files..." : "Send message"}</span>
                 </Button>
               </form>
               <div>
@@ -232,8 +212,7 @@ export default function HomePage() {
                               variant="ghost"
                               size="sm"
                               onClick={() => handleFileDelete(file.file.name)}
-                              className="text-gray-500 hover:text-gray-900"
-                            >
+                              className="text-gray-500 hover:text-gray-900">
                               <X className="h-4 w-4" />
                             </Button>
                           </div>

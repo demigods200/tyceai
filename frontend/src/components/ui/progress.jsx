@@ -8,14 +8,12 @@ import { cn } from "@/lib/stylingUtils"
 const Progress = React.forwardRef(({ className, value, ...props }, ref) => (
   <ProgressPrimitive.Root
     ref={ref}
-    className={cn(
-      "relative h-4 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800",
-      className
-    )}
+    className={cn("relative h-4 w-full overflow-hidden rounded-full bg-neutral-100 dark:bg-neutral-800", className)}
     {...props}>
     <ProgressPrimitive.Indicator
       className="h-full w-full flex-1 bg-neutral-900 transition-all dark:bg-neutral-50"
-      style={{ transform: `translateX(-${100 - (value || 0)}%)` }} />
+      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
+    />
   </ProgressPrimitive.Root>
 ))
 Progress.displayName = ProgressPrimitive.Root.displayName

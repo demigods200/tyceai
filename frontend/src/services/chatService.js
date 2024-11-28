@@ -5,7 +5,7 @@ export async function streamChat({ messages, chatType, onMessage, onError, onDon
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ "messages": messages, "chat_type": chatType }),
+      body: JSON.stringify({ messages: messages, chat_type: chatType }),
     })
 
     if (!response.ok) {

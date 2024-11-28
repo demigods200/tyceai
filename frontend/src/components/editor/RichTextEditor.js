@@ -22,8 +22,8 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
   useEffect(() => {
     if (editorRef.current) {
       // Initially set empty content
-      editorRef.current.setContent('')
-      
+      editorRef.current.setContent("")
+
       // Load the actual content after 5 seconds
       const timer = setTimeout(() => {
         editorRef.current.setContent(content)
