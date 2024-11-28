@@ -1,17 +1,17 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
+import { useIndexedDB } from "@/hooks/use-indexed-db"
+import { useToast } from "@/hooks/use-toast"
+import { getPresignedUrls, S3Folder, uploadFileToS3 } from "@/services/uploadService"
+import { X } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Textarea } from "@/components/ui/textarea"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
-import Image from "next/image"
-import { X } from "lucide-react"
-import { useIndexedDB } from "@/hooks/use-indexed-db"
-import { S3Folder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
 import { Progress } from "@/components/ui/progress"
-import { useToast } from "@/hooks/use-toast"
+import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
 
 export default function HomePage() {

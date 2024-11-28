@@ -1,11 +1,12 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
-import ChatSection from "@/components/chat/ChatSection"
+import { useEffect, useRef, useState } from "react"
 import { useChat } from "@/hooks/use-chat"
-import { X, MessageSquare } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { MessageSquare, X } from "lucide-react"
+
+import ChatSection from "@/components/chat/ChatSection"
 import RichTextEditor from "@/components/editor/RichTextEditor"
+import { Button } from "@/components/ui/button"
 
 export default function EditorPage() {
   const [splitPosition, setSplitPosition] = useState(40)

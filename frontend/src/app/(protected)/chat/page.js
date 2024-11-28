@@ -1,9 +1,10 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import ChatSection from "@/components/chat/ChatSection"
+import { useEffect, useState } from "react"
 import { useChat } from "@/hooks/use-chat"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
+
+import ChatSection from "@/components/chat/ChatSection"
 
 export default function ChatPage() {
   const [messages, setMessages] = useState([])

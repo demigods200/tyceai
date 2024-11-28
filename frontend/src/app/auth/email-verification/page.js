@@ -1,7 +1,7 @@
 "use client"
 
-import { useSearchParams, useRouter } from "next/navigation"
 import { Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 
 // Create a component for the verification content
 function VerificationContent() {

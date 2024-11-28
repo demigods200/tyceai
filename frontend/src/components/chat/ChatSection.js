@@ -1,20 +1,21 @@
 "use client"
 
-import { useState, useRef } from "react"
-import { Send, Paperclip, Upload, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Textarea } from "@/components/ui/textarea"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { cn } from "@/lib/stylingUtils"
+import { useRef, useState } from "react"
 import Image from "next/image"
+import { usePathname, useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
+import { getPresignedUrls, S3Folder, uploadFileToS3 } from "@/services/uploadService"
+import { Paperclip, Send, Upload, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
-import { useRouter, usePathname } from "next/navigation"
-import ProjectCard from "./ProjectCard"
+
+import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { S3Folder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
-import { useToast } from "@/hooks/use-toast"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
+import { cn } from "@/lib/stylingUtils"
+import ProjectCard from "./ProjectCard"
 
 const ComponentRenderer = ({ content }) => {
   const { type, props, text } = content

@@ -1,9 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Sidebar from "@/components/layout/Sidebar"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder } from "@/services/uploadService"
+
+import Sidebar from "@/components/layout/Sidebar"
 
 export default function Templates() {
   const [templates, setTemplates] = useState([])

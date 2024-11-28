@@ -1,9 +1,10 @@
 "use client"
 
-import Sidebar from "@/components/layout/Sidebar"
-import Navbar from "@/components/layout/Navbar"
-import { SidebarProvider } from "@/components/ui/sidebar"
 import { useSelectedLayoutSegment } from "next/navigation"
+
+import Navbar from "@/components/layout/Navbar"
+import Sidebar from "@/components/layout/Sidebar"
+import { SidebarProvider } from "@/components/ui/sidebar"
 
 export default function ProtectedLayout({ children }) {
   const segment = useSelectedLayoutSegment()

@@ -1,10 +1,11 @@
 "use client"
 
 import { useState } from "react"
-import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
-import { ALLOWED_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
 import { getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
+
+import { Button } from "@/components/ui/button"
+import { ALLOWED_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
 
 export default function FileUploadButton({ folderType, onUploadProgress, onUploadComplete }) {
   const [uploading, setUploading] = useState(false)

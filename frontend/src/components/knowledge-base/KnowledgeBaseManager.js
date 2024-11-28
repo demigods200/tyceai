@@ -1,8 +1,9 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import FileUploadButton from "@/components/shared/FileUploadButton"
+import { useEffect, useState } from "react"
 import { S3Folder } from "@/services/uploadService"
+
+import FileUploadButton from "@/components/shared/FileUploadButton"
 import FileList from "./FileList"
 
 export default function KnowledgeBaseManager() {

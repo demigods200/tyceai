@@ -1,5 +1,5 @@
-import Sidebar from "@/components/layout/Sidebar"
 import KnowledgeBaseManager from "@/components/knowledge-base/KnowledgeBaseManager"
+import Sidebar from "@/components/layout/Sidebar"
 
 export default function KnowledgeBase() {
   return (
