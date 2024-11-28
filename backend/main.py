@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.routes import hello
 from api.routes import chat
 from api.routes import upload
+from api.routes import s3
 from config import settings
 
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1")
@@ -23,3 +24,4 @@ app.add_middleware(
 app.include_router(hello.router)
 app.include_router(chat.router)
 app.include_router(upload.router)
+app.include_router(s3.router)

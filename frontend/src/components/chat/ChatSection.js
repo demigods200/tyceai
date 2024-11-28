@@ -12,7 +12,7 @@ import remarkGfm from "remark-gfm"
 import { useRouter, usePathname } from "next/navigation"
 import ProjectCard from "./ProjectCard"
 import { Progress } from "@/components/ui/progress"
-import { UploadFolder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
+import { S3Folder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
 import { useToast } from "@/hooks/use-toast"
 import { validateFiles } from "@/lib/fileUtils"
 
@@ -145,7 +145,7 @@ export default function ChatSection({
     })));
 
     try {
-      const { urls } = await getPresignedUrls(validFiles, UploadFolder.CHAT_UPLOADS);
+      const { urls } = await getPresignedUrls(validFiles, S3Folder.CHAT_UPLOADS);
       
       await Promise.all(
         validFiles.map(async (file, index) => {

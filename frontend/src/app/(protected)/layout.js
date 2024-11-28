@@ -12,6 +12,10 @@ export default function ProtectedLayout({ children }) {
     switch (segment) {
       case "home":
         return "New Project"
+      case "knowledge-base":
+        return "Knowledge Base"
+      case "templates":
+        return "Templates"
       default:
         return "CIBC Digital Pods"
     }

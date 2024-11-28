@@ -1,7 +1,8 @@
-export const UploadFolder = {
+export const S3Folder = {
   CHAT_UPLOADS: 'chat-uploads',
   KNOWLEDGE_BASE_UPLOADS: 'knowledge-base-uploads',
   PROFILE_PICTURES: 'profile-pictures',
+  TEMPLATES: 'templates',
   TEMPORARY: 'temp',
 };
 
