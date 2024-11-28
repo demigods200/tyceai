@@ -1,5 +1,7 @@
 from typing import AsyncGenerator
+
 from openai import AsyncOpenAI
+
 from config import settings
 
 

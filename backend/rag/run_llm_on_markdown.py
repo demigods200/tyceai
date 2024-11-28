@@ -1,8 +1,8 @@
-from anthropic import Anthropic
-import os
-from typing import Optional
 import argparse
 from pathlib import Path
+from typing import Optional
+
+from anthropic import Anthropic
 
 from config import settings
 

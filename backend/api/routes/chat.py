@@ -1,11 +1,11 @@
+import json
+from typing import AsyncGenerator
+
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-from typing import AsyncGenerator
-import json
 
 from models.chat import ChatRequest
 from services.chat_service import ChatService
-
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 

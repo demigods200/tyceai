@@ -1,10 +1,9 @@
 import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import hello
-from api.routes import chat
-from api.routes import s3
+from api.routes import chat, hello, s3
 from config import settings
 
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1")

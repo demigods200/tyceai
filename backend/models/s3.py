@@ -1,6 +1,7 @@
 from enum import Enum
-from pydantic import BaseModel, field_validator
 from typing import List
+
+from pydantic import BaseModel, field_validator
 
 
 class S3Folder(str, Enum):

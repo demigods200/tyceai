@@ -11,9 +11,11 @@ This is the backend API for the Tyce project built with FastAPI.
 ## Installation
 
 1. Install Poetry (if not already installed), by following the instructions [here](https://python-poetry.org/docs/#installation).
-2. Install the dependencies:  
+2. Install the dependencies:
 `poetry install`
 3. Create `.env` file by copying `.env.example` and filling in the values.
+4. Install pre-commit hooks
+`poetry run pre-commit install`
 
 ## Running locally
 
@@ -41,6 +43,8 @@ This is the backend API for the Tyce project built with FastAPI.
 #### Sort imports
 `poetry run sort-imports`
 
+#### Run pre-commit hooks
+`poetry run pre-commit run --all-files`
 
 ## Deployment
 
