@@ -1,5 +1,5 @@
 import Sidebar from "@/components/layout/Sidebar"
-import KnowledgeBaseUploader from "@/components/knowledge-base/KnowledgeBaseUploader"
+import KnowledgeBaseManager from "@/components/knowledge-base/KnowledgeBaseManager"
 
 export default function KnowledgeBase() {
   return (
@@ -7,7 +7,7 @@ export default function KnowledgeBase() {
       <Sidebar />
       <main className="flex-1 p-8 ml-16 overflow-hidden">
         <div className="max-w-4xl mx-auto">
-          <KnowledgeBaseUploader />
+          <KnowledgeBaseManager />
         </div>
       </main>
     </div>

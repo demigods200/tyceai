@@ -4,7 +4,7 @@ import { formatDistanceToNow } from "date-fns"
 import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
-export default function KnowledgeBaseFileList({ files, uploadProgress }) {
+export default function FileList({ files, uploadProgress }) {
   return (
     <ScrollArea className="h-[500px] w-full rounded-md border p-4">
       <div className="space-y-4">

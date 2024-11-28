@@ -6,7 +6,7 @@ import { useToast } from "@/hooks/use-toast"
 import { ALLOWED_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
 import { getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
 
-export default function FileUpload({ folderType, onUploadProgress, onUploadComplete }) {
+export default function FileUploadButton({ folderType, onUploadProgress, onUploadComplete }) {
   const [uploading, setUploading] = useState(false)
   const { toast } = useToast()
 

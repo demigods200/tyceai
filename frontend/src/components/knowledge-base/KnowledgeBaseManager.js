@@ -1,11 +1,11 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import FileUpload from "@/components/shared/FileUpload"
+import FileUploadButton from "@/components/shared/FileUploadButton"
 import { S3Folder } from "@/services/uploadService"
-import KnowledgeBaseFileList from "./KnowledgeBaseFileList"
+import FileList from "./FileList"
 
-export default function KnowledgeBaseUploader() {
+export default function KnowledgeBaseManager() {
   const [uploadProgress, setUploadProgress] = useState({})
   const [files, setFiles] = useState([])
 
@@ -66,12 +66,12 @@ export default function KnowledgeBaseUploader() {
 
   return (
     <div className="space-y-6">
-      <FileUpload
+      <FileUploadButton
         folderType={S3Folder.KNOWLEDGE_BASE_UPLOADS}
         onUploadProgress={handleUploadProgress}
         onUploadComplete={handleUploadComplete}
       />
-      <KnowledgeBaseFileList files={files} uploadProgress={uploadProgress} />
+      <FileList files={files} uploadProgress={uploadProgress} />
     </div>
   )
 }
