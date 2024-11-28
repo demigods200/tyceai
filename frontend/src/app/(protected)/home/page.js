@@ -9,7 +9,7 @@ import { useState } from "react"
 import Image from "next/image"
 import { X } from "lucide-react"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
-import { UploadFolder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
+import { S3Folder, getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
 import { Progress } from "@/components/ui/progress"
 import { useToast } from "@/hooks/use-toast"
 import { validateFiles } from "@/lib/fileUtils"
@@ -46,7 +46,7 @@ export default function HomePage() {
     )
 
     try {
-      const { urls } = await getPresignedUrls(validFiles, UploadFolder.CHAT_UPLOADS)
+      const { urls } = await getPresignedUrls(validFiles, S3Folder.CHAT_UPLOADS)
 
       await Promise.all(
         validFiles.map(async (file, index) => {
