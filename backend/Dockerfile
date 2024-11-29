@@ -1,5 +1,8 @@
 FROM python:3.12-slim
 
+LABEL maintainer="anuar@tyce.io"
+LABEL version="0.1.0"
+
 WORKDIR /app
 
 RUN pip install poetry==1.8.3
