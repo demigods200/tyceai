@@ -2,8 +2,9 @@
 
 ## Getting Started
 
-1. First follow this README.md and then READMEs in each child folders.
-2. Install Cursor and modify .cursorrules file and any Cursor's settings.
+1. Install pre-commit package `brew install pre-commit` and then install hooks in the repository `pre-commit install`
+2. First follow this README.md and then READMEs in each child folders.
+3. Install Cursor and modify .cursorrules file and any Cursor's settings.
 
 
 ## Misc commands:
