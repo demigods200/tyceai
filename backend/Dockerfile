@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-RUN pip install poetry
+RUN pip install poetry==1.8.3
 
 COPY pyproject.toml poetry.lock ./
 
@@ -15,7 +15,8 @@ RUN poetry install --no-dev --no-interaction --no-ansi
 COPY . .
 
 # The port should be dynamic for cloud platforms
-EXPOSE 8000
+ENV PORT=8000
+EXPOSE $PORT
 
 # Use $PORT environment variable
-CMD ["sh", "-c", "poetry run uvicorn main:app --host=0.0.0.0 --port=${PORT:-8000}"]
+CMD ["sh", "-c", "poetry run uvicorn main:app --host=0.0.0.0 --port=${PORT}"]
