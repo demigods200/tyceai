@@ -66,7 +66,10 @@ export default function FileList({ files, uploadProgress, onDownload, onDelete, 
       {files.map((file) => (
         <div
           key={file.id}
-          className="grid grid-cols-[1fr,200px,100px,50px] gap-4 px-4 py-3 border-b hover:bg-gray-100 items-center text-sm">
+          className={`grid grid-cols-[1fr,200px,100px,50px] gap-4 px-4 py-3 border-b hover:bg-gray-100 items-center text-sm ${
+            onFileSelect ? "cursor-pointer" : ""
+          }`}
+          onClick={() => onFileSelect && onFileSelect(file)}>
           <div>{file.name}</div>
           <div>{format(new Date(file.uploadDate), "MMM dd, yyyy")}</div>
           <div>{formatFileSize(file.size)}</div>

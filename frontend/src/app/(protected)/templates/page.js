@@ -1,5 +1,6 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { S3Folder } from "@/services/uploadService"
 
@@ -8,8 +9,13 @@ import Sidebar from "@/components/layout/Sidebar"
 import FileUploadButton from "@/components/shared/FileUploadButton"
 
 export default function Templates() {
+  const router = useRouter()
   const { files, uploadProgress, isLoading, handleUploadProgress, handleUploadComplete, handleDownload, handleDelete } =
     useFileManager(S3Folder.TEMPLATES)
+
+  const handleFileSelect = (file) => {
+    router.push(`/editor?documentId=${encodeURIComponent(file.path)}&chat=false`)
+  }
 
   return (
     <div className="flex h-screen">
@@ -27,6 +33,7 @@ export default function Templates() {
             onDownload={handleDownload}
             onDelete={handleDelete}
             isLoading={isLoading}
+            onFileSelect={handleFileSelect}
           />
         </div>
       </main>

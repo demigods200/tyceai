@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { MessageSquare, X } from "lucide-react"
 
@@ -9,8 +10,15 @@ import RichTextEditor from "@/components/editor/RichTextEditor"
 import { Button } from "@/components/ui/button"
 
 export default function EditorPage() {
+  const searchParams = useSearchParams()
+  const documentId = searchParams.get("documentId")
+  const chatParam = searchParams.get("chat")
+
+  const [isChatOpen, setIsChatOpen] = useState(() => {
+    return chatParam !== null ? chatParam === "true" : true
+  })
+
   const [splitPosition, setSplitPosition] = useState(40)
-  const [isChatOpen, setIsChatOpen] = useState(true)
   const isDragging = useRef(false)
   const editorRef = useRef(null)
   const [content, setContent] = useState("<p>Loading...</p>")
@@ -35,21 +43,38 @@ export default function EditorPage() {
   })
 
   useEffect(() => {
-    async function loadInitialContent() {
+    async function loadDocument() {
       try {
-        const response = await fetch("/cibc_digital_pods_sow_wo_css.html")
-        if (!response.ok) {
+        // If no documentId is provided, load the default template
+        const s3Key = documentId || "temp/cibc_digital_pods_sow_wo_css.html"
+
+        // Get presigned URL for the document
+        const documentUrl =
+          `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
+          new URLSearchParams({
+            key: s3Key,
+          })
+        const urlResponse = await fetch(documentUrl)
+        if (!urlResponse.ok) {
+          throw new Error("Failed to get document URL")
+        }
+        const { url } = await urlResponse.json()
+
+        // Fetch the document content using the presigned URL
+        const documentResponse = await fetch(url)
+        if (!documentResponse.ok) {
           throw new Error("Failed to load document")
         }
-        const htmlContent = await response.text()
-        setContent(htmlContent)
+        const documentContent = await documentResponse.text()
+        setContent(documentContent)
       } catch (error) {
+        console.error("Error loading document:", error)
         setContent("<p>Error loading document. Please try again later.</p>")
       }
     }
 
-    loadInitialContent()
-  }, [])
+    loadDocument()
+  }, [documentId])
 
   const handleMouseDown = (e) => {
     isDragging.current = true
