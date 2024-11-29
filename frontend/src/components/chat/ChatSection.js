@@ -14,7 +14,7 @@ import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
-import { cn } from "@/lib/stylingUtils"
+import { cn } from "@/lib/utils"
 import ProjectCard from "./ProjectCard"
 
 const ComponentRenderer = ({ content }) => {

@@ -24,9 +24,9 @@ repos:
 # Frontend hooks
 -   repo: local
     hooks:
-    -   id: frontend-lint
-        name: Frontend ESLint
-        entry: bash -c 'cd frontend && npm run lint'
+    -   id: frontend-lint-fix
+        name: Frontend ESLint Fix
+        entry: bash -c 'cd frontend && npm run lint:fix'
         files: ^frontend/.*\.(js|jsx)$
         language: system
         pass_filenames: false
@@ -36,6 +36,14 @@ repos:
         name: Frontend Prettier
         entry: bash -c 'cd frontend && npm run format'
         files: ^frontend/.*\.(js|jsx|json|css|md)$
+        language: system
+        pass_filenames: false
+        types: [javascript]
+
+    -   id: frontend-lint
+        name: Frontend ESLint Check
+        entry: bash -c 'cd frontend && npm run lint'
+        files: ^frontend/.*\.(js|jsx)$
         language: system
         pass_filenames: false
         types: [javascript]

@@ -9,7 +9,7 @@ const Editor = dynamic(() => import("@tinymce/tinymce-react").then((mod) => mod.
   ssr: false,
   loading: () => (
     <div className="h-full flex items-center justify-center">
-      <Spinner size={60} />
+      <Spinner size={50} />
     </div>
   ),
 })
@@ -46,7 +46,7 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
     <>
       {isContentLoading && (
         <div className="h-full flex items-center justify-center">
-          <Spinner size={60} />
+          <Spinner size={50} />
         </div>
       )}
       <Editor
