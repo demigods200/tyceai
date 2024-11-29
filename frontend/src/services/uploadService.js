@@ -7,7 +7,7 @@ export const S3Folder = {
 }
 
 export async function getPresignedUrls(files, folderType) {
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/presigned-url`, {
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

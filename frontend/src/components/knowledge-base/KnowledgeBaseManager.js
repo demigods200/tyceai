@@ -78,7 +78,7 @@ export default function KnowledgeBaseManager() {
   const handleDownload = async (file) => {
     try {
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/s3/download?` +
+        `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
           new URLSearchParams({
             key: file.id,
           }),
@@ -94,34 +94,6 @@ export default function KnowledgeBaseManager() {
         variant: "destructive",
         title: "Download failed",
         description: "Could not download the file.",
-      })
-    }
-  }
-
-  const handleRenameSubmit = async (file, newName) => {
-    try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/rename`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          key: file.id,
-          newName: newName,
-        }),
-      })
-
-      if (!response.ok) throw new Error("Failed to rename file")
-
-      setFiles(files.map((f) => (f.id === file.id ? { ...f, name: newName } : f)))
-
-      toast({
-        title: "Success",
-        description: "File renamed successfully",
-      })
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Rename failed",
-        description: "Could not rename the file.",
       })
     }
   }
@@ -164,7 +136,6 @@ export default function KnowledgeBaseManager() {
         files={files}
         uploadProgress={uploadProgress}
         onDownload={handleDownload}
-        onRename={handleRenameSubmit}
         onDelete={handleDelete}
         isLoading={isLoading}
       />

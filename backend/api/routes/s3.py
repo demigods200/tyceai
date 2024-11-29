@@ -1,6 +1,8 @@
+from typing import Dict
+
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
 
 from config import settings
 from models.s3 import PresignedUrlRequest, S3Folder
@@ -79,8 +81,9 @@ async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recur
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/presigned-url")
-async def get_presigned_url(request: PresignedUrlRequest):
+@router.post("/get-upload-url")
+async def get_upload_url(request: PresignedUrlRequest):
+    """Generate presigned URLs for uploading files to S3"""
     try:
         s3_client = boto3.client(
             "s3",
@@ -113,3 +116,48 @@ async def get_presigned_url(request: PresignedUrlRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
     return {"urls": urls}
+
+
+@router.get("/get-download-url")
+async def get_download_url(key: str):
+    """Generate presigned URL for downloading a file from S3"""
+    try:
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        url = s3_client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": settings.S3_BUCKET_NAME, "Key": key},
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+
+        return {"url": url}
+    except ClientError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate download URL: {str(e)}")
+
+
+@router.delete("/delete")
+async def delete_object(data: Dict[str, str] = Body(default=None)):
+    """Delete an S3 object"""
+    try:
+        key = data.get("key")
+
+        if not key:
+            raise HTTPException(status_code=400, detail="Key is required")
+
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        s3_client.delete_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
+
+        return {"message": "File deleted successfully"}
+    except ClientError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete file: {str(e)}")

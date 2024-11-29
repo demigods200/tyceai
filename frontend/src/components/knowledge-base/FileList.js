@@ -1,13 +1,10 @@
 "use client"
 
-import { useState } from "react"
 import { format } from "date-fns"
 import { Download, MoreHorizontal, Pencil, Trash2, Upload } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Input } from "@/components/ui/input"
 import { Progress } from "@/components/ui/progress"
 import { Spinner } from "@/components/ui/spinner"
 
@@ -19,14 +16,7 @@ function formatFileSize(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i]
 }
 
-export default function FileList({ files, uploadProgress, onDownload, onRename, onDelete, isLoading, onFileSelect }) {
-  const [renameDialog, setRenameDialog] = useState({ open: false, file: null, newName: "" })
-
-  const handleRenameSubmit = () => {
-    onRename(renameDialog.file, renameDialog.newName)
-    setRenameDialog({ open: false, file: null, newName: "" })
-  }
-
+export default function FileList({ files, uploadProgress, onDownload, onDelete, isLoading, onFileSelect }) {
   if (isLoading) {
     return (
       <div className="w-full h-[500px] flex items-center justify-center">
@@ -92,10 +82,6 @@ export default function FileList({ files, uploadProgress, onDownload, onRename, 
                   <Download className="mr-2 h-4 w-4" />
                   Download
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onRename(file)}>
-                  <Pencil className="mr-2 h-4 w-4" />
-                  Rename
-                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onDelete(file)} className="text-red-600">
                   <Trash2 className="mr-2 h-4 w-4" />
                   Delete
@@ -105,26 +91,6 @@ export default function FileList({ files, uploadProgress, onDownload, onRename, 
           </div>
         </div>
       ))}
-
-      <Dialog
-        open={renameDialog.open}
-        onOpenChange={(open) => !open && setRenameDialog({ open: false, file: null, newName: "" })}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Rename File</DialogTitle>
-          </DialogHeader>
-          <Input
-            value={renameDialog.newName}
-            onChange={(e) => setRenameDialog((prev) => ({ ...prev, newName: e.target.value }))}
-          />
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRenameDialog({ open: false, file: null, newName: "" })}>
-              Cancel
-            </Button>
-            <Button onClick={handleRenameSubmit}>Save</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
