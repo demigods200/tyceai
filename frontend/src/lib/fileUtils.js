@@ -1,4 +1,4 @@
-export const ALLOWED_FILE_EXTENSIONS = ["doc", "docx", "txt", "md"]
+export const ALLOWED_FILE_EXTENSIONS = ["doc", "docx", "txt", "md", "html"]
 
 export const validateFiles = (files) => {
   const validFiles = []
