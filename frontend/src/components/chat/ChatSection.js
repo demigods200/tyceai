@@ -4,7 +4,7 @@ import { useRef, useState } from "react"
 import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import { getPresignedUrls, S3Folder, uploadFileToS3 } from "@/services/uploadService"
+import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { Paperclip, Send, Upload, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
@@ -142,23 +142,28 @@ export default function ChatSection({
     )
 
     try {
-      const { urls } = await getPresignedUrls(validFiles, S3Folder.CHAT_UPLOADS)
-
-      await Promise.all(
-        validFiles.map(async (file, index) => {
-          try {
-            await uploadFileToS3(urls[index].presigned_url, file, (progress) => {
-              setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, progress } : f)))
-            })
-
-            setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, status: "completed" } : f)))
-          } catch (error) {
-            setUploadingFiles((current) => current.map((f, i) => (i === index ? { ...f, status: "error" } : f)))
-          }
-        }),
+      await uploadFilesToS3(
+        validFiles,
+        S3Folder.CHAT_UPLOADS,
+        (fileName, progress) => {
+          setUploadingFiles((current) => current.map((f) => (f.file.name === fileName ? { ...f, progress } : f)))
+        },
+        (fileName) => {
+          setUploadingFiles((current) =>
+            current.map((f) => (f.file.name === fileName ? { ...f, status: "completed" } : f)),
+          )
+        },
+        (error) => {
+          console.error("Upload error:", error)
+          toast({
+            variant: "destructive",
+            title: "Upload failed",
+            description: "There was an error uploading your files.",
+          })
+        },
       )
     } catch (error) {
-      console.error("Upload error:", error)
+      // Error handling is already done in the onError callback
     } finally {
       setIsUploading(false)
     }

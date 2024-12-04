@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useToast } from "@/hooks/use-toast"
-import { getPresignedUrls, uploadFileToS3 } from "@/services/uploadService"
+import { uploadFilesToS3 } from "@/services/uploadService"
 
 import { Button } from "@/components/ui/button"
 import { ALLOWED_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
@@ -15,7 +15,7 @@ export default function FileUploadButton({ folderType, onUploadProgress, onUploa
     const files = event.target.files
     if (!files.length) return
 
-    const { validFiles, invalidFiles, hasInvalidFiles } = validateFiles(files)
+    const { validFiles, hasInvalidFiles } = validateFiles(files)
 
     if (hasInvalidFiles) {
       toast({
@@ -30,29 +30,19 @@ export default function FileUploadButton({ folderType, onUploadProgress, onUploa
     setUploading(true)
 
     try {
-      const presignedData = await getPresignedUrls(validFiles, folderType)
-
-      const uploadPromises = validFiles.map(async (file, index) => {
-        const { presigned_url } = presignedData.urls[index]
-
-        await uploadFileToS3(presigned_url, file, (progress) => onUploadProgress?.(file.name, progress))
-
-        onUploadComplete?.(file.name, file.size)
+      await uploadFilesToS3(validFiles, folderType, onUploadProgress, onUploadComplete, (error) => {
+        toast({
+          variant: "destructive",
+          title: "Upload failed",
+          description: "There was an error uploading your files.",
+        })
       })
-
-      await Promise.all(uploadPromises)
-
       toast({
         title: "Success",
         description: "Files uploaded successfully",
       })
     } catch (error) {
-      console.error("Upload error:", error)
-      toast({
-        variant: "destructive",
-        title: "Upload failed",
-        description: "There was an error uploading your files.",
-      })
+      // Error handling is already done in the onError callback
     } finally {
       setUploading(false)
     }

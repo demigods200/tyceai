@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
-import { uploadFileToS3 } from "@/services/uploadService"
+import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { MessageSquare, X } from "lucide-react"
 
 import ChatSection from "@/components/chat/ChatSection"
@@ -50,38 +50,26 @@ export default function EditorPage() {
 
     setIsSaving(true)
     try {
-      const uploadUrlResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+      // Create a File object from the content
+      const file = new File([content], "document.html", { type: "text/html" })
+
+      await uploadFilesToS3(
+        [file],
+        S3Folder.TEMPORARY,
+        (fileName, progress) => {
+          console.log(`Upload progress: ${progress}%`)
         },
-        body: JSON.stringify({
-          file_paths: [documentId],
-          content_types: ["text/html"],
-        }),
-      })
-
-      if (!uploadUrlResponse.ok) {
-        const errorData = await uploadUrlResponse.json()
-        throw new Error(errorData.detail || "Failed to get upload URL")
-      }
-
-      const { urls } = await uploadUrlResponse.json()
-      if (!urls || urls.length === 0) {
-        throw new Error("No upload URL received")
-      }
-
-      const { presigned_url } = urls[0]
-
-      // Use uploadFileToS3 function
-      await uploadFileToS3(presigned_url, new Blob([content], { type: "text/html" }), (progress) => {
-        console.log(`Upload progress: ${progress}%`)
-      })
-
+        (fileName) => {
+          console.log(`File ${fileName} uploaded successfully`)
+        },
+        (error) => {
+          console.error("Error saving document:", error)
+          // Add user-friendly error notification here
+        },
+      )
       setLastSaved(new Date())
     } catch (error) {
-      console.error("Error saving document:", error)
-      // Add user-friendly error notification here
+      // Error handling is already done in the onError callback
     } finally {
       setIsSaving(false)
     }

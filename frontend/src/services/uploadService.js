@@ -6,6 +6,7 @@ export const S3Folder = {
   TEMPORARY: "temp",
 }
 
+// Low-level S3 operations
 export async function getPresignedUrls(files, folderType) {
   const params = {
     method: "POST",
@@ -17,7 +18,7 @@ export async function getPresignedUrls(files, folderType) {
       content_types: files.map((file) => file.type),
     }),
   }
-  console.log("params: ", params)
+
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, params)
 
   if (!response.ok) {
@@ -27,14 +28,14 @@ export async function getPresignedUrls(files, folderType) {
   return response.json()
 }
 
-export async function uploadFileToS3(presignedUrl, file, onProgress) {
+export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
     xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) {
         const percentComplete = (event.loaded / event.total) * 100
-        onProgress(percentComplete)
+        onProgress?.(percentComplete)
       }
     })
 
@@ -54,4 +55,25 @@ export async function uploadFileToS3(presignedUrl, file, onProgress) {
     xhr.setRequestHeader("Content-Type", file.type)
     xhr.send(file)
   })
+}
+
+// High-level S3 operations
+export async function uploadFilesToS3(files, folderType, onProgress, onComplete, onError) {
+  try {
+    const { urls } = await getPresignedUrls(files, folderType)
+
+    const uploadPromises = files.map(async (file, index) => {
+      const { presigned_url } = urls[index]
+
+      await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
+
+      onComplete?.(file.name, file.size)
+    })
+
+    await Promise.all(uploadPromises)
+  } catch (error) {
+    console.error("Upload error:", error)
+    onError?.(error) // Call the error callback
+    throw error // Re-throw to let the component handle the error
+  }
 }
