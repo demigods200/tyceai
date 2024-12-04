@@ -7,17 +7,18 @@ export const S3Folder = {
 }
 
 export async function getPresignedUrls(files, folderType) {
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, {
+  const params = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      file_names: files.map((file) => file.name),
+      file_paths: files.map((file) => `${folderType}/${file.name}`),
       content_types: files.map((file) => file.type),
-      folder_type: folderType,
     }),
-  })
+  }
+  console.log("params: ", params)
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, params)
 
   if (!response.ok) {
     throw new Error("Failed to get presigned URLs")

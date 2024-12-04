@@ -93,15 +93,15 @@ async def get_upload_url(request: PresignedUrlRequest):
         )
 
         urls = []
-        for file_name, content_type in zip(request.file_names, request.content_types):
+        for file_path, content_type in zip(request.file_paths, request.content_types):
             try:
-                s3_key = f"{request.folder_type.value}/{file_name}"
+                s3_key = file_path
                 presigned_url = s3_client.generate_presigned_url(
                     "put_object",
                     Params={"Bucket": settings.S3_BUCKET_NAME, "Key": s3_key, "ContentType": content_type},
                     ExpiresIn=600,  # seconds
                 )
-                urls.append({"file_name": file_name, "presigned_url": presigned_url, "s3_key": s3_key})
+                urls.append({"file_path": file_path, "presigned_url": presigned_url})
             except ClientError as e:
                 error_code = e.response.get("Error", {}).get("Code", "Unknown")
                 if error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:

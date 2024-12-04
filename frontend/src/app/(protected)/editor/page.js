@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
+import { uploadFileToS3 } from "@/services/uploadService"
 import { MessageSquare, X } from "lucide-react"
 
 import ChatSection from "@/components/chat/ChatSection"
@@ -22,6 +23,8 @@ export default function EditorPage() {
   const isDragging = useRef(false)
   const editorRef = useRef(null)
   const [content, setContent] = useState("<p>Loading...</p>")
+  const [isSaving, setIsSaving] = useState(false)
+  const [lastSaved, setLastSaved] = useState(null)
 
   const [messages, setMessages] = useState(() => {
     // Load messages from sessionStorage on initial render
@@ -42,6 +45,48 @@ export default function EditorPage() {
     },
   })
 
+  const saveDocument = async (content) => {
+    if (!documentId) return
+
+    setIsSaving(true)
+    try {
+      const uploadUrlResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          file_paths: [documentId],
+          content_types: ["text/html"],
+        }),
+      })
+
+      if (!uploadUrlResponse.ok) {
+        const errorData = await uploadUrlResponse.json()
+        throw new Error(errorData.detail || "Failed to get upload URL")
+      }
+
+      const { urls } = await uploadUrlResponse.json()
+      if (!urls || urls.length === 0) {
+        throw new Error("No upload URL received")
+      }
+
+      const { presigned_url } = urls[0]
+
+      // Use uploadFileToS3 function
+      await uploadFileToS3(presigned_url, new Blob([content], { type: "text/html" }), (progress) => {
+        console.log(`Upload progress: ${progress}%`)
+      })
+
+      setLastSaved(new Date())
+    } catch (error) {
+      console.error("Error saving document:", error)
+      // Add user-friendly error notification here
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   useEffect(() => {
     async function loadDocument() {
       try {
@@ -49,16 +94,13 @@ export default function EditorPage() {
         const s3Key = documentId || "temp/cibc_digital_pods_sow_wo_css.html"
 
         // Get presigned URL for the document
-        const documentUrl =
-          `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
-          new URLSearchParams({
-            key: s3Key,
-          })
-        const urlResponse = await fetch(documentUrl)
-        if (!urlResponse.ok) {
+        const documentUrlResponse = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(s3Key)}`,
+        )
+        if (!documentUrlResponse.ok) {
           throw new Error("Failed to get document URL")
         }
-        const { url } = await urlResponse.json()
+        const { url } = await documentUrlResponse.json()
 
         // Fetch the document content using the presigned URL
         const documentResponse = await fetch(url)
@@ -155,6 +197,9 @@ export default function EditorPage() {
               <h2 className="text-xl font-semibold">Statement of Work</h2>
               <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
             </div>
+            <div className="text-sm text-gray-500">
+              {isSaving ? "Saving..." : lastSaved ? `Last saved ${new Date(lastSaved).toLocaleTimeString()}` : null}
+            </div>
           </div>
         </div>
 
@@ -165,6 +210,7 @@ export default function EditorPage() {
               content={content}
               onEditorChange={(newContent) => setContent(newContent)}
               onInit={handleEditorInit}
+              onSave={saveDocument}
             />
           </div>
         </div>

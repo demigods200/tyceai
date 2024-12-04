@@ -14,8 +14,9 @@ const Editor = dynamic(() => import("@tinymce/tinymce-react").then((mod) => mod.
   ),
 })
 
-export default function RichTextEditor({ content, onEditorChange, onInit }) {
+export default function RichTextEditor({ content, onEditorChange, onInit, onSave }) {
   const editorRef = useRef(null)
+  const saveTimeoutRef = useRef(null)
 
   // Handle subsequent content updates
   useEffect(() => {
@@ -24,6 +25,28 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
     }
   }, [content])
 
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  const handleEditorChange = (newContent) => {
+    // Call the parent's onChange handler
+    onEditorChange(newContent)
+
+    // Debounced auto-save
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current)
+    }
+    saveTimeoutRef.current = setTimeout(() => {
+      onSave?.(newContent)
+    }, 2000) // Adjust timeout as needed
+  }
+
   return (
     <Editor
       apiKey={process.env.NEXT_PUBLIC_TINYMCE_API_KEY}
@@ -31,7 +54,7 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
         editorRef.current = editor
         if (onInit) onInit(evt, editor)
       }}
-      onEditorChange={onEditorChange}
+      onEditorChange={handleEditorChange}
       init={{
         height: "100%",
         menubar: true,
@@ -60,12 +83,15 @@ export default function RichTextEditor({ content, onEditorChange, onInit }) {
           "undo redo | blocks | " +
           "bold italic forecolor | alignleft aligncenter " +
           "alignright alignjustify | bullist numlist outdent indent | " +
-          "removeformat | help",
+          "removeformat | help save",
         content_style: "body { font-family:Helvetica,Arial,sans-serif; font-size:14px }",
         setup: (editor) => {
           editor.on("init", () => {
             editor.getContainer().style.height = "100%"
           })
+        },
+        save_onsavecallback: () => {
+          onSave?.(editorRef.current.getContent())
         },
       }}
     />
