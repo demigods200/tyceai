@@ -50,12 +50,11 @@ export default function EditorPage() {
 
     setIsSaving(true)
     try {
-      // Create a File object from the content
-      const file = new File([content], "document.html", { type: "text/html" })
+      const fileName = documentId
+      const file = new File([content], fileName, { type: "text/html" })
 
       await uploadFilesToS3(
         [file],
-        S3Folder.TEMPORARY,
         (fileName, progress) => {
           console.log(`Upload progress: ${progress}%`)
         },

@@ -30,7 +30,11 @@ export default function FileUploadButton({ folderType, onUploadProgress, onUploa
     setUploading(true)
 
     try {
-      await uploadFilesToS3(validFiles, folderType, onUploadProgress, onUploadComplete, (error) => {
+      const fileUploads = validFiles.map((file) => {
+        const newFile = new File([file], `${folderType}/${file.name}`, { type: file.type })
+        return newFile
+      })
+      await uploadFilesToS3(fileUploads, onUploadProgress, onUploadComplete, (error) => {
         toast({
           variant: "destructive",
           title: "Upload failed",

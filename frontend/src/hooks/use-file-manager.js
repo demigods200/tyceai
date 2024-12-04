@@ -57,8 +57,8 @@ export function useFileManager(folder) {
     })
 
     const newFile = {
-      id: `${folder}/${fileName}`,
-      name: fileName,
+      id: fileName,
+      name: fileName.split("/").pop(),
       size: fileSize,
       uploadDate: new Date().toISOString(),
       isFolder: false,

@@ -142,15 +142,23 @@ export default function ChatSection({
     )
 
     try {
+      const fileUploads = validFiles.map((file) => {
+        const newFile = new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
+        return newFile
+      })
+
       await uploadFilesToS3(
-        validFiles,
-        S3Folder.CHAT_UPLOADS,
+        fileUploads,
         (fileName, progress) => {
-          setUploadingFiles((current) => current.map((f) => (f.file.name === fileName ? { ...f, progress } : f)))
+          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+          setUploadingFiles((current) =>
+            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+          )
         },
         (fileName) => {
+          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
           setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === fileName ? { ...f, status: "completed" } : f)),
+            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
           )
         },
         (error) => {

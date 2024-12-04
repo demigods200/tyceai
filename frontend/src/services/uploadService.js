@@ -7,14 +7,14 @@ export const S3Folder = {
 }
 
 // Low-level S3 operations
-export async function getPresignedUrls(files, folderType) {
+export async function getPresignedUrls(files) {
   const params = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      file_paths: files.map((file) => `${folderType}/${file.name}`),
+      file_paths: files.map((file) => file.name),
       content_types: files.map((file) => file.type),
     }),
   }
@@ -58,13 +58,14 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
 }
 
 // High-level S3 operations
-export async function uploadFilesToS3(files, folderType, onProgress, onComplete, onError) {
+export async function uploadFilesToS3(files, onProgress, onComplete, onError) {
   try {
-    const { urls } = await getPresignedUrls(files, folderType)
+    const { urls } = await getPresignedUrls(files)
+    console.log("urls: ", urls)
 
     const uploadPromises = files.map(async (file, index) => {
       const { presigned_url } = urls[index]
-
+      console.log("presigned_url: ", presigned_url)
       await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
 
       onComplete?.(file.name, file.size)

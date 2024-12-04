@@ -46,17 +46,25 @@ export default function HomePage() {
     )
 
     try {
+      const fileUploads = validFiles.map((file) => {
+        const newFile = new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
+        return newFile
+      })
+
       await uploadFilesToS3(
-        validFiles,
-        S3Folder.CHAT_UPLOADS,
+        fileUploads,
         (fileName, progress) => {
-          setUploadingFiles((current) => current.map((f) => (f.file.name === fileName ? { ...f, progress } : f)))
+          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+          setUploadingFiles((current) =>
+            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+          )
         },
         (fileName) => {
+          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
           setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === fileName ? { ...f, status: "completed" } : f)),
+            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
           )
-          setAttachedFiles((prev) => [...prev, validFiles.find((file) => file.name === fileName)])
+          setAttachedFiles((prev) => [...prev, validFiles.find((file) => file.name === originalFileName)])
         },
         (error) => {
           console.error("Upload error:", error)
