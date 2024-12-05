@@ -102,6 +102,79 @@ export default function RichTextEditor({ documentId }) {
     }
   }
 
+  const initializeCustomPlugin = (editor) => {
+    editor.ui.registry.addButton("createPromptField", {
+      text: "Create Prompt Field",
+      onAction: () => {
+        openPromptDialog(editor)
+      },
+    })
+
+    const openPromptDialog = (editor, fieldName = "", prompt = "") => {
+      editor.windowManager.open({
+        title: fieldName ? "Edit Prompt Field" : "Create Prompt Field",
+        initialData: {
+          fieldName: fieldName,
+          prompt: prompt,
+        },
+        body: {
+          type: "panel",
+          items: [
+            {
+              type: "input",
+              name: "fieldName",
+              label: "Field Name",
+            },
+            {
+              type: "input",
+              name: "prompt",
+              label: "Prompt",
+            },
+          ],
+        },
+        buttons: [
+          {
+            type: "cancel",
+            text: "Cancel",
+          },
+          {
+            type: "submit",
+            text: fieldName ? "Update" : "Insert",
+            primary: true,
+          },
+        ],
+        onSubmit: (api) => {
+          const data = api.getData()
+          if (fieldName) {
+            // If editing, replace the existing node
+            const selectedNode = editor.selection.getNode()
+            if (selectedNode.classList.contains("prompt-field")) {
+              selectedNode.setAttribute("data-field-name", data.fieldName)
+              selectedNode.setAttribute("data-prompt", data.prompt)
+              selectedNode.textContent = `${data.fieldName} | ${data.prompt}`
+            }
+          } else {
+            // If creating new, insert at cursor
+            const content = `<span class="prompt-field" contenteditable="false" data-field-name="${data.fieldName}" data-prompt="${data.prompt}">${data.fieldName} | ${data.prompt}</span>`
+            editor.insertContent(content)
+          }
+          api.close()
+        },
+      })
+    }
+
+    // Add click handler for editing existing prompt fields
+    editor.on("click", function (e) {
+      const target = e.target
+      if (target.classList.contains("prompt-field")) {
+        const fieldName = target.getAttribute("data-field-name")
+        const prompt = target.getAttribute("data-prompt")
+        editor.selection.select(target) // Select the node before opening dialog
+        openPromptDialog(editor, fieldName, prompt)
+      }
+    })
+  }
+
   if (isDocumentLoading) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -146,9 +219,9 @@ export default function RichTextEditor({ documentId }) {
               initialValue={initialContent}
               onInit={(evt, editor) => {
                 editorRef.current = editor
+                initializeCustomPlugin(editor)
               }}
               onEditorChange={handleEditorChange}
-              // content_css="template.css"
               init={{
                 height: "100%",
                 menubar: true,
@@ -173,11 +246,31 @@ export default function RichTextEditor({ documentId }) {
                   "wordcount",
                 ],
                 toolbar:
-                  "undo redo | blocks | " +
+                  "undo redo | createPromptField | blocks | " +
                   "bold italic forecolor | alignleft aligncenter " +
                   "alignright alignjustify | bullist numlist outdent indent | " +
-                  "removeformat | help",
-                content_style: "body { font-family:Helvetica,Arial,sans-serif; font-size:14px }",
+                  "removeformat",
+                content_style: `
+                  body { font-family:Helvetica,Arial,sans-serif; font-size:14px }
+                  .prompt-field {
+                    display: inline-flex;
+                    align-items: center;
+                    padding: 2px 6px;
+                    background-color: #f8fafc;  /* Light gray background */
+                    border: 1px solid #ccc;  /* Subtle border */
+                    border-radius: 6px;
+                    margin: 0 2px;
+                    cursor: pointer;
+                    font-size: 0.925em;
+                    line-height: 1.4;
+                    transition: all 0.2s ease;
+                    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+                  }
+                  .prompt-field:hover {
+                    background-color: #f1f5f9;
+                    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+                  }
+                `,
                 setup: (editor) => {
                   editor.on("init", () => {
                     editor.getContainer().style.height = "100%"
