@@ -2,13 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { useChat } from "@/hooks/use-chat"
-import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
-import { MessageSquare, X } from "lucide-react"
+import { uploadFilesToS3 } from "@/services/uploadService"
 
-import ChatSection from "@/components/chat/ChatSection"
+import ChatSidebar from "@/components/chat/ChatSidebar"
 import RichTextEditor from "@/components/editor/RichTextEditor"
-import { Button } from "@/components/ui/button"
 
 export default function EditorPage() {
   const searchParams = useSearchParams()
@@ -20,30 +17,10 @@ export default function EditorPage() {
   })
 
   const [splitPosition, setSplitPosition] = useState(40)
-  const isDragging = useRef(false)
-  const editorRef = useRef(null)
+
   const [content, setContent] = useState("<p>Loading...</p>")
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
-
-  const [messages, setMessages] = useState(() => {
-    // Load messages from sessionStorage on initial render
-    if (typeof window !== "undefined") {
-      const saved = sessionStorage.getItem("chatMessages")
-      sessionStorage.removeItem("chatMessages")
-      return saved ? JSON.parse(saved) : []
-    }
-    return []
-  })
-
-  const { isLoading, error, sendMessage } = useChat({
-    messages,
-    setMessages,
-    onResponse: (data) => {
-      // Only implement if you need to perform specific actions with the response data
-      // For example: updating UI elements, triggering animations, etc.
-    },
-  })
 
   const saveDocument = async (content) => {
     if (!documentId) return
@@ -60,13 +37,13 @@ export default function EditorPage() {
         },
         (fileName) => {
           console.log(`File ${fileName} uploaded successfully`)
+          setLastSaved(new Date())
         },
         (error) => {
           console.error("Error saving document:", error)
           // Add user-friendly error notification here
         },
       )
-      setLastSaved(new Date())
     } catch (error) {
       // Error handling is already done in the onError callback
     } finally {
@@ -105,74 +82,15 @@ export default function EditorPage() {
     loadDocument()
   }, [documentId])
 
-  const handleMouseDown = (e) => {
-    isDragging.current = true
-    document.addEventListener("mousemove", handleMouseMove)
-    document.addEventListener("mouseup", handleMouseUp)
-  }
-
-  const handleMouseMove = (e) => {
-    if (!isDragging.current) return
-
-    const container = document.getElementById("split-container")
-    if (!container) return
-
-    const containerRect = container.getBoundingClientRect()
-    const newPosition = ((e.clientX - containerRect.left) / containerRect.width) * 100
-
-    // Limit the split position between 30% and 60%
-    const limitedPosition = Math.min(Math.max(newPosition, 30), 60)
-    setSplitPosition(limitedPosition)
-  }
-
-  const handleMouseUp = () => {
-    isDragging.current = false
-    document.removeEventListener("mousemove", handleMouseMove)
-    document.removeEventListener("mouseup", handleMouseUp)
-  }
-
-  const handleEditorInit = (evt, editor) => {
-    editorRef.current = editor
-    if (content !== editor.getContent()) {
-      editor.setContent(content)
-    }
-  }
-
   return (
     <div id="split-container" className="flex h-full w-full">
-      {isChatOpen ? (
-        <>
-          <div style={{ width: `${splitPosition}%` }} className="h-full relative">
-            <button
-              onClick={() => setIsChatOpen(false)}
-              className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10">
-              <X className="h-5 w-5" />
-            </button>
-            <ChatSection
-              containerClassName="h-full p-4"
-              showQuickActions={true}
-              messages={messages}
-              attachedFiles={[]}
-              isLoading={isLoading}
-              error={error}
-              onSendMessage={sendMessage}
-            />
-          </div>
-
-          <div
-            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors"
-            onMouseDown={handleMouseDown}
-          />
-        </>
-      ) : (
-        <Button
-          variant="outline"
-          size="icon"
-          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-10"
-          onClick={() => setIsChatOpen(true)}>
-          <MessageSquare className="h-5 w-5" />
-        </Button>
-      )}
+      <ChatSidebar
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        onOpen={() => setIsChatOpen(true)}
+        splitPosition={splitPosition}
+        onSplitPositionChange={setSplitPosition}
+      />
 
       <div
         style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }}
@@ -185,7 +103,11 @@ export default function EditorPage() {
               <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
             </div>
             <div className="text-sm text-gray-500">
-              {isSaving ? "Saving..." : lastSaved ? `Last saved ${new Date(lastSaved).toLocaleTimeString()}` : null}
+              {isSaving
+                ? "Saving..."
+                : lastSaved
+                  ? `Last saved ${new Date(lastSaved).toLocaleTimeString()}`
+                  : "Not Saved Yet"}
             </div>
           </div>
         </div>
@@ -196,7 +118,6 @@ export default function EditorPage() {
             <RichTextEditor
               content={content}
               onEditorChange={(newContent) => setContent(newContent)}
-              onInit={handleEditorInit}
               onSave={saveDocument}
             />
           </div>
