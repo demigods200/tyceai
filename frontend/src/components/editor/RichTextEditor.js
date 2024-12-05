@@ -84,16 +84,11 @@ export default function RichTextEditor({ documentId }) {
 
       await uploadFilesToS3(
         [file],
-        (fileName, progress) => {
-          console.log(`Upload progress: ${progress}%`)
-        },
-        (fileName) => {
-          console.log(`File ${fileName} uploaded successfully`)
+        null,
+        () => {
           setLastSaved(new Date())
         },
-        (error) => {
-          console.error("Error saving document:", error)
-        },
+        null,
       )
     } catch (error) {
       // Error handling is already done in the onError callback

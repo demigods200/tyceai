@@ -14,7 +14,6 @@ export function useChat({ messages, setMessages, onResponse } = {}) {
   }
 
   const sendMessage = async (message) => {
-    console.log("🚀 Starting sendMessage with:", message)
     setIsLoading(true)
     setError(null)
 

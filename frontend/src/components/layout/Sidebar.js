@@ -48,7 +48,6 @@ export default function Sidebar() {
       } = await supabase.auth.getSession()
 
       if (!session) {
-        console.log("Successfully signed out")
         router.replace("/signin")
       } else {
         console.error("Sign out appeared successful but session still exists")
@@ -92,7 +91,10 @@ export default function Sidebar() {
       <SidebarContent className="pt-0 ml-2">
         <SidebarMenu>
           <SidebarMenuItem className="mb-2">
-            <SidebarMenuButton tooltip="Create Project" className="w-full flex justify-start items-center gap-4 ml-2">
+            <SidebarMenuButton
+              tooltip="Create Project"
+              className="w-full flex justify-start items-center gap-4 ml-2"
+              onClick={() => router.push("/home")}>
               <Image src="/plus.svg" alt="Create Project" width={26} height={26} />
               <div className="flex items-center gap-2">
                 {isExpanded ? <span className="text-md font-semibold">Create Project</span> : null}
