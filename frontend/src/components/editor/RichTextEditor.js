@@ -99,7 +99,7 @@ export default function RichTextEditor({ documentId }) {
 
   const initializeCustomPlugin = (editor) => {
     editor.ui.registry.addButton("createPromptField", {
-      text: "Create Prompt Field",
+      text: "Prompt Field",
       onAction: () => {
         openPromptDialog(editor)
       },
@@ -108,6 +108,7 @@ export default function RichTextEditor({ documentId }) {
     const openPromptDialog = (editor, fieldName = "", prompt = "") => {
       editor.windowManager.open({
         title: fieldName ? "Edit Prompt Field" : "Create Prompt Field",
+        size: "large",
         initialData: {
           fieldName: fieldName,
           prompt: prompt,
@@ -121,7 +122,7 @@ export default function RichTextEditor({ documentId }) {
               label: "Field Name",
             },
             {
-              type: "input",
+              type: "textarea",
               name: "prompt",
               label: "Prompt",
             },
@@ -222,6 +223,7 @@ export default function RichTextEditor({ documentId }) {
                 menubar: true,
                 branding: false,
                 resize: false,
+                highlight_on_focus: false,
                 plugins: [
                   "advlist",
                   "autolink",
@@ -239,14 +241,22 @@ export default function RichTextEditor({ documentId }) {
                   "media",
                   "table",
                   "wordcount",
+                  "pagebreak",
                 ],
                 toolbar:
-                  "undo redo | createPromptField | blocks | " +
-                  "bold italic forecolor | alignleft aligncenter " +
+                  "undo redo | createPromptField | blocks " +
+                  "fontfamily fontsize | bold italic underline forecolor | alignleft aligncenter " +
                   "alignright alignjustify | bullist numlist outdent indent | " +
-                  "removeformat",
+                  "removeformat pagebreak",
+                pagebreak_split_block: true,
                 content_style: `
-                  body { font-family:Helvetica,Arial,sans-serif; font-size:14px }
+                  body {
+                    font-family:Helvetica,Arial,sans-serif;
+                    font-size:14px;
+                    max-width: 850px;  /* Limit content width like Google Docs */
+                    margin: 0 auto;    /* Center the content */
+                    padding: 40px 96px;  /* Add padding similar to Google Docs */
+                  }
                   .prompt-field {
                     display: inline-flex;
                     align-items: center;
