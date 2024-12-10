@@ -3,6 +3,7 @@
 import React, { useState } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
+import { useFileManager } from "@/hooks/use-file-manager"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
@@ -22,6 +23,15 @@ export default function HomePage() {
   const [isUploading, setIsUploading] = useState(false)
   const { saveFiles } = useIndexedDB()
   const { toast } = useToast()
+  const { files, isLoading } = useFileManager(S3Folder.TEMPLATES)
+
+  const formatTemplateName = (fileName) => {
+    return fileName
+      .replace(/\.[^/.]+$/, "") // Remove extension
+      .replace(/-/g, " ") // Replace hyphens with spaces
+      .replace(/Template/gi, "") // Remove "Template" word
+      .trim()
+  }
 
   const handleFileAttachment = async (e) => {
     const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
@@ -116,6 +126,13 @@ export default function HomePage() {
     router.push("/chat")
   }
 
+  const handleTemplateClick = async (fileName) => {
+    if (fileName.includes("Fixed-Price")) {
+      handleContractClick()
+      return
+    }
+  }
+
   const deals = [
     {
       title: "App Development",
@@ -137,6 +154,8 @@ export default function HomePage() {
     },
   ]
 
+  const staticButtons = ["RFP", "Pricing", "Marketing"]
+
   return (
     <main className="flex-1 overflow-auto">
       <div className="max-w-4xl w-full mx-auto p-8">
@@ -146,16 +165,26 @@ export default function HomePage() {
             <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Partner.</h2>
             <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
-            <div className="mt-6 flex justify-center gap-4">
-              {["RFP", "Pricing", "Marketing", "Contract"].map((text) => (
+            <div className="mt-6 flex flex-wrap justify-center gap-4">
+              {staticButtons.map((text) => (
                 <Button
                   key={text}
                   variant="secondary"
-                  onClick={text === "Contract" ? handleContractClick : undefined}
                   className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
                   {text}
                 </Button>
               ))}
+
+              {!isLoading &&
+                files.map((file) => (
+                  <Button
+                    key={file.id}
+                    variant="secondary"
+                    onClick={() => handleTemplateClick(file.name)}
+                    className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
+                    {formatTemplateName(file.name)}
+                  </Button>
+                ))}
             </div>
 
             <div className="mt-8">
