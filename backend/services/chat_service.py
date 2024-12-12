@@ -1,3 +1,4 @@
+import json
 from typing import AsyncGenerator, Dict, List, Optional
 
 import boto3
@@ -133,8 +134,34 @@ Not that user will not see the "questions" part of the json, you will keep track
                 tool_choice="auto",
             )
 
+            current_tool_call = None
+            accumulated_arguments = ""
             async for chunk in response:
-                if chunk.choices[0].delta.content:
+                # Handle tool calls
+                if chunk.choices[0].delta.tool_calls:
+                    tool_call = chunk.choices[0].delta.tool_calls[0]
+
+                    # Start of new tool call
+                    if hasattr(tool_call.function, "name"):
+                        current_tool_call = {"name": tool_call.function.name, "arguments": ""}
+
+                    # Accumulate arguments
+                    if hasattr(tool_call.function, "arguments"):
+                        accumulated_arguments += tool_call.function.arguments
+
+                    # Try to yield complete tool call if we have valid JSON
+                    try:
+                        json.loads(accumulated_arguments)
+                        if current_tool_call:
+                            current_tool_call["arguments"] = accumulated_arguments
+                            yield json.dumps({"tool_call": current_tool_call})
+                            current_tool_call = None
+                            accumulated_arguments = ""
+                    except json.JSONDecodeError:
+                        pass
+
+                # Handle regular content
+                elif chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
 
         except Exception as e:

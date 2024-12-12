@@ -14,22 +14,8 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "generate_questions",
-            "description": "Generate a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides document attachments that provide context of the deal/project that will be used in contract generation, this usually happens in the beginning of the chat thread (usually like 2nd user message).",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "template_url": {"type": "string", "description": "URL of the template in S3"},
-                    "messages": {
-                        "type": "array",
-                        "items": {
-                            "type": "object",
-                            "properties": {"role": {"type": "string"}, "content": {"type": "string"}},
-                        },
-                        "description": "Chat messages providing context",
-                    },
-                },
-                "required": ["template_url", "messages"],
-            },
+            "description": "Generate a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation, this usually happens in the beginning of the chat thread (usually like 2nd user message).",
+            "parameters": {"type": "object", "properties": {}, "required": []},
         },
     }
 ]
@@ -41,7 +27,12 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
         chat_service = await ChatService.create()
         try:
             async for chunk in chat_service.generate_response(messages=chat_request.messages, tools=TOOLS):
-                yield f"data: {json.dumps({'content': chunk})}\n\n"
+                # If the chunk is a string, it's content
+                if isinstance(chunk, str):
+                    yield f"data: {json.dumps({'content': chunk})}\n\n"
+                # If the chunk is a dict, it's a tool call
+                elif isinstance(chunk, dict):
+                    yield f"data: {json.dumps(chunk)}\n\n"
 
         except Exception as e:
             print("ERROR: ", str(e))
