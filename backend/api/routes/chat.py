@@ -15,7 +15,16 @@ TOOLS = [
         "function": {
             "name": "generate_questions",
             "description": "Generate a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation, this usually happens in the beginning of the chat thread (usually like 2nd user message).",
-            "parameters": {"type": "object", "properties": {}, "required": []},
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "template_url": {
+                        "type": "string",
+                        "description": "The S3 URL/path of the template file to generate questions from.",
+                    }
+                },
+                "required": ["template_url"],
+            },
         },
     }
 ]
@@ -29,10 +38,12 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
             async for chunk in chat_service.generate_response(messages=chat_request.messages, tools=TOOLS):
                 # If the chunk is a string, it's content
                 if isinstance(chunk, str):
-                    yield f"data: {json.dumps({'content': chunk})}\n\n"
+                    json_chunk = json.dumps({"content": chunk})
+                    yield f"data: {json_chunk}\n\n"
                 # If the chunk is a dict, it's a tool call
                 elif isinstance(chunk, dict):
-                    yield f"data: {json.dumps(chunk)}\n\n"
+                    json_chunk = json.dumps({"tool_call": chunk})
+                    yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
             print("ERROR: ", str(e))
@@ -61,7 +72,7 @@ async def generate_questions(request: GenerateQuestionsRequest):
         )
         print("questions_json_str: ", questions_json_str)
         # Parse and reformat the response
-        questions_data = json.loads(questions_json_str)["response"]
+        questions_data = json.loads(questions_json_str)
         flattened_questions = []
         # Flatten the nested structure from generate_prompt_questions
         for field in questions_data.get("field_names", []):

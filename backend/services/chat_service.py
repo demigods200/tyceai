@@ -144,10 +144,10 @@ To the first user message, you should respond to ask the user to provide / attac
 
                     # Try to yield complete tool call if we have valid JSON and a name
                     try:
-                        json.loads(accumulated_arguments)
+                        parsed_arguments = json.loads(accumulated_arguments)
                         if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
-                            current_tool_call["arguments"] = accumulated_arguments
-                            yield json.dumps({"tool_call": current_tool_call})
+                            current_tool_call["arguments"] = parsed_arguments
+                            yield current_tool_call
                             current_tool_call = None
                             accumulated_arguments = ""
                     except json.JSONDecodeError:
