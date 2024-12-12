@@ -117,19 +117,19 @@ export default function HomePage() {
     }
   }
 
-  const handleContractClick = async () => {
-    sessionStorage.setItem("initialMessage", "Hi Tyce, I need assistance to contract a project.")
-    sessionStorage.setItem("chatType", "contract")
-    if (attachedFiles.length > 0) {
-      await saveFiles(attachedFiles)
-    }
-    router.push("/chat")
-  }
-
   const handleTemplateClick = async (fileName) => {
-    if (fileName.includes("Fixed-Price")) {
-      handleContractClick()
-      return
+    try {
+      if (attachedFiles.length > 0) {
+        await saveFiles(attachedFiles)
+      }
+      router.push(`/chat?template=${encodeURIComponent(fileName)}`)
+    } catch (error) {
+      console.error("Error processing template click:", error)
+      toast({
+        title: "Error",
+        description: "There was an error processing your request.",
+        variant: "destructive",
+      })
     }
   }
 

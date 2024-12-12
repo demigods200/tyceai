@@ -1,71 +1,136 @@
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Dict, List, Optional
 
+import boto3
+from bs4 import BeautifulSoup
+from litellm import acompletion
 from openai import AsyncOpenAI
 
 from config import settings
 
 
 class ChatService:
-    def __init__(self):
-        self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        self.general_system_prompt = """You are an AI sales assistant helping users with their sales documents.
+    def __init__(self, client: AsyncOpenAI):
+        self.client = client
+        self.template_name = None
+        self.system_prompt = self.get_default_system_prompt()
+
+    @classmethod
+    async def create(cls) -> "ChatService":
+        """Factory method to create ChatService instance because of async function call"""
+        service = cls(
+            client=AsyncOpenAI(api_key=settings.OPENAI_API_KEY),
+        )
+
+        service.system_prompt = await service.get_system_prompt()
+
+        return service
+
+    def get_default_system_prompt(self) -> str:
+        return """You are an AI sales assistant helping users with their sales documents.
         You provide clear, professional, and helpful responses while maintaining a friendly tone."""
-        self.contract_system_prompt = """You are an AI sales assistant helping users with their sales documents.
-        You provide clear, professional, and helpful responses while maintaining a friendly tone.
-        You can only ask 4 questions one after another. Don't ask for more information. Don't provide more information either, just focus on the questions. Here are 4 questions below (don't number the questions):
-        1. Can you share who your client is and some details on the scope of the project?
-2. What type of contract you want to generate? Time & Material, Fixed Price or Staff Augmentation?
 
-3. {
-    "text": "I found 3 most relevant projects. What is the most relevant project that you want to include when generating this contract?",
-    "type": "ProjectCard",
-    "props": [
-        {
-            "name": "Content Management System",
-            "description": "Public site CMS development",
-            "amount": 250000,
-            "duration": 12,
-            "margin": 27,
-            "companyName": "BMO Bank"
-        },
-        {
-            "name": "Credit Card Onboarding Enhancement",
-            "description": "Web App enhancements for credit card onboarding system",
-            "amount": 475000,
-            "duration": 20,
-            "margin": 30,
-            "companyName": "Wells Fargo"
-        },
-        {
-            "name": "Wealth Management Platform",
-            "description": "Web App for wealth management services",
-            "amount": 675000,
-            "duration": 24,
-            "margin": 31,
-            "companyName": "Morgan Stanley"
-        }
+    async def get_template_content(self, template_url: str) -> str:
+        """Fetch template content from S3"""
+        try:
+            s3_client = boto3.client(
+                "s3",
+                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+                region_name=settings.AWS_REGION,
+            )
+
+            response = s3_client.get_object(Bucket=settings.S3_BUCKET_NAME, Key=template_url)
+            return response["Body"].read().decode("utf-8")
+        except Exception as e:
+            print(f"Error reading template from S3: {str(e)}")
+            raise
+
+    def extract_prompt_fields(self, html_content: str) -> List[Dict[str, str]]:
+        """Extract prompt fields from HTML template"""
+        soup = BeautifulSoup(html_content, "html.parser")
+        prompt_fields = []
+
+        for span in soup.find_all("span", class_="prompt-field"):
+            field_name = span.get("data-field-name")
+            prompt = span.get("data-prompt")
+            if field_name and prompt:
+                prompt_fields.append({"field_name": field_name, "prompt": prompt})
+
+        return prompt_fields
+
+    async def generate_prompt_questions(self, prompt_fields: List[Dict[str, str]], messages_content: str) -> str:
+        """Generate ordered questions for prompt fields using OpenAI"""
+        prompt_text = "\n".join(
+            [f"Field: {field['field_name']}\nDescription: {field['prompt']}" for field in prompt_fields]
+        )
+
+        message_prompt = f"""
+`prompt_fields`:
+{prompt_text}
+The above are the descriptions of the "prompt fields" inside my template.
+
+`messages_content`:
+{messages_content}
+The above are the context documents that I have that you can use to fill in the prompt fields.
+
+I want you to: produce specific questions to clarify or gather information to fill-in each prompt.
+Each prompt in the prompt_fields describes what should be filled-in into that field. You have to use the content in the messages_content to fill-in the fields. So in the case if the content in messages_content doesn't have the information to fill-in the field, you need generate questions to gather information from the user.
+You need to output response in JSON format like so:
+{{
+    "field_names": [
+        {{ "prompt_field1": "prompt1", "question": "question1" }},
+        {{ "prompt_field2": "prompt2", "question": "question2" }},
     ]
-}
-
-4. Would you like to generate a contract or provide more information?
-
-Note that for question 3, only return the JSON object that's specified above, don't include any other text in your response at all!
-When user gives an answer you could potentially confirm that you received the information and then ask the next question.
+}}
 """
+        messages = [{"role": "user", "content": message_prompt}]
+        print("messages: ", messages)
 
-    async def generate_response(self, messages: list, chat_type: str = None) -> AsyncGenerator[str, None]:
+        try:
+            response = await acompletion(
+                model=settings.MODEL,
+                messages=messages,
+                temperature=0.7,
+                stream=False,
+                response_format={"type": "json_object"},
+                timeout=30,
+                max_retries=3,
+            )
+            return response.choices[0].message.content
+        except Exception as e:
+            print(f"Error generating questions: {str(e)}")
+            raise
 
-        # TODO: generalize to chat_types
-        system_prompt = self.contract_system_prompt  # if chat_type else self.general_system_prompt
-        formatted_messages = [{"role": "system", "content": system_prompt}]
+    async def get_system_prompt(self) -> str:
+        """Generate system prompt based on template description."""
+        system_prompt = """
+        You are an AI assistant for sales teams called Tyce, you are helping users to draft and generate sales documents like Statement of Work.
+Users will provide you with questions for you, the Tyce, your goal is to take a question one by one in order that hasn't been answered yet, and ask the question to the user. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it, you need to output the same JSON object with the question
+
+To the first user message, you should respond to ask the user to provide / attach any relevant information to the deal. And after that user will give you which questions to ask.
+
+JSON output:
+{
+"text": "<your text output that user will see>",
+"questions": [ {"question": "<question text>", "answer": "<answer text>"}, ... ]
+}
+Not that user will not see the "questions" part of the json, you will keep track of it yourself.
+        """
+        return system_prompt
+
+    async def generate_response(self, messages: list, tools: Optional[list] = None) -> AsyncGenerator[str, None]:
+        """Generate streaming response"""
+        formatted_messages = [{"role": "system", "content": self.system_prompt}]
         formatted_messages.extend([{"role": msg.role, "content": msg.content} for msg in messages])
 
         try:
-            response = await self.client.chat.completions.create(
-                model="gpt-4o-mini",
+            response = await acompletion(
+                model=settings.MODEL,
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.7,
+                tools=tools,
+                tool_choice="auto",
             )
 
             async for chunk in response:

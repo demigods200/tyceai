@@ -1,24 +1,46 @@
 import json
 from typing import AsyncGenerator
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from models.chat import ChatRequest
+from models.chat import ChatRequest, GenerateQuestionsRequest
 from services.chat_service import ChatService
 
 router = APIRouter(prefix="/chat", tags=["chat"])
+
+TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "generate_questions",
+            "description": "Generate a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides document attachments that provide context of the deal/project that will be used in contract generation, this usually happens in the beginning of the chat thread (usually like 2nd user message).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "template_url": {"type": "string", "description": "URL of the template in S3"},
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {"role": {"type": "string"}, "content": {"type": "string"}},
+                        },
+                        "description": "Chat messages providing context",
+                    },
+                },
+                "required": ["template_url", "messages"],
+            },
+        },
+    }
+]
 
 
 @router.post("/send")
 async def send_message(chat_request: ChatRequest) -> StreamingResponse:
     async def event_generator() -> AsyncGenerator[str, None]:
-        chat_service = ChatService()
-
+        chat_service = await ChatService.create()
         try:
-            async for chunk in chat_service.generate_response(
-                messages=chat_request.messages, chat_type=chat_request.chat_type
-            ):
+            async for chunk in chat_service.generate_response(messages=chat_request.messages, tools=TOOLS):
                 yield f"data: {json.dumps({'content': chunk})}\n\n"
 
         except Exception as e:
@@ -28,3 +50,35 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+@router.post("/generate-questions")
+async def generate_questions(request: GenerateQuestionsRequest):
+    chat_service = await ChatService.create()
+    try:
+        # 1. Read template from S3
+        template_content = await chat_service.get_template_content(request.template_url)
+
+        # 2. Extract prompt fields
+        prompt_fields = chat_service.extract_prompt_fields(template_content)
+
+        # 3. Generate questions using messages as context
+        print("prompt_fields: ", prompt_fields)
+        messages_content = "\n".join([f"{msg.role}: {msg.content}" for msg in request.messages])
+        questions_json_str = await chat_service.generate_prompt_questions(
+            prompt_fields=prompt_fields, messages_content=messages_content
+        )
+        print("questions_json_str: ", questions_json_str)
+        # Parse and reformat the response
+        questions_data = json.loads(questions_json_str)["response"]
+        flattened_questions = []
+        # Flatten the nested structure from generate_prompt_questions
+        for field in questions_data.get("field_names", []):
+            if "question" in field:
+                flattened_questions.append({"question": field["question"]})
+
+        return {"questions": flattened_questions}
+
+    except Exception as e:
+        print(f"Error generating questions: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to generate questions: {str(e)}")

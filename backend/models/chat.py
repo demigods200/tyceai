@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List
 
 from pydantic import BaseModel
 
@@ -10,4 +10,8 @@ class Message(BaseModel):
 
 class ChatRequest(BaseModel):
     messages: List[Message]
-    chat_type: Optional[str] = None
+
+
+class GenerateQuestionsRequest(BaseModel):
+    template_url: str
+    messages: List[Message]

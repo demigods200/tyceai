@@ -1,12 +1,15 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 
 import ChatSection from "@/components/chat/ChatSection"
 
 export default function ChatPage() {
+  const searchParams = useSearchParams()
+  const templateName = searchParams.get("template")
   const [messages, setMessages] = useState([])
   const [attachedFiles, setAttachedFiles] = useState([])
   const { isLoading, error, sendMessage } = useChat({
@@ -19,15 +22,14 @@ export default function ChatPage() {
     let mounted = true
 
     const initializeChat = async () => {
-      const initialMessage = sessionStorage.getItem("initialMessage")
-
       try {
-        // Only fetch files if component is still mounted
         if (mounted) {
           const files = await getFiles()
           setAttachedFiles(files)
 
-          if (initialMessage) {
+          if (templateName) {
+            const initialMessage = "I want to generate a contract with a template '" + templateName + "'."
+
             setMessages([
               {
                 role: "user",
@@ -36,9 +38,6 @@ export default function ChatPage() {
             ])
 
             await sendMessage(initialMessage)
-
-            sessionStorage.removeItem("initialMessage")
-            sessionStorage.removeItem("chatType")
             await clearFiles()
           }
         }
@@ -49,11 +48,10 @@ export default function ChatPage() {
 
     initializeChat()
 
-    // Cleanup function to prevent memory leaks and state updates on unmounted component
     return () => {
       mounted = false
     }
-  }, [])
+  }, [templateName])
 
   return (
     <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto p-4">

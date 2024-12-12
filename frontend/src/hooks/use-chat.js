@@ -37,10 +37,8 @@ export function useChat({ messages, setMessages, onResponse } = {}) {
     // Prepare messages for API by removing 'id' field
     const apiMessages = updatedMessages.map(({ role, content }) => ({ role, content }))
 
-    const chatType = sessionStorage.getItem("chatType")
     await streamChat({
       messages: apiMessages,
-      chatType,
       onMessage: (data) => {
         if (data.content) {
           accumulatedContent += data.content
