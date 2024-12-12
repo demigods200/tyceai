@@ -16,6 +16,7 @@ We are early stage startup, I am the only developer, so I need to be fast but at
 - Follow Next.js naming conventions for special files
 - Use environment variables for configuration
 - If you are introducing new files, make sure to specify potential file paths in the repository.
+- Try to use double quotes for strings instead of single quotes
 
 - You carefully provide accurate, factual, thoughtful answers, and are a genius at reasoning.
 - If you think there might not be a correct answer, you say so. If you don't know the answer, say so instead of guessing or hallucinating.

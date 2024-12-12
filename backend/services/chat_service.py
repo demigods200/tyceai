@@ -136,23 +136,24 @@ Not that user will not see the "questions" part of the json, you will keep track
 
             current_tool_call = None
             accumulated_arguments = ""
+
             async for chunk in response:
                 # Handle tool calls
                 if chunk.choices[0].delta.tool_calls:
                     tool_call = chunk.choices[0].delta.tool_calls[0]
 
                     # Start of new tool call
-                    if hasattr(tool_call.function, "name"):
+                    if hasattr(tool_call.function, "name") and tool_call.function.name:
                         current_tool_call = {"name": tool_call.function.name, "arguments": ""}
 
                     # Accumulate arguments
                     if hasattr(tool_call.function, "arguments"):
                         accumulated_arguments += tool_call.function.arguments
 
-                    # Try to yield complete tool call if we have valid JSON
+                    # Try to yield complete tool call if we have valid JSON and a name
                     try:
                         json.loads(accumulated_arguments)
-                        if current_tool_call:
+                        if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                             current_tool_call["arguments"] = accumulated_arguments
                             yield json.dumps({"tool_call": current_tool_call})
                             current_tool_call = None
