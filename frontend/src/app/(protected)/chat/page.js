@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
+import { S3Folder } from "@/services/uploadService"
 
 import ChatSection from "@/components/chat/ChatSection"
 
@@ -28,7 +29,8 @@ export default function ChatPage() {
           setAttachedFiles(files)
 
           if (templateName) {
-            const initialMessage = "I want to generate a contract with a template '" + templateName + "'."
+            const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
+            const initialMessage = `I want to generate a contract with a template ${templateName} in url location "${templateUrl}".`
 
             setMessages([
               {
