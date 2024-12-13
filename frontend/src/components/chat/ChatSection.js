@@ -3,6 +3,7 @@
 import { useRef, useState } from "react"
 import Image from "next/image"
 import { usePathname, useRouter } from "next/navigation"
+import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { Paperclip, Send, Upload, X } from "lucide-react"
@@ -39,15 +40,8 @@ const ComponentRenderer = ({ content }) => {
   }
 }
 
-export default function ChatSection({
-  messages,
-  attachedFiles,
-  isLoading,
-  error,
-  onSendMessage,
-  showQuickActions,
-  containerClassName = "",
-}) {
+export default function ChatSection({ attachedFiles, onSendMessage, showQuickActions, containerClassName = "" }) {
+  const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
   const pathname = usePathname()
   const [inputMessage, setInputMessage] = useState("")

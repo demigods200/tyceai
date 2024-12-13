@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
 import { MessageSquare, X } from "lucide-react"
 
@@ -7,20 +7,7 @@ import { Button } from "@/components/ui/button"
 
 export default function ChatSidebar({ isOpen, onClose, onOpen, splitPosition, onSplitPositionChange }) {
   const isDragging = useRef(false)
-
-  const [messages, setMessages] = useState(() => {
-    if (typeof window !== "undefined") {
-      const saved = sessionStorage.getItem("chatMessages")
-      sessionStorage.removeItem("chatMessages")
-      return saved ? JSON.parse(saved) : []
-    }
-    return []
-  })
-
-  const { isLoading, error, sendMessage } = useChat({
-    messages,
-    setMessages,
-  })
+  const { isLoading, error, sendMessage } = useChat()
 
   const handleMouseDown = (e) => {
     isDragging.current = true
@@ -60,10 +47,7 @@ export default function ChatSidebar({ isOpen, onClose, onOpen, splitPosition, on
             <ChatSection
               containerClassName="h-full p-4"
               showQuickActions={true}
-              messages={messages}
               attachedFiles={[]}
-              isLoading={isLoading}
-              error={error}
               onSendMessage={sendMessage}
             />
           </div>

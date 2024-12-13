@@ -1,77 +1,50 @@
-import { useState } from "react"
+import { useChatStore } from "@/hooks/use-chat-store"
 import { streamChat } from "@/services/chatService"
 
-export function useChat({ messages, setMessages, onResponse } = {}) {
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState(null)
-
-  const saveMessages = (updatedMessages) => {
-    try {
-      sessionStorage.setItem("chatMessages", JSON.stringify(updatedMessages))
-    } catch (error) {
-      console.error("Error saving messages to sessionStorage:", error)
-    }
-  }
+export function useChat() {
+  const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
 
   const sendMessage = async (message) => {
-    setIsLoading(true)
-    setError(null)
+    setLoading(true)
+    clearError()
 
     const messageId = Date.now().toString()
-    const newUserMessage = { role: "user", content: message, id: `user-${messageId}` }
 
-    // Update messages with new user message
-    const updatedMessages = [...messages, newUserMessage]
-    setMessages(updatedMessages)
-    saveMessages(updatedMessages)
+    // Add user message
+    const userMessage = { role: "user", content: message, id: `user-${messageId}` }
+    addMessage(userMessage)
 
-    let assistantMessage = {
-      role: "assistant",
-      content: "",
-      id: `assistant-${messageId}`,
-    }
-    setMessages((prev) => [...prev, assistantMessage])
+    // Add empty assistant message
+    const assistantMessage = { role: "assistant", content: "", id: `assistant-${messageId}` }
+    addMessage(assistantMessage)
+
+    // Get the latest messages
+    const currentMessages = useChatStore.getState().messages
+    // Prepare messages for API
+    const apiMessages = currentMessages.map(({ role, content }) => ({ role, content }))
 
     let accumulatedContent = ""
-
-    // Prepare messages for API by removing 'id' field
-    const apiMessages = updatedMessages.map(({ role, content }) => ({ role, content }))
 
     await streamChat({
       messages: apiMessages,
       onMessage: (data) => {
         if (data.content) {
           accumulatedContent += data.content
-          setMessages((prev) => {
-            const newMessages = [...prev]
-            const lastMessage = newMessages[newMessages.length - 1]
-
-            if (lastMessage.id === `assistant-${messageId}`) {
-              lastMessage.content = accumulatedContent
-            }
-
-            return newMessages
-          })
-
-          onResponse?.(data)
+          updateLastMessage(accumulatedContent)
         }
       },
       onError: (errorMessage) => {
         setError(errorMessage)
-        setMessages((prev) => prev.filter((msg) => msg.id !== `assistant-${messageId}`))
+        // Remove the last assistant message on error
+        const newMessages = currentMessages.slice(0, -1)
+        useChatStore.getState().setMessages(newMessages)
       },
-      onDone: () => {
-        setIsLoading(false)
-        saveMessages([...updatedMessages, { role: "assistant", content: accumulatedContent }])
-      },
+      onDone: () => setLoading(false),
     })
   }
 
-  const clearError = () => {
-    setError(null)
-  }
-
   return {
+    messages: useChatStore((state) => state.messages),
     isLoading,
     error,
     sendMessage,
