@@ -14,16 +14,20 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "generate_questions",
-            "description": "Generate a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation, this usually happens in the beginning of the chat thread (usually like 2nd user message).",
+            "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation. generate_questions is never triggered when there isn't any significant information in the message history like scope of project or timeline or pricing.",
             "parameters": {
                 "type": "object",
                 "properties": {
                     "template_url": {
                         "type": "string",
                         "description": "The S3 URL/path of the template file to generate questions from.",
-                    }
+                    },
+                    "significant_project_info": {
+                        "type": "string",
+                        "description": "Signficant project information about the project/deal that will be used in contract generation. For example: scope, requirements, timeline, pricing, etc.",
+                    },
                 },
-                "required": ["template_url"],
+                "required": ["template_url", "significant_project_info"],
             },
         },
     }
@@ -42,7 +46,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
                     yield f"data: {json_chunk}\n\n"
                 # If the chunk is a dict, it's a tool call
                 elif isinstance(chunk, dict):
-                    json_chunk = json.dumps({"tool_call": chunk})
+                    json_chunk = json.dumps({"tool_call": {"function": chunk}})
                     yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
