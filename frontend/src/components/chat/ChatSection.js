@@ -11,15 +11,7 @@ import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { Button } from "@/components/ui/button"
-// Import Dialog components
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
@@ -118,76 +110,66 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
   const renderMessage = (message) => {
     if (message.role === "user") {
       return message.content
-    }
-
-    if (message.role === "assistant") {
+    } else if (message.role === "assistant") {
       if (message.tool_calls) {
-        // Render the tool call message
-        return renderToolCallMessage(message)
+        // also handles role="tool" message here!
+        return renderToolCallAndResponseMessage(message)
       }
       // Regular assistant message
       return <div>{renderAssistantContent(message.content)}</div>
-    }
-
-    if (message.role === "tool") {
-      // Render the tool response message with dialog
-      return renderToolResponseMessage(message)
+    } else if (message.role === "tool") {
+      return null
+    } else {
+      return null
     }
   }
 
-  const renderToolCallMessage = (message) => {
+  const renderToolCallAndResponseMessage = (message) => {
     const toolCall = message.tool_calls[0] // Assuming one tool call per message
     const functionName = toolCall.function.name
-    const functionArgs = toolCall.function.arguments
+
+    const toolResponse = messages.find((msg) => msg.role === "tool" && msg.tool_call_id === toolCall.id)
+
+    let content = "Question generation in progress..."
+
+    if (toolResponse) {
+      try {
+        const questionsData = JSON.parse(toolResponse.content)
+
+        if (Array.isArray(questionsData.questions)) {
+          content = (
+            <ol className="list-decimal list-inside space-y-2">
+              {questionsData.questions.map((q, index) => (
+                <li key={index} className="text-sm text-gray-700 dark:text-gray-300">
+                  {q.question}
+                </li>
+              ))}
+            </ol>
+          )
+        } else {
+          content = "No questions available."
+        }
+      } catch (e) {
+        console.error("Failed to parse toolResponse.content:", e)
+        content = "Failed to load questions."
+      }
+    }
 
     return (
-      <div>
-        <p className="mb-2">
-          Assistant is calling function:{" "}
-          <strong>
-            {functionName}
-            {formatFunctionArguments(functionArgs)}
+      <Dialog>
+        <DialogTrigger asChild>
+          <strong className="cursor-pointer text-blue-500">
+            Generating questions to gather additional information...
           </strong>
-        </p>
-      </div>
+        </DialogTrigger>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle> `{functionName}` Tool Response</DialogTitle>
+          </DialogHeader>
+          <div className="p-4">{content}</div>
+        </DialogContent>
+      </Dialog>
     )
-  }
-
-  const renderToolResponseMessage = (message) => {
-    return (
-      <div>
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button variant="outline" size="sm">
-              View Tool Response
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-3xl">
-            {" "}
-            {/* Increased max width */}
-            <DialogHeader>
-              <DialogTitle>Tool Response</DialogTitle>
-            </DialogHeader>
-            <div className="p-4">
-              <pre className="bg-gray-100 dark:bg-gray-800 p-4 rounded-md overflow-x-auto whitespace-pre-wrap break-words max-h-[60vh] overflow-y-auto">
-                {typeof message.content === "string" ? message.content : JSON.stringify(message.content, null, 2)}
-              </pre>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-    )
-  }
-
-  const formatFunctionArguments = (args) => {
-    // Format the arguments as key-value pairs
-    const formattedArgs = Object.entries(args)
-      .map(([key, value]) => {
-        return `${key}`
-      })
-      .join(", ")
-
-    return `(${formattedArgs})`
   }
 
   const handleFileSelect = async (e) => {
@@ -256,39 +238,41 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     <div className={cn("flex flex-col", containerClassName)}>
       <ScrollArea className="flex-1 mb-4">
         <div className="space-y-4 pb-4">
-          {messages.map((message, index) => (
-            <div key={message.id || `message-${index}`} className="flex items-start gap-3">
-              <Image
-                src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
-                alt={`${message.role} avatar`}
-                width={32}
-                height={32}
-                className="rounded-full flex-shrink-0"
-              />
-              <div
-                className={cn(
-                  "rounded-lg px-4 py-4",
-                  "bg-gray-100 dark:bg-gray-800",
-                  "break-all",
-                  "inline-block max-w-full prose dark:prose-invert prose-sm",
-                  {
-                    "bg-green-100 dark:bg-green-800": message.role === "tool",
-                  },
-                )}>
-                {renderMessage(message)}
-                {index === 0 && attachedFiles.length > 0 && (
-                  <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-                    {attachedFiles.map((file, fileIndex) => (
-                      <div key={fileIndex} className="flex items-center space-x-2">
-                        <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
-                        <span className="text-sm text-gray-700">{file.name}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+          {messages
+            .filter((message) => message.role !== "tool")
+            .map((message, index) => (
+              <div key={message.id || `message-${index}`} className="flex items-start gap-3">
+                <Image
+                  src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
+                  alt={`${message.role} avatar`}
+                  width={32}
+                  height={32}
+                  className="rounded-full flex-shrink-0"
+                />
+                <div
+                  className={cn(
+                    "rounded-lg px-4 py-4",
+                    "bg-gray-100 dark:bg-gray-800",
+                    "break-all",
+                    "inline-block max-w-full prose dark:prose-invert prose-sm",
+                    {
+                      "bg-green-100 dark:bg-green-800": message.role === "tool",
+                    },
+                  )}>
+                  {renderMessage(message)}
+                  {index === 0 && attachedFiles.length > 0 && (
+                    <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
+                      {attachedFiles.map((file, fileIndex) => (
+                        <div key={fileIndex} className="flex items-center space-x-2">
+                          <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
+                          <span className="text-sm text-gray-700">{file.name}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
         </div>
       </ScrollArea>
 
