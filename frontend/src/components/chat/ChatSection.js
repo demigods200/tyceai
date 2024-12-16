@@ -11,7 +11,14 @@ import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
@@ -165,6 +172,9 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle> `{functionName}` Tool Response</DialogTitle>
+            <DialogDescription>
+              These questions will help gather the necessary information for your document generation.
+            </DialogDescription>
           </DialogHeader>
           <div className="p-4">{content}</div>
         </DialogContent>
