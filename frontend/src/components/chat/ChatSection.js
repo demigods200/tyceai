@@ -11,6 +11,15 @@ import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { Button } from "@/components/ui/button"
+// Import Dialog components
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Progress } from "@/components/ui/progress"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
@@ -55,7 +64,8 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     e.preventDefault()
     if (!inputMessage.trim() || isLoading || isUploading) return
 
-    onSendMessage(inputMessage)
+    const userMessage = { role: "user", content: inputMessage }
+    onSendMessage(userMessage)
     setInputMessage("")
   }
 
@@ -70,7 +80,7 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     router.push("/editor")
   }
 
-  const processContent = (content) => {
+  const renderAssistantContent = (content) => {
     try {
       if (content.startsWith("{")) {
         try {
@@ -110,7 +120,74 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
       return message.content
     }
 
-    return <div>{processContent(message.content)}</div>
+    if (message.role === "assistant") {
+      if (message.tool_calls) {
+        // Render the tool call message
+        return renderToolCallMessage(message)
+      }
+      // Regular assistant message
+      return <div>{renderAssistantContent(message.content)}</div>
+    }
+
+    if (message.role === "tool") {
+      // Render the tool response message with dialog
+      return renderToolResponseMessage(message)
+    }
+  }
+
+  const renderToolCallMessage = (message) => {
+    const toolCall = message.tool_calls[0] // Assuming one tool call per message
+    const functionName = toolCall.function.name
+    const functionArgs = toolCall.function.arguments
+
+    return (
+      <div>
+        <p className="mb-2">
+          Assistant is calling function:{" "}
+          <strong>
+            {functionName}
+            {formatFunctionArguments(functionArgs)}
+          </strong>
+        </p>
+      </div>
+    )
+  }
+
+  const renderToolResponseMessage = (message) => {
+    return (
+      <div>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm">
+              View Tool Response
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-3xl">
+            {" "}
+            {/* Increased max width */}
+            <DialogHeader>
+              <DialogTitle>Tool Response</DialogTitle>
+            </DialogHeader>
+            <div className="p-4">
+              <pre className="bg-gray-100 dark:bg-gray-800 p-4 rounded-md overflow-x-auto whitespace-pre-wrap break-words max-h-[60vh] overflow-y-auto">
+                {typeof message.content === "string" ? message.content : JSON.stringify(message.content, null, 2)}
+              </pre>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    )
+  }
+
+  const formatFunctionArguments = (args) => {
+    // Format the arguments as key-value pairs
+    const formattedArgs = Object.entries(args)
+      .map(([key, value]) => {
+        return `${key}`
+      })
+      .join(", ")
+
+    return `(${formattedArgs})`
   }
 
   const handleFileSelect = async (e) => {
@@ -194,6 +271,9 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
                   "bg-gray-100 dark:bg-gray-800",
                   "break-all",
                   "inline-block max-w-full prose dark:prose-invert prose-sm",
+                  {
+                    "bg-green-100 dark:bg-green-800": message.role === "tool",
+                  },
                 )}>
                 {renderMessage(message)}
                 {index === 0 && attachedFiles.length > 0 && (

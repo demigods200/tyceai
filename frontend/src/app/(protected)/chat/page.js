@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
-import { useChatStore } from "@/hooks/use-chat-store"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { S3Folder } from "@/services/uploadService"
 
@@ -32,12 +31,12 @@ export default function ChatPage() {
           const files = await getFiles()
           setAttachedFiles(files)
 
-          // TODO: Clear existing chat messages for now
-          useChatStore.getState().setMessages([])
-
           if (templateName) {
             const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
-            const initialMessage = `I want to generate a contract with a template ${templateName} in URL location "${templateUrl}".`
+            const initialMessage = {
+              role: "user",
+              content: `I want to generate a contract with a template ${templateName} in URL location "${templateUrl}".`,
+            }
             await sendMessage(initialMessage)
             await clearFiles()
           }
