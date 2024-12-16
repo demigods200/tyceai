@@ -4,7 +4,7 @@ from typing import AsyncGenerator
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from models.chat import ChatRequest, GenerateQuestionsRequest
+from models.chat import ChatRequest, GenerateQuestionsRequest, GenerateQuestionsResponse
 from services.chat_service import ChatService
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -44,9 +44,9 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
                 if isinstance(chunk, str):
                     json_chunk = json.dumps({"content": chunk})
                     yield f"data: {json_chunk}\n\n"
-                # If the chunk is a dict, it's a tool call
-                elif isinstance(chunk, dict):
-                    json_chunk = json.dumps({"tool_call": {"function": chunk}})
+                # If the chunk is a dict, it's a tool call (note OpenAI format), still assistant role
+                elif isinstance(chunk, dict):  # this is not streaming, it was "accumulated" into single chunk
+                    json_chunk = json.dumps({"tool_calls": [chunk]})
                     yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
@@ -58,7 +58,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
-@router.post("/generate-questions")
+@router.post("/generate-questions", response_model=GenerateQuestionsResponse)
 async def generate_questions(request: GenerateQuestionsRequest):
     chat_service = await ChatService.create()
     try:
@@ -69,12 +69,11 @@ async def generate_questions(request: GenerateQuestionsRequest):
         prompt_fields = chat_service.extract_prompt_fields(template_content)
 
         # 3. Generate questions using messages as context
-        print("prompt_fields: ", prompt_fields)
         messages_content = "\n".join([f"{msg.role}: {msg.content}" for msg in request.messages])
         questions_json_str = await chat_service.generate_prompt_questions(
             prompt_fields=prompt_fields, messages_content=messages_content
         )
-        print("questions_json_str: ", questions_json_str)
+
         # Parse and reformat the response
         questions_data = json.loads(questions_json_str)
         flattened_questions = []

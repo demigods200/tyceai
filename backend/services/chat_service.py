@@ -7,6 +7,7 @@ from litellm import acompletion
 from openai import AsyncOpenAI
 
 from config import settings
+from models.chat import Message
 
 
 class ChatService:
@@ -114,7 +115,18 @@ To the first user message, you should respond to ask the user to provide / attac
     async def generate_response(self, messages: list, tools: Optional[list] = None) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
         formatted_messages = [{"role": "system", "content": self.system_prompt}]
-        formatted_messages.extend([{"role": msg.role, "content": msg.content} for msg in messages])
+
+        def format_message(msg: Message):
+            if not msg.tool_calls:
+                return msg
+
+            formatted_msg = msg.model_copy()
+            for tool_call in formatted_msg.tool_calls:
+                if isinstance(tool_call.function["arguments"], dict):
+                    tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
+            return formatted_msg
+
+        formatted_messages.extend(format_message(msg) for msg in messages)
 
         try:
             response = await acompletion(
@@ -127,16 +139,21 @@ To the first user message, you should respond to ask the user to provide / attac
             )
 
             current_tool_call = None
+            tool_call_id = None
             accumulated_arguments = ""
 
             async for chunk in response:
                 # Handle tool calls
+                # Because response is streaming, we need to "catch" the function name and arguments
                 if chunk.choices[0].delta.tool_calls:
                     tool_call = chunk.choices[0].delta.tool_calls[0]
 
                     # Start of new tool call
                     if hasattr(tool_call.function, "name") and tool_call.function.name:
                         current_tool_call = {"name": tool_call.function.name, "arguments": ""}
+
+                    if hasattr(tool_call, "id") and tool_call.id:
+                        tool_call_id = tool_call.id
 
                     # Accumulate arguments
                     if hasattr(tool_call.function, "arguments"):
@@ -147,7 +164,8 @@ To the first user message, you should respond to ask the user to provide / attac
                         parsed_arguments = json.loads(accumulated_arguments)
                         if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                             current_tool_call["arguments"] = parsed_arguments
-                            yield current_tool_call
+                            # yield tool_call_id, current_tool_call
+                            yield {"id": tool_call_id, "type": "function", "function": current_tool_call}
                             current_tool_call = None
                             accumulated_arguments = ""
                     except json.JSONDecodeError:
