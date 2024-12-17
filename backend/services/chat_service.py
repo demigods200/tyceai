@@ -85,6 +85,7 @@ You need to output response in JSON format like so:
     ]
 }}
 """
+        message_prompt += "\nLimit the number of questions to 4 maximum!"  # TODO: delete this
         messages = [{"role": "user", "content": message_prompt}]
         print("messages: ", messages)
 
@@ -108,7 +109,39 @@ You need to output response in JSON format like so:
 Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields.
 In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
 
-To the first user message, you should respond to ask the user to provide / attach any relevant information to the deal.
+1. To the first user message, you must respond to ask the user to provide / attach any relevant information to the deal in 1 sentence.
+2. To the second user message, you must respond with the following json:
+{
+    "text": "Based on the information you provided, I found 3 most relevant projects. What is the most relevant project that you want to include when generating this contract?",
+    "type": "ProjectCard",
+    "props": [
+        {
+            "name": "Content Management System",
+            "description": "Public site CMS development",
+            "amount": 250000,
+            "duration": 12,
+            "margin": 27,
+            "companyName": "BMO Bank"
+        },
+        {
+            "name": "Credit Card Onboarding Enhancement",
+            "description": "Web App enhancements for credit card onboarding system",
+            "amount": 475000,
+            "duration": 20,
+            "margin": 30,
+            "companyName": "Wells Fargo"
+        },
+        {
+            "name": "Wealth Management Platform",
+            "description": "Web App for wealth management services",
+            "amount": 675000,
+            "duration": 24,
+            "margin": 31,
+            "companyName": "Morgan Stanley"
+        }
+    ]
+}
+3. To the third user message, you must trigger the `generate-questions` tool with the following arguments. And after that you can ask questions one by one to the user.
 """
         return system_prompt
 

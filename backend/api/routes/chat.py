@@ -14,7 +14,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "generate_questions",
-            "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation. generate_questions is never triggered when there isn't any significant information in the message history like scope of project or timeline or pricing.",
+            "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation AND when user selects most similar project from the list of projects provided. generate_questions is never triggered when there isn't any significant information in the message history like scope of project or timeline or pricing.",
             "parameters": {
                 "type": "object",
                 "properties": {

@@ -146,11 +146,13 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
         if (Array.isArray(questionsData.questions)) {
           content = (
             <ol className="list-decimal list-inside space-y-2">
-              {questionsData.questions.map((q, index) => (
-                <li key={index} className="text-sm text-gray-700 dark:text-gray-300">
-                  {q.question}
-                </li>
-              ))}
+              {questionsData.questions
+                .filter((q) => q && q.question)
+                .map((q, index) => (
+                  <li key={index} className="text-sm text-gray-700 dark:text-gray-300">
+                    {q.question}
+                  </li>
+                ))}
             </ol>
           )
         } else {
@@ -263,7 +265,7 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
                   className={cn(
                     "rounded-lg px-4 py-4",
                     "bg-gray-100 dark:bg-gray-800",
-                    "break-all",
+                    "break-words",
                     "inline-block max-w-full prose dark:prose-invert prose-sm",
                     {
                       "bg-green-100 dark:bg-green-800": message.role === "tool",
