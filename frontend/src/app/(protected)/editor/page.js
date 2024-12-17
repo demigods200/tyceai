@@ -1,12 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { Suspense, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import ChatSidebar from "@/components/chat/ChatSidebar"
 import RichTextEditor from "@/components/editor/RichTextEditor"
 
-export default function EditorPage() {
+function EditorContent() {
   const searchParams = useSearchParams()
   const documentId = searchParams.get("documentId")
   const chatParam = searchParams.get("chat")
@@ -33,5 +33,13 @@ export default function EditorPage() {
         <RichTextEditor documentId={documentId} />
       </div>
     </div>
+  )
+}
+
+export default function EditorPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <EditorContent />
+    </Suspense>
   )
 }
