@@ -10,6 +10,7 @@ import { Paperclip, Send, Upload, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -48,7 +49,7 @@ const ComponentRenderer = ({ content }) => {
   }
 }
 
-export default function ChatSection({ attachedFiles, onSendMessage, showQuickActions, containerClassName = "" }) {
+function ChatSection({ attachedFiles, onSendMessage, showQuickActions, containerClassName = "" }) {
   const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
   const pathname = usePathname()
@@ -454,3 +455,5 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     </div>
   )
 }
+
+export default withSuspense(ChatSection)

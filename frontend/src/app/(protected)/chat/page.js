@@ -9,8 +9,9 @@ import { useNavbarTitle } from "@/hooks/use-navbar-title"
 import { S3Folder } from "@/services/uploadService"
 
 import ChatSection from "@/components/chat/ChatSection"
+import { withSuspense } from "@/components/shared/withSuspense"
 
-export default function ChatPage() {
+function ChatPage() {
   const searchParams = useSearchParams()
   const templateName = searchParams.get("template")
   const [attachedFiles, setAttachedFiles] = useState([])
@@ -77,3 +78,5 @@ export default function ChatPage() {
     </div>
   )
 }
+
+export default withSuspense(ChatPage)
