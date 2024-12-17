@@ -59,13 +59,36 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
   const fileInputRef = useRef(null)
   const { toast } = useToast()
 
-  const handleSubmit = (e) => {
+  const readTextFile = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = (e) => resolve(e.target.result)
+      reader.onerror = (e) => reject(e)
+      reader.readAsText(file)
+    })
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!inputMessage.trim() || isLoading || isUploading) return
 
-    const userMessage = { role: "user", content: inputMessage }
-    onSendMessage(userMessage)
-    setInputMessage("")
+    try {
+      const userMessage = {
+        role: "user",
+        content: inputMessage,
+        attachments: uploadingFiles.map(({ file, content }) => ({
+          name: file.name,
+          type: file.type,
+          content: content,
+        })),
+      }
+
+      onSendMessage(userMessage)
+      setInputMessage("")
+      setUploadingFiles([])
+    } catch (error) {
+      return
+    }
   }
 
   const handleKeyDown = (e) => {
@@ -77,6 +100,24 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
 
   const handleGenerateContract = () => {
     router.push("/editor")
+  }
+
+  const renderUserMessage = (message) => {
+    return (
+      <div>
+        {message.content}
+        {message.attachments?.length > 0 && (
+          <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
+            {message.attachments.map((file, index) => (
+              <div key={index} className="flex items-center space-x-2">
+                <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
+                <span className="text-sm text-gray-700">{file.name}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    )
   }
 
   const renderAssistantContent = (content) => {
@@ -111,23 +152,6 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     } catch (error) {
       console.error("Error processing content:", error)
       return content // Fallback to raw content
-    }
-  }
-
-  const renderMessage = (message) => {
-    if (message.role === "user") {
-      return message.content
-    } else if (message.role === "assistant") {
-      if (message.tool_calls) {
-        // also handles role="tool" message here!
-        return renderToolCallAndResponseMessage(message)
-      }
-      // Regular assistant message
-      return <div>{renderAssistantContent(message.content)}</div>
-    } else if (message.role === "tool") {
-      return null
-    } else {
-      return null
     }
   }
 
@@ -184,6 +208,23 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     )
   }
 
+  const renderMessage = (message) => {
+    if (message.role === "user") {
+      return renderUserMessage(message)
+    } else if (message.role === "assistant") {
+      if (message.tool_calls) {
+        // also handles role="tool" message here!
+        return renderToolCallAndResponseMessage(message)
+      }
+      // Regular assistant message
+      return <div>{renderAssistantContent(message.content)}</div>
+    } else if (message.role === "tool") {
+      return null
+    } else {
+      return null
+    }
+  }
+
   const handleFileSelect = async (e) => {
     const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
 
@@ -198,18 +239,30 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
     if (!validFiles.length) return
 
     setIsUploading(true)
-    setUploadingFiles(
-      validFiles.map((file) => ({
-        file,
-        progress: 0,
-        status: "pending",
-      })),
-    )
+    const textFiles = validFiles.filter((file) => file.type === "text/plain")
 
     try {
-      const fileUploads = validFiles.map((file) => {
-        const newFile = new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
-        return newFile
+      // Read all text files content
+      const fileAttachments = await Promise.all(
+        textFiles.map(async (file) => ({
+          file,
+          content: await readTextFile(file),
+          name: file.name,
+        })),
+      )
+
+      // Update UI state for file upload progress
+      setUploadingFiles(
+        fileAttachments.map(({ file }) => ({
+          file,
+          progress: 0,
+          status: "pending",
+        })),
+      )
+
+      // Upload files to S3
+      const fileUploads = textFiles.map((file) => {
+        return new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
       })
 
       await uploadFilesToS3(
@@ -235,8 +288,21 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
           })
         },
       )
+
+      // Store the file attachments for the next message
+      setUploadingFiles((current) =>
+        current.map((f, i) => ({
+          ...f,
+          content: fileAttachments[i].content,
+        })),
+      )
     } catch (error) {
-      // Error handling is already done in the onError callback
+      console.error("Error processing files:", error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to process files",
+      })
     } finally {
       setIsUploading(false)
     }

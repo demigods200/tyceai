@@ -2,26 +2,41 @@ import { useChatStore } from "@/hooks/use-chat-store"
 import { callGenerateQuestions, streamChat } from "@/services/chatService"
 
 export function useChat() {
-  const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError, setMessages } =
-    useChatStore()
+  const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
+
+  const formatMessageWithAttachments = (message) => {
+    if (!message.attachments?.length) return message.content
+
+    const attachmentContents = message.attachments
+      .map((attachment) => `[${attachment.name}]:\n${attachment.content}`)
+      .join("\n\n")
+
+    return `Attached Documents:\n"""\n${attachmentContents}\n"""\n\nUser Message:\n${message.content}`
+  }
 
   const sendMessage = async (message) => {
     setLoading(true)
     clearError()
 
     const messageId = Date.now().toString()
+    const messageWithId = { ...message, id: `${message.role}-${messageId}` }
 
-    // Add the message to the conversation
-    addMessage({ ...message, id: `${message.role}-${messageId}` })
+    // Add the message to the conversation with attachments
+    addMessage(messageWithId)
 
-    // Get the updated messages from chat store because we just added a new message
+    // Get the updated messages from chat store
     const currentMessages = useChatStore.getState().messages
+
+    // Format messages for the API, handling attachments
+    const apiMessages = currentMessages.map((msg) =>
+      msg.role === "user" ? { ...msg, content: formatMessageWithAttachments(msg) } : msg,
+    )
 
     let assistantMessageAdded = false
     let accumulatedContent = ""
 
     await streamChat({
-      messages: currentMessages,
+      messages: apiMessages,
       onMessage: async (data) => {
         if (data.content) {
           if (!assistantMessageAdded) {
