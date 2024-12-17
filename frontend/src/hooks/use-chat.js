@@ -6,6 +6,7 @@ export function useChat() {
 
   const formatMessageWithAttachments = (message) => {
     if (!message.attachments?.length) return message.content
+    console.log("message", message.attachments)
 
     const attachmentContents = message.attachments
       .map((attachment) => `[${attachment.name}]:\n${attachment.content}`)
@@ -31,6 +32,7 @@ export function useChat() {
     const apiMessages = currentMessages.map((msg) =>
       msg.role === "user" ? { ...msg, content: formatMessageWithAttachments(msg) } : msg,
     )
+    console.log("apiMessages", apiMessages)
 
     let assistantMessageAdded = false
     let accumulatedContent = ""
@@ -69,7 +71,7 @@ export function useChat() {
               // Make API call to /generate-questions
               const toolResponse = await callGenerateQuestions({
                 template_url: args.template_url,
-                messages: currentMessages,
+                messages: apiMessages,
               })
 
               const functionCallResultMessage = {

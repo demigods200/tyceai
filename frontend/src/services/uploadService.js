@@ -1,5 +1,6 @@
 export const S3Folder = {
   CHAT_UPLOADS: "chat-uploads",
+  DOCUMENTS: "documents",
   KNOWLEDGE_BASE_UPLOADS: "knowledge-base-uploads",
   PROFILE_PICTURES: "profile-pictures",
   TEMPLATES: "templates",

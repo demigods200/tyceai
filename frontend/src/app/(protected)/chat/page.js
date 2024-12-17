@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
+import { useChatStore } from "@/hooks/use-chat-store"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
+import { useNavbarTitle } from "@/hooks/use-navbar-title"
 import { S3Folder } from "@/services/uploadService"
 
 import ChatSection from "@/components/chat/ChatSection"
@@ -14,6 +16,8 @@ export default function ChatPage() {
   const [attachedFiles, setAttachedFiles] = useState([])
   const { sendMessage } = useChat()
   const { getFiles, clearFiles } = useIndexedDB()
+  const { messages } = useChatStore()
+  const { setTitle } = useNavbarTitle()
 
   // Track initialization due to React's double invocation in development mode
   // which will change state zustand's state twice if initialization not checked
@@ -35,7 +39,7 @@ export default function ChatPage() {
             const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
             const initialMessage = {
               role: "user",
-              content: `I want to generate a contract with a template ${templateName} in URL location "${templateUrl}".`,
+              content: `I want to generate a contract with a template ${templateName} in location "${templateUrl}".`,
             }
             await sendMessage(initialMessage)
             await clearFiles()
@@ -52,6 +56,20 @@ export default function ChatPage() {
       mounted = false
     }
   }, [templateName])
+
+  useEffect(() => {
+    if (templateName) {
+      // Remove file extension if present
+      const cleanTitle = templateName.replace(/\.[^/.]+$/, "")
+      setTitle(`New ${cleanTitle}`)
+    }
+  }, [templateName])
+
+  useEffect(() => {
+    if (messages.length >= 3) {
+      setTitle("CIBC Cloud Migration Assessment")
+    }
+  }, [messages])
 
   return (
     <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto p-4">

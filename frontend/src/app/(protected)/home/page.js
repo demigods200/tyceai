@@ -166,25 +166,28 @@ export default function HomePage() {
             <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
             <div className="mt-6 flex flex-wrap justify-center gap-4">
-              {staticButtons.map((text) => (
-                <Button
-                  key={text}
-                  variant="secondary"
-                  className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
-                  {text}
-                </Button>
-              ))}
-
-              {!isLoading &&
-                files.map((file) => (
-                  <Button
-                    key={file.id}
-                    variant="secondary"
-                    onClick={() => handleTemplateClick(file.name)}
-                    className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
-                    {formatTemplateName(file.name)}
-                  </Button>
-                ))}
+              {isLoading
+                ? // Show skeleton loaders for all buttons while loading
+                  [...Array(staticButtons.length + 3)].map((_, index) => (
+                    <div key={index} className="h-10 w-16 bg-gray-300 animate-pulse rounded-md" />
+                  ))
+                : // Show all buttons once loading is complete
+                  [
+                    ...staticButtons.map((text) => ({
+                      id: text,
+                      name: text,
+                      isStatic: true,
+                    })),
+                    ...files,
+                  ].map((item) => (
+                    <Button
+                      key={item.id}
+                      variant="secondary"
+                      onClick={item.isStatic ? undefined : () => handleTemplateClick(item.name)}
+                      className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
+                      {item.isStatic ? item.name : formatTemplateName(item.name)}
+                    </Button>
+                  ))}
             </div>
 
             <div className="mt-8">

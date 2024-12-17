@@ -1,4 +1,11 @@
-export default function Navbar({ title }) {
+"use client"
+
+import { useNavbarTitle } from "@/hooks/use-navbar-title"
+
+export default function Navbar({ segment }) {
+  const { getTitle } = useNavbarTitle()
+  const title = getTitle(segment)
+
   return (
     <nav className="flex items-center h-14 bg-navbar border-b">
       <div className="w-full flex items-center justify-center px-4">

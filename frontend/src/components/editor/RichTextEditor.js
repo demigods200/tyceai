@@ -49,11 +49,14 @@ export default function RichTextEditor({ documentId }) {
           throw new Error("Failed to load document")
         }
         const documentContent = await documentResponse.text()
-        setInitialContent(documentContent)
+        // TODO: remove this setTimeout and put loading=false in `finally` block, it's for demo purposes
+        setTimeout(() => {
+          setInitialContent(documentContent)
+          setIsDocumentLoading(false)
+        }, 3000)
       } catch (error) {
         console.error("Error loading document:", error)
         setDocumentLoadError("Error loading document. Please try again later.")
-      } finally {
         setIsDocumentLoading(false)
       }
     }
@@ -193,7 +196,12 @@ export default function RichTextEditor({ documentId }) {
       <div className="px-8 pt-4">
         <div className="max-w-[1000px] mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <h2 className="text-xl font-semibold">Statement of Work</h2>
+            <h2 className="text-xl font-semibold">
+              {documentId
+                ?.split("/")
+                .pop()
+                .replace(/\.[^/.]+$/, "")}
+            </h2>
             <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
           </div>
           <div className="text-sm text-gray-500">
@@ -223,6 +231,8 @@ export default function RichTextEditor({ documentId }) {
                 menubar: true,
                 branding: false,
                 resize: false,
+                content_css:
+                  documentId === "documents/Contract.html" ? "/CIBCDataMigrationAssessment_formatted.css" : undefined, // TODO: remove this
                 highlight_on_focus: false,
                 plugins: [
                   "advlist",

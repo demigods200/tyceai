@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import Image from "next/image"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
@@ -52,6 +52,7 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
   const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
   const pathname = usePathname()
+  const searchParams = useSearchParams()
   const [inputMessage, setInputMessage] = useState("")
   const textareaRef = useRef(null)
   const [uploadingFiles, setUploadingFiles] = useState([])
@@ -99,7 +100,14 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
   }
 
   const handleGenerateContract = () => {
-    router.push("/editor")
+    const templateName = searchParams.get("template")
+    if (templateName) {
+      const documentId = `${S3Folder.DOCUMENTS}/${templateName}`
+      console.log("documentId", documentId)
+      router.push(`/editor?documentId=${documentId}`)
+    } else {
+      router.push("/editor")
+    }
   }
 
   const renderUserMessage = (message) => {
@@ -122,13 +130,24 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
 
   const renderAssistantContent = (content) => {
     try {
+      // Check for direct JSON string
       if (content.startsWith("{")) {
         try {
           const jsonContent = JSON.parse(content)
           return <ComponentRenderer content={jsonContent} />
         } catch {
-          // If JSON parsing fails, treat as regular content
-          return null
+          // If JSON parsing fails, fall through to regular markdown rendering
+        }
+      }
+
+      // Check for markdown code block with JSON
+      const jsonCodeBlockMatch = content.match(/```json\s*\n({[\s\S]*?})\s*```/)
+      if (jsonCodeBlockMatch) {
+        try {
+          const jsonContent = JSON.parse(jsonCodeBlockMatch[1])
+          return <ComponentRenderer content={jsonContent} />
+        } catch {
+          // If JSON parsing fails, fall through to regular markdown rendering
         }
       }
 
@@ -355,7 +374,7 @@ export default function ChatSection({ attachedFiles, onSendMessage, showQuickAct
       </ScrollArea>
 
       <div className="pt-4 w-full">
-        {messages.length >= 7 && pathname === "/chat" ? (
+        {messages.length >= 14 && pathname === "/chat" ? (
           <div className="flex items-center justify-center mb-4">
             <Button variant="default" size="sm" onClick={handleGenerateContract}>
               <span>Generate Contract</span>
