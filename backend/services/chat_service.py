@@ -63,20 +63,26 @@ class ChatService:
     async def generate_prompt_questions(self, prompt_fields: List[Dict[str, str]], messages_content: str) -> str:
         """Generate ordered questions for prompt fields using OpenAI"""
         prompt_text = "\n".join(
-            [f"Field: {field['field_name']}\nDescription: {field['prompt']}" for field in prompt_fields]
+            [f"Field: {field['field_name']}\nPrompt Description: {field['prompt']}" for field in prompt_fields]
         )
+        print("prompt_text: \n", prompt_text)
+        print("\n\n\nmessages_content: \n", messages_content)
 
         message_prompt = f"""
 `prompt_fields`:
+\"\"\"
 {prompt_text}
-The above are the descriptions of the "prompt fields" inside my template.
+\"\"\"
+The above prompt_fields are the parts/fields of the document that needs to be generated / filled-in which are taken from the contract template.
 
 `messages_content`:
+\"\"\"
 {messages_content}
-The above are the context documents that I have that you can use to fill in the prompt fields.
+\"\"\"
+The above messages_content is the context information that user has provided in the chat (can include attached documents like meeting notes, transcripts and email threads) which you need to use to fill in the prompt fields.
 
-I want you to: produce specific questions to clarify or gather information to fill-in each prompt.
-Each prompt in the prompt_fields describes what should be filled-in into that field. You have to use the content in the messages_content to fill-in the fields. So in the case if the content in messages_content doesn't have the information to fill-in the field, you need generate questions to gather information from the user.
+I want you to do the following: produce specific questions to gather information to fill-in each prompt field that can't be answered from the messages_content alone.
+Each Prompt Description in the prompt_fields describes what should be filled-in into that Field. You have to use the content in the messages_content to try to fill-in the fields. So in the case of the content in messages_content doesn't have the information to fill-in the field, you need generate questions to gather information from the user. Don't ask questions that can be answered by the content in the messages_content. You can consolidate some questions that are similar into one question (e.g. start and end date of the project can be asked in one question). In the `messages_content` do not take any information from similar projects, only take information relating to what the user gave about this project specifically.
 You need to output response in JSON format like so:
 {{
     "field_names": [
@@ -84,8 +90,9 @@ You need to output response in JSON format like so:
         {{ "prompt_field2": "prompt2", "question": "question2" }},
     ]
 }}
-"""
-        message_prompt += "\nLimit the number of questions to 4 maximum!"  # TODO: delete this
+Note, if the prompt field can be filled in from the messages_content, you should not even produce a prompt_field object/dict (and corresponding question) in the json output."""
+        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (if both, then ask in one question), 2) scope of work, 3) pricing, what is included in price."  # TODO: delete this
+        message_prompt += "\nLimit the number of questions to 3 maximum!"  # TODO: delete this
         messages = [{"role": "user", "content": message_prompt}]
         print("messages: ", messages)
 
@@ -105,12 +112,12 @@ You need to output response in JSON format like so:
             raise
 
     async def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant for sales teams called Tyce, you are helping users to draft and generate sales documents like Statement of Work.
-Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields.
+        system_prompt = """You are an AI assistant for sales teams called Tyce, you are helping a salesperson Lylia of a services company to draft and generate sales documents like Statement of Work.
+Salesperson might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields.
 In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
 
-1. To the first user message, you must respond to ask the user to provide / attach any relevant information to the deal in 1 sentence.
-2. To the second user message, you must respond with the following json:
+1. To the first user message, you must respond to ask Lylia to provide / attach any relevant information to the deal in 1 sentence.
+2. To the second user message, you must respond with the following json (ONLY OUTPUT THIS JSON that starts and ends with `{` and `}`, NO OTHER TEXT):
 {
     "text": "Based on the information you provided, I found 3 most relevant projects. What is the most relevant project that you want to include when generating this contract?",
     "type": "ProjectCard",
@@ -142,7 +149,7 @@ In that case you will have access to the tool called `generate-questions` to gen
     ]
 }
 3. To the third user message, you must trigger the `generate-questions` tool with the following arguments. And after that you can ask questions one by one to the user.
-"""
+"""  # TODO: remove Lylia from the prompt
         return system_prompt
 
     async def generate_response(self, messages: list, tools: Optional[list] = None) -> AsyncGenerator[str, None]:
