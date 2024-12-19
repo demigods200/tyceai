@@ -132,6 +132,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const renderAssistantContent = (content) => {
     try {
       // Check for direct JSON string
+      const jsonCodeBlockMatch = content.match(/```json\s*\n({[\s\S]*?})\s*```/)
       if (content.startsWith("{")) {
         try {
           const jsonContent = JSON.parse(content)
@@ -139,36 +140,37 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
         } catch {
           // If JSON parsing fails, fall through to regular markdown rendering
         }
-      }
-
-      // Check for markdown code block with JSON
-      const jsonCodeBlockMatch = content.match(/```json\s*\n({[\s\S]*?})\s*```/)
-      if (jsonCodeBlockMatch) {
+      } else if (jsonCodeBlockMatch) {
+        // Sometimes the model return markdown with json in it instead of pure json
         try {
           const jsonContent = JSON.parse(jsonCodeBlockMatch[1])
           return <ComponentRenderer content={jsonContent} />
         } catch {
           // If JSON parsing fails, fall through to regular markdown rendering
         }
+      } else {
+        // Regular text content
+        return (
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              p: ({ children }) => <p className="my-0">{children}</p>,
+              pre: ({ node, ...props }) => (
+                <div className="overflow-auto p-2 bg-gray-200 dark:bg-gray-900 rounded-md">
+                  <pre {...props} />
+                </div>
+              ),
+              code: ({ node, inline, ...props }) =>
+                inline ? (
+                  <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} />
+                ) : (
+                  <code {...props} />
+                ),
+            }}>
+            {content}
+          </ReactMarkdown>
+        )
       }
-
-      // Regular text content
-      return (
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          components={{
-            p: ({ children }) => <p className="my-0">{children}</p>,
-            pre: ({ node, ...props }) => (
-              <div className="overflow-auto p-2 bg-gray-200 dark:bg-gray-900 rounded-md">
-                <pre {...props} />
-              </div>
-            ),
-            code: ({ node, inline, ...props }) =>
-              inline ? <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} /> : <code {...props} />,
-          }}>
-          {content}
-        </ReactMarkdown>
-      )
     } catch (error) {
       console.error("Error processing content:", error)
       return content // Fallback to raw content

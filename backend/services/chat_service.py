@@ -91,7 +91,7 @@ You need to output response in JSON format like so:
     ]
 }}
 Note, if the prompt field can be filled in from the messages_content, you should not even produce a prompt_field object/dict (and corresponding question) in the json output."""
-        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (if both, then ask in one question! don't ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price."  # TODO: delete this
+        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price."  # TODO: delete this
         message_prompt += "\nLimit the number of questions to 3 maximum!"  # TODO: delete this
         messages = [{"role": "user", "content": message_prompt}]
         print("messages: ", messages)
@@ -100,7 +100,7 @@ Note, if the prompt field can be filled in from the messages_content, you should
             response = await acompletion(
                 model=settings.MODEL,
                 messages=messages,
-                temperature=0.7,
+                temperature=0.1,
                 stream=False,
                 response_format={"type": "json_object"},
                 timeout=30,
@@ -131,9 +131,9 @@ In that case you will have access to the tool called `generate-questions` to gen
             "companyName": "BMO Bank"
         },
         {
-            "name": "Credit Card Onboarding Enhancement",
-            "description": "Web App enhancements for credit card onboarding system",
-            "amount": 475000,
+            "name": "Data Migration Assessment",
+            "description": "Application readiness assessment to AWS",
+            "amount": 375000,
             "duration": 20,
             "margin": 30,
             "companyName": "Wells Fargo"
@@ -173,7 +173,7 @@ In that case you will have access to the tool called `generate-questions` to gen
                 model=settings.MODEL,
                 messages=formatted_messages,
                 stream=True,
-                temperature=0.7,
+                temperature=0.1,
                 tools=tools,
                 tool_choice="auto",
             )
