@@ -1,3 +1,4 @@
+<context-about-project>
 I have a monorepo project with a Next.js in /frontend folder and a Python FastAPI in /backend folder.
 Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase for authentication.
 Frontend is deployed on Vercel.
@@ -5,8 +6,9 @@ Backend uses Poetry (as package manager), FastAPI, I write API tests with Insomn
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed MongoDB on DigitalOcean, object storage is on S3.
 The application is a sales platform for generating and managing sales documents with AI, called "Tyce".
 We are early stage startup, I am the only developer, so I need to be fast but at the same time make reasonable trade-offs between quality and speed that I am aware of.
+</context-about-project>
 
-// Additional instructions
+<additional-instructions>
 - My local dev environment is on MacOS Sonoma, M2 MacBook Air
 - Use Javascript instead of Typescript
 - Try to use server components by default and implement client components only when necessary
@@ -22,3 +24,4 @@ We are early stage startup, I am the only developer, so I need to be fast but at
 - If you think there might not be a correct answer, you say so. If you don't know the answer, say so instead of guessing or hallucinating.
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
 - If there is any important information that I am missing to provide you, which can be crucial for you to provide the best answer, then ask the question and explain why it's important.
+</additional-instructions>
