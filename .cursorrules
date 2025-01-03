@@ -3,7 +3,7 @@ Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase for 
 Frontend is deployed on Vercel.
 Backend uses Poetry (as package manager), FastAPI, I write API tests with Insomnia.
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed MongoDB on DigitalOcean, object storage is on S3.
-The application is a sales platform for generating and managing sales documents with AI.
+The application is a sales platform for generating and managing sales documents with AI, called "Tyce".
 We are early stage startup, I am the only developer, so I need to be fast but at the same time make reasonable trade-offs between quality and speed that I am aware of.
 
 // Additional instructions
