@@ -37,7 +37,7 @@ TOOLS = [
 @router.post("/send")
 async def send_message(chat_request: ChatRequest) -> StreamingResponse:
     async def event_generator() -> AsyncGenerator[str, None]:
-        chat_service = await ChatService.create()
+        chat_service = ChatService()
         try:
             async for chunk in chat_service.generate_response(messages=chat_request.messages, tools=TOOLS):
                 # If the chunk is a string, it's content
@@ -60,7 +60,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
 
 @router.post("/generate-questions", response_model=GenerateQuestionsResponse)
 async def generate_questions(request: GenerateQuestionsRequest):
-    chat_service = await ChatService.create()
+    chat_service = ChatService()
     try:
         # 1. Read template from S3
         template_content = await chat_service.get_template_content(request.template_url)

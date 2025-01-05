@@ -4,28 +4,16 @@ from typing import AsyncGenerator, Dict, List, Optional
 import boto3
 from bs4 import BeautifulSoup
 from litellm import acompletion
-from openai import AsyncOpenAI
 
 from config import settings
 from models.chat import Message
 
 
 class ChatService:
-    def __init__(self, client: AsyncOpenAI):
-        self.client = client
+    def __init__(self):
         self.template_name = None
-        self.system_prompt = self.get_default_system_prompt()
-
-    @classmethod
-    async def create(cls) -> "ChatService":
-        """Factory method to create ChatService instance because of async function call"""
-        service = cls(
-            client=AsyncOpenAI(api_key=settings.OPENAI_API_KEY),
-        )
-
-        service.system_prompt = await service.get_system_prompt()
-
-        return service
+        # self.system_prompt = self.get_default_system_prompt()
+        self.system_prompt = self.get_system_prompt()
 
     def get_default_system_prompt(self) -> str:
         return """You are an AI sales assistant helping users with their sales documents.
@@ -65,8 +53,6 @@ class ChatService:
         prompt_text = "\n".join(
             [f"Field: {field['field_name']}\nPrompt Description: {field['prompt']}" for field in prompt_fields]
         )
-        print("prompt_text: \n", prompt_text)
-        print("\n\n\nmessages_content: \n", messages_content)
 
         message_prompt = f"""
 `prompt_fields`:
@@ -94,7 +80,6 @@ Note, if the prompt field can be filled in from the messages_content, you should
         message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price."  # TODO: delete this
         message_prompt += "\nLimit the number of questions to 3 maximum!"  # TODO: delete this
         messages = [{"role": "user", "content": message_prompt}]
-        print("messages: ", messages)
 
         try:
             response = await acompletion(
@@ -111,7 +96,7 @@ Note, if the prompt field can be filled in from the messages_content, you should
             print(f"Error generating questions: {str(e)}")
             raise
 
-    async def get_system_prompt(self) -> str:
+    def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant for sales teams called Tyce, you are helping a salesperson Lylia of a services company to draft and generate sales documents like Statement of Work.
 Salesperson might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields.
 In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
