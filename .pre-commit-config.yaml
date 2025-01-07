@@ -1,4 +1,5 @@
 # Root level pre-commit config
+default_install_hook_types: [pre-commit, pre-push]
 repos:
 # General hooks for all files
 -   repo: https://github.com/pre-commit/pre-commit-hooks
