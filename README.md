@@ -1,12 +1,29 @@
 # Tyce - Sell More, Win More
 
+## Prerequisite:
+
+- Docker (which should come with Docker Compose)
+
 ## Getting Started
-First follow this README.md and then READMEs in each child folders.
+First follow READMEs in each child folders and this README.md
 
 1. Install pre-commit package `brew install pre-commit` and then install hooks in the repository `pre-commit install`
-2. Install Cursor and modify .cursorrules file and any Cursor's settings.
-3. Install relevant VSCode extensions from `.vscode/extensions.json`
+1. Install Cursor and modify .cursorrules file and any Cursor's settings.
+1. Install relevant VSCode extensions from `.vscode/extensions.json`
 
+## Run Dev Server
 
-## Misc commands:
-List files in the repository: `tree -L 3 -I "node_modules|public|__pycache__"`
+```bash
+docker compose watch
+```
+
+It will start:
+
+- NextJS Server on [http://localhost:3000](http://localhost:3000)
+- FastAPI (Uvicorn) Server on [http://localhost:8000](http://localhost:8000)
+
+## List of file tree:
+
+```bash
+tree -L 3 -I "node_modules|public|__pycache__"
+```
