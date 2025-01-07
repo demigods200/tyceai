@@ -1,11 +1,13 @@
-export async function streamChat({ messages, chatType, onMessage, onError, onDone }) {
+export async function streamChat({ messages, onMessage, onError, onDone }) {
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/chat/send`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ "messages": messages, "chat_type": chatType }),
+      body: JSON.stringify({
+        messages,
+      }),
     })
 
     if (!response.ok) {
@@ -59,5 +61,30 @@ export async function streamChat({ messages, chatType, onMessage, onError, onDon
   } catch (error) {
     console.error("Stream error:", error)
     onError?.(error.message)
+  }
+}
+
+export async function callGenerateQuestions({ template_url, messages }) {
+  try {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/chat/generate-questions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        template_url,
+        messages,
+      }),
+    })
+
+    if (!response.ok) {
+      throw new Error(`Failed to call generate_questions: ${response.status}`)
+    }
+
+    const data = await response.json()
+    return data // Should be of format { questions: [ {"question": "<text>"}] }
+  } catch (error) {
+    console.error("Error calling generate_questions:", error)
+    throw error
   }
 }

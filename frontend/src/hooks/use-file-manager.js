@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react"
+import { useToast } from "@/hooks/use-toast"
+
+export function useFileManager(folder) {
+  const [files, setFiles] = useState([])
+  const [uploadProgress, setUploadProgress] = useState({})
+  const [isLoading, setIsLoading] = useState(true)
+  const { toast } = useToast()
+
+  useEffect(() => {
+    fetchFiles()
+  }, [folder])
+
+  const fetchFiles = async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
+          new URLSearchParams({
+            folder,
+            include_folders: "false",
+            recursive: "false",
+          }),
+      )
+
+      if (!response.ok) throw new Error("Failed to fetch files")
+      const data = await response.json()
+
+      const sortedFiles = data
+        .filter((file) => !file.isFolder)
+        .sort((a, b) => new Date(b.uploadDate) - new Date(a.uploadDate))
+
+      setFiles(sortedFiles)
+    } catch (error) {
+      console.error("Error fetching files:", error)
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Failed to load files. Please try again later.",
+      })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleUploadProgress = (fileName, progress) => {
+    setUploadProgress((prev) => ({
+      ...prev,
+      [fileName]: progress,
+    }))
+  }
+
+  const handleUploadComplete = (fileName, fileSize) => {
+    setUploadProgress((prev) => {
+      const newProgress = { ...prev }
+      delete newProgress[fileName]
+      return newProgress
+    })
+
+    const newFile = {
+      id: fileName,
+      name: fileName.split("/").pop(),
+      size: fileSize,
+      uploadDate: new Date().toISOString(),
+      isFolder: false,
+    }
+
+    setFiles((prev) => [newFile, ...prev])
+  }
+
+  const handleDownload = async (file) => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
+          new URLSearchParams({
+            key: file.id,
+          }),
+      )
+
+      if (!response.ok) throw new Error("Failed to get download URL")
+      const { url } = await response.json()
+
+      window.open(url, "_blank")
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Download failed",
+        description: "Could not download the file.",
+      })
+    }
+  }
+
+  const handleDelete = async (file) => {
+    if (!confirm("Are you sure you want to delete this file?")) return
+
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/delete`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: file.id }),
+      })
+
+      if (!response.ok) throw new Error("Failed to delete file")
+
+      setFiles(files.filter((f) => f.id !== file.id))
+
+      toast({
+        title: "Success",
+        description: "File deleted successfully",
+      })
+    } catch (error) {
+      toast({
+        variant: "destructive",
+        title: "Delete failed",
+        description: "Could not delete the file.",
+      })
+    }
+  }
+
+  return {
+    files,
+    uploadProgress,
+    isLoading,
+    handleUploadProgress,
+    handleUploadComplete,
+    handleDownload,
+    handleDelete,
+  }
+}

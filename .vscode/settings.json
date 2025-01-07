@@ -13,5 +13,14 @@
     },
     "[python]": {
         "editor.tabSize": 4
-    }
+    },
+    // Search settings
+    "search.exclude": {
+        "**/node_modules": true,
+        "**/.next": true
+    },
+
+    // Editor appearance
+    "editor.minimap.enabled": false,   // Disable minimap for cleaner UI
+    "editor.guides.bracketPairs": true,  // Show bracket pair guides
 }

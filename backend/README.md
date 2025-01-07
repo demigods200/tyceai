@@ -11,7 +11,7 @@ This is the backend API for the Tyce project built with FastAPI.
 ## Installation
 
 1. Install Poetry (if not already installed), by following the instructions [here](https://python-poetry.org/docs/#installation).
-2. Install the dependencies:  
+2. Install the dependencies:
 `poetry install`
 3. Create `.env` file by copying `.env.example` and filling in the values.
 
@@ -41,10 +41,9 @@ This is the backend API for the Tyce project built with FastAPI.
 #### Sort imports
 `poetry run sort-imports`
 
+#### Run pre-commit hooks
+`poetry run pre-commit run --all-files`
 
 ## Deployment
 
-1. Install Heroky CLI
-`poetry export -f requirements.txt --output requirements.txt --without-hashes`
-
-From root project folder: `git subtree push --prefix backend heroku main`
+Deployed on Digital Ocean App Platform, branch is linked to the App Platform release.

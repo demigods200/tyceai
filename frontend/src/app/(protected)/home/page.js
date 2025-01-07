@@ -1,28 +1,100 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
+import { useFileManager } from "@/hooks/use-file-manager"
+import { useIndexedDB } from "@/hooks/use-indexed-db"
+import { useToast } from "@/hooks/use-toast"
+import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
+import { X } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Progress } from "@/components/ui/progress"
 import { Textarea } from "@/components/ui/textarea"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
-import Image from "next/image"
-import { X } from "lucide-react"
-import { useIndexedDB } from "@/hooks/use-indexed-db"
+import { validateFiles } from "@/lib/fileUtils"
 
 export default function HomePage() {
   const router = useRouter()
   const [message, setMessage] = useState("")
+  const [uploadingFiles, setUploadingFiles] = useState([])
   const [attachedFiles, setAttachedFiles] = useState([])
+  const [isUploading, setIsUploading] = useState(false)
   const { saveFiles } = useIndexedDB()
+  const { toast } = useToast()
+  const { files, isLoading } = useFileManager(S3Folder.TEMPLATES)
 
-  const handleFileAttachment = (e) => {
-    const files = Array.from(e.target.files)
-    setAttachedFiles((prev) => [...prev, ...files])
+  const formatTemplateName = (fileName) => {
+    return fileName
+      .replace(/\.[^/.]+$/, "") // Remove extension
+      .replace(/-/g, " ") // Replace hyphens with spaces
+      .replace(/Template/gi, "") // Remove "Template" word
+      .trim()
+  }
+
+  const handleFileAttachment = async (e) => {
+    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
+
+    if (hasInvalidFiles) {
+      toast({
+        title: "Invalid file type",
+        description: "Only .doc, .docx, .txt, and .md files are allowed.",
+        variant: "destructive",
+      })
+    }
+
+    if (validFiles.length === 0) return
+
+    setIsUploading(true)
+    setUploadingFiles(
+      validFiles.map((file) => ({
+        file,
+        progress: 0,
+        status: "pending",
+      })),
+    )
+
+    try {
+      const fileUploads = validFiles.map((file) => {
+        const newFile = new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
+        return newFile
+      })
+
+      await uploadFilesToS3(
+        fileUploads,
+        (fileName, progress) => {
+          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+          setUploadingFiles((current) =>
+            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+          )
+        },
+        (fileName) => {
+          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+          setUploadingFiles((current) =>
+            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
+          )
+          setAttachedFiles((prev) => [...prev, validFiles.find((file) => file.name === originalFileName)])
+        },
+        (error) => {
+          console.error("Upload error:", error)
+          toast({
+            variant: "destructive",
+            title: "Upload failed",
+            description: "There was an error uploading your files.",
+          })
+        },
+      )
+    } catch (error) {
+      // Error handling is already done in the onError callback
+    } finally {
+      setIsUploading(false)
+    }
   }
 
   const handleFileDelete = (fileName) => {
     setAttachedFiles((prev) => prev.filter((file) => file.name !== fileName))
+    setUploadingFiles((prev) => prev.filter((file) => file.file.name !== fileName))
   }
 
   const handleSubmit = async (e) => {
@@ -37,16 +109,28 @@ export default function HomePage() {
       router.push("/chat")
     } catch (error) {
       console.error("Error saving files:", error)
+      toast({
+        title: "Error",
+        description: "There was an error processing your request.",
+        variant: "destructive",
+      })
     }
   }
 
-  const handleContractClick = async () => {
-    sessionStorage.setItem("initialMessage", "Hi Tyce, I need assistance to contract a project.")
-    sessionStorage.setItem("chatType", "contract")
-    if (attachedFiles.length > 0) {
-      await saveFiles(attachedFiles)
+  const handleTemplateClick = async (fileName) => {
+    try {
+      if (attachedFiles.length > 0) {
+        await saveFiles(attachedFiles)
+      }
+      router.push(`/chat?template=${encodeURIComponent(fileName)}`)
+    } catch (error) {
+      console.error("Error processing template click:", error)
+      toast({
+        title: "Error",
+        description: "There was an error processing your request.",
+        variant: "destructive",
+      })
     }
-    router.push("/chat")
   }
 
   const deals = [
@@ -70,6 +154,8 @@ export default function HomePage() {
     },
   ]
 
+  const staticButtons = ["RFP", "Pricing", "Marketing"]
+
   return (
     <main className="flex-1 overflow-auto">
       <div className="max-w-4xl w-full mx-auto p-8">
@@ -79,16 +165,29 @@ export default function HomePage() {
             <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Partner.</h2>
             <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
-            <div className="mt-6 flex justify-center gap-4">
-              {["RFP", "Pricing", "Marketing", "Contract"].map((text) => (
-                <Button
-                  key={text}
-                  variant="secondary"
-                  onClick={text === "Contract" ? handleContractClick : undefined}
-                  className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
-                  {text}
-                </Button>
-              ))}
+            <div className="mt-6 flex flex-wrap justify-center gap-4">
+              {isLoading
+                ? // Show skeleton loaders for all buttons while loading
+                  [...Array(staticButtons.length + 3)].map((_, index) => (
+                    <div key={index} className="h-10 w-16 bg-gray-300 animate-pulse rounded-md" />
+                  ))
+                : // Show all buttons once loading is complete
+                  [
+                    ...staticButtons.map((text) => ({
+                      id: text,
+                      name: text,
+                      isStatic: true,
+                    })),
+                    ...files,
+                  ].map((item) => (
+                    <Button
+                      key={item.id}
+                      variant="secondary"
+                      onClick={item.isStatic ? undefined : () => handleTemplateClick(item.name)}
+                      className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">
+                      {item.isStatic ? item.name : formatTemplateName(item.name)}
+                    </Button>
+                  ))}
             </div>
 
             <div className="mt-8">
@@ -105,9 +204,14 @@ export default function HomePage() {
                     }
                   }}
                 />
-                <Button variant="ghost" type="submit" size="icon" className="absolute top-1 right-1">
+                <Button
+                  variant="ghost"
+                  type="submit"
+                  size="icon"
+                  disabled={isUploading}
+                  className="absolute top-1 right-1 disabled:opacity-50 disabled:cursor-not-allowed">
                   <Image src="/send.svg" alt="Send" width={16} height={16} />
-                  <span className="sr-only">Send message</span>
+                  <span className="sr-only">{isUploading ? "Uploading files..." : "Send message"}</span>
                 </Button>
               </form>
               <div>
@@ -126,29 +230,28 @@ export default function HomePage() {
                     type="file"
                     className="hidden"
                     multiple
-                    accept=".docx,.txt,.xlsx,.pdf"
+                    accept=".doc,.docx,.txt,.md"
                     onChange={handleFileAttachment}
                   />
 
-                  {attachedFiles.length > 0 && (
-                    <div className="p-2">
-                      {attachedFiles.map((file, index) => (
-                        <div key={file.name}>
-                          <div className="flex items-center justify-between p-2">
+                  {uploadingFiles.length > 0 && (
+                    <div className="mt-4 space-y-2">
+                      {uploadingFiles.map((file, index) => (
+                        <div key={file.file.name} className="bg-gray-50 rounded-lg p-2">
+                          <div className="flex items-center justify-between mb-1">
                             <div className="flex items-center space-x-2">
                               <Image src="/document.svg" alt="Document" width={16} height={16} />
-                              <span className="text-sm text-[#828282] font-medium">{file.name}</span>
+                              <span className="text-sm text-gray-600">{file.file.name}</span>
                             </div>
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleFileDelete(file.name)}
+                              onClick={() => handleFileDelete(file.file.name)}
                               className="text-gray-500 hover:text-gray-900">
                               <X className="h-4 w-4" />
-                              <span className="sr-only">Delete</span>
                             </Button>
                           </div>
-                          {index < attachedFiles.length - 1 && <div className="mx-2 border-b border-gray-200" />}
+                          <Progress value={file.progress} className="h-2" />
                         </div>
                       ))}
                     </div>

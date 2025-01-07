@@ -1,0 +1,163 @@
+from typing import Dict
+
+import boto3
+from botocore.exceptions import ClientError
+from fastapi import APIRouter, Body, HTTPException
+
+from config import settings
+from models.s3 import PresignedUrlRequest, S3Folder
+
+router = APIRouter(prefix="/s3", tags=["s3"])
+
+
+@router.get("/list")
+async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recursive: bool = False):
+    """
+    List objects in an S3 folder
+
+    Args:
+        folder: The S3 folder enum value (e.g., TEMPLATES, DOCUMENTS)
+        include_folders: Whether to include folder objects in the response
+        recursive: Whether to list objects in subfolders
+    """
+    try:
+        s3 = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        prefix = f"{folder.value}/"
+
+        # If not recursive, we need to simulate folder-like behavior
+        kwargs = {"Bucket": settings.S3_BUCKET_NAME, "Prefix": prefix}
+
+        if not recursive:
+            kwargs["Delimiter"] = "/"
+
+        response = s3.list_objects_v2(**kwargs)
+
+        objects = []
+
+        # Handle regular objects
+        if "Contents" in response:
+            for item in response["Contents"]:
+                # Skip the root folder
+                if item["Key"] == prefix:
+                    continue
+
+                is_folder = item["Key"].endswith("/")
+                if not is_folder or include_folders:
+                    objects.append(
+                        {
+                            "id": item["Key"],
+                            "name": item["Key"].split("/")[-1],
+                            "path": item["Key"],
+                            "uploadDate": item["LastModified"].isoformat(),
+                            "size": item["Size"],
+                            "isFolder": is_folder,
+                        }
+                    )
+
+        # Handle prefixes (folders) when using delimiter
+        if not recursive and "CommonPrefixes" in response:
+            for prefix in response["CommonPrefixes"]:
+                folder_name = prefix["Prefix"].split("/")[-2]  # -2 because -1 would be empty due to trailing slash
+                objects.append(
+                    {
+                        "id": prefix["Prefix"],
+                        "name": folder_name,
+                        "path": prefix["Prefix"],
+                        "uploadDate": None,  # Folders don't have upload dates
+                        "size": 0,
+                        "isFolder": True,
+                    }
+                )
+
+        return objects
+
+    except ClientError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/get-upload-url")
+async def get_upload_url(request: PresignedUrlRequest):
+    """Generate presigned URLs for uploading files to S3"""
+    try:
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        urls = []
+        for file_path, content_type in zip(request.file_paths, request.content_types):
+            try:
+                s3_key = file_path
+                presigned_url = s3_client.generate_presigned_url(
+                    "put_object",
+                    Params={"Bucket": settings.S3_BUCKET_NAME, "Key": s3_key, "ContentType": content_type},
+                    ExpiresIn=600,  # seconds
+                )
+                urls.append({"file_path": file_path, "presigned_url": presigned_url})
+            except ClientError as e:
+                error_code = e.response.get("Error", {}).get("Code", "Unknown")
+                if error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                    raise HTTPException(status_code=401, detail="Invalid AWS credentials")
+                elif error_code == "NoSuchBucket":
+                    raise HTTPException(status_code=503, detail="S3 bucket not found")
+                else:
+                    raise HTTPException(status_code=500, detail=f"AWS error: {str(e)}")
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid request data: {str(e)}")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
+    return {"urls": urls}
+
+
+@router.get("/get-download-url")
+async def get_download_url(key: str):
+    """Generate presigned URL for downloading a file from S3"""
+    try:
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        url = s3_client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": settings.S3_BUCKET_NAME, "Key": key},
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+
+        return {"url": url}
+    except ClientError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to generate download URL: {str(e)}")
+
+
+@router.delete("/delete")
+async def delete_object(data: Dict[str, str] = Body(default=None)):
+    """Delete an S3 object"""
+    try:
+        key = data.get("key")
+
+        if not key:
+            raise HTTPException(status_code=400, detail="Key is required")
+
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        s3_client.delete_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
+
+        return {"message": "File deleted successfully"}
+    except ClientError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to delete file: {str(e)}")

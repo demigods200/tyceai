@@ -1,0 +1,70 @@
+"use client"
+
+import { useState } from "react"
+import { useToast } from "@/hooks/use-toast"
+import { uploadFilesToS3 } from "@/services/uploadService"
+
+import { Button } from "@/components/ui/button"
+import { ALLOWED_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
+
+export default function FileUploadButton({ folderType, onUploadProgress, onUploadComplete }) {
+  const [uploading, setUploading] = useState(false)
+  const { toast } = useToast()
+
+  const handleFileUpload = async (event) => {
+    const files = event.target.files
+    if (!files.length) return
+
+    const { validFiles, hasInvalidFiles } = validateFiles(files)
+
+    if (hasInvalidFiles) {
+      toast({
+        variant: "destructive",
+        title: "Invalid file type",
+        description: "Some files were not uploaded. Please check the allowed file types.",
+      })
+    }
+
+    if (validFiles.length === 0) return
+
+    setUploading(true)
+
+    try {
+      const fileUploads = validFiles.map((file) => {
+        const newFile = new File([file], `${folderType}/${file.name}`, { type: file.type })
+        return newFile
+      })
+      await uploadFilesToS3(fileUploads, onUploadProgress, onUploadComplete, (error) => {
+        toast({
+          variant: "destructive",
+          title: "Upload failed",
+          description: "There was an error uploading your files.",
+        })
+      })
+      toast({
+        title: "Success",
+        description: "Files uploaded successfully",
+      })
+    } catch (error) {
+      // Error handling is already done in the onError callback
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Button disabled={uploading} onClick={() => document.getElementById("file-upload").click()}>
+        {uploading ? "Uploading..." : "Upload Files"}
+      </Button>
+      <input
+        id="file-upload"
+        type="file"
+        multiple
+        className="hidden"
+        onChange={handleFileUpload}
+        accept={`.${ALLOWED_FILE_EXTENSIONS.join(",.")}`}
+      />
+    </div>
+  )
+}

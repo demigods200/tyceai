@@ -1,43 +1,48 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import ChatSection from "@/components/chat/ChatSection"
+import { useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
+import { useChatStore } from "@/hooks/use-chat-store"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
+import { useNavbarTitle } from "@/hooks/use-navbar-title"
+import { S3Folder } from "@/services/uploadService"
 
-export default function ChatPage() {
-  const [messages, setMessages] = useState([])
+import ChatSection from "@/components/chat/ChatSection"
+import { withSuspense } from "@/components/shared/withSuspense"
+
+function ChatPage() {
+  const searchParams = useSearchParams()
+  const templateName = searchParams.get("template")
   const [attachedFiles, setAttachedFiles] = useState([])
-  const { isLoading, error, sendMessage } = useChat({
-    messages,
-    setMessages,
-  })
+  const { sendMessage } = useChat()
   const { getFiles, clearFiles } = useIndexedDB()
+  const { messages } = useChatStore()
+  const { setTitle } = useNavbarTitle()
+
+  // Track initialization due to React's double invocation in development mode
+  // which will change state zustand's state twice if initialization not checked
+  const initializedRef = useRef(false)
 
   useEffect(() => {
     let mounted = true
 
-    const initializeChat = async () => {
-      const initialMessage = sessionStorage.getItem("initialMessage")
+    if (initializedRef.current) return
+    initializedRef.current = true
 
+    const initializeChat = async () => {
       try {
-        // Only fetch files if component is still mounted
         if (mounted) {
           const files = await getFiles()
           setAttachedFiles(files)
 
-          if (initialMessage) {
-            setMessages([
-              {
-                role: "user",
-                content: initialMessage,
-              },
-            ])
-
+          if (templateName) {
+            const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
+            const initialMessage = {
+              role: "user",
+              content: `I want to generate a contract with a template ${templateName} in location "${templateUrl}".`,
+            }
             await sendMessage(initialMessage)
-
-            sessionStorage.removeItem("initialMessage")
-            sessionStorage.removeItem("chatType")
             await clearFiles()
           }
         }
@@ -48,22 +53,30 @@ export default function ChatPage() {
 
     initializeChat()
 
-    // Cleanup function to prevent memory leaks and state updates on unmounted component
     return () => {
       mounted = false
     }
-  }, [])
+  }, [templateName])
+
+  useEffect(() => {
+    if (templateName) {
+      // Remove file extension if present
+      const cleanTitle = templateName.replace(/\.[^/.]+$/, "")
+      setTitle(`New ${cleanTitle}`)
+    }
+  }, [templateName])
+
+  useEffect(() => {
+    if (messages.length >= 3) {
+      setTitle("CIBC Cloud Migration Assessment")
+    }
+  }, [messages])
 
   return (
     <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto p-4">
-      <ChatSection
-        messages={messages}
-        attachedFiles={attachedFiles}
-        isLoading={isLoading}
-        error={error}
-        onSendMessage={sendMessage}
-        showQuickActions={true}
-      />
+      <ChatSection attachedFiles={attachedFiles} onSendMessage={sendMessage} showQuickActions={true} />
     </div>
   )
 }
+
+export default withSuspense(ChatPage)

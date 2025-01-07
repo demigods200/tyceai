@@ -1,10 +1,15 @@
 "use client"
 
 import React from "react"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
+import { useToast } from "@/hooks/use-toast"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
-import { LogOut } from "lucide-react"
+import { ChevronDown, File, Files, LogOut } from "lucide-react"
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   Sidebar as SidebarComponent,
   SidebarContent,
@@ -14,14 +19,9 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
-  SidebarMenuSubItem,
   SidebarMenuSubButton,
+  SidebarMenuSubItem,
 } from "@/components/ui/sidebar"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import Image from "next/image"
-import { useToast } from "@/hooks/use-toast"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { ChevronDown } from "lucide-react"
 
 export default function Sidebar() {
   const router = useRouter()
@@ -48,7 +48,6 @@ export default function Sidebar() {
       } = await supabase.auth.getSession()
 
       if (!session) {
-        console.log("Successfully signed out")
         router.replace("/signin")
       } else {
         console.error("Sign out appeared successful but session still exists")
@@ -69,13 +68,6 @@ export default function Sidebar() {
     { name: "Scotiabank Web Application", url: "/projects/scotiabank" },
     { name: "SaskPower RFP for Energy Efficiency", url: "/projects/saskpower" },
     { name: "Citibank Data Assessment", url: "/projects/citibank" },
-  ]
-
-  const settingItems = [
-    { name: "Content Library", url: "/settings/content" },
-    { name: "Template Management", url: "/settings/templates" },
-    { name: "Access Controls", url: "/settings/access" },
-    { name: "Integrations", url: "/settings/integrations" },
   ]
 
   return (
@@ -99,7 +91,10 @@ export default function Sidebar() {
       <SidebarContent className="pt-0 ml-2">
         <SidebarMenu>
           <SidebarMenuItem className="mb-2">
-            <SidebarMenuButton tooltip="Create Project" className="w-full flex justify-start items-center gap-4 ml-2">
+            <SidebarMenuButton
+              tooltip="Create Project"
+              className="w-full flex justify-start items-center gap-4 ml-2"
+              onClick={() => router.push("/home")}>
               <Image src="/plus.svg" alt="Create Project" width={26} height={26} />
               <div className="flex items-center gap-2">
                 {isExpanded ? <span className="text-md font-semibold">Create Project</span> : null}
@@ -114,7 +109,9 @@ export default function Sidebar() {
                   <Image src="/document.svg" alt="Projects" width={22} height={22} />
                   <div className="flex items-center justify-between w-full">
                     {isExpanded ? <span className="text-md font-semibold">Projects</span> : null}
-                    {isExpanded && <ChevronDown className="h-4 w-4 mr-2 transition-transform group-data-[state=open]/collapsible:rotate-180" />}
+                    {isExpanded && (
+                      <ChevronDown className="h-4 w-4 mr-2 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                    )}
                   </div>
                 </SidebarMenuButton>
               </CollapsibleTrigger>
@@ -122,11 +119,10 @@ export default function Sidebar() {
                 <SidebarMenuSub>
                   {projectItems.map((item) => (
                     <SidebarMenuSubItem key={item.name}>
-                      <SidebarMenuSubButton
-                        asChild
-                        className={`pl-6 ${isExpanded ? "" : "hidden"}`}
-                      >
-                        <a href={item.url} className="block truncate text-sm">{item.name}</a>
+                      <SidebarMenuSubButton asChild className={`pl-6 ${isExpanded ? "" : "hidden"}`}>
+                        <a href={item.url} className="block truncate text-sm">
+                          {item.name}
+                        </a>
                       </SidebarMenuSubButton>
                     </SidebarMenuSubItem>
                   ))}
@@ -142,33 +138,25 @@ export default function Sidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
 
-          <Collapsible className="group/collapsible">
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton tooltip="Settings" className="w-full flex justify-start items-center gap-4 ml-2">
-                  <Image src="/settings.svg" alt="Settings" width={22} height={22} />
-                  <div className="flex items-center justify-between w-full">
-                    {isExpanded ? <span className="text-md font-semibold">Settings</span> : null}
-                    {isExpanded && <ChevronDown className="h-4 w-4 mr-2 transition-transform group-data-[state=open]/collapsible:rotate-180" />}
-                  </div>
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  {settingItems.map((item) => (
-                    <SidebarMenuSubItem key={item.name}>
-                      <SidebarMenuSubButton
-                        asChild
-                        className={`pl-6 ${isExpanded ? "" : "hidden"}`}
-                      >
-                        <a href={item.url} className="block truncate text-sm">{item.name}</a>
-                      </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
-                  ))}
-                </SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
+          <SidebarMenuItem className="mb-2">
+            <SidebarMenuButton
+              tooltip="Knowledge Base"
+              className="w-full flex justify-start items-center gap-4 ml-2"
+              onClick={() => router.push("/knowledge-base")}>
+              <Files />
+              <div>{isExpanded ? <span className="text-md font-semibold">Knowledge Base</span> : null}</div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+
+          <SidebarMenuItem className="mb-2">
+            <SidebarMenuButton
+              tooltip="Templates"
+              className="w-full flex justify-start items-center gap-4 ml-2"
+              onClick={() => router.push("/templates")}>
+              <File />
+              <div>{isExpanded ? <span className="text-md font-semibold">Templates</span> : null}</div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter className="mb-4">
