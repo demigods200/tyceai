@@ -1,0 +1,27 @@
+services:
+  frontend:
+    build: frontend
+    depends_on:
+      - backend
+    env_file:
+      - ./frontend/.env.local
+    ports:
+      - 3000:3000
+    volumes:
+      - ./frontend:/app
+    develop:
+      watch:
+        - path: ./frontend/package-lock.json
+          action: rebuild
+  backend:
+    build: backend
+    env_file:
+      - ./backend/.env
+    ports:
+      - 8000:8000
+    volumes:
+      - ./backend:/app
+    develop:
+      watch:
+        - path: ./backend/pyproject.toml
+          action: rebuild
