@@ -77,10 +77,9 @@ export default function Sidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild>
+            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
               <Link href="/home">
-                <Image src="/tyce-logo.svg" alt="Tyce Logo" width={32} height={32} className="cursor-pointer" />
-                <span>Tyce</span>
+                <Image src="/tyce-logo.svg" alt="Tyce Logo" width={24} height={24} className="cursor-pointer" />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -90,7 +89,7 @@ export default function Sidebar() {
         <SidebarMenu>
           <SidebarGroup>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
                 <Link href="/home">
                   <Plus />
                   <span>Create Project</span>
@@ -98,16 +97,13 @@ export default function Sidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            <Collapsible className="group/collapsible">
+            <Collapsible className="group/collapsible" defaultOpen={false}>
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                  <SidebarMenuButton>
+                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
                     <File />
                     Projects
-                    <ChevronDown
-                      size={24}
-                      className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180"
-                    />
+                    <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
                   </SidebarMenuButton>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
@@ -115,8 +111,8 @@ export default function Sidebar() {
                     {projectItems.map((item) => (
                       <SidebarMenuSubItem key={item.name}>
                         <SidebarMenuSubButton asChild>
-                          <Link href={item.url} className="truncate text-ellipsis">
-                            {item.name}
+                          <Link href={item.url}>
+                            <span className="truncate text-ellipsis">{item.name}</span>
                           </Link>
                         </SidebarMenuSubButton>
                       </SidebarMenuSubItem>
@@ -127,27 +123,27 @@ export default function Sidebar() {
             </Collapsible>
 
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
                 <Link href="/dashboard">
-                  <ChartNoAxesColumnIncreasing size={24} />
+                  <ChartNoAxesColumnIncreasing />
                   <span>Sales Dashboard</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
 
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
                 <Link href="/knowledge-base">
-                  <Files size={24} />
+                  <Files />
                   <span>Knowledge Base</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
 
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
+              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
                 <Link href="/templates">
-                  <File size={24} />
+                  <File />
                   <span>Templates</span>
                 </Link>
               </SidebarMenuButton>
@@ -158,8 +154,8 @@ export default function Sidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton>
-              <Avatar className="size-5">
+            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+              <Avatar className="size-6">
                 <AvatarImage src="/profile-photo.jpeg" alt="User" />
                 <AvatarFallback>AC</AvatarFallback>
               </Avatar>
@@ -167,8 +163,10 @@ export default function Sidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton onClick={handleSignOut}>
-              <LogOut size={24} />
+            <SidebarMenuButton
+              className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
+              onClick={handleSignOut}>
+              <LogOut />
               <span>Logout</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
