@@ -3,9 +3,10 @@
 import React from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+import clsx from "clsx"
 import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, LogOut, Plus } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -30,6 +31,7 @@ export default function Sidebar() {
   const supabase = createClientComponentClient()
   const { toast } = useToast()
   const { setOpen } = useSidebar()
+  const pathname = usePathname()
 
   const handleSignOut = async () => {
     try {
@@ -89,7 +91,12 @@ export default function Sidebar() {
         <SidebarMenu>
           <SidebarGroup>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+              <SidebarMenuButton
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/home" && "font-bold",
+                )}>
                 <Link href="/home">
                   <Plus />
                   <span>Create Project</span>
@@ -123,7 +130,12 @@ export default function Sidebar() {
             </Collapsible>
 
             <SidebarMenuItem>
-              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+              <SidebarMenuButton
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/dashboard" && "font-bold",
+                )}>
                 <Link href="/dashboard">
                   <ChartNoAxesColumnIncreasing />
                   <span>Sales Dashboard</span>
@@ -132,7 +144,12 @@ export default function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem>
-              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+              <SidebarMenuButton
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/knowledge-base" && "font-bold",
+                )}>
                 <Link href="/knowledge-base">
                   <Files />
                   <span>Knowledge Base</span>
@@ -141,7 +158,12 @@ export default function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem>
-              <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+              <SidebarMenuButton
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/templates" && "font-bold",
+                )}>
                 <Link href="/templates">
                   <File />
                   <span>Templates</span>
