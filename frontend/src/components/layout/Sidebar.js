@@ -4,6 +4,7 @@ import React from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { ChevronDown, File, Files, LogOut } from "lucide-react"
 
@@ -27,6 +28,7 @@ export default function Sidebar() {
   const router = useRouter()
   const supabase = createClientComponentClient()
   const { toast } = useToast()
+  const role = useUserRole()
 
   const handleSignOut = async () => {
     try {
@@ -102,41 +104,47 @@ export default function Sidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
 
-          <Collapsible className="group/collapsible mb-2">
-            <SidebarMenuItem>
-              <CollapsibleTrigger asChild>
-                <SidebarMenuButton tooltip="Projects" className="w-full flex justify-start items-center gap-4 ml-2">
-                  <Image src="/document.svg" alt="Projects" width={22} height={22} />
-                  <div className="flex items-center justify-between w-full">
-                    {isExpanded ? <span className="text-md font-semibold">Projects</span> : null}
-                    {isExpanded && (
-                      <ChevronDown className="h-4 w-4 mr-2 transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                    )}
-                  </div>
-                </SidebarMenuButton>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SidebarMenuSub>
-                  {projectItems.map((item) => (
-                    <SidebarMenuSubItem key={item.name}>
-                      <SidebarMenuSubButton asChild className={`pl-6 ${isExpanded ? "" : "hidden"}`}>
-                        <a href={item.url} className="block truncate text-sm">
-                          {item.name}
-                        </a>
-                      </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
-                  ))}
-                </SidebarMenuSub>
-              </CollapsibleContent>
-            </SidebarMenuItem>
-          </Collapsible>
+          {role === USER_ROLES.DEMO_USER && (
+            <Collapsible className="group/collapsible mb-2">
+              <SidebarMenuItem>
+                <CollapsibleTrigger asChild>
+                  <SidebarMenuButton tooltip="Projects" className="w-full flex justify-start items-center gap-4 ml-2">
+                    <Image src="/document.svg" alt="Projects" width={22} height={22} />
+                    <div className="flex items-center justify-between w-full">
+                      {isExpanded ? <span className="text-md font-semibold">Projects</span> : null}
+                      {isExpanded && (
+                        <ChevronDown className="h-4 w-4 mr-2 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                      )}
+                    </div>
+                  </SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <SidebarMenuSub>
+                    {projectItems.map((item) => (
+                      <SidebarMenuSubItem key={item.name}>
+                        <SidebarMenuSubButton asChild className={`pl-6 ${isExpanded ? "" : "hidden"}`}>
+                          <a href={item.url} className="block truncate text-sm">
+                            {item.name}
+                          </a>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
+                </CollapsibleContent>
+              </SidebarMenuItem>
+            </Collapsible>
+          )}
 
-          <SidebarMenuItem className="mb-2">
-            <SidebarMenuButton tooltip="Sales Dashboard" className="w-full flex justify-start items-center gap-4 ml-2">
-              <Image src="/chart-bar.svg" alt="Dashboard" width={22} height={22} />
-              <div>{isExpanded ? <span className="text-md font-semibold">Sales Dashboard</span> : null}</div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          {role === USER_ROLES.DEMO_USER && (
+            <SidebarMenuItem className="mb-2">
+              <SidebarMenuButton
+                tooltip="Sales Dashboard"
+                className="w-full flex justify-start items-center gap-4 ml-2">
+                <Image src="/chart-bar.svg" alt="Dashboard" width={22} height={22} />
+                <div>{isExpanded ? <span className="text-md font-semibold">Sales Dashboard</span> : null}</div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
 
           <SidebarMenuItem className="mb-2">
             <SidebarMenuButton
@@ -161,22 +169,25 @@ export default function Sidebar() {
       </SidebarContent>
       <SidebarFooter className="mb-4">
         <SidebarMenu>
-          <SidebarMenuItem>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={`${
-                isExpanded ? "w-full justify-start p-2" : "w-auto p-2 justify-center"
-              } h-auto min-h-[40px]`}>
-              <div className={`flex items-center ${isExpanded ? "gap-3" : ""}`}>
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src="/profile-photo.jpeg" alt="User" />
-                  <AvatarFallback>AC</AvatarFallback>
-                </Avatar>
-                <span className={`${isExpanded ? "text-md font-semibold" : "hidden"}`}>Account</span>
-              </div>
-            </Button>
-          </SidebarMenuItem>
+          {role === USER_ROLES.DEMO_USER && (
+            <SidebarMenuItem>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={`${
+                  isExpanded ? "w-full justify-start p-2" : "w-auto p-2 justify-center"
+                } h-auto min-h-[40px]`}>
+                <div className={`flex items-center ${isExpanded ? "gap-3" : ""}`}>
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src="/profile-photo.jpeg" alt="User" />
+                    <AvatarFallback>AC</AvatarFallback>
+                  </Avatar>
+                  <span className={`${isExpanded ? "text-md font-semibold" : "hidden"}`}>Account</span>
+                </div>
+              </Button>
+            </SidebarMenuItem>
+          )}
+
           <SidebarMenuItem>
             <Button
               variant="ghost"
