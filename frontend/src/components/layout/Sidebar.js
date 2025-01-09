@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
-import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, LogOut, Plus } from "lucide-react"
+import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -81,7 +81,7 @@ export default function Sidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
               <Link href="/home">
-                <Image src="/tyce-logo.svg" alt="Tyce Logo" width={24} height={24} className="cursor-pointer" />
+                <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -108,7 +108,7 @@ export default function Sidebar() {
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
                   <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
-                    <File />
+                    <Folder />
                     Projects
                     <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
                   </SidebarMenuButton>
