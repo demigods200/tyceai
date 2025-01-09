@@ -2,19 +2,21 @@
 
 import React from "react"
 import Image from "next/image"
-import { useRouter } from "next/navigation"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
-import { ChevronDown, File, Files, LogOut } from "lucide-react"
+import clsx from "clsx"
+import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   Sidebar as SidebarComponent,
   SidebarContent,
   SidebarFooter,
+  SidebarGroup,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -22,6 +24,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 
 export default function Sidebar() {
@@ -29,6 +32,8 @@ export default function Sidebar() {
   const supabase = createClientComponentClient()
   const { toast } = useToast()
   const role = useUserRole()
+  const { setOpen } = useSidebar()
+  const pathname = usePathname()
 
   const handleSignOut = async () => {
     try {
@@ -64,7 +69,6 @@ export default function Sidebar() {
       })
     }
   }
-  const [isExpanded, setIsExpanded] = React.useState(false)
 
   const projectItems = [
     { name: "Scotiabank Web Application", url: "/projects/scotiabank" },
@@ -73,130 +77,128 @@ export default function Sidebar() {
   ]
 
   return (
-    <SidebarComponent
-      collapsible="none"
-      className={`fixed top-0 left-0 h-full transition-all duration-200 z-50 border-r shadow-lg ${isExpanded ? "w-64" : "w-16"}`}
-      onMouseEnter={() => setIsExpanded(true)}
-      onMouseLeave={() => setIsExpanded(false)}>
-      <SidebarHeader>
-        <div className="flex items-center h-14 ml-4">
-          <Button
-            variant="ghost"
-            size="md"
-            className="p-0 hover:bg-transparent"
-            onClick={() => router.push("/home")}
-            aria-label="Go to home page">
-            <Image src="/tyce-logo.svg" alt="Tyce Logo" width={26} height={26} className="cursor-pointer" />
-          </Button>
-        </div>
-      </SidebarHeader>
-      <SidebarContent className="pt-0 ml-2">
+    <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <SidebarHeader className="bg-sidebar-primary-foreground">
         <SidebarMenu>
-          <SidebarMenuItem className="mb-2">
-            <SidebarMenuButton
-              tooltip="Create Project"
-              className="w-full flex justify-start items-center gap-4 ml-2"
-              onClick={() => router.push("/home")}>
-              <Image src="/plus.svg" alt="Create Project" width={26} height={26} />
-              <div className="flex items-center gap-2">
-                {isExpanded ? <span className="text-md font-semibold">Create Project</span> : null}
-              </div>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
+              <Link href="/home">
+                <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
-
-          {role === USER_ROLES.DEMO_USER && (
-            <Collapsible className="group/collapsible mb-2">
-              <SidebarMenuItem>
-                <CollapsibleTrigger asChild>
-                  <SidebarMenuButton tooltip="Projects" className="w-full flex justify-start items-center gap-4 ml-2">
-                    <Image src="/document.svg" alt="Projects" width={22} height={22} />
-                    <div className="flex items-center justify-between w-full">
-                      {isExpanded ? <span className="text-md font-semibold">Projects</span> : null}
-                      {isExpanded && (
-                        <ChevronDown className="h-4 w-4 mr-2 transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                      )}
-                    </div>
-                  </SidebarMenuButton>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <SidebarMenuSub>
-                    {projectItems.map((item) => (
-                      <SidebarMenuSubItem key={item.name}>
-                        <SidebarMenuSubButton asChild className={`pl-6 ${isExpanded ? "" : "hidden"}`}>
-                          <a href={item.url} className="block truncate text-sm">
-                            {item.name}
-                          </a>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                </CollapsibleContent>
-              </SidebarMenuItem>
-            </Collapsible>
-          )}
-
-          {role === USER_ROLES.DEMO_USER && (
-            <SidebarMenuItem className="mb-2">
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent className="bg-sidebar-primary-foreground">
+        <SidebarMenu>
+          <SidebarGroup>
+            <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip="Sales Dashboard"
-                className="w-full flex justify-start items-center gap-4 ml-2">
-                <Image src="/chart-bar.svg" alt="Dashboard" width={22} height={22} />
-                <div>{isExpanded ? <span className="text-md font-semibold">Sales Dashboard</span> : null}</div>
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/home" && "font-bold",
+                )}>
+                <Link href="/home">
+                  <Plus />
+                  <span>Create Project</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
+            {role === USER_ROLES.DEMO_USER && (
+              <Collapsible className="group/collapsible" defaultOpen={false}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+                      <Folder />
+                      Projects
+                      <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {projectItems.map((item) => (
+                        <SidebarMenuSubItem key={item.name}>
+                          <SidebarMenuSubButton asChild>
+                            <Link href={item.url}>
+                              <span className="truncate text-ellipsis">{item.name}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            )}
+
+            {role === USER_ROLES.DEMO_USER && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  className={clsx(
+                    "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                    pathname === "/dashboard" && "font-bold",
+                  )}>
+                  <Link href="/dashboard">
+                    <ChartNoAxesColumnIncreasing />
+                    <span>Sales Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
+
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/knowledge-base" && "font-bold",
+                )}>
+                <Link href="/knowledge-base">
+                  <Files />
+                  <span>Knowledge Base</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                className={clsx(
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  pathname === "/templates" && "font-bold",
+                )}>
+                <Link href="/templates">
+                  <File />
+                  <span>Templates</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarGroup>
+        </SidebarMenu>
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          {role === USER_ROLES.DEMO_USER && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
+                onClick={handleSignOut}>
+                <LogOut />
+                <span>Logout</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
 
-          <SidebarMenuItem className="mb-2">
-            <SidebarMenuButton
-              tooltip="Knowledge Base"
-              className="w-full flex justify-start items-center gap-4 ml-2"
-              onClick={() => router.push("/knowledge-base")}>
-              <Files />
-              <div>{isExpanded ? <span className="text-md font-semibold">Knowledge Base</span> : null}</div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-
-          <SidebarMenuItem className="mb-2">
-            <SidebarMenuButton
-              tooltip="Templates"
-              className="w-full flex justify-start items-center gap-4 ml-2"
-              onClick={() => router.push("/templates")}>
-              <File />
-              <div>{isExpanded ? <span className="text-md font-semibold">Templates</span> : null}</div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarContent>
-      <SidebarFooter className="mb-4">
-        <SidebarMenu>
-          {role === USER_ROLES.DEMO_USER && (
-            <SidebarMenuItem>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={`${
-                  isExpanded ? "w-full justify-start p-2" : "w-auto p-2 justify-center"
-                } h-auto min-h-[40px]`}>
-                <div className={`flex items-center ${isExpanded ? "gap-3" : ""}`}>
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src="/profile-photo.jpeg" alt="User" />
-                    <AvatarFallback>AC</AvatarFallback>
-                  </Avatar>
-                  <span className={`${isExpanded ? "text-md font-semibold" : "hidden"}`}>Account</span>
-                </div>
-              </Button>
-            </SidebarMenuItem>
-          )}
-
           <SidebarMenuItem>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleSignOut}
-              className={`${isExpanded ? "w-full justify-start p-2 ml-2 mt-2" : "w-auto p-2 ml-2 mt-2 justify-center h-auto"}`}>
-              <LogOut className="h-8 w-8" />
-              <span className={isExpanded ? "text-md font-semibold" : "hidden"}>Logout</span>
-            </Button>
+            <SidebarMenuButton
+              className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
+              onClick={handleSignOut}>
+              <LogOut />
+              <span>Logout</span>
+            </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
