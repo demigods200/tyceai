@@ -182,14 +182,13 @@ export default function Sidebar() {
       <SidebarFooter>
         <SidebarMenu>
           {role === USER_ROLES.DEMO_USER && (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
-                onClick={handleSignOut}>
-                <LogOut />
-                <span>Logout</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+              <Avatar className="size-8">
+                <AvatarImage src="/profile-photo.jpeg" alt="User" />
+                <AvatarFallback>AC</AvatarFallback>
+              </Avatar>
+              <span>Account</span>
+            </SidebarMenuButton>
           )}
 
           <SidebarMenuItem>
