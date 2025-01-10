@@ -10,6 +10,7 @@ import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
 import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
 
+import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
@@ -106,7 +107,7 @@ export default function Sidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            {role === USER_ROLES.DEMO_USER && (
+            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
               <Collapsible className="group/collapsible" defaultOpen={false}>
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
@@ -131,9 +132,9 @@ export default function Sidebar() {
                   </CollapsibleContent>
                 </SidebarMenuItem>
               </Collapsible>
-            )}
+            </CheckFeatureFlag>
 
-            {role === USER_ROLES.DEMO_USER && (
+            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
@@ -147,7 +148,7 @@ export default function Sidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            )}
+            </CheckFeatureFlag>
 
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -181,7 +182,7 @@ export default function Sidebar() {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-          {role === USER_ROLES.DEMO_USER && (
+          <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
             <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
               <Avatar className="size-8">
                 <AvatarImage src="/profile-photo.jpeg" alt="User" />
@@ -189,7 +190,7 @@ export default function Sidebar() {
               </Avatar>
               <span>Account</span>
             </SidebarMenuButton>
-          )}
+          </CheckFeatureFlag>
 
           <SidebarMenuItem>
             <SidebarMenuButton

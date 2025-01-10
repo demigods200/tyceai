@@ -11,6 +11,7 @@ import { Paperclip, Send, Upload, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import {
@@ -441,19 +442,21 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
             </div>
           </div>
 
-          {role === USER_ROLES.DEMO_USER && showQuickActions && (
-            <div className="flex gap-2">
-              {["RFP", "Pricing", "Marketing", "Contract"].map((action) => (
-                <Button
-                  key={action}
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setInputMessage((prev) => `${prev} [${action}] `)}>
-                  {action}
-                </Button>
-              ))}
-            </div>
-          )}
+          <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
+            {showQuickActions && (
+              <div className="flex gap-2">
+                {["RFP", "Pricing", "Marketing", "Contract"].map((action) => (
+                  <Button
+                    key={action}
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => setInputMessage((prev) => `${prev} [${action}] `)}>
+                    {action}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </CheckFeatureFlag>
         </form>
       </div>
     </div>
