@@ -5,10 +5,12 @@ import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
+import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
 import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
 
+import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
@@ -30,6 +32,7 @@ export default function Sidebar() {
   const router = useRouter()
   const supabase = createClientComponentClient()
   const { toast } = useToast()
+  const role = useUserRole()
   const { setOpen } = useSidebar()
   const pathname = usePathname()
 
@@ -104,44 +107,48 @@ export default function Sidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            <Collapsible className="group/collapsible" defaultOpen={false}>
-              <SidebarMenuItem>
-                <CollapsibleTrigger asChild>
-                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
-                    <Folder />
-                    Projects
-                    <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                  </SidebarMenuButton>
-                </CollapsibleTrigger>
-                <CollapsibleContent>
-                  <SidebarMenuSub>
-                    {projectItems.map((item) => (
-                      <SidebarMenuSubItem key={item.name}>
-                        <SidebarMenuSubButton asChild>
-                          <Link href={item.url}>
-                            <span className="truncate text-ellipsis">{item.name}</span>
-                          </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    ))}
-                  </SidebarMenuSub>
-                </CollapsibleContent>
-              </SidebarMenuItem>
-            </Collapsible>
+            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
+              <Collapsible className="group/collapsible" defaultOpen={false}>
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+                      <Folder />
+                      Projects
+                      <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub>
+                      {projectItems.map((item) => (
+                        <SidebarMenuSubItem key={item.name}>
+                          <SidebarMenuSubButton asChild>
+                            <Link href={item.url}>
+                              <span className="truncate text-ellipsis">{item.name}</span>
+                            </Link>
+                          </SidebarMenuSubButton>
+                        </SidebarMenuSubItem>
+                      ))}
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+            </CheckFeatureFlag>
 
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
-                  pathname === "/dashboard" && "font-bold",
-                )}>
-                <Link href="/dashboard">
-                  <ChartNoAxesColumnIncreasing />
-                  <span>Sales Dashboard</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  className={clsx(
+                    "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                    pathname === "/dashboard" && "font-bold",
+                  )}>
+                  <Link href="/dashboard">
+                    <ChartNoAxesColumnIncreasing />
+                    <span>Sales Dashboard</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </CheckFeatureFlag>
 
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -175,15 +182,16 @@ export default function Sidebar() {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuItem>
+          <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
             <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
-              <Avatar className="size-6">
+              <Avatar className="size-8">
                 <AvatarImage src="/profile-photo.jpeg" alt="User" />
                 <AvatarFallback>AC</AvatarFallback>
               </Avatar>
               <span>Account</span>
             </SidebarMenuButton>
-          </SidebarMenuItem>
+          </CheckFeatureFlag>
+
           <SidebarMenuItem>
             <SidebarMenuButton
               className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"

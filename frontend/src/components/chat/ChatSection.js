@@ -5,11 +5,13 @@ import Image from "next/image"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
+import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { Paperclip, Send, Upload, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import {
@@ -60,6 +62,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
+  const role = useUserRole()
 
   const readTextFile = (file) => {
     return new Promise((resolve, reject) => {
@@ -439,19 +442,21 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
             </div>
           </div>
 
-          {showQuickActions && (
-            <div className="flex gap-2">
-              {["RFP", "Pricing", "Marketing", "Contract"].map((action) => (
-                <Button
-                  key={action}
-                  variant="secondary"
-                  className="flex-1"
-                  onClick={() => setInputMessage((prev) => `${prev} [${action}] `)}>
-                  {action}
-                </Button>
-              ))}
-            </div>
-          )}
+          <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
+            {showQuickActions && (
+              <div className="flex gap-2">
+                {["RFP", "Pricing", "Marketing", "Contract"].map((action) => (
+                  <Button
+                    key={action}
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => setInputMessage((prev) => `${prev} [${action}] `)}>
+                    {action}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </CheckFeatureFlag>
         </form>
       </div>
     </div>

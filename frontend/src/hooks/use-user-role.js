@@ -1,0 +1,32 @@
+import { useEffect, useState } from "react"
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+
+const USER_ROLES = {
+  DEMO_USER: "demo",
+  REGULAR_USER: "regular",
+}
+
+function useUserRole() {
+  const supabase = createClientComponentClient()
+  const [role, setRole] = useState(null)
+
+  useEffect(() => {
+    async function getUser() {
+      const {
+        data: { user },
+        error,
+      } = await supabase.auth.getUser()
+      if (error) {
+        console.error("Error fetching user:", error.message)
+        return
+      }
+      setRole(user?.user_metadata?.role || USER_ROLES.REGULAR_USER)
+    }
+
+    getUser()
+  }, [supabase])
+
+  return role
+}
+
+export { USER_ROLES, useUserRole }
