@@ -1,0 +1,96 @@
+"use client"
+
+import { createContext, use, useState } from "react"
+import CustomDocument from "@/tiptap/extensions/Document"
+import Page from "@/tiptap/extensions/Page"
+import Color from "@tiptap/extension-color"
+import FontFamily from "@tiptap/extension-font-family"
+import Highlight from "@tiptap/extension-highlight"
+import Image from "@tiptap/extension-image"
+import Link from "@tiptap/extension-link"
+import Subscript from "@tiptap/extension-subscript"
+import Superscript from "@tiptap/extension-superscript"
+import Table from "@tiptap/extension-table"
+import TableCell from "@tiptap/extension-table-cell"
+import TableHeader from "@tiptap/extension-table-header"
+import TableRow from "@tiptap/extension-table-row"
+import Underline from "@tiptap/extension-underline"
+import { EditorContent, useEditor } from "@tiptap/react"
+import StarterKit from "@tiptap/starter-kit"
+
+import Toolbar from "./Toolbar"
+
+const EditorContext = createContext()
+
+export function EditorProvider({ children }) {
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      CustomDocument,
+      Underline,
+      Link,
+      Image,
+      Color,
+      FontFamily,
+      Highlight,
+      Superscript,
+      Subscript,
+      Page,
+      Table.configure({
+        resizable: true,
+      }),
+      TableRow,
+      TableHeader,
+      TableCell,
+    ],
+    immediatelyRender: false,
+    content: `
+      <section>
+      </section>
+    `,
+    editorProps: {
+      attributes: {
+        class: "prose focus:outline-none max-w-none",
+      },
+    },
+  })
+
+  return <EditorContext.Provider value={editor}>{children}</EditorContext.Provider>
+}
+
+/**
+ * @returns {import("@tiptap/react").Editor}
+ */
+export function useEditorContext() {
+  const context = use(EditorContext)
+  if (context === undefined) {
+    throw new Error("useEditorContext must be used within an EditorProvider")
+  }
+  return context
+}
+
+function Test() {
+  const editor = useEditorContext()
+  const [state, setState] = useState(editor?.getJSON())
+  editor?.on("update", ({ editor }) => {
+    setState(editor.getJSON())
+  })
+
+  return (
+    <div className="flex gap-2">
+      <div className="flex flex-col w-1/2 items-center bg-gray-300">
+        <Toolbar />
+        <EditorContent editor={editor} />
+      </div>
+      <pre className="w-1/2 flex-1 text-wrap">{JSON.stringify(state, null, 2)}</pre>
+    </div>
+  )
+}
+
+export default function Editor() {
+  return (
+    <EditorProvider>
+      <Test />
+    </EditorProvider>
+  )
+}

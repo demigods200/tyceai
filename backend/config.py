@@ -20,7 +20,7 @@ class Settings(BaseSettings):
         extra = "allow"
 
     @property
-    def allowed_origins(self) -> list:
+    def allowed_origins(self) -> list[str]:
         if self.ENVIRONMENT == "prod":
             return [
                 "https://app.tyce.io",
