@@ -13,15 +13,15 @@ import {
 } from "../ui/dialog"
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
-import { ToggleGroupItem } from "../ui/toggle-group"
+import { Toggle } from "../ui/toggle"
 
 export default function AnchorLink() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <ToggleGroupItem value="Link" pressed={false} aria-label="Toggle Link">
+        <Toggle value="Link" pressed={false} aria-label="Toggle Link">
           <LinkIcon />
-        </ToggleGroupItem>
+        </Toggle>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <form

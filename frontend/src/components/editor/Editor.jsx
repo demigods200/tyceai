@@ -17,6 +17,7 @@ import TableHeader from "@tiptap/extension-table-header"
 import TableRow from "@tiptap/extension-table-row"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
+import { Plugin } from "@tiptap/pm/state"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 
@@ -48,10 +49,7 @@ export function EditorProvider({ children }) {
       TableCell,
     ],
     immediatelyRender: false,
-    content: `
-      <section>
-      </section>
-    `,
+    content: "<section></section>",
     editorProps: {
       attributes: {
         class: "prose focus:outline-none max-w-none",
@@ -82,7 +80,7 @@ function Test() {
 
   return (
     <div className="flex">
-      <div className="flex flex-col w-1/2 items-center bg-gray-300">
+      <div className="flex flex-col w-1/2 items-center bg-gray-300 relative">
         <Toolbar />
         <EditorContent editor={editor} />
       </div>

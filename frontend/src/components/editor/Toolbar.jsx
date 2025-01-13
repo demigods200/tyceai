@@ -1,3 +1,4 @@
+import { useState } from "react"
 import {
   Bold,
   CodeIcon,
@@ -12,7 +13,8 @@ import {
   Undo2Icon,
 } from "lucide-react"
 
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Toggle } from "../ui/toggle"
+import { ToggleGroup } from "../ui/toggle-group"
 import AnchorLink from "./AnchorLink"
 import ColorPicker from "./ColorPicker"
 import { useEditorContext } from "./Editor"
@@ -23,10 +25,41 @@ import ImagePicker from "./ImagePicker"
 
 export default function Toolbar() {
   const editor = useEditorContext()
+  const [toolbar, setToolbar] = useState({
+    bold: false,
+    underline: false,
+    italic: false,
+    strike: false,
+    code: false,
+    fontFamily: "Times New Roman",
+    fontColor: "#000000",
+    fontSize: 12,
+    bulletList: false,
+    orderedList: false,
+  })
+
+  function updateState() {
+    setToolbar({
+      bold: editor?.isActive("bold") || false,
+      underline: editor?.isActive("underline") || false,
+      italic: editor?.isActive("italic") || false,
+      strike: editor?.isActive("strike") || false,
+      code: editor?.isActive("code") || false,
+      fontFamily: editor?.getAttributes("textStyle").fontFamily || "Times New Roman",
+      fontColor: editor?.getAttributes("textStyle").color || "#000000",
+      fontSize: editor?.getAttributes("textStyle").fontSize || 12,
+      bulletList: editor?.isActive("bulletList") || false,
+      orderedList: editor?.isActive("orderedList") || false,
+    })
+  }
+
+  editor?.on("selectionUpdate", function() {
+    updateState()
+  })
 
   return (
-    <ToggleGroup type="multiple" className="my-2">
-      <ToggleGroupItem
+    <ToggleGroup type="single" className="py-2 w-full sticky top-0 left-0 right-0 z-10 bg-gray-300">
+      <Toggle
         value="undo"
         aria-label="Undo"
         disabled={!editor?.can().undo()}
@@ -34,8 +67,8 @@ export default function Toolbar() {
           editor?.chain().focus().undo().run()
         }}>
         <Undo2Icon />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="redo"
         aria-label="Redo"
         disabled={!editor?.can().undo()}
@@ -43,87 +76,100 @@ export default function Toolbar() {
           editor?.chain().focus().redo().run()
         }}>
         <Redo2Icon />
-      </ToggleGroupItem>
-      <FontFamilySelector />
-      <FontSizeSelector />
-      <ColorPicker />
-      <ToggleGroupItem
+      </Toggle>
+      <FontFamilySelector fontFamily={toolbar.fontFamily} setFontFamily={updateState} />
+      <FontSizeSelector fontSize={toolbar.fontSize} setFontSize={updateState} />
+      <ColorPicker fontColor={toolbar.fontColor} setFontColor={updateState} />
+      <Toggle
         value="bold"
         aria-label="Toggle bold"
-        pressed={editor?.isActive("bold")}
-        onPressedChange={() => {}}
-        onClick={() => {
+        pressed={toolbar.bold}
+        onPressedChange={() => {
           editor?.chain().focus().toggleBold().run()
+          updateState()
         }}>
         <Bold />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="italic"
         aria-label="Toggle italic"
-        onClick={() => {
+        pressed={toolbar.italic}
+        onPressedChange={() => {
           editor?.chain().focus().toggleItalic().run()
+          updateState()
         }}>
         <Italic />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="underline"
         aria-label="Toggle underline"
-        onClick={() => {
+        pressed={toolbar.underline}
+        onPressedChange={() => {
           editor?.chain().focus().toggleUnderline().run()
+          updateState()
         }}>
         <UnderlineIcon />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="strikethrough"
         aria-label="Toggle strikethrough"
-        onClick={() => {
+        pressed={toolbar.strike}
+        onPressedChange={() => {
           editor?.chain().focus().toggleStrike().run()
+          updateState()
         }}>
         <Strikethrough />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="code"
         aria-label="Toggle code"
-        onClick={() => {
+        pressed={toolbar.code}
+        onPressedChange={() => {
           editor?.chain().focus().toggleCode().run()
+          updateState()
         }}>
         <CodeIcon />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="clear_formatting"
         pressed={false}
         aria-label="Clear Formatting"
         onClick={() => {
           editor?.chain().focus().unsetAllMarks().run()
+          updateState()
         }}>
         <RemoveFormattingIcon />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="unordered_list"
         aria-label="Toggle Unordered List"
-        onClick={() => {
+        pressed={toolbar.bulletList}
+        onPressedChange={(bulletList) => {
           editor?.chain().focus().toggleBulletList().run()
+          setToolbar((tool) => ({ ...tool, bulletList }))
         }}>
         <ListIcon />
-      </ToggleGroupItem>
-      <ToggleGroupItem
+      </Toggle>
+      <Toggle
         value="ordered_list"
         aria-label="Toggle Ordered List"
-        onClick={() => {
+        pressed={toolbar.orderedList}
+        onPressedChange={() => {
           editor?.chain().focus().toggleOrderedList().run()
+          updateState()
         }}>
         <ListOrderedIcon />
-      </ToggleGroupItem>
+      </Toggle>
       <AnchorLink />
       <ImagePicker />
-      <ToggleGroupItem
+      <Toggle
         value="table"
         aria-label="table"
         onClick={() => {
           editor?.chain().focus().insertTable().run()
         }}>
         <TableIcon />
-      </ToggleGroupItem>
+      </Toggle>
       <Generate />
     </ToggleGroup>
   )

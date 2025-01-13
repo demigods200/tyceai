@@ -13,8 +13,8 @@ import {
 } from "../ui/dialog"
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
-import { ToggleGroupItem } from "../ui/toggle-group"
 import { useEditorContext } from "./Editor"
+import { Toggle } from "../ui/toggle"
 
 export default function ImagePicker() {
   const editor = useEditorContext()
@@ -22,9 +22,9 @@ export default function ImagePicker() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <ToggleGroupItem value="Link" pressed={false} aria-label="Toggle Link">
+        <Toggle value="Link" pressed={false} aria-label="Toggle Link">
           <ImageIcon />
-        </ToggleGroupItem>
+        </Toggle>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <form

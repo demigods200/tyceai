@@ -2,16 +2,19 @@ import { Input } from "@/components/ui/input"
 import { ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useEditorContext } from "./Editor"
 
-export default function ColorPicker() {
+export default function ColorPicker({ fontColor, setFontColor }) {
   const editor = useEditorContext()
 
   return (
-    <ToggleGroupItem value="font-color" aria-label="font-family" asChild>
+    <ToggleGroupItem className="border-none" value="font-color" aria-label="font-color" asChild>
       <Input
         type="color"
-        className="p-0 h-10 w-10 border-none"
-        onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
-        defaultValue="#000000"
+        value={fontColor}
+        className="p-0 h-10 w-10 border-none border-0 bg-gray-300"
+        onChange={(e) => {
+          editor.chain().focus().setColor(e.target.value).run()
+          setFontColor(e.target.value)
+        }}
       />
     </ToggleGroupItem>
   )

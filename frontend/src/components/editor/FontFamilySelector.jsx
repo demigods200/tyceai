@@ -77,13 +77,16 @@ const fontFamilies = [
   "Zapf Chancery",
 ]
 
-export default function FontFamilySelector() {
+export default function FontFamilySelector({ fontFamily, setFontFamily }) {
   const editor = useEditorContext()
 
   return (
     <Select
-      defaultValue="Times New Roman"
-      onValueChange={(fontFamily) => editor.chain().focus().setFontFamily(fontFamily).run()}>
+      value={fontFamily}
+      onValueChange={(fontFamily) => {
+        editor.chain().focus().setFontFamily(fontFamily).run()
+        setFontFamily(fontFamily)
+      }}>
       <ToggleGroupItem value="font-family" aria-label="font-family" asChild>
         <SelectTrigger className="w-[180px]">
           <SelectValue />
