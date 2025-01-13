@@ -1,6 +1,6 @@
 from typing import Any, List, Literal, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ToolCall(BaseModel):
@@ -13,6 +13,9 @@ class ToolCall(BaseModel):
 class Message(BaseModel):
     role: str  # 'user' or 'assistant' or 'tool'
     content: Optional[str] = None  # can be none when tool_calls is present
+    attachments: Optional[List[str]] = Field(
+        default=None, description="List of S3 URIs (s3://bucket-name/path/to/file), only present when role='user'"
+    )
     tool_calls: Optional[List[ToolCall]] = None  # only present when role="assistant"
     tool_call_id: Optional[str] = None  # needed for role="tool", must match tool_call[i].id
 

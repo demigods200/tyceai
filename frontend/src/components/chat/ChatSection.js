@@ -65,15 +65,6 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const role = useUserRole()
   const [isGenerating, setIsGenerating] = useState(false)
 
-  const readTextFile = (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = (e) => resolve(e.target.result)
-      reader.onerror = (e) => reject(e)
-      reader.readAsText(file)
-    })
-  }
-
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!inputMessage.trim() || isLoading || isUploading) return
@@ -82,11 +73,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
       const userMessage = {
         role: "user",
         content: inputMessage,
-        attachments: uploadingFiles.map(({ file, content }) => ({
-          name: file.name,
-          type: file.type,
-          content: content,
-        })),
+        attachments: uploadingFiles.map(({ s3FilePath }) => s3FilePath),
       }
 
       onSendMessage(userMessage)
@@ -140,12 +127,15 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
         {message.content}
         {message.attachments?.length > 0 && (
           <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-            {message.attachments.map((file, index) => (
-              <div key={index} className="flex items-center space-x-2">
-                <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
-                <span className="text-sm text-gray-700">{file.name}</span>
-              </div>
-            ))}
+            {message.attachments.map((fileUrl, index) => {
+              const fileName = fileUrl.split("/").pop()
+              return (
+                <div key={index} className="flex items-center space-x-2">
+                  <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
+                  <span className="text-sm text-gray-700">{fileName}</span>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>
@@ -284,21 +274,11 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
     if (!validFiles.length) return
 
     setIsUploading(true)
-    const textFiles = validFiles.filter((file) => file.type === "text/plain")
 
     try {
-      // Read all text files content
-      const fileAttachments = await Promise.all(
-        textFiles.map(async (file) => ({
-          file,
-          content: await readTextFile(file),
-          name: file.name,
-        })),
-      )
-
       // Update UI state for file upload progress
       setUploadingFiles(
-        fileAttachments.map(({ file }) => ({
+        validFiles.map((file) => ({
           file,
           progress: 0,
           status: "pending",
@@ -306,11 +286,12 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
       )
 
       // Upload files to S3
-      const fileUploads = textFiles.map((file) => {
-        return new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
+      const fileUploads = validFiles.map((file) => {
+        const s3FilePath = `${S3Folder.CHAT_UPLOADS}/${file.name}`
+        return new File([file], s3FilePath, { type: file.type })
       })
 
-      await uploadFilesToS3(
+      const uploadedS3FilePaths = await uploadFilesToS3(
         fileUploads,
         (fileName, progress) => {
           const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
@@ -334,11 +315,11 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
         },
       )
 
-      // Store the file attachments for the next message
+      // Store the S3 file paths
       setUploadingFiles((current) =>
         current.map((f, i) => ({
           ...f,
-          content: fileAttachments[i].content,
+          s3FilePath: uploadedS3FilePaths[i],
         })),
       )
     } catch (error) {

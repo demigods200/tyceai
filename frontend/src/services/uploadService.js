@@ -19,10 +19,10 @@ export async function getPresignedUrls(files) {
       content_types: files.map((file) => file.type),
     }),
   }
-
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, params)
 
   if (!response.ok) {
+    console.error("Failed to get presigned URLs: ", response)
     throw new Error("Failed to get presigned URLs")
   }
 
@@ -58,19 +58,21 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   })
 }
 
-// High-level S3 operations
 export async function uploadFilesToS3(files, onProgress, onComplete, onError) {
   try {
     const { urls } = await getPresignedUrls(files)
+    const filePaths = []
 
     const uploadPromises = files.map(async (file, index) => {
-      const { presigned_url } = urls[index]
+      const { presigned_url, file_path } = urls[index]
       await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
 
-      onComplete?.(file.name, file.size)
+      filePaths.push(file_path)
+      onComplete?.(file.name)
     })
 
     await Promise.all(uploadPromises)
+    return filePaths
   } catch (error) {
     console.error("Upload error:", error)
     onError?.(error) // Call the error callback

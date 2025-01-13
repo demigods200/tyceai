@@ -3,10 +3,12 @@ from typing import AsyncGenerator, Dict, List, Optional
 
 import boto3
 from bs4 import BeautifulSoup
+from fastapi import HTTPException
 from litellm import acompletion
 
 from config import settings
 from models.chat import Message
+from models.s3 import ALLOWED_FILE_EXTENSIONS
 
 
 class ChatService:
@@ -137,21 +139,90 @@ In that case you will have access to the tool called `generate-questions` to gen
 """  # TODO: remove Lylia from the prompt
         return system_prompt
 
-    async def generate_response(self, messages: list, tools: Optional[list] = None) -> AsyncGenerator[str, None]:
+    async def enhance_messages_content_with_attachments(self, messages: List[Message]) -> List[Message]:
+        """Process messages and enhance their content with file attachments"""
+        for msg in messages:
+            if msg.attachments:
+                attachment_contents = []
+                for s3_file_path in msg.attachments:
+                    file_content = await self.process_file_content(s3_file_path)
+                    attachment_contents.append(
+                        f"<filename>{s3_file_path.split('/')[-1]}</filename>\n"
+                        f"<file_content>{file_content}</file_content>"
+                    )
+
+                attachment_contents_str = "\n".join(attachment_contents)
+                prompt_with_attachment = """<file_attachments>
+                {attachments}
+                </file_attachments>
+                <user_instructions>{message}</user_instructions>""".format(
+                    attachments=attachment_contents_str, message=msg.content
+                )
+                msg.content = prompt_with_attachment
+
+        return messages
+
+    async def process_file_content(self, file_path: str) -> str:
+        try:
+            key = file_path.lstrip("/")
+
+            file_extension = f".{key.split('.')[-1].lower()}" if "." in key else ""
+            if file_extension not in ALLOWED_FILE_EXTENSIONS:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Unsupported file type: {file_extension}. Allowed types: {', '.join(ALLOWED_FILE_EXTENSIONS)}",
+                )
+            s3_client = boto3.client(
+                "s3",
+                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+                region_name=settings.AWS_REGION,
+            )
+
+            try:
+                response = s3_client.get_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
+                content = response["Body"].read()
+
+                if file_extension in [".txt", ".md"]:
+                    return content.decode("utf-8")
+                elif file_extension in [".doc", ".docx"]:
+                    raise NotImplementedError("DOC/DOCX processing not implemented yet")
+                elif file_extension == ".html":
+                    raise NotImplementedError("HTML processing not implemented yet")
+                else:
+                    raise ValueError(f"Unsupported file type: {file_extension}")
+
+            except s3_client.exceptions.NoSuchKey:
+                raise HTTPException(status_code=404, detail=f"File not found: {key}")
+            except s3_client.exceptions.NoSuchBucket:
+                raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.S3_BUCKET_NAME}")
+
+        except NotImplementedError as e:
+            raise HTTPException(status_code=501, detail=str(e))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            print(f"Error processing file content: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
+
+    def format_message_for_tool_call(self, message: Message) -> dict:
+        """OpenAI (and LiteLLM) API requires arguments for function call to be formatted in a string."""
+        if not message.tool_calls:
+            return message
+
+        formatted_msg = message.model_copy()
+        for tool_call in formatted_msg.tool_calls:
+            if isinstance(tool_call.function["arguments"], dict):
+                tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
+        return formatted_msg
+
+    async def generate_response(
+        self, messages: List[Message], tools: Optional[list] = None
+    ) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
         formatted_messages = [{"role": "system", "content": self.system_prompt}]
-
-        def format_message(msg: Message):
-            if not msg.tool_calls:
-                return msg
-
-            formatted_msg = msg.model_copy()
-            for tool_call in formatted_msg.tool_calls:
-                if isinstance(tool_call.function["arguments"], dict):
-                    tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
-            return formatted_msg
-
-        formatted_messages.extend(format_message(msg) for msg in messages)
+        messages = await self.enhance_messages_content_with_attachments(messages)
+        formatted_messages.extend([self.format_message_for_tool_call(msg) for msg in messages])
 
         try:
             response = await acompletion(
