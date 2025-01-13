@@ -143,7 +143,7 @@ export default function HomePage() {
         <div className="mt-8 text-center">
           <div className="mx-auto max-w-2xl">
             <Image src="/tyce-logo.svg" alt="Tyce" width={100} height={100} className="mx-auto mb-8" />
-            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Partner.</h2>
+            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your AI Sales Partner.</h2>
             <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
             <div className="mt-6 flex flex-wrap justify-center gap-4">
