@@ -11,11 +11,13 @@ export default function Component(props) {
   return (
     <NodeViewWrapper style={{ width: "max-content" }}>
       <section
-        className="border border-black my-2 bg-white"
+        className="border border-black my-2 bg-white font-serif"
         style={{
           aspectRatio: "1/1.414",
           width: 842,
           maxWidth: 842,
+          color: "black",
+          fontFamily: "Times New Roman",
           ...padding,
         }}>
         <NodeViewContent className="content" />

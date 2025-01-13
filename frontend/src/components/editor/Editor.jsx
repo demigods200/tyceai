@@ -2,6 +2,7 @@
 
 import { createContext, use, useState } from "react"
 import CustomDocument from "@/tiptap/extensions/Document"
+import FontSize from "@/tiptap/extensions/FontSize"
 import Page from "@/tiptap/extensions/Page"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
@@ -14,6 +15,7 @@ import Table from "@tiptap/extension-table"
 import TableCell from "@tiptap/extension-table-cell"
 import TableHeader from "@tiptap/extension-table-header"
 import TableRow from "@tiptap/extension-table-row"
+import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
@@ -32,6 +34,7 @@ export function EditorProvider({ children }) {
       Image,
       Color,
       FontFamily,
+      FontSize,
       Highlight,
       Superscript,
       Subscript,
@@ -39,6 +42,7 @@ export function EditorProvider({ children }) {
       Table.configure({
         resizable: true,
       }),
+      TextStyle,
       TableRow,
       TableHeader,
       TableCell,
@@ -77,7 +81,7 @@ function Test() {
   })
 
   return (
-    <div className="flex gap-2">
+    <div className="flex">
       <div className="flex flex-col w-1/2 items-center bg-gray-300">
         <Toolbar />
         <EditorContent editor={editor} />

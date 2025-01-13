@@ -1,16 +1,11 @@
-import { DialogDescription } from "@radix-ui/react-dialog"
-import { Label } from "@radix-ui/react-dropdown-menu"
 import {
   Bold,
   CodeIcon,
-  ImageIcon,
   Italic,
-  LinkIcon,
   ListIcon,
   ListOrderedIcon,
   Redo2Icon,
   RemoveFormattingIcon,
-  SparklesIcon,
   Strikethrough,
   TableIcon,
   UnderlineIcon,
@@ -18,27 +13,19 @@ import {
 } from "lucide-react"
 
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Button } from "../ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog"
-import { Input } from "../ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Textarea } from "../ui/textarea"
+import AnchorLink from "./AnchorLink"
+import ColorPicker from "./ColorPicker"
 import { useEditorContext } from "./Editor"
+import FontFamilySelector from "./FontFamilySelector"
+import FontSizeSelector from "./FontSizeSelector"
 import Generate from "./Generate"
+import ImagePicker from "./ImagePicker"
 
 export default function Toolbar() {
   const editor = useEditorContext()
 
   return (
-    <ToggleGroup type="multiple">
+    <ToggleGroup type="multiple" className="my-2">
       <ToggleGroupItem
         value="undo"
         aria-label="Undo"
@@ -57,6 +44,9 @@ export default function Toolbar() {
         }}>
         <Redo2Icon />
       </ToggleGroupItem>
+      <FontFamilySelector />
+      <FontSizeSelector />
+      <ColorPicker />
       <ToggleGroupItem
         value="bold"
         aria-label="Toggle bold"
@@ -124,85 +114,8 @@ export default function Toolbar() {
         }}>
         <ListOrderedIcon />
       </ToggleGroupItem>
-      <Dialog>
-        <DialogTrigger asChild>
-          <ToggleGroupItem value="Link" pressed={false} aria-label="Toggle Link">
-            <LinkIcon />
-          </ToggleGroupItem>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-[425px]">
-          <form
-            className="contents"
-            onSubmit={(e) => {
-              e.preventDefault()
-              const formData = new FormData(e.target)
-              const href = formData.get("link")
-              editor?.chain().focus().setLink({ href }).run()
-            }}>
-            <DialogHeader>
-              <DialogTitle>Add Link</DialogTitle>
-              <DialogDescription>Add your URL here</DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center space-x-2">
-              <div className="grid flex-1 gap-2">
-                <Label htmlFor="link" className="sr-only">
-                  Link
-                </Label>
-                <Input id="link" name="link" defaultValue="https://ui.shadcn.com/docs/installation" />
-              </div>
-            </div>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="secondary">
-                  Close
-                </Button>
-              </DialogClose>
-              <Button type="submit">Link</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <Dialog>
-        <DialogTrigger asChild>
-          <ToggleGroupItem value="Link" pressed={false} aria-label="Toggle Link">
-            <ImageIcon />
-          </ToggleGroupItem>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-[425px]">
-          <form
-            className="contents"
-            onSubmit={(e) => {
-              e.preventDefault()
-              editor.commands.setImage({ src: "https://example.com/foobar.png" })
-              editor.commands.setImage({
-                src: "https://example.com/foobar.png",
-                alt: "A boring example image",
-                title: "An example",
-              })
-            }}>
-            <DialogHeader>
-              <DialogTitle>Add Image</DialogTitle>
-              <DialogDescription>Add your URL here</DialogDescription>
-            </DialogHeader>
-            <div className="flex items-center space-x-2">
-              <div className="grid flex-1 gap-2">
-                <Label htmlFor="link" className="sr-only">
-                  Link
-                </Label>
-                <Input id="link" name="link" defaultValue="https://ui.shadcn.com/docs/installation" />
-              </div>
-            </div>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="secondary">
-                  Close
-                </Button>
-              </DialogClose>
-              <Button type="submit">Link</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <AnchorLink />
+      <ImagePicker />
       <ToggleGroupItem
         value="table"
         aria-label="table"
