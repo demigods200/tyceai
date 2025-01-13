@@ -10,6 +10,7 @@ import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { X } from "lucide-react"
 
+import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { SimilarProjects } from "@/components/demo/SimilarProjects"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -241,7 +242,9 @@ export default function HomePage() {
               </div>
             </div>
 
-            {role === USER_ROLES.DEMO_USER && <SimilarProjects />}
+            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
+              <SimilarProjects />
+            </CheckFeatureFlag>
           </div>
         </div>
       </div>
