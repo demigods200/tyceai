@@ -5,6 +5,15 @@ from pydantic import BaseModel, Field
 from models.tiptap.marks import Code, Marks
 
 
+class PropmptField(BaseModel):
+    class Attrs(BaseModel):
+        field: str
+        prompt: str
+
+    type: Literal["promptField"]
+    attr: Attrs
+
+
 class Text(BaseModel):
     type: Literal["text"]
     text: str = Field(description="Do not generate empty text")

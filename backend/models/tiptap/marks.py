@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Bold(BaseModel):
@@ -48,4 +48,14 @@ class Link(BaseModel):
     attrs: Attrs
 
 
-Marks = Bold | Italic | Underline | Strike | Subscript | Superscript | Highlight | Link
+class TextStyle(BaseModel):
+    class Attrs(BaseModel):
+        color: str | None = Field(description="hex code of color")
+        fontFamily: str | None
+        fontSize: int | None
+
+    type: Literal["textStyle"]
+    attrs: Attrs
+
+
+Marks = Bold | Italic | Underline | Strike | Subscript | Superscript | Highlight | Link | TextStyle
