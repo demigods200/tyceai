@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from litellm import acompletion
 
 from config import settings
-from models.chat import Message
+from models.chat import AssistantMessage, Message, UserMessage
 from models.s3 import ALLOWED_FILE_EXTENSIONS
 
 
@@ -142,7 +142,7 @@ In that case you will have access to the tool called `generate-questions` to gen
     async def enhance_messages_content_with_attachments(self, messages: List[Message]) -> List[Message]:
         """Process messages and enhance their content with file attachments"""
         for msg in messages:
-            if msg.attachments:
+            if isinstance(msg, UserMessage) and msg.attachments:
                 attachment_contents = []
                 for s3_file_path in msg.attachments:
                     file_content = await self.process_file_content(s3_file_path)
@@ -207,7 +207,7 @@ In that case you will have access to the tool called `generate-questions` to gen
 
     def format_message_for_tool_call(self, message: Message) -> dict:
         """OpenAI (and LiteLLM) API requires arguments for function call to be formatted in a string."""
-        if not message.tool_calls:
+        if not isinstance(message, AssistantMessage) or not message.tool_calls:
             return message
 
         formatted_msg = message.model_copy()
