@@ -9,7 +9,7 @@ import { withSuspense } from "@/components/shared/withSuspense"
 
 function EditorContent() {
   const searchParams = useSearchParams()
-  const documentId = searchParams.get("documentId")
+  const documentUrl = searchParams.get("documentUrl")
   const chatParam = searchParams.get("chat")
 
   const [isChatOpen, setIsChatOpen] = useState(() => {
@@ -31,7 +31,7 @@ function EditorContent() {
       <div
         style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }}
         className="h-full bg-gray-100 dark:bg-gray-900 flex flex-col">
-        <RichTextEditor documentId={documentId} />
+        <RichTextEditor documentUrl={documentUrl} />
       </div>
     </div>
   )

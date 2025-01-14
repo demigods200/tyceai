@@ -4,17 +4,6 @@ import { callGenerateQuestions, streamChat } from "@/services/chatService"
 export function useChat() {
   const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
 
-  const formatMessageWithAttachments = (message) => {
-    if (!message.attachments?.length) return message.content
-    console.log("message", message.attachments)
-
-    const attachmentContents = message.attachments
-      .map((attachment) => `[${attachment.name}]:\n${attachment.content}`)
-      .join("\n\n")
-
-    return `Attached Documents:\n"""\n${attachmentContents}\n"""\n\nUser Message:\n${message.content}`
-  }
-
   const sendMessage = async (message) => {
     setLoading(true)
     clearError()
@@ -22,23 +11,17 @@ export function useChat() {
     const messageId = Date.now().toString()
     const messageWithId = { ...message, id: `${message.role}-${messageId}` }
 
-    // Add the message to the conversation with attachments
+    // Add the message to the conversation history chat store
     addMessage(messageWithId)
 
     // Get the updated messages from chat store
     const currentMessages = useChatStore.getState().messages
 
-    // Format messages for the API, handling attachments
-    const apiMessages = currentMessages.map((msg) =>
-      msg.role === "user" ? { ...msg, content: formatMessageWithAttachments(msg) } : msg,
-    )
-    console.log("apiMessages", apiMessages)
-
     let assistantMessageAdded = false
     let accumulatedContent = ""
 
     await streamChat({
-      messages: apiMessages,
+      messages: currentMessages,
       onMessage: async (data) => {
         if (data.content) {
           if (!assistantMessageAdded) {
@@ -71,7 +54,7 @@ export function useChat() {
               // Make API call to /generate-questions
               const toolResponse = await callGenerateQuestions({
                 template_url: args.template_url,
-                messages: apiMessages,
+                messages: currentMessages,
               })
 
               const functionCallResultMessage = {
