@@ -12,7 +12,7 @@ const PromptField = Node.create({
   parseHTML() {
     return [
       {
-        tag: "span",
+        tag: "span[data-prompt]",
       },
     ]
   },
@@ -31,7 +31,7 @@ const PromptField = Node.create({
     return {
       field: {
         default: "",
-        parseHTML: (element) => element.dataset.field,
+        parseHTML: (element) => element.dataset.field || element.dataset.fieldName,
         renderHTML: (attributes) => {
           return {
             "data-field": attributes.field,

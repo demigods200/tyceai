@@ -15,6 +15,7 @@ import {
 
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
+import AlignmentMenu from "./AlignmentMenu"
 import AnchorLink from "./AnchorLink"
 import ColorPicker from "./ColorPicker"
 import { useEditorContext } from "./Editor"
@@ -22,6 +23,7 @@ import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
 import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
+import PredefinedStyleSelector from "./PredefinedStyleSelector"
 import PromptFieldButton from "./PromptFieldButton"
 
 export default function Toolbar() {
@@ -37,9 +39,15 @@ export default function Toolbar() {
     fontSize: 12,
     bulletList: false,
     orderedList: false,
+    style: "Paragraph",
+    align: "left",
   })
 
   function updateState() {
+    let style = "Paragraph"
+    if (editor?.isActive("heading")) {
+      style = "Heading " + editor.getAttributes("heading").level
+    }
     setToolbar({
       bold: editor?.isActive("bold") || false,
       underline: editor?.isActive("underline") || false,
@@ -51,15 +59,14 @@ export default function Toolbar() {
       fontSize: editor?.getAttributes("textStyle").fontSize || 12,
       bulletList: editor?.isActive("bulletList") || false,
       orderedList: editor?.isActive("orderedList") || false,
+      style,
     })
   }
 
-  editor?.on("selectionUpdate", function () {
-    updateState()
-  })
+  editor?.on("selectionUpdate", updateState)
 
   return (
-    <ToggleGroup type="single" className="py-2 w-full sticky top-0 left-0 right-0 z-10 bg-gray-300">
+    <ToggleGroup type="single" className="py-2">
       <Toggle
         value="undo"
         aria-label="Undo"
@@ -78,6 +85,7 @@ export default function Toolbar() {
         }}>
         <Redo2Icon />
       </Toggle>
+      <PredefinedStyleSelector style={toolbar.style} setStyle={updateState} />
       <FontFamilySelector fontFamily={toolbar.fontFamily} setFontFamily={updateState} />
       <FontSizeSelector fontSize={toolbar.fontSize} setFontSize={updateState} />
       <ColorPicker fontColor={toolbar.fontColor} setFontColor={updateState} />
@@ -131,6 +139,7 @@ export default function Toolbar() {
         }}>
         <CodeIcon />
       </Toggle>
+      <AlignmentMenu align={toolbar.align} setAlign={updateState} />
       <Toggle
         value="clear_formatting"
         pressed={false}
