@@ -144,43 +144,43 @@ const Page = Node.create({
     // })
     // return
     // FIXME: fix pasting condition
-    this.editor.commands.command(({ tr, state, editor }) => {
-      const resolvedPos = state.doc.resolve(state.selection.to)
-      const node = new NodePos(resolvedPos, editor)
-      const page = node.closest("page")
-      const pageElement = node.element?.closest?.("section")
-      if (!page || !pageElement) {
-        return true
-      }
-      const isLastPage = page.parent.lastChild.pos === page.pos
-      const isOverflowing = pageElement.scrollHeight > pageElement.clientHeight
-      if (isOverflowing) {
-        let lastWord
-        let lastWordFrag
-        if (node.textContent) {
-          lastWord = node.textContent.split(" ").pop()
-          // Delete last overflowing word
-          lastWordFrag = node.content.cut(node.content.size - lastWord.length, node.content.size)
-          node.content = node.content.cut(0, node.content.size - lastWord.length)
-        } else {
-          // Delete empty paragraph
-          editor.commands.deleteNode(node.name)
-        }
-        const newNode = { type: "paragraph", content: [{ type: "text", text: lastWord }] }
-        if (isLastPage) {
-          if (lastWord) {
-            // Put the last overflowing word on new page
-            editor.commands.addNewPage([newNode])
-          } else {
-            editor.commands.addNewPage()
-          }
-        } else {
-          const node = PMNode.fromJSON(editor.schema, newNode)
-          page.after.content = page.after.content.addToStart(node)
-        }
-      }
-      return true
-    })
+    // this.editor.commands.command(({ tr, state, editor }) => {
+    //   const resolvedPos = state.doc.resolve(state.selection.to)
+    //   const node = new NodePos(resolvedPos, editor)
+    //   const page = node.closest("page")
+    //   const pageElement = node.element?.closest?.("section")
+    //   if (!page || !pageElement) {
+    //     return true
+    //   }
+    //   const isLastPage = page.parent.lastChild.pos === page.pos
+    //   const isOverflowing = pageElement.scrollHeight > pageElement.clientHeight
+    //   if (isOverflowing) {
+    //     let lastWord
+    //     let lastWordFrag
+    //     if (node.textContent) {
+    //       lastWord = node.textContent.split(" ").pop()
+    //       // Delete last overflowing word
+    //       lastWordFrag = node.content.cut(node.content.size - lastWord.length, node.content.size)
+    //       node.content = node.content.cut(0, node.content.size - lastWord.length)
+    //     } else {
+    //       // Delete empty paragraph
+    //       editor.commands.deleteNode(node.name)
+    //     }
+    //     const newNode = { type: "paragraph", content: [{ type: "text", text: lastWord }] }
+    //     if (isLastPage) {
+    //       if (lastWord) {
+    //         // Put the last overflowing word on new page
+    //         editor.commands.addNewPage([newNode])
+    //       } else {
+    //         editor.commands.addNewPage()
+    //       }
+    //     } else {
+    //       const node = PMNode.fromJSON(editor.schema, newNode)
+    //       page.after.content = page.after.content.addToStart(node)
+    //     }
+    //   }
+    //   return true
+    // })
   },
   addKeyboardShortcuts() {
     return {

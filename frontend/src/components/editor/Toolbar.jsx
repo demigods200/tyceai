@@ -22,6 +22,7 @@ import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
 import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
+import PromptFieldButton from "./PromptFieldButton"
 
 export default function Toolbar() {
   const editor = useEditorContext()
@@ -53,7 +54,7 @@ export default function Toolbar() {
     })
   }
 
-  editor?.on("selectionUpdate", function() {
+  editor?.on("selectionUpdate", function () {
     updateState()
   })
 
@@ -171,6 +172,7 @@ export default function Toolbar() {
         <TableIcon />
       </Toggle>
       <Generate />
+      <PromptFieldButton />
     </ToggleGroup>
   )
 }

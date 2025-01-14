@@ -13,8 +13,8 @@ import {
 } from "../ui/dialog"
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
-import { useEditorContext } from "./Editor"
 import { Toggle } from "../ui/toggle"
+import { useEditorContext } from "./Editor"
 
 export default function ImagePicker() {
   const editor = useEditorContext()

@@ -4,6 +4,7 @@ import { createContext, use, useState } from "react"
 import CustomDocument from "@/tiptap/extensions/Document"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Page from "@/tiptap/extensions/Page"
+import PromptField from "@/tiptap/extensions/PromptField"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
@@ -17,7 +18,6 @@ import TableHeader from "@tiptap/extension-table-header"
 import TableRow from "@tiptap/extension-table-row"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
-import { Plugin } from "@tiptap/pm/state"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 
@@ -47,6 +47,7 @@ export function EditorProvider({ children }) {
       TableRow,
       TableHeader,
       TableCell,
+      PromptField,
     ],
     immediatelyRender: false,
     content: "<section></section>",
