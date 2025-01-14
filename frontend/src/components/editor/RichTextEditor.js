@@ -49,14 +49,11 @@ export default function RichTextEditor({ documentUrl }) {
           throw new Error("Failed to load document")
         }
         const documentContent = await documentResponse.text()
-        // TODO: remove this setTimeout and put loading=false in `finally` block, it's for demo purposes
-        setTimeout(() => {
-          setInitialContent(documentContent)
-          setIsDocumentLoading(false)
-        }, 3000)
+        setInitialContent(documentContent)
       } catch (error) {
         console.error("Error loading document:", error)
         setDocumentLoadError("Error loading document. Please try again later.")
+      } finally {
         setIsDocumentLoading(false)
       }
     }
@@ -230,9 +227,8 @@ export default function RichTextEditor({ documentUrl }) {
                 menubar: true,
                 branding: false,
                 resize: false,
-                content_css: documentUrl?.startsWith("documents/Contract")
-                  ? "/CIBCDataMigrationAssessment_formatted.css"
-                  : undefined, // TODO: remove this
+                content_css:
+                  documentUrl === "documents/Contract.html" ? "/CIBCDataMigrationAssessment_formatted.css" : undefined, // TODO: remove this later
                 highlight_on_focus: false,
                 plugins: [
                   "advlist",

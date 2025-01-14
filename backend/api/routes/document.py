@@ -31,8 +31,9 @@ async def generate_document(request: GenerateDocumentRequest) -> GenerateDocumen
         pp.pprint(document_html)
 
         # 4. Upload document to S3
+        template_name = request.template_url.split("/")[-1].split(".")[0]
         document_id = datetime.now(timezone.utc).strftime("%Y-%m-%d:%H-%M-%S")
-        document_url = f"documents/{document_id}.html"
+        document_url = f"documents/{template_name}_{document_id}.html"
         await document_service.save_document(document_url, document_html)
 
         return GenerateDocumentResponse(

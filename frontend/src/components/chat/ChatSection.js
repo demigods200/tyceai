@@ -95,20 +95,29 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const handleGenerateContract = async () => {
     setIsGenerating(true)
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
-          messages,
-        }),
-      })
+      let document_url
 
-      if (!response.ok) {
-        throw new Error("Failed to generate document")
+      if (role === USER_ROLES.DEMO_USER) {
+        const waitTime = 8000 // milliseconds
+        await new Promise((resolve) => setTimeout(resolve, waitTime))
+        document_url = `${S3Folder.DOCUMENTS}/${searchParams.get("template")}`
+      } else {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
+            messages,
+          }),
+        })
+
+        if (!response.ok) {
+          throw new Error("Failed to generate document")
+        }
+
+        document_url = (await response.json()).document_url
       }
 
-      const { document_url } = await response.json()
       router.push(`/editor?documentUrl=${document_url}`)
     } catch (error) {
       console.error("Error generating document:", error)
