@@ -1,11 +1,10 @@
 import React from "react"
-import { NodeSelection, TextSelection } from "@tiptap/pm/state"
 import { SparklesIcon } from "lucide-react"
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Textarea } from "../ui/textarea"
-import { ToggleGroupItem } from "../ui/toggle-group"
+import { Toggle } from "../ui/toggle"
 import { useEditorContext } from "./Editor"
 
 export default function Generate() {
@@ -13,11 +12,11 @@ export default function Generate() {
 
   return (
     <Popover>
-      <ToggleGroupItem value="generate" aria-label="generate using ai" asChild>
+      <Toggle pressed={false} value="generate" aria-label="generate using ai" asChild>
         <PopoverTrigger asChild>
           <SparklesIcon />
         </PopoverTrigger>
-      </ToggleGroupItem>
+      </Toggle>
       <PopoverContent className="w-80">
         <form
           onSubmit={async (e) => {

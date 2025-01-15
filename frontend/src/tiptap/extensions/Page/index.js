@@ -13,11 +13,10 @@ const Page = Node.create({
   parseHTML() {
     return [
       {
-        tag: "section",
+        tag: "section[data-margin-top]",
       },
     ]
   },
-
   renderHTML({ HTMLAttributes }) {
     return ["section", HTMLAttributes, 0]
   },
@@ -26,47 +25,43 @@ const Page = Node.create({
   addNodeView() {
     return ReactNodeViewRenderer(Component, {
       className: "contents",
-      attrs: {
-        left: "10",
-        right: "100",
-      },
     })
   },
   addAttributes() {
     return {
-      paddingTop: {
-        default: "20",
-        parseHTML: (element) => element.getAttribute("data-padding-top"),
+      marginTop: {
+        default: 96,
+        parseHTML: (element) => element.getAttribute("data-margin-top"),
         renderHTML: (attributes) => {
           return {
-            "data-padding-top": attributes.paddingTop,
+            "data-margin-top": attributes.marginTop,
           }
         },
       },
-      paddingBottom: {
-        default: "20",
-        parseHTML: (element) => element.getAttribute("data-padding-bottom"),
+      marginBottom: {
+        default: 96,
+        parseHTML: (element) => element.getAttribute("data-margin-bottom"),
         renderHTML: (attributes) => {
           return {
-            "data-padding-bottom": attributes.paddingBottom,
+            "data-margin-bottom": attributes.marginBottom,
           }
         },
       },
-      paddingLeft: {
-        default: "20",
-        parseHTML: (element) => element.getAttribute("data-padding-left"),
+      marginLeft: {
+        default: 96,
+        parseHTML: (element) => element.getAttribute("data-margin-left"),
         renderHTML: (attributes) => {
           return {
-            "data-padding-left": attributes.paddingLeft,
+            "data-margin-left": attributes.marginLeft,
           }
         },
       },
-      paddingRight: {
-        default: "20",
-        parseHTML: (element) => element.getAttribute("data-padding-right"),
+      marginRight: {
+        default: 96,
+        parseHTML: (element) => element.getAttribute("data-margin-right"),
         renderHTML: (attributes) => {
           return {
-            "data-padding-right": attributes.paddingRight,
+            "data-margin-right": attributes.marginRight,
           }
         },
       },

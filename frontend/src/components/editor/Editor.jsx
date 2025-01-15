@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, use, useState } from "react"
+import { createContext, use } from "react"
 import CustomDocument from "@/tiptap/extensions/Document"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Page from "@/tiptap/extensions/Page"
@@ -23,12 +23,13 @@ import Underline from "@tiptap/extension-underline"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 
+import { cn } from "@/lib/utils"
 import Toolbar from "./Toolbar"
 import TopMenu from "./TopMenu"
 
 const EditorContext = createContext()
 
-export function EditorProvider({ children }) {
+export function EditorProvider({ children, content }) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -69,10 +70,10 @@ export function EditorProvider({ children }) {
       PromptField,
     ],
     immediatelyRender: false,
-    content: "<section></section>",
+    content: content ?? "<section></section>",
     editorProps: {
       attributes: {
-        class: "prose focus:outline-none max-w-none",
+        class: "prose focus:outline-none max-w-full",
       },
     },
   })
@@ -91,31 +92,25 @@ export function useEditorContext() {
   return context
 }
 
-function Test() {
+function Test({ className }) {
   const editor = useEditorContext()
-  const [state, setState] = useState(editor?.getJSON())
-  editor?.on("update", ({ editor }) => {
-    setState(editor.getJSON())
-  })
 
   return (
-    <div className="flex">
-      <div className="flex flex-col w-1/2 items-center bg-gray-300 relative">
-        <div className="sticky top-0 left-0 right-0 z-10 bg-white w-full border border-b-neutral-200">
-          <TopMenu />
-          <Toolbar />
-        </div>
-        <EditorContent editor={editor} />
+    <div className={cn("bg-neutral-100 max-h-full overflow-scroll", className)}>
+      <div className="sticky top-0 left-0 right-0 z-10 bg-white w-full border border-b-neutral-200">
+        <TopMenu />
+        <Toolbar />
       </div>
-      <pre className="w-1/2 flex-1 text-wrap">{JSON.stringify(state, null, 2)}</pre>
+      <EditorContent editor={editor} />
     </div>
   )
 }
 
-export default function Editor() {
+export default function Editor({ content, children, className }) {
   return (
-    <EditorProvider>
-      <Test />
+    <EditorProvider content={content}>
+      <Test className={className} />
+      {children}
     </EditorProvider>
   )
 }

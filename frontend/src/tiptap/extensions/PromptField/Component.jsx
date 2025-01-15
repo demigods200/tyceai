@@ -14,7 +14,7 @@ export default function Component(props) {
         onSubmit={(attrs) => {
           props.updateAttributes(attrs)
         }}>
-        <Tooltip className>
+        <Tooltip>
           <TooltipTrigger
             className="border border-black rounded px-1 mx-1 bg-white font-serif"
             value={props.HTMLAttributes.value}

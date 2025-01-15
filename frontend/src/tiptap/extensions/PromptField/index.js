@@ -16,12 +16,9 @@ const PromptField = Node.create({
       },
     ]
   },
-
   renderHTML({ HTMLAttributes }) {
-    return ["span", HTMLAttributes, 0]
+    return ["span", HTMLAttributes]
   },
-  isolating: true,
-  selectable: false,
   addNodeView() {
     return ReactNodeViewRenderer(Component, {
       className: "contents",

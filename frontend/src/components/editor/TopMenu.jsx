@@ -1,3 +1,5 @@
+import PageSetup from "@/tiptap/extensions/Page/PageSetup"
+
 import {
   Menubar,
   MenubarContent,
@@ -7,8 +9,12 @@ import {
   MenubarShortcut,
   MenubarTrigger,
 } from "@/components/ui/menubar"
+import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
+import { useEditorContext } from "./Editor"
 
 export default function TopMenu() {
+  const editor = useEditorContext()
+
   return (
     <Menubar className="border-x-0 border-t-0 rounded-none">
       <MenubarMenu>
@@ -22,15 +28,23 @@ export default function TopMenu() {
           <MenubarItem>Share</MenubarItem>
           <MenubarSeparator />
           <MenubarItem>Print</MenubarItem>
+          <Dialog>
+            <DialogTrigger asChild>
+              <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
+            </DialogTrigger>
+            <DialogContent>
+              <PageSetup />
+            </DialogContent>
+          </Dialog>
         </MenubarContent>
       </MenubarMenu>
       <MenubarMenu>
         <MenubarTrigger>Edit</MenubarTrigger>
         <MenubarContent>
-          <MenubarItem>
+          <MenubarItem onSelect={() => editor.chain().focus().undo().run()}>
             Undo <MenubarShortcut>⌘Z</MenubarShortcut>
           </MenubarItem>
-          <MenubarItem>
+          <MenubarItem onSelect={() => editor.chain().focus().redo().run()}>
             Redo <MenubarShortcut>⌘Y</MenubarShortcut>
           </MenubarItem>
           <MenubarSeparator />

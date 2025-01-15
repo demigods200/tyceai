@@ -2,16 +2,16 @@ import { NodeViewContent, NodeViewWrapper } from "@tiptap/react"
 
 export default function Component(props) {
   const padding = {
-    paddingTop: `${props.node.attrs.paddingTop}px`,
-    paddingBottom: `${props.node.attrs.paddingBottom}px`,
-    paddingLeft: `${props.node.attrs.paddingLeft}px`,
-    paddingRight: `${props.node.attrs.paddingRight}px`,
+    paddingTop: `${props.node.attrs.marginTop}px`,
+    paddingBottom: `${props.node.attrs.marginBottom}px`,
+    paddingLeft: `${props.node.attrs.marginLeft}px`,
+    paddingRight: `${props.node.attrs.marginRight}px`,
   }
 
   return (
-    <NodeViewWrapper style={{ width: "max-content" }}>
+    <NodeViewWrapper>
       <section
-        className="border border-neutral-200 my-2 bg-white font-serif"
+        className="border border-neutral-200 my-2 bg-white mx-auto font-serif"
         style={{
           aspectRatio: "1/1.414",
           width: 842,

@@ -1,7 +1,7 @@
 import PromptFieldForm from "@/tiptap/extensions/PromptField/PromptFieldForm"
 import { TextCursorIcon } from "lucide-react"
 
-import { ToggleGroupItem } from "../ui/toggle-group"
+import { Toggle } from "../ui/toggle"
 import { useEditorContext } from "./Editor"
 
 export default function PromptFieldButton() {
@@ -12,9 +12,9 @@ export default function PromptFieldButton() {
       onSubmit={(vals) => {
         editor.chain().focus().addPromptField(vals).run()
       }}>
-      <ToggleGroupItem value="prompt-field" aria-label="add prompt field" asChild>
+      <Toggle pressed={false} value="prompt-field" aria-label="add prompt field" asChild>
         <TextCursorIcon />
-      </ToggleGroupItem>
+      </Toggle>
     </PromptFieldForm>
   )
 }

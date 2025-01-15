@@ -66,7 +66,7 @@ export default function Toolbar() {
   editor?.on("selectionUpdate", updateState)
 
   return (
-    <ToggleGroup type="single" className="py-2">
+    <ToggleGroup type="single" className="!justify-start py-2">
       <Toggle
         value="undo"
         aria-label="Undo"
@@ -174,6 +174,7 @@ export default function Toolbar() {
       <ImagePicker />
       <Toggle
         value="table"
+        pressed={false}
         aria-label="table"
         onClick={() => {
           editor?.chain().focus().insertTable().run()
