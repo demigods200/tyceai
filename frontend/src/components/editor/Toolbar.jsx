@@ -13,6 +13,7 @@ import {
   Undo2Icon,
 } from "lucide-react"
 
+import { CheckFeatureFlag } from "../demo/CheckFeatureFlag"
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
 import AlignmentMenu from "./AlignmentMenu"
@@ -43,45 +44,49 @@ export default function Toolbar() {
     align: "left",
   })
 
+  if (!editor) {
+    return
+  }
+
   function updateState() {
     let style = "Paragraph"
-    if (editor?.isActive("heading")) {
+    if (editor.isActive("heading")) {
       style = "Heading " + editor.getAttributes("heading").level
     }
     setToolbar({
-      bold: editor?.isActive("bold") || false,
-      underline: editor?.isActive("underline") || false,
-      italic: editor?.isActive("italic") || false,
-      strike: editor?.isActive("strike") || false,
-      code: editor?.isActive("code") || false,
-      fontFamily: editor?.getAttributes("textStyle").fontFamily || "Times New Roman",
-      fontColor: editor?.getAttributes("textStyle").color || "#000000",
-      fontSize: editor?.getAttributes("textStyle").fontSize || 12,
-      bulletList: editor?.isActive("bulletList") || false,
-      orderedList: editor?.isActive("orderedList") || false,
+      bold: editor.isActive("bold") || false,
+      underline: editor.isActive("underline") || false,
+      italic: editor.isActive("italic") || false,
+      strike: editor.isActive("strike") || false,
+      code: editor.isActive("code") || false,
+      fontFamily: editor.getAttributes("textStyle").fontFamily || "Times New Roman",
+      fontColor: editor.getAttributes("textStyle").color || "#000000",
+      fontSize: editor.getAttributes("textStyle").fontSize || 12,
+      bulletList: editor.isActive("bulletList") || false,
+      orderedList: editor.isActive("orderedList") || false,
       style,
     })
   }
 
-  editor?.on("selectionUpdate", updateState)
+  editor.on("selectionUpdate", updateState)
 
   return (
     <ToggleGroup type="single" className="!justify-start py-2">
       <Toggle
         value="undo"
         aria-label="Undo"
-        disabled={!editor?.can().undo()}
+        disabled={!editor.can().undo()}
         onClick={() => {
-          editor?.chain().focus().undo().run()
+          editor.chain().focus().undo().run()
         }}>
         <Undo2Icon />
       </Toggle>
       <Toggle
         value="redo"
         aria-label="Redo"
-        disabled={!editor?.can().undo()}
+        disabled={!editor.can().undo()}
         onClick={() => {
-          editor?.chain().focus().redo().run()
+          editor.chain().focus().redo().run()
         }}>
         <Redo2Icon />
       </Toggle>
@@ -94,7 +99,7 @@ export default function Toolbar() {
         aria-label="Toggle bold"
         pressed={toolbar.bold}
         onPressedChange={() => {
-          editor?.chain().focus().toggleBold().run()
+          editor.chain().focus().toggleBold().run()
           updateState()
         }}>
         <Bold />
@@ -104,7 +109,7 @@ export default function Toolbar() {
         aria-label="Toggle italic"
         pressed={toolbar.italic}
         onPressedChange={() => {
-          editor?.chain().focus().toggleItalic().run()
+          editor.chain().focus().toggleItalic().run()
           updateState()
         }}>
         <Italic />
@@ -114,7 +119,7 @@ export default function Toolbar() {
         aria-label="Toggle underline"
         pressed={toolbar.underline}
         onPressedChange={() => {
-          editor?.chain().focus().toggleUnderline().run()
+          editor.chain().focus().toggleUnderline().run()
           updateState()
         }}>
         <UnderlineIcon />
@@ -124,7 +129,7 @@ export default function Toolbar() {
         aria-label="Toggle strikethrough"
         pressed={toolbar.strike}
         onPressedChange={() => {
-          editor?.chain().focus().toggleStrike().run()
+          editor.chain().focus().toggleStrike().run()
           updateState()
         }}>
         <Strikethrough />
@@ -134,7 +139,7 @@ export default function Toolbar() {
         aria-label="Toggle code"
         pressed={toolbar.code}
         onPressedChange={() => {
-          editor?.chain().focus().toggleCode().run()
+          editor.chain().focus().toggleCode().run()
           updateState()
         }}>
         <CodeIcon />
@@ -145,7 +150,7 @@ export default function Toolbar() {
         pressed={false}
         aria-label="Clear Formatting"
         onClick={() => {
-          editor?.chain().focus().unsetAllMarks().run()
+          editor.chain().focus().unsetAllMarks().run()
           updateState()
         }}>
         <RemoveFormattingIcon />
@@ -155,7 +160,7 @@ export default function Toolbar() {
         aria-label="Toggle Unordered List"
         pressed={toolbar.bulletList}
         onPressedChange={(bulletList) => {
-          editor?.chain().focus().toggleBulletList().run()
+          editor.chain().focus().toggleBulletList().run()
           setToolbar((tool) => ({ ...tool, bulletList }))
         }}>
         <ListIcon />
@@ -165,7 +170,7 @@ export default function Toolbar() {
         aria-label="Toggle Ordered List"
         pressed={toolbar.orderedList}
         onPressedChange={() => {
-          editor?.chain().focus().toggleOrderedList().run()
+          editor.chain().focus().toggleOrderedList().run()
           updateState()
         }}>
         <ListOrderedIcon />
@@ -177,11 +182,13 @@ export default function Toolbar() {
         pressed={false}
         aria-label="table"
         onClick={() => {
-          editor?.chain().focus().insertTable().run()
+          editor.chain().focus().insertTable().run()
         }}>
         <TableIcon />
       </Toggle>
-      <Generate />
+      <CheckFeatureFlag eligibleRoles={["developer"]}>
+        <Generate />
+      </CheckFeatureFlag>
       <PromptFieldButton />
     </ToggleGroup>
   )

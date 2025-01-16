@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react"
 import { uploadFilesToS3 } from "@/services/uploadService"
 
 import { Spinner } from "@/components/ui/spinner"
-import Editor, { useEditorContext } from "./Editor"
+import TiptapEditor, { useEditorContext } from "./Editor"
 
-export default function RichTextEditor({ documentUrl }) {
+export default function Editor({ documentUrl }) {
   const saveTimeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
@@ -134,9 +134,9 @@ export default function RichTextEditor({ documentUrl }) {
         </div>
       </div>
       {initialContent !== null && (
-        <Editor content={initialContent}>
+        <TiptapEditor content={initialContent}>
           <AutoSave />
-        </Editor>
+        </TiptapEditor>
       )}
     </div>
   )

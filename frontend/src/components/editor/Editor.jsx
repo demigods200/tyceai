@@ -92,7 +92,7 @@ export function useEditorContext() {
   return context
 }
 
-function Test({ className }) {
+function EditorContainer({ className }) {
   const editor = useEditorContext()
 
   return (
@@ -106,10 +106,10 @@ function Test({ className }) {
   )
 }
 
-export default function Editor({ content, children, className }) {
+export default function TiptapEditor({ content, children, className }) {
   return (
     <EditorProvider content={content}>
-      <Test className={className} />
+      <EditorContainer className={className} />
       {children}
     </EditorProvider>
   )

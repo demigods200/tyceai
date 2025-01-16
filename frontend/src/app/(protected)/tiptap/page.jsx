@@ -1,5 +1,24 @@
-import Editor from "@/components/editor/Editor"
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
-export default function Page() {
-  return <Editor />
+import ContentPreview from "@/components/editor/ContentPreview"
+import TiptapEditor from "@/components/editor/Editor"
+
+export default async function Page() {
+  const supabase = createServerComponentClient({ cookies })
+  const user = await supabase.auth.getUser()
+  const userRole = user.data.user?.user_metadata?.role
+
+  if (userRole !== "developer") {
+    throw redirect("/")
+  }
+
+  return (
+    <div className="flex">
+      <TiptapEditor>
+        <ContentPreview />
+      </TiptapEditor>
+    </div>
+  )
 }
