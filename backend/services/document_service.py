@@ -19,7 +19,7 @@ class DocumentService:
 
     async def get_template_content(self, template_url: str) -> str:
         try:
-            response = self.s3_client.get_object(Bucket=settings.S3_BUCKET_NAME, Key=template_url)
+            response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
             return response["Body"].read().decode("utf-8")
         except Exception as e:
             print(f"Error reading template from S3: {str(e)}")
@@ -96,7 +96,7 @@ class DocumentService:
     async def save_document(self, document_key: str, html_content: str) -> None:
         try:
             self.s3_client.put_object(
-                Bucket=settings.S3_BUCKET_NAME,
+                Bucket=settings.s3_bucket_name,
                 Key=document_key,
                 Body=html_content.encode("utf-8"),
                 ContentType="text/html",
