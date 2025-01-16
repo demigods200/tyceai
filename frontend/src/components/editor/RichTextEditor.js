@@ -15,7 +15,7 @@ const Editor = dynamic(() => import("@tinymce/tinymce-react").then((mod) => mod.
   ),
 })
 
-export default function RichTextEditor({ documentId }) {
+export default function RichTextEditor({ documentUrl }) {
   const editorRef = useRef(null)
   const saveTimeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -26,7 +26,7 @@ export default function RichTextEditor({ documentId }) {
 
   useEffect(() => {
     async function loadDocument() {
-      if (!documentId) {
+      if (!documentUrl) {
         setIsDocumentLoading(false)
         setDocumentLoadError("No document ID provided")
         return
@@ -36,7 +36,7 @@ export default function RichTextEditor({ documentId }) {
       setDocumentLoadError(null)
 
       try {
-        const s3Key = documentId
+        const s3Key = documentUrl
         const documentUrlResponse = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(s3Key)}`,
         )
@@ -49,24 +49,21 @@ export default function RichTextEditor({ documentId }) {
           throw new Error("Failed to load document")
         }
         const documentContent = await documentResponse.text()
-        // TODO: remove this setTimeout and put loading=false in `finally` block, it's for demo purposes
-        setTimeout(() => {
-          setInitialContent(documentContent)
-          setIsDocumentLoading(false)
-        }, 3000)
+        setInitialContent(documentContent)
       } catch (error) {
         console.error("Error loading document:", error)
         setDocumentLoadError("Error loading document. Please try again later.")
+      } finally {
         setIsDocumentLoading(false)
       }
     }
 
     loadDocument()
-  }, [documentId])
+  }, [documentUrl])
 
   const handleEditorChange = () => {
     // Don't save if we're still loading or have an error
-    if (isDocumentLoading || documentLoadError || !documentId) return
+    if (isDocumentLoading || documentLoadError || !documentUrl) return
 
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current)
@@ -78,12 +75,11 @@ export default function RichTextEditor({ documentId }) {
   }
 
   const saveDocument = async (content) => {
-    if (!documentId) return
+    if (!documentUrl) return
 
     setIsSaving(true)
     try {
-      const fileName = documentId
-      const file = new File([content], fileName, { type: "text/html" })
+      const file = new File([content], documentUrl, { type: "text/html" })
 
       await uploadFilesToS3(
         [file],
@@ -197,7 +193,7 @@ export default function RichTextEditor({ documentId }) {
         <div className="max-w-[1000px] mx-auto flex items-center justify-between">
           <div className="flex items-center gap-4">
             <h2 className="text-xl font-semibold">
-              {documentId
+              {documentUrl
                 ?.split("/")
                 .pop()
                 .replace(/\.[^/.]+$/, "")}
@@ -232,7 +228,7 @@ export default function RichTextEditor({ documentId }) {
                 branding: false,
                 resize: false,
                 content_css:
-                  documentId === "documents/Contract.html" ? "/CIBCDataMigrationAssessment_formatted.css" : undefined, // TODO: remove this
+                  documentUrl === "documents/Contract.html" ? "/CIBCDataMigrationAssessment_formatted.css" : undefined, // TODO: remove this later
                 highlight_on_focus: false,
                 plugins: [
                   "advlist",

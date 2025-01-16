@@ -6,11 +6,13 @@ import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useToast } from "@/hooks/use-toast"
+import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { X } from "lucide-react"
 
+import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
+import { SimilarProjects } from "@/components/demo/SimilarProjects"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
@@ -24,6 +26,7 @@ export default function HomePage() {
   const { saveFiles } = useIndexedDB()
   const { toast } = useToast()
   const { files, isLoading } = useFileManager(S3Folder.TEMPLATES)
+  const role = useUserRole()
 
   const formatTemplateName = (fileName) => {
     return fileName
@@ -133,28 +136,7 @@ export default function HomePage() {
     }
   }
 
-  const deals = [
-    {
-      title: "App Development",
-      deals: 6,
-      revenue: "$1M",
-      industry: "Banking",
-    },
-    {
-      title: "ERP",
-      deals: 10,
-      revenue: "$5M",
-      industry: "Banking",
-    },
-    {
-      title: "AI POCs",
-      deals: 7,
-      revenue: "$500K",
-      industry: "Industrial",
-    },
-  ]
-
-  const staticButtons = ["RFP", "Pricing", "Marketing"]
+  const staticButtons = role === USER_ROLES.DEMO_USER ? ["RFP", "Pricing", "Marketing"] : []
 
   return (
     <main className="flex-1 overflow-auto">
@@ -162,7 +144,7 @@ export default function HomePage() {
         <div className="mt-8 text-center">
           <div className="mx-auto max-w-2xl">
             <Image src="/tyce-logo.svg" alt="Tyce" width={100} height={100} className="mx-auto mb-8" />
-            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your Sales AI Partner.</h2>
+            <h2 className="text-2xl font-semibold">Hi Lylia, I&apos;m Tyce, your AI Sales Partner.</h2>
             <p className="mt-2 text-2xl font-semibold">I&apos;m here to help you sell projects.</p>
 
             <div className="mt-6 flex flex-wrap justify-center gap-4">
@@ -260,48 +242,9 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-20">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-medium">Top deals this quarter</h3>
-                <Button variant="ghost" size="icon">
-                  <span className="sr-only">Expand section</span>
-                  <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path
-                      d="M4 6L7.5 9L11 6"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </Button>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {deals.map((deal) => (
-                  <Card
-                    key={deal.title}
-                    className="cursor-pointer hover:bg-accent/50 hover:shadow-lg transform hover:scale-[1.02] transition-all duration-200">
-                    <CardContent className="p-4">
-                      <h4 className="font-medium">{deal.title}</h4>
-                      <div className="mt-2 flex justify-between">
-                        <div>
-                          <div className="text-2xl font-bold">{deal.deals}</div>
-                          <div className="text-sm text-muted-foreground">Deals</div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-2xl font-bold">{deal.revenue}</div>
-                          <div className="text-sm text-muted-foreground">Revenue</div>
-                        </div>
-                      </div>
-                      <div className="mt-4">
-                        <span className="rounded-full bg-secondary px-2 py-1 text-md">{deal.industry}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
+            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
+              <SimilarProjects />
+            </CheckFeatureFlag>
           </div>
         </div>
       </div>

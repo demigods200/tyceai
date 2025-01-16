@@ -21,7 +21,7 @@ function ChatPage() {
   const { setTitle } = useNavbarTitle()
 
   // Track initialization due to React's double invocation in development mode
-  // which will change state zustand's state twice if initialization not checked
+  // which will change zustand's state twice if initialization not checked
   const initializedRef = useRef(false)
 
   useEffect(() => {

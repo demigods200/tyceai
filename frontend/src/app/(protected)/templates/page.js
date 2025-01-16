@@ -14,7 +14,7 @@ export default function Templates() {
     useFileManager(S3Folder.TEMPLATES)
 
   const handleFileSelect = (file) => {
-    router.push(`/editor?documentId=${encodeURIComponent(file.path)}&chat=false`)
+    router.push(`/editor?documentUrl=${encodeURIComponent(file.path)}&chat=false`)
   }
 
   return (

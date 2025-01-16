@@ -1,6 +1,6 @@
-from typing import Any, List, Literal, Optional
+from typing import Annotated, Any, List, Literal, Optional, Union
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ToolCall(BaseModel):
@@ -9,12 +9,25 @@ class ToolCall(BaseModel):
     function: dict[str, Any]
 
 
-# See OpenAI's API docs for reference
-class Message(BaseModel):
-    role: str  # 'user' or 'assistant' or 'tool'
-    content: Optional[str] = None  # can be none when tool_calls is present
-    tool_calls: Optional[List[ToolCall]] = None  # only present when role="assistant"
-    tool_call_id: Optional[str] = None  # needed for role="tool", must match tool_call[i].id
+class UserMessage(BaseModel):
+    role: Literal["user"] = "user"
+    content: str
+    attachments: Optional[List[str]] = None
+
+
+class AssistantMessage(BaseModel):
+    role: Literal["assistant"] = "assistant"
+    content: Optional[str] = None
+    tool_calls: Optional[List[ToolCall]] = None
+
+
+class ToolMessage(BaseModel):
+    role: Literal["tool"] = "tool"
+    content: Optional[str] = None
+    tool_call_id: str
+
+
+Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
 
 
 class ChatRequest(BaseModel):

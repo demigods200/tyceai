@@ -1,12 +1,75 @@
 # Tyce - Sell More, Win More
 
+## Prerequisite:
+
+- Docker (which should come with Docker Compose)
+
 ## Getting Started
-First follow this README.md and then READMEs in each child folders.
+First follow READMEs in each child folders and this README.md
 
 1. Install pre-commit package `brew install pre-commit` and then install hooks in the repository `pre-commit install`
-2. Install Cursor and modify .cursorrules file and any Cursor's settings.
-3. Install relevant VSCode extensions from `.vscode/extensions.json`
+1. Install Cursor and modify .cursorrules file and any Cursor's settings.
+1. Install relevant VSCode extensions from `.vscode/extensions.json`
 
+## Run Dev Server
 
-## Misc commands:
-List files in the repository: `tree -L 3 -I "node_modules|public|__pycache__"`
+```bash
+docker compose watch
+```
+
+It will start:
+
+- NextJS Server on [http://localhost:3000](http://localhost:3000)
+- FastAPI (Uvicorn) Server on [http://localhost:8000](http://localhost:8000)
+
+## Development Workflow
+
+```mermaid
+flowchart LR
+    subgraph Local["Local"]
+        style Local fill:#e6ffe6,stroke:#000
+        L[Local Development]
+        L_notes["`• Branch: developer_name/feature_name
+        • URL: localhost:3000
+        • Developer testing
+        • Open PR to dev branch`"]
+    end
+
+    merge1["`developer merges with
+    Merge Commit after
+    PR approval`"]
+
+    subgraph Dev["Dev"]
+        style Dev fill:#e6f3ff,stroke:#000
+        D[Development Environment]
+        D_notes["`• Branch: dev
+        • URL: dev.tyce.io
+        • Automatic deployment
+        • Team review & testing
+        • Lylia's validation`"]
+    end
+
+    merge2["`Anuar merges
+    with squash commit`"]
+
+    subgraph Prod["Prod"]
+        style Prod fill:#ffe6e6,stroke:#000
+        P[Production Environment]
+        P_notes["`• Branch: main
+        • URL: app.tyce.io
+        • Automatic deployment
+        • Live environment`"]
+    end
+
+    L --> merge1 --> D --> merge2 --> P
+
+    L --- L_notes
+    D --- D_notes
+    P --- P_notes
+
+    style L_notes text-align:left
+    style D_notes text-align:left
+    style P_notes text-align:left
+    style merge1 text-align:center
+    style merge2 text-align:center
+```

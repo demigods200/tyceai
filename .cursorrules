@@ -4,8 +4,9 @@ Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase for 
 Frontend is deployed on Vercel.
 Backend uses Poetry (as package manager), FastAPI with Pydantic, I write API tests with Insomnia.
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed MongoDB on DigitalOcean, object storage is on AWS S3.
-We are early stage startup, I am the only developer, so I need to be fast but at the same time make reasonable trade-offs between quality and speed, and be aware of the trade-offs.
+We are early stage startup, there are 2 developers including myself, so I need to be fast but at the same time make reasonable trade-offs between quality and speed, and be aware of the trade-offs.
 The application is a sales platform for generating and managing sales documents with AI, called "Tyce". The app contains an AI chatbot with whom salesperson can chat with; AI chatbot can generate sales documents like Statement of Work, and salesperson can review and edit it with AI in the editor.
+We have `dev` and `prod` environments (and also local development) linked to `dev` and `main` branches, and `dev.tyce.io` and `app.tyce.io` respectively. Developers open PRs to `dev` branch and once approved, they are merged with merge commit.
 </context-about-project>
 
 <general-guidelines>

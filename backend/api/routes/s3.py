@@ -31,7 +31,7 @@ async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recur
         prefix = f"{folder.value}/"
 
         # If not recursive, we need to simulate folder-like behavior
-        kwargs = {"Bucket": settings.S3_BUCKET_NAME, "Prefix": prefix}
+        kwargs = {"Bucket": settings.s3_bucket_name, "Prefix": prefix}
 
         if not recursive:
             kwargs["Delimiter"] = "/"
@@ -98,7 +98,7 @@ async def get_upload_url(request: PresignedUrlRequest):
                 s3_key = file_path
                 presigned_url = s3_client.generate_presigned_url(
                     "put_object",
-                    Params={"Bucket": settings.S3_BUCKET_NAME, "Key": s3_key, "ContentType": content_type},
+                    Params={"Bucket": settings.s3_bucket_name, "Key": s3_key, "ContentType": content_type},
                     ExpiresIn=600,  # seconds
                 )
                 urls.append({"file_path": file_path, "presigned_url": presigned_url})
@@ -131,7 +131,7 @@ async def get_download_url(key: str):
 
         url = s3_client.generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.S3_BUCKET_NAME, "Key": key},
+            Params={"Bucket": settings.s3_bucket_name, "Key": key},
             ExpiresIn=300,  # URL expires in 5 minutes
         )
 
@@ -156,7 +156,7 @@ async def delete_object(data: Dict[str, str] = Body(default=None)):
             region_name=settings.AWS_REGION,
         )
 
-        s3_client.delete_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
+        s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=key)
 
         return {"message": "File deleted successfully"}
     except ClientError as e:
