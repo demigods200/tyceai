@@ -6,7 +6,7 @@ import { uploadFilesToS3 } from "@/services/uploadService"
 import { Spinner } from "@/components/ui/spinner"
 import Editor, { useEditorContext } from "./Editor"
 
-export default function RichTextEditor({ documentId }) {
+export default function RichTextEditor({ documentUrl }) {
   const saveTimeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
@@ -16,7 +16,7 @@ export default function RichTextEditor({ documentId }) {
 
   useEffect(() => {
     async function loadDocument() {
-      if (!documentId) {
+      if (!documentUrl) {
         setIsDocumentLoading(false)
         setDocumentLoadError("No document ID provided")
         return
@@ -26,7 +26,7 @@ export default function RichTextEditor({ documentId }) {
       setDocumentLoadError(null)
 
       try {
-        const s3Key = documentId
+        const s3Key = documentUrl
         const documentUrlResponse = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(s3Key)}`,
         )
@@ -52,14 +52,14 @@ export default function RichTextEditor({ documentId }) {
     }
 
     loadDocument()
-  }, [documentId])
+  }, [documentUrl])
 
   const saveDocument = async (content) => {
-    if (!documentId || isSaving) return
+    if (!documentUrl || isSaving) return
 
     setIsSaving(true)
     try {
-      const fileName = documentId
+      const fileName = documentUrl
       const file = new File([content], fileName, { type: "text/html" })
 
       await uploadFilesToS3(
@@ -97,7 +97,7 @@ export default function RichTextEditor({ documentId }) {
     const editor = useEditorContext()
     editor?.on("update", () => {
       // Don't save if we're still loading or have an error
-      if (isDocumentLoading || documentLoadError || !documentId) return
+      if (isDocumentLoading || documentLoadError || !documentUrl) return
 
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)
@@ -117,7 +117,7 @@ export default function RichTextEditor({ documentId }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <h2 className="text-xl font-semibold">
-              {documentId
+              {documentUrl
                 ?.split("/")
                 .pop()
                 .replace(/\.[^/.]+$/, "")}

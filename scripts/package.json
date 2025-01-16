@@ -1,0 +1,9 @@
+{
+  "name": "scripts",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "^2.47.12",
+    "commander": "^13.0.0",
+    "dotenv": "^16.4.7"
+  }
+}
