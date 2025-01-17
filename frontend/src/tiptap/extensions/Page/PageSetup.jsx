@@ -1,4 +1,4 @@
-import { useEditorContext } from "@/components/editor/Editor"
+import { useEditorContext } from "@/components/editor/TiptapEditor"
 import { Button } from "@/components/ui/button"
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"

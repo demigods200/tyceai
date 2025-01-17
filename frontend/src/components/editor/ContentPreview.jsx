@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 export default function ContentPreview() {
   const editor = useEditorContext()

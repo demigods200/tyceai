@@ -4,7 +4,7 @@ import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 const USER_ROLES = {
   DEMO_USER: "demo",
   REGULAR_USER: "regular",
-  DEVELOPER: "developer",
+  DEVELOPER_USER: "developer",
 }
 
 function useUserRole() {

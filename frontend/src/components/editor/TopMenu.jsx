@@ -10,7 +10,7 @@ import {
   MenubarTrigger,
 } from "@/components/ui/menubar"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 export default function TopMenu() {
   const editor = useEditorContext()

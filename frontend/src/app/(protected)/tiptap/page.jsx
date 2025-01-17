@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import ContentPreview from "@/components/editor/ContentPreview"
-import TiptapEditor from "@/components/editor/Editor"
+import TiptapEditor from "@/components/editor/TiptapEditor"
 
 export default async function Page() {
   const supabase = createServerComponentClient({ cookies })

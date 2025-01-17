@@ -14,7 +14,7 @@ import {
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
 import { Toggle } from "../ui/toggle"
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 export default function ImagePicker() {
   const editor = useEditorContext()

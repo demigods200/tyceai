@@ -1,116 +1,143 @@
 "use client"
 
-import { createContext, use } from "react"
-import CustomDocument from "@/tiptap/extensions/Document"
-import FontSize from "@/tiptap/extensions/FontSize"
-import Page from "@/tiptap/extensions/Page"
-import PromptField from "@/tiptap/extensions/PromptField"
-import Color from "@tiptap/extension-color"
-import FontFamily from "@tiptap/extension-font-family"
-import Highlight from "@tiptap/extension-highlight"
-import Image from "@tiptap/extension-image"
-import Link from "@tiptap/extension-link"
-import ListKeymap from "@tiptap/extension-list-keymap"
-import Subscript from "@tiptap/extension-subscript"
-import Superscript from "@tiptap/extension-superscript"
-import Table from "@tiptap/extension-table"
-import TableCell from "@tiptap/extension-table-cell"
-import TableHeader from "@tiptap/extension-table-header"
-import TableRow from "@tiptap/extension-table-row"
-import TextAlign from "@tiptap/extension-text-align"
-import TextStyle from "@tiptap/extension-text-style"
-import Underline from "@tiptap/extension-underline"
-import { EditorContent, useEditor } from "@tiptap/react"
-import StarterKit from "@tiptap/starter-kit"
+import { useEffect, useRef, useState } from "react"
+import { uploadFilesToS3 } from "@/services/uploadService"
 
-import { cn } from "@/lib/utils"
-import Toolbar from "./Toolbar"
-import TopMenu from "./TopMenu"
+import { Spinner } from "@/components/ui/spinner"
+import TiptapEditor, { useEditorContext } from "./TiptapEditor"
 
-const EditorContext = createContext()
+export default function Editor({ documentUrl }) {
+  const saveTimeoutRef = useRef(null)
+  const [isSaving, setIsSaving] = useState(false)
+  const [lastSaved, setLastSaved] = useState(null)
+  const [isDocumentLoading, setIsDocumentLoading] = useState(true)
+  const [initialContent, setInitialContent] = useState(null)
+  const [documentLoadError, setDocumentLoadError] = useState(null)
 
-export function EditorProvider({ children, content }) {
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      CustomDocument,
-      Underline,
-      Link,
-      Image,
-      Color,
-      FontFamily,
-      FontSize,
-      Highlight,
-      Superscript,
-      Subscript,
-      Page,
-      ListKeymap,
-      Table.configure({
-        resizable: true,
-      }),
-      TextStyle,
-      TextAlign.configure({
-        types: ["heading", "paragraph"],
-      }),
-      TableRow.configure({
-        HTMLAttributes: {
-          class: "border border-black",
+  useEffect(() => {
+    async function loadDocument() {
+      if (!documentUrl) {
+        setIsDocumentLoading(false)
+        setDocumentLoadError("No document ID provided")
+        return
+      }
+
+      setIsDocumentLoading(true)
+      setDocumentLoadError(null)
+
+      try {
+        const s3Key = documentUrl
+        const documentUrlResponse = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(s3Key)}`,
+        )
+        if (!documentUrlResponse.ok) {
+          throw new Error("Failed to get document URL")
+        }
+        const { url } = await documentUrlResponse.json()
+        const documentResponse = await fetch(url)
+        if (!documentResponse.ok) {
+          throw new Error("Failed to load document")
+        }
+        const documentContent = await documentResponse.text()
+        // TODO: remove this setTimeout and put loading=false in `finally` block, it's for demo purposes
+        setTimeout(() => {
+          setInitialContent(documentContent)
+          setIsDocumentLoading(false)
+        }, 3000)
+      } catch (error) {
+        console.error("Error loading document:", error)
+        setDocumentLoadError("Error loading document. Please try again later.")
+        setIsDocumentLoading(false)
+      }
+    }
+
+    loadDocument()
+  }, [documentUrl])
+
+  const saveDocument = async (content) => {
+    if (!documentUrl || isSaving) return
+
+    setIsSaving(true)
+    try {
+      const fileName = documentUrl
+      const file = new File([content], fileName, { type: "text/html" })
+
+      await uploadFilesToS3(
+        [file],
+        null,
+        () => {
+          setLastSaved(new Date())
         },
-      }),
-      TableHeader.configure({
-        HTMLAttributes: {
-          class: "border border-black",
-        },
-      }),
-      TableCell.configure({
-        HTMLAttributes: {
-          class: "border border-black",
-        },
-      }),
-      PromptField,
-    ],
-    immediatelyRender: false,
-    content: content ?? "<section></section>",
-    editorProps: {
-      attributes: {
-        class: "prose focus:outline-none max-w-full",
-      },
-    },
-  })
-
-  return <EditorContext.Provider value={editor}>{children}</EditorContext.Provider>
-}
-
-/**
- * @returns {import("@tiptap/react").Editor}
- */
-export function useEditorContext() {
-  const context = use(EditorContext)
-  if (context === undefined) {
-    throw new Error("useEditorContext must be used within an EditorProvider")
+        null,
+      )
+    } catch (error) {
+      // Error handling is already done in the onError callback
+    } finally {
+      setIsSaving(false)
+    }
   }
-  return context
-}
 
-function EditorContainer({ className }) {
-  const editor = useEditorContext()
-
-  return (
-    <div className={cn("bg-neutral-100 max-h-full overflow-scroll", className)}>
-      <div className="sticky top-0 left-0 right-0 z-10 bg-white w-full border border-b-neutral-200">
-        <TopMenu />
-        <Toolbar />
+  if (isDocumentLoading) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <Spinner size={50} />
       </div>
-      <EditorContent editor={editor} />
-    </div>
-  )
-}
+    )
+  }
 
-export default function TiptapEditor({ content, children, className }) {
+  if (documentLoadError) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <div className="text-red-500">{documentLoadError}</div>
+      </div>
+    )
+  }
+
+  function AutoSave() {
+    const editor = useEditorContext()
+    editor?.on("update", () => {
+      // Don't save if we're still loading or have an error
+      if (isDocumentLoading || documentLoadError || !documentUrl) return
+
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current)
+      }
+      saveTimeoutRef.current = setTimeout(() => {
+        saveDocument(editor.getHTML())
+      }, 2000)
+    })
+
+    return null
+  }
+
   return (
-    <EditorProvider content={content}>
-      <EditorContainer className={className} />
-      {children}
-    </EditorProvider>
+    <div className="flex flex-col container mx-auto h-full">
+      {/* Document Header */}
+      <div className="p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <h2 className="text-xl font-semibold">
+              {documentUrl
+                ?.split("/")
+                .pop()
+                .replace(/\.[^/.]+$/, "")}
+            </h2>
+            <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
+          </div>
+          <div className="text-sm text-gray-500">
+            {isSaving
+              ? "Saving..."
+              : lastSaved
+                ? `Last saved ${new Date(lastSaved).toLocaleTimeString()}`
+                : "Not Saved Yet"}
+          </div>
+        </div>
+      </div>
+      {initialContent !== null && (
+        <TiptapEditor content={initialContent}>
+          <AutoSave />
+        </TiptapEditor>
+      )}
+    </div>
   )
 }

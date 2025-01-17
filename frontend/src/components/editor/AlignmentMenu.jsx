@@ -2,7 +2,7 @@ import { AlignCenterIcon, AlignJustifyIcon, AlignLeftIcon, AlignRightIcon } from
 
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group"
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 const alignments = [
   {

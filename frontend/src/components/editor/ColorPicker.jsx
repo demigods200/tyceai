@@ -1,6 +1,6 @@
 import { Input } from "@/components/ui/input"
 import { Toggle } from "../ui/toggle"
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 export default function ColorPicker({ fontColor, setFontColor }) {
   const editor = useEditorContext()

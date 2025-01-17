@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import ChatSidebar from "@/components/chat/ChatSidebar"
-import Editor from "@/components/editor/RichTextEditor"
+import Editor from "@/components/editor/Editor"
 import { withSuspense } from "@/components/shared/withSuspense"
 
 function EditorContent() {

@@ -1,6 +1,6 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroupItem } from "../ui/toggle-group"
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 export default function FontSizeSelector({ fontSize, setFontSize }) {
   const editor = useEditorContext()

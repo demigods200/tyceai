@@ -19,13 +19,13 @@ import { ToggleGroup } from "../ui/toggle-group"
 import AlignmentMenu from "./AlignmentMenu"
 import AnchorLink from "./AnchorLink"
 import ColorPicker from "./ColorPicker"
-import { useEditorContext } from "./Editor"
 import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
 import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
 import PromptFieldButton from "./PromptFieldButton"
+import { useEditorContext } from "./TiptapEditor"
 
 export default function Toolbar() {
   const editor = useEditorContext()

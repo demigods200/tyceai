@@ -1,7 +1,7 @@
 import { ToggleGroupItem } from "@radix-ui/react-toggle-group"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useEditorContext } from "./Editor"
+import { useEditorContext } from "./TiptapEditor"
 
 const styles = [
   {
