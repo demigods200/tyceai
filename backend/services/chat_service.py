@@ -31,7 +31,7 @@ class ChatService:
                 region_name=settings.AWS_REGION,
             )
 
-            response = s3_client.get_object(Bucket=settings.S3_BUCKET_NAME, Key=template_url)
+            response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
             return response["Body"].read().decode("utf-8")
         except Exception as e:
             print(f"Error reading template from S3: {str(e)}")
@@ -180,7 +180,7 @@ In that case you will have access to the tool called `generate-questions` to gen
             )
 
             try:
-                response = s3_client.get_object(Bucket=settings.S3_BUCKET_NAME, Key=key)
+                response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
                 content = response["Body"].read()
 
                 if file_extension in [".txt", ".md"]:
@@ -195,7 +195,7 @@ In that case you will have access to the tool called `generate-questions` to gen
             except s3_client.exceptions.NoSuchKey:
                 raise HTTPException(status_code=404, detail=f"File not found: {key}")
             except s3_client.exceptions.NoSuchBucket:
-                raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.S3_BUCKET_NAME}")
+                raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.s3_bucket_name}")
 
         except NotImplementedError as e:
             raise HTTPException(status_code=501, detail=str(e))

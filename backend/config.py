@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     AWS_ACCESS_KEY_ID: str
     AWS_SECRET_ACCESS_KEY: str
     AWS_REGION: str
-    S3_BUCKET_NAME: str
+    S3_BUCKET_NAME_PREFIX: str = "tyce"
 
     class Config:
         case_sensitive = True
@@ -30,6 +30,10 @@ class Settings(BaseSettings):
                 "http://localhost:3000",
                 "https://dev.tyce.io",
             ]
+
+    @property
+    def s3_bucket_name(self) -> str:
+        return f"{self.ENVIRONMENT}-{self.S3_BUCKET_NAME_PREFIX}-documents"
 
 
 settings = Settings()
