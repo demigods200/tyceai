@@ -1,6 +1,8 @@
 services:
   frontend:
-    build: frontend
+    build:
+      context: frontend
+      dockerfile: Dockerfile
     depends_on:
       - backend
     env_file:
@@ -14,7 +16,9 @@ services:
         - path: ./frontend/package-lock.json
           action: rebuild
   backend:
-    build: backend
+    build:
+      context: backend
+      dockerfile: local.Dockerfile
     env_file:
       - ./backend/.env
     ports:
