@@ -1,61 +1,64 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BeforeValidator, Field
+
+from utils.pydantic import CustomModel, empty_to_none
 
 
-class Bold(BaseModel):
+class Bold(CustomModel):
     type: Literal["bold"]
 
 
-class Italic(BaseModel):
+class Italic(CustomModel):
     type: Literal["italic"]
 
 
-class Underline(BaseModel):
+class Underline(CustomModel):
     type: Literal["underline"]
 
 
-class Strike(BaseModel):
+class Strike(CustomModel):
     type: Literal["strike"]
 
 
-class Subscript(BaseModel):
+class Subscript(CustomModel):
     type: Literal["subscript"]
 
 
-class Superscript(BaseModel):
+class Superscript(CustomModel):
     type: Literal["superscript"]
 
 
-class Code(BaseModel):
+class Code(CustomModel):
     type: Literal["code"]
 
 
-class Highlight(BaseModel):
-    class Attrs(BaseModel):
+class Highlight(CustomModel):
+    class Attrs(CustomModel):
         color: str
 
     type: Literal["highlight"]
-    attrs: Attrs
+    attrs: Attrs | None = Field(None)
 
 
-class Link(BaseModel):
-    class Attrs(BaseModel):
+class Link(CustomModel):
+    class Attrs(CustomModel):
         href: str
         target: Literal["_blank"]
 
     type: Literal["link"]
-    attrs: Attrs
+    attrs: Attrs | None = Field(None)
 
 
-class TextStyle(BaseModel):
-    class Attrs(BaseModel):
-        color: str | None = Field(description="hex code of color")
-        fontFamily: str | None
-        fontSize: int | None
+class TextStyle(CustomModel):
+    class Attrs(CustomModel):
+        color: str | None = Field(default=None, description="hex code of color")
+        fontFamily: str | None = Field(default=None)
+        fontSize: Annotated[int | None, BeforeValidator(empty_to_none)] = Field(default=None)
+        textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
 
     type: Literal["textStyle"]
     attrs: Attrs
 
 
-Marks = Bold | Italic | Underline | Strike | Subscript | Superscript | Highlight | Link | TextStyle
+Marks = Bold | Italic | Underline | Strike | Subscript | Superscript | Highlight | Link | TextStyle | Code

@@ -1,95 +1,169 @@
-from typing import Literal
+from functools import reduce
+from typing import Annotated, Any, Literal, TypeGuard
 
-from pydantic import BaseModel, Field
+from pydantic import ConfigDict, Field
 
-from models.tiptap.marks import Code, Marks
+from models.tiptap.marks import Marks, TextStyle
+from utils.pydantic import CustomModel
 
 
-class PropmptField(BaseModel):
-    class Attrs(BaseModel):
+def is_paragraph(x: "Block") -> TypeGuard["Paragraph | Heading"]:
+    return isinstance(x, Paragraph) or isinstance(x, Heading)
+
+
+def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
+    return isinstance(x, PromptField)
+
+
+class PromptField(CustomModel):
+    class Attrs(CustomModel):
         field: str
         prompt: str
 
     type: Literal["promptField"]
-    attr: Attrs
+    attrs: Attrs
+    # allow extra keys so that we can assign any node fields to prompt field
+    model_config = ConfigDict(extra="allow")
+
+    def replace_node(self, json_str: str):
+        """Override all the attributes in order to replace the node"""
+        generation = Generation.model_validate_json(json_str)
+        for k, v in generation.content.model_dump().items():
+            setattr(self, k, v)
+        return self.model_rebuild(force=True)
 
 
-class Text(BaseModel):
+class HardBreak(CustomModel):
+    type: Literal["hardBreak"]
+
+
+class Text(CustomModel):
     type: Literal["text"]
     text: str = Field(description="Do not generate empty text")
-    marks: list[Marks | Code]
+    marks: list[Annotated[Marks, Field(discriminator="type")]] = Field([])
 
 
-class Paragraph(BaseModel):
+class Paragraph(CustomModel):
     type: Literal["paragraph"]
-    content: list[Text]
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
+
+    def get_prompt_fields(self):
+        return list(filter(is_prompt_field, self.content))
 
 
-class ListItem(BaseModel):
+class ListItem(CustomModel):
     type: Literal["listItem"]
     content: list[Paragraph]
 
+    def get_prompt_fields(self):
+        prompt_fields: list[PromptField] = []
+        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
 
-class BulletList(BaseModel):
+
+class BulletList(CustomModel):
     type: Literal["bulletList"]
     content: list[ListItem]
 
 
-class OrderedList(BaseModel):
+class OrderedList(CustomModel):
     type: Literal["orderedList"]
     content: list[ListItem]
 
 
-class TableCellAttr(BaseModel):
-    colspan: int
-    rowspan: int
-    colwidth: int
+class TableCellAttr(CustomModel):
+    colspan: int | None = Field(default=None)
+    rowspan: int | None = Field(default=None)
+    colwidth: int | None = Field(default=None)
 
 
-class TableHeader(BaseModel):
+class TableHeader(CustomModel):
     type: Literal["tableHeader"]
-    attrs: TableCellAttr
-    content: list["Block"]
+    attrs: TableCellAttr = Field(TableCellAttr())
+    content: list[Annotated["Block", Field(discriminator="type")]]
+
+    def get_prompt_fields(self):
+        paragraphs = filter(is_paragraph, self.content)
+        prompt_fields: list[PromptField] = []
+        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
 
-class TableCell(BaseModel):
+class TableCell(CustomModel):
     type: Literal["tableCell"]
-    attrs: TableCellAttr
-    content: list["Block"]
+    attrs: TableCellAttr = Field(TableCellAttr())
+    content: list[Annotated["Block", Field(discriminator="type")]]
+
+    def get_prompt_fields(self):
+        paragraphs = filter(is_paragraph, self.content)
+        prompt_fields: list[PromptField] = []
+        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
 
-class TableRow(BaseModel):
+class TableRow(CustomModel):
     type: Literal["tableRow"]
     content: list[TableHeader | TableCell]
 
 
-class Table(BaseModel):
+class Table(CustomModel):
     type: Literal["table"]
-    content: list[TableRow]
+    content: list[TableRow] = Field(..., description="Do not generate empty tables")
 
 
-class Heading(BaseModel):
-    class Attrs(BaseModel):
+class Heading(CustomModel):
+    class Attrs(TextStyle.Attrs):
         level: Literal[1, 2, 3, 4, 5, 6]
 
     type: Literal["heading"]
-    attrs: Attrs
-    content: list["Inline"]
+    attrs: Attrs = Field(Attrs(level=1))
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]]
+
+    def get_prompt_fields(self):
+        return list(filter(is_prompt_field, self.content))
 
 
-class Blockquote(BaseModel):
+class Blockquote(CustomModel):
     type: Literal["blockquote"]
-    content: list["Block"]
+    content: list[Annotated["Block", Field(discriminator="type")]]
+
+    def get_prompt_fields(self):
+        paragraphs = filter(is_paragraph, self.content)
+        prompt_fields: list[PromptField] = []
+        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
 
-class HorizontalRule(BaseModel):
+class HorizontalRule(CustomModel):
     type: Literal["horizontalRule"]
 
 
-class Page(BaseModel):
+class Page(CustomModel):
+    class Attrs(CustomModel):
+        marginTop: int = Field(default=96)
+        marginBottom: int = Field(default=96)
+        marginLeft: int = Field(default=96)
+        marginRight: int = Field(default=96)
+
     type: Literal["page"]
-    content: list["Block"]
+    attrs: Attrs = Field(Attrs())
+    content: list[Annotated["Block", Field(discriminator="type")]]
+
+    def get_prompt_fields(self):
+        paragraphs = filter(is_paragraph, self.content)
+        prompt_fields: list[PromptField] = []
+        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
 
-Inline = Text
+class Document(CustomModel):
+    type: Literal["doc"]
+    content: list[Page]
+
+    def get_prompt_fields(self):
+        prompt_fields: list[PromptField] = []
+        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
+
+
+class Generation(CustomModel):
+    content: Annotated["Block | Inline", Field(discriminator="type")]
+
+
+Inline = Text | HardBreak
+
 Block = Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule

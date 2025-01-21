@@ -59,8 +59,8 @@ export default function Editor({ documentUrl }) {
 
     setIsSaving(true)
     try {
-      const fileName = documentUrl
-      const file = new File([content], fileName, { type: "text/html" })
+      const fileName = documentUrl.replace(".html", ".json")
+      const file = new File([content], fileName, { type: "application/json" })
 
       await uploadFilesToS3(
         [file],
@@ -103,7 +103,7 @@ export default function Editor({ documentUrl }) {
         clearTimeout(saveTimeoutRef.current)
       }
       saveTimeoutRef.current = setTimeout(() => {
-        saveDocument(editor.getHTML())
+        saveDocument(JSON.stringify(editor.getJSON()))
       }, 2000)
     })
 

@@ -70,7 +70,7 @@ export default function FileList({ files, uploadProgress, onDownload, onDelete, 
             onFileSelect ? "cursor-pointer" : ""
           }`}
           onClick={() => onFileSelect && onFileSelect(file)}>
-          <div>{file.name}</div>
+          <div>{file.name.split(".").slice(0, -1).join(".")}</div>
           <div>{format(new Date(file.uploadDate), "MMM dd, yyyy")}</div>
           <div>{formatFileSize(file.size)}</div>
           <div className="text-right">

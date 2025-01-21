@@ -70,7 +70,7 @@ export function EditorProvider({ children, content }) {
       PromptField,
     ],
     immediatelyRender: false,
-    content: content ?? "<section></section>",
+    content: content[0] === "{" ? JSON.parse(content) : (content ?? "<section></section>"),
     editorProps: {
       attributes: {
         class: "prose focus:outline-none max-w-full",
