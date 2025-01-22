@@ -12,6 +12,13 @@ def empty_to_none(v: str) -> str | None:
 
 
 class LLMJSONSchemaGenerator(GenerateJsonSchema):
+    """
+    For Structured Output, OpenAI converts the pydantic model into json schema before feeding it into function call.
+
+    Structured output doesn't support default, discriminated unions and extra fields.
+    This json schema generator omits those properties while generating json schema
+    """
+
     def _remove_unsupported_attrs(self, attrs: JsonSchemaValue):
         if attrs.get("additionalProperties"):
             attrs["additionalProperties"] = False
@@ -40,7 +47,6 @@ class LLMJSONSchemaGenerator(GenerateJsonSchema):
         return json_schema
 
 
-# Custom model for response_format for removing unsupported schema features from json schema automatically
 class CustomModel(BaseModel):
     @classmethod
     def model_json_schema(cls, *args, **kwargs) -> dict[str, Any]:

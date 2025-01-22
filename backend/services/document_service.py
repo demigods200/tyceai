@@ -3,7 +3,7 @@ from litellm import acompletion
 
 from config import settings
 from models.document import Message
-from models.tiptap.node import Generation, PromptField
+from models.tiptap.node import Document, Generation, PromptField
 
 
 class DocumentService:
@@ -15,15 +15,17 @@ class DocumentService:
             region_name=settings.AWS_REGION,
         )
 
-    async def get_template_content(self, template_url: str) -> str:
+    async def get_document(self, template_url: str) -> Document:
         try:
             response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
-            return response["Body"].read().decode("utf-8")
+            document = Document.model_validate_json(response["Body"].read().decode("utf-8"))
+            return document
         except Exception as e:
             print(f"Error reading template from S3: {str(e)}")
             raise
 
-    async def generate_sections(self, prompt_fields: list[PromptField], messages: list[Message]):
+    async def generate_and_fill_prompt_fields(self, prompt_fields: list[PromptField], messages: list[Message]):
+        """Generates content for each promptField node and replaces it with generated node in-place"""
         messages_context = "\n".join([f"{msg.role}: {msg.content}" for msg in messages])
 
         for field in prompt_fields:
@@ -68,12 +70,12 @@ class DocumentService:
                 print(f"Error generating content for field {field.attrs.field}: {str(e)}")
                 raise
 
-    async def save_document(self, document_key: str, html_content: str) -> None:
+    async def save_document(self, document_key: str, document: Document) -> None:
         try:
             self.s3_client.put_object(
                 Bucket=settings.s3_bucket_name,
                 Key=document_key,
-                Body=html_content.encode("utf-8"),
+                Body=document.model_dump_json(warnings="none"),
                 ContentType="text/html",
             )
         except Exception as e:

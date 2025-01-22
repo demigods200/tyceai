@@ -39,14 +39,11 @@ export default function Editor({ documentUrl }) {
           throw new Error("Failed to load document")
         }
         const documentContent = await documentResponse.text()
-        // TODO: remove this setTimeout and put loading=false in `finally` block, it's for demo purposes
-        setTimeout(() => {
-          setInitialContent(documentContent)
-          setIsDocumentLoading(false)
-        }, 3000)
+        setInitialContent(documentContent)
       } catch (error) {
         console.error("Error loading document:", error)
         setDocumentLoadError("Error loading document. Please try again later.")
+      } finally {
         setIsDocumentLoading(false)
       }
     }
