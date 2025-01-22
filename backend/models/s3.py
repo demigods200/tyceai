@@ -12,7 +12,7 @@ class S3Folder(str, Enum):
     TEMPORARY = "temp"
 
 
-ALLOWED_FILE_EXTENSIONS = [".doc", ".docx", ".txt", ".md", ".html"]
+ALLOWED_FILE_EXTENSIONS = [".doc", ".docx", ".txt", ".md", ".html", ".json"]
 
 
 class PresignedUrlRequest(BaseModel):

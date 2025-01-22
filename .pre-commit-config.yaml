@@ -43,7 +43,7 @@ repos:
 
       - id: frontend-format
         name: Frontend Prettier
-        entry: bash -c 'cd frontend && npm run format'
+        entry: sh -c 'cd frontend && npm run format'
         files: ^frontend/.*\.(js|jsx|json|css|md)$
         language: system
         pass_filenames: false
@@ -51,7 +51,7 @@ repos:
 
       - id: frontend-lint
         name: Frontend ESLint Check
-        entry: bash -c 'cd frontend && npm run lint'
+        entry: sh -c 'cd frontend && npm run lint'
         files: ^frontend/.*\.(js|jsx)$
         language: system
         pass_filenames: false
