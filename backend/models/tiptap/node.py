@@ -71,8 +71,8 @@ class OrderedList(CustomModel):
 
 
 class TableCellAttr(CustomModel):
-    colspan: int | None = Field(default=None)
-    rowspan: int | None = Field(default=None)
+    colspan: int = Field(default=1)
+    rowspan: int = Field(default=1)
     colwidth: int | None = Field(default=None)
 
 
@@ -105,7 +105,12 @@ class TableRow(CustomModel):
 
 class Table(CustomModel):
     type: Literal["table"]
-    content: list[TableRow] = Field(..., description="Do not generate empty tables")
+    # LLM gets confused and generates marks in table without this :shrug:
+    marks: None
+    content: list[TableRow] = Field(
+        ...,
+        description="Each item in list should have same number of tableHeader / tableCell. Do not generate empty tables",
+    )
 
 
 class Heading(CustomModel):

@@ -75,9 +75,9 @@ class DocumentService:
             self.s3_client.put_object(
                 Bucket=settings.s3_bucket_name,
                 Key=document_key,
-                Body=document.model_dump_json(warnings="none"),
-                ContentType="text/html",
+                Body=document.model_dump_json(warnings="none", exclude_none=True),
+                ContentType="application/json",
             )
         except Exception as e:
             print(f"Error saving document to S3: {str(e)}")
-            raise
+            raise e
