@@ -13,8 +13,12 @@ services:
       watch:
         - path: ./frontend/package-lock.json
           action: rebuild
+
   backend:
     build: backend
+    depends_on:
+      db:
+        condition: service_healthy
     env_file:
       - ./backend/.env
     ports:
@@ -25,3 +29,21 @@ services:
       watch:
         - path: ./backend/pyproject.toml
           action: rebuild
+
+  db:
+    build: db
+    env_file:
+      - ./db/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data  # link pg's actual data
+      - ./db/init:/docker-entrypoint-initdb.d  # bind mount pg's init scripts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

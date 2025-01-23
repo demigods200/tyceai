@@ -1,0 +1,20 @@
+from datetime import datetime
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Document(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    content: Mapped[str] = mapped_column(nullable=False)
+    fts: Mapped[str] = mapped_column(TSVECTOR, server_default=text("to_tsvector('english', content)"))
+    embedding: Mapped[list[float]] = mapped_column(Vector(3072), nullable=False)

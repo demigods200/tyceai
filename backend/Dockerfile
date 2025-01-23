@@ -21,4 +21,6 @@ COPY . .
 ENV PORT=8000
 EXPOSE $PORT
 
-CMD ["sh", "-c", "poetry run uvicorn main:app --host=0.0.0.0 --port=${PORT}"]
+RUN chmod +x /app/db/startup_db.py
+
+CMD python /app/db/startup_db.py && uvicorn main:app --host 0.0.0.0 --port 8000 --reload

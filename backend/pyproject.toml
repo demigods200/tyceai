@@ -22,6 +22,9 @@ beautifulsoup4 = "^4.12.3"
 litellm = "^1.54.1"
 langchain-text-splitters = "^0.3.5"
 scikit-learn = "^1.6.1"
+sqlalchemy = {version = ">=2", extras = ["asyncio"]}
+pgvector = "^0.3.6"
+psycopg = {extras = ["binary", "pool"], version = "^3.2.4"}
 
 
 [tool.poetry.group.dev.dependencies]

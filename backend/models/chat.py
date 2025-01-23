@@ -27,6 +27,7 @@ class ToolMessage(BaseModel):
     tool_call_id: str
 
 
+# SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
 
 

@@ -10,6 +10,63 @@ from config import settings
 from models.chat import AssistantMessage, Message, UserMessage
 from models.s3 import ALLOWED_FILE_EXTENSIONS
 
+"""
+Example `messages` object to illustrate the flow of the chat:
+[
+    {
+        "role": "system",
+        "content": "You are a helpful assistant that helps users generate sales documents."
+    },
+    {
+        "role": "user",
+        "content": "I need to create a new contract for a project."
+    },
+    {
+        "role": "assistant",
+        "content": "Sure, I can help with that. Do you have any specific details about the project?"
+    },
+    {
+        "role": "user",
+        "content": "Yes, the project involves developing a web application with a timeline of 3 months and a budget of $50,000."
+    },
+    {
+        "role": "assistant",
+        "content": "Great! I will use this information to generate relevant questions for the contract."
+    },
+    {
+        "role": "tool",
+        "name": "generate_questions",
+        "parameters": {
+            "template_url": "https://s3.amazonaws.com/your-bucket/template.docx",
+            "significant_project_info": "Developing a web application, timeline of 3 months, budget of $50,000"
+        }
+    },
+    {
+        "role": "function",
+        "name": "generate_questions",
+        "content": {
+            "questions": [
+                {"question": "What is the scope of the web application?"},
+                {"question": "What are the key deliverables?"},
+                {"question": "Are there any specific technologies to be used?"}
+            ]
+        }
+    },
+    {
+        "role": "assistant",
+        "content": "Here are some questions to help refine the contract: What is the scope of the web application? What are the key deliverables? Are there any specific technologies to be used?"
+    },
+    {
+        "role": "user",
+        "content": "Can you also include a section about payment terms in the contract?"
+    },
+    {
+        "role": "assistant",
+        "content": "Certainly! I will add a section about payment terms. Could you specify the payment schedule or any specific terms you have in mind?"
+    }
+]
+"""
+
 
 class ChatService:
     def __init__(self):
@@ -206,7 +263,7 @@ In that case you will have access to the tool called `generate-questions` to gen
             raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
     def format_message_for_tool_call(self, message: Message) -> dict:
-        """OpenAI (and LiteLLM) API requires arguments for function call to be formatted in a string."""
+        """OpenAI (and LiteLLM) API requires arguments for function call to be formatted as a string."""
         if not isinstance(message, AssistantMessage) or not message.tool_calls:
             return message
 
