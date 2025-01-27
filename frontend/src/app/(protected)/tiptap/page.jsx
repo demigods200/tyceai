@@ -10,9 +10,9 @@ export default async function Page() {
   const user = await supabase.auth.getUser()
   const userRole = user.data.user?.user_metadata?.role
 
-  // if (userRole !== "developer") {
-  //   throw redirect("/")
-  // }
+  if (userRole !== "developer") {
+    throw redirect("/")
+  }
 
   return (
     <div>
