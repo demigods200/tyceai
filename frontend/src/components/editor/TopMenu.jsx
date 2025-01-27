@@ -1,3 +1,4 @@
+import { useSearchParams } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
@@ -20,6 +21,8 @@ import AnchorForm from "./AnchorForm"
 
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
+  const searchParams = useSearchParams()
+  const documentUrl = searchParams.get("documentUrl")
 
   return (
     <Menubar className="border-x-0 border-t-0 rounded-none">
@@ -38,7 +41,7 @@ export default function TopMenu() {
                     })
                     var link = document.createElement("a")
                     link.href = window.URL.createObjectURL(blob)
-                    var fileName = "export.docx"
+                    var fileName = documentUrl.split("/").at(-1).replace(".json", ".docx")
                     link.download = fileName
                     link.click()
                   })
