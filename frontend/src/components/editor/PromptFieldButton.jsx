@@ -1,11 +1,11 @@
 import PromptFieldForm from "@/tiptap/extensions/PromptField/PromptFieldForm"
+import { useCurrentEditor } from "@tiptap/react"
 import { TextCursorIcon } from "lucide-react"
 
 import { Toggle } from "../ui/toggle"
-import { useEditorContext } from "./TiptapEditor"
 
 export default function PromptFieldButton() {
-  const editor = useEditorContext()
+  const { editor } = useCurrentEditor()
 
   return (
     <PromptFieldForm

@@ -1,16 +1,16 @@
+import { useCurrentEditor } from "@tiptap/react"
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroupItem } from "../ui/toggle-group"
-import { useEditorContext } from "./TiptapEditor"
 
-export default function FontSizeSelector({ fontSize, setFontSize }) {
-  const editor = useEditorContext()
+export default function FontSizeSelector() {
+  const { editor } = useCurrentEditor()
 
   return (
     <Select
-      value={fontSize}
+      value={editor.getAttributes("textStyle").fontSize || 12}
       onValueChange={(fontSize) => {
         editor.chain().focus().setFontSize(fontSize).run()
-        setFontSize(fontSize)
       }}>
       <ToggleGroupItem value="font-size" aria-label="Font Size" asChild>
         <SelectTrigger className="w-[80px] bg-white">

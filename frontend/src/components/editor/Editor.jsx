@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import { uploadFilesToS3 } from "@/services/uploadService"
+import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
-import TiptapEditor, { useEditorContext } from "./TiptapEditor"
+import TiptapEditor from "./TiptapEditor"
 
 export default function Editor({ documentUrl }) {
   const saveTimeoutRef = useRef(null)
@@ -91,7 +92,7 @@ export default function Editor({ documentUrl }) {
   }
 
   function AutoSave() {
-    const editor = useEditorContext()
+    const { editor } = useCurrentEditor()
     editor?.on("update", () => {
       // Don't save if we're still loading or have an error
       if (isDocumentLoading || documentLoadError || !documentUrl) return

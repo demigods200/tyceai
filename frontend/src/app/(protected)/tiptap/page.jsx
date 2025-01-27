@@ -15,8 +15,8 @@ export default async function Page() {
   }
 
   return (
-    <div className="flex">
-      <TiptapEditor>
+    <div>
+      <TiptapEditor content="">
         <ContentPreview />
       </TiptapEditor>
     </div>

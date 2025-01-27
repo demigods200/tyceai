@@ -1,3 +1,4 @@
+import { useCurrentEditor } from "@tiptap/react"
 import { ImageIcon } from "lucide-react"
 
 import { Button } from "../ui/button"
@@ -14,10 +15,9 @@ import {
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
 import { Toggle } from "../ui/toggle"
-import { useEditorContext } from "./TiptapEditor"
 
 export default function ImagePicker() {
-  const editor = useEditorContext()
+  const { editor } = useCurrentEditor()
 
   return (
     <Dialog>

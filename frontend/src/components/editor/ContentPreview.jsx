@@ -1,14 +1,13 @@
 "use client"
 
 import { useState } from "react"
-
-import { useEditorContext } from "./TiptapEditor"
+import { useCurrentEditor } from "@tiptap/react"
 
 export default function ContentPreview() {
-  const editor = useEditorContext()
+  const { editor } = useCurrentEditor()
   const [content, setContent] = useState(editor?.getJSON())
 
-  editor?.on("update", () => {
+  editor.on("update", () => {
     setContent(editor.getJSON())
   })
 

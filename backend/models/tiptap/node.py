@@ -53,7 +53,7 @@ class Paragraph(CustomModel):
 
 class ListItem(CustomModel):
     type: Literal["listItem"]
-    content: list[Paragraph]
+    content: list["Paragraph | BulletList | OrderedList"]
 
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []

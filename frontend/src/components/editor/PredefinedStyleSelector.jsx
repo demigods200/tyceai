@@ -1,7 +1,7 @@
 import { ToggleGroupItem } from "@radix-ui/react-toggle-group"
+import { useCurrentEditor } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useEditorContext } from "./TiptapEditor"
 
 const styles = [
   {
@@ -52,8 +52,12 @@ const styles = [
   },
 ]
 
-export default function PredefinedStyleSelector({ style, setStyle }) {
-  const editor = useEditorContext()
+export default function PredefinedStyleSelector() {
+  const { editor } = useCurrentEditor()
+  let style = "Paragraph"
+  if (editor.isActive("heading")) {
+    style = "Heading " + editor.getAttributes("heading").level
+  }
 
   return (
     <Select

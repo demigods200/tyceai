@@ -1,14 +1,14 @@
 import React from "react"
+import { useCurrentEditor } from "@tiptap/react"
 import { SparklesIcon } from "lucide-react"
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Textarea } from "../ui/textarea"
 import { Toggle } from "../ui/toggle"
-import { useEditorContext } from "./TiptapEditor"
 
 export default function Generate() {
-  const editor = useEditorContext()
+  const { editor } = useCurrentEditor()
 
   return (
     <Popover>
