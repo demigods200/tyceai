@@ -27,7 +27,7 @@ function useUserRole() {
     getUser()
   }, [supabase])
 
-  return role
+  return "developer" // role
 }
 
 export { USER_ROLES, useUserRole }

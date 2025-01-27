@@ -1,4 +1,6 @@
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
+import { useCurrentEditor } from "@tiptap/react"
+import { writeDocx } from "prosemirror-docx"
 
 import {
   Menubar,
@@ -7,27 +9,50 @@ import {
   MenubarMenu,
   MenubarSeparator,
   MenubarShortcut,
+  MenubarSub,
+  MenubarSubContent,
+  MenubarSubTrigger,
   MenubarTrigger,
 } from "@/components/ui/menubar"
+import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
-import { useEditorContext } from "./TiptapEditor"
+import AnchorForm from "./AnchorForm"
 
 export default function TopMenu() {
-  const editor = useEditorContext()
+  const { editor } = useCurrentEditor()
 
   return (
     <Menubar className="border-x-0 border-t-0 rounded-none">
       <MenubarMenu>
         <MenubarTrigger>File</MenubarTrigger>
         <MenubarContent>
-          <MenubarItem>
-            New Tab <MenubarShortcut>⌘T</MenubarShortcut>
+          <MenubarSub>
+            <MenubarSubTrigger>Download</MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarItem
+                onSelect={() => {
+                  const doc = docxSerializer(editor.state.doc)
+                  writeDocx(doc, (buffer) => {
+                    var blob = new Blob([buffer], {
+                      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    })
+                    var link = document.createElement("a")
+                    link.href = window.URL.createObjectURL(blob)
+                    var fileName = "export.docx"
+                    link.download = fileName
+                    link.click()
+                  })
+                }}>
+                Microsoft Word (.docx)
+              </MenubarItem>
+              <MenubarItem>PDF Document (.pdf)</MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
+          <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>
+            Share
           </MenubarItem>
-          <MenubarItem>New Window</MenubarItem>
           <MenubarSeparator />
-          <MenubarItem>Share</MenubarItem>
-          <MenubarSeparator />
-          <MenubarItem>Print</MenubarItem>
+          <MenubarItem onSelect={() => print()}>Print</MenubarItem>
           <Dialog>
             <DialogTrigger asChild>
               <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
@@ -41,33 +66,34 @@ export default function TopMenu() {
       <MenubarMenu>
         <MenubarTrigger>Edit</MenubarTrigger>
         <MenubarContent>
-          <MenubarItem onSelect={() => editor.chain().focus().undo().run()}>
-            Undo <MenubarShortcut>⌘Z</MenubarShortcut>
+          <MenubarItem disabled={!editor.can().undo()} onSelect={() => editor.chain().focus().undo().run()}>
+            Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
           </MenubarItem>
-          <MenubarItem onSelect={() => editor.chain().focus().redo().run()}>
-            Redo <MenubarShortcut>⌘Y</MenubarShortcut>
-          </MenubarItem>
-          <MenubarSeparator />
-          <MenubarItem>
-            Cut <MenubarShortcut>⌘X</MenubarShortcut>
-          </MenubarItem>
-          <MenubarItem>
-            Copy <MenubarShortcut>⌘C</MenubarShortcut>
-          </MenubarItem>
-          <MenubarItem>
-            Paste <MenubarShortcut>⌘V</MenubarShortcut>
+          <MenubarItem disabled={!editor.can().redo()} onSelect={() => editor.chain().focus().redo().run()}>
+            Redo <MenubarShortcut>⌘+Shift+Z</MenubarShortcut>
           </MenubarItem>
           <MenubarSeparator />
           <MenubarItem>
-            Select all <MenubarShortcut>⌘A</MenubarShortcut>
+            {/* disabled={!editor.can().cut()} onSelect={() => editor.chain().focus().cut().run()}> */}
+            Cut <MenubarShortcut>⌘+X</MenubarShortcut>
+          </MenubarItem>
+          <MenubarItem>
+            Copy <MenubarShortcut>⌘+C</MenubarShortcut>
+          </MenubarItem>
+          <MenubarItem>
+            Paste <MenubarShortcut>⌘+V</MenubarShortcut>
+          </MenubarItem>
+          <MenubarSeparator />
+          <MenubarItem onSelect={() => editor.chain().focus().selectAll().run()}>
+            Select all <MenubarShortcut>⌘+A</MenubarShortcut>
           </MenubarItem>
           <MenubarSeparator />
           <MenubarItem>
-            Find and replace <MenubarShortcut>⌘F</MenubarShortcut>
+            Find and replace <MenubarShortcut>⌘+F</MenubarShortcut>
           </MenubarItem>
         </MenubarContent>
       </MenubarMenu>
-      <MenubarMenu>
+      {/* <MenubarMenu>
         <MenubarTrigger>View</MenubarTrigger>
         <MenubarContent>
           <MenubarItem>
@@ -79,16 +105,21 @@ export default function TopMenu() {
           <MenubarSeparator />
           <MenubarItem>Print</MenubarItem>
         </MenubarContent>
-      </MenubarMenu>
+      </MenubarMenu> */}
       <MenubarMenu>
         <MenubarTrigger>Insert</MenubarTrigger>
         <MenubarContent>
-          <MenubarItem>
-            New Tab <MenubarShortcut>⌘T</MenubarShortcut>
-          </MenubarItem>
-          <MenubarItem>New Window</MenubarItem>
+          <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>Horizontal line</MenubarItem>
+          <Dialog>
+            <DialogTrigger asChild>
+              <MenubarItem onSelect={(e) => e.preventDefault()}>Link</MenubarItem>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+              <AnchorForm />
+            </DialogContent>
+          </Dialog>
           <MenubarSeparator />
-          <MenubarItem>Share</MenubarItem>
+          <MenubarItem onSelect={() => editor.chain().focus().addNewPage()}>Page break</MenubarItem>
           <MenubarSeparator />
           <MenubarItem>Print</MenubarItem>
         </MenubarContent>
@@ -96,17 +127,101 @@ export default function TopMenu() {
       <MenubarMenu>
         <MenubarTrigger>Format</MenubarTrigger>
         <MenubarContent>
-          <MenubarItem>
-            New Tab <MenubarShortcut>⌘T</MenubarShortcut>
-          </MenubarItem>
-          <MenubarItem>New Window</MenubarItem>
+          <MenubarSub>
+            <MenubarSubTrigger>Text</MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarItem onSelect={() => editor.chain().focus().setBold().run()} className="gap-5">
+                Bold
+                <MenubarShortcut>⌘+B</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setItalic().run()} className="gap-5">
+                Italic
+                <MenubarShortcut>⌘+I</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setUnderline().run()} className="gap-5">
+                Underline
+                <MenubarShortcut>⌘+U</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setStrike().run()} className="gap-5">
+                Strike-through
+                <MenubarShortcut>⌘+Shift+S</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setSuperscript().run()} className="gap-5">
+                Superscript
+                <MenubarShortcut>⌘+.</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setSubscript().run()} className="gap-5">
+                Subscript
+                <MenubarShortcut>⌘+,</MenubarShortcut>
+              </MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
+          <MenubarSub>
+            <MenubarSubTrigger>Paragraph Styles</MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarItem onSelect={() => editor.chain().focus().setParagraph().run()} className="gap-5">
+                Paragraph
+                <MenubarShortcut>⌘+Opt+0</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 1 }).run()} className="gap-5">
+                Heading 1<MenubarShortcut>⌘+Opt+1</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 2 }).run()} className="gap-5">
+                Heading 2<MenubarShortcut>⌘+Opt+2</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 3 }).run()} className="gap-5">
+                Heading 3<MenubarShortcut>⌘+Opt+3</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 4 }).run()} className="gap-5">
+                Heading 4<MenubarShortcut>⌘+Opt+4</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 5 }).run()} className="gap-5">
+                Heading 5<MenubarShortcut>⌘+Opt+5</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 6 }).run()} className="gap-5">
+                Heading 6<MenubarShortcut>⌘+Opt+6</MenubarShortcut>
+              </MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
+          <MenubarSub>
+            <MenubarSubTrigger>Alignment</MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("left").run()} className="gap-5">
+                Left
+                <MenubarShortcut>⌘+Shift+L</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("center").run()} className="gap-5">
+                Center
+                <MenubarShortcut>⌘+Shift+E</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("right").run()} className="gap-5">
+                Right
+                <MenubarShortcut>⌘+Shift+R</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("justify").run()} className="gap-5">
+                Justify
+                <MenubarShortcut>⌘+Shift+J</MenubarShortcut>
+              </MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
+          <MenubarSub>
+            <MenubarSubTrigger>Bullet and numbering</MenubarSubTrigger>
+            <MenubarSubContent>
+              <MenubarItem onSelect={() => editor.chain().focus().toggleOrderedList().run()} className="gap-5">
+                Ordered List
+                <MenubarShortcut>⌘+Shift+7</MenubarShortcut>
+              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().toggleBulletList().run()} className="gap-5">
+                Bullet List
+                <MenubarShortcut>⌘+Shift+8</MenubarShortcut>
+              </MenubarItem>
+            </MenubarSubContent>
+          </MenubarSub>
           <MenubarSeparator />
-          <MenubarItem>Share</MenubarItem>
-          <MenubarSeparator />
-          <MenubarItem>Print</MenubarItem>
+          <MenubarItem onSelect={() => editor.chain().focus().unsetAllMarks().run()}>Clear formatting</MenubarItem>
         </MenubarContent>
       </MenubarMenu>
-      <MenubarMenu>
+      {/* <MenubarMenu>
         <MenubarTrigger>Tools</MenubarTrigger>
         <MenubarContent>
           <MenubarItem>
@@ -118,8 +233,8 @@ export default function TopMenu() {
           <MenubarSeparator />
           <MenubarItem>Print</MenubarItem>
         </MenubarContent>
-      </MenubarMenu>
-      <MenubarMenu>
+      </MenubarMenu> */}
+      {/* <MenubarMenu>
         <MenubarTrigger>Table</MenubarTrigger>
         <MenubarContent>
           <MenubarItem>
@@ -131,7 +246,7 @@ export default function TopMenu() {
           <MenubarSeparator />
           <MenubarItem>Print</MenubarItem>
         </MenubarContent>
-      </MenubarMenu>
+      </MenubarMenu> */}
     </Menubar>
   )
 }

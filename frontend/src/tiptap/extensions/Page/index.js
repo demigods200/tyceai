@@ -1,6 +1,4 @@
-import { Node, NodePos } from "@tiptap/core"
-import { Node as PMNode, Schema } from "@tiptap/pm/model"
-import { Plugin } from "@tiptap/pm/state"
+import { Node } from "@tiptap/core"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import Component from "./Component"

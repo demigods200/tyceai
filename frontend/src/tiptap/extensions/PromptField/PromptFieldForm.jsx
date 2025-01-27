@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -26,6 +27,7 @@ export default function PromptFieldForm({ onSubmit, children, defaultValues = {}
           }}>
           <DialogHeader>
             <DialogTitle>{Object.keys(defaultValues).length === 0 ? "Create" : "Edit"} Prompt Field</DialogTitle>
+            <DialogDescription>Prompt fields will be filled up dynamically using AI</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-4 items-center gap-4">

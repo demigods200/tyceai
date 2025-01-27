@@ -5,8 +5,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import PromptFieldForm from "./PromptFieldForm"
 
 export default function Component(props) {
-  console.log(props)
-
   return (
     <NodeViewWrapper style={{ display: "contents" }}>
       <PromptFieldForm

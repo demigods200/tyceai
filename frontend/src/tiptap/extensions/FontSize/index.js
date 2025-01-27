@@ -15,7 +15,7 @@ const FontSize = Extension.create({
         types: this.options.types,
         attributes: {
           fontSize: {
-            default: null,
+            default: 12,
             parseHTML: (element) => element.style.fontSize,
             renderHTML: (attributes) => {
               if (!attributes.fontSize) {
