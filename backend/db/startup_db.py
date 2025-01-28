@@ -9,8 +9,9 @@ import time
 
 from sqlalchemy import text
 
-from db.ingest_documents import ingest_markdown_documents
 from db.session import get_db_session
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
 
 
 async def wait_for_db():
@@ -31,13 +32,21 @@ async def wait_for_db():
             time.sleep(retry_interval)
 
 
+async def ingest_documents_on_startup():
+    knowledge_base_service = KnowledgeBaseService()
+    s3_folder_path = S3Folder.KNOWLEDGE_BASE_UPLOADS.value
+    async with get_db_session() as session:
+        doc_ids = await knowledge_base_service.ingest_documents_from_s3(session, s3_folder_path)
+        print(f"Ingested {len(doc_ids)} documents from '{s3_folder_path}' on startup")
+
+
 async def main():
     db_ready = await wait_for_db()
     if not db_ready:
         return
 
-    print("\nStarting document ingestion...")
-    await ingest_markdown_documents()
+    print("Starting document ingestion...")
+    await ingest_documents_on_startup()
 
 
 if __name__ == "__main__":

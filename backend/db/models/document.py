@@ -11,6 +11,8 @@ class Base(DeclarativeBase):
 
 
 class Document(Base):
+    # This class should reflect the schema of the table in the database defined in SQL!
+
     __tablename__ = "documents"
 
     id: Mapped[int] = mapped_column(primary_key=True)

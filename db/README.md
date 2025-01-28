@@ -9,6 +9,8 @@ Directly with `psql` to container:
 Enter into `psql` shell of db container (e.g. to execute SQL commands):
 `docker compose exec db psql -U tyce_user -d tyce_db`
 
+## GUI tools
+You can install TablePlus if you are on Mac or pgAdmin if you are on Windows or Mac.
 
 ## SQL commands:
 See database records:

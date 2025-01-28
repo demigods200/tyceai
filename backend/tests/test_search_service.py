@@ -7,12 +7,12 @@ sys.path.append(str(Path(__file__).parent.parent))
 import asyncio
 
 from db.session import get_db_session
-from models.chat import SearchKnowledgeBaseRequest
-from services.search_service import SearchService
+from models.knowledge_base import SearchKnowledgeBaseRequest
+from services.knowledge_base_service import KnowledgeBaseService
 
 
 async def test_search():
-    search_service = SearchService()
+    knowledge_base_service = KnowledgeBaseService()
 
     # Test documents with distinct content
     test_documents = [
@@ -27,7 +27,7 @@ async def test_search():
         # Insert test documents
         print("Inserting test documents...")
         for content in test_documents:
-            doc = await search_service.ingest_document(session=session, content=content)
+            doc = await knowledge_base_service.ingest_document(session=session, content=content)
             print(f"Inserted document: {content[:50]}...")
 
         # Test different search queries
@@ -38,12 +38,11 @@ async def test_search():
             print(f"\nSearching for: '{query}'")
             request = SearchKnowledgeBaseRequest(query_text=query, n_documents=3)
 
-            response = await search_service.search_documents(session, request)
+            response = await knowledge_base_service.search_documents(session, request)
 
             print("\nResults:")
-            for idx, doc in enumerate(response.documents, 1):
-                print(f"\n{idx}. Score: {doc['score']:.4f}")
-                print(f"Content: {doc['content']}")
+            for doc in response.documents:
+                print(f"\n{doc['id']}. Score: {doc['score']:.4f}")
 
 
 if __name__ == "__main__":

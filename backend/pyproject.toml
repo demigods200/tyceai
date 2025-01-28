@@ -25,6 +25,7 @@ scikit-learn = "^1.6.1"
 sqlalchemy = {version = ">=2", extras = ["asyncio"]}
 pgvector = "^0.3.6"
 psycopg = {extras = ["binary", "pool"], version = "^3.2.4"}
+python-multipart = "^0.0.20"
 
 
 [tool.poetry.group.dev.dependencies]

@@ -12,5 +12,5 @@ CREATE TABLE documents (
 -- Create an index for the full-text search
 CREATE INDEX ON documents USING GIN (fts);
 
--- Create an index for the semantic vector search
+-- Note, we are not building an index as pgvector only supports hnsw for <=2000 dim vectors
 -- create index on documents using hnsw (embedding vector_ip_ops);
