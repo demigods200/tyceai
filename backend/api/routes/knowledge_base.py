@@ -1,3 +1,5 @@
+from io import BytesIO
+
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -11,20 +13,13 @@ from services.knowledge_base_service import KnowledgeBaseService
 router = APIRouter(prefix="/knowledge-base", tags=["knowledge-base"])
 
 
-@router.get("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
-    knowledge_base_service = KnowledgeBaseService()
-    try:
-        return await knowledge_base_service.search_documents(session, request)
-    except Exception as e:
-        print(f"Error searching documents: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
-
-
 @router.post("/upload")
 async def upload_knowledge_base_file(file: UploadFile = File(...), session: AsyncSession = Depends(get_db)):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     try:
+        # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
+        file_content = await file.read()
+
         # 1. Upload to S3
         s3_client = boto3.client(
             "s3",
@@ -35,7 +30,9 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
         s3_key = f"knowledge-base-uploads/{file.filename}"
 
         try:
-            s3_client.upload_fileobj(file.file, settings.s3_bucket_name, s3_key)
+            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
+            # Reset file pointer for later processing for database ingestion
+            await file.seek(0)
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "Unknown")
             if error_code == "NoSuchBucket":
@@ -47,9 +44,9 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
 
         # 2. Only proceed with database ingestion if S3 upload succeeded
         try:
+            file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
             knowledge_base_service = KnowledgeBaseService()
-            placeholder_content = f"Placeholder markdown content for {file.filename}"
-            doc = await knowledge_base_service.ingest_document(session, placeholder_content)
+            doc = await knowledge_base_service.ingest_document(session, file_copy)
         except Exception as e:
             # If database ingestion fails, delete the file from S3
             try:
@@ -63,4 +60,15 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
         return {"document_id": doc.id}
     except Exception as e:
         # Handle any other unexpected errors
+        print(e)
         raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
+
+
+@router.get("/search", response_model=SearchKnowledgeBaseResponse)
+async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        return await knowledge_base_service.search_documents(session, request)
+    except Exception as e:
+        print(f"Error searching documents: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")

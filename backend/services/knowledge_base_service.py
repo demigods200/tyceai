@@ -1,7 +1,18 @@
+import os
+from io import BytesIO
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import List
 
 import boto3
 import numpy as np
+from docling.backend.docling_parse_v2_backend import DoclingParseV2DocumentBackend
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
+from docling.document_converter import DocumentConverter, PdfFormatOption, WordFormatOption
+from docling.pipeline.simple_pipeline import SimplePipeline
+from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
+from fastapi import HTTPException, UploadFile
 from litellm import embedding
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,19 +26,70 @@ class KnowledgeBaseService:
     k = 60  # smoothing factor for hybrid search
     initial_limit = 20  # number of results to fetch from each search method
 
+    def __init__(self):
+        pipeline_options = PdfPipelineOptions(do_table_structure=True)
+        pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
+
+        self.doc_converter = DocumentConverter(
+            allowed_formats=[
+                InputFormat.PDF,
+                InputFormat.DOCX,
+                InputFormat.PPTX,
+                InputFormat.MD,
+            ],
+            format_options={
+                InputFormat.PDF: PdfFormatOption(
+                    pipeline_cls=StandardPdfPipeline,
+                    backend=DoclingParseV2DocumentBackend,
+                    pipeline_options=pipeline_options,
+                ),
+                InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
+            },
+        )
+
     def generate_embedding(self, text: str) -> np.array:
         response = embedding(model="text-embedding-3-large", input=[text])
         return np.array(response["data"][0]["embedding"])
 
+    async def process_file_content(self, file: UploadFile) -> str:
+        """Convert uploaded file to markdown content."""
+        file_ext = file.filename.lower().split(".")[-1]
+
+        if file_ext == "txt":
+            # For text files, read directly
+            content = await file.read()
+            return content.decode("utf-8")
+
+        if file_ext not in ["pdf", "docx", "pptx", "md"]:
+            raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
+
+        # Create a temporary file to use with docling
+        with NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as temp_file:
+            content = await file.read()
+            temp_file.write(content)
+            temp_file.flush()
+
+            try:
+                # Convert document using docling
+                conv_results = list(self.doc_converter.convert_all([Path(temp_file.name)]))
+                if not conv_results:
+                    raise HTTPException(status_code=500, detail="Failed to convert document")
+                markdown_content = conv_results[0].document.export_to_markdown()
+                return markdown_content
+            finally:
+                # Clean up temporary file
+                os.unlink(temp_file.name)
+
     async def ingest_document(
         self,
         session: AsyncSession,
-        content: str,
+        file: UploadFile,
     ) -> KnowledgeBaseDocument:
+        """Process and ingest a document into the knowledge base."""
+        content = await self.process_file_content(file)
         embedding = self.generate_embedding(content)
 
         doc = KnowledgeBaseDocument(content=content, embedding=embedding)
-
         session.add(doc)
         await session.commit()
         await session.refresh(doc)
@@ -44,7 +106,6 @@ class KnowledgeBaseService:
         prefix = s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"
 
         objects_response = s3_client.list_objects_v2(Bucket=bucket, Prefix=prefix)
-        print(f"Objects response: {objects_response}")
         if "Contents" not in objects_response:
             print(f"No documents found in bucket {bucket} under {s3_folder_path}")
             return []
@@ -56,9 +117,22 @@ class KnowledgeBaseService:
             if key.endswith("/"):  # skip folders
                 continue
 
-            placeholder_content = f"Placeholder markdown for object in S3 key: {key}"
-            doc = await self.ingest_document(session, placeholder_content)
-            doc_ids.append(doc.id)
+            try:
+                # Download file from S3 into memory
+                response = s3_client.get_object(Bucket=bucket, Key=key)
+                file_content = response["Body"].read()
+
+                # Create UploadFile object from S3 file
+                file = UploadFile(
+                    filename=key.split("/")[-1], file=BytesIO(file_content)  # Get just the filename from the S3 key
+                )
+
+                doc = await self.ingest_document(session, file)
+                doc_ids.append(doc.id)
+                print(f"Successfully ingested document from S3: {key}")
+            except Exception as e:
+                print(f"Failed to ingest document {key}: {str(e)}")
+                continue
 
         return doc_ids
 
