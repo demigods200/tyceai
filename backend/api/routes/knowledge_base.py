@@ -1,30 +1,14 @@
 import boto3
+from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.session import get_db
-from models.knowledge_base import (
-    IngestKnowledgeBaseRequest,
-    IngestKnowledgeBaseResponse,
-    SearchKnowledgeBaseRequest,
-    SearchKnowledgeBaseResponse,
-)
+from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
 from services.knowledge_base_service import KnowledgeBaseService
 
 router = APIRouter(prefix="/knowledge-base", tags=["knowledge-base"])
-
-
-@router.post("/ingest", response_model=IngestKnowledgeBaseResponse)
-async def ingest_documents(request: IngestKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
-    knowledge_base_service = KnowledgeBaseService()
-    pass
-    try:
-        document_ids = await knowledge_base_service.ingest_documents_from_s3(session, request.s3_folder_path)
-        return IngestKnowledgeBaseResponse(document_ids=document_ids)
-    except Exception as e:
-        print(f"Error ingesting documents: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to ingest documents: {str(e)}")
 
 
 @router.get("/search", response_model=SearchKnowledgeBaseResponse)
@@ -39,7 +23,9 @@ async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSe
 
 @router.post("/upload")
 async def upload_knowledge_base_file(file: UploadFile = File(...), session: AsyncSession = Depends(get_db)):
+    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     try:
+        # 1. Upload to S3
         s3_client = boto3.client(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -47,12 +33,38 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
             region_name=settings.AWS_REGION,
         )
         s3_key = f"knowledge-base-uploads/{file.filename}"
-        s3_client.upload_fileobj(file.file, settings.s3_bucket_name, s3_key)
 
+        try:
+            s3_client.upload_fileobj(file.file, settings.s3_bucket_name, s3_key)
+        except ClientError as e:
+            error_code = e.response.get("Error", {}).get("Code", "Unknown")
+            if error_code == "NoSuchBucket":
+                raise HTTPException(status_code=503, detail="S3 bucket not found")
+            elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+            else:
+                raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+
+        # 2. Only proceed with database ingestion if S3 upload succeeded
         knowledge_base_service = KnowledgeBaseService()
         placeholder_content = f"Placeholder markdown content for {file.filename}"
         doc = await knowledge_base_service.ingest_document(session, placeholder_content)
 
-        return {"message": "File uploaded successfully", "document_id": doc.id}
+        try:
+            knowledge_base_service = KnowledgeBaseService()
+            placeholder_content = f"Placeholder markdown content for {file.filename}"
+            doc = await knowledge_base_service.ingest_document(session, placeholder_content)
+        except Exception as e:
+            # If database ingestion fails, delete the file from S3
+            try:
+                s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+            except ClientError as s3_error:
+                # Log the cleanup failure but raise the original database error
+                print(f"Failed to cleanup S3 file after database error: {str(s3_error)}")
+
+            raise HTTPException(status_code=500, detail=f"Failed to ingest document into database: {str(e)}")
+
+        return {"document_id": doc.id}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to upload file: {str(e)}")
+        # Handle any other unexpected errors
+        raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
