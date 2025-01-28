@@ -7,7 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from db.models.document import Document
+from db.models.knowledge_base_document import KnowledgeBaseDocument
 from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
 
 
@@ -23,10 +23,10 @@ class KnowledgeBaseService:
         self,
         session: AsyncSession,
         content: str,
-    ) -> Document:
+    ) -> KnowledgeBaseDocument:
         embedding = self.generate_embedding(content)
 
-        doc = Document(content=content, embedding=embedding)
+        doc = KnowledgeBaseDocument(content=content, embedding=embedding)
 
         session.add(doc)
         await session.commit()
@@ -72,14 +72,14 @@ class KnowledgeBaseService:
             WITH semantic_search AS (
                 SELECT id,
                     RANK() OVER (ORDER BY embedding <=> :embedding) AS rank
-                FROM documents
+                FROM knowledge_base_documents
                 ORDER BY embedding <=> :embedding
                 LIMIT :initial_limit
             ),
             keyword_search AS (
                 SELECT id,
                     RANK() OVER (ORDER BY ts_rank_cd(fts, query) DESC) AS rank
-                FROM documents, plainto_tsquery('english', :query) query
+                FROM knowledge_base_documents, plainto_tsquery('english', :query) query
                 WHERE fts @@ query
                 ORDER BY ts_rank_cd(fts, query) DESC
                 LIMIT :initial_limit

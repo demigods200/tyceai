@@ -10,10 +10,10 @@ class Base(DeclarativeBase):
     pass
 
 
-class Document(Base):
+class KnowledgeBaseDocument(Base):
     # This class should reflect the schema of the table in the database defined in SQL!
 
-    __tablename__ = "documents"
+    __tablename__ = "knowledge_base_documents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)

@@ -46,10 +46,6 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
                 raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
         # 2. Only proceed with database ingestion if S3 upload succeeded
-        knowledge_base_service = KnowledgeBaseService()
-        placeholder_content = f"Placeholder markdown content for {file.filename}"
-        doc = await knowledge_base_service.ingest_document(session, placeholder_content)
-
         try:
             knowledge_base_service = KnowledgeBaseService()
             placeholder_content = f"Placeholder markdown content for {file.filename}"
