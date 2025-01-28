@@ -41,6 +41,7 @@ async def ingest_documents_on_startup():
 
 
 async def main():
+    """Seed database with initial documents."""
     db_ready = await wait_for_db()
     if not db_ready:
         return
