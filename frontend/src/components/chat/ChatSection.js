@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
@@ -62,9 +62,15 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const [uploadingFiles, setUploadingFiles] = useState([])
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef(null)
+  const chatboxRef = useRef(null)
   const { toast } = useToast()
   const role = useUserRole()
   const [isGenerating, setIsGenerating] = useState(false)
+
+  // scroll to latest message whenever messages array changes
+  useEffect(() => {
+    chatboxRef.current.children[1].scrollBy({ top: 200, behavior: "smooth" })
+  }, [messages])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -359,9 +365,9 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
         </div>
       )}
 
-      <div className={cn("flex flex-col", containerClassName)}>
-        <ScrollArea className="flex-1 mb-4">
-          <div className="space-y-4 pb-4">
+      <div className={cn("flex flex-col h-full", containerClassName)}>
+        <ScrollArea className="flex-1" ref={chatboxRef}>
+          <div className="space-y-4 py-4">
             {messages
               .filter((message) => message.role !== "tool")
               .map((message, index) => (
@@ -400,16 +406,16 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
           </div>
         </ScrollArea>
 
-        <div className="pt-4 w-full">
+        <div className="w-full">
           {messages.length >= 14 && pathname === "/chat" ? (
-            <div className="flex items-center justify-center mb-4">
+            <div className="flex items-center justify-center my-4">
               <Button variant="default" size="sm" onClick={handleGenerateContract} disabled={isGenerating}>
                 Generate Contract
               </Button>
             </div>
           ) : null}
           {uploadingFiles.length > 0 && (
-            <div className="mb-4 space-y-2">
+            <div className="my-4 space-y-2">
               {uploadingFiles.map((file, index) => (
                 <div key={index} className="flex items-center gap-2">
                   <div className="flex-1">

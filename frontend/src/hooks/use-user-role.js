@@ -14,9 +14,11 @@ function useUserRole() {
   useEffect(() => {
     async function getUser() {
       const {
-        data: { user },
+        data: {
+          session: { user },
+        },
         error,
-      } = await supabase.auth.getUser()
+      } = await supabase.auth.getSession()
       if (error) {
         console.error("Error fetching user:", error.message)
         return
