@@ -13,7 +13,7 @@ from docling.document_converter import DocumentConverter, PdfFormatOption, WordF
 from docling.pipeline.simple_pipeline import SimplePipeline
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from fastapi import HTTPException, UploadFile
-from litellm import embedding
+from litellm import acompletion, embedding
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -80,6 +80,33 @@ class KnowledgeBaseService:
                 # Clean up temporary file
                 os.unlink(temp_file.name)
 
+    async def parse_filename(self, filename: str) -> tuple[str, str]:
+        """Parse client name and project name from filename."""
+        parts = [part.strip() for part in filename.split("-")]
+
+        if len(parts) < 3:
+            # If filename doesn't match expected format, use defaults
+            return "Unknown Client", "Unknown Project"
+
+        return parts[1], parts[2].rsplit(".", 1)[0]  # Remove file extension from project name
+
+    async def generate_title(self, content: str) -> str:
+        """Generate a title for the document using AI."""
+        messages = [
+            {"role": "system", "content": "You are a helpful AI Assistant"},
+            {
+                "role": "user",
+                "content": f"Generate a concise and descriptive title (maximum 40 characters) for this document. Here's the content:\n\n{content[:1000]}...",
+            },
+        ]
+
+        response = await acompletion(
+            model=settings.MODEL, messages=messages, temperature=0.7, stream=False, timeout=45, max_retries=3
+        )
+
+        title = response.choices[0].message.content
+        return title
+
     async def ingest_document(
         self,
         session: AsyncSession,
@@ -89,7 +116,18 @@ class KnowledgeBaseService:
         content = await self.process_file_content(file)
         embedding = self.generate_embedding(content)
 
-        doc = KnowledgeBaseDocument(content=content, embedding=embedding)
+        client_name, project_name = await self.parse_filename(file.filename)
+
+        title = await self.generate_title(content)
+
+        doc = KnowledgeBaseDocument(
+            file_name=file.filename,
+            title=title,
+            client_name=client_name,
+            project_name=project_name,
+            content=content,
+            embedding=embedding,
+        )
         session.add(doc)
         await session.commit()
         await session.refresh(doc)

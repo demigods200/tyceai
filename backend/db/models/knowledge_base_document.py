@@ -16,6 +16,10 @@ class KnowledgeBaseDocument(Base):
     __tablename__ = "knowledge_base_documents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    file_name: Mapped[str] = mapped_column(nullable=False)
+    title: Mapped[str] = mapped_column(nullable=False)
+    client_name: Mapped[str] = mapped_column(nullable=False)
+    project_name: Mapped[str] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
     content: Mapped[str] = mapped_column(nullable=False)
     fts: Mapped[str] = mapped_column(TSVECTOR, server_default=text("to_tsvector('english', content)"))
