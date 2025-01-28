@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
@@ -21,7 +22,8 @@ async def generate_document(
         prompt_fields = document.get_prompt_fields()
 
         # 2. Generate nodes for each prompt field and replace it with prompt field in-place
-        await document_service.generate_and_fill_prompt_fields(prompt_fields=prompt_fields, messages=request.messages)
+        # Using asyncio.gather here to fill all the fields simultaneously
+        await asyncio.gather(*[document_service.fill_prompt_field(field, request.messages) for field in prompt_fields])
 
         # 3. Upload document to S3
         document_name = request.template_url.split("/")[-1].split(".")[0]
