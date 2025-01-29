@@ -195,15 +195,27 @@ class KnowledgeBaseService:
                 WHERE fts @@ query
                 ORDER BY ts_rank_cd(fts, query) DESC
                 LIMIT :initial_limit
+            ),
+            ranked_results AS (
+                SELECT
+                    COALESCE(semantic_search.id, keyword_search.id) AS id,
+                    COALESCE(1.0 / (:k + semantic_search.rank), 0.0) +
+                    COALESCE(1.0 / (:k + keyword_search.rank), 0.0) AS score
+                FROM semantic_search
+                FULL OUTER JOIN keyword_search ON semantic_search.id = keyword_search.id
+                ORDER BY score DESC
+                LIMIT :limit
             )
             SELECT
-                COALESCE(semantic_search.id, keyword_search.id) AS id,
-                COALESCE(1.0 / (:k + semantic_search.rank), 0.0) +
-                COALESCE(1.0 / (:k + keyword_search.rank), 0.0) AS score
-            FROM semantic_search
-            FULL OUTER JOIN keyword_search ON semantic_search.id = keyword_search.id
-            ORDER BY score DESC
-            LIMIT :limit
+                r.id,
+                r.score,
+                d.file_name,
+                d.title,
+                d.client_name,
+                d.project_name
+            FROM ranked_results r
+            JOIN knowledge_base_documents d ON r.id = d.id
+            ORDER BY r.score DESC
         """
         )
 

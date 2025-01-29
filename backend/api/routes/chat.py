@@ -13,7 +13,7 @@ generate_questions_tool = {
     "type": "function",
     "function": {
         "name": "generate_questions",
-        "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation AND when user selects most similar project from the list of projects provided. generate_questions is never triggered when there isn't any significant information in the message history like scope of project or timeline or pricing.",
+        "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user asks to provide more information for contract generation, or asks to answer questions or asks what other information is needed to generate a contract.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -31,11 +31,11 @@ generate_questions_tool = {
     },
 }
 
-search_tool = {
+search_knowledge_base_tool = {
     "type": "function",
     "function": {
         "name": "search_knowledge_base",
-        "description": "Knowledge Base is a database of documents of a company's past projects. User can search for relevant past documents to help generate a contract. This tool should be triggered when user asks for relevant past documents to help generate a contract. The search is based on the query_text which is information about this new project that user is trying to generate a contract for. This information query_text is user's messages from the current chat thread/history about the project. Note, that the user could also ask for a search of the knowledge base directly, and specify how many documents to return. The function call will return a list of Documents, where Document is a dict",
+        "description": "Knowledge Base is a database of documents of a company's past projects. User can search for relevant past documents to help generate a contract. This tool should be triggered when user asks to search for relevant past documents from a knowledge base. The search is based on the query_text which is information about this new project that user is trying to generate a contract for. This information query_text is user's messages from the current chat thread/history about the project. User can also specify how many documents they are searching for which will be the `n_documents` parameter. The function call will return a list of Documents, where Document is a dict",
         "parameters": {
             "type": "object",
             "properties": {
@@ -45,9 +45,9 @@ search_tool = {
                 },
                 "n_documents": {
                     "type": "number",
-                    "description": "The number of documents to search for and return. This is also the number of nearest neighbors. If not specified, the default is 4.",
+                    "description": "The number of documents to search for and return. This is also the number of nearest neighbors. If not specified, the default is 3.",
                     "minimum": 1,
-                    "maximum": 4,
+                    "maximum": 3,
                 },
             },
             "required": ["query_text", "n_documents"],
@@ -55,7 +55,7 @@ search_tool = {
     },
 }
 
-TOOLS = [generate_questions_tool, search_tool]
+TOOLS = [generate_questions_tool, search_knowledge_base_tool]
 
 
 @router.post("/send")
@@ -74,7 +74,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
                     yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
-            print("ERROR: ", str(e))
+            print("ERROR: in /send: ", str(e))
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
         yield "data: [DONE]\n\n"

@@ -10,63 +10,6 @@ from config import settings
 from models.chat import AssistantMessage, Message, UserMessage
 from models.s3 import ALLOWED_FILE_EXTENSIONS
 
-"""
-Example `messages` object to illustrate the flow of the chat:
-[
-    {
-        "role": "system",
-        "content": "You are a helpful assistant that helps users generate sales documents."
-    },
-    {
-        "role": "user",
-        "content": "I need to create a new contract for a project."
-    },
-    {
-        "role": "assistant",
-        "content": "Sure, I can help with that. Do you have any specific details about the project?"
-    },
-    {
-        "role": "user",
-        "content": "Yes, the project involves developing a web application with a timeline of 3 months and a budget of $50,000."
-    },
-    {
-        "role": "assistant",
-        "content": "Great! I will use this information to generate relevant questions for the contract."
-    },
-    {
-        "role": "tool",
-        "name": "generate_questions",
-        "parameters": {
-            "template_url": "https://s3.amazonaws.com/your-bucket/template.docx",
-            "significant_project_info": "Developing a web application, timeline of 3 months, budget of $50,000"
-        }
-    },
-    {
-        "role": "function",
-        "name": "generate_questions",
-        "content": {
-            "questions": [
-                {"question": "What is the scope of the web application?"},
-                {"question": "What are the key deliverables?"},
-                {"question": "Are there any specific technologies to be used?"}
-            ]
-        }
-    },
-    {
-        "role": "assistant",
-        "content": "Here are some questions to help refine the contract: What is the scope of the web application? What are the key deliverables? Are there any specific technologies to be used?"
-    },
-    {
-        "role": "user",
-        "content": "Can you also include a section about payment terms in the contract?"
-    },
-    {
-        "role": "assistant",
-        "content": "Certainly! I will add a section about payment terms. Could you specify the payment schedule or any specific terms you have in mind?"
-    }
-]
-"""
-
 
 class ChatService:
     def __init__(self):
@@ -157,42 +100,10 @@ Note, if the prompt field can be filled in from the messages_content, you should
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant for sales teams called Tyce, you are helping a salesperson Lylia of a services company to draft and generate sales documents like Statement of Work.
-Salesperson might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields.
-In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
+Salesperson might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file, 3) search for relevant documents from a knowledge base. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields. In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
 
 1. To the first user message, you must respond to ask Lylia to provide / attach any relevant information to the deal in 1 sentence.
-2. To the second user message, you must respond with the following json (ONLY OUTPUT THIS JSON that starts and ends with `{` and `}`, NO OTHER TEXT):
-{
-    "text": "Based on the information you provided, I found 3 most relevant projects. What is the most relevant project that you want to include when generating this contract?",
-    "type": "ProjectCard",
-    "props": [
-        {
-            "name": "Content Management System",
-            "description": "Public site CMS development",
-            "amount": 250000,
-            "duration": 12,
-            "margin": 27,
-            "companyName": "BMO Bank"
-        },
-        {
-            "name": "Data Migration Assessment",
-            "description": "Application readiness assessment to AWS",
-            "amount": 375000,
-            "duration": 20,
-            "margin": 30,
-            "companyName": "Wells Fargo"
-        },
-        {
-            "name": "Wealth Management Platform",
-            "description": "Web App for wealth management services",
-            "amount": 675000,
-            "duration": 24,
-            "margin": 31,
-            "companyName": "Morgan Stanley"
-        }
-    ]
-}
-3. To the third user message, you must trigger the `generate-questions` tool with the following arguments. And after that you can ask questions one by one to the user.
+After this first message, you can answer user's questions or trigger tools or do as usual AI assistant would do (i.e. follow instructions).
 """  # TODO: remove Lylia from the prompt
         return system_prompt
 
@@ -317,7 +228,6 @@ In that case you will have access to the tool called `generate-questions` to gen
                         parsed_arguments = json.loads(accumulated_arguments)
                         if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                             current_tool_call["arguments"] = parsed_arguments
-                            # yield tool_call_id, current_tool_call
                             yield {"id": tool_call_id, "type": "function", "function": current_tool_call}
                             current_tool_call = None
                             accumulated_arguments = ""

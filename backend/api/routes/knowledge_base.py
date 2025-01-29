@@ -64,7 +64,7 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
         raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
 
-@router.get("/search", response_model=SearchKnowledgeBaseResponse)
+@router.post("/search", response_model=SearchKnowledgeBaseResponse)
 async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
     knowledge_base_service = KnowledgeBaseService()
     try:
