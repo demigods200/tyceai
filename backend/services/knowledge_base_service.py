@@ -1,3 +1,4 @@
+import logging
 import os
 from io import BytesIO
 from pathlib import Path
@@ -20,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import settings
 from db.models.knowledge_base_document import KnowledgeBaseDocument
 from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+
+logger = logging.getLogger(__name__)
 
 
 class KnowledgeBaseService:
@@ -47,8 +50,17 @@ class KnowledgeBaseService:
             },
         )
 
-    def generate_embedding(self, text: str) -> np.array:
-        response = embedding(model="text-embedding-3-large", input=[text])
+    def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> np.array:
+        input_token_limit = {
+            "text-embedding-3-large": 8191,
+            "text-embedding-3-small": 8191,
+        }
+        max_chars = input_token_limit[model_name] * 3  # TODO: assume 3 tokens per char for now
+        if len(text) > max_chars:
+            logger.info(f"Truncating input text for embedding generation from {len(text)} to {max_chars} characters.")
+            text = text[:max_chars]
+
+        response = embedding(model=model_name, input=[text])
         return np.array(response["data"][0]["embedding"])
 
     async def process_file_content(self, file: UploadFile) -> str:

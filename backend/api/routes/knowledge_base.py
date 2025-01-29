@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import settings
 from db.session import get_db
 from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+from models.s3 import S3Folder
 from services.knowledge_base_service import KnowledgeBaseService
 
 router = APIRouter(prefix="/knowledge-base", tags=["knowledge-base"])
@@ -27,7 +28,7 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
         )
-        s3_key = f"knowledge-base-uploads/{file.filename}"
+        s3_key = f"{S3Folder.KNOWLEDGE_BASE_UPLOADS.value}/{file.filename}"
 
         try:
             s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
