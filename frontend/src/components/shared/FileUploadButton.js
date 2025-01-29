@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ALLOWED_FILE_EXTENSIONS } from "@/lib/fileUtils"
 
-export default function FileUploadButton({ onFileUpload }) {
+export default function FileUploadButton({ onFileUpload, allowedExtensions = ALLOWED_FILE_EXTENSIONS }) {
   const [uploading, setUploading] = useState(false)
 
   const handleFileChange = async (event) => {
@@ -31,7 +31,7 @@ export default function FileUploadButton({ onFileUpload }) {
         multiple
         className="hidden"
         onChange={handleFileChange}
-        accept={`.${ALLOWED_FILE_EXTENSIONS.join(",.")}`}
+        accept={`.${allowedExtensions.join(",.")}`}
       />
     </div>
   )

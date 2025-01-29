@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/uploadService"
 
-import { validateFiles } from "@/lib/fileUtils"
+import { KNOWLEDGE_BASE_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
 
 export function useKnowledgeBaseFileManager() {
   const [files, setFiles] = useState([])
@@ -48,13 +48,13 @@ export function useKnowledgeBaseFileManager() {
   const handleFileUpload = async (files) => {
     if (!files.length) return
 
-    const { validFiles, hasInvalidFiles } = validateFiles(files)
+    const { validFiles, hasInvalidFiles } = validateFiles(files, KNOWLEDGE_BASE_FILE_EXTENSIONS)
 
     if (hasInvalidFiles) {
       toast({
         variant: "destructive",
         title: "Invalid file type",
-        description: "Some files were not uploaded. Please check the allowed file types.",
+        description: `Only ${KNOWLEDGE_BASE_FILE_EXTENSIONS.map((ext) => `.${ext}`).join(", ")} files are allowed.`,
       })
     }
 
