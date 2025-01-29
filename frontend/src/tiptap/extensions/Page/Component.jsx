@@ -13,8 +13,8 @@ export default function Component(props) {
       <section
         className="border border-neutral-200 my-2 bg-white mx-auto font-serif select-none"
         style={{
-          aspectRatio: "1/1.414",
-          width: 794,
+          // aspectRatio: "1/1.414",
+          maxWidth: 794,
           color: "black",
           fontFamily: "Times New Roman",
           userSelect: "none",

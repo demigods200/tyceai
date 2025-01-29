@@ -11,7 +11,7 @@ const getDefaultTitle = (segment) => {
     case "templates":
       return "Templates"
     default:
-      return "New Page"
+      return null
   }
 }
 
@@ -20,6 +20,6 @@ export const useNavbarTitle = create((set, get) => ({
   setTitle: (title) => set({ title }),
   getTitle: (segment) => {
     const currentTitle = get().title
-    return currentTitle || getDefaultTitle(segment)
+    return getDefaultTitle(segment) || currentTitle
   },
 }))

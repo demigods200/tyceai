@@ -12,6 +12,7 @@ function useUserRole() {
   const [role, setRole] = useState(null)
 
   useEffect(() => {
+    supabase.auth.startAutoRefresh()
     async function getUser() {
       const {
         data: {
@@ -27,6 +28,9 @@ function useUserRole() {
     }
 
     getUser()
+    return () => {
+      supabase.auth.stopAutoRefresh()
+    }
   }, [supabase])
 
   return role

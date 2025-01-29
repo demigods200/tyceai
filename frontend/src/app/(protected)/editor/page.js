@@ -19,7 +19,7 @@ function EditorContent() {
   const [splitPosition, setSplitPosition] = useState(40)
 
   return (
-    <div id="split-container" className="flex h-full w-full">
+    <div id="split-container" className="flex h-full ">
       <ChatSidebar
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
