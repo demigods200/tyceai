@@ -89,22 +89,30 @@ export async function uploadToKnowledgeBase(file, onProgress) {
 
     xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable) {
-        const percentComplete = (event.loaded / event.total) * 100
+        // Fake progress up to 50% for file upload, reserve last 50% for server processing
+        const percentComplete = Math.round((event.loaded / event.total) * 50)
         onProgress?.(percentComplete)
       }
     })
 
     xhr.addEventListener("load", () => {
-      if (xhr.status === 200) {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100)
         resolve(JSON.parse(xhr.response))
       } else {
-        reject(new Error(`Upload failed with status ${xhr.status}`))
+        const errorMessage = (() => {
+          try {
+            return JSON.parse(xhr.response).detail || "Upload failed"
+          } catch {
+            return "Upload failed"
+          }
+        })()
+        reject(new Error(errorMessage))
       }
     })
 
-    xhr.addEventListener("error", () => {
-      reject(new Error("Upload failed"))
-    })
+    xhr.addEventListener("error", () => reject(new Error("Network error occurred")))
+    xhr.addEventListener("abort", () => reject(new Error("Upload was aborted")))
 
     xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/upload`)
     xhr.send(formData)
