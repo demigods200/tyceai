@@ -169,7 +169,7 @@ export default function Toolbar() {
             continue
           }
 
-          if (entry.intersectionRatio <= 0.75) {
+          if (entry.intersectionRatio <= 0.5) {
             setDifference((diff) => Math.min(diff, idx))
             entry.target.style.opacity = 0
             entry.target.style.pointerEvents = "none"
