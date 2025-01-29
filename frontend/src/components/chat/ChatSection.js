@@ -67,11 +67,6 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const role = useUserRole()
   const [isGenerating, setIsGenerating] = useState(false)
 
-  // scroll to latest message whenever messages array changes
-  useEffect(() => {
-    chatboxRef.current.children[1].scrollBy({ top: 200, behavior: "smooth" })
-  }, [messages])
-
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!inputMessage.trim() || isLoading || isUploading) return
