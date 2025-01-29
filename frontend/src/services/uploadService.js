@@ -79,3 +79,34 @@ export async function uploadFilesToS3(files, onProgress, onComplete, onError) {
     throw error // Re-throw to let the component handle the error
   }
 }
+
+export async function uploadToKnowledgeBase(file, onProgress) {
+  const formData = new FormData()
+  formData.append("file", file)
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) {
+        const percentComplete = (event.loaded / event.total) * 100
+        onProgress?.(percentComplete)
+      }
+    })
+
+    xhr.addEventListener("load", () => {
+      if (xhr.status === 200) {
+        resolve(JSON.parse(xhr.response))
+      } else {
+        reject(new Error(`Upload failed with status ${xhr.status}`))
+      }
+    })
+
+    xhr.addEventListener("error", () => {
+      reject(new Error("Upload failed"))
+    })
+
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/upload`)
+    xhr.send(formData)
+  })
+}

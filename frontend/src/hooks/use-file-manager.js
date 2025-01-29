@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react"
 import { useToast } from "@/hooks/use-toast"
+import { uploadFilesToS3 } from "@/services/uploadService"
+
+import { validateFiles } from "@/lib/fileUtils"
 
 export function useFileManager(folder) {
   const [files, setFiles] = useState([])
@@ -39,6 +42,44 @@ export function useFileManager(folder) {
       })
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const handleFileUpload = async (files) => {
+    if (!files.length) return
+
+    const { validFiles, hasInvalidFiles } = validateFiles(files)
+
+    if (hasInvalidFiles) {
+      toast({
+        variant: "destructive",
+        title: "Invalid file type",
+        description: "Some files were not uploaded. Please check the allowed file types.",
+      })
+    }
+
+    if (validFiles.length === 0) return
+
+    try {
+      const fileUploads = validFiles.map((file) => {
+        const newFile = new File([file], `${folder}/${file.name}`, { type: file.type })
+        return newFile
+      })
+
+      await uploadFilesToS3(fileUploads, handleUploadProgress, handleUploadComplete, (error) => {
+        toast({
+          variant: "destructive",
+          title: "Upload failed",
+          description: "There was an error uploading your files.",
+        })
+      })
+
+      toast({
+        title: "Success",
+        description: "Files uploaded successfully",
+      })
+    } catch (error) {
+      // Error handling is already done in the onError callback
     }
   }
 
@@ -120,6 +161,7 @@ export function useFileManager(folder) {
     files,
     uploadProgress,
     isLoading,
+    handleFileUpload,
     handleUploadProgress,
     handleUploadComplete,
     handleDownload,
