@@ -12,7 +12,7 @@ export default function PromptFieldButton() {
       onSubmit={(vals) => {
         editor.chain().focus().addPromptField(vals).run()
       }}>
-      <Toggle pressed={false} value="prompt-field" aria-label="add prompt field" asChild>
+      <Toggle pressed={false} value="prompt-field" aria-label="Add prompt field" asChild>
         <TextCursorIcon />
       </Toggle>
     </PromptFieldForm>

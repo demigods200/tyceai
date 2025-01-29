@@ -22,7 +22,7 @@ export default function ImagePicker() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Toggle value="Link" pressed={false} aria-label="Toggle Link">
+        <Toggle value="Link" pressed={false} aria-label="Toggle Image">
           <ImageIcon />
         </Toggle>
       </DialogTrigger>

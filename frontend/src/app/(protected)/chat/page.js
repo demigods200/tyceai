@@ -16,6 +16,7 @@ function ChatPage() {
   const templateName = searchParams.get("template")
   const [attachedFiles, setAttachedFiles] = useState([])
   const { sendMessage } = useChat()
+  const { setMessages } = useChatStore()
   const { getFiles, clearFiles } = useIndexedDB()
   const { messages } = useChatStore()
   const { setTitle } = useNavbarTitle()
@@ -36,15 +37,23 @@ function ChatPage() {
           const files = await getFiles()
           setAttachedFiles(files)
 
+          let initialMessage
           if (templateName) {
             const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
-            const initialMessage = {
+            initialMessage = {
               role: "user",
               content: `I want to generate a contract with a template ${templateName} in location "${templateUrl}".`,
             }
-            await sendMessage(initialMessage)
-            await clearFiles()
+          } else {
+            const message = sessionStorage.getItem("initialMessage")
+            initialMessage = {
+              role: "user",
+              content: message ?? "Hi",
+            }
           }
+          setMessages([])
+          await sendMessage(initialMessage)
+          await clearFiles()
         }
       } catch (error) {
         console.error("Error in chat initialization:", error)
@@ -73,7 +82,7 @@ function ChatPage() {
   }, [messages])
 
   return (
-    <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto p-4">
+    <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto">
       <ChatSection attachedFiles={attachedFiles} onSendMessage={sendMessage} showQuickActions={true} />
     </div>
   )
