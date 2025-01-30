@@ -163,7 +163,7 @@ export default function HomePage() {
                     ...files,
                   ].map((item) => (
                     <Button
-                      key={item.id}
+                      key={item.path}
                       variant="secondary"
                       onClick={item.isStatic ? undefined : () => handleTemplateClick(item.name)}
                       className="bg-gray-700 text-white hover:bg-gray-600 shadow-md transition-all duration-200 ease-in-out transform hover:scale-105">

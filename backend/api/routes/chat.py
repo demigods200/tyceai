@@ -35,19 +35,19 @@ search_knowledge_base_tool = {
     "type": "function",
     "function": {
         "name": "search_knowledge_base",
-        "description": "Knowledge Base is a database of documents of a company's past projects. User can search for relevant past documents to help generate a contract. This tool should be triggered when user asks to search for relevant past documents from a knowledge base. The search is based on the query_text which is information about this new project that user is trying to generate a contract for. This information query_text is user's messages from the current chat thread/history about the project. User can also specify how many documents they are searching for which will be the `n_documents` parameter. The function call will return a list of Documents, where Document is a dict",
+        "description": "Knowledge Base is a database of documents of a company's past projects. User can search for relevant past documents to help generate a contract. This tool should be triggered when user asks to search for relevant past documents from a knowledge base. The search is based on the query_text which is information about this new project that user is trying to generate a contract for. This information query_text is user's messages from the current chat thread/history about the project. User can also specify how many documents they are searching for which will be the `n_documents` parameter. The function call will return a list of Documents, where Document is a dict. The type of search that will be performed is a hybrid search - keyword and semantic search.",
         "parameters": {
             "type": "object",
             "properties": {
                 "query_text": {
                     "type": "string",
-                    "description": "The query text to search for in the knowledge base. This is user's messages from the chat thread/history about the project.",
+                    "description": "The query text to search for in the knowledge base. This is based on user's messages from the chat thread/history about the project. A part of this text_query should be a summary in full sentences, and one sentence should be a list of keywords which is used in keyword search. Could be 4 sentences maximum.",
                 },
                 "n_documents": {
                     "type": "number",
-                    "description": "The number of documents to search for and return. This is also the number of nearest neighbors. If not specified, the default is 3.",
+                    "description": "The number of documents of the hybrid search to return . If not specified, the default is 3.",
                     "minimum": 1,
-                    "maximum": 3,
+                    "maximum": 5,
                 },
             },
             "required": ["query_text", "n_documents"],

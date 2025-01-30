@@ -141,7 +141,7 @@ class KnowledgeBaseService:
         await session.refresh(doc)
         return doc
 
-    async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> List[int]:
+    async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> List[str]:
         s3_client = boto3.client(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -157,7 +157,7 @@ class KnowledgeBaseService:
             return []
         print(f"Ingesting {len(objects_response['Contents'])} documents from {s3_folder_path}")
 
-        doc_ids = []
+        doc_file_paths = []
         for obj in objects_response["Contents"]:
             key = obj["Key"]
             if key.endswith("/"):  # skip folders
@@ -174,13 +174,13 @@ class KnowledgeBaseService:
                 )
 
                 doc = await self.ingest_document(session, file, key)
-                doc_ids.append(doc.id)
+                doc_file_paths.append(doc.file_path)
                 print(f"Successfully ingested document from S3 key: {key}")
             except Exception as e:
                 print(f"Failed to ingest document {key}: {str(e)}")
                 continue
 
-        return doc_ids
+        return doc_file_paths
 
     async def delete_document(self, session: AsyncSession, file_path: str):
         """Delete a document from the database."""
@@ -202,14 +202,14 @@ class KnowledgeBaseService:
         hybrid_query = text(
             """
             WITH semantic_search AS (
-                SELECT id,
+                SELECT file_path,
                     RANK() OVER (ORDER BY embedding <=> :embedding) AS rank
                 FROM knowledge_base_documents
                 ORDER BY embedding <=> :embedding
                 LIMIT :initial_limit
             ),
             keyword_search AS (
-                SELECT id,
+                SELECT file_path,
                     RANK() OVER (ORDER BY ts_rank_cd(fts, query) DESC) AS rank
                 FROM knowledge_base_documents, plainto_tsquery('english', :query) query
                 WHERE fts @@ query
@@ -218,23 +218,24 @@ class KnowledgeBaseService:
             ),
             ranked_results AS (
                 SELECT
-                    COALESCE(semantic_search.id, keyword_search.id) AS id,
+                    COALESCE(semantic_search.file_path, keyword_search.file_path) AS file_path,
                     COALESCE(1.0 / (:k + semantic_search.rank), 0.0) +
                     COALESCE(1.0 / (:k + keyword_search.rank), 0.0) AS score
                 FROM semantic_search
-                FULL OUTER JOIN keyword_search ON semantic_search.id = keyword_search.id
+                FULL OUTER JOIN keyword_search ON semantic_search.file_path = keyword_search.file_path
                 ORDER BY score DESC
                 LIMIT :limit
             )
             SELECT
-                r.id,
+                r.file_path,
+                d.id,
                 r.score,
                 d.file_name,
                 d.title,
                 d.client_name,
                 d.project_name
             FROM ranked_results r
-            JOIN knowledge_base_documents d ON r.id = d.id
+            JOIN knowledge_base_documents d ON r.file_path = d.file_path
             ORDER BY r.score DESC
         """
         )
