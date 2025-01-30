@@ -2,19 +2,19 @@ from io import BytesIO
 
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.session import get_db
-from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse, UploadKnowledgeBaseResponse
 from models.s3 import S3Folder
 from services.knowledge_base_service import KnowledgeBaseService
 
 router = APIRouter(prefix="/knowledge-base", tags=["knowledge-base"])
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(file: UploadFile = File(...), session: AsyncSession = Depends(get_db)):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     try:
@@ -32,8 +32,6 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
 
         try:
             s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
-            # Reset file pointer for later processing for database ingestion
-            await file.seek(0)
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "Unknown")
             if error_code == "NoSuchBucket":
@@ -47,7 +45,7 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
         try:
             file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
             knowledge_base_service = KnowledgeBaseService()
-            doc = await knowledge_base_service.ingest_document(session, file_copy)
+            doc = await knowledge_base_service.ingest_document(session, file_copy, s3_key)
         except Exception as e:
             # If database ingestion fails, delete the file from S3
             try:
@@ -58,11 +56,52 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
 
             raise HTTPException(status_code=500, detail=f"Failed to ingest document into database: {str(e)}")
 
-        return {"document_id": doc.id}
+        return {"file_path": doc.file_path}
     except Exception as e:
         # Handle any other unexpected errors
         print(e)
         raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
+
+
+@router.delete("/{file_path:path}")
+async def delete_knowledge_base_file(file_path: str, session: AsyncSession = Depends(get_db)):
+    print("file_path", file_path)
+    """Delete a file from S3 and database atomically."""
+    try:
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        # 1. Delete from database first
+        knowledge_base_service = KnowledgeBaseService()
+        await knowledge_base_service.delete_document(session, file_path)
+
+        # 2. Delete from S3
+        try:
+            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=file_path)
+        except ClientError as e:
+            # If S3 deletion fails, we should try to restore the database record
+            try:
+                await session.rollback()
+                raise HTTPException(
+                    status_code=500, detail=f"Failed to delete from S3, operation rolled back: {str(e)}"
+                )
+            except Exception as restore_error:
+                # CRITICAL ERROR - we couldn't restore DB consistency, it's in an inconsistent state
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"CRITICAL error: S3 deletion failed and database rollback failed. Manual intervention required. {str(restore_error)}",
+                )
+
+        return Response(status_code=204)
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error deleting document: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponse)

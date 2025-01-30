@@ -2,7 +2,8 @@
 CREATE EXTENSION IF NOT EXISTS "vector";
 
 CREATE TABLE knowledge_base_documents (
-    id bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    file_path text PRIMARY KEY,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     file_name text NOT NULL,
     title text NOT NULL,
     client_name text NOT NULL,

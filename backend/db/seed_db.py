@@ -37,11 +37,12 @@ async def ingest_documents_on_startup():
     s3_folder_path = S3Folder.KNOWLEDGE_BASE_UPLOADS.value
     async with get_db_session() as session:
         doc_ids = await knowledge_base_service.ingest_documents_from_s3(session, s3_folder_path)
-        print(f"Ingested {len(doc_ids)} documents from '{s3_folder_path}' on startup")
+        print(f"Ingested {len(doc_ids)} documents from '{s3_folder_path}' on startup!")
 
 
 async def main():
     """Seed database with initial documents."""
+    print("Waiting for database to be ready...")
     db_ready = await wait_for_db()
     if not db_ready:
         return

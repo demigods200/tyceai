@@ -15,19 +15,19 @@ async def test_search():
     knowledge_base_service = KnowledgeBaseService()
 
     # Test documents with distinct content
-    test_documents = [
-        "OpenAI is a leading AI research company known for developing ChatGPT.",
-        "Python is a popular programming language used in data science and web development.",
-        "PostgreSQL is an open-source relational database with powerful features.",
-        "Vector search enables semantic similarity matching in document retrieval.",
-        "Machine learning algorithms can learn patterns from training data.",
-    ]
+    test_documents = {
+        "test-ClientA-ProjectX.txt": "OpenAI is a leading AI research company known for developing ChatGPT.",
+        "test-ClientB-ProjectY.txt": "Python is a popular programming language used in data science and web development.",
+        "test-ClientC-ProjectZ.txt": "PostgreSQL is an open-source relational database with powerful features.",
+        "test-ClientD-ProjectW.txt": "Vector search enables semantic similarity matching in document retrieval.",
+        "test-ClientE-ProjectV.txt": "Machine learning algorithms can learn patterns from training data.",
+    }
 
     async with get_db_session() as session:
         # Insert test documents
         print("Inserting test documents...")
-        for content in test_documents:
-            doc = await knowledge_base_service.ingest_document(session=session, content=content)
+        for path, content in test_documents.items():
+            doc = await knowledge_base_service.ingest_document(session=session, content=content, s3_key=path)
             print(f"Inserted document: {content[:50]}...")
 
         # Test different search queries

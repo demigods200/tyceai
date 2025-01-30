@@ -3,6 +3,14 @@ from typing import List
 from pydantic import BaseModel
 
 
+class UploadKnowledgeBaseResponse(BaseModel):
+    file_path: str
+
+
+class DeleteKnowledgeBaseRequest(BaseModel):
+    file_path: str
+
+
 class SearchKnowledgeBaseRequest(BaseModel):
     query_text: str
     n_documents: int
@@ -10,6 +18,7 @@ class SearchKnowledgeBaseRequest(BaseModel):
 
 class KnowledgeBaseDocumentResponse(BaseModel):
     # TODO: map this to the KnowledgeBaseDocument SQLAlchemy model
+    file_path: str
     id: int
     score: float
     file_name: str

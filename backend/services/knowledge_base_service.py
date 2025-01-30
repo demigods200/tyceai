@@ -15,7 +15,7 @@ from docling.pipeline.simple_pipeline import SimplePipeline
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
@@ -119,20 +119,16 @@ class KnowledgeBaseService:
         title = response.choices[0].message.content
         return title
 
-    async def ingest_document(
-        self,
-        session: AsyncSession,
-        file: UploadFile,
-    ) -> KnowledgeBaseDocument:
+    async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> KnowledgeBaseDocument:
         """Process and ingest a document into the knowledge base."""
         content = await self.process_file_content(file)
         embedding = self.generate_embedding(content)
 
         client_name, project_name = await self.parse_filename(file.filename)
-
         title = await self.generate_title(content)
 
         doc = KnowledgeBaseDocument(
+            file_path=s3_key,
             file_name=file.filename,
             title=title,
             client_name=client_name,
@@ -177,14 +173,26 @@ class KnowledgeBaseService:
                     filename=key.split("/")[-1], file=BytesIO(file_content)  # Get just the filename from the S3 key
                 )
 
-                doc = await self.ingest_document(session, file)
+                doc = await self.ingest_document(session, file, key)
                 doc_ids.append(doc.id)
-                print(f"Successfully ingested document from S3: {key}")
+                print(f"Successfully ingested document from S3 key: {key}")
             except Exception as e:
                 print(f"Failed to ingest document {key}: {str(e)}")
                 continue
 
         return doc_ids
+
+    async def delete_document(self, session: AsyncSession, file_path: str):
+        """Delete a document from the database."""
+        try:
+            query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
+            result = await session.execute(query)
+            if result.rowcount == 0:
+                raise HTTPException(status_code=404, detail=f"DB: Document with file_path '{file_path}' not found")
+            await session.commit()
+        except Exception as e:
+            await session.rollback()
+            raise e
 
     async def search_documents(
         self, session: AsyncSession, query: SearchKnowledgeBaseRequest
