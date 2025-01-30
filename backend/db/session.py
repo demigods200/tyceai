@@ -1,20 +1,19 @@
-import os
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
 from pgvector.psycopg import register_vector_async
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-load_dotenv()
+from backend.config import settings
 
-# Use postgresql+psycopg:// for psycopg v3
-DATABASE_URL = os.getenv("DATABASE_URL", "").replace("postgresql://", "postgresql+psycopg://")
+database_url = settings.database_url
 
-if not DATABASE_URL:
+if not database_url:
     raise ValueError("DATABASE_URL must be set")
 
-engine = create_async_engine(DATABASE_URL, pool_size=5, max_overflow=10, pool_pre_ping=True)
+engine = create_async_engine(
+    database_url, pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_POOL_SIZE * 2, pool_pre_ping=True
+)
 
 
 # Register vector type with psycopg
