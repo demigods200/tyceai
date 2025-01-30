@@ -98,8 +98,8 @@ export function useFileManager(folder) {
     })
 
     const newFile = {
-      id: fileName,
       name: fileName.split("/").pop(),
+      path: fileName,
       size: fileSize,
       uploadDate: new Date().toISOString(),
       isFolder: false,
@@ -113,7 +113,7 @@ export function useFileManager(folder) {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
           new URLSearchParams({
-            key: file.id,
+            key: file.path,
           }),
       )
 
@@ -137,12 +137,12 @@ export function useFileManager(folder) {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/delete`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: file.id }),
+        body: JSON.stringify({ key: file.path }),
       })
 
       if (!response.ok) throw new Error("Failed to delete file")
 
-      setFiles(files.filter((f) => f.id !== file.id))
+      setFiles(files.filter((f) => f.path !== file.path))
 
       toast({
         title: "Success",

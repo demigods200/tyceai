@@ -65,7 +65,7 @@ export default function FileList({ files, uploadProgress, onDownload, onDelete, 
       {/* File List */}
       {files.map((file) => (
         <div
-          key={file.id}
+          key={file.path}
           className={`grid grid-cols-[1fr,200px,100px,50px] gap-4 px-4 py-3 border-b hover:bg-gray-100 items-center text-sm ${
             onFileSelect ? "cursor-pointer" : ""
           }`}

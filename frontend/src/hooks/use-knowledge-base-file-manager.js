@@ -31,7 +31,6 @@ export function useKnowledgeBaseFileManager() {
       const sortedFiles = data
         .filter((file) => !file.isFolder)
         .sort((a, b) => new Date(b.uploadDate) - new Date(a.uploadDate))
-
       setFiles(sortedFiles)
     } catch (error) {
       console.error("Error fetching files:", error)
@@ -67,10 +66,10 @@ export function useKnowledgeBaseFileManager() {
         })
 
         const newFile = {
-          id: `${S3Folder.KNOWLEDGE_BASE_UPLOADS}/${file.name}`,
           name: file.name,
-          size: file.size,
+          path: `${S3Folder.KNOWLEDGE_BASE_UPLOADS}/${file.name}`,
           uploadDate: new Date().toISOString(),
+          size: file.size,
           isFolder: false,
         }
 
@@ -103,25 +102,27 @@ export function useKnowledgeBaseFileManager() {
     if (!confirm("Are you sure you want to delete this file?")) return
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/delete`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: file.id }),
-      })
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/${encodeURIComponent(file.path)}`,
+        {
+          method: "DELETE",
+        },
+      )
 
       if (!response.ok) throw new Error("Failed to delete file")
 
-      setFiles(files.filter((f) => f.id !== file.id))
+      setFiles(files.filter((f) => f.path !== file.path))
 
       toast({
         title: "Success",
         description: "File deleted successfully",
       })
     } catch (error) {
+      console.error("Error deleting file:", error)
       toast({
         variant: "destructive",
         title: "Delete failed",
-        description: "Could not delete the file.",
+        description: error.message || "Could not delete the file.",
       })
     }
   }
@@ -131,7 +132,7 @@ export function useKnowledgeBaseFileManager() {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
           new URLSearchParams({
-            key: file.id,
+            key: file.path,
           }),
       )
 
