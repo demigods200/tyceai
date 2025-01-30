@@ -11,10 +11,10 @@ from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBas
 from models.s3 import S3Folder
 from services.knowledge_base_service import KnowledgeBaseService
 
-router = APIRouter(prefix="/knowledge-base", tags=["knowledge-base"])
+router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])
 
 
-@router.post("/upload", response_model=UploadKnowledgeBaseResponse)
+@router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(file: UploadFile = File(...), session: AsyncSession = Depends(get_db)):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     try:

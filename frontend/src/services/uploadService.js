@@ -114,7 +114,7 @@ export async function uploadToKnowledgeBase(file, onProgress) {
     xhr.addEventListener("error", () => reject(new Error("Network error occurred")))
     xhr.addEventListener("abort", () => reject(new Error("Upload was aborted")))
 
-    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/upload`)
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document`)
     xhr.send(formData)
   })
 }

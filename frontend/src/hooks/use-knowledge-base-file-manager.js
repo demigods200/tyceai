@@ -103,7 +103,7 @@ export function useKnowledgeBaseFileManager() {
 
     try {
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/${encodeURIComponent(file.path)}`,
+        `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/${encodeURIComponent(file.path)}`,
         {
           method: "DELETE",
         },

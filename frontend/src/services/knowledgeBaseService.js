@@ -1,6 +1,6 @@
 export async function callSearchKnowledgeBase({ query_text, n_documents }) {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base/search`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/search`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

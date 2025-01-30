@@ -1,5 +1,5 @@
 import json
-from typing import AsyncGenerator, Dict, List, Optional
+from typing import AsyncGenerator, Dict, List
 
 import boto3
 from bs4 import BeautifulSoup
@@ -9,6 +9,7 @@ from litellm import acompletion
 from config import settings
 from models.chat import AssistantMessage, Message, UserMessage
 from models.s3 import ALLOWED_FILE_EXTENSIONS
+from services.tools import generate_questions_tool, search_knowledge_base_tool
 
 
 class ChatService:
@@ -184,9 +185,7 @@ After this first message, you can answer user's questions or trigger tools or do
                 tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
         return formatted_msg
 
-    async def generate_response(
-        self, messages: List[Message], tools: Optional[list] = None
-    ) -> AsyncGenerator[str, None]:
+    async def generate_response(self, messages: List[Message]) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
         formatted_messages = [{"role": "system", "content": self.system_prompt}]
         messages = await self.enhance_messages_content_with_attachments(messages)
@@ -198,7 +197,7 @@ After this first message, you can answer user's questions or trigger tools or do
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.1,
-                tools=tools,
+                tools=[generate_questions_tool, search_knowledge_base_tool],
                 tool_choice="auto",
             )
 
