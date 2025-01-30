@@ -102,13 +102,14 @@ class KnowledgeBaseService:
 
         return parts[1], parts[2].rsplit(".", 1)[0]  # Remove file extension from project name
 
-    async def generate_title(self, content: str) -> str:
+    async def generate_title(self, content: str, max_chars: int = 80) -> str:
         """Generate a title for the document using AI."""
         messages = [
-            {"role": "system", "content": "You are a helpful AI Assistant"},
+            {"role": "system", "content": "You are a helpful AI Assistant."},
             {
                 "role": "user",
-                "content": f"Generate a concise and descriptive title (maximum 40 characters) for this document. Here's the content:\n\n{content[:1000]}...",
+                "content": f"""<document>{content[:3000]}</document>\n
+                <instructions>Generate a concise and descriptive title for the document above.. Title should be maximum {max_chars} characters. Title should be a single sentence. Title have to be descriptive, for example, if the document is a statement of work for a project, the title should describe what the project is about. Don't include any quotes or any other information, just return the title.</instructions>""",
             },
         ]
 
@@ -233,7 +234,8 @@ class KnowledgeBaseService:
                 d.file_name,
                 d.title,
                 d.client_name,
-                d.project_name
+                d.project_name,
+                d.content
             FROM ranked_results r
             JOIN knowledge_base_documents d ON r.file_path = d.file_path
             ORDER BY r.score DESC

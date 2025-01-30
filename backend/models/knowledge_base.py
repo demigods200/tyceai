@@ -25,6 +25,7 @@ class KnowledgeBaseDocumentResponse(BaseModel):
     title: str
     client_name: str
     project_name: str
+    content: str
 
 
 class SearchKnowledgeBaseResponse(BaseModel):
