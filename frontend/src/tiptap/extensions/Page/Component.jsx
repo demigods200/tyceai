@@ -1,0 +1,27 @@
+import { NodeViewContent, NodeViewWrapper } from "@tiptap/react"
+
+export default function Component(props) {
+  const padding = {
+    paddingTop: `${props.node.attrs.marginTop}px`,
+    paddingBottom: `${props.node.attrs.marginBottom}px`,
+    paddingLeft: `${props.node.attrs.marginLeft}px`,
+    paddingRight: `${props.node.attrs.marginRight}px`,
+  }
+
+  return (
+    <NodeViewWrapper>
+      <section
+        className="border border-neutral-200 my-2 bg-white mx-auto font-serif select-none"
+        style={{
+          // aspectRatio: "1/1.414",
+          maxWidth: 794,
+          color: "black",
+          fontFamily: "Times New Roman",
+          userSelect: "none",
+          ...padding,
+        }}>
+        <NodeViewContent className="content" />
+      </section>
+    </NodeViewWrapper>
+  )
+}

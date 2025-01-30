@@ -3,7 +3,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import chat, document, hello, knowledge_base, s3
+from api.routes import ai, chat, document, hello, knowledge_base, s3
 from config import settings
 
 DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1")
@@ -24,3 +24,4 @@ app.include_router(chat.router)
 app.include_router(document.router)
 app.include_router(s3.router)
 app.include_router(knowledge_base.router)
+app.include_router(ai.router)

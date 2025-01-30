@@ -1,6 +1,8 @@
 services:
   frontend:
-    build: frontend
+    build:
+      context: frontend
+      dockerfile: Dockerfile
     depends_on:
       - backend
     env_file:
@@ -15,7 +17,9 @@ services:
           action: rebuild
 
   backend:
-    build: backend
+    build:
+      context: backend
+      dockerfile: local.Dockerfile
     depends_on:
       db:
         condition: service_healthy

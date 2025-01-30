@@ -4,6 +4,7 @@ import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 const USER_ROLES = {
   DEMO_USER: "demo",
   REGULAR_USER: "regular",
+  DEVELOPER_USER: "developer",
 }
 
 function useUserRole() {
@@ -11,11 +12,14 @@ function useUserRole() {
   const [role, setRole] = useState(null)
 
   useEffect(() => {
+    supabase.auth.startAutoRefresh()
     async function getUser() {
       const {
-        data: { user },
+        data: {
+          session: { user },
+        },
         error,
-      } = await supabase.auth.getUser()
+      } = await supabase.auth.getSession()
       if (error) {
         console.error("Error fetching user:", error.message)
         return
@@ -24,6 +28,9 @@ function useUserRole() {
     }
 
     getUser()
+    return () => {
+      supabase.auth.stopAutoRefresh()
+    }
   }, [supabase])
 
   return role

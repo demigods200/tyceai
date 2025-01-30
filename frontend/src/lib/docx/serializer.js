@@ -1,0 +1,102 @@
+import { Document, SectionType } from "docx"
+import { defaultMarks, defaultNodes, DocxSerializerState } from "prosemirror-docx"
+
+import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
+import { numbering } from "./styles/numbering"
+
+/** @type {import("prosemirror-docx").NodeSerializer} */
+const nodeSerializer = {
+  ...defaultNodes,
+  heading(state, node) {
+    node.attrs.textAlign ??= "left"
+    state.addParagraphOptions({ alignment: node.attrs.textAlign })
+    defaultNodes.heading(state, node)
+  },
+  paragraph(state, node) {
+    defaultNodes.paragraph(state, node)
+  },
+  page(state, node) {
+    state.renderContent(node)
+  },
+  promptField(state, node) {
+    state.renderContent(node)
+  },
+  // TODO: Simplify the list implementation and allow different numbering formats in future
+  orderedList(state, node) {
+    if (!state.currentNumbering) {
+      const nextId = "1/a/i"
+      state.currentNumbering = { reference: nextId, level: 0 }
+    } else {
+      const { reference, level } = state.currentNumbering
+      state.currentNumbering = { reference, level: level + 1 }
+    }
+    state.renderContent(node)
+    if (state.currentNumbering.level === 0) {
+      delete state.currentNumbering
+    } else {
+      const { reference, level } = state.currentNumbering
+      state.currentNumbering = { reference, level: level - 1 }
+    }
+  },
+  bulletList(state, node) {
+    if (!state.currentNumbering) {
+      const nextId = "●/○/■"
+      state.currentNumbering = { reference: nextId, level: 0 }
+    } else {
+      const { reference, level } = state.currentNumbering
+      state.currentNumbering = { reference, level: level + 1 }
+    }
+    state.renderContent(node)
+    if (state.currentNumbering.level === 0) {
+      delete state.currentNumbering
+    } else {
+      const { reference, level } = state.currentNumbering
+      state.currentNumbering = { reference, level: level - 1 }
+    }
+  },
+  listItem: defaultNodes.list_item,
+  hardBreak: defaultNodes.hard_break,
+  table(state, node) {
+    state.table(node, { tableOptions: { width: { size: "100%" } } })
+  },
+}
+
+/** @type {import("prosemirror-docx").MarkSerializer} */
+const markSerializer = {
+  ...defaultMarks,
+  textStyle(state, node, mark) {
+    mark.attrs.color ||= undefined
+    mark.attrs.fontFamily ||= undefined
+    mark.attrs.fontSize ||= 12
+    return { color: mark.attrs.color, font: mark.attrs.fontFamily, size: `${mark.attrs.fontSize}pt` }
+  },
+}
+
+export default function docxSerializer(content) {
+  const state = new DocxSerializerState(nodeSerializer, markSerializer, {})
+  state.renderContent(content)
+  const doc = new Document({
+    footnotes: state.footnotes,
+    numbering,
+    styles: {
+      default: {
+        heading1,
+        heading2,
+        heading3,
+        heading4,
+        heading5,
+        heading6,
+        document,
+      },
+    },
+    sections: [
+      {
+        properties: {
+          type: SectionType.CONTINUOUS,
+        },
+        children: state.children,
+      },
+    ],
+  })
+  return doc
+}

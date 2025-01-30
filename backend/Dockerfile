@@ -21,8 +21,4 @@ COPY . .
 ENV PORT=8000
 EXPOSE $PORT
 
-RUN chmod +x /app/db/seed_db.py
-
-RUN echo "Database seeding will ingest documents from S3 and may take a few minutes..."
-
-CMD python /app/db/seed_db.py && uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+CMD uvicorn main:app --host 0.0.0.0 --port 8000
