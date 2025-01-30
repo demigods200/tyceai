@@ -355,7 +355,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
         </div>
       )}
 
-      <div className={cn("flex flex-col h-full", containerClassName)}>
+      <div className={cn("flex flex-col h-full py-4", containerClassName)}>
         <ScrollArea className="flex-1" ref={chatboxRef}>
           <div className="space-y-4 py-4">
             {messages

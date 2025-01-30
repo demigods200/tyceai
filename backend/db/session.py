@@ -4,7 +4,7 @@ from pgvector.psycopg import register_vector_async
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from backend.config import settings
+from config import settings
 
 database_url = settings.database_url
 

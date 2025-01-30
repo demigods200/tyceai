@@ -16,11 +16,11 @@ class Settings(BaseSettings):
 
     # Database Connection Settings
     DATABASE_URL: str | None = None
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
     POSTGRES_HOST: str = "db"
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str
-    POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
 
     # Database settings
     DB_POOL_SIZE: int = 5
