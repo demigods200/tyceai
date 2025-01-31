@@ -151,7 +151,10 @@ export default function HomePage() {
               {isLoading
                 ? // Show skeleton loaders for all buttons while loading
                   [...Array(staticButtons.length + 3)].map((_, index) => (
-                    <div key={index} className="h-10 w-16 bg-gray-300 animate-pulse rounded-md" />
+                    <div
+                      key={`skeleton-${index}`}
+                      className="h-10 w-16 bg-gray-300 animate-pulse rounded-md"
+                    />
                   ))
                 : // Show all buttons once loading is complete
                   [
@@ -159,6 +162,7 @@ export default function HomePage() {
                       id: text,
                       name: text,
                       isStatic: true,
+                      path: `static-${text}`, // Add unique path for static buttons
                     })),
                     ...files,
                   ].map((item) => (
