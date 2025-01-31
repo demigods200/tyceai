@@ -1,0 +1,114 @@
+from io import BytesIO
+
+import boto3
+from botocore.exceptions import ClientError
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from config import settings
+from db.session import get_db
+from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse, UploadKnowledgeBaseResponse
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
+
+router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])
+
+
+@router.post("/", response_model=UploadKnowledgeBaseResponse)
+async def upload_knowledge_base_file(file: UploadFile = File(...), session: AsyncSession = Depends(get_db)):
+    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
+    try:
+        # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
+        file_content = await file.read()
+
+        # 1. Upload to S3
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+        s3_key = f"{S3Folder.KNOWLEDGE_BASE_UPLOADS.value}/{file.filename}"
+
+        try:
+            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
+        except ClientError as e:
+            error_code = e.response.get("Error", {}).get("Code", "Unknown")
+            if error_code == "NoSuchBucket":
+                raise HTTPException(status_code=503, detail="S3 bucket not found")
+            elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+            else:
+                raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+
+        # 2. Only proceed with database ingestion if S3 upload succeeded
+        try:
+            file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
+            knowledge_base_service = KnowledgeBaseService()
+            doc = await knowledge_base_service.ingest_document(session, file_copy, s3_key)
+        except Exception as e:
+            # If database ingestion fails, delete the file from S3
+            try:
+                s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+            except ClientError as s3_error:
+                # Log the cleanup failure but raise the original database error
+                print(f"Failed to cleanup S3 file after database error: {str(s3_error)}")
+
+            raise HTTPException(status_code=500, detail=f"Failed to ingest document into database: {str(e)}")
+
+        return {"file_path": doc.file_path}
+    except Exception as e:
+        # Handle any other unexpected errors
+        print(e)
+        raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
+
+
+@router.delete("/{file_path:path}")
+async def delete_knowledge_base_file(file_path: str, session: AsyncSession = Depends(get_db)):
+    print("file_path", file_path)
+    """Delete a file from S3 and database atomically."""
+    try:
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+        )
+
+        # 1. Delete from database first
+        knowledge_base_service = KnowledgeBaseService()
+        await knowledge_base_service.delete_document(session, file_path)
+
+        # 2. Delete from S3
+        try:
+            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=file_path)
+        except ClientError as e:
+            # If S3 deletion fails, we should try to restore the database record
+            try:
+                await session.rollback()
+                raise HTTPException(
+                    status_code=500, detail=f"Failed to delete from S3, operation rolled back: {str(e)}"
+                )
+            except Exception as restore_error:
+                # CRITICAL ERROR - we couldn't restore DB consistency, it's in an inconsistent state
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"CRITICAL error: S3 deletion failed and database rollback failed. Manual intervention required. {str(restore_error)}",
+                )
+
+        return Response(status_code=204)
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error deleting document: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
+
+
+@router.post("/search", response_model=SearchKnowledgeBaseResponse)
+async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        return await knowledge_base_service.search_documents(session, request)
+    except Exception as e:
+        print(f"Error searching documents: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")

@@ -1,8 +1,10 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    ENVIRONMENT: str = "dev"
+    ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
 
     MODEL: str
     OPENAI_API_KEY: str
@@ -13,6 +15,17 @@ class Settings(BaseSettings):
     AWS_SECRET_ACCESS_KEY: str
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
+
+    # Database Connection Settings
+    DATABASE_URL: str | None = None
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_HOST: str = "db"
+    POSTGRES_PORT: int = 5432
+    POSTGRES_DB: str
+
+    # Database settings
+    DB_POOL_SIZE: int = 5
 
     class Config:
         case_sensitive = True
@@ -25,15 +38,40 @@ class Settings(BaseSettings):
             return [
                 "https://app.tyce.io",
             ]
+        elif self.ENVIRONMENT == "dev":
+            return [
+                "https://dev.tyce.io",
+            ]
         else:
             return [
                 "http://localhost:3000",
-                "https://dev.tyce.io",
             ]
 
     @property
     def s3_bucket_name(self) -> str:
-        return f"{self.ENVIRONMENT}-{self.S3_BUCKET_NAME_PREFIX}-documents"
+        # we don't have local S3 bucket yet so we are using `dev` S3 bucket
+        prefix = self.ENVIRONMENT if self.ENVIRONMENT != "local" else "dev"
+        return f"{prefix}-{self.S3_BUCKET_NAME_PREFIX}-documents"
+
+    @property
+    def database_url(self) -> str:
+        """
+        Get database URL with psycopg driver, either from DATABASE_URL or construct from parameters.
+        Returns URL in format: postgresql+psycopg://user:password@host:port/dbname
+        """
+        if self.DATABASE_URL:
+            # If DATABASE_URL is provided, we still need to replace it as it might come
+            # from external sources (like DigitalOcean) with postgresql:// format
+            # but SQLAlchemy requires psycopg driver.
+            return self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://")
+
+        db_url = (
+            f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
+            f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+        )
+        db_url = db_url + "?sslmode=require" if self.ENVIRONMENT != "local" else db_url
+
+        return db_url
 
 
 settings = Settings()
