@@ -1,8 +1,10 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    ENVIRONMENT: str = "dev"
+    ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
 
     MODEL: str
     OPENAI_API_KEY: str
@@ -36,15 +38,20 @@ class Settings(BaseSettings):
             return [
                 "https://app.tyce.io",
             ]
+        elif self.ENVIRONMENT == "dev":
+            return [
+                "https://dev.tyce.io",
+            ]
         else:
             return [
                 "http://localhost:3000",
-                "https://dev.tyce.io",
             ]
 
     @property
     def s3_bucket_name(self) -> str:
-        return f"{self.ENVIRONMENT}-{self.S3_BUCKET_NAME_PREFIX}-documents"
+        # we don't have local S3 bucket yet so we are using `dev` S3 bucket
+        prefix = self.ENVIRONMENT if self.ENVIRONMENT != "local" else "dev"
+        return f"{prefix}-{self.S3_BUCKET_NAME_PREFIX}-documents"
 
     @property
     def database_url(self) -> str:
@@ -58,10 +65,13 @@ class Settings(BaseSettings):
             # but SQLAlchemy requires psycopg driver.
             return self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://")
 
-        return (
+        db_url = (
             f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
+        db_url = db_url + "?sslmode=require" if self.ENVIRONMENT != "local" else db_url
+
+        return db_url
 
 
 settings = Settings()

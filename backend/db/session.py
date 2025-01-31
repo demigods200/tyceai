@@ -6,13 +6,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from config import settings
 
-database_url = settings.database_url
-
-if not database_url:
-    raise ValueError("DATABASE_URL must be set")
-
 engine = create_async_engine(
-    database_url, pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_POOL_SIZE * 2, pool_pre_ping=True
+    settings.database_url, pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_POOL_SIZE * 2, pool_pre_ping=True
 )
 
 
