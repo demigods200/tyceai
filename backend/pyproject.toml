@@ -24,6 +24,7 @@ sqlalchemy = {version = ">=2", extras = ["asyncio"]}
 pgvector = "^0.3.6"
 psycopg = {extras = ["binary", "pool"], version = "^3.2.4"}
 python-multipart = "^0.0.20"
+torch = {version = "^2.6.0+cpu", source = "pytorch-cpu-src"}
 docling = "^2.17.0"
 
 
@@ -36,6 +37,12 @@ flake8 = "^7.1.1"
 pre-commit = "^4.0.1"
 langchain-text-splitters = "^0.3.5"
 scikit-learn = "^1.6.1"
+
+
+[[tool.poetry.source]]
+name = "pytorch-cpu-src"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "supplemental"
 
 [build-system]
 requires = ["poetry-core"]
