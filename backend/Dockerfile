@@ -15,6 +15,4 @@ COPY . .
 ENV PORT=8000
 EXPOSE $PORT
 
-RUN chmod +x /app/db/seed_db.py
-
 CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
