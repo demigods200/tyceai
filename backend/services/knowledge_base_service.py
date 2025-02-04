@@ -30,8 +30,10 @@ class KnowledgeBaseService:
     initial_limit = 20  # number of results to fetch from each search method
 
     def __init__(self):
-        pipeline_options = PdfPipelineOptions(do_table_structure=True)
-        pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
+        # assume we are only accepting "digitally-born" documents and no scanned pdfs, therefore no OCR
+        do_ocr = False
+        pipeline_options = PdfPipelineOptions(do_table_structure=True, do_ocr=do_ocr)
+        pipeline_options.table_structure_options.mode = TableFormerMode.FAST  # TableFormerMode.ACCURATE
 
         self.doc_converter = DocumentConverter(
             allowed_formats=[
@@ -100,7 +102,10 @@ class KnowledgeBaseService:
             # If filename doesn't match expected format, use defaults
             return "Unknown Client", "Unknown Project"
 
-        return parts[1], parts[2].rsplit(".", 1)[0]  # Remove file extension from project name
+        return (
+            parts[1],
+            parts[2].rsplit(".", 1)[0],
+        )  # Remove file extension from project name
 
     async def generate_title(self, content: str, max_chars: int = 80) -> str:
         """Generate a title for the document using AI."""
@@ -114,7 +119,12 @@ class KnowledgeBaseService:
         ]
 
         response = await acompletion(
-            model=settings.MODEL, messages=messages, temperature=0.7, stream=False, timeout=45, max_retries=3
+            model=settings.MODEL,
+            messages=messages,
+            temperature=0.7,
+            stream=False,
+            timeout=45,
+            max_retries=3,
         )
 
         title = response.choices[0].message.content
@@ -172,7 +182,8 @@ class KnowledgeBaseService:
 
                 # Create UploadFile object from S3 file
                 file = UploadFile(
-                    filename=key.split("/")[-1], file=BytesIO(file_content)  # Get just the filename from the S3 key
+                    filename=key.split("/")[-1],
+                    file=BytesIO(file_content),  # Get just the filename from the S3 key
                 )
 
                 doc = await self.ingest_document(session, file, key)
@@ -190,7 +201,10 @@ class KnowledgeBaseService:
             query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
             result = await session.execute(query)
             if result.rowcount == 0:
-                raise HTTPException(status_code=404, detail=f"DB: Document with file_path '{file_path}' not found")
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"DB: Document with file_path '{file_path}' not found",
+                )
             await session.commit()
         except Exception as e:
             await session.rollback()
