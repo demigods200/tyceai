@@ -7,20 +7,26 @@ from typing import List
 
 import boto3
 import numpy as np
+from config import settings
+from db.models.knowledge_base_document import KnowledgeBaseDocument
 from docling.backend.docling_parse_v2_backend import DoclingParseV2DocumentBackend
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
-from docling.document_converter import DocumentConverter, PdfFormatOption, WordFormatOption
+from docling.document_converter import (
+    DocumentConverter,
+    PdfFormatOption,
+    WordFormatOption,
+)
 from docling.pipeline.simple_pipeline import SimplePipeline
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
+from models.knowledge_base import (
+    SearchKnowledgeBaseRequest,
+    SearchKnowledgeBaseResponse,
+)
 from sqlalchemy import delete, text
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from config import settings
-from db.models.knowledge_base_document import KnowledgeBaseDocument
-from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
 
 logger = logging.getLogger(__name__)
 
@@ -30,8 +36,12 @@ class KnowledgeBaseService:
     initial_limit = 20  # number of results to fetch from each search method
 
     def __init__(self):
-        pipeline_options = PdfPipelineOptions(do_table_structure=True)
-        pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
+        # assume we are only accepting "digitally-born" documents and no scanned pdfs, therefore no OCR
+        do_ocr = False
+        pipeline_options = PdfPipelineOptions(do_table_structure=True, do_ocr=do_ocr)
+        pipeline_options.table_structure_options.mode = (
+            TableFormerMode.FAST
+        )  # TableFormerMode.ACCURATE
 
         self.doc_converter = DocumentConverter(
             allowed_formats=[
@@ -50,14 +60,20 @@ class KnowledgeBaseService:
             },
         )
 
-    def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> np.array:
+    def generate_embedding(
+        self, text: str, model_name: str = "text-embedding-3-large"
+    ) -> np.array:
         input_token_limit = {
             "text-embedding-3-large": 8191,
             "text-embedding-3-small": 8191,
         }
-        max_chars = input_token_limit[model_name] * 3  # TODO: assume 3 tokens per char for now
+        max_chars = (
+            input_token_limit[model_name] * 3
+        )  # TODO: assume 3 tokens per char for now
         if len(text) > max_chars:
-            logger.info(f"Truncating input text for embedding generation from {len(text)} to {max_chars} characters.")
+            logger.info(
+                f"Truncating input text for embedding generation from {len(text)} to {max_chars} characters."
+            )
             text = text[:max_chars]
 
         response = embedding(model=model_name, input=[text])
@@ -73,7 +89,9 @@ class KnowledgeBaseService:
             return content.decode("utf-8")
 
         if file_ext not in ["pdf", "docx", "pptx", "md"]:
-            raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
+            raise HTTPException(
+                status_code=400, detail=f"Unsupported file format: {file_ext}"
+            )
 
         # Create a temporary file to use with docling
         with NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as temp_file:
@@ -83,9 +101,13 @@ class KnowledgeBaseService:
 
             try:
                 # Convert document using docling
-                conv_results = list(self.doc_converter.convert_all([Path(temp_file.name)]))
+                conv_results = list(
+                    self.doc_converter.convert_all([Path(temp_file.name)])
+                )
                 if not conv_results:
-                    raise HTTPException(status_code=500, detail="Failed to convert document")
+                    raise HTTPException(
+                        status_code=500, detail="Failed to convert document"
+                    )
                 markdown_content = conv_results[0].document.export_to_markdown()
                 return markdown_content
             finally:
@@ -100,7 +122,10 @@ class KnowledgeBaseService:
             # If filename doesn't match expected format, use defaults
             return "Unknown Client", "Unknown Project"
 
-        return parts[1], parts[2].rsplit(".", 1)[0]  # Remove file extension from project name
+        return (
+            parts[1],
+            parts[2].rsplit(".", 1)[0],
+        )  # Remove file extension from project name
 
     async def generate_title(self, content: str, max_chars: int = 80) -> str:
         """Generate a title for the document using AI."""
@@ -114,13 +139,20 @@ class KnowledgeBaseService:
         ]
 
         response = await acompletion(
-            model=settings.MODEL, messages=messages, temperature=0.7, stream=False, timeout=45, max_retries=3
+            model=settings.MODEL,
+            messages=messages,
+            temperature=0.7,
+            stream=False,
+            timeout=45,
+            max_retries=3,
         )
 
         title = response.choices[0].message.content
         return title
 
-    async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> KnowledgeBaseDocument:
+    async def ingest_document(
+        self, session: AsyncSession, file: UploadFile, s3_key: str
+    ) -> KnowledgeBaseDocument:
         """Process and ingest a document into the knowledge base."""
         content = await self.process_file_content(file)
         embedding = self.generate_embedding(content)
@@ -142,7 +174,9 @@ class KnowledgeBaseService:
         await session.refresh(doc)
         return doc
 
-    async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> List[str]:
+    async def ingest_documents_from_s3(
+        self, session: AsyncSession, s3_folder_path: str
+    ) -> List[str]:
         s3_client = boto3.client(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -150,13 +184,17 @@ class KnowledgeBaseService:
             region_name=settings.AWS_REGION,
         )
         bucket = settings.s3_bucket_name
-        prefix = s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"
+        prefix = (
+            s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"
+        )
 
         objects_response = s3_client.list_objects_v2(Bucket=bucket, Prefix=prefix)
         if "Contents" not in objects_response:
             print(f"No documents found in bucket {bucket} under {s3_folder_path}")
             return []
-        print(f"Ingesting {len(objects_response['Contents'])} documents from {s3_folder_path}")
+        print(
+            f"Ingesting {len(objects_response['Contents'])} documents from {s3_folder_path}"
+        )
 
         doc_file_paths = []
         for obj in objects_response["Contents"]:
@@ -171,7 +209,8 @@ class KnowledgeBaseService:
 
                 # Create UploadFile object from S3 file
                 file = UploadFile(
-                    filename=key.split("/")[-1], file=BytesIO(file_content)  # Get just the filename from the S3 key
+                    filename=key.split("/")[-1],
+                    file=BytesIO(file_content),  # Get just the filename from the S3 key
                 )
 
                 doc = await self.ingest_document(session, file, key)
@@ -186,10 +225,15 @@ class KnowledgeBaseService:
     async def delete_document(self, session: AsyncSession, file_path: str):
         """Delete a document from the database."""
         try:
-            query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
+            query = delete(KnowledgeBaseDocument).where(
+                KnowledgeBaseDocument.file_path == file_path
+            )
             result = await session.execute(query)
             if result.rowcount == 0:
-                raise HTTPException(status_code=404, detail=f"DB: Document with file_path '{file_path}' not found")
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"DB: Document with file_path '{file_path}' not found",
+                )
             await session.commit()
         except Exception as e:
             await session.rollback()
