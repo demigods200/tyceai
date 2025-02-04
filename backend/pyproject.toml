@@ -42,4 +42,19 @@ explicit = true
 [dependency-groups]
 dev = [
     "boto3-stubs[s3]>=1.36.12",
+    "black>=25.1.0",
+    "flake8>=7.1.1",
+    "isort>=6.0.0",
+    "pytest>=8.3.4",
+    "python-dotenv>=1.0.1",
 ]
+
+[tool.black]
+line-length = 120
+target-version = ['py312']
+include = '\.pyi?$'
+extend-exclude = '''
+'''
+
+[tool.isort]
+line_length = 120
