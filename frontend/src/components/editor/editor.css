@@ -86,7 +86,7 @@
     list-style-position: outside;
   }
 
-  *:where(p, ul, ol) {
+  *:where(p, h1, h2, h3, h4, h5, h6, ul, ol) {
     margin-inline-start: var(--left-indent);
     margin-inline-end: var(--right-indent);
   }
