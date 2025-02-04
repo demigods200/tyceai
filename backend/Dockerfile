@@ -11,7 +11,7 @@ RUN uv sync --frozen
 
 COPY . .
 
-# The port should be dynamic for cloud platforms
+# This port should match the port in the Cloud provider
 ENV PORT=8000
 EXPOSE $PORT
 
