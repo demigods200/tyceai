@@ -17,20 +17,20 @@ const Indentation = Extension.create({
       {
         types: this.options.types,
         attributes: {
-          firstLineIndent: {
-            default: 0,
-            parseHTML: (element) =>
-              Number(element.style.getPropertyValue("--first-line-indent").replace("in", "")) * 1440,
-            renderHTML: (attributes) => {
-              if (!attributes.firstLineIndent) {
-                return {}
-              }
-
-              return {
-                style: `--first-line-indent: ${attributes.firstLineIndent / 1440}in`, // these are in twips and 1440 twip = 1inch
-              }
-            },
-          },
+          // firstLineIndent: {
+          //   default: 0,
+          //   parseHTML: (element) =>
+          //     Number(element.style.getPropertyValue("--first-line-indent").replace("in", "")) * 1440,
+          //   renderHTML: (attributes) => {
+          //     if (!attributes.firstLineIndent) {
+          //       return {}
+          //     }
+          //
+          //     return {
+          //       style: `--first-line-indent: ${attributes.firstLineIndent / 1440}in`, // these are in twips and 1440 twip = 1inch
+          //     }
+          //   },
+          // },
           rightIndent: {
             default: 0,
             parseHTML: (element) => Number(element.style.getPropertyValue("--right-indent").replace("in", "")) * 1440,

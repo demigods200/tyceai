@@ -15,11 +15,11 @@ const nodeSerializer = {
           left: node.attrs.leftIndent || undefined,
           right: node.attrs.rightIndent || undefined,
           // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
-          ...(node.attrs.firstLineIndent > 0
-            ? { firstLine: node.attrs.firstLineIndent || undefined }
-            : {
-              hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
-            }),
+          // ...(node.attrs.firstLineIndent > 0
+          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
+          //   : {
+          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
+          //   }),
         },
       })
     }
@@ -33,11 +33,11 @@ const nodeSerializer = {
           left: node.attrs.leftIndent || undefined,
           right: node.attrs.rightIndent || undefined,
           // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
-          ...(node.attrs.firstLineIndent > 0
-            ? { firstLine: node.attrs.firstLineIndent || undefined }
-            : {
-              hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
-            }),
+          // ...(node.attrs.firstLineIndent > 0
+          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
+          //   : {
+          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
+          //   }),
         },
       })
     }

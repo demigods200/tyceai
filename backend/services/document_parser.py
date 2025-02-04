@@ -141,7 +141,7 @@ class Parser:
             level=level,
             leftIndent=numbering["indent"]["left"],
             rightIndent=numbering["indent"]["right"],
-            firstLineIndent=numbering["indent"]["hanging"],
+            # firstLineIndent=numbering["indent"]["hanging"],
             start=self._numbering_context[f"{num_id}_{level}"] + 1,
             type=b_type,
             num_id=num_id,
@@ -226,14 +226,14 @@ class Parser:
             paragraph_style.textAlign = (
                 paragraph.paragraph_format.alignment.name.lower()
             )
-        try:
-            if paragraph.paragraph_format.first_line_indent:
-                paragraph_style.firstLineIndent = (
-                    paragraph.paragraph_format.first_line_indent.twips
-                )
-        except ValueError as e:
-            # fix the failed parsing
-            logger.warning(e.args[0])
+        # try:
+        #     if paragraph.paragraph_format.first_line_indent:
+        #         paragraph_style.firstLineIndent = (
+        #             paragraph.paragraph_format.first_line_indent.twips
+        #         )
+        # except ValueError as e:
+        #     # fix the failed parsing
+        #     logger.warning(e.args[0])
 
         with self.create_node(node_type, attrs=paragraph_style):
             for inner in paragraph.iter_inner_content():
