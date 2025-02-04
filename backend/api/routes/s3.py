@@ -26,6 +26,7 @@ async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recur
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
 
         prefix = f"{folder.value}/"
@@ -88,6 +89,7 @@ async def get_upload_url(request: PresignedUrlRequest):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
 
         urls = []
@@ -125,6 +127,7 @@ async def get_download_url(key: str):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
 
         url = s3_client.generate_presigned_url(
@@ -152,6 +155,7 @@ async def delete_object(data: Dict[str, str] = Body(default=None)):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
 
         s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=key)

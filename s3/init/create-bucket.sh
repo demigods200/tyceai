@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+awslocal s3 mb s3://$BUCKET_NAME
+for folder in $(ls /home/files); do
+    awslocal s3 sync /home/files/$folder s3://$BUCKET_NAME/$folder
+done

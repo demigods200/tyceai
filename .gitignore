@@ -1,2 +1,4 @@
 .DS_Store
 tmp/
+s3/files/*
+!s3/files/.gitkeep

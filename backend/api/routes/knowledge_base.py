@@ -27,6 +27,7 @@ async def upload_knowledge_base_file(file: UploadFile = File(...), session: Asyn
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
         s3_key = f"{S3Folder.KNOWLEDGE_BASE_UPLOADS.value}/{file.filename}"
 
@@ -73,6 +74,7 @@ async def delete_knowledge_base_file(file_path: str, session: AsyncSession = Dep
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
 
         # 1. Delete from database first
