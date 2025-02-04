@@ -179,6 +179,7 @@ class Parser:
             self.parse_paragraph(paragraph)
             self._numbering_context[f"{numId}_{level}"] += 1
 
+    # TODO: compute this before hand and create mapping style_id+style_type -> set[Marks]
     def get_style_marks(self, style_id: str, style_type: str) -> set[Marks]:
         base_style = self._document.styles.get_by_id(style_id, style_type)
         textstyle_node = TextStyle(attrs=TextStyle.Attrs())

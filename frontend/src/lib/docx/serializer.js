@@ -95,8 +95,8 @@ const markSerializer = {
   textStyle(state, node, mark) {
     mark.attrs.color ||= undefined
     mark.attrs.fontFamily ||= undefined
-    mark.attrs.fontSize ||= 12
-    return { color: mark.attrs.color, font: mark.attrs.fontFamily, size: `${mark.attrs.fontSize}pt` }
+    mark.attrs.fontSize ||= undefined
+    return { color: mark.attrs.color, font: mark.attrs.fontFamily, size: mark.attrs.fontSize && `${mark.attrs.fontSize}pt` }
   },
 }
 

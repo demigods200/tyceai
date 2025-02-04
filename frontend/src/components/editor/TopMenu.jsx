@@ -46,7 +46,7 @@ export default function TopMenu() {
                         body: formData,
                       })
                       const data = await response.json()
-                      editor.chain().focus().setContent(data.document).run()
+                      editor.chain().focus().setContent(data.document, true).run()
                     }}
                   />
                   Microsoft Word (.docx)
