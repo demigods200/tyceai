@@ -1,9 +1,8 @@
 from functools import reduce
 from typing import Annotated, Any, Literal, TypeGuard
 
-from pydantic import ConfigDict, Field
-
 from models.tiptap.marks import Marks, TextStyle
+from pydantic import ConfigDict, Field
 from utils.pydantic import CustomModel
 
 
@@ -27,6 +26,8 @@ class PromptField(CustomModel):
 
     def replace_node(self, json_str: str):
         """Override all the attributes in order to replace the node"""
+        # TODO: Now that we have access to parent node using _parent.
+        #       use it to properly replace the entire node instead of overriding attributes
         generation = Generation.model_validate_json(json_str)
         for k, v in generation.content.model_dump().items():
             setattr(self, k, v)
@@ -47,7 +48,9 @@ class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
     attrs: TextStyle.Attrs | None = Field(default=None)
 
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
+        Field(default=[])
+    )
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
@@ -60,15 +63,17 @@ class ListItem(CustomModel):
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []
         # FIXME: now that list can contain other list this can cause issues
-        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
+        return reduce(
+            lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields
+        )
 
 
 class ListAttrs(CustomModel):
     type: str = Field(default="")
     level: int = Field(default=0)
-    left: int = Field(default=0)
-    right: int = Field(default=0)
-    firstLine: int = Field(default=0)
+    leftIndent: int = Field(default=0)
+    rightIndent: int = Field(default=0)
+    firstLineIndent: int = Field(default=0)
     start: int = Field(default=0)
     num_id: int = Field(default=0)
 
@@ -134,7 +139,9 @@ class Heading(CustomModel):
 
     type: Literal["heading"] = Field(default="heading")
     attrs: Attrs = Field(Attrs(level=1))
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
+        Field(default=[])
+    )
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
@@ -177,7 +184,9 @@ class Document(CustomModel):
 
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
+        return reduce(
+            lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields
+        )
 
 
 class Generation(CustomModel):
@@ -186,4 +195,6 @@ class Generation(CustomModel):
 
 Inline = Text | HardBreak
 
-Block = Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule
+Block = (
+    Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule
+)

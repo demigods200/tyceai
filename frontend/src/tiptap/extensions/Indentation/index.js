@@ -17,39 +17,43 @@ const Indentation = Extension.create({
       {
         types: this.options.types,
         attributes: {
-          firstLine: {
-            parseHTML: (element) => element.dataset.firstLine,
+          firstLineIndent: {
+            default: 0,
+            parseHTML: (element) =>
+              Number(element.style.getPropertyValue("--first-line-indent").replace("in", "")) * 1440,
             renderHTML: (attributes) => {
-              if (!attributes.firstLine) {
+              if (!attributes.firstLineIndent) {
                 return {}
               }
 
               return {
-                style: `--first-line-indent: ${attributes.firstLine / 1440}in`, // these are in twips and 1440 twip = 1inch
+                style: `--first-line-indent: ${attributes.firstLineIndent / 1440}in`, // these are in twips and 1440 twip = 1inch
               }
             },
           },
-          right: {
-            parseHTML: (element) => element.style.paddingRight,
+          rightIndent: {
+            default: 0,
+            parseHTML: (element) => Number(element.style.getPropertyValue("--right-indent").replace("in", "")) * 1440,
             renderHTML: (attributes) => {
-              if (!attributes.right) {
+              if (!attributes.rightIndent) {
                 return {}
               }
 
               return {
-                style: `--right-indent: ${attributes.right / 1440}in`, // these are in twips and 1440 twip = 1inch
+                style: `--right-indent: ${attributes.rightIndent / 1440}in`, // these are in twips and 1440 twip = 1inch
               }
             },
           },
-          left: {
-            parseHTML: (element) => element.style.paddingLeft,
+          leftIndent: {
+            default: 0,
+            parseHTML: (element) => Number(element.style.getPropertyValue("--left-indent").replace("in", "")) * 1440,
             renderHTML: (attributes) => {
-              if (!attributes.left) {
+              if (!attributes.leftIndent) {
                 return {}
               }
 
               return {
-                style: `--left-indent: ${attributes.left / 1440}in`, // these are in twips and 1440 twip = 1inch
+                style: `--left-indent: ${attributes.leftIndent / 1440}in`, // these are in twips and 1440 twip = 1inch
               }
             },
           },

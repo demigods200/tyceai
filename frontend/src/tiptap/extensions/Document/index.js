@@ -5,7 +5,7 @@ const CustomDocument = Document.extend({
     return null
   },
   content: "page+",
-  topNode: false,
+  topNode: true,
   selectable: false,
 })
 

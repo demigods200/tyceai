@@ -10,9 +10,9 @@ from docx.oxml.numbering import CT_Num
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
-
 from models.tiptap import node
-from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, Subscript, Superscript, TextStyle, Underline
+from models.tiptap.marks import (Bold, Italic, Link, Marks, Strike, Subscript,
+                                 Superscript, TextStyle, Underline)
 
 logger = logging.getLogger()
 
@@ -20,7 +20,9 @@ logger = logging.getLogger()
 class BulletStyle(TypedDict):
     start: int
     type: str
-    format: Literal["bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"]
+    format: Literal[
+        "bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"
+    ]
     lvlText: str
     justify: Literal["left"]
     indent: dict[Literal["left", "right", "hanging"], int]
@@ -72,11 +74,15 @@ class Parser:
         try:
             num: dict[int, dict[int, BulletStyle]] = {}
             abstract_num: dict[int, dict[int, BulletStyle]] = {}
-            numbering = self._document.part.numbering_part.numbering_definitions._numbering
+            numbering = (
+                self._document.part.numbering_part.numbering_definitions._numbering
+            )
             # TODO: look into binding this xml to actual class using register_element_cls
             for numbering_type in numbering.iterchildren():
                 if isinstance(numbering_type, CT_Num):
-                    num[numbering_type.numId] = abstract_num.pop(numbering_type.abstractNumId.val)
+                    num[numbering_type.numId] = abstract_num.pop(
+                        numbering_type.abstractNumId.val
+                    )
                     continue
                 abstract_num_id = get_val(numbering_type, "@w:abstractNumId")
                 levels = {}
@@ -133,9 +139,9 @@ class Parser:
             b_type = bullet_type.get(numbering["format"], "")
         list_attrs = node.ListAttrs(
             level=level,
-            left=numbering["indent"]["left"],
-            right=numbering["indent"]["right"],
-            firstLine=numbering["indent"]["hanging"],
+            leftIndent=numbering["indent"]["left"],
+            rightIndent=numbering["indent"]["right"],
+            firstLineIndent=numbering["indent"]["hanging"],
             start=self._numbering_context[f"{num_id}_{level}"] + 1,
             type=b_type,
             num_id=num_id,
@@ -145,7 +151,9 @@ class Parser:
             self._current_node.content.append(bullet_list)
             self._current_node = bullet_list
         else:
-            ordered_list = node.OrderedList(_parent=self._current_node, attrs=list_attrs)
+            ordered_list = node.OrderedList(
+                _parent=self._current_node, attrs=list_attrs
+            )
             self._current_node.content.append(ordered_list)
             self._current_node = ordered_list
 
@@ -173,13 +181,27 @@ class Parser:
 
     def get_style_marks(self, style_id: str, style_type: str) -> set[Marks]:
         base_style = self._document.styles.get_by_id(style_id, style_type)
+        textstyle_node = TextStyle(attrs=TextStyle.Attrs())
         marks: set[Marks] = set()
         if base_style is None:
+            marks.add(textstyle_node)
             return marks
         if base_style.name == "normal":
+            marks.add(textstyle_node)
             return marks
         if base_style.element.xpath(".//w:rPr/w:b/@w:val"):
             marks.add(Bold())
+        if base_style.element.xpath(".//w:rPr/w:u/@w:val"):
+            marks.add(Underline())
+        if base_style.element.xpath(".//w:rPr/w:i/@w:val"):
+            marks.add(Italic())
+        if base_style.element.xpath(".//w:rPr/w:strike/@w:val"):
+            marks.add(Strike())
+        if color := base_style.element.xpath(".//w:rPr/w:color/@w:val"):
+            textstyle_node.attrs.color = f"#{color[0]}"
+        if size := base_style.element.xpath(".//w:rPr/w:sz/@w:val"):
+            textstyle_node.attrs.fontSize = float(size[0]) / 2
+        marks.add(textstyle_node)
         return marks
 
     def parse_paragraph(
@@ -196,14 +218,18 @@ class Parser:
             paragraph_style = node.Heading.Attrs(level=level)
 
         if paragraph.paragraph_format.left_indent:
-            paragraph_style.left = paragraph.paragraph_format.left_indent.twips
+            paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips
         if paragraph.paragraph_format.right_indent:
-            paragraph_style.right = paragraph.paragraph_format.right_indent.twips
+            paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips
         if paragraph.paragraph_format.alignment:
-            paragraph_style.textAlign = paragraph.paragraph_format.alignment.name.lower()
+            paragraph_style.textAlign = (
+                paragraph.paragraph_format.alignment.name.lower()
+            )
         try:
             if paragraph.paragraph_format.first_line_indent:
-                paragraph_style.firstLine = paragraph.paragraph_format.first_line_indent.twips
+                paragraph_style.firstLineIndent = (
+                    paragraph.paragraph_format.first_line_indent.twips
+                )
         except ValueError as e:
             # fix the failed parsing
             logger.warning(e.args[0])
@@ -211,9 +237,6 @@ class Parser:
         with self.create_node(node_type, attrs=paragraph_style):
             for inner in paragraph.iter_inner_content():
                 if isinstance(inner, Run):
-                    if marks:
-                        logger.warning(inner.text)
-                        logger.warning(marks)
                     self.parse_run(inner, marks)
                     continue
                 link_mark = Link(attrs=Link.Attrs(href=inner.url))
@@ -225,8 +248,7 @@ class Parser:
         if not run.text:
             return
         text_node = node.Text(text=run.text, marks=[], _parent=self._current_node)
-        textstyle_attrs = {}
-
+        (textstyle_node,) = filter(lambda x: x.type == "textStyle", default_marks)
         marks: set[Marks] = set()
         if default_marks is not None:
             marks = default_marks.copy()
@@ -244,15 +266,13 @@ class Parser:
             marks.add(Superscript())
 
         if run.font.size:
-            textstyle_attrs["fontSize"] = run.font.size.pt
+            textstyle_node.attrs.fontSize = run.font.size.pt
         if run.font.name:
-            textstyle_attrs["fontFamily"] = run.font.name
+            textstyle_node.attrs.fontFamily = run.font.name
         if run.style.font.color.rgb:
-            # TODO: color is in rgb format, convert it to hex
-            textstyle_attrs["color"] = run.style.font.color.rgb
+            textstyle_node.attrs.color = f"#{run.style.font.color.rgb}"
 
-        if textstyle_attrs:
-            marks.add(TextStyle(attrs=TextStyle.Attrs.model_validate(textstyle_attrs)))
+        marks.add(textstyle_node)
         text_node.marks = list(marks)
         self._current_node.content.append(text_node)
 
@@ -265,7 +285,9 @@ class Parser:
                     if content._p.pPr.numPr is not None:
                         self.parse_list(content)
                     else:
-                        while isinstance(self._current_node, (node.BulletList, node.OrderedList)):
+                        while isinstance(
+                            self._current_node, (node.BulletList, node.OrderedList)
+                        ):
                             self._current_node = self._current_node._parent
                         self.parse_paragraph(content)
         return self._current_node

@@ -41,8 +41,10 @@ export default function TiptapEditor({ content, children, className }) {
   return (
     <EditorProvider
       extensions={[
-        StarterKit,
         CustomDocument,
+        StarterKit.configure({
+          document: false,
+        }),
         Underline,
         Link,
         Image,
@@ -64,6 +66,7 @@ export default function TiptapEditor({ content, children, className }) {
         }),
         TextStyle,
         TextAlign.configure({
+          defaultAlignment: "left",
           types: ["heading", "paragraph"],
         }),
         TableRow,

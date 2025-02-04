@@ -18,7 +18,6 @@ import {
 import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import AnchorForm from "./AnchorForm"
-import FileUpload from "../shared/file-upload"
 
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
@@ -34,10 +33,22 @@ export default function TopMenu() {
             <MenubarSub>
               <MenubarSubTrigger>Import</MenubarSubTrigger>
               <MenubarSubContent>
-                <MenubarItem
-                  onSelect={async () => {
-                    await fetch("", { method: "POST", body })
-                  }}>
+                <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
+                  <input
+                    type="file"
+                    accept=".docx"
+                    className="absolute inset-0 opacity-0"
+                    onChange={async (e) => {
+                      const formData = new FormData()
+                      formData.set("file", e.target.files.item(0))
+                      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/import`, {
+                        method: "POST",
+                        body: formData,
+                      })
+                      const data = await response.json()
+                      editor.chain().focus().setContent(data.document).run()
+                    }}
+                  />
                   Microsoft Word (.docx)
                 </MenubarItem>
                 <MenubarItem>PDF Document (.pdf)</MenubarItem>
@@ -55,7 +66,10 @@ export default function TopMenu() {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      var fileName = documentUrl.split("/").at(-1).replace(".json", ".docx")
+                      var fileName = "Untitled Draft.docx"
+                      if (documentUrl) {
+                        fileName = documentUrl.split("/").at(-1).replace(".json", ".docx")
+                      }
                       link.download = fileName
                       link.click()
                     })
@@ -265,7 +279,6 @@ export default function TopMenu() {
         </MenubarContent>
       </MenubarMenu> */}
       </Menubar>
-      <FileUpload />
     </>
   )
 }
