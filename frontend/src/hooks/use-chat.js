@@ -1,5 +1,6 @@
 import { useChatStore } from "@/hooks/use-chat-store"
 import { callGenerateQuestions, streamChat } from "@/services/chatService"
+import { callSearchKnowledgeBase } from "@/services/knowledgeBaseService"
 
 export function useChat() {
   const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
@@ -50,8 +51,6 @@ export function useChat() {
           if (toolCall.type === "function" && toolCall.function.name === "generate_questions") {
             try {
               const args = toolCall.function.arguments
-
-              // Make API call to /generate-questions
               const toolResponse = await callGenerateQuestions({
                 template_url: args.template_url,
                 messages: currentMessages,
@@ -65,6 +64,28 @@ export function useChat() {
                 id: `tool-response-${messageId}`,
               }
               // Send the tool response back to the assistant
+              await sendMessage(functionCallResultMessage)
+            } catch (toolError) {
+              console.error("Tool Error:", toolError)
+              setError(toolError.message)
+            } finally {
+              setLoading(false)
+            }
+          } else if (toolCall.type === "function" && toolCall.function.name === "search_knowledge_base") {
+            try {
+              const args = toolCall.function.arguments
+              const toolResponse = await callSearchKnowledgeBase({
+                query_text: args.query_text,
+                n_documents: args.n_documents,
+              })
+
+              const functionCallResultMessage = {
+                role: "tool",
+                name: "search_knowledge_base",
+                content: JSON.stringify(toolResponse),
+                tool_call_id: toolCall.id,
+                id: `tool-response-${messageId}`,
+              }
               await sendMessage(functionCallResultMessage)
             } catch (toolError) {
               console.error("Tool Error:", toolError)

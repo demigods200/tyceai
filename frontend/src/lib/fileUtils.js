@@ -19,13 +19,15 @@ export const ALLOWED_FILE_EXTENSIONS = [
   "zip",
 ]
 
-export const validateFiles = (files) => {
+export const KNOWLEDGE_BASE_FILE_EXTENSIONS = ["md", "pdf", "docx", "pptx"]
+
+export const validateFiles = (files, allowedExtensions = ALLOWED_FILE_EXTENSIONS) => {
   const validFiles = []
   const invalidFiles = []
 
   Array.from(files).forEach((file) => {
     const extension = file.name.split(".").pop().toLowerCase()
-    if (ALLOWED_FILE_EXTENSIONS.includes(extension)) {
+    if (allowedExtensions.includes(extension)) {
       validFiles.push(file)
     } else {
       invalidFiles.push(file)

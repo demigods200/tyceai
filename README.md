@@ -2,7 +2,7 @@
 
 ## Prerequisite:
 
-- Docker (which should come with Docker Compose)
+- Docker (which should come with Docker Compose). If you are on Mac, consider installing Orbstack instead of Docker Desktop.
 
 ## Getting Started
 First follow READMEs in each child folders and this README.md
@@ -13,14 +13,25 @@ First follow READMEs in each child folders and this README.md
 
 ## Run Dev Server
 
+Start the dev server (and build Dockerfiles):
+```bash
+docker compose up --build
+```
+If `Dockerfile`s are changed, you need to rebuild the images and restart the containers.
+
+It will start:
+- NextJS Server on [http://localhost:3000](http://localhost:3000)
+- FastAPI (Uvicorn) Server on [http://localhost:8000](http://localhost:8000)
+
+After initial build you can also watch for changes:
 ```bash
 docker compose watch
 ```
 
-It will start:
-
-- NextJS Server on [http://localhost:3000](http://localhost:3000)
-- FastAPI (Uvicorn) Server on [http://localhost:8000](http://localhost:8000)
+To stop docker containers and delete named volumes, run with `-v` flag:
+```bash
+docker compose down -v
+```
 
 ## Development Workflow
 

@@ -51,7 +51,6 @@ async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recur
                 if not is_folder or include_folders:
                     objects.append(
                         {
-                            "id": item["Key"],
                             "name": item["Key"].split("/")[-1],
                             "path": item["Key"],
                             "uploadDate": item["LastModified"].isoformat(),
@@ -66,7 +65,6 @@ async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recur
                 folder_name = prefix["Prefix"].split("/")[-2]  # -2 because -1 would be empty due to trailing slash
                 objects.append(
                     {
-                        "id": prefix["Prefix"],
                         "name": folder_name,
                         "path": prefix["Prefix"],
                         "uploadDate": None,  # Folders don't have upload dates

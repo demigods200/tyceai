@@ -10,8 +10,9 @@ import FileUploadButton from "@/components/shared/FileUploadButton"
 
 export default function Templates() {
   const router = useRouter()
-  const { files, uploadProgress, isLoading, handleUploadProgress, handleUploadComplete, handleDownload, handleDelete } =
-    useFileManager(S3Folder.TEMPLATES)
+  const { files, uploadProgress, isLoading, handleFileUpload, handleDownload, handleDelete } = useFileManager(
+    S3Folder.TEMPLATES,
+  )
 
   const handleFileSelect = (file) => {
     router.push(`/editor?documentUrl=${encodeURIComponent(file.path)}&chat=false`)
@@ -22,11 +23,7 @@ export default function Templates() {
       <Sidebar />
       <main className="flex-1 p-8 ml-16">
         <div className="max-w-4xl mx-auto space-y-6">
-          <FileUploadButton
-            folderType={S3Folder.TEMPLATES}
-            onUploadProgress={handleUploadProgress}
-            onUploadComplete={handleUploadComplete}
-          />
+          <FileUploadButton onFileUpload={handleFileUpload} />
           <FileList
             files={files}
             uploadProgress={uploadProgress}
