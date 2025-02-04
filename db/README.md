@@ -14,12 +14,17 @@
 Enter into `psql` shell of db container (e.g. to execute SQL commands):
 `docker compose exec db psql -U tyce_user -d tyce_db`
 
+## Connecting to the database - Cloud (Digital Ocean)
+
+1. Get credentials (DATABASE_URL) from Digital Ocean
+2. `psql $DATABASE_URL`
+
 ## Database Migrations
 TODO: use Alembic to migrate between environments, for now it's manual.
 
 ## Useful SQL commands:
 See database records:
-`SELECT id, substring(content, 1, 50) as content_sample, substring(fts::text, 1, 50) as fts_sample, substring(embedding::text, 1, 50) as embedding_sample FROM documents ORDER BY created_at DESC LIMIT 2;`
+`SELECT file_path, substring(content, 1, 50) as content_sample, substring(fts::text, 1, 50) as fts_sample, substring(embedding::text, 1, 50) as embedding_sample FROM documents ORDER BY created_at DESC LIMIT 2;`
 
 Delete all records and reset auto-increment:
 `TRUNCATE TABLE documents RESTART IDENTITY;`

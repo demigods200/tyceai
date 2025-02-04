@@ -44,7 +44,7 @@ search_knowledge_base_tool: ToolDefinition = {
                     "type": "number",
                     "description": "The number of documents of the hybrid search to return. If not specified, the default is 3.",
                     "minimum": 1,
-                    "maximum": 5,
+                    "maximum": 6,
                 },
             },
             "required": ["query_text", "n_documents"],
