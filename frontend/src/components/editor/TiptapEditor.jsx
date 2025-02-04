@@ -2,6 +2,7 @@
 
 import CustomDocument from "@/tiptap/extensions/Document"
 import FontSize from "@/tiptap/extensions/FontSize"
+import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
 import PromptField from "@/tiptap/extensions/PromptField"
 import Color from "@tiptap/extension-color"
@@ -27,11 +28,13 @@ import Toolbar from "./Toolbar"
 import TopMenu from "./TopMenu"
 
 import "./editor.css"
+import ExtendedList from "@/tiptap/extensions/ExtendedList"
 
 export default function TiptapEditor({ content, children, className }) {
   try {
     content = JSON.parse(content)
-  } catch {
+  } catch (e) {
+    console.log(e)
     console.log("using html mode for content")
   }
 
@@ -46,10 +49,14 @@ export default function TiptapEditor({ content, children, className }) {
         Color,
         FontFamily,
         FontSize,
+        Indentation.configure({
+          types: ["heading", "paragraph", "bulletList", "orderedList"],
+        }),
         Highlight,
         Superscript,
         Subscript,
         Page,
+        ExtendedList,
         ListKeymap,
         Table.configure({
           resizable: true,

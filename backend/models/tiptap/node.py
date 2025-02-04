@@ -7,7 +7,7 @@ from models.tiptap.marks import Marks, TextStyle
 from utils.pydantic import CustomModel
 
 
-def is_paragraph(x: "Block") -> TypeGuard["Paragraph | Heading"]:
+def is_paragraph(x: Any) -> TypeGuard["Paragraph | Heading"]:
     return isinstance(x, Paragraph) or isinstance(x, Heading)
 
 
@@ -20,7 +20,7 @@ class PromptField(CustomModel):
         field: str
         prompt: str
 
-    type: Literal["promptField"]
+    type: Literal["promptField"] = Field(default="promptField")
     attrs: Attrs
     # allow extra keys so that we can assign any node fields to prompt field
     model_config = ConfigDict(extra="allow")
@@ -34,17 +34,19 @@ class PromptField(CustomModel):
 
 
 class HardBreak(CustomModel):
-    type: Literal["hardBreak"]
+    type: Literal["hardBreak"] = Field(default="hardBreak")
 
 
 class Text(CustomModel):
-    type: Literal["text"]
+    type: Literal["text"] = Field(default="text")
     text: str = Field(description="Do not generate empty text")
     marks: list[Annotated[Marks, Field(discriminator="type")]] = Field([])
 
 
 class Paragraph(CustomModel):
-    type: Literal["paragraph"]
+    type: Literal["paragraph"] = Field(default="paragraph")
+    attrs: TextStyle.Attrs | None = Field(default=None)
+
     content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
@@ -52,22 +54,35 @@ class Paragraph(CustomModel):
 
 
 class ListItem(CustomModel):
-    type: Literal["listItem"]
-    content: list["Paragraph | BulletList | OrderedList"]
+    type: Literal["listItem"] = Field(default="listItem")
+    content: list["Paragraph | BulletList | OrderedList"] = Field(default=[])
 
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []
+        # FIXME: now that list can contain other list this can cause issues
         return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
 
 
+class ListAttrs(CustomModel):
+    type: str = Field(default="")
+    level: int = Field(default=0)
+    left: int = Field(default=0)
+    right: int = Field(default=0)
+    firstLine: int = Field(default=0)
+    start: int = Field(default=0)
+    num_id: int = Field(default=0)
+
+
 class BulletList(CustomModel):
-    type: Literal["bulletList"]
-    content: list[ListItem]
+    type: Literal["bulletList"] = Field(default="bulletList")
+    attrs: ListAttrs = Field(ListAttrs())
+    content: list[ListItem] = Field(default=[])
 
 
 class OrderedList(CustomModel):
-    type: Literal["orderedList"]
-    content: list[ListItem]
+    type: Literal["orderedList"] = Field(default="orderedList")
+    attrs: ListAttrs = Field(ListAttrs())
+    content: list[ListItem] = Field(default=[])
 
 
 class TableCellAttr(CustomModel):
@@ -77,7 +92,7 @@ class TableCellAttr(CustomModel):
 
 
 class TableHeader(CustomModel):
-    type: Literal["tableHeader"]
+    type: Literal["tableHeader"] = Field(default="tableHeader")
     attrs: TableCellAttr = Field(TableCellAttr())
     content: list[Annotated["Block", Field(discriminator="type")]]
 
@@ -88,9 +103,9 @@ class TableHeader(CustomModel):
 
 
 class TableCell(CustomModel):
-    type: Literal["tableCell"]
-    attrs: TableCellAttr = Field(TableCellAttr())
-    content: list[Annotated["Block", Field(discriminator="type")]]
+    type: Literal["tableCell"] = Field(default="tableCell")
+    attrs: TableCellAttr = Field(default=TableCellAttr())
+    content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
         paragraphs = filter(is_paragraph, self.content)
@@ -99,16 +114,16 @@ class TableCell(CustomModel):
 
 
 class TableRow(CustomModel):
-    type: Literal["tableRow"]
-    content: list[TableHeader | TableCell]
+    type: Literal["tableRow"] = Field(default="tableRow")
+    content: list[TableHeader | TableCell] = Field(default=[])
 
 
 class Table(CustomModel):
-    type: Literal["table"]
+    type: Literal["table"] = Field(default="table")
     # LLM gets confused and generates marks in table without this :shrug:
-    marks: None
+    marks: None = Field(default=None)
     content: list[TableRow] = Field(
-        ...,
+        default=[],
         description="Each item in list should have same number of tableHeader / tableCell. Do not generate empty tables",
     )
 
@@ -117,16 +132,16 @@ class Heading(CustomModel):
     class Attrs(TextStyle.Attrs):
         level: Literal[1, 2, 3, 4, 5, 6]
 
-    type: Literal["heading"]
+    type: Literal["heading"] = Field(default="heading")
     attrs: Attrs = Field(Attrs(level=1))
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]]
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
 
 
 class Blockquote(CustomModel):
-    type: Literal["blockquote"]
+    type: Literal["blockquote"] = Field(default="blockquote")
     content: list[Annotated["Block", Field(discriminator="type")]]
 
     def get_prompt_fields(self):
@@ -136,7 +151,7 @@ class Blockquote(CustomModel):
 
 
 class HorizontalRule(CustomModel):
-    type: Literal["horizontalRule"]
+    type: Literal["horizontalRule"] = Field(default="horizontalRule")
 
 
 class Page(CustomModel):
@@ -146,9 +161,9 @@ class Page(CustomModel):
         marginLeft: int = Field(default=96)
         marginRight: int = Field(default=96)
 
-    type: Literal["page"]
-    attrs: Attrs = Field(Attrs())
-    content: list[Annotated["Block", Field(discriminator="type")]]
+    type: Literal["page"] = Field(default="page")
+    attrs: Attrs = Field(default=Attrs())
+    content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
         paragraphs = filter(is_paragraph, self.content)
@@ -157,8 +172,8 @@ class Page(CustomModel):
 
 
 class Document(CustomModel):
-    type: Literal["doc"]
-    content: list[Page]
+    type: Literal["doc"] = Field(default="doc")
+    content: list[Page] = Field(default=[])
 
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []

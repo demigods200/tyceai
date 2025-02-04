@@ -1,9 +1,11 @@
 import asyncio
 from datetime import datetime, timezone
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
-from models.document import GenerateDocumentRequest, GenerateDocumentResponse
+from models.document import GenerateDocumentRequest, GenerateDocumentResponse, ImportDocumentResponse
+from services import document_parser
 from services.document_service import DocumentService
 
 router = APIRouter(prefix="/document", tags=["document"])
@@ -40,3 +42,11 @@ async def generate_document(
     except Exception as e:
         print(f"Error generating document: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to generate document")
+
+
+@router.post("/import")
+async def import_document(
+    file: Annotated[UploadFile, File()],
+) -> ImportDocumentResponse:
+    parser = document_parser.Parser(file.file)
+    return ImportDocumentResponse(document=parser.parse())

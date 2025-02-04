@@ -1,6 +1,6 @@
-from typing import Any
+from typing import Any, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 from pydantic.json_schema import GenerateJsonSchema, JsonSchemaMode, JsonSchemaValue
 from pydantic_core import CoreSchema
 
@@ -48,6 +48,21 @@ class LLMJSONSchemaGenerator(GenerateJsonSchema):
 
 
 class CustomModel(BaseModel):
+    # Keep track of parent model so we can traverse back to parent from child
+    _parent: "CustomModel | None" = None
+
+    def __init__(self, /, **data: Any) -> None:
+        super().__init__(**data)
+        """We need to pass _parent explicitly when creating the node manually"""
+        self._parent = data.get("_parent")
+
+    @model_validator(mode="after")
+    def assign_parent(self) -> Self:
+        """This method assigns _parent to each node during json validation"""
+        for model in getattr(self, "content", []):
+            model._parent = self
+        return self
+
     @classmethod
     def model_json_schema(cls, *args, **kwargs) -> dict[str, Any]:
         return super().model_json_schema(*args, **kwargs, schema_generator=LLMJSONSchemaGenerator)
