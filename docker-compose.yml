@@ -27,18 +27,6 @@ services:
         condition: service_healthy
     env_file:
       - ./backend/.env
-    environment:
-      - ENVIRONMENT=local
-      - MODEL=gpt-4o
-      - LITELLM_LOG=DEBUG
-      - POSTGRES_USER=root
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_HOST=db
-      - POSTGRES_PORT=5432
-      - POSTGRES_DB=tyce
-      - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
-      - AWS_REGION=us-east-1
     ports:
       - 8000:8000
     volumes:
@@ -50,10 +38,8 @@ services:
 
   db:
     build: db
-    environment:
-      - POSTGRES_USER=root
-      - POSTGRES_PASSWORD=password
-      - POSTGRES_DB=tyce
+    env_file:
+      - ./db/.env
     ports:
       - "5432:5432"
     volumes:
