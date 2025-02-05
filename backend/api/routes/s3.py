@@ -90,7 +90,7 @@ async def get_upload_url(request: PresignedUrlRequest):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
+            endpoint_url=settings.s3_endpoint_for_frontend,
         )
 
         urls = []
@@ -108,11 +108,11 @@ async def get_upload_url(request: PresignedUrlRequest):
                 )
 
                 # If using LocalStack in development, replace the hostname so that frontend can access it
-                if settings.s3_endpoint and "localhost" not in settings.s3_endpoint:
-                    presigned_url = presigned_url.replace(
-                        settings.s3_endpoint,
-                        "http://localhost:4566"
-                    )
+                # if settings.s3_endpoint and "localhost" not in settings.s3_endpoint:
+                #     presigned_url = presigned_url.replace(
+                #         settings.s3_endpoint,
+                #         "http://localhost:4566"
+                #     )
 
                 urls.append({"file_path": file_path, "presigned_url": presigned_url})
             except ClientError as e:
@@ -144,7 +144,7 @@ async def get_download_url(key: str):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
+            endpoint_url=settings.s3_endpoint_for_frontend,
         )
 
         url = s3_client.generate_presigned_url(

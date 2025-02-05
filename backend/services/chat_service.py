@@ -30,6 +30,7 @@ class ChatService:
                 aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
                 aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
                 region_name=settings.AWS_REGION,
+                endpoint_url=settings.s3_endpoint,
             )
 
             response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
@@ -146,6 +147,7 @@ After this first message, you can answer user's questions or trigger tools or do
                 aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
                 aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
                 region_name=settings.AWS_REGION,
+                endpoint_url=settings.s3_endpoint,
             )
 
             try:
