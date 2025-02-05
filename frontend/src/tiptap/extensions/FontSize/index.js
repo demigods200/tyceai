@@ -9,6 +9,14 @@ const FontSize = Extension.create({
     }
   },
 
+  parseHTML() {
+    return [
+      {
+        style: "font-size",
+      },
+    ]
+  },
+
   addGlobalAttributes() {
     return [
       {
@@ -16,7 +24,7 @@ const FontSize = Extension.create({
         attributes: {
           fontSize: {
             default: 12,
-            parseHTML: (element) => element.style.fontSize,
+            parseHTML: (element) => parseInt(element.style.fontSize),
             renderHTML: (attributes) => {
               if (!attributes.fontSize) {
                 return {}
@@ -36,14 +44,14 @@ const FontSize = Extension.create({
     return {
       setFontSize:
         (fontSize) =>
-        ({ chain }) => {
-          return chain().setMark("textStyle", { fontSize }).run()
-        },
+          ({ chain }) => {
+            return chain().setMark("textStyle", { fontSize }).run()
+          },
       unsetFontSize:
         () =>
-        ({ chain }) => {
-          return chain().setMark("textStyle", { fontSize: null }).removeEmptyTextStyle().run()
-        },
+          ({ chain }) => {
+            return chain().setMark("textStyle", { fontSize: undefined }).removeEmptyTextStyle().run()
+          },
     }
   },
 })

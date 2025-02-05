@@ -1,17 +1,16 @@
-from typing import Dict
-
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Body, HTTPException
-
 from config import settings
+from fastapi import APIRouter, Body, HTTPException
 from models.s3 import PresignedUrlRequest, S3Folder
 
 router = APIRouter(prefix="/s3", tags=["s3"])
 
 
 @router.get("/list")
-async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recursive: bool = False):
+async def list_s3_objects(
+    folder: S3Folder, include_folders: bool = False, recursive: bool = False
+):
     """
     List objects in an S3 folder
 
@@ -62,7 +61,9 @@ async def list_s3_objects(folder: S3Folder, include_folders: bool = False, recur
         # Handle prefixes (folders) when using delimiter
         if not recursive and "CommonPrefixes" in response:
             for prefix in response["CommonPrefixes"]:
-                folder_name = prefix["Prefix"].split("/")[-2]  # -2 because -1 would be empty due to trailing slash
+                folder_name = prefix["Prefix"].split("/")[
+                    -2
+                ]  # -2 because -1 would be empty due to trailing slash
                 objects.append(
                     {
                         "name": folder_name,
@@ -96,14 +97,20 @@ async def get_upload_url(request: PresignedUrlRequest):
                 s3_key = file_path
                 presigned_url = s3_client.generate_presigned_url(
                     "put_object",
-                    Params={"Bucket": settings.s3_bucket_name, "Key": s3_key, "ContentType": content_type},
+                    Params={
+                        "Bucket": settings.s3_bucket_name,
+                        "Key": s3_key,
+                        "ContentType": content_type,
+                    },
                     ExpiresIn=600,  # seconds
                 )
                 urls.append({"file_path": file_path, "presigned_url": presigned_url})
             except ClientError as e:
                 error_code = e.response.get("Error", {}).get("Code", "Unknown")
                 if error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                    raise HTTPException(status_code=401, detail="Invalid AWS credentials")
+                    raise HTTPException(
+                        status_code=401, detail="Invalid AWS credentials"
+                    )
                 elif error_code == "NoSuchBucket":
                     raise HTTPException(status_code=503, detail="S3 bucket not found")
                 else:
@@ -112,7 +119,9 @@ async def get_upload_url(request: PresignedUrlRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=f"Invalid request data: {str(e)}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"An unexpected error occurred: {str(e)}"
+        )
     return {"urls": urls}
 
 
@@ -135,11 +144,13 @@ async def get_download_url(key: str):
 
         return {"url": url}
     except ClientError as e:
-        raise HTTPException(status_code=500, detail=f"Failed to generate download URL: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Failed to generate download URL: {str(e)}"
+        )
 
 
 @router.delete("/delete")
-async def delete_object(data: Dict[str, str] = Body(default=None)):
+async def delete_object(data: dict[str, str] = Body(default=None)):
     """Delete an S3 object"""
     try:
         key = data.get("key")

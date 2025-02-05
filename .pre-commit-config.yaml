@@ -24,7 +24,7 @@ repos:
     hooks:
       - id: backend-pre-commit
         name: Backend Pre-commit
-        entry: bash -c 'cd backend && uv run pre-commit run'
+        entry: cd backend && uv run pre-commit run
         files: ^backend/
         language: system
         pass_filenames: false

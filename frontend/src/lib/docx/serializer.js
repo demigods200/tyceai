@@ -8,11 +8,39 @@ import { numbering } from "./styles/numbering"
 const nodeSerializer = {
   ...defaultNodes,
   heading(state, node) {
-    node.attrs.textAlign ??= "left"
-    state.addParagraphOptions({ alignment: node.attrs.textAlign })
+    if (node.childCount > 0) {
+      state.addParagraphOptions({
+        alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined,
+        indent: {
+          left: node.attrs.leftIndent || undefined,
+          right: node.attrs.rightIndent || undefined,
+          // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
+          // ...(node.attrs.firstLineIndent > 0
+          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
+          //   : {
+          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
+          //   }),
+        },
+      })
+    }
     defaultNodes.heading(state, node)
   },
   paragraph(state, node) {
+    if (node.childCount > 0) {
+      state.addParagraphOptions({
+        alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined, // word uses "both" instead of justify
+        indent: {
+          left: node.attrs.leftIndent || undefined,
+          right: node.attrs.rightIndent || undefined,
+          // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
+          // ...(node.attrs.firstLineIndent > 0
+          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
+          //   : {
+          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
+          //   }),
+        },
+      })
+    }
     defaultNodes.paragraph(state, node)
   },
   page(state, node) {
@@ -67,8 +95,8 @@ const markSerializer = {
   textStyle(state, node, mark) {
     mark.attrs.color ||= undefined
     mark.attrs.fontFamily ||= undefined
-    mark.attrs.fontSize ||= 12
-    return { color: mark.attrs.color, font: mark.attrs.fontFamily, size: `${mark.attrs.fontSize}pt` }
+    mark.attrs.fontSize ||= undefined
+    return { color: mark.attrs.color, font: mark.attrs.fontFamily, size: mark.attrs.fontSize && `${mark.attrs.fontSize}pt` }
   },
 }
 
