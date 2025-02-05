@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     def s3_endpoint(self) -> str | None:
         if self.ENVIRONMENT == "local":
             return "http://s3:4566"
-        return None
+        return None # will default to normal aws endpoint
 
     @property
     def s3_bucket_name(self) -> str:
