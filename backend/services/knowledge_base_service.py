@@ -158,6 +158,7 @@ class KnowledgeBaseService:
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
         )
         bucket = settings.s3_bucket_name
         prefix = s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"

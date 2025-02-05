@@ -23,6 +23,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      s3:
+        condition: service_healthy
     env_file:
       - ./backend/.env
     ports:
@@ -41,13 +43,30 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data  # link pg's actual data
-      - ./db/init:/docker-entrypoint-initdb.d  # bind mount pg's init scripts
+      - postgres_data:/var/lib/postgresql/data # link pg's actual data
+      - ./db/init:/docker-entrypoint-initdb.d # bind mount pg's init scripts
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
+
+  s3:
+    image: localstack/localstack
+    ports:
+      - "4566:4566" # LocalStack Gateway
+    environment:
+      - DEBUG=${DEBUG:-0}
+      - BUCKET_NAME=local-tyce-documents
+    healthcheck:
+      test: [ "CMD", "awslocal", "s3", "ls"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - ./s3/init:/etc/localstack/init/ready.d
+      - ./s3/local-tyce-documents:/home/local-tyce-documents
 
 volumes:
   postgres_data:
