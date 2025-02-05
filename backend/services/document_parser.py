@@ -39,7 +39,7 @@ bullet_type = {
 }
 
 
-class Parser:
+class DocumentParser:
     _document: DocumentObject
     _numbering: dict[int, dict[int, BulletStyle]]
     _current_node: Any

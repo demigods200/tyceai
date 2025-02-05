@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from models.document import GenerateDocumentRequest, GenerateDocumentResponse, ImportDocumentResponse
-from services import document_parser
+from services.document_parser import DocumentParser
 from services.document_service import DocumentService
 
 router = APIRouter(prefix="/document", tags=["document"])
@@ -25,7 +25,12 @@ async def generate_document(
 
         # 2. Generate nodes for each prompt field and replace it with prompt field in-place
         # Using asyncio.gather here to fill all the fields simultaneously
-        await asyncio.gather(*[document_service.fill_prompt_field(field, request.messages) for field in prompt_fields])
+        await asyncio.gather(
+            *[
+                document_service.fill_prompt_field(field, request.messages)
+                for field in prompt_fields
+            ]
+        )
 
         # 3. Upload document to S3
         document_name = request.template_url.split("/")[-1].split(".")[0]
@@ -48,5 +53,5 @@ async def generate_document(
 async def import_document(
     file: Annotated[UploadFile, File()],
 ) -> ImportDocumentResponse:
-    parser = document_parser.Parser(file.file)
+    parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
