@@ -106,6 +106,14 @@ async def get_upload_url(request: PresignedUrlRequest):
                     },
                     ExpiresIn=600,  # seconds
                 )
+
+                # If using LocalStack in development, replace the hostname so that frontend can access it
+                if settings.s3_endpoint and "localhost" not in settings.s3_endpoint:
+                    presigned_url = presigned_url.replace(
+                        settings.s3_endpoint,
+                        "http://localhost:4566"
+                    )
+
                 urls.append({"file_path": file_path, "presigned_url": presigned_url})
             except ClientError as e:
                 error_code = e.response.get("Error", {}).get("Code", "Unknown")
