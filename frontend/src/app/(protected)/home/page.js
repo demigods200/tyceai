@@ -135,7 +135,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="bg-white p-6 px-8 my-44">
+    <div className="p-6 px-8 my-44">
       <div className="max-w-4xl mx-auto space-y-8">
         {/* Header section */}
         <div className="space-y-2">
@@ -158,7 +158,7 @@ export default function HomePage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="How can Tyce help you today?"
-            className="min-h-6 max-h-12 w-full px-4 bg-[#EAF2FF] border-0 rounded-full text-base resize-none box-shadow-lg"
+            className="min-h-6 max-h-12 w-full px-4 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)]"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
@@ -170,18 +170,20 @@ export default function HomePage() {
             <Button
               variant="ghost"
               size="icon"
-              className="p-0 text-muted-foreground hover:text-blue-600 transition-colors"
               onClick={() => document.getElementById("file-upload").click()}>
-              <Image src="/attachment.svg" alt="Attach file" width={40} height={40} />
+              <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
+                <Image src="/attachment.svg" alt="Attach file" width={14} height={14} />
+              </div>
             </Button>
             <Button
               variant="ghost"
               type="submit"
               size="icon"
               disabled={isUploading}
-              className="text-muted-foreground hover:text-blue-600 transition-colors disabled:opacity-50"
               onClick={handleSubmit}>
-              <Image src="/send-message.svg" alt="Send message" width={40} height={40} />
+              <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
+                <Image src="/arrow-up.svg" alt="Send message" width={14} height={14} />
+              </div>
             </Button>
           </div>
         </div>

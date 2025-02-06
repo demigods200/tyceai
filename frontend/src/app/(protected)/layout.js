@@ -20,7 +20,7 @@ export default function ProtectedLayout({ children }) {
         <Sidebar />
         <div className="flex flex-col flex-1 ml-16 w-[calc(100%_-_var(--sidebar-width-icon))]">
           <Navbar segment={segment} />
-          <main className="flex-1 overflow-auto ">{children}</main>
+          <main className="flex-1 overflow-auto bg-gray-100">{children}</main>
         </div>
       </div>
     </SidebarProvider>

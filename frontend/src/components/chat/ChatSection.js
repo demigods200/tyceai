@@ -120,7 +120,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
               const fileName = fileUrl.split("/").pop()
               return (
                 <div key={index} className="flex items-center space-x-2">
-                  <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
+                  <Image src="/attachment.svg" alt="Document" width={16} height={16} className="my-2" />
                   <span className="text-sm text-gray-700">{fileName}</span>
                 </div>
               )
@@ -384,7 +384,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
                       <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
                         {attachedFiles.map((file, fileIndex) => (
                           <div key={fileIndex} className="flex items-center space-x-2">
-                            <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
+                            <Image src="/attachment.svg" alt="Document" width={16} height={16} className="my-2" />
                             <span className="text-sm text-gray-700">{file.name}</span>
                           </div>
                         ))}
