@@ -11,7 +11,9 @@ export default function MoreMenu({ className, children }) {
           <MoreVerticalIcon />
         </PopoverTrigger>
       </Toggle>
-      <PopoverContent className="w-max" align="end">{children}</PopoverContent>
+      <PopoverContent className="w-max" align="end">
+        {children}
+      </PopoverContent>
     </Popover>
   )
 }

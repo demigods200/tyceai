@@ -1,4 +1,5 @@
 import { ArrowRight } from "lucide-react"
+
 import { Card } from "@/components/ui/card"
 
 export function ActionCard({ title, description, onClick, disabled = false }) {
@@ -11,13 +12,11 @@ export function ActionCard({ title, description, onClick, disabled = false }) {
         border-2 border-white backdrop-blur
         transition-all duration-200
         flex flex-col
-        ${disabled ? 'cursor-not-allowed' : 'cursor-pointer hover:scale-[1.02]'}
-      `}
-    >
+        ${disabled ? "cursor-not-allowed" : "cursor-pointer hover:scale-[1.02]"}
+      `}>
       <p className="text-[#212237] text-2xl font-bold leading-relaxed">
-        <span className="bg-gradient-to-r from-blue-700 to-blue-400 bg-clip-text text-transparent">
-          {title}
-        </span> {description}
+        <span className="bg-gradient-to-r from-blue-700 to-blue-400 bg-clip-text text-transparent">{title}</span>{" "}
+        {description}
       </p>
       <div className="self-end w-8 h-8 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] border-2 border-blue-600 flex items-center justify-center">
         <ArrowRight className="w-5 h-5 text-[#0061fd]" />

@@ -111,7 +111,7 @@
   /* } */
 
   /* li>p::first-letter, */
-  li>p {
+  li > p {
     margin-inline-start: 0 !important;
   }
 

@@ -3,18 +3,18 @@
 import React, { useState } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { ArrowRight, PaperclipIcon, ArrowUpIcon, X } from "lucide-react"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
+import { ArrowRight, ArrowUpIcon, PaperclipIcon, X } from "lucide-react"
 
+import { ActionCard } from "@/components/home/ActionCard"
 // import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
-import { ActionCard } from "@/components/home/ActionCard"
 
 export default function HomePage() {
   const router = useRouter()
@@ -149,7 +149,9 @@ export default function HomePage() {
               </h1>
             </div>
           </div>
-          <p className="text-zinc-600 text-base font-medium">Close your next deal by leveraging the power of your data.</p>
+          <p className="text-zinc-600 text-base font-medium">
+            Close your next deal by leveraging the power of your data.
+          </p>
         </div>
 
         {/* Search bar */}
@@ -167,20 +169,12 @@ export default function HomePage() {
             }}
           />
           <div className="absolute right-4 top-1 flex items-center justify-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => document.getElementById("file-upload").click()}>
+            <Button variant="ghost" size="icon" onClick={() => document.getElementById("file-upload").click()}>
               <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
                 <Image src="/attachment.svg" alt="Attach file" width={14} height={14} />
               </div>
             </Button>
-            <Button
-              variant="ghost"
-              type="submit"
-              size="icon"
-              disabled={isUploading}
-              onClick={handleSubmit}>
+            <Button variant="ghost" type="submit" size="icon" disabled={isUploading} onClick={handleSubmit}>
               <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
                 <Image src="/arrow-up.svg" alt="Send message" width={14} height={14} />
               </div>
@@ -232,14 +226,10 @@ export default function HomePage() {
           <ActionCard
             title="Explore"
             description="opportunities for new deals"
-            onClick={() => router.push('/opportunities')}
+            onClick={() => router.push("/opportunities")}
           />
 
-          <ActionCard
-            title="Get Insights"
-            description="from client transcripts & notes"
-            onClick={handleSubmit}
-          />
+          <ActionCard title="Get Insights" description="from client transcripts & notes" onClick={handleSubmit} />
         </div>
       </div>
     </div>
