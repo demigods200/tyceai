@@ -144,12 +144,12 @@ export default function HomePage() {
               <Image src="/tyce-logo-blue-bg.svg" alt="Tyce" width={60} height={60} />
             </div>
             <div className="flex items-center gap-2">
-              <h1 className="text-3xl font-semibold">
+              <h1 className="text-4xl font-bold leading-normal">
                 Good evening, <span className="text-blue-600">Lylia</span>
               </h1>
             </div>
           </div>
-          <p className="text-muted-foreground">Close your next deal by leveraging the power of your data.</p>
+          <p className="text-zinc-600 text-base font-medium">Close your next deal by leveraging the power of your data.</p>
         </div>
 
         {/* Search bar */}
@@ -158,7 +158,7 @@ export default function HomePage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="How can Tyce help you today?"
-            className="min-h-6 max-h-12 w-full px-4 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)]"
+            className="min-h-6 max-h-12 w-full px-4 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)] placeholder:text-neutral-700 placeholder:text-base"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
