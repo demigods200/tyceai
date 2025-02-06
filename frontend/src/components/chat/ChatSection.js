@@ -28,6 +28,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
+import { ChatMessage } from "./ChatMessage"
 import ProjectCard from "./ProjectCard"
 
 function ChatSection({ attachedFiles, onSendMessage, showQuickActions, containerClassName = "" }) {
@@ -358,43 +359,19 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
         </div>
       )}
 
-      <div className={cn("flex flex-col h-full py-4", containerClassName)}>
+      <div className={cn("flex flex-col h-full pt-4", containerClassName)}>
         <ScrollArea className="flex-1" ref={chatboxRef}>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 pt-4">
             {messages
               .filter((message) => message.role !== "tool")
               .map((message, index) => (
-                <div key={message.id || `message-${index}`} className="flex items-start gap-3">
-                  <Image
-                    src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
-                    alt={`${message.role} avatar`}
-                    width={32}
-                    height={32}
-                    className="rounded-full flex-shrink-0"
-                  />
-                  <div
-                    className={cn(
-                      "rounded-lg px-4 py-4",
-                      "bg-gray-100 dark:bg-gray-800",
-                      "break-words",
-                      "inline-block max-w-full prose dark:prose-invert prose-sm",
-                      {
-                        "bg-green-100 dark:bg-green-800": message.role === "tool",
-                      },
-                    )}>
-                    {renderMessage(message)}
-                    {index === 0 && attachedFiles.length > 0 && (
-                      <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-                        {attachedFiles.map((file, fileIndex) => (
-                          <div key={fileIndex} className="flex items-center space-x-2">
-                            <Image src="/attachment.svg" alt="Document" width={16} height={16} className="my-2" />
-                            <span className="text-sm text-gray-700">{file.name}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <ChatMessage
+                  key={message.id || `message-${index}`}
+                  message={message}
+                  index={index}
+                  attachedFiles={attachedFiles}
+                  renderMessage={renderMessage}
+                />
               ))}
           </div>
         </ScrollArea>
@@ -424,15 +401,22 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
               ))}
             </div>
           )}
-          <SearchBar
-            message={inputMessage}
-            placeholder="Message Tyce"
-            setMessage={setInputMessage}
-            onSubmit={handleSubmit}
-            isUploading={isUploading}
-            fileInputRef={fileInputRef}
-            onFileChange={handleFileSelect}
-          />
+
+          {/* ChatBottomBar */}
+          <div className="w-full h-40 bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10)] shadow-[inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] shadow-[inset_8px_8px_44px_0px_rgba(255,255,255,0.15)] backdrop-blur">
+            <div className="flex flex-col items-center justify-center w-full h-full gap-6 px-6">
+              <SearchBar
+                message={inputMessage}
+                placeholder="Message Tyce"
+                setMessage={setInputMessage}
+                onSubmit={handleSubmit}
+                isUploading={isUploading}
+                fileInputRef={fileInputRef}
+                onFileChange={handleFileSelect}
+              />
+              <div>Tools</div>
+            </div>
+          </div>
         </div>
       </div>
     </>

@@ -82,7 +82,7 @@ function ChatPage() {
   }, [messages])
 
   return (
-    <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto">
+    <div className="h-full w-full max-w-3xl mx-auto">
       <ChatSection attachedFiles={attachedFiles} onSendMessage={sendMessage} showQuickActions={true} />
     </div>
   )

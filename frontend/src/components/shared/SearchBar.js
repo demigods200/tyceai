@@ -13,8 +13,8 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
   }
 
   return (
-    <div className="relative">
-      <form onSubmit={handleSubmit}>
+    <div className="relative w-full">
+      <form onSubmit={handleSubmit} className="w-full">
         <input
           id="file-upload"
           type="file"
