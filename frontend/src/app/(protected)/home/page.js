@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useRef } from "react"
+import React, { useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
@@ -10,11 +10,11 @@ import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { ArrowRight, ArrowUpIcon, PaperclipIcon, X } from "lucide-react"
 
 import { ActionCard } from "@/components/home/ActionCard"
+import SearchBar from "@/components/shared/SearchBar"
 // import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { validateFiles } from "@/lib/fileUtils"
-import SearchBar from "@/components/shared/SearchBar"
 
 export default function HomePage() {
   const router = useRouter()
@@ -94,7 +94,7 @@ export default function HomePage() {
   const handleSubmit = async (e) => {
     console.log("handleSubmit", e)
     if (e && e.preventDefault) {
-      e.preventDefault();
+      e.preventDefault()
     }
     if (!message.trim() && attachedFiles.length === 0) return
     console.log("HERE!")
@@ -154,20 +154,12 @@ export default function HomePage() {
 
         <SearchBar
           message={message}
+          placeholder="How can Tyce help you today?"
           setMessage={setMessage}
           onSubmit={handleSubmit}
           isUploading={isUploading}
           fileInputRef={fileInputRef}
-        />
-
-        <input
-          id="file-upload"
-          type="file"
-          className="hidden"
-          multiple
-          accept=".doc,.docx,.txt,.md"
-          onChange={handleFileAttachment}
-          ref={fileInputRef}
+          onFileChange={handleFileAttachment}
         />
 
         {uploadingFiles.length > 0 && (

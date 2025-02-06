@@ -11,6 +11,7 @@ import { Paperclip, Send, X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,7 +46,10 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
   const [isGenerating, setIsGenerating] = useState(false)
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
+    if (e?.preventDefault) {
+      e.preventDefault()
+    }
+
     if (!inputMessage.trim() || isLoading || isUploading) return
 
     try {
@@ -420,42 +424,15 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
               ))}
             </div>
           )}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
-            <div className="flex items-end gap-2">
-              <div className="relative flex-1">
-                <Textarea
-                  ref={textareaRef}
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Let me know how I can help you..."
-                  className="pb-14 resize-none overflow-hidden"
-                  rows={1}
-                />
-                <div className="absolute bottom-2 right-2 left-2 flex justify-between bg-background">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    multiple
-                    accept=".doc,.docx,.txt,.md"
-                    onChange={handleFileSelect}
-                  />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading}>
-                    <Paperclip className="h-4 w-4" />
-                  </Button>
-                  <Button type="submit" size="icon" variant="ghost" disabled={isUploading}>
-                    <Send className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </form>
+          <SearchBar
+            message={inputMessage}
+            placeholder="Message Tyce"
+            setMessage={setInputMessage}
+            onSubmit={handleSubmit}
+            isUploading={isUploading}
+            fileInputRef={fileInputRef}
+            onFileChange={handleFileSelect}
+          />
         </div>
       </div>
     </>
