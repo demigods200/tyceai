@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useRef } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
@@ -13,8 +13,8 @@ import { ActionCard } from "@/components/home/ActionCard"
 // import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
+import SearchBar from "@/components/shared/SearchBar"
 
 export default function HomePage() {
   const router = useRouter()
@@ -25,14 +25,7 @@ export default function HomePage() {
   const { saveFiles } = useIndexedDB()
   const { toast } = useToast()
   const { files, isLoading } = useFileManager(S3Folder.TEMPLATES)
-
-  const formatTemplateName = (fileName) => {
-    return fileName
-      .replace(/\.[^/.]+$/, "") // Remove extension
-      .replace(/-/g, " ") // Replace hyphens with spaces
-      .replace(/Template/gi, "") // Remove "Template" word
-      .trim()
-  }
+  const fileInputRef = useRef(null)
 
   const handleFileAttachment = async (e) => {
     const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
@@ -99,14 +92,19 @@ export default function HomePage() {
   }
 
   const handleSubmit = async (e) => {
-    e?.preventDefault()
+    console.log("handleSubmit", e)
+    if (e && e.preventDefault) {
+      e.preventDefault();
+    }
     if (!message.trim() && attachedFiles.length === 0) return
+    console.log("HERE!")
 
     try {
       sessionStorage.setItem("initialMessage", message)
       if (attachedFiles.length > 0) {
         await saveFiles(attachedFiles)
       }
+      console.log("FINAL", message)
       router.push("/chat")
     } catch (error) {
       console.error("Error saving files:", error)
@@ -154,33 +152,13 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* Search bar */}
-        <div className="relative">
-          <Textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="How can Tyce help you today?"
-            className="min-h-6 max-h-14 w-full px-4 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)] placeholder:text-neutral-700 placeholder:text-base"
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault()
-                handleSubmit()
-              }
-            }}
-          />
-          <div className="absolute right-4 top-1 flex items-center justify-center">
-            <Button variant="ghost" size="icon" onClick={() => document.getElementById("file-upload").click()}>
-              <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
-                <Image src="/attachment.svg" alt="Attach file" width={14} height={14} />
-              </div>
-            </Button>
-            <Button variant="ghost" type="submit" size="icon" disabled={isUploading} onClick={handleSubmit}>
-              <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
-                <Image src="/arrow-up.svg" alt="Send message" width={14} height={14} />
-              </div>
-            </Button>
-          </div>
-        </div>
+        <SearchBar
+          message={message}
+          setMessage={setMessage}
+          onSubmit={handleSubmit}
+          isUploading={isUploading}
+          fileInputRef={fileInputRef}
+        />
 
         <input
           id="file-upload"
@@ -189,6 +167,7 @@ export default function HomePage() {
           multiple
           accept=".doc,.docx,.txt,.md"
           onChange={handleFileAttachment}
+          ref={fileInputRef}
         />
 
         {uploadingFiles.length > 0 && (
