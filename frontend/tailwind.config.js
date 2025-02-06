@@ -9,6 +9,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        primary: "#0061FD",
         background: "var(--background)",
         foreground: "var(--foreground)",
         sidebar: {

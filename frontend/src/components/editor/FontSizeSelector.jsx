@@ -13,7 +13,7 @@ export default function FontSizeSelector() {
         editor.chain().focus().setFontSize(fontSize).run()
       }}>
       <ToggleGroupItem value="font-size" aria-label="Font Size" asChild>
-        <SelectTrigger className="min-w-[80px] w-[80px] bg-white">
+        <SelectTrigger className="min-w-[80px] w-[80px] bg-transparent h-9">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>

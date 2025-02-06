@@ -8,7 +8,8 @@ import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
-import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
+import { ChartNoAxesColumnIncreasing, ChevronDown } from "lucide-react"
+import { PlusIcon, ClipboardIcon, BookOpenIcon, LayoutColumnsIcon, LogoutIcon } from "metal-icons/24/outline"
 
 import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -101,7 +102,7 @@ export default function Sidebar() {
                   pathname === "/home" && "font-bold",
                 )}>
                 <Link href="/home">
-                  <Plus />
+                  <PlusIcon />
                   <span>Create Project</span>
                 </Link>
               </SidebarMenuButton>
@@ -112,7 +113,7 @@ export default function Sidebar() {
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
-                      <Folder />
+                      <ClipboardIcon />
                       Projects
                       <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
                     </SidebarMenuButton>
@@ -158,7 +159,7 @@ export default function Sidebar() {
                   pathname === "/knowledge-base" && "font-bold",
                 )}>
                 <Link href="/knowledge-base">
-                  <Files />
+                  <BookOpenIcon />
                   <span>Knowledge Base</span>
                 </Link>
               </SidebarMenuButton>
@@ -172,7 +173,7 @@ export default function Sidebar() {
                   pathname === "/templates" && "font-bold",
                 )}>
                 <Link href="/templates">
-                  <File />
+                  <LayoutColumnsIcon />
                   <span>Templates</span>
                 </Link>
               </SidebarMenuButton>
@@ -196,7 +197,7 @@ export default function Sidebar() {
             <SidebarMenuButton
               className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
               onClick={handleSignOut}>
-              <LogOut />
+              <LogoutIcon />
               <span>Logout</span>
             </SidebarMenuButton>
           </SidebarMenuItem>

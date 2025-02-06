@@ -1,22 +1,29 @@
 import { useCurrentEditor } from "@tiptap/react"
 
-import { Input } from "@/components/ui/input"
 import { Toggle } from "../ui/toggle"
 
 export default function ColorPicker() {
   const { editor } = useCurrentEditor()
+  const color = editor.getAttributes("textStyle").color || "#000000"
 
   return (
-    <Toggle pressed={false} className="border-none" value="font-color" aria-label="font-color" asChild>
-      <Input
-        type="color"
-        value={editor.getAttributes("textStyle").color || "#000000"}
-        className="p-1 h-10 w-10 border-none border-0 cursor-pointer"
-        onChange={(e) => {
-          editor.chain().focus().setColor(e.target.value).run()
-          setFontColor(e.target.value)
-        }}
-      />
+    <Toggle
+      pressed={false}
+      className="border-none rounded-lg appearance-none ring-0 size-9"
+      style={{ backgroundColor: color }}
+      value="font-color"
+      asChild
+      aria-label="font-color">
+      <label>
+        <input
+          type="color"
+          value={color}
+          className="invisible max-w-5"
+          onChange={(e) => {
+            editor.chain().focus().setColor(e.target.value).run()
+          }}
+        />
+      </label>
     </Toggle>
   )
 }

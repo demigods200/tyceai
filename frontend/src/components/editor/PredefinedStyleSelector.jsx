@@ -70,10 +70,9 @@ export default function PredefinedStyleSelector() {
         if (node.type === "paragraph") {
           editor.chain().focus().setParagraph().run()
         }
-        setStyle(style)
       }}>
       <ToggleGroupItem value="font-family" aria-label="font-family" asChild>
-        <SelectTrigger className="w-[180px]">
+        <SelectTrigger className="w-[120px] bg-transparent h-9 ">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>

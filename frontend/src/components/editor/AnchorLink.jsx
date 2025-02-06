@@ -8,7 +8,7 @@ export default function AnchorLink() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Toggle value="Link" pressed={false} aria-label="Toggle Link">
+        <Toggle value="Link" pressed={false} aria-label="Toggle Link" size="sm">
           <LinkIcon />
         </Toggle>
       </DialogTrigger>

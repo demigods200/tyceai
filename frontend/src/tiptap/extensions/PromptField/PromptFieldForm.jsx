@@ -1,23 +1,21 @@
+import { PopoverClose } from "@radix-ui/react-popover"
+import { useCurrentEditor } from "@tiptap/react"
+import { Trash2 } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
 
-export default function PromptFieldForm({ onSubmit, children, defaultValues = {} }) {
+export default function PromptFieldForm({ onSubmit, children, className, defaultValues = {} }) {
+  const { editor } = useCurrentEditor()
+  const creating = Object.keys(defaultValues).length === 0
+
   return (
-    <Dialog>
-      <DialogTrigger>{children}</DialogTrigger>
-      <DialogContent>
+    <Popover>
+      <PopoverTrigger className={className}>{children}</PopoverTrigger>
+      <PopoverContent align={creating ? "end" : "start"} className="w-96 rounded-2xl">
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -25,32 +23,44 @@ export default function PromptFieldForm({ onSubmit, children, defaultValues = {}
             const data = Object.fromEntries(formData.entries())
             onSubmit(data)
           }}>
-          <DialogHeader>
-            <DialogTitle>{Object.keys(defaultValues).length === 0 ? "Create" : "Edit"} Prompt Field</DialogTitle>
-            <DialogDescription>Prompt fields will be filled up dynamically using AI</DialogDescription>
-          </DialogHeader>
+          <p className="text-base font-bold" style={{ color: "#0061fd" }}>
+            {creating ? "Create" : "Edit"} prompt
+          </p>
           <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="field">Field</Label>
+            <div className="grid grid-cols-4 items-center gap-2">
+              <Label htmlFor="field">Prompt name</Label>
               <Input id="field" name="field" defaultValue={defaultValues.field} className="col-span-3" />
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="prompt">Prompt</Label>
+            <div className="grid grid-cols-4 items-center gap-2">
+              <Label htmlFor="prompt">Prompt instructions</Label>
               <Textarea id="prompt" name="prompt" defaultValue={defaultValues.prompt} className="col-span-3" />
             </div>
           </div>
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="secondary">
-                Close
+          <footer className="flex">
+            {!creating && (
+              <PopoverClose asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="hover:bg-transparent px-0 font-bold"
+                  onClick={() => {
+                    editor.commands.command(({ state, tr }) => {
+                      state.selection.replaceWith(tr, state.schema.text(defaultValues.field))
+                    })
+                  }}>
+                  <Trash2 strokeWidth={2} color="rgba(98, 99, 115, 1)" />
+                  Remove
+                </Button>
+              </PopoverClose>
+            )}
+            <PopoverClose asChild>
+              <Button variant="outline" type="submit" className="ml-auto">
+                Save
               </Button>
-            </DialogClose>
-            <DialogClose asChild>
-              <Button type="submit">Save</Button>
-            </DialogClose>
-          </DialogFooter>
+            </PopoverClose>
+          </footer>
         </form>
-      </DialogContent>
-    </Dialog>
+      </PopoverContent>
+    </Popover>
   )
 }

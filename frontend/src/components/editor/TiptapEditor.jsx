@@ -28,11 +28,15 @@ import Toolbar from "./Toolbar"
 import TopMenu from "./TopMenu"
 
 import "./editor.css"
-import ExtendedList from "@/tiptap/extensions/ExtendedList"
 
-export default function TiptapEditor({ content, children, className }) {
+import ExtendedList from "@/tiptap/extensions/ExtendedList"
+import BubbleMenu from "./BubbleMenu"
+
+export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
   try {
-    content = JSON.parse(content)
+    if (content) {
+      content = JSON.parse(content)
+    }
   } catch (e) {
     console.log(e)
     console.log("using html mode for content")
@@ -82,15 +86,16 @@ export default function TiptapEditor({ content, children, className }) {
         },
       }}
       slotBefore={
-        <div className="sticky top-0 left-0 right-0 z-10 bg-white w-full h-min border border-b-neutral-200">
-          <TopMenu />
+        <div className="sticky bg-neutral-100 top-0 left-0 right-0 z-10 h-min container mx-auto max-w-min">
+          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
         </div>
       }
       editorContainerProps={{
-        className: cn("bg-neutral-100 max-h-full overflow-scroll", className),
+        className: cn("max-h-full overflow-scroll", className),
       }}>
       {children}
+      <BubbleMenu />
     </EditorProvider>
   )
 }

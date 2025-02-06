@@ -87,8 +87,8 @@ export default function FontFamilySelector() {
       onValueChange={(fontFamily) => {
         editor.chain().focus().setFontFamily(fontFamily).run()
       }}>
-      <ToggleGroupItem value="font-family" aria-label="font-family" style={{ fontFamily: selectedFont }} asChild>
-        <SelectTrigger className="w-[180px]">
+      <ToggleGroupItem size="sm" value="font-family" aria-label="font-family" style={{ fontFamily: selectedFont }} asChild>
+        <SelectTrigger className="w-[180px] bg-transparent h-9">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>
