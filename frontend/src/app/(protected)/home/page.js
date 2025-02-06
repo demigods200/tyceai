@@ -160,7 +160,7 @@ export default function HomePage() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="How can Tyce help you today?"
-            className="min-h-6 max-h-12 w-full px-4 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)] placeholder:text-neutral-700 placeholder:text-base"
+            className="min-h-6 max-h-14 w-full px-4 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)] placeholder:text-neutral-700 placeholder:text-base"
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()

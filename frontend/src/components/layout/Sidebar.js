@@ -79,7 +79,7 @@ export default function Sidebar() {
 
   return (
     <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <SidebarHeader className="bg-sidebar-primary-foreground">
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
@@ -90,7 +90,7 @@ export default function Sidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="bg-sidebar-primary-foreground">
+      <SidebarContent>
         <SidebarMenu>
           <SidebarGroup>
             <SidebarMenuItem>
