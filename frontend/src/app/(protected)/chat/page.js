@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"

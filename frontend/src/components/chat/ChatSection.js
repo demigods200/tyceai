@@ -250,7 +250,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     <Image src="/templates-blue.svg" alt="Select template" width={16} height={16} className="mr-2" />
                     Select template
                   </Button>
-                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white" disabled>
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
                     Generate document
                   </Button>
