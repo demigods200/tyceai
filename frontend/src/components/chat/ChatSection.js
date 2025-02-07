@@ -177,6 +177,14 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     setUploadingFiles((current) => current.filter((_, i) => i !== index))
   }
 
+  const handleSearchKnowledge = () => {
+    const userMessage = {
+      role: "user",
+      content: "I want to search the knowledge base for 4 relevant documents.",
+    }
+    onSendMessage(userMessage)
+  }
+
   return (
     <>
       {isGenerating && (
@@ -197,7 +205,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
             ))}
         </div>
 
-        <div className="sticky bottom-0 w-full bg-background">
+        <div className="sticky bottom-0 mt-2 w-full bg-background">
           <div className="w-full">
             {messages.length >= 14 && pathname === "/chat" ? (
               <div className="flex items-center justify-center my-4">
@@ -224,7 +232,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
               </div>
             )}
 
-            <div className="w-full h-40 bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10)] shadow-[inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] shadow-[inset_8px_8px_44px_0px_rgba(255,255,255,0.15)] backdrop-blur">
+            <div className="w-full h-40 bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur">
               <div className="flex flex-col items-center justify-center w-full h-full gap-6 px-6">
                 <SearchBar
                   message={inputMessage}
@@ -236,7 +244,11 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   onFileChange={handleFileSelect}
                 />
                 <div className="flex gap-4">
-                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="bg-white text-black font-semibold hover:bg-white"
+                    onClick={handleSearchKnowledge}>
                     <Image
                       src="/knowledge-base-blue.svg"
                       alt="Search knowledge"
@@ -250,7 +262,11 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     <Image src="/templates-blue.svg" alt="Select template" width={16} height={16} className="mr-2" />
                     Select template
                   </Button>
-                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white" disabled>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="bg-white text-black font-semibold hover:bg-white"
+                    disabled>
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
                     Generate document
                   </Button>

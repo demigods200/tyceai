@@ -1,8 +1,8 @@
 import Image from "next/image"
+import { X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -11,11 +11,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
 import ProjectCard from "./ProjectCard"
 
 export function ChatMessage({ message, messages }) {
   const renderUserMessage = (message) => (
-    <div className="flex items-start gap-4 w-full p-4 bg-white rounded-2xl shadow-[inset_8px_8px_44px_0px_rgba(255,255,255,0.15)] shadow-[inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur">
+    <div className="flex items-start gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur">
       <Image
         src="/profile-photo.jpeg"
         alt="User avatar"
@@ -24,16 +25,21 @@ export function ChatMessage({ message, messages }) {
         className="rounded-full flex-shrink-0"
       />
       <div className="flex-1">
-        <div className="text-neutral-700 text-base font-medium">{message.content}</div>
+        <div className="text-base font-medium">{message.content}</div>
 
         {message.attachments?.length > 0 && (
           <>
             <div className="w-full mt-4 h-px bg-gray-200" />
-            <div className="mt-4 space-y-2">
+            <div className="mt-4 flex flex-wrap gap-2">
               {message.attachments.map((fileUrl, index) => (
-                <div key={index} className="flex items-center gap-2 bg-gray-100 rounded-lg p-3">
-                  <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
-                  <span className="text-sm text-gray-700">{fileUrl.split("/").pop()}</span>
+                <div key={index} className="flex items-center justify-between w-[280px] bg-gray-100 rounded-lg p-3">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
+                    <span className="text-sm text-gray-700 truncate">{fileUrl.split("/").pop()}</span>
+                  </div>
+                  <button className="ml-2 text-gray-400 hover:text-gray-600" onClick={(e) => e.preventDefault()}>
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
               ))}
             </div>
@@ -114,32 +120,38 @@ export function ChatMessage({ message, messages }) {
           const searchData = JSON.parse(toolResponse.content)
           content = (
             <div className="space-y-4">
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="link" className="p-0 cursor-pointer text-blue-500">
-                    View Knowledge Base Search Parameters
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl">
-                  <DialogHeader>
-                    <DialogTitle>Knowledge Base Search Parameters</DialogTitle>
-                    <DialogDescription>
-                      These are automatically generated parameters which are used to search the knowledge base
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="space-y-2">
-                    <p className="text-sm font-bold">Search Query:</p>
-                    <p className="text-sm whitespace-pre-wrap">{toolCallArgs.query_text}</p>
-                    <p className="text-sm font-bold">Number of documents requested:</p>
-                    <p className="text-sm">{toolCallArgs.n_documents}</p>
+              <div className="bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur p-6">
+                <div className="flex items-center gap-2 mb-4">
+                  <Image src="/knowledge-base-blue.svg" alt="Knowledge Base" width={20} height={20} />
+                  <h3 className="text-sm font-semibold">Search Knowledge Prompt</h3>
+                </div>
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-sm text-gray-500">Search Prompt</p>
+                    <Textarea
+                      value={toolCallArgs.query_text}
+                      className="w-full h-fit-content text-sm p-2 border rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      onChange={(e) => e.preventDefault()}
+                      readOnly
+                    />
                   </div>
-                </DialogContent>
-              </Dialog>
+                  <div className="space-y-1">
+                    <p className="text-sm text-gray-500">Number of documents:</p>
+                    <input
+                      type="number"
+                      value={toolCallArgs.n_documents}
+                      className="w-full text-sm p-2 border rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      onChange={(e) => e.preventDefault()}
+                      readOnly
+                    />
+                  </div>
+                </div>
+              </div>
 
-              <p className="text-sm text-gray-500">
+              <p className="text-sm font-semibold">
                 Found {searchData.documents.length} relevant documents from Knowledge Base:
               </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 auto-rows-fr">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-5 auto-rows-fr">
                 {searchData.documents.map((doc) => (
                   <ProjectCard
                     key={doc.id}

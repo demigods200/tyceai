@@ -19,7 +19,7 @@ export function ActionCard({ title, description, onClick, disabled = false }) {
         {description}
       </p>
       <div className="self-end w-8 h-8 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] border-2 border-blue-600 flex items-center justify-center">
-        <ArrowRight className="w-5 h-5 text-[#0061fd]" />
+        <ArrowRight className="w-5 h-5 text-blue-600" />
       </div>
     </Card>
   )
