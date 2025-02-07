@@ -1,7 +1,7 @@
-import { ToggleGroupItem } from "@radix-ui/react-toggle-group"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ToggleGroupItem } from "../ui/toggle-group"
 
 const fontFamilies = [
   "Andale Mono",
@@ -87,7 +87,13 @@ export default function FontFamilySelector() {
       onValueChange={(fontFamily) => {
         editor.chain().focus().setFontFamily(fontFamily).run()
       }}>
-      <ToggleGroupItem size="sm" value="font-family" aria-label="font-family" style={{ fontFamily: selectedFont }} asChild>
+      <ToggleGroupItem
+        size="sm"
+        value="font-family"
+        aria-label="font-family"
+        className="!ring-transparent !ring-offset-transparent justify-between"
+        style={{ fontFamily: selectedFont }}
+        asChild>
         <SelectTrigger className="w-[180px] bg-transparent h-9">
           <SelectValue />
         </SelectTrigger>
