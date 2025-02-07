@@ -6,6 +6,7 @@ import { SparklesIcon } from "lucide-react"
 import ContentPreview from "@/components/editor/ContentPreview"
 import TiptapEditor from "@/components/editor/TiptapEditor"
 import { Button } from "@/components/ui/button"
+import ActionBar from "./action-bar"
 
 export default async function Page() {
   const supabase = createServerComponentClient({ cookies })
@@ -19,15 +20,48 @@ export default async function Page() {
   return (
     <div className="bg-neutral-100">
       <TiptapEditor
+        content={{
+          type: "doc",
+          content: [
+            {
+              type: "page",
+              attrs: {
+                marginTop: 96,
+                marginBottom: 96,
+                marginLeft: 96,
+                marginRight: 96,
+              },
+              content: [
+                {
+                  type: "paragraph",
+                  attrs: {
+                    rightIndent: 0,
+                    leftIndent: 0,
+                    textAlign: "left",
+                  },
+                  content: [
+                    {
+                      type: "text",
+                      text: "Hello ",
+                      marks: [{
+                        type: "textStyle",
+                        attrs: {
+                          generated: true,
+                        }
+                      }]
+                    },
+                    {
+                      type: "text",
+                      text: "World Bye",
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
         fileName="Document"
-        menuActions={
-          <div>
-            <Button className="bg-gradient-to-r from-[#0061FD] from-5% to-[#89B6FF] to-[114%] font-bold">
-              <SparklesIcon fill="white" />
-              AI prompts
-            </Button>
-          </div>
-        }>
+        menuActions={<ActionBar />}>
         <ContentPreview />
       </TiptapEditor>
     </div>

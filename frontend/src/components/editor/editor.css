@@ -11,6 +11,12 @@
     column-width: 0px;
   }
 
+  section[data-show-generated="true"] {
+    *[data-generated="true"] {
+      background-color: yellow;
+    }
+  }
+
   h1 {
     font-size: 20pt;
     margin-top: 10pt;

@@ -16,4 +16,4 @@ EXPOSE $PORT
 
 RUN chmod +x /app/db/seed_db.py
 
-CMD uv run python /app/db/seed_db.py && uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+CMD uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload

@@ -30,6 +30,8 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
+import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
+
 import BubbleMenu from "./BubbleMenu"
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
@@ -77,6 +79,9 @@ export default function TiptapEditor({ content, children, className, fileName, o
         TableHeader,
         TableCell,
         PromptField,
+        GeneratedNode.configure({
+          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList"],
+        }),
       ]}
       immediatelyRender={false}
       content={content}
@@ -91,6 +96,28 @@ export default function TiptapEditor({ content, children, className, fileName, o
           <Toolbar />
         </div>
       }
+      onUpdate={(props) => {
+        const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
+        if (isTextUpdate) {
+          const marks = props.editor.state.selection.$anchor.marks()
+          console.log(props.editor.state.selection.map(props.editor.state.selection.to).node)
+
+          const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
+          if (generatedMark) {
+            //   props.editor
+            //     .chain()
+            //     .setTextSelection({ from: start, to: end })
+            //     .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+            //     .run()
+            // props.editor.commands.setMark("textStyle", { ...generatedMark.attrs, generated: false })
+          }
+          // const node = props.editor.state.selection.$anchor.parent.attrs.generated
+          // props.transaction.setStoredMarks(updatedMarks)
+
+          // console.log(marks)
+          // console.log(node)
+        }
+      }}
       editorContainerProps={{
         className: cn("max-h-full overflow-scroll", className),
       }}>
