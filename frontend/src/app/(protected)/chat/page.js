@@ -14,7 +14,6 @@ import { withSuspense } from "@/components/shared/withSuspense"
 function ChatPage() {
   const searchParams = useSearchParams()
   const templateName = searchParams.get("template")
-  const [attachedFiles, setAttachedFiles] = useState([])
   const { sendMessage } = useChat()
   const { setMessages } = useChatStore()
   const { getFiles, clearFiles } = useIndexedDB()
@@ -35,7 +34,6 @@ function ChatPage() {
       try {
         if (mounted) {
           const files = await getFiles()
-          setAttachedFiles(files)
 
           let initialMessage
           if (templateName) {
@@ -43,12 +41,14 @@ function ChatPage() {
             initialMessage = {
               role: "user",
               content: `I want to generate a contract with a template ${templateName} in location "${templateUrl}".`,
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
             }
           } else {
             const message = sessionStorage.getItem("initialMessage")
             initialMessage = {
               role: "user",
               content: message ?? "Hi",
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
             }
           }
           setMessages([])
@@ -83,7 +83,7 @@ function ChatPage() {
 
   return (
     <div className="h-full w-full max-w-3xl mx-auto">
-      <ChatSection attachedFiles={attachedFiles} onSendMessage={sendMessage} showQuickActions={true} />
+      <ChatSection onSendMessage={sendMessage} />
     </div>
   )
 }

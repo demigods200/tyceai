@@ -17,7 +17,7 @@ import { validateFiles } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
 
-function ChatSection({ attachedFiles, onSendMessage, showQuickActions, containerClassName = "" }) {
+function ChatSection({ onSendMessage, containerClassName = "" }) {
   const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
   const pathname = usePathname()
@@ -192,13 +192,7 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
           {messages
             .filter((message) => message.role !== "tool")
             .map((message, index) => (
-              <ChatMessage
-                key={message.id || `message-${index}`}
-                message={message}
-                messages={messages}
-                index={index}
-                attachedFiles={attachedFiles}
-              />
+              <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
             ))}
         </div>
 

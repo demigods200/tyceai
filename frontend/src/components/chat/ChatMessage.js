@@ -11,30 +11,37 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
 import ProjectCard from "./ProjectCard"
 
-export function ChatMessage({ message, messages, index, attachedFiles }) {
-  const renderUserMessage = (message) => {
-    return (
-      <div>
-        {message.content}
+export function ChatMessage({ message, messages }) {
+  const renderUserMessage = (message) => (
+    <div className="flex items-start gap-4 w-full p-4 bg-white rounded-2xl shadow-[inset_8px_8px_44px_0px_rgba(255,255,255,0.15)] shadow-[inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur">
+      <Image
+        src="/profile-photo.jpeg"
+        alt="User avatar"
+        width={32}
+        height={32}
+        className="rounded-full flex-shrink-0"
+      />
+      <div className="flex-1">
+        <div className="text-neutral-700 text-base font-medium">{message.content}</div>
+
         {message.attachments?.length > 0 && (
-          <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-            {message.attachments.map((fileUrl, index) => {
-              const fileName = fileUrl.split("/").pop()
-              return (
-                <div key={index} className="flex items-center space-x-2">
-                  <Image src="/attachment.svg" alt="Document" width={16} height={16} className="my-2" />
-                  <span className="text-sm text-gray-700">{fileName}</span>
+          <>
+            <div className="w-full mt-4 h-px bg-gray-200" />
+            <div className="mt-4 space-y-2">
+              {message.attachments.map((fileUrl, index) => (
+                <div key={index} className="flex items-center gap-2 bg-gray-100 rounded-lg p-3">
+                  <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
+                  <span className="text-sm text-gray-700">{fileUrl.split("/").pop()}</span>
                 </div>
-              )
-            })}
-          </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
-    )
-  }
+    </div>
+  )
 
   const renderAssistantContent = (content) => {
     return (
@@ -154,49 +161,25 @@ export function ChatMessage({ message, messages, index, attachedFiles }) {
     return content
   }
 
-  const renderMessage = (message) => {
-    if (message.role === "user") {
-      return renderUserMessage(message)
-    } else if (message.role === "assistant") {
-      if (message.tool_calls) {
-        return renderToolCallAndResponseMessage(message)
-      }
-      return <div>{renderAssistantContent(message.content)}</div>
-    }
-    return null
-  }
-
-  return (
-    <div className="flex items-start gap-3">
+  const renderAssistantMessage = (message) => (
+    <div className="flex items-start gap-4 w-full p-4">
       <Image
-        src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
-        alt={`${message.role} avatar`}
+        src="/tyce-logo.svg"
+        alt="Assistant avatar"
         width={32}
         height={32}
         className="rounded-full flex-shrink-0"
       />
-      <div
-        className={cn(
-          "rounded-lg px-4 py-4",
-          "bg-gray-100 dark:bg-gray-800",
-          "break-words",
-          "inline-block max-w-full prose dark:prose-invert prose-sm",
-          {
-            "bg-green-100 dark:bg-green-800": message.role === "tool",
-          },
-        )}>
-        {renderMessage(message)}
-        {index === 0 && attachedFiles?.length > 0 && (
-          <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-            {attachedFiles.map((file, fileIndex) => (
-              <div key={fileIndex} className="flex items-center space-x-2">
-                <Image src="/attachment.svg" alt="Document" width={16} height={16} className="my-2" />
-                <span className="text-sm text-gray-700">{file.name}</span>
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="flex-1">
+        {message.tool_calls ? renderToolCallAndResponseMessage(message) : renderAssistantContent(message.content)}
       </div>
     </div>
   )
+
+  const messageRenderers = {
+    user: renderUserMessage,
+    assistant: renderAssistantMessage,
+  }
+
+  return messageRenderers[message.role]?.(message) || null
 }
