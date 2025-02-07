@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import Image from "next/image"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
@@ -234,7 +235,26 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   fileInputRef={fileInputRef}
                   onFileChange={handleFileSelect}
                 />
-                <div>Tools</div>
+                <div className="flex gap-4">
+                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+                    <Image
+                      src="/knowledge-base-blue.svg"
+                      alt="Search knowledge"
+                      width={16}
+                      height={16}
+                      className="mr-2"
+                    />
+                    Search knowledge
+                  </Button>
+                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+                    <Image src="/templates-blue.svg" alt="Select template" width={16} height={16} className="mr-2" />
+                    Select template
+                  </Button>
+                  <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+                    <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
+                    Generate document
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
