@@ -42,6 +42,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
   const [isGenerating, setIsGenerating] = useState(false)
   const { files: templates, isLoading: isLoadingTemplates } = useFileManager(S3Folder.TEMPLATES)
   const [selectedTemplate, setSelectedTemplate] = useState(null)
+  const [selectedTemplateUrl, setSelectedTemplateUrl] = useState(null)
 
   const handleSubmit = async (e) => {
     if (e?.preventDefault) {
@@ -199,6 +200,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
   const handleTemplateSelect = (template) => {
     setSelectedTemplate(template)
+    setSelectedTemplateUrl(template.path)
   }
 
   const handleApplyTemplate = () => {
@@ -241,13 +243,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
         <div className="sticky bottom-0 mt-2 w-full bg-background">
           <div className="w-full">
-            {messages.length >= 14 && pathname === "/chat" ? (
-              <div className="flex items-center justify-center my-4">
-                <Button variant="default" size="sm" onClick={handleGenerateContract} disabled={isGenerating}>
-                  Generate Contract
-                </Button>
-              </div>
-            ) : null}
             {uploadingFiles.length > 0 && (
               <div className="my-4 space-y-2">
                 {uploadingFiles.map((file, index) => (
@@ -353,7 +348,8 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     variant="default"
                     size="sm"
                     className="bg-white text-black font-semibold hover:bg-white"
-                    disabled>
+                    onClick={handleGenerateContract}
+                    disabled={!selectedTemplateUrl || isGenerating}>
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
                     Generate document
                   </Button>
