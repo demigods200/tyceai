@@ -40,7 +40,7 @@ function ChatPage() {
             const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
             initialMessage = {
               role: "user",
-              content: `I want to generate a contract with a template ${templateName} in location "${templateUrl}".`,
+              content: `I want to generate a contract.`,
               attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
             }
           } else {

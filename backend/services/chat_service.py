@@ -9,7 +9,7 @@ from litellm import acompletion
 from config import settings
 from models.chat import AssistantMessage, Message, UserMessage
 from models.s3 import ALLOWED_FILE_EXTENSIONS
-from services.tools import generate_questions_tool, search_knowledge_base_tool
+from services.tools import generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool
 
 
 class ChatService:
@@ -101,10 +101,10 @@ Note, if the prompt field can be filled in from the messages_content, you should
             raise
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant for sales teams called Tyce, you are helping a salesperson user of a services company to draft and generate sales documents like Statement of Work.
-Salesperson might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file, 3) search for relevant documents from a knowledge base. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields. In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
+        system_prompt = """You are an AI assistant for various teams across the company called Tyce, you are helping an employee of a company to draft and generate a contract like Statement of Work or Master Service Agreement or NDA, etc...
+User might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of contracts using a template file, 3) search for relevant documents from a knowledge base, 4) ask questions to user to understand missing information required to generate a contract. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields. In that case you will have access to the tool called `generate-questions_to_fill_missing_information` to generate questions to ask the user to provide more information.
 
-1. To the first user message, you must respond to ask user to provide / attach any relevant information to the deal in 1 sentence.
+To the first user message, you must respond to ask user to provide / attach any relevant information to the project in 1 sentence.
 After this first message, you can answer user's questions or trigger tools or do as usual AI assistant would do (i.e. follow instructions).
 """
         return system_prompt
@@ -199,7 +199,7 @@ After this first message, you can answer user's questions or trigger tools or do
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.1,
-                tools=[generate_questions_tool, search_knowledge_base_tool],
+                tools=[generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool],
                 tool_choice="auto",
             )
 
