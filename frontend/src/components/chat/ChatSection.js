@@ -232,7 +232,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         </div>
       )}
 
-      <div className={cn("flex flex-col min-h-[calc(100vh-4rem)]", containerClassName)}>
+      <div className={cn("flex flex-col h-full", containerClassName)}>
         <div className="flex-1 space-y-4 pt-4">
           {messages
             .filter((message) => message.role !== "tool")
@@ -242,121 +242,131 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         </div>
 
         <div className="sticky bottom-0 mt-2 w-full bg-background">
-          <div className="w-full">
-            {uploadingFiles.length > 0 && (
-              <div className="my-4 space-y-2">
-                {uploadingFiles.map((file, index) => (
-                  <div key={index} className="flex items-center gap-2">
-                    <div className="flex-1">
-                      <div className="flex justify-between mb-1">
-                        <span className="text-sm">{file.file.name}</span>
-                        <button onClick={() => removeFile(index)} className="text-gray-500 hover:text-gray-700">
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <Progress value={file.progress} className="h-2" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="w-full h-40 bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur">
-              <div className="flex flex-col items-center justify-center w-full h-full gap-6 px-6">
-                <SearchBar
-                  message={inputMessage}
-                  placeholder="Message Tyce"
-                  setMessage={setInputMessage}
-                  onSubmit={handleSubmit}
-                  isUploading={isUploading}
-                  fileInputRef={fileInputRef}
-                  onFileChange={handleFileSelect}
-                />
-                <div className="flex gap-4">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="bg-white text-black font-semibold hover:bg-white"
-                    onClick={handleSearchKnowledge}>
-                    <Image
-                      src="/knowledge-base-blue.svg"
-                      alt="Search knowledge"
-                      width={16}
-                      height={16}
-                      className="mr-2"
-                    />
-                    Search knowledge
-                  </Button>
-                  <Dialog onOpenChange={(open) => !open && setSelectedTemplate(null)}>
-                    <DialogTrigger asChild>
-                      <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
-                        <Image
-                          src="/templates-blue.svg"
-                          alt="Select template"
-                          width={16}
-                          height={16}
-                          className="mr-2"
-                        />
-                        Select template
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-[800px]">
-                      <DialogHeader>
-                        <DialogTitle>Templates</DialogTitle>
-                        <DialogDescription>Select a template:</DialogDescription>
-                      </DialogHeader>
-
-                      {isLoadingTemplates ? (
-                        <div className="flex justify-center p-4">
-                          <Spinner className="h-6 w-6" />
+            <div className="w-full bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur">
+              <div className="flex flex-col w-full">
+                {uploadingFiles.length > 0 && (
+                  <div className="w-full flex flex-wrap gap-2 p-6 pb-0">
+                    {uploadingFiles.map((file, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center justify-between w-[280px] bg-gray-100 rounded-lg p-3"
+                      >
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
+                          <span className="text-sm text-gray-700 truncate">{file.file.name}</span>
                         </div>
-                      ) : (
-                        <>
-                          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4">
-                            {templates.map((template) => (
-                              <Button
-                                key={template.path}
-                                variant="outline"
-                                className={cn(
-                                  "h-auto p-4",
-                                  selectedTemplate?.path === template.path
-                                    ? "border-2 border-primary bg-primary/10 ring-2 ring-primary/20"
-                                    : "hover:border-primary/50",
-                                )}
-                                onClick={() => handleTemplateSelect(template)}>
-                                <span className="text-sm text-center">
-                                  {template.name.replace(/\.[^/.]+$/, "")} {/* Remove file extension */}
-                                </span>
-                              </Button>
-                            ))}
+                        <div className="flex items-center gap-2">
+                          {file.status !== 'completed' && (
+                            <span className="text-xs text-gray-500">{file.progress}%</span>
+                          )}
+                          <button
+                            className="ml-2 text-gray-400 hover:text-gray-600"
+                            onClick={() => removeFile(index)}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="h-40 flex flex-col items-center justify-center gap-6 px-6">
+                  <SearchBar
+                    message={inputMessage}
+                    placeholder="Message Tyce"
+                    setMessage={setInputMessage}
+                    onSubmit={handleSubmit}
+                    isUploading={isUploading}
+                    fileInputRef={fileInputRef}
+                    onFileChange={handleFileSelect}
+                  />
+
+                  <div className="flex gap-4">
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="bg-white text-black font-semibold hover:bg-white"
+                      onClick={handleSearchKnowledge}>
+                      <Image
+                        src="/knowledge-base-blue.svg"
+                        alt="Search knowledge"
+                        width={16}
+                        height={16}
+                        className="mr-2"
+                      />
+                      Search knowledge
+                    </Button>
+                    <Dialog onOpenChange={(open) => !open && setSelectedTemplate(null)}>
+                      <DialogTrigger asChild>
+                        <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+                          <Image
+                            src="/templates-blue.svg"
+                            alt="Select template"
+                            width={16}
+                            height={16}
+                            className="mr-2"
+                          />
+                          Select template
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent className="sm:max-w-[800px]">
+                        <DialogHeader>
+                          <DialogTitle>Templates</DialogTitle>
+                          <DialogDescription>Select a template:</DialogDescription>
+                        </DialogHeader>
+
+                        {isLoadingTemplates ? (
+                          <div className="flex justify-center p-4">
+                            <Spinner className="h-6 w-6" />
                           </div>
-                          <div className="flex justify-end gap-2 mt-4">
-                            <DialogClose asChild>
-                              <Button variant="outline">Cancel</Button>
-                            </DialogClose>
-                            <DialogClose asChild>
-                              <Button onClick={handleApplyTemplate} disabled={!selectedTemplate}>
-                                Apply
-                              </Button>
-                            </DialogClose>
-                          </div>
-                        </>
-                      )}
-                    </DialogContent>
-                  </Dialog>
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="bg-white text-black font-semibold hover:bg-white"
-                    onClick={handleGenerateContract}
-                    disabled={!selectedTemplateUrl || isGenerating}>
-                    <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
-                    Generate document
-                  </Button>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4">
+                              {templates.map((template) => (
+                                <Button
+                                  key={template.path}
+                                  variant="outline"
+                                  className={cn(
+                                    "h-auto p-4",
+                                    selectedTemplate?.path === template.path
+                                      ? "border-2 border-primary bg-primary/10 ring-2 ring-primary/20"
+                                      : "hover:border-primary/50",
+                                  )}
+                                  onClick={() => handleTemplateSelect(template)}>
+                                  <span className="text-sm text-center">
+                                    {template.name.replace(/\.[^/.]+$/, "")} {/* Remove file extension */}
+                                  </span>
+                                </Button>
+                              ))}
+                            </div>
+                            <div className="flex justify-end gap-2 mt-4">
+                              <DialogClose asChild>
+                                <Button variant="outline">Cancel</Button>
+                              </DialogClose>
+                              <DialogClose asChild>
+                                <Button onClick={handleApplyTemplate} disabled={!selectedTemplate}>
+                                  Apply
+                                </Button>
+                              </DialogClose>
+                            </div>
+                          </>
+                        )}
+                      </DialogContent>
+                    </Dialog>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="bg-white text-black font-semibold hover:bg-white"
+                      onClick={handleGenerateContract}
+                      disabled={!selectedTemplateUrl || isGenerating}>
+                      <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
+                      Generate document
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
         </div>
       </div>
     </>
