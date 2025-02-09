@@ -15,10 +15,7 @@ const GeneratedNode = Extension.create({
   parseHTML() {
     return [
       {
-        style: "padding-inline-start",
-      },
-      {
-        style: "padding-inline-end",
+        "data-generated": true,
       },
     ]
   },

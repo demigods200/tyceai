@@ -39,10 +39,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) {
-    console.log(e)
-    console.log("using html mode for content")
-  }
+  } catch (e) { }
 
   return (
     <EditorProvider
@@ -100,22 +97,31 @@ export default function TiptapEditor({ content, children, className, fileName, o
         const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
         if (isTextUpdate) {
           const marks = props.editor.state.selection.$anchor.marks()
-          console.log(props.editor.state.selection.map(props.editor.state.selection.to).node)
+          const pos = props.editor.state.selection.$anchor.pos
+          const node = props.editor.state.doc.nodeAt(pos)
 
           const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
-          if (generatedMark) {
-            //   props.editor
-            //     .chain()
-            //     .setTextSelection({ from: start, to: end })
-            //     .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-            //     .run()
-            // props.editor.commands.setMark("textStyle", { ...generatedMark.attrs, generated: false })
-          }
-          // const node = props.editor.state.selection.$anchor.parent.attrs.generated
-          // props.transaction.setStoredMarks(updatedMarks)
 
-          // console.log(marks)
-          // console.log(node)
+          // FIX: This only works for text nodes right now. update this to support all the nodes
+          if (generatedMark && node) {
+            const start = pos - node.nodeSize
+            const end = pos
+
+            props.editor
+              .chain()
+              .setTextSelection({ from: start, to: end })
+              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+              .setTextSelection({ from: end, to: end })
+              .run()
+
+            // TODO: Achieve this using single command later on
+            props.editor
+              .chain()
+              .setNodeSelection(pos)
+              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+              .setTextSelection({ from: end, to: end })
+              .run()
+          }
         }
       }}
       editorContainerProps={{
