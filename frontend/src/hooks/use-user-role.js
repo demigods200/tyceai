@@ -12,24 +12,37 @@ function useUserRole() {
   const [role, setRole] = useState(null)
 
   useEffect(() => {
-    supabase.auth.startAutoRefresh()
+    let mounted = true
+
     async function getUser() {
-      const {
-        data: {
-          session: { user },
-        },
-        error,
-      } = await supabase.auth.getSession()
-      if (error) {
-        console.error("Error fetching user:", error.message)
-        return
+      try {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        if (error) {
+          console.error("Error fetching user:", error.message)
+          return
+        }
+
+        if (mounted) {
+          setRole(session?.user?.user_metadata?.role || USER_ROLES.REGULAR_USER)
+        }
+      } catch (error) {
+        console.error("Error in getUser:", error)
       }
-      setRole(user?.user_metadata?.role || USER_ROLES.REGULAR_USER)
     }
 
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (mounted) {
+        setRole(session?.user?.user_metadata?.role || USER_ROLES.REGULAR_USER)
+      }
+    })
+
     getUser()
+
     return () => {
-      supabase.auth.stopAutoRefresh()
+      mounted = false
+      subscription?.unsubscribe()
     }
   }, [supabase])
 
