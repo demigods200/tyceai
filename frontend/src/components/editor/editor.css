@@ -13,7 +13,9 @@
 
   section[data-show-generated="true"] {
     *[data-generated="true"] {
-      background-color: yellow;
+      background-color: #D4E5FF;
+      border: 2px solid #D4E5FF;
+      margin: -2px;
     }
   }
 
