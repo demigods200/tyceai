@@ -46,7 +46,7 @@ repos:
         entry: cd frontend && npm run format
         files: ^frontend/.*\.(js|jsx|json|css|md)$
         language: system
-        pass_filenames: true
+        pass_filenames: false
         types: [javascript]
 
       - id: frontend-lint
