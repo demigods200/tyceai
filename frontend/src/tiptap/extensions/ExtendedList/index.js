@@ -27,7 +27,7 @@ const ExtendedList = Extension.create({
               }
 
               return {
-                start: attributes.start
+                start: attributes.start,
               }
             },
           },
@@ -40,10 +40,10 @@ const ExtendedList = Extension.create({
               }
 
               return {
-                type: attributes.type
+                type: attributes.type,
               }
             },
-          }
+          },
         },
       },
     ]

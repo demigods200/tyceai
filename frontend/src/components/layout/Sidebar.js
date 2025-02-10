@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
-import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
+import { ChevronDown, LogOut } from "lucide-react"
 
 import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -79,7 +79,7 @@ export default function Sidebar() {
 
   return (
     <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <SidebarHeader className="bg-sidebar-primary-foreground">
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
@@ -90,18 +90,23 @@ export default function Sidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="bg-sidebar-primary-foreground">
+
+      <div className="flex items-center justify-center">
+        <div className="w-[70%] h-px bg-gray-200" />
+      </div>
+
+      <SidebarContent>
         <SidebarMenu>
-          <SidebarGroup>
+          <SidebarGroup className="space-y-2 ml-1">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
                   pathname === "/home" && "font-bold",
                 )}>
                 <Link href="/home">
-                  <Plus />
+                  <Image src="/plus.svg" alt="Create Project" width={28} height={28} className="mr-2 size-6" />
                   <span>Create Project</span>
                 </Link>
               </SidebarMenuButton>
@@ -111,8 +116,8 @@ export default function Sidebar() {
               <Collapsible className="group/collapsible" defaultOpen={false}>
                 <SidebarMenuItem>
                   <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
-                      <Folder />
+                    <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10">
+                      <Image src="/projects.svg" alt="Projects" width={24} height={24} className="mr-2" />
                       Projects
                       <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
                     </SidebarMenuButton>
@@ -134,31 +139,21 @@ export default function Sidebar() {
               </Collapsible>
             </CheckFeatureFlag>
 
-            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  className={clsx(
-                    "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
-                    pathname === "/dashboard" && "font-bold",
-                  )}>
-                  <Link href="/dashboard">
-                    <ChartNoAxesColumnIncreasing />
-                    <span>Sales Dashboard</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </CheckFeatureFlag>
-
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
                   pathname === "/knowledge-base" && "font-bold",
                 )}>
                 <Link href="/knowledge-base">
-                  <Files />
+                  <Image
+                    src="/knowledge-base.svg"
+                    alt="Knowledge Base"
+                    width={24}
+                    height={24}
+                    className="mr-2 size-6"
+                  />
                   <span>Knowledge Base</span>
                 </Link>
               </SidebarMenuButton>
@@ -168,11 +163,11 @@ export default function Sidebar() {
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
                   pathname === "/templates" && "font-bold",
                 )}>
                 <Link href="/templates">
-                  <File />
+                  <Image src="/templates.svg" alt="Templates" width={24} height={24} className="mr-2" />
                   <span>Templates</span>
                 </Link>
               </SidebarMenuButton>
@@ -180,12 +175,17 @@ export default function Sidebar() {
           </SidebarGroup>
         </SidebarMenu>
       </SidebarContent>
+
+      <div className="flex items-center justify-center">
+        <div className="w-[70%] h-px bg-gray-200" />
+      </div>
+
       <SidebarFooter>
         <SidebarMenu>
           <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10">
               <Avatar className="size-8">
-                <AvatarImage src="/profile-photo.jpeg" alt="User" />
+                <AvatarImage src="/profile-photo.jpeg" alt="Profile Photo" />
                 <AvatarFallback>AC</AvatarFallback>
               </Avatar>
               <span>Account</span>
@@ -193,10 +193,8 @@ export default function Sidebar() {
           </CheckFeatureFlag>
 
           <SidebarMenuItem>
-            <SidebarMenuButton
-              className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
-              onClick={handleSignOut}>
-              <LogOut />
+            <SidebarMenuButton className="h-10 group-data-[collapsible=icon]:!size-10" onClick={handleSignOut}>
+              <LogOut className="ml-2" />
               <span>Logout</span>
             </SidebarMenuButton>
           </SidebarMenuItem>

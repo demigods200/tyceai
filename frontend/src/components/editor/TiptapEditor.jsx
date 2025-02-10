@@ -28,6 +28,7 @@ import Toolbar from "./Toolbar"
 import TopMenu from "./TopMenu"
 
 import "./editor.css"
+
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 
 export default function TiptapEditor({ content, children, className }) {
