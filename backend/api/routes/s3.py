@@ -123,6 +123,7 @@ async def get_upload_url(request: PresignedUrlRequest):
                     },
                     ExpiresIn=600,  # seconds
                 )
+
                 urls.append({"file_path": file_path, "presigned_url": presigned_url})
             except ClientError as e:
                 error_code = e.response.get("Error", {}).get("Code", "Unknown")

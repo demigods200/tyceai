@@ -31,7 +31,7 @@ export default function AlignmentMenu() {
 
   return (
     <Popover>
-      <Toggle value="align" aria-label="text alignment" pressed={false} asChild>
+      <Toggle value="align" aria-label="text alignment" pressed={false} size="sm" asChild>
         <PopoverTrigger asChild>
           <Icon />
         </PopoverTrigger>

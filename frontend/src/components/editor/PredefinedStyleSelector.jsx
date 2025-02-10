@@ -1,7 +1,7 @@
-import { ToggleGroupItem } from "@radix-ui/react-toggle-group"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { ToggleGroupItem } from "../ui/toggle-group"
 
 const styles = [
   {
@@ -70,10 +70,13 @@ export default function PredefinedStyleSelector() {
         if (node.type === "paragraph") {
           editor.chain().focus().setParagraph().run()
         }
-        setStyle(style)
       }}>
-      <ToggleGroupItem value="font-family" aria-label="font-family" asChild>
-        <SelectTrigger className="w-[180px]">
+      <ToggleGroupItem
+        value="font-family"
+        aria-label="font-family"
+        className="!ring-transparent !ring-offset-transparent justify-between"
+        asChild>
+        <SelectTrigger className="w-[120px] bg-transparent h-9 ">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>

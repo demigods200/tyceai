@@ -1,10 +1,12 @@
 import { Portal } from "@radix-ui/react-tooltip"
-import { NodeViewWrapper } from "@tiptap/react"
+import { NodeViewWrapper, useCurrentEditor } from "@tiptap/react"
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import PromptFieldForm from "./PromptFieldForm"
 
 export default function Component(props) {
+  const { editor } = useCurrentEditor()
+
   return (
     <NodeViewWrapper style={{ display: "contents" }}>
       <PromptFieldForm
@@ -12,7 +14,7 @@ export default function Component(props) {
         onSubmit={(attrs) => {
           props.updateAttributes(attrs)
         }}>
-        <Tooltip>
+        <Tooltip open={!editor.isActive("promptField") && undefined}>
           <TooltipTrigger
             className="border border-black rounded px-1 mx-1 bg-white font-serif"
             value={props.HTMLAttributes.value}

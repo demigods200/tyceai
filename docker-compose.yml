@@ -21,9 +21,9 @@ services:
       context: backend
       dockerfile: local.Dockerfile
     depends_on:
-      db:
-        condition: service_healthy
       s3:
+        condition: service_healthy
+      db:
         condition: service_healthy
     env_file:
       - ./backend/.env
@@ -60,7 +60,7 @@ services:
       - BUCKET_NAME=local-tyce-documents
       - LOCALSTACK_EXTRA_CORS_ALLOWED_ORIGINS=http://localhost:3000
     healthcheck:
-      test: [ "CMD", "awslocal", "s3", "ls"]
+      test: [ "CMD", "awslocal", "s3", "ls", "s3://local-tyce-documents" ]  # wait for bucket to be synced
       interval: 5s
       timeout: 5s
       retries: 5

@@ -9,10 +9,11 @@ export default function PromptFieldButton() {
 
   return (
     <PromptFieldForm
+      className="h-9"
       onSubmit={(vals) => {
         editor.chain().focus().addPromptField(vals).run()
       }}>
-      <Toggle pressed={false} value="prompt-field" aria-label="Add prompt field" asChild>
+      <Toggle pressed={false} value="prompt-field" aria-label="Add prompt field" size="sm" asChild>
         <TextCursorIcon />
       </Toggle>
     </PromptFieldForm>

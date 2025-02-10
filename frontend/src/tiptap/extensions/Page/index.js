@@ -27,6 +27,15 @@ const Page = Node.create({
   },
   addAttributes() {
     return {
+      showGenerated: {
+        default: false,
+        parseHTML: (element) => element.dataset.showGenerated,
+        renderHTML: (attributes) => {
+          return {
+            "data-show-generated": attributes.showGenerated,
+          }
+        },
+      },
       marginTop: {
         default: 96,
         parseHTML: (element) => element.getAttribute("data-margin-top"),

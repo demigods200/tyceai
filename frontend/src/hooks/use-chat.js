@@ -48,7 +48,10 @@ export function useChat() {
           addMessage(assistantMessageWithToolCall)
 
           // Call the corresponding tool
-          if (toolCall.type === "function" && toolCall.function.name === "generate_questions") {
+          if (
+            toolCall.type === "function" &&
+            toolCall.function.name === "generate_questions_to_fill_missing_information"
+          ) {
             try {
               const args = toolCall.function.arguments
               const toolResponse = await callGenerateQuestions({
@@ -58,7 +61,7 @@ export function useChat() {
 
               const functionCallResultMessage = {
                 role: "tool",
-                name: "generate_questions",
+                name: "generate_questions_to_fill_missing_information",
                 content: JSON.stringify(toolResponse),
                 tool_call_id: toolCall.id,
                 id: `tool-response-${messageId}`,

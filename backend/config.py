@@ -56,10 +56,10 @@ class Settings(BaseSettings):
 
     @property
     def s3_endpoint_for_frontend(self) -> str | None:
-         """ Browser can only access local S3 bucket at localhost:PORT """
-         if self.ENVIRONMENT == "local":
-             return "http://localhost:4566"
-         return None # if None, then S3 will default to normal AWS endpoint
+        """ Browser can only access local S3 bucket at localhost:PORT """
+        if self.ENVIRONMENT == "local":
+            return "http://localhost:4566"
+        return None # if None, then S3 will default to normal AWS endpoint
 
     @property
     def s3_bucket_name(self) -> str:
