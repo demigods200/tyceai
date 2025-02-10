@@ -132,7 +132,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="p-6 px-8 my-44">
+    <div className="p-6 px-8 my-[22%]">
       <div className="max-w-4xl mx-auto space-y-8">
         {/* Header section */}
         <div className="space-y-2">
@@ -146,9 +146,6 @@ export default function HomePage() {
               </h1>
             </div>
           </div>
-          <p className="text-zinc-600 text-base font-medium">
-            Close your next deal by leveraging the power of your data.
-          </p>
         </div>
 
         <SearchBar
@@ -186,11 +183,9 @@ export default function HomePage() {
 
         {/* Cards grid */}
         <div className="grid md:grid-cols-3 gap-4">
-          <ActionCard title="Generate" description="a document from a template" onClick={() => handleGenerateClick()} />
-
           <ActionCard title="Explore" description="opportunities for new deals" onClick={handleSubmit} />
-
-          <ActionCard title="Get Insights" description="from client transcripts & notes" onClick={handleSubmit} />
+          <ActionCard title="Analyze" description="your documents for deeper insights" onClick={handleSubmit} />
+          <ActionCard title="Generate" description="a document from a template" onClick={() => handleGenerateClick()} />
         </div>
       </div>
     </div>
