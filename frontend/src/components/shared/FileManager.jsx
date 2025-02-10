@@ -63,13 +63,21 @@ export default function FileManager({
 }) {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState([""])
-  const { files, rootFolders, resetFileProgress, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload } =
-    useFileManager(baseFolder, {
-      path: currentPath.join("/"),
-      onUploadFile,
-      onDeleteFile,
-      allowedExtensions,
-    })
+  const {
+    files,
+    rootFolders,
+    resetFileProgress,
+    createFolder,
+    uploadProgress,
+    handleFileUpload,
+    handleDelete,
+    handleDownload,
+  } = useFileManager(baseFolder, {
+    path: currentPath.join("/"),
+    onUploadFile,
+    onDeleteFile,
+    allowedExtensions,
+  })
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
@@ -130,7 +138,14 @@ export default function FileManager({
                   </DialogContent>
                 </Dialog>
 
-                <Button className="w-full justify-start gap-4" variant="ghost">
+                <Button className="relative w-full justify-start gap-4" variant="ghost">
+                  <input
+                    type="file"
+                    className="absolute inset-0 opacity-0"
+                    onChange={(e) => {
+                      handleFileUpload(e.target.files, currentPath.join("/"))
+                    }}
+                  />
                   <UploadIcon />
                   File Upload
                 </Button>
@@ -340,11 +355,14 @@ export default function FileManager({
                           const lastSelectedFile = selectedFiles.at(-1)
                           if (lastSelectedFile) {
                             const index = files.findIndex((file) => file.name === lastSelectedFile)
-                            const fileSlice =
+                            let fileSlice =
                               index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                            fileSlice = fileSlice.filter(file => !selectedFiles.includes(file.name))
                             setSelectedFiles((selectedFiles) =>
                               selectedFiles.concat(fileSlice.map((file) => file.name)),
                             )
+                          } else {
+                            setSelectedFiles([file.name])
                           }
                         }
                       }}
