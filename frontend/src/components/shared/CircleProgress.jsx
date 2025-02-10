@@ -27,8 +27,6 @@ export default function CircleProgress(props) {
     </text>
   ) : undefined
 
-  console.log({ progress })
-
   return (
     <span className={cn("group", props.className)} data-progress={progress}>
       <CheckCircle2Icon size={size} className="hidden group-data-[progress=100]:block" color="green" />

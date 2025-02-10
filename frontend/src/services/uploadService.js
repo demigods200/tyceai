@@ -34,7 +34,6 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
     const xhr = new XMLHttpRequest()
 
     xhr.upload.addEventListener("progress", (event) => {
-      console.log(event.loaded, event.total)
       if (event.lengthComputable) {
         const percentComplete = (event.loaded / event.total) * 100
         onProgress?.(percentComplete)
