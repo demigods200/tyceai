@@ -43,7 +43,7 @@ const Indentation = Extension.create({
           //   },
           // },
           rightIndent: {
-            default: 0,
+            default: 10,
             parseHTML: (element) => {
               // throw new Error(element.style)
               return (
@@ -62,7 +62,7 @@ const Indentation = Extension.create({
             },
           },
           leftIndent: {
-            default: 0,
+            default: 10,
             parseHTML: (element) =>
               parseInt(element.style.paddingInlineStart) * 15 ||
               parseInt(element.style.getPropertyValue("--left-indent")) * 1440,
