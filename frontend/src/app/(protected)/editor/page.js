@@ -16,7 +16,7 @@ function EditorContent() {
     return chatParam !== null ? chatParam === "true" : true
   })
 
-  const [splitPosition, setSplitPosition] = useState(40)
+  const [splitPosition, setSplitPosition] = useState(50)
 
   return (
     <div id="split-container" className="flex h-full ">

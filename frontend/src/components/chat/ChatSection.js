@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
-import { useFileManager } from "@/hooks/use-file-manager"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
@@ -243,7 +242,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       )}
 
       <div className={cn("flex flex-col h-full", containerClassName)}>
-        <div className="flex-1 space-y-4 pt-4 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
+        <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
           {messages
             .filter((message) => message.role !== "tool")
             .map((message, index) => (
@@ -274,7 +273,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                 </div>
               )}
 
-              <div className="h-40 flex flex-col items-center justify-center gap-6 px-6">
+              <div className="h-40 flex flex-col items-start justify-center gap-6 px-6">
                 <SearchBar
                   message={inputMessage}
                   placeholder="Message Tyce"
@@ -301,14 +300,18 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     Search knowledge
                   </Button>
 
+                  <div className="h-5 w-[1px] bg-gray-200 my-auto" />
+
                   <TemplatesDialogButton onApplyTemplate={handleApplyTemplate} />
+
+                  <div className="h-5 w-[1px] bg-gray-200 my-auto" />
 
                   <Button
                     variant="default"
                     size="sm"
                     className="bg-white text-black font-semibold hover:bg-white"
-                    onClick={handleGenerateContract}
-                    disabled={!selectedTemplate || isGenerating}>
+                    onClick={handleGenerateContract}>
+                    {/* disabled={!selectedTemplate || isGenerating}> */}
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
                     Generate document
                   </Button>

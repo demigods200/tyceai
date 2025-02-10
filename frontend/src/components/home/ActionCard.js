@@ -14,7 +14,7 @@ export function ActionCard({ title, description, onClick, disabled = false }) {
         flex flex-col
         ${disabled ? "cursor-not-allowed" : "cursor-pointer hover:scale-[1.02]"}
       `}>
-      <p className="text-[#212237] text-2xl font-bold leading-relaxed">
+      <p className="text-[#212237] text-2xl font-bold leading-8">
         <span className="bg-gradient-to-r from-blue-700 to-blue-400 bg-clip-text text-transparent">{title}</span>{" "}
         {description}
       </p>

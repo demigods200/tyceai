@@ -81,8 +81,7 @@ You need to output response in JSON format like so:
     ]
 }}
 Note, if the prompt field can be filled in from the messages_content, you should not even produce a prompt_field object/dict (and corresponding question) in the json output."""
-        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price."  # TODO: delete this
-        message_prompt += "\nLimit the number of questions to 3 maximum!"  # TODO: delete this
+        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price. You must ask 3 questions, no less and no more, even if the user has provided information for some of the fields!"  # TODO: delete this
         messages = [{"role": "user", "content": message_prompt}]
 
         try:

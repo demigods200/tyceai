@@ -2,9 +2,9 @@ import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
+import ActionBar from "@/components/editor/action-bar"
 import ContentPreview from "@/components/editor/ContentPreview"
 import TiptapEditor from "@/components/editor/TiptapEditor"
-import ActionBar from "@/components/editor/action-bar"
 
 export default async function Page() {
   const supabase = createServerComponentClient({ cookies })
@@ -41,12 +41,14 @@ export default async function Page() {
                     {
                       type: "text",
                       text: "Hello ",
-                      marks: [{
-                        type: "textStyle",
-                        attrs: {
-                          generated: true,
-                        }
-                      }]
+                      marks: [
+                        {
+                          type: "textStyle",
+                          attrs: {
+                            generated: true,
+                          },
+                        },
+                      ],
                     },
                     {
                       type: "text",
