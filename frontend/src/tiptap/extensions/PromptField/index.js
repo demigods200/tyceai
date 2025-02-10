@@ -1,4 +1,4 @@
-src/tiptap/extensions/PromptField/index.jsimport { Node } from "@tiptap/core"
+import { Node } from "@tiptap/core"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import Component from "./Component"
