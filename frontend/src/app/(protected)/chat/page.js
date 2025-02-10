@@ -18,7 +18,7 @@ function ChatPage() {
   const { setMessages } = useChatStore()
   const { getFiles, clearFiles } = useIndexedDB()
   const { messages } = useChatStore()
-  const { setTitle } = useNavbarTitle()
+  const { title, setTitle } = useNavbarTitle()
 
   // Track initialization due to React's double invocation in development mode
   // which will change zustand's state twice if initialization not checked
@@ -68,16 +68,19 @@ function ChatPage() {
   }, [templateName])
 
   useEffect(() => {
+    if (title) return
     if (templateName) {
       // Remove file extension if present
       const cleanTitle = templateName.replace(/\.[^/.]+$/, "")
       setTitle(`New ${cleanTitle}`)
+    } else {
+      setTitle("New Project") // Set default title
     }
   }, [templateName])
 
   useEffect(() => {
     if (messages.length >= 3) {
-      setTitle("CIBC Cloud Migration Assessment")
+      setTitle("Citibank Data Migration")
     }
   }, [messages])
 

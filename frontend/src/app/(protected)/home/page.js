@@ -97,7 +97,6 @@ export default function HomePage() {
       e.preventDefault()
     }
     if (!message.trim() && attachedFiles.length === 0) return
-    console.log("HERE!")
 
     try {
       sessionStorage.setItem("initialMessage", message)
@@ -116,14 +115,14 @@ export default function HomePage() {
     }
   }
 
-  const handleTemplateClick = async (fileName) => {
+  const handleGenerateClick = async () => {
     try {
       if (attachedFiles.length > 0) {
         await saveFiles(attachedFiles)
       }
-      router.push(`/chat?template=${encodeURIComponent(fileName)}`)
+      router.push("/chat")
     } catch (error) {
-      console.error("Error processing template click:", error)
+      console.error("Error processing generate click:", error)
       toast({
         title: "Error",
         description: "There was an error processing your request.",
@@ -187,18 +186,9 @@ export default function HomePage() {
 
         {/* Cards grid */}
         <div className="grid md:grid-cols-3 gap-4">
-          <ActionCard
-            title="Generate"
-            description="a document from a template"
-            onClick={() => handleTemplateClick(files[0]?.name)}
-            disabled={!files[0]?.name}
-          />
+          <ActionCard title="Generate" description="a document from a template" onClick={() => handleGenerateClick()} />
 
-          <ActionCard
-            title="Explore"
-            description="opportunities for new deals"
-            onClick={() => router.push("/opportunities")}
-          />
+          <ActionCard title="Explore" description="opportunities for new deals" onClick={handleSubmit} />
 
           <ActionCard title="Get Insights" description="from client transcripts & notes" onClick={handleSubmit} />
         </div>

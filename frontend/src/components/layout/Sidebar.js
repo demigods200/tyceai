@@ -147,7 +147,13 @@ export default function Sidebar() {
                   pathname === "/knowledge-base" && "font-bold",
                 )}>
                 <Link href="/knowledge-base">
-                  <Image src="/knowledge-base.svg" alt="Knowledge Base" width={24} height={24} className="mr-2 size-6" />
+                  <Image
+                    src="/knowledge-base.svg"
+                    alt="Knowledge Base"
+                    width={24}
+                    height={24}
+                    className="mr-2 size-6"
+                  />
                   <span>Knowledge Base</span>
                 </Link>
               </SidebarMenuButton>
@@ -187,9 +193,7 @@ export default function Sidebar() {
           </CheckFeatureFlag>
 
           <SidebarMenuItem>
-            <SidebarMenuButton
-              className="h-10 group-data-[collapsible=icon]:!size-10"
-              onClick={handleSignOut}>
+            <SidebarMenuButton className="h-10 group-data-[collapsible=icon]:!size-10" onClick={handleSignOut}>
               <LogOut className="ml-2" />
               <span>Logout</span>
             </SidebarMenuButton>
