@@ -60,7 +60,8 @@ class CustomModel(BaseModel):
     def assign_parent(self) -> Self:
         """This method assigns _parent to each node during json validation"""
         for model in getattr(self, "content", []):
-            model._parent = self
+            if hasattr(model, "_parent"):
+                model._parent = self
         return self
 
     @classmethod

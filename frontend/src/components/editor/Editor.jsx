@@ -62,7 +62,7 @@ export default function Editor({ documentUrl }) {
       const file = new File([content], fileName, { type: "application/json" })
 
       await uploadFilesToS3(
-        [file],
+        file,
         null,
         () => {
           setLastSaved(new Date())
@@ -111,27 +111,6 @@ export default function Editor({ documentUrl }) {
 
   return (
     <div className="flex flex-col container mx-auto h-full">
-      {/* Document Header */}
-      <div className="p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h2 className="text-xl font-semibold">
-              {documentUrl
-                ?.split("/")
-                .pop()
-                .replace(/\.[^/.]+$/, "")}
-            </h2>
-            <span className="px-2 py-1 text-sm bg-gray-200 dark:bg-gray-800 rounded">DRAFT</span>
-          </div>
-          <div className="text-sm text-gray-500">
-            {isSaving
-              ? "Saving..."
-              : lastSaved
-                ? `Last saved ${new Date(lastSaved).toLocaleTimeString()}`
-                : "Not Saved Yet"}
-          </div>
-        </div>
-      </div>
       {initialContent !== null && (
         <TiptapEditor content={initialContent} fileName={documentUrl?.split("/").pop()} menuActions={<ActionBar />}>
           <AutoSave />

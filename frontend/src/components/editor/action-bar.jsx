@@ -19,7 +19,7 @@ export default function ActionBar() {
           "font-bold",
           active
             ? "bg-gradient-to-r from-[#0061FD] from-5% to-[#89B6FF] to-[114%] [&_svg]:fill-white"
-            : "[&_svg]:fill-blue-500 [&_svg]:hover:fill-white",
+            : "[&_svg]:fill-blue-500",
         )}
         onClick={() => editor.commands.updateAttributes("page", { showGenerated: !active })}>
         <SparklesIcon />

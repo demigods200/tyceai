@@ -1,5 +1,4 @@
 import logging
-from time import sleep
 import boto3
 from botocore.exceptions import ClientError
 from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
@@ -10,6 +9,7 @@ from models.s3 import CreateFolderRequest, PresignedUrlRequest, S3Folder
 router = APIRouter(prefix="/s3", tags=["s3"])
 
 logger = logging.getLogger()
+
 
 @router.get("/list")
 async def list_s3_objects(
@@ -110,31 +110,26 @@ async def get_upload_url(request: PresignedUrlRequest):
             endpoint_url=settings.s3_endpoint_for_frontend,
         )
 
-        urls = []
-        for file_path, content_type in zip(request.file_paths, request.content_types):
-            try:
-                s3_key = file_path
-                presigned_url = s3_client.generate_presigned_url(
-                    "put_object",
-                    Params={
-                        "Bucket": settings.s3_bucket_name,
-                        "Key": s3_key,
-                        "ContentType": content_type,
-                    },
-                    ExpiresIn=600,  # seconds
-                )
-
-                urls.append({"file_path": file_path, "presigned_url": presigned_url})
-            except ClientError as e:
-                error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                if error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                    raise HTTPException(
-                        status_code=401, detail="Invalid AWS credentials"
-                    )
-                elif error_code == "NoSuchBucket":
-                    raise HTTPException(status_code=503, detail="S3 bucket not found")
-                else:
-                    raise HTTPException(status_code=500, detail=f"AWS error: {str(e)}")
+        try:
+            s3_key = request.file_path
+            presigned_url = s3_client.generate_presigned_url(
+                "put_object",
+                Params={
+                    "Bucket": settings.s3_bucket_name,
+                    "Key": s3_key,
+                    "ContentType": request.content_type,
+                },
+                ExpiresIn=600,  # seconds
+            )
+            return {"file_path": request.file_path, "presigned_url": presigned_url}
+        except ClientError as e:
+            error_code = e.response.get("Error", {}).get("Code", "Unknown")
+            if error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                raise HTTPException(status_code=401, detail="Invalid AWS credentials")
+            elif error_code == "NoSuchBucket":
+                raise HTTPException(status_code=503, detail="S3 bucket not found")
+            else:
+                raise HTTPException(status_code=500, detail=f"AWS error: {str(e)}")
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=f"Invalid request data: {str(e)}")
@@ -142,7 +137,6 @@ async def get_upload_url(request: PresignedUrlRequest):
         raise HTTPException(
             status_code=500, detail=f"An unexpected error occurred: {str(e)}"
         )
-    return {"urls": urls}
 
 
 @router.get("/get-download-url")

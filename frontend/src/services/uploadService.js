@@ -8,15 +8,15 @@ export const S3Folder = {
 }
 
 // Low-level S3 operations
-export async function getPresignedUrls(files) {
+export async function getPresignedUrls(file, path) {
   const params = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      file_paths: files.map((file) => file.name),
-      content_types: files.map((file) => file.type),
+      file_path: [path, file.name].join("/"),
+      content_type: file.type,
     }),
   }
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, params)
@@ -59,26 +59,22 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   })
 }
 
-export async function uploadFilesToS3(files, onProgress, onComplete, onError) {
+export async function uploadFilesToS3(file, path, onProgress) {
   try {
-    const { urls } = await getPresignedUrls(files)
-    const filePaths = []
-
-    const uploadPromises = files.map(async (file, index) => {
-      const { presigned_url, file_path } = urls[index]
-      await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
-
-      filePaths.push(file_path)
-      onComplete?.(file.name)
-    })
-
-    await Promise.all(uploadPromises)
-    return filePaths
+    const { presigned_url } = await getPresignedUrls(file, path)
+    return uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
   } catch (error) {
     console.error("Upload error:", error)
-    onError?.(error) // Call the error callback
     throw error // Re-throw to let the component handle the error
   }
+}
+
+export async function deleteFileFromS3(file) {
+  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/delete`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: file.path }),
+  })
 }
 
 export async function uploadToKnowledgeBase(file, path, onProgress) {
@@ -118,5 +114,11 @@ export async function uploadToKnowledgeBase(file, path, onProgress) {
 
     xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/`)
     xhr.send(formData)
+  })
+}
+
+export async function deleteFileFromKnowledgeBase(file) {
+  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/${encodeURIComponent(file.path)}`, {
+    method: "DELETE",
   })
 }

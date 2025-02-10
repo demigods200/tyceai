@@ -54,7 +54,7 @@ export default function PromptFieldForm({ onSubmit, children, className, default
               </PopoverClose>
             )}
             <PopoverClose asChild>
-              <Button variant="outline" type="submit" className="ml-auto">
+              <Button variant="primary-outline" type="submit" className="ml-auto">
                 Save
               </Button>
             </PopoverClose>

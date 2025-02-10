@@ -67,7 +67,7 @@ class DocumentService:
             field.replace_node(content)
         except Exception as e:
             print(f"Error generating content for field {field.attrs.field}: {str(e)}")
-            raise
+            raise e
 
     async def save_document(self, document_key: str, document: Document) -> None:
         try:

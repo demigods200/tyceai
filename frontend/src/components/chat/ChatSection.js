@@ -30,7 +30,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
   const { toast } = useToast()
   const role = useUserRole()
   const [isGenerating, setIsGenerating] = useState(false)
-  const { files: templates, isLoading: isLoadingTemplates } = useFileManager(S3Folder.TEMPLATES)
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
@@ -314,11 +313,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     Search knowledge
                   </Button>
 
-                  <TemplatesDialogButton
-                    templates={templates}
-                    isLoading={isLoadingTemplates}
-                    onApplyTemplate={handleApplyTemplate}
-                  />
+                  <TemplatesDialogButton onApplyTemplate={handleApplyTemplate} />
 
                   <Button
                     variant="default"

@@ -14,8 +14,6 @@
   section[data-show-generated="true"] {
     *[data-generated="true"] {
       background-color: #D4E5FF;
-      border: 2px solid #D4E5FF;
-      margin: -2px;
     }
   }
 
@@ -91,7 +89,7 @@
   }
 
   *:where(ul, ol) {
-    list-style-position: outside;
+    list-style-position: inside;
   }
 
   *:where(p, h1, h2, h3, h4, h5, h6, ul, ol) {

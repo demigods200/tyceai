@@ -38,11 +38,7 @@ async def upload_knowledge_base_file(
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
-        s3_path = [S3Folder.KNOWLEDGE_BASE_UPLOADS.value]
-        if path:
-            s3_path.append(path)
-        s3_path.append(file.filename)
-        s3_key = "/".join(s3_path)
+        s3_key = "/".join([path, file.filename])
         try:
             s3_client.upload_fileobj(
                 BytesIO(file_content), settings.s3_bucket_name, s3_key
