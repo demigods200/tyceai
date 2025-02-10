@@ -36,25 +36,18 @@ export default function PageJs() {
   }
 
   return (
-    <div className="flex min-h-screen bg-black text-white">
+    <div className="flex min-h-screen bg-gradient-to-r from-black to-blue-800 text-white">
       {/* Left side */}
-      <div className="flex w-1/2 flex-col justify-center p-12">
-        <div className="flex items-center gap-12 mb-8">
-          <div>
-            <Image src="/tyce-logo.svg" alt="Tyce Logo" width={100} height={100} />
-          </div>
-          <div>
-            <h1 className="my-2 text-6xl font-bold">Tyce</h1>
-            <p className="my-2 text-2xl">Sell more, Win more.</p>
+      <div className="flex w-1/2 flex-col justify-center">
+        <div className="flex flex-col items-center mb-12">
+          <div className="relative">
+            <div className="absolute -top-16 -left-20">
+              <Image src="/tyce-logo-blue-bg.svg" alt="Tyce Logo" width={90} height={90} />
+            </div>
+            <h1 className="text-7xl font-semibold">Tyce</h1>
           </div>
         </div>
-        <p className="text-3xl font-light leading-snug">
-          A sales content platform,
-          <br />
-          with you every step of your
-          <br />
-          sales journey.
-        </p>
+        <p className="text-2xl font-light leading-snug pl-16 text-center">Generate, Edit and Sign documents with AI.</p>
       </div>
       {/* Right side */}
       <div className="flex w-1/2 items-center justify-center">
