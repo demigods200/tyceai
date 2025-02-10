@@ -34,6 +34,7 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
     const xhr = new XMLHttpRequest()
 
     xhr.upload.addEventListener("progress", (event) => {
+      console.log(event.loaded, event.total)
       if (event.lengthComputable) {
         const percentComplete = (event.loaded / event.total) * 100
         onProgress?.(percentComplete)
@@ -80,9 +81,10 @@ export async function uploadFilesToS3(files, onProgress, onComplete, onError) {
   }
 }
 
-export async function uploadToKnowledgeBase(file, onProgress) {
+export async function uploadToKnowledgeBase(file, path, onProgress) {
   const formData = new FormData()
   formData.append("file", file)
+  formData.append("path", path)
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()

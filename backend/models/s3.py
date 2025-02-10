@@ -29,3 +29,7 @@ class PresignedUrlRequest(BaseModel):
                 )
             # TODO: check folders match S3Folder structure
         return file_paths
+
+
+class CreateFolderRequest(BaseModel):
+    name: str

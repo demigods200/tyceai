@@ -1,36 +1,41 @@
 import { useEffect, useState } from "react"
 import { useToast } from "@/hooks/use-toast"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/uploadService"
+import { Portal } from "@radix-ui/react-dialog"
 
 import { KNOWLEDGE_BASE_FILE_EXTENSIONS, validateFiles } from "@/lib/fileUtils"
 
-export function useKnowledgeBaseFileManager() {
+export function useKnowledgeBaseFileManager(path) {
   const [files, setFiles] = useState([])
   const [uploadProgress, setUploadProgress] = useState({})
   const [isLoading, setIsLoading] = useState(true)
   const { toast } = useToast()
 
   useEffect(() => {
-    fetchFiles()
-  }, [])
+    fetchFiles(path)
+  }, [path])
 
-  const fetchFiles = async () => {
+  const fetchFiles = async (path) => {
     try {
+      const fullPath = [S3Folder.KNOWLEDGE_BASE_UPLOADS]
+      if (path) {
+        fullPath.push(path)
+      }
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-          new URLSearchParams({
-            folder: S3Folder.KNOWLEDGE_BASE_UPLOADS,
-            include_folders: "false",
-            recursive: "false",
-          }),
+        new URLSearchParams({
+          folder: fullPath.join("/"),
+          include_folders: "true",
+          recursive: "false",
+        }),
       )
 
       if (!response.ok) throw new Error("Failed to fetch files")
       const data = await response.json()
 
       const sortedFiles = data
-        .filter((file) => !file.isFolder)
-        .sort((a, b) => new Date(b.uploadDate) - new Date(a.uploadDate))
+        // Put folders on top
+        .sort((a, b) => (a.isFolder && !b.isFolder ? -1 : new Date(b.uploadDate) - new Date(a.uploadDate)))
       setFiles(sortedFiles)
     } catch (error) {
       console.error("Error fetching files:", error)
@@ -44,7 +49,25 @@ export function useKnowledgeBaseFileManager() {
     }
   }
 
-  const handleFileUpload = async (files) => {
+  const createFolder = async (name) => {
+    const fullPath = [S3Folder.KNOWLEDGE_BASE_UPLOADS]
+    if (path) {
+      fullPath.push(path)
+    }
+    fullPath.push(name)
+    await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: fullPath.join("/"),
+      }),
+    })
+    fetchFiles(path)
+  }
+
+  const handleFileUpload = async (files, path) => {
     if (!files.length) return
 
     const { validFiles, hasInvalidFiles } = validateFiles(files, KNOWLEDGE_BASE_FILE_EXTENSIONS)
@@ -61,7 +84,7 @@ export function useKnowledgeBaseFileManager() {
 
     for (const file of validFiles) {
       try {
-        await uploadToKnowledgeBase(file, (progress) => {
+        await uploadToKnowledgeBase(file, path, (progress) => {
           setUploadProgress((prev) => ({ ...prev, [file.name]: progress }))
         })
 
@@ -77,11 +100,6 @@ export function useKnowledgeBaseFileManager() {
         setUploadProgress((prev) => {
           const { [file.name]: _, ...rest } = prev
           return rest
-        })
-
-        toast({
-          title: "Success",
-          description: "File uploaded successfully",
         })
       } catch (error) {
         setUploadProgress((prev) => {
@@ -131,9 +149,9 @@ export function useKnowledgeBaseFileManager() {
     try {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
-          new URLSearchParams({
-            key: file.path,
-          }),
+        new URLSearchParams({
+          key: file.path,
+        }),
       )
 
       if (!response.ok) throw new Error("Failed to get download URL")
@@ -153,6 +171,7 @@ export function useKnowledgeBaseFileManager() {
     files,
     uploadProgress,
     isLoading,
+    createFolder,
     handleFileUpload,
     handleDownload,
     handleDelete,

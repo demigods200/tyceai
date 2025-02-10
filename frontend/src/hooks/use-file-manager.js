@@ -18,11 +18,11 @@ export function useFileManager(folder) {
     try {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-          new URLSearchParams({
-            folder,
-            include_folders: "false",
-            recursive: "false",
-          }),
+        new URLSearchParams({
+          folder,
+          include_folders: "true",
+          recursive: "false",
+        }),
       )
 
       if (!response.ok) throw new Error("Failed to fetch files")
@@ -91,11 +91,10 @@ export function useFileManager(folder) {
   }
 
   const handleUploadComplete = (fileName, fileSize) => {
-    setUploadProgress((prev) => {
-      const newProgress = { ...prev }
-      delete newProgress[fileName]
-      return newProgress
-    })
+    setUploadProgress((prev) => ({
+      ...prev,
+      [fileName]: 100,
+    }))
 
     const newFile = {
       name: fileName.split("/").pop(),
@@ -112,9 +111,9 @@ export function useFileManager(folder) {
     try {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
-          new URLSearchParams({
-            key: file.path,
-          }),
+        new URLSearchParams({
+          key: file.path,
+        }),
       )
 
       if (!response.ok) throw new Error("Failed to get download URL")
