@@ -11,6 +11,14 @@
     column-width: 0px;
   }
 
+  section[data-show-generated="true"] {
+    *[data-generated="true"] {
+      background-color: #D4E5FF;
+      border: 2px solid #D4E5FF;
+      margin: -2px;
+    }
+  }
+
   h1 {
     font-size: 20pt;
     margin-top: 10pt;

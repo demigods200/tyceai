@@ -30,14 +30,16 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
+import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 
-export default function TiptapEditor({ content, children, className }) {
+import BubbleMenu from "./BubbleMenu"
+
+export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
   try {
-    content = JSON.parse(content)
-  } catch (e) {
-    console.log(e)
-    console.log("using html mode for content")
-  }
+    if (content) {
+      content = JSON.parse(content)
+    }
+  } catch (e) { }
 
   return (
     <EditorProvider
@@ -74,6 +76,9 @@ export default function TiptapEditor({ content, children, className }) {
         TableHeader,
         TableCell,
         PromptField,
+        GeneratedNode.configure({
+          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList"],
+        }),
       ]}
       immediatelyRender={false}
       content={content}
@@ -83,15 +88,47 @@ export default function TiptapEditor({ content, children, className }) {
         },
       }}
       slotBefore={
-        <div className="sticky top-0 left-0 right-0 z-10 bg-white w-full h-min border border-b-neutral-200">
-          <TopMenu />
+        <div className="sticky bg-neutral-100 top-0 left-0 right-0 z-10 h-min container mx-auto max-w-min">
+          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
         </div>
       }
+      onUpdate={(props) => {
+        const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
+        if (isTextUpdate) {
+          const marks = props.editor.state.selection.$anchor.marks()
+          const pos = props.editor.state.selection.$anchor.pos
+          const node = props.editor.state.doc.nodeAt(pos)
+
+          const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
+
+          // FIX: This only works for text nodes right now. update this to support all the nodes
+          if (generatedMark && node) {
+            const start = pos - node.nodeSize
+            const end = pos
+
+            props.editor
+              .chain()
+              .setTextSelection({ from: start, to: end })
+              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+              .setTextSelection({ from: end, to: end })
+              .run()
+
+            // TODO: Achieve this using single command later on
+            props.editor
+              .chain()
+              .setNodeSelection(pos)
+              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+              .setTextSelection({ from: end, to: end })
+              .run()
+          }
+        }
+      }}
       editorContainerProps={{
-        className: cn("bg-neutral-100 max-h-full overflow-scroll", className),
+        className: cn("max-h-full overflow-scroll", className),
       }}>
       {children}
+      <BubbleMenu />
     </EditorProvider>
   )
 }

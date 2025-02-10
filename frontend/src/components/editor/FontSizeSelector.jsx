@@ -12,21 +12,22 @@ export default function FontSizeSelector() {
       onValueChange={(fontSize) => {
         editor.chain().focus().setFontSize(fontSize).run()
       }}>
-      <ToggleGroupItem value="font-size" aria-label="Font Size" asChild>
-        <SelectTrigger className="min-w-[80px] w-[80px] bg-white">
+      <ToggleGroupItem
+        size="sm"
+        value="font-size"
+        className="!ring-transparent !ring-offset-transparent"
+        aria-label="Font Size"
+        asChild>
+        <SelectTrigger className="min-w-[80px] w-[80px] bg-transparent h-9 justify-between">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>
       <SelectContent>
-        {new Array(60)
-          .fill(null)
-          .map((_, idx) => idx)
-          .filter((idx) => idx > 8)
-          .map((idx) => (
-            <SelectItem key={idx} value={idx + 1}>
-              {idx + 1}
-            </SelectItem>
-          ))}
+        {new Array(60).fill(null).map((_, idx) => (
+          <SelectItem key={idx} value={idx + 1}>
+            {idx + 1}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   )

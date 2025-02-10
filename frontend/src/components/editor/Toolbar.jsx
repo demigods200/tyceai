@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useCurrentEditor } from "@tiptap/react"
 import {
   Bold,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { CheckFeatureFlag } from "../demo/CheckFeatureFlag"
+import { Separator } from "../ui/separator"
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
 import AlignmentMenu from "./AlignmentMenu"
@@ -31,74 +32,88 @@ import PromptFieldButton from "./PromptFieldButton"
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
   const toolbarRef = useRef(null)
-  const controls = [
-    <Toggle
-      value="undo"
-      key="undo"
-      aria-label="Undo"
-      disabled={!editor.can().undo()}
-      pressed={false}
-      onClick={() => {
-        editor.chain().focus().undo().run()
-      }}>
-      <Undo2Icon />
-    </Toggle>,
-    <Toggle
-      value="redo"
-      key="redo"
-      aria-label="Redo"
-      disabled={!editor.can().redo()}
-      pressed={false}
-      onClick={() => {
-        editor.chain().focus().redo().run()
-      }}>
-      <Redo2Icon />
-    </Toggle>,
-    <PredefinedStyleSelector key="styles" />,
-    <FontFamilySelector key="fontFamily" />,
-    <FontSizeSelector key="fontSize" />,
-    <ColorPicker key="fontColor" />,
-    <Toggle
-      value="bold"
-      key="bold"
-      aria-label="Toggle bold"
-      pressed={editor.isActive("bold")}
-      onPressedChange={() => {
-        editor.chain().focus().toggleBold().run()
-      }}>
-      <Bold />
-    </Toggle>,
-    <Toggle
-      value="italic"
-      key="italic"
-      aria-label="Toggle italic"
-      pressed={editor.isActive("italic")}
-      onPressedChange={() => {
-        editor.chain().focus().toggleItalic().run()
-      }}>
-      <Italic />
-    </Toggle>,
-    <Toggle
-      value="underline"
-      key="underline"
-      aria-label="Toggle underline"
-      pressed={editor.isActive("underline")}
-      onPressedChange={() => {
-        editor.chain().focus().toggleUnderline().run()
-      }}>
-      <UnderlineIcon />
-    </Toggle>,
-    <Toggle
-      value="strikethrough"
-      key="strikethrough"
-      aria-label="Toggle strikethrough"
-      pressed={editor.isActive("strike")}
-      onPressedChange={() => {
-        editor.chain().focus().toggleStrike().run()
-      }}>
-      <Strikethrough />
-    </Toggle>,
-    <Toggle
+  const controlGroups = [
+    [
+      <Toggle
+        value="undo"
+        key="undo"
+        size="sm"
+        aria-label="Undo"
+        disabled={!editor.can().undo()}
+        pressed={false}
+        onClick={() => {
+          editor.chain().focus().undo().run()
+        }}>
+        <Undo2Icon />
+      </Toggle>,
+      <Toggle
+        value="redo"
+        key="redo"
+        size="sm"
+        aria-label="Redo"
+        disabled={!editor.can().redo()}
+        pressed={false}
+        onClick={() => {
+          editor.chain().focus().redo().run()
+        }}>
+        <Redo2Icon />
+      </Toggle>,
+    ],
+    [
+      <FontFamilySelector key="fontFamily" />,
+      <PredefinedStyleSelector key="styles" />,
+      <FontSizeSelector key="fontSize" />,
+    ],
+    [
+      <Toggle
+        value="bold"
+        key="bold"
+        size="sm"
+        aria-label="Toggle bold"
+        pressed={editor.isActive("bold")}
+        onPressedChange={() => {
+          editor.chain().focus().toggleBold().run()
+        }}>
+        <Bold />
+      </Toggle>,
+      <Toggle
+        value="italic"
+        key="italic"
+        size="sm"
+        aria-label="Toggle italic"
+        pressed={editor.isActive("italic")}
+        onPressedChange={() => {
+          editor.chain().focus().toggleItalic().run()
+        }}>
+        <Italic />
+      </Toggle>,
+      <Toggle
+        value="underline"
+        key="underline"
+        size="sm"
+        aria-label="Toggle underline"
+        pressed={editor.isActive("underline")}
+        onPressedChange={() => {
+          editor.chain().focus().toggleUnderline().run()
+        }}>
+        <UnderlineIcon />
+      </Toggle>,
+      <Toggle
+        value="strikethrough"
+        key="strikethrough"
+        size="sm"
+        aria-label="Toggle strikethrough"
+        pressed={editor.isActive("strike")}
+        onPressedChange={() => {
+          editor.chain().focus().toggleStrike().run()
+        }}>
+        <Strikethrough />
+      </Toggle>,
+      <ColorPicker key="fontColor" />,
+    ],
+    [<ImagePicker key="image" />],
+    [
+      /* <Toggle
       value="code"
       key="code"
       aria-label="Toggle code"
@@ -107,9 +122,9 @@ export default function Toolbar() {
         editor.chain().focus().toggleCode().run()
       }}>
       <CodeIcon />
-    </Toggle>,
-    <AlignmentMenu key="alignment" />,
-    <Toggle
+    </Toggle>, */
+      <AlignmentMenu key="alignment" />,
+      /* <Toggle
       value="clear_formatting"
       key="clear_formatting"
       pressed={false}
@@ -118,45 +133,48 @@ export default function Toolbar() {
         editor.chain().focus().unsetAllMarks().run()
       }}>
       <RemoveFormattingIcon />
-    </Toggle>,
-    <Toggle
-      value="unordered_list"
-      key="unordered_list"
-      aria-label="Toggle Unordered List"
-      pressed={editor.isActive("bulletList")}
-      onPressedChange={() => {
-        editor.chain().focus().toggleBulletList().run()
-      }}>
-      <ListIcon />
-    </Toggle>,
-    <Toggle
-      value="ordered_list"
-      key="ordered_list"
-      aria-label="Toggle Ordered List"
-      pressed={editor.isActive("orderedList")}
-      onPressedChange={() => {
-        editor.chain().focus().toggleOrderedList().run()
-      }}>
-      <ListOrderedIcon />
-    </Toggle>,
-    <AnchorLink key="anchor" />,
-    <ImagePicker key="image" />,
-    <Toggle
-      value="table"
-      key="table"
-      pressed={false}
-      aria-label="Add Table"
-      onClick={() => {
-        editor.chain().focus().insertTable().run()
-      }}>
-      <TableIcon />
-    </Toggle>,
-    <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
-      <Generate />
-    </CheckFeatureFlag>,
-    <PromptFieldButton key="promptField" />,
+    </Toggle>, */
+      <Toggle
+        value="unordered_list"
+        key="unordered_list"
+        size="sm"
+        aria-label="Toggle Unordered List"
+        pressed={editor.isActive("bulletList")}
+        onPressedChange={() => {
+          editor.chain().focus().toggleBulletList().run()
+        }}>
+        <ListIcon />
+      </Toggle>,
+      <Toggle
+        value="ordered_list"
+        key="ordered_list"
+        size="sm"
+        aria-label="Toggle Ordered List"
+        pressed={editor.isActive("orderedList")}
+        onPressedChange={() => {
+          editor.chain().focus().toggleOrderedList().run()
+        }}>
+        <ListOrderedIcon />
+      </Toggle>,
+      <AnchorLink key="anchor" />,
+      <Toggle
+        value="table"
+        key="table"
+        size="sm"
+        pressed={false}
+        aria-label="Add Table"
+        onClick={() => {
+          editor.chain().focus().insertTable().run()
+        }}>
+        <TableIcon />
+      </Toggle>,
+      <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
+        <Generate />
+      </CheckFeatureFlag>,
+      <PromptFieldButton key="promptField" />,
+    ],
   ]
-  const [difference, setDifference] = useState(controls.length)
+  const [difference, setDifference] = useState(controlGroups.length)
 
   useLayoutEffect(() => {
     const toolbar = toolbarRef.current
@@ -169,7 +187,7 @@ export default function Toolbar() {
             continue
           }
 
-          if (entry.intersectionRatio <= 0.5) {
+          if (entry.intersectionRatio <= 0.9) {
             setDifference((diff) => Math.min(diff, idx))
             entry.target.style.opacity = 0
             entry.target.style.pointerEvents = "none"
@@ -179,7 +197,7 @@ export default function Toolbar() {
           }
         }
       },
-      { root: toolbar, threshold: [0, 0.25, 0.5, 0.75, 1] },
+      { root: toolbar, threshold: new Array(10).fill(null).map((_, idx) => idx / 10) },
     )
 
     for (let idx = 0; idx < toolbar.children.length; idx++) {
@@ -196,16 +214,27 @@ export default function Toolbar() {
   }, [])
 
   return (
-    <ToggleGroup type="single" className="!justify-start p-2">
+    <ToggleGroup size="sm" type="single" className="!justify-start p-2 bg-neutral-200 rounded-2xl max-w-min">
       <div className="flex gap-2 overflow-hidden" ref={toolbarRef}>
-        {controls}
+        {controlGroups.map((group, idx) => (
+          <div className="flex gap-2" key={idx}>
+            {group}
+            {idx !== controlGroups.length - 1 && <Separator className="bg-neutral-300 h-9" orientation="vertical" />}
+          </div>
+        ))}
       </div>
-      {/* HACK: we need length - 2 here because the number of actual controls and number of rendered control doesn't match here.
-                it's happening because of CheckFeatureFlag component that is returning null (renders nothing) when user doesn't have access to the feature.
-       */}
-      {difference < controls.length - 2 && (
+      {difference < controlGroups.length - 1 && (
         <MoreMenu>
-          <div className="flex flex-wrap gap-2">{controls.slice(difference)}</div>
+          <div className="flex flex-wrap gap-2">
+            {controlGroups.slice(difference).map((group, idx) => (
+              <div className="flex gap-2" key={idx}>
+                {group}
+                {idx !== controlGroups.slice(difference).length - 1 && (
+                  <Separator className="bg-neutral-300 h-9" orientation="vertical" />
+                )}
+              </div>
+            ))}
+          </div>
         </MoreMenu>
       )}
     </ToggleGroup>

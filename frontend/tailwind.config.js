@@ -12,6 +12,7 @@ module.exports = {
         sans: ["var(--font-inter)"],
       },
       colors: {
+        primary: "#0061FD",
         background: "var(--background)",
         foreground: "var(--foreground)",
         sidebar: {

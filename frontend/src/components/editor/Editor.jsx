@@ -5,6 +5,7 @@ import { uploadFilesToS3 } from "@/services/uploadService"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
+import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
 
 export default function Editor({ documentUrl }) {
@@ -132,7 +133,7 @@ export default function Editor({ documentUrl }) {
         </div>
       </div>
       {initialContent !== null && (
-        <TiptapEditor content={initialContent}>
+        <TiptapEditor content={initialContent} fileName={documentUrl?.split("/").pop()} menuActions={<ActionBar />}>
           <AutoSave />
         </TiptapEditor>
       )}
