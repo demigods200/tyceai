@@ -62,7 +62,7 @@ export default function Editor({ documentUrl }) {
       const file = new File([content], fileName, { type: "application/json" })
 
       await uploadFilesToS3(
-        [file],
+        file,
         null,
         () => {
           setLastSaved(new Date())

@@ -1,5 +1,7 @@
 import { useState } from "react"
 import Image from "next/image"
+import { useFileManager } from "@/hooks/use-file-manager"
+import { S3Folder } from "@/services/uploadService"
 import { ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -29,19 +31,26 @@ function TemplateCard({ template, isSelected, onClick }) {
   return (
     <Button
       variant="outline"
+      style={{
+        boxShadow: "var(--glass-shadow)",
+      }}
       className={cn(
-        "h-auto p-4 flex flex-col items-center justify-center gap-2",
+        "size-32 items-start justify-start p-4 gap-2 border-white text-wrap text-left",
         isSelected ? "border-2 border-primary bg-primary/10 ring-2 ring-primary/20" : "hover:border-primary/50",
       )}
       onClick={() => onClick(template)}>
-      <span className="text-sm text-center font-semibold">{template.name.replace(/\.[^/.]+$/, "")}</span>
+      {template.name.replace(/\.[^/.]+$/, "")}
     </Button>
   )
 }
 
-export function TemplatesDialogButton({ templates, isLoading, onApplyTemplate }) {
+export function TemplatesDialogButton({ onApplyTemplate }) {
   const [selectedCategory, setSelectedCategory] = useState("sows")
   const [selectedTemplate, setSelectedTemplate] = useState(null)
+  const [currentPath, setCurrentPath] = useState([""])
+  const { files: templates, isLoading } = useFileManager(S3Folder.TEMPLATES, {
+    path: currentPath.join("/"),
+  })
 
   // TODO: Filter templates by category. Right now we just show all templates for every category.
   const filteredTemplates = templates
@@ -63,7 +72,6 @@ export function TemplatesDialogButton({ templates, isLoading, onApplyTemplate })
       <DialogContent className="sm:max-w-[900px]">
         <DialogHeader>
           <DialogTitle>Templates</DialogTitle>
-          <DialogDescription>Select a template:</DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
@@ -87,16 +95,20 @@ export function TemplatesDialogButton({ templates, isLoading, onApplyTemplate })
             </div>
 
             {/* Templates grid */}
-            <div className="flex-1">
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {filteredTemplates.map((template) => (
-                  <TemplateCard
-                    key={template.path}
-                    template={template}
-                    isSelected={selectedTemplate?.path === template.path}
-                    onClick={setSelectedTemplate}
-                  />
-                ))}
+            <div className="flex-1 flex flex-col gap-4">
+              <DialogDescription>Select a template:</DialogDescription>
+              <div className="flex flex-wrap gap-6">
+                {filteredTemplates.map(
+                  (template) =>
+                    template.name && !template.isFolder && (
+                      <TemplateCard
+                        key={template.path}
+                        template={template}
+                        isSelected={selectedTemplate?.path === template.path}
+                        onClick={setSelectedTemplate}
+                      />
+                    ),
+                )}
               </div>
             </div>
           </div>
@@ -104,10 +116,10 @@ export function TemplatesDialogButton({ templates, isLoading, onApplyTemplate })
 
         <div className="flex justify-end gap-2 mt-4">
           <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
+            <Button variant="outline" size="wide">Cancel</Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button onClick={handleApply} disabled={!selectedTemplate}>
+            <Button variant="primary-outline" size="wide" onClick={handleApply} disabled={!selectedTemplate}>
               Apply
             </Button>
           </DialogClose>

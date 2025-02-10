@@ -4,7 +4,7 @@ import { deleteFileFromS3, uploadFilesToS3 } from "@/services/uploadService"
 
 import { validateFiles } from "@/lib/fileUtils"
 
-export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, allowedExtensions }) {
+export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, allowedExtensions } = {}) {
   const [files, setFiles] = useState([])
   const [rootFolders, setRootFolders] = useState([])
   const [uploadProgress, setUploadProgress] = useState({})

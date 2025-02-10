@@ -24,7 +24,6 @@ export default function HomePage() {
   const [isUploading, setIsUploading] = useState(false)
   const { saveFiles } = useIndexedDB()
   const { toast } = useToast()
-  const { files, isLoading } = useFileManager(S3Folder.TEMPLATES)
   const fileInputRef = useRef(null)
 
   const handleFileAttachment = async (e) => {

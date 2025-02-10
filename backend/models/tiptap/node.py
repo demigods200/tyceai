@@ -53,7 +53,7 @@ class Text(CustomModel):
 
 class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
-    attrs: TextStyle.Attrs | None = Field(default=TextStyle.Attrs())
+    attrs: TextStyle.Attrs  = Field(default=TextStyle.Attrs())
 
     content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
         Field(default=[])
