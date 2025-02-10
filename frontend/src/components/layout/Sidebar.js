@@ -9,7 +9,7 @@ import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
 import { ChartNoAxesColumnIncreasing, ChevronDown } from "lucide-react"
-import { PlusIcon, ClipboardIcon, BookOpenIcon, LayoutColumnsIcon, LogoutIcon } from "metal-icons/24/outline"
+import { BookOpenIcon, ClipboardIcon, LayoutColumnsIcon, LogoutIcon, PlusIcon } from "metal-icons/24/outline"
 
 import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -79,7 +79,7 @@ export default function Sidebar() {
   ]
 
   return (
-    <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)}/*  onMouseLeave={() => setOpen(false)} */>
+    <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
