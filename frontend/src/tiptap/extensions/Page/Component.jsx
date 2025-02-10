@@ -11,7 +11,7 @@ export default function Component(props) {
   return (
     <NodeViewWrapper>
       <section
-        className="border border-neutral-200 my-2 bg-white mx-auto font-serif select-none"
+        className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none"
         data-show-generated={props.node.attrs.showGenerated}
         style={{
           aspectRatio: "1/1.414", // aspect ratio of a4 page

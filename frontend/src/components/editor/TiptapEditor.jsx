@@ -88,8 +88,8 @@ export default function TiptapEditor({ content, children, className, fileName, o
         },
       }}
       slotBefore={
-        <div className="sticky bg-neutral-100 top-0 left-0 right-0 z-10 h-min container mx-auto max-w-min">
-          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
+        <div className="sticky top-0 left-0 right-0 bg-neutral-100 z-10 h-min container mx-auto max-w-min">
+          <TopMenu fileName={"CIBC Data Migration SOW"} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
         </div>
       }
