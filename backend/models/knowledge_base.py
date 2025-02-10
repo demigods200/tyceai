@@ -1,11 +1,13 @@
 from typing import List
 
+from fastapi import File, UploadFile
 from pydantic import BaseModel
 
+class UploadKnowledgeBaseRequest(BaseModel):
+    file: UploadFile = File(...)
 
 class UploadKnowledgeBaseResponse(BaseModel):
     file_path: str
-
 
 class DeleteKnowledgeBaseRequest(BaseModel):
     file_path: str

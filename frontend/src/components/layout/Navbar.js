@@ -6,6 +6,10 @@ export default function Navbar({ segment }) {
   const { getTitle } = useNavbarTitle()
   const title = getTitle(segment)
 
+  if (["knowledge-base", "templates"].includes(segment)) {
+    return null
+  }
+
   return (
     <nav className="flex items-center h-14 border border-gray-200 backdrop-blur">
       <div className="w-full flex items-center justify-center px-4">

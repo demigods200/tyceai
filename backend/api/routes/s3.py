@@ -1,15 +1,19 @@
+import logging
+from time import sleep
 import boto3
 from botocore.exceptions import ClientError
+from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
 from config import settings
 from fastapi import APIRouter, Body, HTTPException
-from models.s3 import PresignedUrlRequest, S3Folder
+from models.s3 import CreateFolderRequest, PresignedUrlRequest, S3Folder
 
 router = APIRouter(prefix="/s3", tags=["s3"])
 
+logger = logging.getLogger()
 
 @router.get("/list")
 async def list_s3_objects(
-    folder: S3Folder, include_folders: bool = False, recursive: bool = False
+    folder: str, include_folders: bool = False, recursive: bool = False
 ):
     """
     List objects in an S3 folder
@@ -28,7 +32,7 @@ async def list_s3_objects(
             endpoint_url=settings.s3_endpoint,
         )
 
-        prefix = f"{folder.value}/"
+        prefix = f"{folder}/"
 
         # If not recursive, we need to simulate folder-like behavior
         kwargs = {"Bucket": settings.s3_bucket_name, "Prefix": prefix}
@@ -79,6 +83,19 @@ async def list_s3_objects(
 
     except ClientError as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/")
+async def create_folder(request: CreateFolderRequest):
+    s3 = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+    object = s3.put_object(Bucket=settings.s3_bucket_name, Key=request.name + "/")
+    return object
 
 
 @router.post("/get-upload-url")
