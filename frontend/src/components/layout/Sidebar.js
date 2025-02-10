@@ -80,7 +80,7 @@ export default function Sidebar() {
 
   return (
     <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <SidebarHeader className="bg-sidebar-primary-foreground">
+      <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
@@ -91,14 +91,19 @@ export default function Sidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent className="bg-sidebar-primary-foreground">
+
+      <div className="flex items-center justify-center">
+        <div className="w-[70%] h-px bg-gray-200" />
+      </div>
+
+      <SidebarContent>
         <SidebarMenu>
-          <SidebarGroup>
+          <SidebarGroup className="space-y-2 ml-1">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
                   pathname === "/home" && "font-bold",
                 )}>
                 <Link href="/home">
@@ -135,27 +140,11 @@ export default function Sidebar() {
               </Collapsible>
             </CheckFeatureFlag>
 
-            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  asChild
-                  className={clsx(
-                    "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
-                    pathname === "/dashboard" && "font-bold",
-                  )}>
-                  <Link href="/dashboard">
-                    <ChartNoAxesColumnIncreasing />
-                    <span>Sales Dashboard</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            </CheckFeatureFlag>
-
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
                   pathname === "/knowledge-base" && "font-bold",
                 )}>
                 <Link href="/knowledge-base">
@@ -169,7 +158,7 @@ export default function Sidebar() {
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
                   pathname === "/templates" && "font-bold",
                 )}>
                 <Link href="/templates">
@@ -181,12 +170,17 @@ export default function Sidebar() {
           </SidebarGroup>
         </SidebarMenu>
       </SidebarContent>
+
+      <div className="flex items-center justify-center">
+        <div className="w-[70%] h-px bg-gray-200" />
+      </div>
+
       <SidebarFooter>
         <SidebarMenu>
           <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10">
               <Avatar className="size-8">
-                <AvatarImage src="/profile-photo.jpeg" alt="User" />
+                <AvatarImage src="/profile-photo.jpeg" alt="Profile Photo" />
                 <AvatarFallback>AC</AvatarFallback>
               </Avatar>
               <span>Account</span>

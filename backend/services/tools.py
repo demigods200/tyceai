@@ -6,11 +6,11 @@ class ToolDefinition(TypedDict):
     function: dict
 
 
-generate_questions_tool: ToolDefinition = {
+generate_questions_to_fill_missing_information_tool: ToolDefinition = {
     "type": "function",
     "function": {
-        "name": "generate_questions",
-        "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user asks to provide more information for contract generation, or asks to answer questions or asks what other information is needed to generate a contract.",
+        "name": "generate_questions_to_fill_missing_information",
+        "description": "generate_questions_to_fill_missing_information generates a list of questions that will help generate a contract. When user selects a template in the UI with intent to generate a contract, this tool would help the user to fill out any missing information that is needed to generate a contract by providing a list of questions. Then the assistant has the context of what assistant could ask and user would be answering the questions one by one. This tool should be triggered when: 1) user asks what remaining information is needed to generate a contract, 2) users asks to answer questions to fill out the template, and 3) in case user hasn't generated a contract yet, user could ask to generate a contract which would trigger this tool. After the questions are generated, the assistant will ask a question one by one to the user with a prefix of 'Question x/n:' where x is current question and n is the total number of questions.",
         "parameters": {
             "type": "object",
             "properties": {

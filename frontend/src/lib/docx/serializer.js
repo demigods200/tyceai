@@ -96,7 +96,11 @@ const markSerializer = {
     mark.attrs.color ||= undefined
     mark.attrs.fontFamily ||= undefined
     mark.attrs.fontSize ||= undefined
-    return { color: mark.attrs.color, font: mark.attrs.fontFamily, size: mark.attrs.fontSize && `${mark.attrs.fontSize}pt` }
+    return {
+      color: mark.attrs.color,
+      font: mark.attrs.fontFamily,
+      size: mark.attrs.fontSize && `${mark.attrs.fontSize}pt`,
+    }
   },
 }
 

@@ -44,14 +44,14 @@ const FontSize = Extension.create({
     return {
       setFontSize:
         (fontSize) =>
-          ({ chain }) => {
-            return chain().setMark("textStyle", { fontSize }).run()
-          },
+        ({ chain }) => {
+          return chain().setMark("textStyle", { fontSize }).run()
+        },
       unsetFontSize:
         () =>
-          ({ chain }) => {
-            return chain().setMark("textStyle", { fontSize: undefined }).removeEmptyTextStyle().run()
-          },
+        ({ chain }) => {
+          return chain().setMark("textStyle", { fontSize: undefined }).removeEmptyTextStyle().run()
+        },
     }
   },
 })

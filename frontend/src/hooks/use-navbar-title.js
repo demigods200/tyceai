@@ -3,13 +3,7 @@ import { create } from "zustand"
 const getDefaultTitle = (segment) => {
   switch (segment) {
     case "chat":
-      return null // Chat page manages its own title
-    case "home":
       return "New Project"
-    case "knowledge-base":
-      return "Knowledge Base"
-    case "templates":
-      return "Templates"
     default:
       return null
   }
@@ -20,6 +14,6 @@ export const useNavbarTitle = create((set, get) => ({
   setTitle: (title) => set({ title }),
   getTitle: (segment) => {
     const currentTitle = get().title
-    return getDefaultTitle(segment) || currentTitle
+    return currentTitle || getDefaultTitle(segment)
   },
 }))
