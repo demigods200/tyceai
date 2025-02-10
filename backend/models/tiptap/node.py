@@ -29,8 +29,15 @@ class PromptField(CustomModel):
         # TODO: Now that we have access to parent node using _parent.
         #       use it to properly replace the entire node instead of overriding attributes
         generation = Generation.model_validate_json(json_str)
+        if isinstance(generation.content, Text):
+            generation.content.marks.append(
+                TextStyle(attrs=TextStyle.Attrs(generated=True))
+            )
+        elif hasattr(generation.content, "attrs"):
+            generation.content.attrs.generated = True
         for k, v in generation.content.model_dump().items():
             setattr(self, k, v)
+
         return self.model_rebuild(force=True)
 
 
@@ -46,7 +53,7 @@ class Text(CustomModel):
 
 class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
-    attrs: TextStyle.Attrs | None = Field(default=None)
+    attrs: TextStyle.Attrs | None = Field(default=TextStyle.Attrs())
 
     content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
         Field(default=[])
@@ -76,17 +83,18 @@ class ListAttrs(CustomModel):
     firstLineIndent: int = Field(default=0)
     start: int = Field(default=0)
     num_id: int = Field(default=0)
+    generated: bool = Field(default=False)
 
 
 class BulletList(CustomModel):
     type: Literal["bulletList"] = Field(default="bulletList")
-    attrs: ListAttrs = Field(ListAttrs())
+    attrs: ListAttrs = Field(default=ListAttrs())
     content: list[ListItem] = Field(default=[])
 
 
 class OrderedList(CustomModel):
     type: Literal["orderedList"] = Field(default="orderedList")
-    attrs: ListAttrs = Field(ListAttrs())
+    attrs: ListAttrs = Field(default=ListAttrs())
     content: list[ListItem] = Field(default=[])
 
 
@@ -98,7 +106,7 @@ class TableCellAttr(CustomModel):
 
 class TableHeader(CustomModel):
     type: Literal["tableHeader"] = Field(default="tableHeader")
-    attrs: TableCellAttr = Field(TableCellAttr())
+    attrs: TableCellAttr = Field(default=TableCellAttr())
     content: list[Annotated["Block", Field(discriminator="type")]]
 
     def get_prompt_fields(self):
@@ -138,7 +146,7 @@ class Heading(CustomModel):
         level: Literal[1, 2, 3, 4, 5, 6]
 
     type: Literal["heading"] = Field(default="heading")
-    attrs: Attrs = Field(Attrs(level=1))
+    attrs: Attrs = Field(default=Attrs(level=1))
     content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
         Field(default=[])
     )

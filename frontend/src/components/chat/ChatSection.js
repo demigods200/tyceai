@@ -266,6 +266,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                 />
 
                 <div className="flex gap-4">
+                  {selectedTemplateUrl}
                   <Button
                     variant="default"
                     size="sm"

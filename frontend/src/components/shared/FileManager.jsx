@@ -2,8 +2,6 @@
 
 import { Fragment, useState } from "react"
 import { useFileManager } from "@/hooks/use-file-manager"
-import { useKnowledgeBaseFileManager } from "@/hooks/use-knowledge-base-file-manager"
-import { S3Folder } from "@/services/uploadService"
 
 import "@radix-ui/react-dropdown-menu"
 
@@ -20,6 +18,7 @@ import {
   UploadIcon,
   XIcon,
 } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from "metal-icons/24/outline"
 import { useDropzone } from "react-dropzone"
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
@@ -27,7 +26,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import { formatFileSize } from "@/lib/fileUtils"
+import { ALLOWED_FILE_EXTENSIONS, formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import {
   Breadcrumb,
@@ -55,11 +54,22 @@ import CircleProgress from "./CircleProgress"
 
 const ITEMS_TO_SHOW = 3
 
-export default function FileManager() {
+export default function FileManager({
+  baseFolder,
+  onUploadFile,
+  onDeleteFile,
+  onFileSelect,
+  allowedExtensions = ALLOWED_FILE_EXTENSIONS,
+}) {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState([""])
-  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload } =
-    useKnowledgeBaseFileManager(currentPath.join("/"))
+  const { files, rootFolders, resetFileProgress, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload } =
+    useFileManager(baseFolder, {
+      path: currentPath.join("/"),
+      onUploadFile,
+      onDeleteFile,
+      allowedExtensions,
+    })
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
@@ -67,16 +77,8 @@ export default function FileManager() {
       handleFileUpload(files, currentPath.join("/"))
     },
   })
-
-  const folders = [
-    { name: "Accounts" },
-    { name: "Industries" },
-    { name: "Contracts" },
-    { name: "Deals" },
-    { name: "Presentations" },
-    { name: "Legal" },
-    { name: "Documents" },
-  ]
+  const uploadingCount = Object.values(uploadProgress).filter((percent) => percent !== 100).length
+  const uploadedCount = Object.values(uploadProgress).length - uploadingCount
 
   return (
     <div className="flex gap-4 select-none cursor-default">
@@ -138,7 +140,7 @@ export default function FileManager() {
 
           <Button
             variant="ghost"
-            className={cn("h-12 w-full justify-start font-bold", currentPath === "" && "bg-[#EAF2FF]")}
+            className={cn("h-12 w-full justify-start font-bold", currentPath.length === 1 && "bg-[#EAF2FF]")}
             onClick={() => setCurrentPath([""])}>
             All
           </Button>
@@ -148,14 +150,15 @@ export default function FileManager() {
               <AccordionContent>
                 <ScrollArea>
                   <div className="space-y-2 mt-2">
-                    {folders.map((folder) => (
+                    {rootFolders.map((folder) => (
                       <Button
                         key={folder.name}
                         size="sm"
                         variant="ghost"
+                        onClick={() => setCurrentPath(["", folder.name])}
                         className={cn(
                           "h-12 w-full justify-start [&_svg]:size-6",
-                          currentPath[0] === folder && "bg-[#EAF2FF]",
+                          currentPath[1] === folder && "bg-[#EAF2FF]",
                         )}>
                         <FolderIcon className="size-6" />
                         {folder.name}
@@ -173,7 +176,12 @@ export default function FileManager() {
         <div className="p-4 space-y-3">
           <div className="flex justify-between items-center">
             <Breadcrumb>
-              <BreadcrumbList>
+              <BreadcrumbList className="text-xl">
+                {currentPath.length === 1 && (
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>All</BreadcrumbPage>
+                  </BreadcrumbItem>
+                )}
                 {currentPath.length > ITEMS_TO_SHOW && (
                   <DropdownMenu>
                     <DropdownMenuTrigger>
@@ -186,28 +194,29 @@ export default function FileManager() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
-                {currentPath.slice(-ITEMS_TO_SHOW).map((crumb, idx) =>
-                  idx < currentPath.length - 2 ? (
-                    <Fragment key={idx}>
-                      <BreadcrumbItem>
+                {currentPath
+                  .slice(1)
+                  .slice(-ITEMS_TO_SHOW)
+                  .map((crumb, idx) =>
+                    idx < currentPath.slice(-ITEMS_TO_SHOW).length - 2 ? (
+                      <Fragment key={idx}>
                         <BreadcrumbLink onClick={() => setCurrentPath((currentPath) => currentPath.slice(0, idx + 2))}>
                           {crumb}
                         </BreadcrumbLink>
+                        <BreadcrumbSeparator />
+                      </Fragment>
+                    ) : (
+                      <BreadcrumbItem key={idx}>
+                        <BreadcrumbPage>{crumb}</BreadcrumbPage>
                       </BreadcrumbItem>
-                      <BreadcrumbSeparator />
-                    </Fragment>
-                  ) : (
-                    <BreadcrumbItem key={idx}>
-                      <BreadcrumbPage>{crumb}</BreadcrumbPage>
-                    </BreadcrumbItem>
-                  ),
-                )}
+                    ),
+                  )}
               </BreadcrumbList>
             </Breadcrumb>
             <Input type="search" placeholder="Search..." className="w-64 rounded-full" />
           </div>
-          {selectedFiles.length > 0 && (
-            <Card className="flex items-center rounded-2xl">
+          {selectedFiles.length > 0 ? (
+            <Card className="flex items-center rounded-2xl h-10">
               <Button
                 size="icon"
                 variant="ghost"
@@ -226,6 +235,64 @@ export default function FileManager() {
                 </Button>
               </div>
             </Card>
+          ) : (
+            <div className="space-x-4 h-10">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button className="rounded-2xl pl-4" variant="secondary" size="sm">
+                    Type
+                    <ChevronDownIcon />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="flex flex-col w-max p-0 rounded-xl">
+                  <Button
+                    className="justify-start gap-4 rounded-t-xl"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                    }}>
+                    Word Document
+                  </Button>
+                  <Button
+                    className="justify-start gap-4"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                    }}>
+                    PDF Document
+                  </Button>
+                </PopoverContent>
+              </Popover>
+
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button className="rounded-2xl pl-4" variant="secondary" size="sm">
+                    Modified
+                    <ChevronDownIcon />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="flex flex-col w-40 p-0 rounded-xl">
+                  <Button
+                    className="justify-start gap-4 rounded-t-xl"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                    }}>
+                    <ArrowUpIcon />
+                    Ascending
+                  </Button>
+                  <Button
+                    className="justify-start gap-4"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                    }}>
+                    <ArrowDownIcon />
+                    Descending
+                  </Button>
+                </PopoverContent>
+              </Popover>
+            </div>
           )}
 
           <div className="rounded-lg">
@@ -236,7 +303,7 @@ export default function FileManager() {
               <div></div>
             </div>
 
-            <ScrollArea {...getRootProps({ className: cn(selectedFiles.length > 0 ? "h-96" : "h-[28rem]") })}>
+            <ScrollArea {...getRootProps({ className: "h-96" })}>
               <input {...getInputProps()} />
               {isDragActive && (
                 <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">
@@ -253,6 +320,8 @@ export default function FileManager() {
                         if (file.isFolder) {
                           setSelectedFiles([])
                           setCurrentPath((currPath) => currPath.concat([file.name]))
+                        } else {
+                          onFileSelect?.(file)
                         }
                       }}
                       onClick={(e) => {
@@ -291,8 +360,12 @@ export default function FileManager() {
                         )}
                         {file.name}
                       </div>
-                      <div>{new Date(file.uploadDate).toLocaleString("en-US", { dateStyle: "medium" })}</div>
-                      <div>{formatFileSize(file.size)}</div>
+                      <div>
+                        {file.isFolder
+                          ? "-"
+                          : new Date(file.uploadDate).toLocaleString("en-US", { dateStyle: "medium" })}
+                      </div>
+                      <div>{file.isFolder ? "-" : formatFileSize(file.size)}</div>
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
@@ -314,7 +387,7 @@ export default function FileManager() {
                           <Button
                             className="justify-start gap-4"
                             variant="ghost"
-                            onClick={() => {
+                            onClick={(e) => {
                               e.stopPropagation()
                               handleDownload(file)
                             }}>
@@ -337,7 +410,7 @@ export default function FileManager() {
                                 <DialogTitle>Move &ldquo;{file.name}&rdquo;</DialogTitle>
                               </DialogHeader>
                               <div className="space-y-2 px-4">
-                                {folders.map((folder) => (
+                                {rootFolders.map((folder) => (
                                   <Button
                                     key={folder.name}
                                     size="sm"
@@ -378,7 +451,9 @@ export default function FileManager() {
             }}
             className="fixed bottom-0 right-0 mx-24 w-72 bg-white px-4 py-2 rounded-t-2xl shadow backdrop-blur-sm select-none cursor-default">
             <div className="flex items-center">
-              <h3 className="flex-1">Uploading {Object.keys(uploadProgress).length} items</h3>
+              <h3 className="flex-1">
+                {uploadingCount > 0 ? `Uploading ${uploadingCount} items` : `Uploaded ${uploadedCount} items`}
+              </h3>
               <CollapsibleTrigger asChild>
                 <Button size="icon" variant="ghost" className="rounded-2xl h-8 w-8 [&[data-state=open]>svg]:rotate-180">
                   <ChevronUpIcon />
@@ -388,7 +463,7 @@ export default function FileManager() {
                 size="icon"
                 variant="ghost"
                 className="rounded-2xl h-8 w-8 [&[data-state=open]>svg]:rotate-180"
-                onClick={() => setSelectedFiles([])}>
+                onClick={resetFileProgress}>
                 <XIcon />
               </Button>
             </div>

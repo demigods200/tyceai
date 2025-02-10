@@ -104,6 +104,7 @@ class TextStyle(CustomModel):
         leftIndent: float | int = Field(default=0)
         rightIndent: float | int = Field(default=0)
         firstLineIndent: float | int = Field(default=0)
+        generated: bool = Field(default=False)
         textAlign: Literal["left", "right", "center", "justify"] | None = Field(
             default=None
         )
