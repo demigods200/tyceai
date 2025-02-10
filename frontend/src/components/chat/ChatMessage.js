@@ -40,7 +40,7 @@ export function ChatMessage({ message, messages }) {
           className="rounded-full flex-shrink-0"
         />
         <div className="flex-1">
-          <div className="text-base font-medium">{formatMessageContentWithTemplateName(message.content)}</div>
+          <div className="text-base">{formatMessageContentWithTemplateName(message.content)}</div>
 
           {message.template_url && (
             <>

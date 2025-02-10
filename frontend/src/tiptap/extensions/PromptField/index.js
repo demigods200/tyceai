@@ -1,4 +1,4 @@
-import { Node } from "@tiptap/core"
+src/tiptap/extensions/PromptField/index.jsimport { Node } from "@tiptap/core"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import Component from "./Component"
@@ -51,25 +51,25 @@ const PromptField = Node.create({
       /** @returns {import("@tiptap/core").Command} */
       addPromptField:
         (attrs) =>
-          ({ commands, state }) => {
-            const pos = state.doc.resolve(state.selection.to).pos
-            return commands.insertContentAt(pos, {
-              type: "promptField",
-              attrs,
-            })
-          },
+        ({ commands, state }) => {
+          const pos = state.doc.resolve(state.selection.to).pos
+          return commands.insertContentAt(pos, {
+            type: "promptField",
+            attrs,
+          })
+        },
       /** @returns {import("@tiptap/core").Command} */
       convertPromptField:
         () =>
-          ({ commands, state }) => {
-            const { from, to } = state.selection
-            const selectedText = state.doc.textBetween(from, to)
+        ({ commands, state }) => {
+          const { from, to } = state.selection
+          const selectedText = state.doc.textBetween(from, to)
 
-            return commands.command(({ tr, state }) => {
-              state.selection.replaceWith(tr, state.schema.node("promptField", { field: selectedText }))
-              return true
-            })
-          },
+          return commands.command(({ tr, state }) => {
+            state.selection.replaceWith(tr, state.schema.node("promptField", { field: selectedText }))
+            return true
+          })
+        },
     }
   },
   addKeyboardShortcuts() {

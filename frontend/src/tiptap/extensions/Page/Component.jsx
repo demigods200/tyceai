@@ -8,7 +8,6 @@ export default function Component(props) {
     paddingRight: `${props.node.attrs.marginRight}px`,
   }
 
-
   return (
     <NodeViewWrapper>
       <section

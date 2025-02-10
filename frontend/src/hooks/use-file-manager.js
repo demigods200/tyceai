@@ -32,11 +32,11 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
       }
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-        new URLSearchParams({
-          folder: fullPath.join("/"),
-          include_folders: "true",
-          recursive: "false",
-        }),
+          new URLSearchParams({
+            folder: fullPath.join("/"),
+            include_folders: "true",
+            recursive: "false",
+          }),
       )
 
       if (!response.ok) throw new Error("Failed to fetch files")
@@ -62,11 +62,11 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
     try {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-        new URLSearchParams({
-          folder: baseFolder,
-          include_folders: "true",
-          recursive: "false",
-        }),
+          new URLSearchParams({
+            folder: baseFolder,
+            include_folders: "true",
+            recursive: "false",
+          }),
       )
 
       if (!response.ok) throw new Error("Failed to fetch files")
@@ -185,9 +185,9 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
     try {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
-        new URLSearchParams({
-          key: file.path,
-        }),
+          new URLSearchParams({
+            key: file.path,
+          }),
       )
 
       if (!response.ok) throw new Error("Failed to get download URL")

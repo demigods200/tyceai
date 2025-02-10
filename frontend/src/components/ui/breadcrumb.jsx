@@ -4,9 +4,7 @@ import { ChevronRight, MoreHorizontal } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-const Breadcrumb = React.forwardRef(
-  ({ ...props }, ref) => <nav ref={ref} aria-label="breadcrumb" {...props} />
-)
+const Breadcrumb = React.forwardRef(({ ...props }, ref) => <nav ref={ref} aria-label="breadcrumb" {...props} />)
 Breadcrumb.displayName = "Breadcrumb"
 
 const BreadcrumbList = React.forwardRef(({ className, ...props }, ref) => (
@@ -14,17 +12,15 @@ const BreadcrumbList = React.forwardRef(({ className, ...props }, ref) => (
     ref={ref}
     className={cn(
       "flex flex-wrap items-center gap-1.5 break-words text-sm text-neutral-500 sm:gap-2.5 dark:text-neutral-400",
-      className
+      className,
     )}
-    {...props} />
+    {...props}
+  />
 ))
 BreadcrumbList.displayName = "BreadcrumbList"
 
 const BreadcrumbItem = React.forwardRef(({ className, ...props }, ref) => (
-  <li
-    ref={ref}
-    className={cn("inline-flex items-center gap-1.5", className)}
-    {...props} />
+  <li ref={ref} className={cn("inline-flex items-center gap-1.5", className)} {...props} />
 ))
 BreadcrumbItem.displayName = "BreadcrumbItem"
 
@@ -32,14 +28,12 @@ const BreadcrumbLink = React.forwardRef(({ asChild, className, ...props }, ref) 
   const Comp = asChild ? Slot : "a"
 
   return (
-    (<Comp
+    <Comp
       ref={ref}
-      className={cn(
-        "transition-colors hover:text-neutral-950 dark:hover:text-neutral-50",
-        className
-      )}
-      {...props} />)
-  );
+      className={cn("transition-colors hover:text-neutral-950 dark:hover:text-neutral-50", className)}
+      {...props}
+    />
+  )
 })
 BreadcrumbLink.displayName = "BreadcrumbLink"
 
@@ -50,29 +44,19 @@ const BreadcrumbPage = React.forwardRef(({ className, ...props }, ref) => (
     aria-disabled="true"
     aria-current="page"
     className={cn("font-normal text-neutral-950 dark:text-neutral-50", className)}
-    {...props} />
+    {...props}
+  />
 ))
 BreadcrumbPage.displayName = "BreadcrumbPage"
 
-const BreadcrumbSeparator = ({
-  children,
-  className,
-  ...props
-}) => (
-  <li
-    role="presentation"
-    aria-hidden="true"
-    className={cn("[&>svg]:w-3.5 [&>svg]:h-3.5", className)}
-    {...props}>
+const BreadcrumbSeparator = ({ children, className, ...props }) => (
+  <li role="presentation" aria-hidden="true" className={cn("[&>svg]:w-3.5 [&>svg]:h-3.5", className)} {...props}>
     {children ?? <ChevronRight />}
   </li>
 )
 BreadcrumbSeparator.displayName = "BreadcrumbSeparator"
 
-const BreadcrumbEllipsis = ({
-  className,
-  ...props
-}) => (
+const BreadcrumbEllipsis = ({ className, ...props }) => (
   <span
     role="presentation"
     aria-hidden="true"

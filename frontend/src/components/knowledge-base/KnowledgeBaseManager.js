@@ -7,8 +7,7 @@ import { KNOWLEDGE_BASE_FILE_EXTENSIONS } from "@/lib/fileUtils"
 import FileList from "./FileList"
 
 export default function KnowledgeBaseManager() {
-  const { files, uploadProgress, isLoading, handleFileUpload, handleDownload, handleDelete } =
-    useFileManager()
+  const { files, uploadProgress, isLoading, handleFileUpload, handleDownload, handleDelete } = useFileManager()
 
   return (
     <div className="space-y-6">

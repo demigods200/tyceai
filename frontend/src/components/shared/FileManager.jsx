@@ -63,13 +63,21 @@ export default function FileManager({
 }) {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState([""])
-  const { files, rootFolders, resetFileProgress, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload } =
-    useFileManager(baseFolder, {
-      path: currentPath.join("/"),
-      onUploadFile,
-      onDeleteFile,
-      allowedExtensions,
-    })
+  const {
+    files,
+    rootFolders,
+    resetFileProgress,
+    createFolder,
+    uploadProgress,
+    handleFileUpload,
+    handleDelete,
+    handleDownload,
+  } = useFileManager(baseFolder, {
+    path: currentPath.join("/"),
+    onUploadFile,
+    onDeleteFile,
+    allowedExtensions,
+  })
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,

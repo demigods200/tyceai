@@ -100,7 +100,8 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
               <div className="flex flex-wrap gap-6">
                 {filteredTemplates.map(
                   (template) =>
-                    template.name && !template.isFolder && (
+                    template.name &&
+                    !template.isFolder && (
                       <TemplateCard
                         key={template.path}
                         template={template}
@@ -116,7 +117,9 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
 
         <div className="flex justify-end gap-2 mt-4">
           <DialogClose asChild>
-            <Button variant="outline" size="wide">Cancel</Button>
+            <Button variant="outline" size="wide">
+              Cancel
+            </Button>
           </DialogClose>
           <DialogClose asChild>
             <Button variant="primary-outline" size="wide" onClick={handleApply} disabled={!selectedTemplate}>
