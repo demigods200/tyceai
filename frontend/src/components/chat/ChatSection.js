@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react"
 import Image from "next/image"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { useToast } from "@/hooks/use-toast"
@@ -22,7 +22,6 @@ import { TemplatesDialogButton } from "./TemplatesDialogButton"
 function ChatSection({ onSendMessage, containerClassName = "" }) {
   const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
-  const pathname = usePathname()
   const searchParams = useSearchParams()
   const [inputMessage, setInputMessage] = useState("")
   const [uploadingFiles, setUploadingFiles] = useState([])
@@ -33,7 +32,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
   const [isGenerating, setIsGenerating] = useState(false)
   const { files: templates, isLoading: isLoadingTemplates } = useFileManager(S3Folder.TEMPLATES)
   const [selectedTemplate, setSelectedTemplate] = useState(null)
-  const [selectedTemplateUrl, setSelectedTemplateUrl] = useState(null)
 
   const handleSubmit = async (e) => {
     if (e?.preventDefault) {
@@ -189,27 +187,17 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     onSendMessage(userMessage)
   }
 
-  const handleTemplateSelect = (template) => {
+  const handleApplyTemplate = (template) => {
     setSelectedTemplate(template)
-    setSelectedTemplateUrl(template.path)
-  }
-
-  const handleApplyTemplate = () => {
-    if (selectedTemplate) {
-      // Create and send the message with encapsulated template path
-      const userMessage = {
-        role: "user",
-        content: `I want to create a document using the [TEMPLATE_PATH]${selectedTemplate.path}[/TEMPLATE_PATH] template.`,
-        template_url: selectedTemplate.path,
-      }
-      onSendMessage(userMessage)
-
-      // Update URL with template parameter
-      router.push(`/chat?template=${selectedTemplate.name}`)
-
-      // Reset selection
-      setSelectedTemplate(null)
+    const userMessage = {
+      role: "user",
+      content: `I want to create a document using the [TEMPLATE_PATH]${template.path}[/TEMPLATE_PATH] template.`,
+      template_url: template.path,
     }
+    onSendMessage(userMessage)
+
+    // Update URL with template parameter
+    router.push(`/chat?template=${template.name}`)
   }
 
   return (
@@ -284,8 +272,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   <TemplatesDialogButton
                     templates={templates}
                     isLoading={isLoadingTemplates}
-                    selectedTemplate={selectedTemplate}
-                    onSelectTemplate={setSelectedTemplate}
                     onApplyTemplate={handleApplyTemplate}
                   />
 
@@ -294,7 +280,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     size="sm"
                     className="bg-white text-black font-semibold hover:bg-white"
                     onClick={handleGenerateContract}
-                    disabled={!selectedTemplateUrl || isGenerating}>
+                    disabled={!selectedTemplate || isGenerating}>
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
                     Generate document
                   </Button>

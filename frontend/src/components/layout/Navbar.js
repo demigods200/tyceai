@@ -7,7 +7,7 @@ export default function Navbar({ segment }) {
   const title = getTitle(segment)
 
   return (
-    <nav className="flex items-center h-14 border border-gray-200 backdrop-blur">
+    <nav className="flex items-center bg-gray-50 h-14 border border-gray-200 backdrop-blur">
       <div className="w-full flex items-center justify-center px-4">
         <h1 className="text-xl font-semibold">{title}</h1>
       </div>

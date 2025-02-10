@@ -39,14 +39,21 @@ function TemplateCard({ template, isSelected, onClick }) {
   )
 }
 
-export function TemplatesDialogButton({ templates, isLoading, selectedTemplate, onSelectTemplate, onApplyTemplate }) {
+export function TemplatesDialogButton({ templates, isLoading, onApplyTemplate }) {
   const [selectedCategory, setSelectedCategory] = useState("sows")
+  const [selectedTemplate, setSelectedTemplate] = useState(null)
 
   // TODO: Filter templates by category. Right now we just show all templates for every category.
   const filteredTemplates = templates
 
+  const handleApply = () => {
+    if (selectedTemplate) {
+      onApplyTemplate(selectedTemplate)
+    }
+  }
+
   return (
-    <Dialog onOpenChange={(open) => !open && onSelectTemplate(null)}>
+    <Dialog onOpenChange={(open) => !open && setSelectedTemplate(null)}>
       <DialogTrigger asChild>
         <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
           <Image src="/templates-blue.svg" alt="Select template" width={16} height={16} className="mr-2" />
@@ -87,7 +94,7 @@ export function TemplatesDialogButton({ templates, isLoading, selectedTemplate, 
                     key={template.path}
                     template={template}
                     isSelected={selectedTemplate?.path === template.path}
-                    onClick={onSelectTemplate}
+                    onClick={setSelectedTemplate}
                   />
                 ))}
               </div>
@@ -100,7 +107,7 @@ export function TemplatesDialogButton({ templates, isLoading, selectedTemplate, 
             <Button variant="outline">Cancel</Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button onClick={onApplyTemplate} disabled={!selectedTemplate}>
+            <Button onClick={handleApply} disabled={!selectedTemplate}>
               Apply
             </Button>
           </DialogClose>
