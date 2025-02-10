@@ -142,7 +142,7 @@ export default function HomePage() {
             </div>
             <div className="flex items-center gap-2">
               <h1 className="text-4xl font-bold leading-normal">
-                Good evening, <span className="text-blue-600">Lylia</span>
+                Welcome back, <span className="text-blue-600">Lylia</span>
               </h1>
             </div>
           </div>
