@@ -310,8 +310,8 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                     variant="default"
                     size="sm"
                     className="bg-white text-black font-semibold hover:bg-white"
-                    onClick={handleGenerateContract}
-                    disabled={!selectedTemplate || isGenerating}>
+                    onClick={handleGenerateContract}>
+                    {/* disabled={!selectedTemplate || isGenerating}> */}
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
                     Generate document
                   </Button>
