@@ -37,7 +37,6 @@ function ChatPage() {
 
           let initialMessage
           if (templateName) {
-            const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
             initialMessage = {
               role: "user",
               content: `I want to generate a contract.`,

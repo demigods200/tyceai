@@ -120,7 +120,7 @@ export default function HomePage() {
       if (attachedFiles.length > 0) {
         await saveFiles(attachedFiles)
       }
-      router.push("/chat")
+      router.push(`/chat?template=${encodeURIComponent("Contract")}`)
     } catch (error) {
       console.error("Error processing generate click:", error)
       toast({
