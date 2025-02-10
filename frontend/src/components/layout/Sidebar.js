@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
-import { ChartNoAxesColumnIncreasing, ChevronDown, File, Files, Folder, LogOut, Plus } from "lucide-react"
+import { ChevronDown, LogOut } from "lucide-react"
 
 import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -185,7 +185,7 @@ export default function Sidebar() {
           <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
             <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10">
               <Avatar className="size-8">
-                <AvatarImage src="/profile-photo.jpeg" alt="User" />
+                <AvatarImage src="/profile-photo.jpeg" alt="Profile Photo" />
                 <AvatarFallback>AC</AvatarFallback>
               </Avatar>
               <span>Account</span>
