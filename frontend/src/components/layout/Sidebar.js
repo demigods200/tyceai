@@ -79,7 +79,7 @@ export default function Sidebar() {
   ]
 
   return (
-    <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+    <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)}/*  onMouseLeave={() => setOpen(false)} */>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -98,12 +98,12 @@ export default function Sidebar() {
 
       <SidebarContent>
         <SidebarMenu>
-          <SidebarGroup className="space-y-2 ml-1">
+          <SidebarGroup className="space-y-2">
             <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
                   pathname === "/home" && "font-bold",
                 )}>
                 <Link href="/home">
@@ -144,7 +144,7 @@ export default function Sidebar() {
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
                   pathname === "/knowledge-base" && "font-bold",
                 )}>
                 <Link href="/knowledge-base">
@@ -158,7 +158,7 @@ export default function Sidebar() {
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10",
+                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
                   pathname === "/templates" && "font-bold",
                 )}>
                 <Link href="/templates">
