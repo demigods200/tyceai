@@ -125,41 +125,29 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
       // Upload files to S3
       const fileUploads = validFiles.map((file) => {
-        const s3FilePath = `${S3Folder.CHAT_UPLOADS}/${file.name}`
-        return new File([file], s3FilePath, { type: file.type })
+        return new File([file], file.name, { type: file.type })
       })
 
-      const uploadedS3FilePaths = await uploadFilesToS3(
-        fileUploads,
-        (fileName, progress) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+      for (const fileUpload of fileUploads) {
+        try {
+          const filePath = await uploadFilesToS3(fileUpload, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
+            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+            setUploadingFiles((current) =>
+              current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+            )
+          })
           setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+            current.map((f) => (f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f)),
           )
-        },
-        (fileName) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-          setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
-          )
-        },
-        (error) => {
+        } catch (error) {
           console.error("Upload error:", error)
           toast({
             variant: "destructive",
             title: "Upload failed",
             description: "There was an error uploading your files.",
           })
-        },
-      )
-
-      // Store the S3 file paths
-      setUploadingFiles((current) =>
-        current.map((f, i) => ({
-          ...f,
-          s3FilePath: uploadedS3FilePaths[i],
-        })),
-      )
+        }
+      }
     } catch (error) {
       console.error("Error processing files:", error)
       toast({

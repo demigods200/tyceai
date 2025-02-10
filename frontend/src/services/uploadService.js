@@ -61,8 +61,9 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
 
 export async function uploadFilesToS3(file, path, onProgress) {
   try {
-    const { presigned_url } = await getPresignedUrls(file, path)
-    return uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
+    const { presigned_url, file_path } = await getPresignedUrls(file, path)
+    await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
+    return file_path
   } catch (error) {
     console.error("Upload error:", error)
     throw error // Re-throw to let the component handle the error
@@ -89,7 +90,7 @@ export async function uploadToKnowledgeBase(file, path, onProgress) {
       if (event.lengthComputable) {
         // Fake progress up to 50% for file upload, reserve last 50% for server processing
         const percentComplete = Math.round((event.loaded / event.total) * 50)
-        onProgress?.(percentComplete)
+        onProgress?.(file.name, percentComplete)
       }
     })
 

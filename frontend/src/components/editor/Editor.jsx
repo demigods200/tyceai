@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { uploadFilesToS3 } from "@/services/uploadService"
+import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
@@ -58,17 +58,14 @@ export default function Editor({ documentUrl }) {
 
     setIsSaving(true)
     try {
-      const fileName = documentUrl.replace(".html", ".json")
+      const fileName = documentUrl.replace(S3Folder.TEMPLATES + "/", "").replace(".html", ".json")
       const file = new File([content], fileName, { type: "application/json" })
 
       await uploadFilesToS3(
         file,
-        null,
-        () => {
-          setLastSaved(new Date())
-        },
-        null,
+        S3Folder.TEMPLATES
       )
+      setLastSaved(new Date())
     } catch (error) {
       // Error handling is already done in the onError callback
     } finally {
@@ -94,7 +91,7 @@ export default function Editor({ documentUrl }) {
 
   function AutoSave() {
     const { editor } = useCurrentEditor()
-    editor?.on("update", () => {
+    editor.on("update", () => {
       // Don't save if we're still loading or have an error
       if (isDocumentLoading || documentLoadError || !documentUrl) return
 
