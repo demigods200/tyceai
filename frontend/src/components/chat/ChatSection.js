@@ -182,8 +182,8 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     }
     onSendMessage(userMessage)
 
-    // Update URL with template parameter
-    router.push(`/chat?template=${template.name}`)
+    // Update URL without triggering a full navigation
+    router.replace(`/chat?template=${template.name}`, undefined, { shallow: true })
   }
 
   /* START - Scrolling behaviour */
@@ -243,7 +243,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         </div>
       )}
 
-      <div className={cn("flex flex-col h-full", containerClassName)}>
+      <div className={cn("flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
           {messages
             .filter((message) => message.role !== "tool")
