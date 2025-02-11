@@ -2,16 +2,21 @@
 
 import { useCurrentEditor } from "@tiptap/react"
 import { SparklesIcon } from "metal-icons/24/solid"
+import { ListIcon } from "metal-icons/24/outline"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export default function ActionBar() {
+export default function ActionBar({
+  showWorkflowButton,
+  isWorkflowOpen,
+  onWorkflowToggle
+}) {
   const { editor } = useCurrentEditor()
   const active = editor.getAttributes("page").showGenerated
 
   return (
-    <div>
+    <div className="flex gap-2">
       <Button
         type="button"
         variant={active ? "default" : "outline"}
@@ -25,6 +30,17 @@ export default function ActionBar() {
         <SparklesIcon />
         AI prompts
       </Button>
+
+      {showWorkflowButton && (
+        <Button
+          type="button"
+          variant={isWorkflowOpen ? "default" : "outline"}
+          className="font-bold"
+          onClick={onWorkflowToggle}>
+          <ListIcon />
+          Workflows
+        </Button>
+      )}
     </div>
   )
 }

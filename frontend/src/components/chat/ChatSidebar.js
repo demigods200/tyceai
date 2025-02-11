@@ -60,7 +60,7 @@ export default function ChatSidebar({ isOpen, onClose, onOpen, splitPosition, on
         <Button
           variant="outline"
           size="icon"
-          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--chat-button-offset))] z-10"
+          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--chat-button-offset))] z-20"
           onClick={onOpen}>
           <MessageSquare className="h-5 w-5" />
         </Button>
