@@ -71,7 +71,7 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-[900px]">
         <DialogHeader>
-          <DialogTitle>Templates</DialogTitle>
+          <DialogTitle className="text-2xl font-semibold">Templates</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
@@ -81,12 +81,12 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
         ) : (
           <div className="flex gap-6">
             {/* Categories sidebar */}
-            <div className="w-64 border-r pr-4">
+            <div className="w-64 p-4 rounded-lg border border-gray-200">
               {TEMPLATE_CATEGORIES.map((category) => (
                 <Button
                   key={category.id}
                   variant="ghost"
-                  className={cn("w-full justify-between mb-1", selectedCategory === category.id && "bg-primary/10")}
+                  className={cn("w-full justify-between mb-2", selectedCategory === category.id && "bg-primary/10")}
                   onClick={() => setSelectedCategory(category.id)}>
                   {category.name}
                   <ChevronRight className="h-4 w-4" />

@@ -235,8 +235,8 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       {isGenerating && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="flex flex-col items-center gap-2">
-            <Spinner className="h-8 w-8" />
-            <p className="text-sm text-muted-foreground">Generating document...</p>
+            <Spinner className="h-12 w-12" />
+            <p className="text-lg text-muted-foreground">Generating document...</p>
           </div>
         </div>
       )}

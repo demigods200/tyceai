@@ -41,11 +41,11 @@ export default function ChatSidebar({ isOpen, onClose, onOpen, splitPosition, on
           <div style={{ width: `${splitPosition}%` }} className="h-full relative">
             <button
               onClick={onClose}
-              className="absolute top-2 right-2 p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 z-10">
+              className="absolute top-6 right-6 p-2 bg-white rounded-lg hover:bg-blue-100 border-2 border-gray-200 z-10">
               <X className="h-5 w-5" />
             </button>
             <ChatSection
-              containerClassName="h-full p-4"
+              containerClassName="h-full"
               showQuickActions={true}
               attachedFiles={[]}
               onSendMessage={sendMessage}
@@ -60,7 +60,7 @@ export default function ChatSidebar({ isOpen, onClose, onOpen, splitPosition, on
         <Button
           variant="outline"
           size="icon"
-          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--navbar-height)+var(--chat-button-offset))] z-10"
+          className="fixed left-[calc(var(--sidebar-width-collapsed)+var(--chat-button-offset))] top-[calc(var(--chat-button-offset))] z-10"
           onClick={onOpen}>
           <MessageSquare className="h-5 w-5" />
         </Button>
