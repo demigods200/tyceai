@@ -112,21 +112,14 @@ export default function Editor({ documentUrl, isChatOpen }) {
         isWorkflowOpen={isWorkflowOpen}
         onWorkflowToggle={() => setIsWorkflowOpen(!isWorkflowOpen)}
       />
-      <WorkflowSidebar
-        isOpen={isWorkflowOpen}
-        onClose={() => setIsWorkflowOpen(false)}
-      />
+      <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} />
     </div>
   )
 
   return (
     <div className="flex flex-col container mx-auto h-full">
       {initialContent !== null && (
-        <TiptapEditor
-          content={initialContent}
-          fileName={documentUrl?.split("/").pop()}
-          menuActions={menuActions}
-        >
+        <TiptapEditor content={initialContent} fileName={documentUrl?.split("/").pop()} menuActions={menuActions}>
           <AutoSave />
         </TiptapEditor>
       )}

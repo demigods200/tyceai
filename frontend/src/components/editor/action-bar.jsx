@@ -1,17 +1,13 @@
 "use client"
 
 import { useCurrentEditor } from "@tiptap/react"
-import { SparklesIcon } from "metal-icons/24/solid"
 import { ClipboardCheckIcon } from "metal-icons/24/outline"
+import { SparklesIcon } from "metal-icons/24/solid"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export default function ActionBar({
-  showWorkflowButton,
-  isWorkflowOpen,
-  onWorkflowToggle
-}) {
+export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkflowToggle }) {
   const { editor } = useCurrentEditor()
   const active = editor.getAttributes("page").showGenerated
 

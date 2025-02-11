@@ -1,9 +1,10 @@
 "use client"
 
-import { cn } from "@/lib/utils"
 import { useState } from "react"
-import { ChevronDown, ChevronUp, MoreVertical, ArrowRight } from "lucide-react"
-import { ClipboardCheckIcon, SendIcon, BookOpenIcon, UserIcon, CheckIcon, DocumentIcon } from "metal-icons/24/outline"
+import { ArrowRight, ChevronDown, ChevronUp, MoreVertical } from "lucide-react"
+import { BookOpenIcon, CheckIcon, ClipboardCheckIcon, DocumentIcon, SendIcon, UserIcon } from "metal-icons/24/outline"
+
+import { cn } from "@/lib/utils"
 
 const workflowData = {
   approvals: [
@@ -14,13 +15,13 @@ const workflowData = {
     {
       name: "Alyssa Kent",
       isCompleted: false,
-    }
+    },
   ],
   sendToClient: [
     {
       name: "Kyle Smith",
       isCompleted: false,
-    }
+    },
   ],
   contractFiles: [
     {
@@ -31,8 +32,8 @@ const workflowData = {
     },
     {
       name: "Meeting notes",
-    }
-  ]
+    },
+  ],
 }
 
 export default function WorkflowSidebar({ isOpen, onClose }) {
@@ -43,21 +44,16 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
   })
 
   const toggleSection = (section) => {
-    setOpenSections(prev => ({
+    setOpenSections((prev) => ({
       ...prev,
-      [section]: !prev[section]
+      [section]: !prev[section],
     }))
   }
 
   return (
     <>
       {/* Backdrop overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/20 z-40 transition-opacity"
-          onClick={onClose}
-        />
-      )}
+      {isOpen && <div className="fixed inset-0 bg-black/20 z-40 transition-opacity" onClick={onClose} />}
 
       {/* Sidebar */}
       <div
@@ -67,7 +63,7 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
           "shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)]",
           "transition-transform duration-300 ease-in-out z-50",
           "w-[400px]",
-          isOpen ? "translate-x-0" : "translate-x-full"
+          isOpen ? "translate-x-0" : "translate-x-full",
         )}>
         <div className="h-full p-6">
           <div className="flex justify-between items-center mb-6">
@@ -79,9 +75,8 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <div
-                  onClick={() => toggleSection('approvals')}
-                  className="flex-1 flex items-center justify-between p-3 border-b border-stone-300 hover:bg-gray-50 cursor-pointer"
-                >
+                  onClick={() => toggleSection("approvals")}
+                  className="flex-1 flex items-center justify-between p-3 border-b border-stone-300 hover:bg-gray-50 cursor-pointer">
                   <div className="flex items-center gap-3">
                     <ClipboardCheckIcon className="text-blue-500" />
                     <h3 className="font-medium">Approvals</h3>
@@ -101,8 +96,9 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
                         <UserIcon className={person.isCompleted ? "text-gray-500" : "text-gray-300"} />
                         <span className={person.isCompleted ? "" : "text-gray-300"}>{person.name}</span>
                       </div>
-                      <div className={`border-2 ${person.isCompleted ? 'border-zinc-600' : 'border-zinc-300'} rounded-full p-1`}>
-                        <CheckIcon className={`w-5 h-5 ${person.isCompleted ? 'text-zinc-600' : 'text-zinc-300'}`} />
+                      <div
+                        className={`border-2 ${person.isCompleted ? "border-zinc-600" : "border-zinc-300"} rounded-full p-1`}>
+                        <CheckIcon className={`w-5 h-5 ${person.isCompleted ? "text-zinc-600" : "text-zinc-300"}`} />
                       </div>
                     </div>
                   ))}
@@ -114,9 +110,8 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <div
-                  onClick={() => toggleSection('sendToClient')}
-                  className="flex-1 flex items-center justify-between p-3 border-b border-stone-300 hover:bg-gray-50 cursor-pointer"
-                >
+                  onClick={() => toggleSection("sendToClient")}
+                  className="flex-1 flex items-center justify-between p-3 border-b border-stone-300 hover:bg-gray-50 cursor-pointer">
                   <div className="flex items-center gap-3">
                     <SendIcon className="text-blue-500" />
                     <h3 className="font-medium">Send to client</h3>
@@ -151,9 +146,8 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
             {/* Contract Files Section */}
             <div className="space-y-2 pt-8">
               <div
-                onClick={() => toggleSection('contractFiles')}
-                className="flex items-center justify-between p-3 border-b border-stone-300 hover:bg-gray-50 cursor-pointer"
-              >
+                onClick={() => toggleSection("contractFiles")}
+                className="flex items-center justify-between p-3 border-b border-stone-300 hover:bg-gray-50 cursor-pointer">
                 <div className="flex items-center gap-3">
                   <BookOpenIcon className="text-blue-500" />
                   <h3 className="font-medium">Contract Files</h3>
