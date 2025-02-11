@@ -89,7 +89,7 @@ export default function FileManager({
   const uploadedCount = Object.values(uploadProgress).length - uploadingCount
 
   return (
-    <div className="flex gap-4 select-none cursor-default">
+    <div className="flex gap-4 select-none cursor-default h-full">
       <div className="w-64 border-2 border-white rounded-xl bg-white">
         <div className="p-4">
           <Popover>
@@ -231,27 +231,27 @@ export default function FileManager({
             <Input type="search" placeholder="Search..." className="w-64 rounded-full" />
           </div>
           {selectedFiles.length > 0 ? (
-            <Card className="flex items-center rounded-2xl h-10">
+            <Card className="flex items-center rounded-2xl h-12">
               <Button
                 size="icon"
                 variant="ghost"
-                className="rounded-2xl m-1 h-8 w-8"
+                className="m-1 ml-2 h-8 w-8"
                 onClick={() => setSelectedFiles([])}>
                 <XIcon />
               </Button>
               <p className="text-sm font-bold pl-2 pr-4">{selectedFiles.length} selected</p>
               <Separator className="h-4" orientation="vertical" />
               <div className="flex items-center px-2">
-                <Button size="icon" variant="ghost" className="rounded-2xl m-1 h-8 w-8">
+                <Button size="icon" variant="ghost" className="m-1 h-8 w-8">
                   <DownloadIcon />
                 </Button>
-                <Button size="icon" variant="ghost" className="rounded-2xl m-1 h-8 w-8">
+                <Button size="icon" variant="ghost" className="m-1 h-8 w-8">
                   <Trash2Icon />
                 </Button>
               </div>
             </Card>
           ) : (
-            <div className="space-x-4 h-10">
+            <div className="flex items-center space-x-4 h-12">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button className="rounded-2xl pl-4" variant="secondary" size="sm">
@@ -318,7 +318,7 @@ export default function FileManager({
               <div></div>
             </div>
 
-            <ScrollArea {...getRootProps({ className: "h-96" })}>
+            <ScrollArea {...getRootProps({ className: "min-h-[100%]"})}>
               <input {...getInputProps()} />
               {isDragActive && (
                 <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">

@@ -10,7 +10,7 @@ export default function Templates() {
 
   return (
     <main className="h-screen bg-neutral-100">
-      <div className="flex flex-col gap-8 mx-auto container justify-center h-screen">
+      <div className="flex flex-col gap-6 mx-auto container justify-center h-screen py-10">
         <h1 className="text-3xl font-bold">Templates</h1>
         <FileManager
           baseFolder={S3Folder.TEMPLATES}
