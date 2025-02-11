@@ -61,10 +61,7 @@ export default function Editor({ documentUrl }) {
       const fileName = documentUrl.replace(S3Folder.TEMPLATES + "/", "").replace(".html", ".json")
       const file = new File([content], fileName, { type: "application/json" })
 
-      await uploadFilesToS3(
-        file,
-        S3Folder.TEMPLATES
-      )
+      await uploadFilesToS3(file, S3Folder.TEMPLATES)
       setLastSaved(new Date())
     } catch (error) {
       // Error handling is already done in the onError callback

@@ -136,7 +136,9 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
             )
           })
           setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f)),
+            current.map((f) =>
+              f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f,
+            ),
           )
         } catch (error) {
           console.error("Upload error:", error)

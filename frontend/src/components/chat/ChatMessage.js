@@ -188,10 +188,11 @@ export function ChatMessage({ message, messages }) {
               <p className="font-semibold">
                 Found {searchData.documents.length} relevant documents from Knowledge Base:
               </p>
-              <div className="grid grid-cols-1 gap-5 auto-rows-fr"
-                   style={{
-                     gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))"
-                   }}>
+              <div
+                className="grid grid-cols-1 gap-5 auto-rows-fr"
+                style={{
+                  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                }}>
                 {searchData.documents.map((doc) => (
                   <ProjectCard
                     key={doc.id}
