@@ -90,7 +90,11 @@ export default function FileManager({
 
   return (
     <div className="flex gap-4 select-none cursor-default h-full">
-      <div className="w-64 border-2 border-white rounded-xl bg-white">
+      <div
+        className="w-64 border-2 border-white rounded-xl bg-white"
+        style={{
+          boxShadow: "var(--glass-shadow)",
+        }}>
         <div className="p-4">
           <Popover>
             <PopoverTrigger asChild>
@@ -232,11 +236,7 @@ export default function FileManager({
           </div>
           {selectedFiles.length > 0 ? (
             <Card className="flex items-center rounded-2xl h-12">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="m-1 ml-2 h-8 w-8"
-                onClick={() => setSelectedFiles([])}>
+              <Button size="icon" variant="ghost" className="m-1 ml-2 h-8 w-8" onClick={() => setSelectedFiles([])}>
                 <XIcon />
               </Button>
               <p className="text-sm font-bold pl-2 pr-4">{selectedFiles.length} selected</p>
@@ -318,7 +318,7 @@ export default function FileManager({
               <div></div>
             </div>
 
-            <ScrollArea {...getRootProps({ className: "min-h-[100%]"})}>
+            <ScrollArea {...getRootProps({ className: "min-h-[100%]" })}>
               <input {...getInputProps()} />
               {isDragActive && (
                 <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">
