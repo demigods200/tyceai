@@ -43,95 +43,93 @@ export default function TiptapEditor({ content, children, className, fileName, o
   } catch (e) { }
 
   return (
-    <ScrollArea className="max-w-min m-10 min-w-0 mx-auto">
-      <EditorProvider
-        extensions={[
-          CustomDocument,
-          StarterKit.configure({
-            document: false,
-          }),
-          Underline,
-          Link,
-          Image,
-          Color,
-          FontFamily,
-          FontSize,
-          Indentation.configure({
-            types: ["heading", "paragraph", "bulletList", "orderedList"],
-          }),
-          Highlight,
-          Superscript,
-          Subscript,
-          Page,
-          ExtendedList,
-          ListKeymap,
-          Table.configure({
-            resizable: true,
-            handleWidth: 20,
-          }),
-          TextStyle,
-          TextAlign.configure({
-            defaultAlignment: "left",
-            types: ["heading", "paragraph"],
-          }),
-          TableRow,
-          TableHeader,
-          TableCell,
-          PromptField,
-          GeneratedNode.configure({
-            types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList"],
-          }),
-        ]}
-        immediatelyRender={false}
-        content={content}
-        editorProps={{
-          attributes: {
-            class: "focus:outline-none max-w-full",
-          },
-        }}
-        slotBefore={
-          <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min">
-            <TopMenu fileName={"CIBC Data Migration SOW"} onRename={onRename} menuActions={menuActions} />
-            <Toolbar />
-          </div>
-        }
-        onUpdate={(props) => {
-          const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
-          if (isTextUpdate) {
-            const marks = props.editor.state.selection.$anchor.marks()
-            const pos = props.editor.state.selection.$anchor.pos
-            const node = props.editor.state.doc.nodeAt(pos)
+    <EditorProvider
+      extensions={[
+        CustomDocument,
+        StarterKit.configure({
+          document: false,
+        }),
+        Underline,
+        Link,
+        Image,
+        Color,
+        FontFamily,
+        FontSize,
+        Indentation.configure({
+          types: ["heading", "paragraph", "bulletList", "orderedList"],
+        }),
+        Highlight,
+        Superscript,
+        Subscript,
+        Page,
+        ExtendedList,
+        ListKeymap,
+        Table.configure({
+          resizable: true,
+          handleWidth: 20,
+        }),
+        TextStyle,
+        TextAlign.configure({
+          defaultAlignment: "left",
+          types: ["heading", "paragraph"],
+        }),
+        TableRow,
+        TableHeader,
+        TableCell,
+        PromptField,
+        GeneratedNode.configure({
+          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList"],
+        }),
+      ]}
+      immediatelyRender={false}
+      content={content}
+      editorProps={{
+        attributes: {
+          class: "focus:outline-none max-w-full",
+        },
+      }}
+      slotBefore={
+        <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
+          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
+          <Toolbar />
+        </div>
+      }
+      onUpdate={(props) => {
+        const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
+        if (isTextUpdate) {
+          const marks = props.editor.state.selection.$anchor.marks()
+          const pos = props.editor.state.selection.$anchor.pos
+          const node = props.editor.state.doc.nodeAt(pos)
 
-            const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
+          const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
 
-            // FIX: This only works for text nodes right now. update this to support all the nodes
-            if (generatedMark && node) {
-              const start = pos - node.nodeSize
-              const end = pos
+          // FIX: This only works for text nodes right now. update this to support all the nodes
+          if (generatedMark && node) {
+            const start = pos - node.nodeSize
+            const end = pos
 
-              props.editor
-                .chain()
-                .setTextSelection({ from: start, to: end })
-                .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-                .setTextSelection({ from: end, to: end })
-                .run()
+            props.editor
+              .chain()
+              .setTextSelection({ from: start, to: end })
+              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+              .setTextSelection({ from: end, to: end })
+              .run()
 
-              // TODO: Achieve this using single command later on
-              props.editor
-                .chain()
-                .setNodeSelection(pos)
-                .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-                .setTextSelection({ from: end, to: end })
-                .run()
-            }
+            // TODO: Achieve this using single command later on
+            props.editor
+              .chain()
+              .setNodeSelection(pos)
+              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
+              .setTextSelection({ from: end, to: end })
+              .run()
           }
-        }}
-        editorContainerProps={{
-          className: cn(className),
-        }}>
-        {children}
-        <BubbleMenu />
-      </EditorProvider>
-    </ScrollArea>
+        }
+      }}
+      editorContainerProps={{
+        className: cn("max-h-full overflow-scroll max-w-full mx-auto", className),
+      }}>
+      {children}
+      <BubbleMenu />
+    </EditorProvider>
   )
 }
