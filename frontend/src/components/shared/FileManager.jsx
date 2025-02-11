@@ -355,9 +355,8 @@ export default function FileManager({
                           const lastSelectedFile = selectedFiles.at(-1)
                           if (lastSelectedFile) {
                             const index = files.findIndex((file) => file.name === lastSelectedFile)
-                            let fileSlice =
-                              index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                            fileSlice = fileSlice.filter(file => !selectedFiles.includes(file.name))
+                            let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                            fileSlice = fileSlice.filter((file) => !selectedFiles.includes(file.name))
                             setSelectedFiles((selectedFiles) =>
                               selectedFiles.concat(fileSlice.map((file) => file.name)),
                             )

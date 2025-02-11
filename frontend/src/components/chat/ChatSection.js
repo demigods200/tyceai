@@ -136,7 +136,9 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
             )
           })
           setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f)),
+            current.map((f) =>
+              f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f,
+            ),
           )
         } catch (error) {
           console.error("Upload error:", error)
@@ -180,8 +182,8 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     }
     onSendMessage(userMessage)
 
-    // Update URL with template parameter
-    router.push(`/chat?template=${template.name}`)
+    // Update URL without triggering a full navigation
+    router.replace(`/chat?template=${template.name}`, undefined, { shallow: true })
   }
 
   /* START - Scrolling behaviour */
@@ -235,13 +237,13 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       {isGenerating && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="flex flex-col items-center gap-2">
-            <Spinner className="h-8 w-8" />
-            <p className="text-sm text-muted-foreground">Generating document...</p>
+            <Spinner className="h-12 w-12" />
+            <p className="text-lg text-muted-foreground">Generating document...</p>
           </div>
         </div>
       )}
 
-      <div className={cn("flex flex-col h-full", containerClassName)}>
+      <div className={cn("flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
           {messages
             .filter((message) => message.role !== "tool")
