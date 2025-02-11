@@ -82,6 +82,23 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     }}>
                     Microsoft Word (.docx)
                   </MenubarItem>
+                  <MenubarItem
+                    onSelect={() => {
+                      const content = editor.getJSON()
+                      var blob = new Blob([JSON.stringify(content, null, 2)], {
+                        type: "application/json",
+                      })
+                      var link = document.createElement("a")
+                      link.href = window.URL.createObjectURL(blob)
+                      var fileName = "Untitled Draft.json"
+                      if (documentUrl) {
+                        fileName = documentUrl.split("/").at(-1)
+                      }
+                      link.download = fileName
+                      link.click()
+                    }}>
+                    Tiptap JSON (.json)
+                  </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>

@@ -32,7 +32,6 @@ import "./editor.css"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 
-import { ScrollArea } from "@/components/ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
@@ -65,7 +64,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         ExtendedList,
         ListKeymap,
         Table.configure({
-          resizable: true,
+          resizable: false,
           handleWidth: 20,
         }),
         TextStyle,
@@ -78,7 +77,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         TableCell,
         PromptField,
         GeneratedNode.configure({
-          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList"],
+          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList", "table"],
         }),
       ]}
       immediatelyRender={false}
