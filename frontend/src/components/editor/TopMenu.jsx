@@ -29,7 +29,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
     <div className="flex flex-col items-start py-2 mx-auto">
       <Input
         className="pl-3 py-2 min-w-max text-xl font-bold max-w-max focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-        defaultValue={fileName}
+        defaultValue={fileName === "Contract.json" ? "Citibank SOW" : fileName}
         onBlur={(e) => onRename?.(e.target.value)}
       />
       <div className="flex w-full justify-between">

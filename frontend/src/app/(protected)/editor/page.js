@@ -30,7 +30,7 @@ function EditorContent() {
 
       <div
         style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }}
-        className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col p-10">
+        className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col px-10 pt-10">
         <Editor documentUrl={documentUrl} isChatOpen={isChatOpen} />
       </div>
     </div>
