@@ -26,9 +26,9 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const documentUrl = searchParams.get("documentUrl")
 
   return (
-    <div className="flex flex-col items-start py-2">
+    <div className="flex flex-col items-start py-2 mx-auto">
       <Input
-        className="pl-4 py-2 text-xl font-bold max-w-max focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+        className="pl-3 py-2 min-w-max text-xl font-bold max-w-max focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
         defaultValue={fileName}
         onBlur={(e) => onRename?.(e.target.value)}
       />

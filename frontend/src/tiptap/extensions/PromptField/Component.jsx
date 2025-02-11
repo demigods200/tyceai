@@ -16,12 +16,13 @@ export default function Component(props) {
         }}>
         <Tooltip open={!editor.isActive("promptField") && undefined}>
           <TooltipTrigger
-            className="border border-black rounded px-1 mx-1 bg-white font-serif"
+            className="border border-transparent rounded px-1 mx-1"
             value={props.HTMLAttributes.value}
             asChild
             style={{
               color: "black",
               fontFamily: "Times New Roman",
+                backgroundColor: "#d4e5ff"
             }}>
             <span>{props.node.attrs.field}</span>
           </TooltipTrigger>

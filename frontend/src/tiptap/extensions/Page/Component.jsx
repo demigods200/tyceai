@@ -15,7 +15,7 @@ export default function Component(props) {
         data-show-generated={props.node.attrs.showGenerated}
         style={{
           aspectRatio: "1/1.414", // aspect ratio of a4 page
-          width: 794,
+          width: 894,
           color: "black",
           fontFamily: "Times New Roman",
           userSelect: "none",

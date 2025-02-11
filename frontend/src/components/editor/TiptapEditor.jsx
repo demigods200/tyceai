@@ -32,6 +32,7 @@ import "./editor.css"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 
+import { ScrollArea } from "@/components/ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
@@ -39,7 +40,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return (
     <EditorProvider
@@ -88,8 +89,8 @@ export default function TiptapEditor({ content, children, className, fileName, o
         },
       }}
       slotBefore={
-        <div className="sticky top-0 left-0 right-0 bg-neutral-100 z-10 h-min container mx-auto max-w-min">
-          <TopMenu fileName={"CIBC Data Migration SOW"} onRename={onRename} menuActions={menuActions} />
+        <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
+          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
         </div>
       }
@@ -125,7 +126,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         }
       }}
       editorContainerProps={{
-        className: cn("max-h-full overflow-scroll", className),
+        className: cn("max-h-full overflow-scroll max-w-full mx-auto", className),
       }}>
       {children}
       <BubbleMenu />

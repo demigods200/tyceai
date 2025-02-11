@@ -7,7 +7,7 @@ const Page = Node.create({
   name: "page",
   group: "page",
   content: "block+",
-  topNode: true,
+  topNode: false,
   parseHTML() {
     return [
       {
@@ -36,8 +36,7 @@ const Page = Node.create({
           }
         },
       },
-      marginTop: {
-        default: 96,
+      marginTop: { default: 96,
         parseHTML: (element) => element.getAttribute("data-margin-top"),
         renderHTML: (attributes) => {
           return {
