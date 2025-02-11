@@ -1,17 +1,18 @@
 "use client"
 
 import { useCurrentEditor } from "@tiptap/react"
+import { ClipboardCheckIcon } from "metal-icons/24/outline"
 import { SparklesIcon } from "metal-icons/24/solid"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export default function ActionBar() {
+export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkflowToggle }) {
   const { editor } = useCurrentEditor()
   const active = editor.getAttributes("page").showGenerated
 
   return (
-    <div>
+    <div className="flex gap-2">
       <Button
         type="button"
         variant={active ? "default" : "outline"}
@@ -25,6 +26,22 @@ export default function ActionBar() {
         <SparklesIcon />
         AI prompts
       </Button>
+
+      {showWorkflowButton && (
+        <Button
+          type="button"
+          variant={isWorkflowOpen ? "default" : "outline"}
+          className={cn(
+            "font-bold",
+            isWorkflowOpen
+              ? "bg-gradient-to-r from-[#0061FD] from-5% to-[#89B6FF] to-[114%] [&_svg]:fill-white"
+              : "[&_svg]:fill-blue-500",
+          )}
+          onClick={onWorkflowToggle}>
+          <ClipboardCheckIcon />
+          Workflows
+        </Button>
+      )}
     </div>
   )
 }

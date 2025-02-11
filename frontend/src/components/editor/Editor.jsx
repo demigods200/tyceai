@@ -7,14 +7,16 @@ import { useCurrentEditor } from "@tiptap/react"
 import { Spinner } from "@/components/ui/spinner"
 import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
+import WorkflowSidebar from "./WorkflowSidebar"
 
-export default function Editor({ documentUrl }) {
+export default function Editor({ documentUrl, isChatOpen }) {
   const saveTimeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
   const [isDocumentLoading, setIsDocumentLoading] = useState(true)
   const [initialContent, setInitialContent] = useState(null)
   const [documentLoadError, setDocumentLoadError] = useState(null)
+  const [isWorkflowOpen, setIsWorkflowOpen] = useState(false)
 
   useEffect(() => {
     async function loadDocument() {
@@ -61,10 +63,7 @@ export default function Editor({ documentUrl }) {
       const fileName = documentUrl.replace(S3Folder.TEMPLATES + "/", "").replace(".html", ".json")
       const file = new File([content], fileName, { type: "application/json" })
 
-      await uploadFilesToS3(
-        file,
-        S3Folder.TEMPLATES
-      )
+      await uploadFilesToS3(file, S3Folder.TEMPLATES)
       setLastSaved(new Date())
     } catch (error) {
       // Error handling is already done in the onError callback
@@ -106,10 +105,21 @@ export default function Editor({ documentUrl }) {
     return null
   }
 
+  const menuActions = (
+    <div className="flex items-center">
+      <ActionBar
+        showWorkflowButton={!isChatOpen}
+        isWorkflowOpen={isWorkflowOpen}
+        onWorkflowToggle={() => setIsWorkflowOpen(!isWorkflowOpen)}
+      />
+      <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} />
+    </div>
+  )
+
   return (
     <div className="flex flex-col container mx-auto h-full">
       {initialContent !== null && (
-        <TiptapEditor content={initialContent} fileName={documentUrl?.split("/").pop()} menuActions={<ActionBar />}>
+        <TiptapEditor content={initialContent} fileName={documentUrl?.split("/").pop()} menuActions={menuActions}>
           <AutoSave />
         </TiptapEditor>
       )}

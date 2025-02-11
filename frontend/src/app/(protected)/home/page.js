@@ -131,8 +131,8 @@ export default function HomePage() {
   }
 
   return (
-    <div className="p-6 px-8 my-[22%]">
-      <div className="max-w-4xl mx-auto space-y-8">
+    <div className="flex-1 flex items-center justify-center py-6 px-8 mt-[20vh]">
+      <div className="max-w-4xl w-full space-y-10">
         {/* Header section */}
         <div className="space-y-2">
           <div className="relative">
@@ -140,7 +140,7 @@ export default function HomePage() {
               <Image src="/tyce-logo-blue-bg.svg" alt="Tyce" width={60} height={60} />
             </div>
             <div className="flex items-center gap-2">
-              <h1 className="text-4xl font-bold leading-normal">
+              <h1 className="text-5xl font-bold leading-normal">
                 Welcome back, <span className="text-blue-600">Lylia</span>
               </h1>
             </div>

@@ -160,7 +160,7 @@ export function ChatMessage({ message, messages }) {
               <div className="bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur p-6">
                 <div className="flex items-center gap-2 mb-4">
                   <Image src="/knowledge-base-blue.svg" alt="Knowledge Base" width={20} height={20} />
-                  <h3 className="text-sm font-semibold">Search Knowledge Prompt</h3>
+                  <h3 className="font-semibold">Search Knowledge Prompt</h3>
                 </div>
                 <div className="space-y-4">
                   <div className="space-y-1">
@@ -185,13 +185,14 @@ export function ChatMessage({ message, messages }) {
                 </div>
               </div>
 
-              <p className="text-sm font-semibold">
+              <p className="font-semibold">
                 Found {searchData.documents.length} relevant documents from Knowledge Base:
               </p>
-              <div className="grid grid-cols-1 gap-5 auto-rows-fr"
-                   style={{
-                     gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))"
-                   }}>
+              <div
+                className="grid grid-cols-1 gap-5 auto-rows-fr"
+                style={{
+                  gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                }}>
                 {searchData.documents.map((doc) => (
                   <ProjectCard
                     key={doc.id}
@@ -218,8 +219,8 @@ export function ChatMessage({ message, messages }) {
       <Image
         src="/tyce-logo.svg"
         alt="Assistant avatar"
-        width={32}
-        height={32}
+        width={28}
+        height={28}
         className="rounded-full flex-shrink-0"
       />
       <div className="flex-1">
