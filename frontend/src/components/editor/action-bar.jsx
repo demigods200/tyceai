@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { useState } from "react"
 
 export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkflowToggle }) {
-  const [active, setActive] = useState(document.querySelector(".ProseMirror")?.dataset.showGenerated === "true")
+  const [active, setActive] = useState(true)
 
   return (
     <div className="flex gap-2">
