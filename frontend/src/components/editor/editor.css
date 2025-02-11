@@ -11,7 +11,7 @@
     column-width: 0px;
   }
 
-  section[data-show-generated="true"] {
+  &[data-show-generated="true"] {
     *[data-generated="true"] {
       background-color: #d4e5ff;
     }

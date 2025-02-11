@@ -1,15 +1,14 @@
 "use client"
 
-import { useCurrentEditor } from "@tiptap/react"
 import { ClipboardCheckIcon } from "metal-icons/24/outline"
 import { SparklesIcon } from "metal-icons/24/solid"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { useState } from "react"
 
 export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkflowToggle }) {
-  const { editor } = useCurrentEditor()
-  const active = editor.getAttributes("page").showGenerated
+  const [active, setActive] = useState(document.querySelector(".ProseMirror")?.dataset.showGenerated === "true")
 
   return (
     <div className="flex gap-2">
@@ -22,7 +21,11 @@ export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkfl
             ? "bg-gradient-to-r from-[#0061FD] from-5% to-[#89B6FF] to-[114%] [&_svg]:fill-white"
             : "[&_svg]:fill-blue-500",
         )}
-        onClick={() => editor.commands.updateAttributes("page", { showGenerated: !active })}>
+        onClick={() => {
+          const editor = document.querySelector(".ProseMirror")
+          editor.dataset.showGenerated = !active
+          setActive(!active)
+        }}>
         <SparklesIcon />
         AI prompts
       </Button>
