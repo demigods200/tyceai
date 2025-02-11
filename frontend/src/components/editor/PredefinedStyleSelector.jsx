@@ -76,7 +76,7 @@ export default function PredefinedStyleSelector() {
         aria-label="font-family"
         className="!ring-transparent !ring-offset-transparent justify-between"
         asChild>
-        <SelectTrigger className="w-[120px] bg-transparent h-9 ">
+        <SelectTrigger className="w-[120px] bg-transparent h-9 border-0">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>

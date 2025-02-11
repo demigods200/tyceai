@@ -1,13 +1,11 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { useCurrentEditor } from "@tiptap/react"
 import {
   Bold,
-  CodeIcon,
   Italic,
   ListIcon,
   ListOrderedIcon,
   Redo2Icon,
-  RemoveFormattingIcon,
   Strikethrough,
   TableIcon,
   UnderlineIcon,
@@ -214,7 +212,7 @@ export default function Toolbar() {
   }, [])
 
   return (
-    <ToggleGroup size="sm" type="single" className="!justify-start p-2 bg-neutral-200 rounded-2xl max-w-min">
+    <ToggleGroup size="sm" type="single" className="!justify-start p-2 bg-[linear-gradient(0deg,_#EDEDED_0%,_#EDEDED_100%)] border border-white rounded-2xl max-w-min">
       <div className="flex gap-2 overflow-hidden" ref={toolbarRef}>
         {controlGroups.map((group, idx) => (
           <div className="flex gap-2" key={idx}>

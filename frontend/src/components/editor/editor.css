@@ -89,7 +89,7 @@
   }
 
   *:where(ul, ol) {
-    list-style-position: inside;
+    list-style-position: outside;
   }
 
   *:where(p, h1, h2, h3, h4, h5, h6, ul, ol) {
@@ -100,6 +100,11 @@
   ol,
   ul {
     list-style-type: revert-layer;
+    padding-inline-start: 20px;
+  }
+
+  li:has(ul, ol) {
+    margin-inline-start: 40px;
   }
 
   li:has(ul:only-child, ol:only-child) {
@@ -112,16 +117,15 @@
     cursor: pointer;
   }
 
-  /* p:first-letter { */
-  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
+  /* p:first-letter { */ /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
   /* } */
 
   /* li>p::first-letter, */
-  li > p {
-    margin-inline-start: 0 !important;
-  }
+  /* li > p { */
+  /*   margin-inline-start: 0 !important; */
+  /* } */
 
-  p:has(li:has(ul, ol)) {
-    margin-inline-start: calc(var(--left-indent) * -1) !important;
-  }
+  /* p:has(li:has(ul, ol)) { */
+  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
+  /* } */
 }
