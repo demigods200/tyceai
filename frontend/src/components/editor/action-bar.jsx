@@ -2,7 +2,7 @@
 
 import { useCurrentEditor } from "@tiptap/react"
 import { SparklesIcon } from "metal-icons/24/solid"
-import { ListIcon } from "metal-icons/24/outline"
+import { ClipboardCheckIcon } from "metal-icons/24/outline"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -35,9 +35,14 @@ export default function ActionBar({
         <Button
           type="button"
           variant={isWorkflowOpen ? "default" : "outline"}
-          className="font-bold"
+          className={cn(
+            "font-bold",
+            isWorkflowOpen
+              ? "bg-gradient-to-r from-[#0061FD] from-5% to-[#89B6FF] to-[114%] [&_svg]:fill-white"
+              : "[&_svg]:fill-blue-500",
+          )}
           onClick={onWorkflowToggle}>
-          <ListIcon />
+          <ClipboardCheckIcon />
           Workflows
         </Button>
       )}
