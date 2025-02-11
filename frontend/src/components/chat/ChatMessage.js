@@ -219,8 +219,8 @@ export function ChatMessage({ message, messages }) {
       <Image
         src="/tyce-logo.svg"
         alt="Assistant avatar"
-        width={32}
-        height={32}
+        width={28}
+        height={28}
         className="rounded-full flex-shrink-0"
       />
       <div className="flex-1">
