@@ -2,9 +2,38 @@
 
 import { cn } from "@/lib/utils"
 import { useState } from "react"
-import { CheckSquare, Send, Book, ChevronDown, ChevronUp, User, MoreVertical, FileText, ArrowRight } from "lucide-react"
+import { ChevronDown, ChevronUp, MoreVertical, ArrowRight } from "lucide-react"
 import { ClipboardCheckIcon, SendIcon, BookOpenIcon, UserIcon, CheckIcon, DocumentIcon } from "metal-icons/24/outline"
 
+const workflowData = {
+  approvals: [
+    {
+      name: "Mike Kim",
+      isCompleted: true,
+    },
+    {
+      name: "Alyssa Kent",
+      isCompleted: false,
+    }
+  ],
+  sendToClient: [
+    {
+      name: "Kyle Smith",
+      isCompleted: false,
+    }
+  ],
+  contractFiles: [
+    {
+      name: "Scotiabank proposal",
+    },
+    {
+      name: "Wells Fargo contract",
+    },
+    {
+      name: "Meeting notes",
+    }
+  ]
+}
 
 export default function WorkflowSidebar({ isOpen, onClose }) {
   const [openSections, setOpenSections] = useState({
@@ -66,24 +95,17 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
 
               {openSections.approvals && (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between p-2">
-                    <div className="flex items-center gap-2">
-                      <UserIcon className="text-gray-500" />
-                      <span>Mike Kim</span>
+                  {workflowData.approvals.map((person, index) => (
+                    <div key={index} className="flex items-center justify-between p-2">
+                      <div className="flex items-center gap-2">
+                        <UserIcon className={person.isCompleted ? "text-gray-500" : "text-gray-300"} />
+                        <span className={person.isCompleted ? "" : "text-gray-300"}>{person.name}</span>
+                      </div>
+                      <div className={`border-2 ${person.isCompleted ? 'border-zinc-600' : 'border-zinc-300'} rounded-full p-1`}>
+                        <CheckIcon className={`w-5 h-5 ${person.isCompleted ? 'text-zinc-600' : 'text-zinc-300'}`} />
+                      </div>
                     </div>
-                    <div className="border-2 border-zinc-600 rounded-full p-1">
-                      <CheckIcon className="w-5 h-5 text-zinc-600" />
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between p-2">
-                    <div className="flex items-center gap-2">
-                      <UserIcon className="text-gray-300" />
-                      <span className="text-gray-300">Alyssa Kent</span>
-                    </div>
-                    <div className="border-2 border-zinc-300 rounded-full p-1">
-                      <CheckIcon className="w-5 h-5 text-zinc-300" />
-                    </div>
-                  </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -108,15 +130,17 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
 
               {openSections.sendToClient && (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between p-2">
-                    <div className="flex items-center gap-2">
-                      <UserIcon className="text-gray-300" />
-                      <span className="text-gray-300">Kyle Smith</span>
+                  {workflowData.sendToClient.map((person, index) => (
+                    <div key={index} className="flex items-center justify-between p-2">
+                      <div className="flex items-center gap-2">
+                        <UserIcon className="text-gray-300" />
+                        <span className="text-gray-300">{person.name}</span>
+                      </div>
+                      <div className="border-2 border-zinc-300 rounded-full p-1">
+                        <CheckIcon className="w-5 h-5 text-zinc-300" />
+                      </div>
                     </div>
-                    <div className="border-2 border-zinc-300 rounded-full p-1">
-                      <CheckIcon className="w-5 h-5 text-zinc-300" />
-                    </div>
-                  </div>
+                  ))}
                   <button className="p-2 pr-4 border-2 border-zinc-300 rounded-lg text-left hover:bg-gray-50">
                     + Add Client
                   </button>
@@ -139,27 +163,15 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
 
               {openSections.contractFiles && (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between p-2">
-                    <div className="flex items-center gap-2">
-                      <DocumentIcon className="text-gray-500" />
-                      <span>Scotiabank proposal</span>
+                  {workflowData.contractFiles.map((file, index) => (
+                    <div key={index} className="flex items-center justify-between p-2">
+                      <div className="flex items-center gap-2">
+                        <DocumentIcon className="text-gray-500" />
+                        <span className="text-grey-500">{file.name}</span>
+                      </div>
+                      <MoreVertical className="text-gray-500" />
                     </div>
-                    <MoreVertical className="text-gray-500" />
-                  </div>
-                  <div className="flex items-center justify-between p-2">
-                    <div className="flex items-center gap-2">
-                      <DocumentIcon className="text-gray-500" />
-                      <span>Wells Fargo contract</span>
-                    </div>
-                    <MoreVertical className="text-gray-500" />
-                  </div>
-                  <div className="flex items-center justify-between p-2">
-                    <div className="flex items-center gap-2">
-                      <DocumentIcon className="text-gray-500" />
-                      <span>Meeting notes</span>
-                    </div>
-                    <MoreVertical className="text-gray-500" />
-                  </div>
+                  ))}
                 </div>
               )}
             </div>
