@@ -21,15 +21,16 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
 
   useEffect(() => {
     fetchFiles(path)
-    fetchRootFolders()
   }, [path])
+
+  useEffect(() => {
+    fetchRootFolders()
+  }, [])
 
   const fetchFiles = async (path) => {
     try {
-      const fullPath = [baseFolder]
-      if (path) {
-        fullPath.push(path)
-      }
+      setIsLoading(true)
+      const fullPath = [baseFolder, ...path]
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
           new URLSearchParams({
@@ -81,17 +82,11 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
         title: "Error",
         description: "Failed to load files. Please try again later.",
       })
-    } finally {
-      setIsLoading(false)
     }
   }
 
   const createFolder = async (name) => {
-    const fullPath = [baseFolder]
-    if (path) {
-      fullPath.push(path)
-    }
-    fullPath.push(name)
+    const fullPath = [baseFolder, ...path, name]
     await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3`, {
       method: "POST",
       headers: {
@@ -101,7 +96,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
         name: fullPath.join("/"),
       }),
     })
-    if (!path) {
+    if (path.length === 0) {
       fetchRootFolders()
     }
     fetchFiles(path)
@@ -122,10 +117,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
 
     if (validFiles.length === 0) return
 
-    const filePath = [baseFolder]
-    if (path) {
-      filePath.push(path)
-    }
+    const filePath = [baseFolder, ...path]
 
     for (const file of validFiles) {
       try {

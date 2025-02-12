@@ -50,6 +50,7 @@ import {
 } from "../ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { Skeleton } from "../ui/skeleton"
 import CircleProgress from "./CircleProgress"
 
 const ITEMS_TO_SHOW = 3
@@ -62,7 +63,7 @@ export default function FileManager({
   allowedExtensions = ALLOWED_FILE_EXTENSIONS,
 }) {
   const [selectedFiles, setSelectedFiles] = useState([])
-  const [currentPath, setCurrentPath] = useState([""])
+  const [currentPath, setCurrentPath] = useState([])
   const {
     files,
     rootFolders,
@@ -72,8 +73,9 @@ export default function FileManager({
     handleFileUpload,
     handleDelete,
     handleDownload,
+    isLoading,
   } = useFileManager(baseFolder, {
-    path: currentPath.join("/"),
+    path: currentPath,
     onUploadFile,
     onDeleteFile,
     allowedExtensions,
@@ -82,7 +84,7 @@ export default function FileManager({
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
     onDrop(files) {
-      handleFileUpload(files, currentPath.join("/"))
+      handleFileUpload(files, currentPath)
     },
   })
   const uploadingCount = Object.values(uploadProgress).filter((percent) => percent !== 100).length
@@ -135,9 +137,11 @@ export default function FileManager({
                           Cancel
                         </Button>
                       </DialogClose>
-                      <Button type="submit" form="create-folder" variant="primary-outline" size="wide">
-                        Create
-                      </Button>
+                      <DialogClose asChild>
+                        <Button type="submit" form="create-folder" variant="primary-outline" size="wide">
+                          Create
+                        </Button>
+                      </DialogClose>
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
@@ -159,8 +163,8 @@ export default function FileManager({
 
           <Button
             variant="ghost"
-            className={cn("h-12 w-full justify-start font-bold", currentPath.length === 1 && "bg-[#EAF2FF]")}
-            onClick={() => setCurrentPath([""])}>
+            className={cn("h-12 w-full justify-start font-bold", currentPath.length === 0 && "bg-[#EAF2FF]")}
+            onClick={() => setCurrentPath([])}>
             All
           </Button>
           <Accordion type="single" collapsible defaultValue="folders">
@@ -174,7 +178,7 @@ export default function FileManager({
                         key={folder.name}
                         size="sm"
                         variant="ghost"
-                        onClick={() => setCurrentPath(["", folder.name])}
+                        onClick={() => setCurrentPath([folder.name])}
                         className={cn(
                           "h-12 w-full justify-start [&_svg]:size-6",
                           currentPath[1] === folder && "bg-[#EAF2FF]",
@@ -196,7 +200,7 @@ export default function FileManager({
           <div className="flex justify-between items-center">
             <Breadcrumb>
               <BreadcrumbList className="text-xl">
-                {currentPath.length === 1 && (
+                {currentPath.length === 0 && (
                   <BreadcrumbItem>
                     <BreadcrumbPage>All</BreadcrumbPage>
                   </BreadcrumbItem>
@@ -207,29 +211,35 @@ export default function FileManager({
                       <BreadcrumbEllipsis />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                      {currentPath.slice(0, -ITEMS_TO_SHOW).map((crumb) => (
-                        <DropdownMenuItem key={crumb}>{crumb}</DropdownMenuItem>
+                      {currentPath.slice(0, -ITEMS_TO_SHOW).map((crumb, idx) => (
+                        <DropdownMenuItem
+                          key={crumb}
+                          onClick={() => setCurrentPath((currentPath) => currentPath.slice(0, idx + 1))}>
+                          {crumb}
+                        </DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
-                {currentPath
-                  .slice(1)
-                  .slice(-ITEMS_TO_SHOW)
-                  .map((crumb, idx) =>
-                    idx < currentPath.slice(-ITEMS_TO_SHOW).length - 2 ? (
-                      <Fragment key={idx}>
-                        <BreadcrumbLink onClick={() => setCurrentPath((currentPath) => currentPath.slice(0, idx + 2))}>
-                          {crumb}
-                        </BreadcrumbLink>
-                        <BreadcrumbSeparator />
-                      </Fragment>
-                    ) : (
-                      <BreadcrumbItem key={idx}>
-                        <BreadcrumbPage>{crumb}</BreadcrumbPage>
-                      </BreadcrumbItem>
-                    ),
-                  )}
+                {currentPath.slice(-ITEMS_TO_SHOW).map((crumb, idx) =>
+                  idx < currentPath.slice(-ITEMS_TO_SHOW).length - 1 ? (
+                    <Fragment key={idx}>
+                      <BreadcrumbLink
+                        onClick={() =>
+                          setCurrentPath((currentPath) =>
+                            currentPath.slice(0, currentPath.length - ITEMS_TO_SHOW + idx + 1),
+                          )
+                        }>
+                        {crumb}
+                      </BreadcrumbLink>
+                      <BreadcrumbSeparator />
+                    </Fragment>
+                  ) : (
+                    <BreadcrumbItem key={idx}>
+                      <BreadcrumbPage>{crumb}</BreadcrumbPage>
+                    </BreadcrumbItem>
+                  ),
+                )}
               </BreadcrumbList>
             </Breadcrumb>
             <Input type="search" placeholder="Search..." className="w-64 rounded-full" />
@@ -318,144 +328,169 @@ export default function FileManager({
               <div></div>
             </div>
 
-            <ScrollArea {...getRootProps({ className: "min-h-[100%]" })}>
-              <input {...getInputProps()} />
-              {isDragActive && (
-                <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">
-                  Drop files here
+            {isLoading ? (
+              <div className="h-[calc(100dvh-20rem)]">
+                <div className="grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b">
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
                 </div>
-              )}
-              {files.map(
-                (file, i) =>
-                  file.name && (
-                    <div
-                      key={i}
-                      onDoubleClick={(e) => {
-                        e.preventDefault()
-                        if (file.isFolder) {
-                          setSelectedFiles([])
-                          setCurrentPath((currPath) => currPath.concat([file.name]))
-                        } else {
-                          onFileSelect?.(file)
-                        }
-                      }}
-                      onClick={(e) => {
-                        e.preventDefault()
-                        if (!e.shiftKey && !e.metaKey) {
-                          setSelectedFiles([file.name])
-                        }
-                        if (e.metaKey) {
-                          if (selectedFiles.includes(file.name)) {
-                            setSelectedFiles((selectedFiles) => selectedFiles.filter((fl) => fl !== file.name))
+                <div className="grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b">
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                </div>
+                <div className="grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b">
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                </div>
+              </div>
+            ) : (
+              <ScrollArea {...getRootProps({ className: "h-[calc(100dvh-20rem)]" })}>
+                <input {...getInputProps()} />
+                {isDragActive && (
+                  <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">
+                    Drop files here
+                  </div>
+                )}
+                {files.map(
+                  (file, i) =>
+                    file.name && (
+                      <div
+                        key={i}
+                        onDoubleClick={(e) => {
+                          e.preventDefault()
+                          if (file.isFolder) {
+                            setSelectedFiles([])
+                            setCurrentPath((currPath) => currPath.concat([file.name]))
                           } else {
-                            setSelectedFiles((selectedFiles) => selectedFiles.concat([file.name]))
+                            onFileSelect?.(file)
                           }
-                        }
-                        if (e.shiftKey) {
-                          const lastSelectedFile = selectedFiles.at(-1)
-                          if (lastSelectedFile) {
-                            const index = files.findIndex((file) => file.name === lastSelectedFile)
-                            let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                            fileSlice = fileSlice.filter((file) => !selectedFiles.includes(file.name))
-                            setSelectedFiles((selectedFiles) =>
-                              selectedFiles.concat(fileSlice.map((file) => file.name)),
-                            )
-                          } else {
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault()
+                          if (!e.shiftKey && !e.metaKey) {
                             setSelectedFiles([file.name])
                           }
-                        }
-                      }}
-                      className={cn(
-                        "grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-muted/50 border-b",
-                        selectedFiles.includes(file.name) && "bg-[#EAF2FF]",
-                      )}>
-                      <div className="flex items-center gap-2 text-ellipsis select-none">
-                        {file.isFolder ? (
-                          <FolderIcon className="size-6 mr-2" />
-                        ) : (
-                          <FileIcon className="size-6 mr-2 text-muted-foreground" />
-                        )}
-                        {file.name}
-                      </div>
-                      <div>
-                        {file.isFolder
-                          ? "-"
-                          : new Date(file.uploadDate).toLocaleString("en-US", { dateStyle: "medium" })}
-                      </div>
-                      <div>{file.isFolder ? "-" : formatFileSize(file.size)}</div>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="start" className="flex flex-col w-40 p-0 rounded-xl">
-                          <Button
-                            className="justify-start gap-4 rounded-t-xl"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDelete(file)
-                            }}>
-                            <Trash2Icon />
-                            Delete
-                          </Button>
+                          if (e.metaKey) {
+                            if (selectedFiles.includes(file.name)) {
+                              setSelectedFiles((selectedFiles) => selectedFiles.filter((fl) => fl !== file.name))
+                            } else {
+                              setSelectedFiles((selectedFiles) => selectedFiles.concat([file.name]))
+                            }
+                          }
+                          if (e.shiftKey) {
+                            const lastSelectedFile = selectedFiles.at(-1)
+                            if (lastSelectedFile) {
+                              const index = files.findIndex((file) => file.name === lastSelectedFile)
+                              let fileSlice =
+                                index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                              fileSlice = fileSlice.filter((file) => !selectedFiles.includes(file.name))
+                              setSelectedFiles((selectedFiles) =>
+                                selectedFiles.concat(fileSlice.map((file) => file.name)),
+                              )
+                            } else {
+                              setSelectedFiles([file.name])
+                            }
+                          }
+                        }}
+                        className={cn(
+                          "grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b",
+                          selectedFiles.includes(file.name) && "bg-[#EAF2FF]",
+                        )}>
+                        <div className="flex items-center gap-2 text-ellipsis select-none">
+                          {file.isFolder ? (
+                            <FolderIcon className="size-6 mr-2" />
+                          ) : (
+                            <FileIcon className="size-6 mr-2 text-muted-foreground" />
+                          )}
+                          {file.name}
+                        </div>
+                        <div>
+                          {file.isFolder
+                            ? "-"
+                            : new Date(file.uploadDate).toLocaleString("en-US", { dateStyle: "medium" })}
+                        </div>
+                        <div>{file.isFolder ? "-" : formatFileSize(file.size)}</div>
+                        <Popover>
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={(e) => e.stopPropagation()}>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent align="start" className="flex flex-col w-40 p-0 rounded-xl">
+                            <Button
+                              className="justify-start gap-4 rounded-t-xl"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDelete(file)
+                              }}>
+                              <Trash2Icon />
+                              Delete
+                            </Button>
 
-                          <Button
-                            className="justify-start gap-4"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleDownload(file)
-                            }}>
-                            <DownloadIcon />
-                            Download
-                          </Button>
+                            <Button
+                              className="justify-start gap-4"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDownload(file)
+                              }}>
+                              <DownloadIcon />
+                              Download
+                            </Button>
 
-                          <Dialog>
-                            <DialogTrigger asChild>
-                              <Button
-                                className="justify-start gap-4 rounded-b-xl"
-                                variant="ghost"
-                                onClick={(e) => e.stopPropagation()}>
-                                <MoveIcon />
-                                Move
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="min-w-[50vw]" onClick={(e) => e.stopPropagation()}>
-                              <DialogHeader>
-                                <DialogTitle>Move &ldquo;{file.name}&rdquo;</DialogTitle>
-                              </DialogHeader>
-                              <div className="space-y-2 px-4">
-                                {rootFolders.map((folder) => (
-                                  <Button
-                                    key={folder.name}
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-12 w-full justify-start [&_svg]:size-6">
-                                    <FolderIcon className="size-6" />
-                                    {folder.name}
-                                  </Button>
-                                ))}
-                              </div>
-                              <DialogFooter>
-                                <DialogClose asChild>
-                                  <Button variant="outline" size="wide">
-                                    Cancel
-                                  </Button>
-                                </DialogClose>
-                                <Button variant="primary-outline" size="wide">
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button
+                                  className="justify-start gap-4 rounded-b-xl"
+                                  variant="ghost"
+                                  onClick={(e) => e.stopPropagation()}>
+                                  <MoveIcon />
                                   Move
                                 </Button>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog>
-                        </PopoverContent>
-                      </Popover>
-                    </div>
-                  ),
-              )}
-            </ScrollArea>
+                              </DialogTrigger>
+                              <DialogContent className="min-w-[50vw]" onClick={(e) => e.stopPropagation()}>
+                                <DialogHeader>
+                                  <DialogTitle>Move &ldquo;{file.name}&rdquo;</DialogTitle>
+                                </DialogHeader>
+                                <div className="space-y-2 px-4">
+                                  {rootFolders.map((folder) => (
+                                    <Button
+                                      key={folder.name}
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-12 w-full justify-start [&_svg]:size-6">
+                                      <FolderIcon className="size-6" />
+                                      {folder.name}
+                                    </Button>
+                                  ))}
+                                </div>
+                                <DialogFooter>
+                                  <DialogClose asChild>
+                                    <Button variant="outline" size="wide">
+                                      Cancel
+                                    </Button>
+                                  </DialogClose>
+                                  <Button variant="primary-outline" size="wide">
+                                    Move
+                                  </Button>
+                                </DialogFooter>
+                              </DialogContent>
+                            </Dialog>
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                    ),
+                )}
+              </ScrollArea>
+            )}
           </div>
         </div>
       </div>

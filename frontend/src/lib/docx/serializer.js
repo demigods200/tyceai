@@ -49,6 +49,9 @@ const nodeSerializer = {
   promptField(state, node) {
     state.renderContent(node)
   },
+  signature(state, node) {
+    state.renderContent(node)
+  },
   // TODO: Simplify the list implementation and allow different numbering formats in future
   orderedList(state, node) {
     if (!state.currentNumbering) {

@@ -60,12 +60,14 @@ export default function Editor({ documentUrl, isChatOpen }) {
 
     setIsSaving(true)
     try {
-      const fileName = documentUrl.replace(S3Folder.TEMPLATES + "/", "").replace(".html", ".json")
+      const documentPath = documentUrl.split("/")
+      const fileName = documentPath.pop().replace(".html", ".json")
       const file = new File([content], fileName, { type: "application/json" })
 
-      await uploadFilesToS3(file, S3Folder.TEMPLATES)
+      await uploadFilesToS3(file, documentPath.join("/"))
       setLastSaved(new Date())
     } catch (error) {
+      console.log(error)
       // Error handling is already done in the onError callback
     } finally {
       setIsSaving(false)
