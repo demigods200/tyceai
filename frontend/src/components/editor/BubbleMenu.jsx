@@ -13,8 +13,15 @@ export default function BubbleMenu() {
       <div className="p-2 bg-neutral-100 rounded-lg">
         <Button
           variant="outline"
-          className="[&_svg]:text-primary [&_svg]:hover:text-white"
-          onClick={() => editor.chain().focus().convertPromptField().run()}>
+          className="[&_svg]:text-primary"
+          onClick={() => {
+            const { from } = editor.state.selection
+            editor.chain().focus().convertPromptField().run()
+            // after adding prompt field the editor re-renders and we want to click the prompt field after that so it doesn't disappear instantly (because of re-render)
+            setTimeout(() => {
+              editor.view.nodeDOM(from).querySelector("button").click()
+            }, 0)
+          }}>
           <SparklesIcon />
           Create new prompt
         </Button>

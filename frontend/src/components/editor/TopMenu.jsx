@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
@@ -24,14 +25,21 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
+  const [name, setName] = useState(fileName === "Contract.json" ? "Citibank SOW" : fileName)
 
   return (
     <div className="flex flex-col items-start py-2 mx-auto">
-      <Input
-        className="pl-3 py-2 min-w-max text-xl font-bold max-w-max focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-        defaultValue={fileName === "Contract.json" ? "Citibank SOW" : fileName}
-        onBlur={(e) => onRename?.(e.target.value)}
-      />
+      <div className="inline-block">
+        <Input
+          className="pl-1.5 pr-1 py-1 h-8 w-full text-xl text-ellipsis font-bold focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={(e) => onRename?.(e.target.value)}
+        />
+        <div className="px-1.5 h-0 invisible font-bold text-xl border border-black max-w-3xl overflow-clip text-ellipsis text-nowrap">
+          {name}
+        </div>
+      </div>
       <div className="flex w-full justify-between">
         <Menubar className="border-0 rounded-none bg-neutral-100">
           <MenubarMenu>

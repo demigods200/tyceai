@@ -8,12 +8,12 @@ import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Textarea } from "@/components/ui/textarea"
 
-export default function PromptFieldForm({ onSubmit, children, className, defaultValues = {} }) {
+export default function PromptFieldForm({ onSubmit, children, className, defaultValues = {}, open, onOpenChange }) {
   const { editor } = useCurrentEditor()
   const creating = Object.keys(defaultValues).length === 0
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger className={className}>{children}</PopoverTrigger>
       <PopoverContent align={creating ? "end" : "start"} className="w-96 rounded-2xl">
         <form
