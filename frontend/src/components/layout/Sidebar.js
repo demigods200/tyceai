@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
-import { ChartNoAxesColumnIncreasing, ChevronDown } from "lucide-react"
+import { ChevronDown } from "lucide-react"
 import { BookOpenIcon, ClipboardIcon, LayoutColumnsIcon, LogoutIcon, PlusIcon } from "metal-icons/24/outline"
 
 import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"

@@ -28,7 +28,7 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder={placeholder}
-          className="min-h-6 max-h-14 w-full px-6 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)] placeholder:text-neutral-700 placeholder:text-base placeholder:pt-1"
+          className="min-h-[40px] h-14 w-full px-6 flex items-center pt-3 bg-indigo-50 border-2 border-white rounded-full text-base resize-none shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)] placeholder:text-neutral-700 placeholder:text-base focus-visible:ring-2 focus-visible:ring-offset-0 focus-visible:ring-blue-500"
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault()
@@ -36,13 +36,13 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
             }
           }}
         />
-        <div className="absolute right-4 top-1 flex items-center justify-center">
-          <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()}>
+        <div className="absolute right-4 top-2 flex items-center justify-center">
+          <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="hover:bg-transparent">
             <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
               <Image src="/attachment.svg" alt="Attach file" width={14} height={14} />
             </div>
           </Button>
-          <Button variant="ghost" type="submit" size="icon" disabled={isUploading || !message}>
+          <Button variant="ghost" type="submit" size="icon" disabled={isUploading || !message} className="hover:bg-transparent">
             <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
               <Image src="/arrow-up.svg" alt="Send message" width={14} height={14} />
             </div>

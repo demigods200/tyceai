@@ -64,7 +64,7 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
   return (
     <Dialog onOpenChange={(open) => !open && setSelectedTemplate(null)}>
       <DialogTrigger asChild>
-        <Button variant="default" size="sm" className="bg-white text-black font-semibold hover:bg-white">
+        <Button variant="default" size="sm" className="bg-transparent text-black font-semibold hover:bg-white">
           <Image src="/templates-blue.svg" alt="Select template" width={16} height={16} className="mr-2" />
           Select template
         </Button>
