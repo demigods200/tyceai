@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import ChatSidebar from "@/components/chat/ChatSidebar"
-import RichTextEditor from "@/components/editor/RichTextEditor"
+import Editor from "@/components/editor/Editor"
 import { withSuspense } from "@/components/shared/withSuspense"
 
 function EditorContent() {
@@ -16,10 +16,10 @@ function EditorContent() {
     return chatParam !== null ? chatParam === "true" : true
   })
 
-  const [splitPosition, setSplitPosition] = useState(40)
+  const [splitPosition, setSplitPosition] = useState(50)
 
   return (
-    <div id="split-container" className="flex h-full w-full">
+    <div id="split-container" className="flex h-full ">
       <ChatSidebar
         isOpen={isChatOpen}
         onClose={() => setIsChatOpen(false)}
@@ -30,8 +30,8 @@ function EditorContent() {
 
       <div
         style={{ width: isChatOpen ? `${100 - splitPosition}%` : "100%" }}
-        className="h-full bg-gray-100 dark:bg-gray-900 flex flex-col">
-        <RichTextEditor documentUrl={documentUrl} />
+        className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col px-10 pt-10">
+        <Editor documentUrl={documentUrl} isChatOpen={isChatOpen} />
       </div>
     </div>
   )

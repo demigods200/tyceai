@@ -18,9 +18,9 @@ export default function ProtectedLayout({ children }) {
       }}>
       <div className="flex h-screen w-screen bg-main relative">
         <Sidebar />
-        <div className="flex flex-col flex-1 ml-16">
-          <Navbar segment={segment} />
-          <main className="flex-1 overflow-auto">{children}</main>
+        <div className="flex flex-col flex-1 ml-16 w-[calc(100%_-_var(--sidebar-width-icon))]">
+          {segment === "chat" && <Navbar segment={segment} />}
+          <main className="flex-1 overflow-auto bg-gray-100">{children}</main>
         </div>
       </div>
     </SidebarProvider>

@@ -1,0 +1,294 @@
+import logging
+from collections import defaultdict
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import IO, Any, Literal, TypedDict, no_type_check
+
+from docx import Document
+from docx.document import Document as DocumentObject
+from docx.oxml.numbering import CT_Num
+from docx.table import Table
+from docx.text.paragraph import Paragraph
+from docx.text.run import Run
+from models.tiptap import node
+from models.tiptap.marks import (Bold, Italic, Link, Marks, Strike, Subscript,
+                                 Superscript, TextStyle, Underline)
+
+logger = logging.getLogger()
+
+
+class BulletStyle(TypedDict):
+    start: int
+    type: str
+    format: Literal[
+        "bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"
+    ]
+    lvlText: str
+    justify: Literal["left"]
+    indent: dict[Literal["left", "right", "hanging"], int]
+
+
+bullet_type = {
+    "decimal": "1",
+    "lowerLetter": "a",
+    "upperLetter": "A",
+    "lowerRoman": "i",
+    "upperRoman": "I",
+    "●": "disc",
+    "o": "circle",
+}
+
+
+class DocumentParser:
+    _document: DocumentObject
+    _numbering: dict[int, dict[int, BulletStyle]]
+    _current_node: Any
+    _numbering_context: dict[str, int]
+
+    def __init__(self, document: str | IO[bytes]) -> None:
+        self._document = Document(document)
+        self._numbering = self.get_numbering_defs()
+        self._current_node = node.Document()
+        self._numbering_context = defaultdict(int)
+
+    @contextmanager
+    def create_node[T](self, node_type: T, *args, **kwds) -> Generator[T]:
+        resource = node_type(*args, **kwds, _parent=self._current_node)
+        self._current_node.content.append(resource)
+        self._current_node = resource
+        try:
+            yield resource
+        finally:
+            self._current_node = self._current_node._parent
+
+    def get_numbering_defs(self):
+        def get_val(obj: Any, path: str) -> str:
+            ns = {"w": obj.nsmap["w"]}
+            result = obj.xpath(path, namespaces=ns)
+            if not result:
+                return "0"
+            if isinstance(result, list):
+                return result[0]
+            return result
+
+        try:
+            num: dict[int, dict[int, BulletStyle]] = {}
+            abstract_num: dict[int, dict[int, BulletStyle]] = {}
+            numbering = (
+                self._document.part.numbering_part.numbering_definitions._numbering
+            )
+            # TODO: look into binding this xml to actual class using register_element_cls
+            for numbering_type in numbering.iterchildren():
+                if isinstance(numbering_type, CT_Num):
+                    num[numbering_type.numId] = abstract_num.pop(
+                        numbering_type.abstractNumId.val
+                    )
+                    continue
+                abstract_num_id = get_val(numbering_type, "@w:abstractNumId")
+                levels = {}
+
+                for level in numbering_type.findall("w:lvl", numbering_type.nsmap):
+                    # Get basic level attributes
+                    levels[int(get_val(level, "@w:ilvl"))] = {
+                        "start": get_val(level, ".//w:start/@w:val"),
+                        "type": get_val(level, ".//w:numFmt/@w:val"),
+                        "format": get_val(level, ".//w:numFmt/@w:val"),
+                        "lvlText": get_val(level, ".//w:lvlText/@w:val"),
+                        "justify": get_val(level, ".//w:lvlJc/@w:val"),
+                        "indent": {
+                            "left": int(get_val(level, ".//w:ind/@w:left")),
+                            "right": int(get_val(level, ".//w:ind/@w:right")),
+                            "hanging": int(get_val(level, ".//w:ind/@w:hanging")),
+                        },
+                    }
+                abstract_num[int(abstract_num_id)] = levels
+            return num
+        except Exception as e:
+            print("Failed to parse numbering definitions:", e)
+            raise e
+
+    def parse_table(self, table: Table):
+        while not isinstance(self._current_node, node.Page):
+            self._current_node = self._current_node._parent
+        with self.create_node(node.Table):
+            for row in table.rows:
+                with self.create_node(node.TableRow):
+                    for cell in row.cells:
+                        with self.create_node(node.TableCell):
+                            for idx, paragraph in enumerate(cell.paragraphs):
+                                if paragraph._p.pPr.numPr is not None:
+                                    self.parse_list(paragraph)
+                                else:
+                                    if isinstance(
+                                        self._current_node,
+                                        (node.BulletList, node.OrderedList),
+                                    ):
+                                        self._current_node = self._current_node._parent
+                                    self.parse_paragraph(paragraph)
+                                if idx == len(cell.paragraphs) - 1 and isinstance(
+                                    self._current_node,
+                                    (node.BulletList, node.OrderedList),
+                                ):
+                                    self._current_node = self._current_node._parent
+
+    def create_list_node(self, numbering: BulletStyle, level: int, num_id: int):
+        b_type = ""
+        if numbering["format"] == "bullet":
+            b_type = bullet_type.get(numbering["lvlText"], "")
+        else:
+            b_type = bullet_type.get(numbering["format"], "")
+        list_attrs = node.ListAttrs(
+            level=level,
+            leftIndent=numbering["indent"]["left"],
+            rightIndent=numbering["indent"]["right"],
+            # firstLineIndent=numbering["indent"]["hanging"],
+            start=self._numbering_context[f"{num_id}_{level}"] + 1,
+            type=b_type,
+            num_id=num_id,
+        )
+        if numbering.get("type") == "bullet":
+            bullet_list = node.BulletList(_parent=self._current_node, attrs=list_attrs)
+            self._current_node.content.append(bullet_list)
+            self._current_node = bullet_list
+        else:
+            ordered_list = node.OrderedList(
+                _parent=self._current_node, attrs=list_attrs
+            )
+            self._current_node.content.append(ordered_list)
+            self._current_node = ordered_list
+
+    @no_type_check
+    def parse_list(self, paragraph: Paragraph):
+        numId = paragraph._p.pPr.numPr.numId.val
+        level = paragraph._p.pPr.numPr.ilvl.val
+        current_numbering = self._numbering.get(numId).get(level)
+        if not isinstance(self._current_node, (node.BulletList, node.OrderedList)):
+            self.create_list_node(current_numbering, level, numId)
+        if self._current_node.attrs.num_id != numId:
+            self._current_node = self._current_node._parent
+            self.create_list_node(current_numbering, level, numId)
+        if self._current_node.attrs.level < level:
+            list_item = node.ListItem(_parent=self._current_node)
+            self._current_node.content.append(list_item)
+            self._current_node = list_item
+            self.create_list_node(current_numbering, level, numId)
+        while self._current_node.attrs.level > level:
+            self._current_node = self._current_node._parent
+            self._current_node = self._current_node._parent
+        with self.create_node(node.ListItem):
+            self.parse_paragraph(paragraph)
+            self._numbering_context[f"{numId}_{level}"] += 1
+
+    # TODO: compute this before hand and create mapping style_id+style_type -> set[Marks]
+    def get_style_marks(self, style_id: str, style_type: str) -> set[Marks]:
+        base_style = self._document.styles.get_by_id(style_id, style_type)
+        textstyle_node = TextStyle(attrs=TextStyle.Attrs())
+        marks: set[Marks] = set()
+        if base_style is None:
+            marks.add(textstyle_node)
+            return marks
+        if base_style.name == "normal":
+            marks.add(textstyle_node)
+            return marks
+        if base_style.element.xpath(".//w:rPr/w:b/@w:val"):
+            marks.add(Bold())
+        if base_style.element.xpath(".//w:rPr/w:u/@w:val"):
+            marks.add(Underline())
+        if base_style.element.xpath(".//w:rPr/w:i/@w:val"):
+            marks.add(Italic())
+        if base_style.element.xpath(".//w:rPr/w:strike/@w:val"):
+            marks.add(Strike())
+        if color := base_style.element.xpath(".//w:rPr/w:color/@w:val"):
+            textstyle_node.attrs.color = f"#{color[0]}"
+        if size := base_style.element.xpath(".//w:rPr/w:sz/@w:val"):
+            textstyle_node.attrs.fontSize = float(size[0]) / 2
+        marks.add(textstyle_node)
+        return marks
+
+    def parse_paragraph(
+        self,
+        paragraph: Paragraph,
+    ):
+        node_type = node.Paragraph
+        paragraph_style = TextStyle.Attrs()
+        marks = self.get_style_marks(paragraph.style.style_id, paragraph.style.type)
+
+        if paragraph.style.name.startswith("Heading"):
+            level = min(int(paragraph.style.name.split(" ")[1]), 6)
+            node_type = node.Heading
+            paragraph_style = node.Heading.Attrs(level=level)
+
+        if paragraph.paragraph_format.left_indent:
+            paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips
+        if paragraph.paragraph_format.right_indent:
+            paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips
+        if paragraph.paragraph_format.alignment:
+            paragraph_style.textAlign = (
+                paragraph.paragraph_format.alignment.name.lower()
+            )
+        # try:
+        #     if paragraph.paragraph_format.first_line_indent:
+        #         paragraph_style.firstLineIndent = (
+        #             paragraph.paragraph_format.first_line_indent.twips
+        #         )
+        # except ValueError as e:
+        #     # fix the failed parsing
+        #     logger.warning(e.args[0])
+
+        with self.create_node(node_type, attrs=paragraph_style):
+            for inner in paragraph.iter_inner_content():
+                if isinstance(inner, Run):
+                    self.parse_run(inner, marks)
+                    continue
+                link_mark = Link(attrs=Link.Attrs(href=inner.url))
+                marks.add(link_mark)
+                for run in inner.runs:
+                    self.parse_run(run, marks)
+
+    def parse_run(self, run: Run, default_marks: set[Marks] | None = None):
+        if not run.text:
+            return
+        text_node = node.Text(text=run.text, marks=[], _parent=self._current_node)
+        (textstyle_node,) = filter(lambda x: x.type == "textStyle", default_marks)
+        marks: set[Marks] = set()
+        if default_marks is not None:
+            marks = default_marks.copy()
+        if run.bold or run.style.font.bold:
+            marks.add(Bold())
+        if run.italic or run.style.font.italic:
+            marks.add(Italic())
+        if run.underline or run.style.font.underline:
+            marks.add(Underline())
+        if run.style.font.strike:
+            marks.add(Strike())
+        if run.style.font.subscript:
+            marks.add(Subscript())
+        if run.style.font.superscript:
+            marks.add(Superscript())
+
+        if run.font.size:
+            textstyle_node.attrs.fontSize = run.font.size.pt
+        if run.font.name:
+            textstyle_node.attrs.fontFamily = run.font.name
+        if run.style.font.color.rgb:
+            textstyle_node.attrs.color = f"#{run.style.font.color.rgb}"
+
+        marks.add(textstyle_node)
+        text_node.marks = list(marks)
+        self._current_node.content.append(text_node)
+
+    def parse(self) -> node.Document:
+        with self.create_node(node.Page):
+            for content in self._document.iter_inner_content():
+                if isinstance(content, Table):
+                    self.parse_table(content)
+                else:
+                    if content._p.pPr.numPr is not None:
+                        self.parse_list(content)
+                    else:
+                        while isinstance(
+                            self._current_node, (node.BulletList, node.OrderedList)
+                        ):
+                            self._current_node = self._current_node._parent
+                        self.parse_paragraph(content)
+        return self._current_node

@@ -1,5 +1,5 @@
 import json
-from typing import AsyncGenerator, Dict, List, Optional
+from typing import AsyncGenerator, Dict, List
 
 import boto3
 from bs4 import BeautifulSoup
@@ -9,6 +9,7 @@ from litellm import acompletion
 from config import settings
 from models.chat import AssistantMessage, Message, UserMessage
 from models.s3 import ALLOWED_FILE_EXTENSIONS
+from services.tools import generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool
 
 
 class ChatService:
@@ -29,6 +30,7 @@ class ChatService:
                 aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
                 aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
                 region_name=settings.AWS_REGION,
+                endpoint_url=settings.s3_endpoint,
             )
 
             response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
@@ -79,8 +81,7 @@ You need to output response in JSON format like so:
     ]
 }}
 Note, if the prompt field can be filled in from the messages_content, you should not even produce a prompt_field object/dict (and corresponding question) in the json output."""
-        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price."  # TODO: delete this
-        message_prompt += "\nLimit the number of questions to 3 maximum!"  # TODO: delete this
+        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price. You must ask 3 questions, no less and no more, even if the user has provided information for some of the fields!"  # TODO: delete this
         messages = [{"role": "user", "content": message_prompt}]
 
         try:
@@ -99,44 +100,12 @@ Note, if the prompt field can be filled in from the messages_content, you should
             raise
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant for sales teams called Tyce, you are helping a salesperson Lylia of a services company to draft and generate sales documents like Statement of Work.
-Salesperson might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of sales documents using a template file. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields.
-In that case you will have access to the tool called `generate-questions` to generate questions to ask the user to provide more information. In this case you should ask the user question one by one using the list of questions which are the output of the `generate-questions` tool. The user will try to respond to the question: he/she can answer it fully, partially or decide to skip it.
+        system_prompt = """You are an AI assistant for various teams across the company called Tyce, you are helping an employee of a company to draft and generate a contract like Statement of Work or Master Service Agreement or NDA, etc...
+User might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of contracts using a template file, 3) search for relevant documents from a knowledge base, 4) ask questions to user to understand missing information required to generate a contract. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields. In that case you will have access to the tool called `generate-questions_to_fill_missing_information` to generate questions to ask the user to provide more information.
 
-1. To the first user message, you must respond to ask Lylia to provide / attach any relevant information to the deal in 1 sentence.
-2. To the second user message, you must respond with the following json (ONLY OUTPUT THIS JSON that starts and ends with `{` and `}`, NO OTHER TEXT):
-{
-    "text": "Based on the information you provided, I found 3 most relevant projects. What is the most relevant project that you want to include when generating this contract?",
-    "type": "ProjectCard",
-    "props": [
-        {
-            "name": "Content Management System",
-            "description": "Public site CMS development",
-            "amount": 250000,
-            "duration": 12,
-            "margin": 27,
-            "companyName": "BMO Bank"
-        },
-        {
-            "name": "Data Migration Assessment",
-            "description": "Application readiness assessment to AWS",
-            "amount": 375000,
-            "duration": 20,
-            "margin": 30,
-            "companyName": "Wells Fargo"
-        },
-        {
-            "name": "Wealth Management Platform",
-            "description": "Web App for wealth management services",
-            "amount": 675000,
-            "duration": 24,
-            "margin": 31,
-            "companyName": "Morgan Stanley"
-        }
-    ]
-}
-3. To the third user message, you must trigger the `generate-questions` tool with the following arguments. And after that you can ask questions one by one to the user.
-"""  # TODO: remove Lylia from the prompt
+To the first user message, you must respond to ask user to provide / attach any relevant information to the project in 1 sentence.
+After this first message, you can answer user's questions or trigger tools or do as usual AI assistant would do (i.e. follow instructions).
+"""
         return system_prompt
 
     async def enhance_messages_content_with_attachments(self, messages: List[Message]) -> List[Message]:
@@ -177,6 +146,7 @@ In that case you will have access to the tool called `generate-questions` to gen
                 aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
                 aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
                 region_name=settings.AWS_REGION,
+                endpoint_url=settings.s3_endpoint,
             )
 
             try:
@@ -206,7 +176,7 @@ In that case you will have access to the tool called `generate-questions` to gen
             raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
     def format_message_for_tool_call(self, message: Message) -> dict:
-        """OpenAI (and LiteLLM) API requires arguments for function call to be formatted in a string."""
+        """OpenAI (and LiteLLM) API requires arguments for function call to be formatted as a string."""
         if not isinstance(message, AssistantMessage) or not message.tool_calls:
             return message
 
@@ -216,9 +186,7 @@ In that case you will have access to the tool called `generate-questions` to gen
                 tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
         return formatted_msg
 
-    async def generate_response(
-        self, messages: List[Message], tools: Optional[list] = None
-    ) -> AsyncGenerator[str, None]:
+    async def generate_response(self, messages: List[Message]) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
         formatted_messages = [{"role": "system", "content": self.system_prompt}]
         messages = await self.enhance_messages_content_with_attachments(messages)
@@ -230,7 +198,7 @@ In that case you will have access to the tool called `generate-questions` to gen
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.1,
-                tools=tools,
+                tools=[generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool],
                 tool_choice="auto",
             )
 
@@ -260,7 +228,6 @@ In that case you will have access to the tool called `generate-questions` to gen
                         parsed_arguments = json.loads(accumulated_arguments)
                         if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                             current_tool_call["arguments"] = parsed_arguments
-                            # yield tool_call_id, current_tool_call
                             yield {"id": tool_call_id, "type": "function", "function": current_tool_call}
                             current_tool_call = None
                             accumulated_arguments = ""

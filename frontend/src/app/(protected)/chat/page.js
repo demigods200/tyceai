@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
@@ -14,11 +14,11 @@ import { withSuspense } from "@/components/shared/withSuspense"
 function ChatPage() {
   const searchParams = useSearchParams()
   const templateName = searchParams.get("template")
-  const [attachedFiles, setAttachedFiles] = useState([])
   const { sendMessage } = useChat()
+  const { setMessages } = useChatStore()
   const { getFiles, clearFiles } = useIndexedDB()
   const { messages } = useChatStore()
-  const { setTitle } = useNavbarTitle()
+  const { title, setTitle } = useNavbarTitle()
 
   // Track initialization due to React's double invocation in development mode
   // which will change zustand's state twice if initialization not checked
@@ -34,17 +34,25 @@ function ChatPage() {
       try {
         if (mounted) {
           const files = await getFiles()
-          setAttachedFiles(files)
 
+          let initialMessage
           if (templateName) {
-            const templateUrl = `${S3Folder.TEMPLATES}/${templateName}`
-            const initialMessage = {
+            initialMessage = {
               role: "user",
-              content: `I want to generate a contract with a template ${templateName} in location "${templateUrl}".`,
+              content: `I want to generate a contract.`,
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
             }
-            await sendMessage(initialMessage)
-            await clearFiles()
+          } else {
+            const message = sessionStorage.getItem("initialMessage")
+            initialMessage = {
+              role: "user",
+              content: message ?? "Hi",
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
+            }
           }
+          setMessages([])
+          await sendMessage(initialMessage)
+          await clearFiles()
         }
       } catch (error) {
         console.error("Error in chat initialization:", error)
@@ -59,22 +67,25 @@ function ChatPage() {
   }, [templateName])
 
   useEffect(() => {
+    if (title) return
     if (templateName) {
       // Remove file extension if present
       const cleanTitle = templateName.replace(/\.[^/.]+$/, "")
       setTitle(`New ${cleanTitle}`)
+    } else {
+      setTitle("New Project") // Set default title
     }
   }, [templateName])
 
   useEffect(() => {
     if (messages.length >= 3) {
-      setTitle("CIBC Cloud Migration Assessment")
+      setTitle("Citibank Data Migration")
     }
   }, [messages])
 
   return (
-    <div className="h-[calc(100vh-4rem)] w-full max-w-3xl mx-auto p-4">
-      <ChatSection attachedFiles={attachedFiles} onSendMessage={sendMessage} showQuickActions={true} />
+    <div className="h-full w-full max-w-4xl mx-auto">
+      <ChatSection onSendMessage={sendMessage} />
     </div>
   )
 }

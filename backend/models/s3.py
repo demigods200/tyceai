@@ -12,20 +12,23 @@ class S3Folder(str, Enum):
     TEMPORARY = "temp"
 
 
-ALLOWED_FILE_EXTENSIONS = [".doc", ".docx", ".txt", ".md", ".html"]
+ALLOWED_FILE_EXTENSIONS = [".doc", ".docx", ".txt", ".md", ".html", ".json"]
 
 
 class PresignedUrlRequest(BaseModel):
-    file_paths: List[str]
-    content_types: List[str]
+    file_path: str
+    content_type: str
 
-    @field_validator("file_paths")
-    def validate_file_extensions(cls, file_paths):
-        for file_path in file_paths:
-            ext = "." + file_path.split(".")[-1].lower() if "." in file_path else ""
-            if ext not in ALLOWED_FILE_EXTENSIONS:
-                raise ValueError(
-                    f"File in path '{file_path}' has invalid extension. Allowed extensions are: {', '.join(ALLOWED_FILE_EXTENSIONS)}"
-                )
+    @field_validator("file_path")
+    def validate_file_extensions(cls, file_path: str):
+        ext = "." + file_path.split(".")[-1].lower() if "." in file_path else ""
+        if ext not in ALLOWED_FILE_EXTENSIONS:
+            raise ValueError(
+                f"File in path '{file_path}' has invalid extension. Allowed extensions are: {', '.join(ALLOWED_FILE_EXTENSIONS)}"
+            )
             # TODO: check folders match S3Folder structure
-        return file_paths
+        return file_path
+
+
+class CreateFolderRequest(BaseModel):
+    name: str

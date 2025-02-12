@@ -1,8 +1,10 @@
+from typing import Literal
+
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    ENVIRONMENT: str = "dev"
+    ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
 
     MODEL: str
     OPENAI_API_KEY: str
@@ -14,26 +16,76 @@ class Settings(BaseSettings):
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
 
+    # Database Connection Settings
+    DATABASE_URL: str | None = None
+    POSTGRES_USER: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_HOST: str = "db"
+    POSTGRES_PORT: int = 5432
+    POSTGRES_DB: str
+
+    # Database settings
+    DB_POOL_SIZE: int = 5
+
     class Config:
         case_sensitive = True
         env_file = ".env"
         extra = "allow"
 
     @property
-    def allowed_origins(self) -> list:
+    def allowed_origins(self) -> list[str]:
         if self.ENVIRONMENT == "prod":
             return [
                 "https://app.tyce.io",
             ]
+        elif self.ENVIRONMENT == "dev":
+            return [
+                "https://dev.tyce.io",
+                "http://localhost:3000"
+            ]
         else:
             return [
                 "http://localhost:3000",
-                "https://dev.tyce.io",
             ]
 
     @property
+    def s3_endpoint(self) -> str | None:
+        if self.ENVIRONMENT == "local":
+            return "http://s3:4566"
+        return None # will default to normal aws endpoint
+
+    @property
+    def s3_endpoint_for_frontend(self) -> str | None:
+        """ Browser can only access local S3 bucket at localhost:PORT """
+        if self.ENVIRONMENT == "local":
+            return "http://localhost:4566"
+        return None # if None, then S3 will default to normal AWS endpoint
+
+    @property
     def s3_bucket_name(self) -> str:
-        return f"{self.ENVIRONMENT}-{self.S3_BUCKET_NAME_PREFIX}-documents"
+        # we don't have local S3 bucket yet so we are using `dev` S3 bucket
+        prefix = self.ENVIRONMENT
+        return f"{prefix}-{self.S3_BUCKET_NAME_PREFIX}-documents"
+
+    @property
+    def database_url(self) -> str:
+        """
+        Get database URL with psycopg driver, either from DATABASE_URL or construct from parameters.
+        Returns URL in format: postgresql+psycopg://user:password@host:port/dbname
+        """
+        if self.DATABASE_URL:
+            # If DATABASE_URL is provided, we still need to replace it as it might come
+            # from external sources (like DigitalOcean) with postgresql:// format
+            # but SQLAlchemy requires psycopg driver.
+            return self.DATABASE_URL.replace("postgresql://", "postgresql+psycopg://")
+
+        db_url = (
+            f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
+            f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+        )
+        db_url = db_url + "?sslmode=require" if self.ENVIRONMENT != "local" else db_url
+
+        return db_url
 
 
 settings = Settings()

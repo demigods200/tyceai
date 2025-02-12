@@ -1,6 +1,8 @@
 services:
   frontend:
-    build: frontend
+    build:
+      context: frontend
+      dockerfile: Dockerfile
     depends_on:
       - backend
     env_file:
@@ -13,8 +15,16 @@ services:
       watch:
         - path: ./frontend/package-lock.json
           action: rebuild
+
   backend:
-    build: backend
+    build:
+      context: backend
+      dockerfile: local.Dockerfile
+    depends_on:
+      s3:
+        condition: service_healthy
+      db:
+        condition: service_healthy
     env_file:
       - ./backend/.env
     ports:
@@ -25,3 +35,38 @@ services:
       watch:
         - path: ./backend/pyproject.toml
           action: rebuild
+
+  db:
+    build: db
+    env_file:
+      - ./db/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # link pg's actual data
+      - ./db/init:/docker-entrypoint-initdb.d # bind mount pg's init scripts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  s3:
+    image: localstack/localstack
+    ports:
+      - "4566:4566" # LocalStack Gateway
+    environment:
+      - DEBUG=${DEBUG:-0}
+      - BUCKET_NAME=local-tyce-documents
+      - LOCALSTACK_EXTRA_CORS_ALLOWED_ORIGINS=http://localhost:3000
+    healthcheck:
+      test: [ "CMD", "awslocal", "s3", "ls", "s3://local-tyce-documents" ]  # wait for bucket to be synced
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - ./s3/init:/etc/localstack/init/ready.d
+      - ./s3/local-tyce-documents:/home/local-tyce-documents
+volumes:
+  postgres_data:

@@ -8,15 +8,15 @@ export const S3Folder = {
 }
 
 // Low-level S3 operations
-export async function getPresignedUrls(files) {
+export async function getPresignedUrls(file, path) {
   const params = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      file_paths: files.map((file) => file.name),
-      content_types: files.map((file) => file.type),
+      file_path: [path, file.name].join("/"),
+      content_type: file.type,
     }),
   }
   const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, params)
@@ -58,24 +58,67 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   })
 }
 
-export async function uploadFilesToS3(files, onProgress, onComplete, onError) {
+export async function uploadFilesToS3(file, path, onProgress) {
   try {
-    const { urls } = await getPresignedUrls(files)
-    const filePaths = []
-
-    const uploadPromises = files.map(async (file, index) => {
-      const { presigned_url, file_path } = urls[index]
-      await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
-
-      filePaths.push(file_path)
-      onComplete?.(file.name)
-    })
-
-    await Promise.all(uploadPromises)
-    return filePaths
+    const { presigned_url, file_path } = await getPresignedUrls(file, path)
+    await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
+    return file_path
   } catch (error) {
     console.error("Upload error:", error)
-    onError?.(error) // Call the error callback
     throw error // Re-throw to let the component handle the error
   }
+}
+
+export async function deleteFileFromS3(file) {
+  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/delete`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ key: file.path }),
+  })
+}
+
+export async function uploadToKnowledgeBase(file, path, onProgress) {
+  const formData = new FormData()
+  formData.append("file", file)
+  formData.append("path", path)
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) {
+        // Fake progress up to 50% for file upload, reserve last 50% for server processing
+        const percentComplete = Math.round((event.loaded / event.total) * 50)
+        onProgress?.(file.name, percentComplete)
+      }
+    })
+
+    xhr.addEventListener("load", () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100)
+        resolve(JSON.parse(xhr.response))
+      } else {
+        const errorMessage = (() => {
+          try {
+            return JSON.parse(xhr.response).detail || "Upload failed"
+          } catch {
+            return "Upload failed"
+          }
+        })()
+        reject(new Error(errorMessage))
+      }
+    })
+
+    xhr.addEventListener("error", () => reject(new Error("Network error occurred")))
+    xhr.addEventListener("abort", () => reject(new Error("Upload was aborted")))
+
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/`)
+    xhr.send(formData)
+  })
+}
+
+export async function deleteFileFromKnowledgeBase(file) {
+  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/${encodeURIComponent(file.path)}`, {
+    method: "DELETE",
+  })
 }

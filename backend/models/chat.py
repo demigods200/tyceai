@@ -2,6 +2,59 @@ from typing import Annotated, Any, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
+"""
+Example `messages` object with tool calling to illustrate the flow of the chat.
+[
+    {
+        "role": "system",
+        "content": "You are an AI assistant for sales teams called Tyce..."
+    },
+    {
+        "role": "user",
+        "content": "I want to generate a contract with a template Contract.json in location 'templates/Contract.json'.",
+        "attachments": []
+    },
+    {
+        "role": "assistant",
+        "content": "Please provide or attach any relevant information about the deal or project that will be used in the contract generation.",
+        "tool_calls": None
+    },
+    {
+        "role": "user",
+        "content": "See attached: transcript and email thread. Now let's search the knowledge base for relevant documents",
+        "attachments": [
+            "chat-uploads/Introductory Call - Jul 26 2024.txt",
+            "chat-uploads/Data Migration - Scope and Timeline.txt"
+        ]
+    },
+    {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [{
+            "id": "call_xxx",
+            "type": "function",
+            "function": {
+                "name": "search_knowledge_base",
+                "arguments": {
+                    "query_text": "CIBC cloud migration project...",
+                    "n_documents": 3
+                }
+            }
+        }]
+    },
+    {
+        "role": "tool",
+        "content": "{\"documents\":[...]}",
+        "tool_call_id": "call_xxx"
+    },
+    {
+        "role": "assistant",
+        "content": "I found some relevant documents from the knowledge base...",
+        "tool_calls": None
+    }
+]
+"""
+
 
 class ToolCall(BaseModel):
     id: str  # Required by OpenAI
@@ -27,6 +80,7 @@ class ToolMessage(BaseModel):
     tool_call_id: str
 
 
+# SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
 
 

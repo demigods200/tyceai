@@ -1,73 +1,46 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
-import { Loader2, Paperclip, Send, Upload, X } from "lucide-react"
-import ReactMarkdown from "react-markdown"
-import remarkGfm from "remark-gfm"
+import { X } from "lucide-react"
 
-import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
+import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
-import { Progress } from "@/components/ui/progress"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Spinner } from "@/components/ui/spinner"
-import { Textarea } from "@/components/ui/textarea"
 import { validateFiles } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
-import ProjectCard from "./ProjectCard"
+import { ChatMessage } from "./ChatMessage"
+import { TemplatesDialogButton } from "./TemplatesDialogButton"
 
-const ComponentRenderer = ({ content }) => {
-  const { type, props, text } = content
-
-  switch (type) {
-    case "ProjectCard":
-      return (
-        <div className="space-y-4">
-          {text && <p className="text-sm font-medium text-gray-700 dark:text-gray-300">{text}</p>}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
-            {Array.isArray(props) ? (
-              props.map((project, index) => <ProjectCard key={index} {...project} />)
-            ) : (
-              <ProjectCard {...props} />
-            )}
-          </div>
-        </div>
-      )
-    default:
-      return <p>Unsupported component type: {type}</p>
-  }
-}
-
-function ChatSection({ attachedFiles, onSendMessage, showQuickActions, containerClassName = "" }) {
+function ChatSection({ onSendMessage, containerClassName = "" }) {
   const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
-  const pathname = usePathname()
   const searchParams = useSearchParams()
   const [inputMessage, setInputMessage] = useState("")
-  const textareaRef = useRef(null)
   const [uploadingFiles, setUploadingFiles] = useState([])
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
   const role = useUserRole()
   const [isGenerating, setIsGenerating] = useState(false)
+  const [selectedTemplate, setSelectedTemplate] = useState(null)
+  const messagesEndRef = useRef(null)
+  const chatContainerRef = useRef(null)
+  const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
+  const [isManualScrolling, setIsManualScrolling] = useState(false)
+  const scrollTimeoutRef = useRef(null)
 
   const handleSubmit = async (e) => {
-    e.preventDefault()
+    if (e?.preventDefault) {
+      e.preventDefault()
+    }
+
     if (!inputMessage.trim() || isLoading || isUploading) return
 
     try {
@@ -82,13 +55,6 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
       setUploadingFiles([])
     } catch (error) {
       return
-    }
-  }
-
-  const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault()
-      handleSubmit(e)
     }
   }
 
@@ -131,145 +97,6 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
     }
   }
 
-  const renderUserMessage = (message) => {
-    return (
-      <div>
-        {message.content}
-        {message.attachments?.length > 0 && (
-          <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-            {message.attachments.map((fileUrl, index) => {
-              const fileName = fileUrl.split("/").pop()
-              return (
-                <div key={index} className="flex items-center space-x-2">
-                  <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
-                  <span className="text-sm text-gray-700">{fileName}</span>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  const renderAssistantContent = (content) => {
-    try {
-      // Check for direct JSON string
-      const jsonCodeBlockMatch = content.match(/```json\s*\n({[\s\S]*?})\s*```/)
-      if (content.startsWith("{")) {
-        try {
-          const jsonContent = JSON.parse(content)
-          return <ComponentRenderer content={jsonContent} />
-        } catch {
-          // If JSON parsing fails, fall through to regular markdown rendering
-        }
-      } else if (jsonCodeBlockMatch) {
-        // Sometimes the model return markdown with json in it instead of pure json
-        try {
-          const jsonContent = JSON.parse(jsonCodeBlockMatch[1])
-          return <ComponentRenderer content={jsonContent} />
-        } catch {
-          // If JSON parsing fails, fall through to regular markdown rendering
-        }
-      } else {
-        // Regular text content
-        return (
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              p: ({ children }) => <p className="my-0">{children}</p>,
-              pre: ({ node, ...props }) => (
-                <div className="overflow-auto p-2 bg-gray-200 dark:bg-gray-900 rounded-md">
-                  <pre {...props} />
-                </div>
-              ),
-              code: ({ node, inline, ...props }) =>
-                inline ? (
-                  <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} />
-                ) : (
-                  <code {...props} />
-                ),
-            }}>
-            {content}
-          </ReactMarkdown>
-        )
-      }
-    } catch (error) {
-      console.error("Error processing content:", error)
-      return content // Fallback to raw content
-    }
-  }
-
-  const renderToolCallAndResponseMessage = (message) => {
-    const toolCall = message.tool_calls[0] // Assuming one tool call per message
-    const functionName = toolCall.function.name
-
-    const toolResponse = messages.find((msg) => msg.role === "tool" && msg.tool_call_id === toolCall.id)
-
-    let content = "Question generation in progress..."
-
-    if (toolResponse) {
-      try {
-        const questionsData = JSON.parse(toolResponse.content)
-
-        if (Array.isArray(questionsData.questions)) {
-          content = (
-            <ol className="list-decimal list-inside space-y-2">
-              {questionsData.questions
-                .filter((q) => q && q.question)
-                .map((q, index) => (
-                  <li key={index} className="text-sm text-gray-700 dark:text-gray-300">
-                    {q.question}
-                  </li>
-                ))}
-            </ol>
-          )
-        } else {
-          content = "No questions available."
-        }
-      } catch (e) {
-        console.error("Failed to parse toolResponse.content:", e)
-        content = "Failed to load questions."
-      }
-    }
-
-    return (
-      <Dialog>
-        <DialogTrigger asChild>
-          <strong className="cursor-pointer text-blue-500">
-            Generating questions to gather additional information...
-          </strong>
-        </DialogTrigger>
-        <DialogContent className="max-w-3xl">
-          <DialogHeader>
-            <DialogTitle> `{functionName}` Tool Response</DialogTitle>
-            <DialogDescription>
-              These questions will help gather the necessary information for your document generation.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="p-4">{content}</div>
-        </DialogContent>
-      </Dialog>
-    )
-  }
-
-  const renderMessage = (message) => {
-    if (message.role === "user") {
-      return renderUserMessage(message)
-    } else if (message.role === "assistant") {
-      if (message.tool_calls) {
-        // also handles role="tool" message here!
-        return renderToolCallAndResponseMessage(message)
-      }
-      // Regular assistant message
-      return <div>{renderAssistantContent(message.content)}</div>
-    } else if (message.role === "tool") {
-      return null
-    } else {
-      return null
-    }
-  }
-
   const handleFileSelect = async (e) => {
     const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
 
@@ -297,41 +124,31 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
 
       // Upload files to S3
       const fileUploads = validFiles.map((file) => {
-        const s3FilePath = `${S3Folder.CHAT_UPLOADS}/${file.name}`
-        return new File([file], s3FilePath, { type: file.type })
+        return new File([file], file.name, { type: file.type })
       })
 
-      const uploadedS3FilePaths = await uploadFilesToS3(
-        fileUploads,
-        (fileName, progress) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+      for (const fileUpload of fileUploads) {
+        try {
+          const filePath = await uploadFilesToS3(fileUpload, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
+            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+            setUploadingFiles((current) =>
+              current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+            )
+          })
           setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+            current.map((f) =>
+              f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f,
+            ),
           )
-        },
-        (fileName) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-          setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
-          )
-        },
-        (error) => {
+        } catch (error) {
           console.error("Upload error:", error)
           toast({
             variant: "destructive",
             title: "Upload failed",
             description: "There was an error uploading your files.",
           })
-        },
-      )
-
-      // Store the S3 file paths
-      setUploadingFiles((current) =>
-        current.map((f, i) => ({
-          ...f,
-          s3FilePath: uploadedS3FilePaths[i],
-        })),
-      )
+        }
+      }
     } catch (error) {
       console.error("Error processing files:", error)
       toast({
@@ -348,135 +165,162 @@ function ChatSection({ attachedFiles, onSendMessage, showQuickActions, container
     setUploadingFiles((current) => current.filter((_, i) => i !== index))
   }
 
+  const handleSearchKnowledge = () => {
+    const userMessage = {
+      role: "user",
+      content: "I want to search the knowledge base for 4 relevant documents.",
+    }
+    onSendMessage(userMessage)
+  }
+
+  const handleApplyTemplate = (template) => {
+    setSelectedTemplate(template)
+    const userMessage = {
+      role: "user",
+      content: `I want to create a document using the [TEMPLATE_PATH]${template.path}[/TEMPLATE_PATH] template.`,
+      template_url: template.path,
+    }
+    onSendMessage(userMessage)
+
+    // Update URL without triggering a full navigation
+    router.replace(`/chat?template=${template.name}`, undefined, { shallow: true })
+  }
+
+  /* START - Scrolling behaviour */
+  const isAtBottom = () => {
+    const container = chatContainerRef.current
+    if (!container) return true
+
+    const threshold = 100 // pixels from bottom to consider "at bottom"
+    return container.scrollHeight - container.scrollTop - container.clientHeight < threshold
+  }
+
+  const scrollToBottom = () => {
+    if (shouldAutoScroll && !isManualScrolling) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+    }
+  }
+
+  // Handle scroll events to determine if we should auto-scroll
+  const handleScroll = () => {
+    // Clear any existing timeout
+    if (scrollTimeoutRef.current) {
+      clearTimeout(scrollTimeoutRef.current)
+    }
+
+    setIsManualScrolling(true)
+    setShouldAutoScroll(isAtBottom())
+
+    // Reset manual scrolling flag after a short delay
+    scrollTimeoutRef.current = setTimeout(() => {
+      setIsManualScrolling(false)
+    }, 150) // Adjust this delay as needed
+  }
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  // Scroll on new messages or when streaming
+  useEffect(() => {
+    scrollToBottom()
+  }, [messages])
+  /* END - Scrolling behaviour */
+
   return (
     <>
       {isGenerating && (
         <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
           <div className="flex flex-col items-center gap-2">
-            <Spinner className="h-8 w-8" />
-            <p className="text-sm text-muted-foreground">Generating document...</p>
+            <Spinner className="h-12 w-12" />
+            <p className="text-lg text-muted-foreground">Generating document...</p>
           </div>
         </div>
       )}
 
-      <div className={cn("flex flex-col", containerClassName)}>
-        <ScrollArea className="flex-1 mb-4">
-          <div className="space-y-4 pb-4">
-            {messages
-              .filter((message) => message.role !== "tool")
-              .map((message, index) => (
-                <div key={message.id || `message-${index}`} className="flex items-start gap-3">
-                  <Image
-                    src={message.role === "user" ? "/profile-photo.jpeg" : "/tyce-logo.svg"}
-                    alt={`${message.role} avatar`}
-                    width={32}
-                    height={32}
-                    className="rounded-full flex-shrink-0"
-                  />
-                  <div
-                    className={cn(
-                      "rounded-lg px-4 py-4",
-                      "bg-gray-100 dark:bg-gray-800",
-                      "break-words",
-                      "inline-block max-w-full prose dark:prose-invert prose-sm",
-                      {
-                        "bg-green-100 dark:bg-green-800": message.role === "tool",
-                      },
-                    )}>
-                    {renderMessage(message)}
-                    {index === 0 && attachedFiles.length > 0 && (
-                      <div className="mt-4 space-y-2 bg-gray-200 rounded-lg p-2">
-                        {attachedFiles.map((file, fileIndex) => (
-                          <div key={fileIndex} className="flex items-center space-x-2">
-                            <Image src="/document.svg" alt="Document" width={16} height={16} className="my-2" />
-                            <span className="text-sm text-gray-700">{file.name}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-          </div>
-        </ScrollArea>
+      <div className={cn("flex flex-col h-full px-6", containerClassName)}>
+        <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
+          {messages
+            .filter((message) => message.role !== "tool")
+            .map((message, index) => (
+              <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
+            ))}
+          <div ref={messagesEndRef} /> {/* Scroll anchor */}
+        </div>
 
-        <div className="pt-4 w-full">
-          {messages.length >= 14 && pathname === "/chat" ? (
-            <div className="flex items-center justify-center mb-4">
-              <Button variant="default" size="sm" onClick={handleGenerateContract} disabled={isGenerating}>
-                Generate Contract
-              </Button>
-            </div>
-          ) : null}
-          {uploadingFiles.length > 0 && (
-            <div className="mb-4 space-y-2">
-              {uploadingFiles.map((file, index) => (
-                <div key={index} className="flex items-center gap-2">
-                  <div className="flex-1">
-                    <div className="flex justify-between mb-1">
-                      <span className="text-sm">{file.file.name}</span>
-                      <button onClick={() => removeFile(index)} className="text-gray-500 hover:text-gray-700">
-                        <X className="h-4 w-4" />
-                      </button>
+        <div className="sticky bottom-0 mt-2 w-full bg-background">
+          <div className="w-full bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur">
+            <div className="flex flex-col w-full">
+              {uploadingFiles.length > 0 && (
+                <div className="w-full flex flex-wrap gap-2 p-6 pb-0">
+                  {uploadingFiles.map((file, index) => (
+                    <div key={index} className="flex items-center justify-between w-[280px] bg-gray-100 rounded-lg p-3">
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
+                        <span className="text-sm text-gray-700 truncate">{file.file.name}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {file.status !== "completed" && <span className="text-xs text-gray-500">{file.progress}%</span>}
+                        <button className="ml-2 text-gray-400 hover:text-gray-600" onClick={() => removeFile(index)}>
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                    <Progress value={file.progress} className="h-2" />
-                  </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full">
-            <div className="flex items-end gap-2">
-              <div className="relative flex-1">
-                <Textarea
-                  ref={textareaRef}
-                  value={inputMessage}
-                  onChange={(e) => setInputMessage(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Let me know how I can help you..."
-                  className="pb-14 resize-none overflow-hidden"
-                  rows={1}
+              )}
+
+              <div className="h-40 flex flex-col items-start justify-center gap-6 px-6">
+                <SearchBar
+                  message={inputMessage}
+                  placeholder="Message Tyce"
+                  setMessage={setInputMessage}
+                  onSubmit={handleSubmit}
+                  isUploading={isUploading}
+                  fileInputRef={fileInputRef}
+                  onFileChange={handleFileSelect}
                 />
-                <div className="absolute bottom-2 right-2 left-2 flex justify-between bg-background">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    className="hidden"
-                    multiple
-                    accept=".doc,.docx,.txt,.md"
-                    onChange={handleFileSelect}
-                  />
+
+                <div className="flex gap-4">
                   <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploading}>
-                    <Paperclip className="h-4 w-4" />
+                    variant="default"
+                    size="sm"
+                    className="bg-white text-black font-semibold hover:bg-white"
+                    onClick={handleSearchKnowledge}>
+                    <Image
+                      src="/knowledge-base-blue.svg"
+                      alt="Search knowledge"
+                      width={16}
+                      height={16}
+                      className="mr-2"
+                    />
+                    Search knowledge
                   </Button>
-                  <Button type="submit" size="icon" variant="ghost" disabled={isUploading}>
-                    <Send className="h-4 w-4" />
+
+                  <div className="h-5 w-[1px] bg-gray-200 my-auto" />
+
+                  <TemplatesDialogButton onApplyTemplate={handleApplyTemplate} />
+
+                  <div className="h-5 w-[1px] bg-gray-200 my-auto" />
+
+                  <Button
+                    variant="default"
+                    size="sm"
+                    className="bg-white text-black font-semibold hover:bg-white"
+                    onClick={handleGenerateContract}>
+                    {/* disabled={!selectedTemplate || isGenerating}> */}
+                    <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
+                    Generate document
                   </Button>
                 </div>
               </div>
             </div>
-
-            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-              {showQuickActions && (
-                <div className="flex gap-2">
-                  {["RFP", "Pricing", "Marketing", "Contract"].map((action) => (
-                    <Button
-                      key={action}
-                      variant="secondary"
-                      className="flex-1"
-                      onClick={() => setInputMessage((prev) => `${prev} [${action}] `)}>
-                      {action}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </CheckFeatureFlag>
-          </form>
+          </div>
         </div>
       </div>
     </>

@@ -9,37 +9,13 @@ from services.chat_service import ChatService
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "generate_questions",
-            "description": "generate_functions generates a list of questions that will help generate a contract by filling the answers into the template. This tool should be triggered when user provides significant information that provide context of the deal/project that will be used in contract generation AND when user selects most similar project from the list of projects provided. generate_questions is never triggered when there isn't any significant information in the message history like scope of project or timeline or pricing.",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "template_url": {
-                        "type": "string",
-                        "description": "The S3 URL/path of the template file to generate questions from.",
-                    },
-                    "significant_project_info": {
-                        "type": "string",
-                        "description": "Signficant project information about the project/deal that will be used in contract generation. For example: scope, requirements, timeline, pricing, etc.",
-                    },
-                },
-                "required": ["template_url", "significant_project_info"],
-            },
-        },
-    }
-]
-
 
 @router.post("/send")
 async def send_message(chat_request: ChatRequest) -> StreamingResponse:
     async def event_generator() -> AsyncGenerator[str, None]:
         chat_service = ChatService()
         try:
-            async for chunk in chat_service.generate_response(messages=chat_request.messages, tools=TOOLS):
+            async for chunk in chat_service.generate_response(messages=chat_request.messages):
                 # If the chunk is a string, it's content
                 if isinstance(chunk, str):
                     json_chunk = json.dumps({"content": chunk})
@@ -50,7 +26,7 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
                     yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
-            print("ERROR: ", str(e))
+            print("ERROR: in /send: ", str(e))
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
         yield "data: [DONE]\n\n"

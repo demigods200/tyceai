@@ -2,17 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer base {
   :root {
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
+    --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
     --sidebar-accent: 240 4.8% 95.9%;
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
@@ -24,6 +19,9 @@ body {
 
     --background-main: 0 0% 98% 100%;
     --background-navbar: 0 0% 98% 100%;
+
+    --glass-shadow: 0px 4px 24px -1px rgba(0, 0, 0, 0.1), 8px 8px 44px 0px rgba(255, 255, 255, 0.15) inset,
+      20px 24px 64px 0px rgba(182, 199, 213, 0.2) inset;
   }
   .dark {
     --sidebar-background: 240 5.9% 10%;
