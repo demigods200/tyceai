@@ -20,7 +20,7 @@ Enter into `psql` shell of db container (e.g. to execute SQL commands):
 2. `psql $DATABASE_URL`
 
 ## Database Migrations
-TODO: use Alembic to migrate between environments, for now it's manual.
+TODO: use Alembic to migrate between environments, for now it's manual. Note that we have to run the `init.sql` manually in dev/prod databases.
 
 ## Useful SQL commands:
 See database records:

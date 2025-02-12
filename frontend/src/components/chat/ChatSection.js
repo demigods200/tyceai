@@ -290,7 +290,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   <Button
                     variant="default"
                     size="sm"
-                    className="bg-white text-black font-semibold hover:bg-white"
+                    className="bg-transparent text-black font-semibold hover:bg-white"
                     onClick={handleSearchKnowledge}>
                     <Image
                       src="/knowledge-base-blue.svg"
@@ -311,7 +311,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   <Button
                     variant="default"
                     size="sm"
-                    className="bg-white text-black font-semibold hover:bg-white"
+                    className="bg-transparent text-black font-semibold hover:bg-white"
                     onClick={handleGenerateContract}>
                     {/* disabled={!selectedTemplate || isGenerating}> */}
                     <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />

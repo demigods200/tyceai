@@ -185,7 +185,7 @@ export function ChatMessage({ message, messages }) {
                 </div>
               </div>
 
-              <p className="font-semibold">
+              <p className="pt-8">
                 Found {searchData.documents.length} relevant documents from Knowledge Base:
               </p>
               <div
