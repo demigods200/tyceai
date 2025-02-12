@@ -33,6 +33,7 @@ import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 
 import BubbleMenu from "./BubbleMenu"
+import Signature from "@/tiptap/extensions/Signature"
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
   try {
@@ -76,6 +77,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         TableHeader,
         TableCell,
         PromptField,
+        Signature,
         GeneratedNode.configure({
           types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList", "table"],
         }),
@@ -85,6 +87,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
       editorProps={{
         attributes: {
           class: "focus:outline-none max-w-full",
+          "data-show-generated": true,
         },
       }}
       slotBefore={

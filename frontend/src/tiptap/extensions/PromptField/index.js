@@ -72,20 +72,6 @@ const PromptField = Node.create({
         },
     }
   },
-  addKeyboardShortcuts() {
-    return {
-      Enter: ({ editor }) => {
-        const { state } = editor
-        return false
-      },
-      "Ctrl-Enter": ({ editor }) => {
-        return editor.commands.addNewPage()
-      },
-      Backspace: ({ editor }) => {
-        return editor.commands.deletePage()
-      },
-    }
-  },
 })
 
 export default PromptField

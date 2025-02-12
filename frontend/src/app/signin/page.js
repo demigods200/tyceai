@@ -53,9 +53,9 @@ export default function PageJs() {
       <div className="flex w-1/2 items-center justify-center">
         <div className="w-96">
           <h2 className="mb-2 text-3xl font-semibold">Sign In</h2>
-          <p className="mb-8 text-sm text-gray-400">
+          <p className="mb-8 text-sm">
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="text-blue-500 hover:underline">
+            <Link href="/signup" className="underline">
               Sign Up
             </Link>
           </p>
@@ -112,7 +112,7 @@ export default function PageJs() {
                 </label>
               </div>
               <div className="text-sm">
-                <Link href="/forgot-password" className="text-blue-500 hover:underline">
+                <Link href="/forgot-password" className="underline">
                   Forgot password?
                 </Link>
               </div>

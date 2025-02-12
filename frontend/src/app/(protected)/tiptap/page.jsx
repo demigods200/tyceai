@@ -51,8 +51,7 @@ export default async function Page() {
                       ],
                     },
                     {
-                      type: "text",
-                      text: "World Bye",
+                      type: "signature"
                     },
                   ],
                 },

@@ -63,7 +63,6 @@ class Settings(BaseSettings):
 
     @property
     def s3_bucket_name(self) -> str:
-        # we don't have local S3 bucket yet so we are using `dev` S3 bucket
         prefix = self.ENVIRONMENT
         return f"{prefix}-{self.S3_BUCKET_NAME_PREFIX}-documents"
 
