@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useSearchParams } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
@@ -23,9 +22,7 @@ import AnchorForm from "./AnchorForm"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
-  const searchParams = useSearchParams()
-  const documentUrl = searchParams.get("documentUrl")
-  const [name, setName] = useState(fileName === "Contract.json" ? "Citibank SOW" : fileName)
+  const [name, setName] = useState(fileName)
 
   return (
     <div className="flex flex-col items-start py-2 mx-auto">
@@ -66,6 +63,19 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     />
                     Microsoft Word (.docx)
                   </MenubarItem>
+                  <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
+                    <input
+                      type="file"
+                      accept=".json"
+                      className="absolute inset-0 opacity-0"
+                      onChange={async (e) => {
+                        const file = e.target.files.item(0)
+                        const content = await file.text()
+                        editor.chain().focus().setContent(JSON.parse(content), true).run()
+                      }}
+                    />
+                    Tiptap JSON (.json)
+                  </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSub>
@@ -80,11 +90,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         })
                         var link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        var fileName = "Untitled Draft.docx"
-                        if (documentUrl) {
-                          fileName = documentUrl.split("/").at(-1).replace(".json", ".docx")
-                        }
-                        link.download = fileName
+                        link.download = name + ".docx"
                         link.click()
                       })
                     }}>
@@ -98,11 +104,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      var fileName = "Untitled Draft.json"
-                      if (documentUrl) {
-                        fileName = documentUrl.split("/").at(-1)
-                      }
-                      link.download = fileName
+                      link.download = name + ".json"
                       link.click()
                     }}>
                     Tiptap JSON (.json)

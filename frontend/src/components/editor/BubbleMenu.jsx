@@ -19,6 +19,7 @@ export default function BubbleMenu() {
             editor.chain().focus().convertPromptField().run()
             // after adding prompt field the editor re-renders and we want to click the prompt field after that so it doesn't disappear instantly (because of re-render)
             setTimeout(() => {
+              editor.commands.setNodeSelection(from)
               editor.view.nodeDOM(from).querySelector("button").click()
             }, 0)
           }}>

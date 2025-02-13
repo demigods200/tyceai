@@ -103,7 +103,7 @@
     padding-inline-start: 20px;
   }
 
-  li:has(ul, ol) {
+  li:has(ul:first-child, ol:first-child) {
     margin-inline-start: 40px;
   }
 
@@ -121,11 +121,11 @@
   /* } */
 
   /* li>p::first-letter, */
-  /* li > p { */
-  /*   margin-inline-start: 0 !important; */
-  /* } */
+  li > p {
+    margin-inline-start: 0 !important;
+  }
 
-  /* p:has(li:has(ul, ol)) { */
-  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
-  /* } */
+  p:has(li:has(ul, ol)) {
+    margin-inline-start: calc(var(--left-indent) * -1) !important;
+  }
 }

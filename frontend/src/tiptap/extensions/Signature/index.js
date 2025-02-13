@@ -5,19 +5,19 @@ import Component from "./Component"
 
 const Signature = Node.create({
   name: "signature",
-  group: "block",
+  group: "inline",
   atom: false,
-  inline: false,
-  selectable: true,
+  inline: true,
+  selectable: false,
   parseHTML() {
     return [
       {
-        tag: "div[data-signature]",
+        tag: "span[data-signature]",
       },
     ]
   },
   renderHTML({ HTMLAttributes }) {
-    return ["div", HTMLAttributes]
+    return ["span", HTMLAttributes]
   },
   addNodeView() {
     return ReactNodeViewRenderer(Component, {

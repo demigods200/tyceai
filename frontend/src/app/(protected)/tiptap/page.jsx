@@ -53,6 +53,13 @@ export default async function Page() {
                     {
                       type: "signature"
                     },
+                    {
+                      type: "text",
+                      text: " ",
+                    },
+                    {
+                      type: "signature"
+                    },
                   ],
                 },
               ],
