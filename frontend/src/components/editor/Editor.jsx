@@ -117,11 +117,13 @@ export default function Editor({ documentUrl, isChatOpen }) {
       <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} />
     </div>
   )
+  let fileName = documentUrl?.split("/").pop()
+  fileName = fileName === "Contract.json" ? "Citibank SOW" : fileName
 
   return (
     <div className="flex flex-col container mx-auto h-full">
       {initialContent !== null && (
-        <TiptapEditor content={initialContent} fileName={documentUrl?.split("/").pop()} menuActions={menuActions}>
+        <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
           <AutoSave />
         </TiptapEditor>
       )}
