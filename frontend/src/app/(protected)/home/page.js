@@ -142,23 +142,21 @@ export default function HomePage() {
         />
 
         {uploadingFiles.length > 0 && (
-          <div className="mt-4 space-y-2">
+          <div className="w-full flex flex-wrap gap-2 px-6">
             {uploadingFiles.map((file) => (
-              <div key={file.file.name} className="bg-gray-50 rounded-lg p-2">
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center space-x-2">
-                    <Image src="/attachment.svg" alt="Document" width={16} height={16} />
-                    <span className="text-sm text-gray-600">{file.file.name}</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleFileDelete(file.file.name)}
-                    className="text-gray-500 hover:text-gray-900">
-                    <X className="h-4 w-4" />
-                  </Button>
+              <div key={file.file.name} className="flex items-center justify-between w-[280px] bg-white rounded-lg p-3">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
+                  <span className="text-sm text-gray-700 truncate">{file.file.name}</span>
                 </div>
-                <Progress value={file.progress} className="h-2" />
+                <div className="flex items-center gap-2">
+                  {file.progress < 100 && <span className="text-xs text-gray-500">{file.progress}%</span>}
+                  <button
+                    className="ml-2 text-gray-400 hover:text-gray-600"
+                    onClick={() => handleFileDelete(file.file.name)}>
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
