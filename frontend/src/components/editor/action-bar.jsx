@@ -1,11 +1,11 @@
 "use client"
 
+import { useState } from "react"
 import { ClipboardCheckIcon } from "metal-icons/24/outline"
 import { SparklesIcon } from "metal-icons/24/solid"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { useState } from "react"
 
 export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkflowToggle }) {
   const [active, setActive] = useState(true)

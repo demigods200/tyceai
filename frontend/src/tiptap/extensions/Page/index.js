@@ -36,7 +36,8 @@ const Page = Node.create({
           }
         },
       },
-      marginTop: { default: 96,
+      marginTop: {
+        default: 96,
         parseHTML: (element) => element.getAttribute("data-margin-top"),
         renderHTML: (attributes) => {
           return {

@@ -51,14 +51,14 @@ export default async function Page() {
                       ],
                     },
                     {
-                      type: "signature"
+                      type: "signature",
                     },
                     {
                       type: "text",
                       text: " ",
                     },
                     {
-                      type: "signature"
+                      type: "signature",
                     },
                   ],
                 },
