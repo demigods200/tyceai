@@ -6,7 +6,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useNavbarTitle } from "@/hooks/use-navbar-title"
-import { S3Folder } from "@/services/uploadService"
+import { S3Folder } from "@/services/s3Service"
 
 import ChatSection from "@/components/chat/ChatSection"
 import { withSuspense } from "@/components/shared/withSuspense"

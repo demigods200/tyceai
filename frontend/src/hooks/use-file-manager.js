@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useToast } from "@/hooks/use-toast"
-import { deleteFileFromS3, uploadFilesToS3 } from "@/services/uploadService"
+import { deleteFileFromS3, uploadFileToS3 } from "@/services/s3Service"
 
 import { validateFiles } from "@/lib/fileUtils"
 
@@ -12,7 +12,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
   const { toast } = useToast()
 
   if (!onUploadFile) {
-    onUploadFile = uploadFilesToS3
+    onUploadFile = uploadFileToS3
   }
 
   if (!onDeleteFile) {

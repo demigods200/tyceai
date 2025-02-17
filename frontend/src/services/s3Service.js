@@ -58,7 +58,7 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   })
 }
 
-export async function uploadFilesToS3(file, path, onProgress) {
+export async function uploadFileToS3(file, path, onProgress = null) {
   try {
     const { presigned_url, file_path } = await getPresignedUrls(file, path)
     await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))

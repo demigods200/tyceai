@@ -5,7 +5,7 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useToast } from "@/hooks/use-toast"
-import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
+import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
 import { X } from "lucide-react"
 
 import { ActionCard } from "@/components/home/ActionCard"
@@ -47,37 +47,23 @@ export default function HomePage() {
     )
 
     try {
-      const fileUploads = validFiles.map((file) => {
-        const newFile = new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
-        return newFile
-      })
-
-      await uploadFilesToS3(
-        fileUploads,
-        (fileName, progress) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-          setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
-          )
-        },
-        (fileName) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-          setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
-          )
-          setAttachedFiles((prev) => [...prev, validFiles.find((file) => file.name === originalFileName)])
-        },
-        (error) => {
+      for (const file of validFiles) {
+        try {
+          await uploadFileToS3(file, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
+            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+            setUploadingFiles((current) =>
+              current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+            )
+          })
+        } catch (error) {
           console.error("Upload error:", error)
           toast({
             variant: "destructive",
             title: "Upload failed",
-            description: "There was an error uploading your files.",
+            description: `Failed to upload ${file.name}.`,
           })
-        },
-      )
-    } catch (error) {
-      // Error handling is already done in the onError callback
+        }
+      }
     } finally {
       setIsUploading(false)
     }

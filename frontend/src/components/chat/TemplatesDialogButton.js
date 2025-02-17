@@ -1,7 +1,7 @@
 import { useState } from "react"
 import Image from "next/image"
 import { useFileManager } from "@/hooks/use-file-manager"
-import { S3Folder } from "@/services/uploadService"
+import { S3Folder } from "@/services/s3Service"
 import { ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"

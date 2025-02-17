@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
-import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
+import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
 import { X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
@@ -129,7 +129,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
       for (const fileUpload of fileUploads) {
         try {
-          const filePath = await uploadFilesToS3(fileUpload, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
+          const filePath = await uploadFileToS3(fileUpload, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
             const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
             setUploadingFiles((current) =>
               current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
