@@ -7,13 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.session import get_db
-from models.knowledge_base import (
+from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
-    UploadKnowledgeBaseRequest,
     UploadKnowledgeBaseResponse,
 )
-from models.s3 import S3Folder
 from services.knowledge_base_service import KnowledgeBaseService
 
 router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])

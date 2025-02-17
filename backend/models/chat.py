@@ -3,7 +3,7 @@ from typing import Annotated, Any, List, Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 """
-Example `messages` object with tool calling to illustrate the flow of the chat.
+Example List[Message] object with tool calling to illustrate the flow of the chat.
 [
     {
         "role": "system",

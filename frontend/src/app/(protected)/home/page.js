@@ -10,8 +10,6 @@ import { X } from "lucide-react"
 
 import { ActionCard } from "@/components/home/ActionCard"
 import SearchBar from "@/components/shared/SearchBar"
-import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 import { validateFiles } from "@/lib/fileUtils"
 
 export default function HomePage() {

@@ -1,18 +1,10 @@
 import logging
-import os
 from io import BytesIO
-from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import List
 
 import boto3
 import numpy as np
-from docling.backend.docling_parse_v2_backend import DoclingParseV2DocumentBackend
-from docling.datamodel.base_models import InputFormat
-from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
-from docling.document_converter import DocumentConverter, PdfFormatOption, WordFormatOption
-from docling.pipeline.simple_pipeline import SimplePipeline
-from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
+
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
 from sqlalchemy import delete, text
@@ -20,37 +12,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.models.knowledge_base_document import KnowledgeBaseDocument
-from models.knowledge_base import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+from models.knowledge_base_document import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+from services.file_extraction import FileExtraction
 
 logger = logging.getLogger(__name__)
 
 
 class KnowledgeBaseService:
-    k = 60  # smoothing factor for hybrid search
-    initial_limit = 20  # number of results to fetch from each search method
-
-    def __init__(self):
-        # assume we are only accepting "digitally-born" documents and no scanned pdfs, therefore no OCR
-        do_ocr = False
-        pipeline_options = PdfPipelineOptions(do_table_structure=True, do_ocr=do_ocr)
-        pipeline_options.table_structure_options.mode = TableFormerMode.FAST  # TableFormerMode.ACCURATE
-
-        self.doc_converter = DocumentConverter(
-            allowed_formats=[
-                InputFormat.PDF,
-                InputFormat.DOCX,
-                InputFormat.PPTX,
-                InputFormat.MD,
-            ],
-            format_options={
-                InputFormat.PDF: PdfFormatOption(
-                    pipeline_cls=StandardPdfPipeline,
-                    backend=DoclingParseV2DocumentBackend,
-                    pipeline_options=pipeline_options,
-                ),
-                InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
-            },
-        )
+    def __init__(self, k: int = 60, initial_limit: int = 20):
+        self.k = k  # smoothing factor for hybrid search
+        self.initial_limit = initial_limit  # number of results to fetch from each search method
+        self.file_extraction = FileExtraction()
 
     def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> np.array:
         input_token_limit = {
@@ -64,35 +36,6 @@ class KnowledgeBaseService:
 
         response = embedding(model=model_name, input=[text])
         return np.array(response["data"][0]["embedding"])
-
-    async def process_file_content(self, file: UploadFile) -> str:
-        """Convert uploaded file to markdown content."""
-        file_ext = file.filename.lower().split(".")[-1]
-
-        if file_ext == "txt":
-            # For text files, read directly
-            content = await file.read()
-            return content.decode("utf-8")
-
-        if file_ext not in ["pdf", "docx", "pptx", "md"]:
-            raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
-
-        # Create a temporary file to use with docling
-        with NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as temp_file:
-            content = await file.read()
-            temp_file.write(content)
-            temp_file.flush()
-
-            try:
-                # Convert document using docling
-                conv_results = list(self.doc_converter.convert_all([Path(temp_file.name)]))
-                if not conv_results:
-                    raise HTTPException(status_code=500, detail="Failed to convert document")
-                markdown_content = conv_results[0].document.export_to_markdown()
-                return markdown_content
-            finally:
-                # Clean up temporary file
-                os.unlink(temp_file.name)
 
     async def parse_filename(self, filename: str) -> tuple[str, str]:
         """Parse client name and project name from filename."""
@@ -132,7 +75,7 @@ class KnowledgeBaseService:
 
     async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> KnowledgeBaseDocument:
         """Process and ingest a document into the knowledge base."""
-        content = await self.process_file_content(file)
+        content = await self.file_extraction.convert_file_to_markdown(file)
         embedding = self.generate_embedding(content)
 
         client_name, project_name = await self.parse_filename(file.filename)

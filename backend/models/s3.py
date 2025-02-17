@@ -7,7 +7,6 @@ from pydantic import BaseModel, field_validator
 class S3Folder(str, Enum):
     CHAT_UPLOADS = "chat-uploads"
     KNOWLEDGE_BASE_UPLOADS = "knowledge-base-uploads"
-    PROFILE_PICTURES = "profile-pictures"
     TEMPLATES = "templates"
     TEMPORARY = "temp"
 
