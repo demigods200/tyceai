@@ -4,7 +4,20 @@ export const S3Folder = {
   DOCUMENTS: "documents",
   KNOWLEDGE_BASE_UPLOADS: "knowledge-base-uploads",
   TEMPLATES: "templates",
-  TEMPORARY: "temp",
+}
+
+// allowed extensions for <input> upload
+export const S3FolderExtensions = {
+  [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf"],
+  [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
+  [S3Folder.DOCUMENTS]: ["json"],
+  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "pptx"],
+  [S3Folder.TEMPLATES]: ["docx"],
+}
+
+// Helper function to get allowed extensions for a folder
+export const getAllowedExtensions = (folder) => {
+  return S3FolderExtensions[folder] || []
 }
 
 // Low-level S3 operations

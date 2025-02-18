@@ -8,7 +8,7 @@ from litellm import acompletion
 
 from config import settings
 from models.chat import AssistantMessage, Message, UserMessage, ChatAttachmentResponse
-from models.s3 import ALLOWED_FILE_EXTENSIONS, S3Folder
+from models.s3 import S3Folder
 from services.tools import generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool
 from services.file_extraction_service import FileExtraction
 
@@ -238,14 +238,15 @@ After this first message, you can answer user's questions or trigger tools or do
         """
         file_ext = file.filename.lower().split(".")[-1]
 
-        if f".{file_ext}" not in ALLOWED_FILE_EXTENSIONS:
+        if not S3Folder.validate_extension(file.filename, S3Folder.CHAT_UPLOADS_ORIGINAL):
+            allowed = S3Folder.get_extensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
             raise HTTPException(
                 status_code=400,
-                detail=f"Unsupported file type: {file_ext}. Allowed types: {', '.join(ALLOWED_FILE_EXTENSIONS)}"
+                detail=f"Unsupported file type: {file_ext}. Allowed types: {', '.join(allowed)}"
             )
 
-        original_key = f"{S3Folder.CHAT_UPLOADS_ORIGINAL.value}/{file.filename}"
-        markdown_key = f"{S3Folder.CHAT_UPLOADS_MARKDOWN.value}/{file.filename}.md"
+        original_key = f"{S3Folder.CHAT_UPLOADS_ORIGINAL}/{file.filename}"
+        markdown_key = f"{S3Folder.CHAT_UPLOADS_MARKDOWN}/{file.filename}.md"
 
         s3_client = boto3.client(
             "s3",

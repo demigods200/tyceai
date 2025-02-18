@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react"
 import { useToast } from "@/hooks/use-toast"
-import { deleteFileFromS3, uploadFileToS3 } from "@/services/s3Service"
+import { deleteFileFromS3, S3FolderExtensions, uploadFileToS3 } from "@/services/s3Service"
 
 import { validateFiles } from "@/lib/fileUtils"
 
-export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, allowedExtensions } = {}) {
+export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } = {}) {
   const [files, setFiles] = useState([])
   const [rootFolders, setRootFolders] = useState([])
   const [uploadProgress, setUploadProgress] = useState({})
@@ -105,9 +105,10 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile, a
   const handleFileUpload = async (files, path) => {
     if (!files.length) return
 
-    const { validFiles, hasInvalidFiles } = validateFiles(files, allowedExtensions)
+    const { validFiles, hasInvalidFiles } = validateFiles(files, baseFolder)
 
     if (hasInvalidFiles) {
+      const allowedExtensions = S3FolderExtensions[baseFolder] || []
       toast({
         variant: "destructive",
         title: "Invalid file type",
