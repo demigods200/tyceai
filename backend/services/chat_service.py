@@ -245,8 +245,8 @@ After this first message, you can answer user's questions or trigger tools or do
                 detail=f"Unsupported file type: {file_ext}. Allowed types: {', '.join(allowed)}"
             )
 
-        original_key = f"{S3Folder.CHAT_UPLOADS_ORIGINAL}/{file.filename}"
-        markdown_key = f"{S3Folder.CHAT_UPLOADS_MARKDOWN}/{file.filename}.md"
+        original_key = f"{S3Folder.CHAT_UPLOADS_ORIGINAL.value}/{file.filename}"
+        markdown_key = f"{S3Folder.CHAT_UPLOADS_MARKDOWN.value}/{file.filename}.md"
 
         s3_client = boto3.client(
             "s3",
