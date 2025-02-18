@@ -1,5 +1,6 @@
 export const S3Folder = {
-  CHAT_UPLOADS: "chat-uploads",
+  CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
+  CHAT_UPLOADS_MARKDOWN: "chat-uploads-markdown",
   DOCUMENTS: "documents",
   KNOWLEDGE_BASE_UPLOADS: "knowledge-base-uploads",
   TEMPLATES: "templates",
@@ -76,7 +77,7 @@ export async function deleteFileFromS3(file) {
   })
 }
 
-export async function uploadToKnowledgeBase(file, path, onProgress) {
+export async function uploadToKnowledgeBase(file, path, onProgress = null) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -119,5 +120,34 @@ export async function uploadToKnowledgeBase(file, path, onProgress) {
 export async function deleteFileFromKnowledgeBase(file) {
   return fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/${encodeURIComponent(file.path)}`, {
     method: "DELETE",
+  })
+}
+
+export async function uploadChatAttachment(file, onProgress = null) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    const formData = new FormData()
+    formData.append("file", file)
+
+    xhr.addEventListener("load", () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        // Set progress to 100% when complete, we don't have a way to track progress yet
+        onProgress?.(file.name, 100)
+        resolve(JSON.parse(xhr.response))
+      } else {
+        const errorMessage = (() => {
+          try {
+            return JSON.parse(xhr.response).detail || "Upload failed"
+          } catch {
+            return "Upload failed"
+          }
+        })()
+        reject(new Error(errorMessage))
+      }
+    })
+
+    xhr.addEventListener("error", () => reject(new Error("Upload failed")))
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/chat/upload-attachment`)
+    xhr.send(formData)
   })
 }

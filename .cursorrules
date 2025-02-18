@@ -43,6 +43,7 @@ Some of the core backend packages used:
 Follow these rules when writing code:
 - My local dev environment is on MacOS Sonoma, M2 MacBook Air 15 inch, 16GB RAM
 - Use Javascript instead of Typescript
+- line-length is 120 characters
 - Try to use server components by default and implement client components only when necessary
 - Utilize Next.js Image component for optimized images
 - Use CSS Modules or Tailwind CSS for styling
@@ -55,5 +56,5 @@ Follow these rules when writing code:
 - When picking a new package/library that's not part of the project, first acknowledge that you are picking it and mention any alternatives. Your first-choice package should be the one that is most compatible with the project.
 
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
-- Generally I prefer readability and simplicity over performance and efficiency, but if you think there is a performance gain, then go for it.
+- Generally I prefer readability, simplicity and extensibility over performance and efficiency, but if you think there is a performance gain, then go for it.
 </coding-instructions>

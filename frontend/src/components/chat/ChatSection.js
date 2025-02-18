@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
-import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
+import { S3Folder, uploadChatAttachment } from "@/services/s3Service"
 import { X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
@@ -47,7 +47,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       const userMessage = {
         role: "user",
         content: inputMessage,
-        attachments: uploadingFiles.map(({ s3FilePath }) => s3FilePath),
+        attachments: uploadingFiles.map(({ s3MarkdownPath }) => s3MarkdownPath),
       }
 
       onSendMessage(userMessage)
@@ -113,31 +113,31 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     setIsUploading(true)
 
     try {
-      // Update UI state for file upload progress
       setUploadingFiles(
         validFiles.map((file) => ({
           file,
-          progress: 0,
+          progress: 1,
           status: "pending",
         })),
       )
 
-      // Upload files to S3
-      const fileUploads = validFiles.map((file) => {
-        return new File([file], file.name, { type: file.type })
-      })
-
-      for (const fileUpload of fileUploads) {
+      for (const file of validFiles) {
         try {
-          const filePath = await uploadFileToS3(fileUpload, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
-            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-            setUploadingFiles((current) =>
-              current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
-            )
+          console.log("uploading: ", file.name)
+          const { original_url, markdown_url } = await uploadChatAttachment(file, (fileName, progress) => {
+            setUploadingFiles((current) => current.map((f) => (f.file.name === fileName ? { ...f, progress } : f)))
           })
+
           setUploadingFiles((current) =>
             current.map((f) =>
-              f.file.name === fileUpload.name ? { ...f, status: "completed", s3FilePath: filePath } : f,
+              f.file.name === file.name
+                ? {
+                    ...f,
+                    status: "completed",
+                    s3OriginalPath: original_url,
+                    s3MarkdownPath: markdown_url,
+                  }
+                : f,
             ),
           )
         } catch (error) {
@@ -145,7 +145,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
           toast({
             variant: "destructive",
             title: "Upload failed",
-            description: "There was an error uploading your files.",
+            description: "There was an error uploading your file.",
           })
         }
       }

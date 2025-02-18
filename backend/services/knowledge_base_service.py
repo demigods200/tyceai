@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from config import settings
 from db.models.knowledge_base_document import KnowledgeBaseDocument
 from models.knowledge_base_document import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
-from services.file_extraction import FileExtraction
+from services.file_extraction_service import FileExtraction
 
 logger = logging.getLogger(__name__)
 

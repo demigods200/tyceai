@@ -5,13 +5,14 @@ from pydantic import BaseModel, field_validator
 
 
 class S3Folder(str, Enum):
-    CHAT_UPLOADS = "chat-uploads"
+    CHAT_UPLOADS_ORIGINAL = "chat-uploads-original"
+    CHAT_UPLOADS_MARKDOWN = "chat-uploads-markdown"
     KNOWLEDGE_BASE_UPLOADS = "knowledge-base-uploads"
     TEMPLATES = "templates"
     TEMPORARY = "temp"
 
 
-ALLOWED_FILE_EXTENSIONS = [".doc", ".docx", ".txt", ".md", ".html", ".json"]
+ALLOWED_FILE_EXTENSIONS = [".doc", ".docx", ".txt", ".md", ".html", ".json", ".pdf"]
 
 
 class PresignedUrlRequest(BaseModel):

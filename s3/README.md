@@ -8,3 +8,10 @@ Example:
 ```
 s3/local-tyce-documents/knowledge-base-uploads/... -> local-tyce-documents/knowledge-base-uploads/...
 ```
+
+## `awscli-local` package
+Helpful for local development. Install system-wide:
+`brew install awscli-local`
+
+List files in localstack S3:
+`awslocal s3 ls s3://local-tyce-documents`

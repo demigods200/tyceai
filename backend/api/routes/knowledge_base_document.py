@@ -14,6 +14,8 @@ from models.knowledge_base_document import (
 )
 from services.knowledge_base_service import KnowledgeBaseService
 
+"""A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
+
 router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])
 
 

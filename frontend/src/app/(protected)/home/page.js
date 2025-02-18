@@ -47,8 +47,8 @@ export default function HomePage() {
     try {
       for (const file of validFiles) {
         try {
-          await uploadFileToS3(file, S3Folder.CHAT_UPLOADS, (fileName, progress) => {
-            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
+          await uploadFileToS3(file, S3Folder.CHAT_UPLOADS_ORIGINAL, (fileName, progress) => {
+            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS_ORIGINAL}/`, "")
             setUploadingFiles((current) =>
               current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
             )
@@ -73,7 +73,6 @@ export default function HomePage() {
   }
 
   const handleSubmit = async (e) => {
-    console.log("handleSubmit", e)
     if (e && e.preventDefault) {
       e.preventDefault()
     }

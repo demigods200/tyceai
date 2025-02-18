@@ -40,14 +40,14 @@ function ChatPage() {
             initialMessage = {
               role: "user",
               content: `I want to generate a contract.`,
-              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS_ORIGINAL}/${file.name}`),
             }
           } else {
             const message = sessionStorage.getItem("initialMessage")
             initialMessage = {
               role: "user",
               content: message ?? "Hi",
-              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS_ORIGINAL}/${file.name}`),
             }
           }
           setMessages([])

@@ -20,7 +20,7 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
           type="file"
           className="hidden"
           multiple
-          accept=".doc,.docx,.txt,.md"
+          accept=".doc,.docx,.txt,.md,.pdf"
           onChange={onFileChange}
           ref={fileInputRef}
         />
