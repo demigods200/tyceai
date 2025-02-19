@@ -2,11 +2,16 @@
 
 import React from "react"
 import Image from "next/image"
+import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 
 function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fileInputRef, onFileChange }) {
+  const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
+    .map((ext) => `.${ext}`)
+    .join(",")
+
   const handleSubmit = (e) => {
     e.preventDefault()
     onSubmit(e)
@@ -20,7 +25,7 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
           type="file"
           className="hidden"
           multiple
-          accept=".doc,.docx,.txt,.md,.pdf"
+          accept={acceptedExtensions}
           onChange={onFileChange}
           ref={fileInputRef}
         />
