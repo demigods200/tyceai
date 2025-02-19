@@ -44,6 +44,10 @@ This is the backend API for the Tyce project built with FastAPI.
 #### Run pre-commit hooks
 `poetry run pre-commit run --all-files`
 
+## Ask to get added to the Postman Team Workspace
+1. Install Postman Desktop app and maybe Postman CLI `newman`
+2. Run Collection in Postman on a local server to verify endpoints are working
+
 ## Deployment
 
 Deployed on Digital Ocean App Platform, branch is linked to the App Platform release.

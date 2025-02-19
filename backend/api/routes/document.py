@@ -10,6 +10,8 @@ from services.document_service import DocumentService
 
 router = APIRouter(prefix="/document", tags=["document"])
 
+""" A `document` is a file that can be opened in an Editor."""
+
 
 @router.post("/generate")
 async def generate_document(

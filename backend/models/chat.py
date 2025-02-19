@@ -3,7 +3,7 @@ from typing import Annotated, Any, List, Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 """
-Example `messages` object with tool calling to illustrate the flow of the chat.
+Example List[Message] object with tool calling to illustrate the flow of the chat.
 [
     {
         "role": "system",
@@ -23,8 +23,8 @@ Example `messages` object with tool calling to illustrate the flow of the chat.
         "role": "user",
         "content": "See attached: transcript and email thread. Now let's search the knowledge base for relevant documents",
         "attachments": [
-            "chat-uploads/Introductory Call - Jul 26 2024.txt",
-            "chat-uploads/Data Migration - Scope and Timeline.txt"
+            "chat-uploads-markdown/Introductory Call - Jul 26 2024.docx.md",
+            "chat-uploads-markdown/Data Migration - Scope and Timeline.pdf.md"
         ]
     },
     {
@@ -95,3 +95,10 @@ class GenerateQuestionsRequest(BaseModel):
 
 class GenerateQuestionsResponse(BaseModel):
     questions: List[dict[str, Optional[str]]]  # List of dicts {"question": "<text>"}
+
+
+class ChatAttachmentResponse(BaseModel):
+    """Response model for chat attachment upload and processing"""
+    original_url: str
+    markdown_url: str
+    file_name: str

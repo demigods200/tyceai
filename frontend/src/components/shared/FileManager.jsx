@@ -5,6 +5,7 @@ import { useFileManager } from "@/hooks/use-file-manager"
 
 import "@radix-ui/react-dropdown-menu"
 
+import { S3FolderExtensions } from "@/services/s3Service"
 import { Portal } from "@radix-ui/react-portal"
 import {
   ChevronUpIcon,
@@ -26,7 +27,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import { ALLOWED_FILE_EXTENSIONS, formatFileSize } from "@/lib/fileUtils"
+import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import {
   Breadcrumb,
@@ -55,13 +56,7 @@ import CircleProgress from "./CircleProgress"
 
 const ITEMS_TO_SHOW = 3
 
-export default function FileManager({
-  baseFolder,
-  onUploadFile,
-  onDeleteFile,
-  onFileSelect,
-  allowedExtensions = ALLOWED_FILE_EXTENSIONS,
-}) {
+export default function FileManager({ baseFolder, onUploadFile, onDeleteFile, onFileSelect }) {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState([])
   const {
@@ -78,7 +73,6 @@ export default function FileManager({
     path: currentPath,
     onUploadFile,
     onDeleteFile,
-    allowedExtensions,
   })
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -153,6 +147,7 @@ export default function FileManager({
                     onChange={(e) => {
                       handleFileUpload(e.target.files, currentPath.join("/"))
                     }}
+                    accept={S3FolderExtensions[baseFolder]?.map((ext) => `.${ext}`).join(",")}
                   />
                   <UploadIcon />
                   File Upload

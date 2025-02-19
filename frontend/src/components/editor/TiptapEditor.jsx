@@ -31,16 +31,16 @@ import "./editor.css"
 
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
+import Signature from "@/tiptap/extensions/Signature"
 
 import BubbleMenu from "./BubbleMenu"
-import Signature from "@/tiptap/extensions/Signature"
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
   try {
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) { }
+  } catch (e) {}
 
   return (
     <EditorProvider

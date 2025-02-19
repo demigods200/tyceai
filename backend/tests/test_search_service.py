@@ -7,7 +7,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 import asyncio
 
 from db.session import get_db_session
-from models.knowledge_base import SearchKnowledgeBaseRequest
+from models.knowledge_base_document import SearchKnowledgeBaseRequest
 from services.knowledge_base_service import KnowledgeBaseService
 
 

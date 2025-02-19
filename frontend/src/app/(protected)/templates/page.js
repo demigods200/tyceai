@@ -1,7 +1,7 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import { S3Folder } from "@/services/uploadService"
+import { S3Folder } from "@/services/s3Service"
 
 import FileManager from "@/components/shared/FileManager"
 

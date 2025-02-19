@@ -185,9 +185,7 @@ export function ChatMessage({ message, messages }) {
                 </div>
               </div>
 
-              <p className="pt-8">
-                Found {searchData.documents.length} relevant documents from Knowledge Base:
-              </p>
+              <p className="pt-8">Found {searchData.documents.length} relevant documents from Knowledge Base:</p>
               <div
                 className="grid grid-cols-1 gap-5 auto-rows-fr"
                 style={{
