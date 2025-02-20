@@ -193,12 +193,7 @@ export function ChatMessage({ message, messages }) {
                   gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
                 }}>
                 {searchData.documents.map((doc) => (
-                  <ProjectCard
-                    key={doc.id}
-                    projectName={doc.project_name}
-                    title={doc.title}
-                    clientName={doc.client_name}
-                  />
+                  <ProjectCard key={doc.id} filePath={doc.file_path} title={doc.title} />
                 ))}
               </div>
             </div>

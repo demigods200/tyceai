@@ -22,8 +22,6 @@ class KnowledgeBaseDocumentResponse(BaseModel):
     score: float
     file_name: str
     title: str
-    client_name: str
-    project_name: str
     content: str
 
 
