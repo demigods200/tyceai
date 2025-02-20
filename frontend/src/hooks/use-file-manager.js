@@ -120,6 +120,12 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
 
     const filePath = [baseFolder, ...path]
 
+    // Initialize progress for all files to 0
+    setUploadProgress((prev) => ({
+      ...prev,
+      ...Object.fromEntries(validFiles.map((file) => [file.name, 0])),
+    }))
+
     for (const file of validFiles) {
       try {
         await onUploadFile(file, filePath.join("/"), (fileName, progress) => {

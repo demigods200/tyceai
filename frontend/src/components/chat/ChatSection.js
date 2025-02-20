@@ -7,7 +7,7 @@ import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadChatAttachment } from "@/services/s3Service"
-import { X } from "lucide-react"
+import { Loader2, X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
@@ -113,20 +113,18 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     setIsUploading(true)
 
     try {
-      setUploadingFiles(
-        validFiles.map((file) => ({
+      setUploadingFiles((currentFiles) => [
+        ...currentFiles,
+        ...validFiles.map((file) => ({
           file,
-          progress: 1,
-          status: "pending",
+          status: "loading",
         })),
-      )
+      ])
 
       for (const file of validFiles) {
         try {
           console.log("uploading: ", file.name)
-          const { original_url, markdown_url } = await uploadChatAttachment(file, (fileName, progress) => {
-            setUploadingFiles((current) => current.map((f) => (f.file.name === fileName ? { ...f, progress } : f)))
-          })
+          const { original_url, markdown_url } = await uploadChatAttachment(file)
 
           setUploadingFiles((current) =>
             current.map((f) =>
@@ -141,11 +139,12 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
             ),
           )
         } catch (error) {
+          setUploadingFiles((current) => current.filter((f) => f.file.name !== file.name))
           console.error("Upload error:", error)
           toast({
             variant: "destructive",
             title: "Upload failed",
-            description: "There was an error uploading your file.",
+            description: `Failed to upload ${file.name}`,
           })
         }
       }
@@ -158,6 +157,9 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       })
     } finally {
       setIsUploading(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ""
+      }
     }
   }
 
@@ -265,7 +267,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                         <span className="text-sm text-gray-700 truncate">{file.file.name}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        {file.status !== "completed" && <span className="text-xs text-gray-500">{file.progress}%</span>}
+                        {file.status === "loading" && <Loader2 className="h-4 w-4 animate-spin text-gray-700" />}
                         <button className="ml-2 text-gray-400 hover:text-gray-600" onClick={() => removeFile(index)}>
                           <X className="h-4 w-4" />
                         </button>

@@ -98,17 +98,9 @@ export async function uploadToKnowledgeBase(file, path, onProgress = null) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
-    xhr.upload.addEventListener("progress", (event) => {
-      if (event.lengthComputable) {
-        // Fake progress up to 50% for file upload, reserve last 50% for server processing
-        const percentComplete = Math.round((event.loaded / event.total) * 50)
-        onProgress?.(file.name, percentComplete)
-      }
-    })
-
     xhr.addEventListener("load", () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress?.(100)
+        onProgress?.(file.name, 100)
         resolve(JSON.parse(xhr.response))
       } else {
         const errorMessage = (() => {
