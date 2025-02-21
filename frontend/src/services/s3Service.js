@@ -1,10 +1,23 @@
 export const S3Folder = {
-  CHAT_UPLOADS: "chat-uploads",
+  CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
+  CHAT_UPLOADS_MARKDOWN: "chat-uploads-markdown",
   DOCUMENTS: "documents",
   KNOWLEDGE_BASE_UPLOADS: "knowledge-base-uploads",
-  PROFILE_PICTURES: "profile-pictures",
   TEMPLATES: "templates",
-  TEMPORARY: "temp",
+}
+
+// allowed extensions for <input> upload
+export const S3FolderExtensions = {
+  [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf"],
+  [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
+  [S3Folder.DOCUMENTS]: ["json"],
+  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "pptx"],
+  [S3Folder.TEMPLATES]: ["docx"],
+}
+
+// Helper function to get allowed extensions for a folder
+export const getAllowedExtensions = (folder) => {
+  return S3FolderExtensions[folder] || []
 }
 
 // Low-level S3 operations
@@ -58,7 +71,7 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   })
 }
 
-export async function uploadFilesToS3(file, path, onProgress) {
+export async function uploadFileToS3(file, path, onProgress = null) {
   try {
     const { presigned_url, file_path } = await getPresignedUrls(file, path)
     await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
@@ -77,7 +90,7 @@ export async function deleteFileFromS3(file) {
   })
 }
 
-export async function uploadToKnowledgeBase(file, path, onProgress) {
+export async function uploadToKnowledgeBase(file, path, onProgress = null) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -120,5 +133,34 @@ export async function uploadToKnowledgeBase(file, path, onProgress) {
 export async function deleteFileFromKnowledgeBase(file) {
   return fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/${encodeURIComponent(file.path)}`, {
     method: "DELETE",
+  })
+}
+
+export async function uploadChatAttachment(file, onProgress = null) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    const formData = new FormData()
+    formData.append("file", file)
+
+    xhr.addEventListener("load", () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        // Set progress to 100% when complete, we don't have a way to track progress yet
+        onProgress?.(file.name, 100)
+        resolve(JSON.parse(xhr.response))
+      } else {
+        const errorMessage = (() => {
+          try {
+            return JSON.parse(xhr.response).detail || "Upload failed"
+          } catch {
+            return "Upload failed"
+          }
+        })()
+        reject(new Error(errorMessage))
+      }
+    })
+
+    xhr.addEventListener("error", () => reject(new Error("Upload failed")))
+    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/chat/upload-attachment`)
+    xhr.send(formData)
   })
 }

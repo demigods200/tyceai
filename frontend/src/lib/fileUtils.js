@@ -1,33 +1,13 @@
-export const ALLOWED_FILE_EXTENSIONS = [
-  "pdf",
-  "doc",
-  "docx",
-  "xls",
-  "xlsx",
-  "ppt",
-  "pptx",
-  "txt",
-  "md",
-  "html",
-  "csv",
-  "jpg",
-  "jpeg",
-  "png",
-  "json",
-  "json",
-  "xml",
-  "zip",
-]
+import { S3FolderExtensions } from "@/services/s3Service"
 
-export const KNOWLEDGE_BASE_FILE_EXTENSIONS = ["md", "pdf", "docx", "pptx"]
-
-export const validateFiles = (files, allowedExtensions = ALLOWED_FILE_EXTENSIONS) => {
+export const validateFiles = (files, folder) => {
   const validFiles = []
   const invalidFiles = []
+  const allowedExtensions = S3FolderExtensions[folder] || []
 
   Array.from(files).forEach((file) => {
     const extension = file.name.split(".").pop().toLowerCase()
-    if (allowedExtensions.includes(extension)) {
+    if (!allowedExtensions.length || allowedExtensions.includes(extension)) {
       validFiles.push(file)
     } else {
       invalidFiles.push(file)

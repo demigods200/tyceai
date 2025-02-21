@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
+import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
@@ -64,7 +64,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
       const fileName = documentPath.pop().replace(".html", ".json")
       const file = new File([content], fileName, { type: "application/json" })
 
-      await uploadFilesToS3(file, documentPath.join("/"))
+      await uploadFileToS3(file, documentPath.join("/"))
       setLastSaved(new Date())
     } catch (error) {
       console.log(error)
@@ -118,7 +118,8 @@ export default function Editor({ documentUrl, isChatOpen }) {
     </div>
   )
   let fileName = documentUrl?.split("/").pop()
-  fileName = fileName === "Contract.json" ? "Citibank SOW" : fileName
+  fileName = fileName === "Contract.json" ? "Contract Template" : fileName
+  fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
 
   return (
     <div className="flex flex-col container mx-auto h-full">

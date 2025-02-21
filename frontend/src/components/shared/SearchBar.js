@@ -2,11 +2,16 @@
 
 import React from "react"
 import Image from "next/image"
+import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
 
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 
 function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fileInputRef, onFileChange }) {
+  const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
+    .map((ext) => `.${ext}`)
+    .join(",")
+
   const handleSubmit = (e) => {
     e.preventDefault()
     onSubmit(e)
@@ -20,7 +25,7 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
           type="file"
           className="hidden"
           multiple
-          accept=".doc,.docx,.txt,.md"
+          accept={acceptedExtensions}
           onChange={onFileChange}
           ref={fileInputRef}
         />
@@ -37,12 +42,22 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, fi
           }}
         />
         <div className="absolute right-4 top-2 flex items-center justify-center">
-          <Button variant="ghost" size="icon" type="button" onClick={() => fileInputRef.current?.click()} className="hover:bg-transparent">
+          <Button
+            variant="ghost"
+            size="icon"
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="hover:bg-transparent">
             <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
               <Image src="/attachment.svg" alt="Attach file" width={14} height={14} />
             </div>
           </Button>
-          <Button variant="ghost" type="submit" size="icon" disabled={isUploading || !message} className="hover:bg-transparent">
+          <Button
+            variant="ghost"
+            type="submit"
+            size="icon"
+            disabled={isUploading || !message}
+            className="hover:bg-transparent">
             <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
               <Image src="/arrow-up.svg" alt="Send message" width={14} height={14} />
             </div>

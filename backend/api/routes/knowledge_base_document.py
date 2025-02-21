@@ -7,14 +7,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.session import get_db
-from models.knowledge_base import (
+from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
-    UploadKnowledgeBaseRequest,
     UploadKnowledgeBaseResponse,
 )
-from models.s3 import S3Folder
 from services.knowledge_base_service import KnowledgeBaseService
+from models.s3 import S3Folder
+
+"""A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
 
 router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])
 
@@ -26,6 +27,12 @@ async def upload_knowledge_base_file(
     session: AsyncSession = Depends(get_db),
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
+    if not S3Folder.validate_extension(file.filename, S3Folder.KNOWLEDGE_BASE_UPLOADS):
+        allowed = S3Folder.get_extensions(S3Folder.KNOWLEDGE_BASE_UPLOADS)
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid file extension. Allowed: {', '.join(allowed)}."
+        )
     try:
         # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
         file_content = await file.read()
@@ -89,7 +96,6 @@ async def upload_knowledge_base_file(
 async def delete_knowledge_base_file(
     file_path: str, session: AsyncSession = Depends(get_db)
 ):
-    print("file_path", file_path)
     """Delete a file from S3 and database atomically."""
     try:
         s3_client = boto3.client(

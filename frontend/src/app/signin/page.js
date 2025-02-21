@@ -36,23 +36,25 @@ export default function PageJs() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-r from-black to-blue-800 text-white">
+    <div className="flex flex-col pt-16 md:pt-0 md:flex-row min-h-screen bg-gradient-to-r from-black to-blue-800 text-white">
       {/* Left side */}
-      <div className="flex w-1/2 flex-col justify-center">
+      <div className="flex w-full md:w-1/2 flex-col justify-center p-4 md:p-0">
         <div className="flex flex-col items-center mb-12">
           <div className="relative">
             <div className="absolute -top-16 -left-20">
               <Image src="/tyce-logo-blue-bg.svg" alt="Tyce Logo" width={90} height={90} />
             </div>
-            <h1 className="text-7xl font-semibold">Tyce</h1>
+            <h1 className="text-5xl md:text-7xl font-semibold">Tyce</h1>
           </div>
         </div>
-        <p className="text-2xl font-light leading-snug pl-16 text-center">Generate, Edit and Sign documents with AI.</p>
+        <p className="text-xl md:text-2xl font-light leading-snug text-center md:pl-16">
+          Generate, Edit and Sign documents with AI.
+        </p>
       </div>
       {/* Right side */}
-      <div className="flex w-1/2 items-center justify-center">
-        <div className="w-96">
-          <h2 className="mb-2 text-3xl font-semibold">Sign In</h2>
+      <div className="flex w-full md:w-1/2 mt-8 md:mt-0 items-center justify-center p-4 md:p-0">
+        <div className="w-full max-w-md">
+          <h2 className="mb-2 text-2xl md:text-3xl font-semibold">Sign In</h2>
           <p className="mb-8 text-sm">
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="underline">
@@ -60,7 +62,7 @@ export default function PageJs() {
             </Link>
           </p>
           <form onSubmit={handleLogin} className="space-y-6">
-            <div className="space-y-2">
+            <div className="space-y-4 md:space-y-2">
               <label htmlFor="email" className="block text-base">
                 Email address
               </label>
@@ -75,7 +77,7 @@ export default function PageJs() {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-4 md:space-y-2">
               <label htmlFor="password" className="block text-base">
                 Password
               </label>

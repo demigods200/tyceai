@@ -3,17 +3,13 @@
 import React, { useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { useFileManager } from "@/hooks/use-file-manager"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useToast } from "@/hooks/use-toast"
-import { S3Folder, uploadFilesToS3 } from "@/services/uploadService"
-import { ArrowRight, ArrowUpIcon, PaperclipIcon, X } from "lucide-react"
+import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
+import { X } from "lucide-react"
 
 import { ActionCard } from "@/components/home/ActionCard"
 import SearchBar from "@/components/shared/SearchBar"
-// import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Progress } from "@/components/ui/progress"
 import { validateFiles } from "@/lib/fileUtils"
 
 export default function HomePage() {
@@ -49,37 +45,23 @@ export default function HomePage() {
     )
 
     try {
-      const fileUploads = validFiles.map((file) => {
-        const newFile = new File([file], `${S3Folder.CHAT_UPLOADS}/${file.name}`, { type: file.type })
-        return newFile
-      })
-
-      await uploadFilesToS3(
-        fileUploads,
-        (fileName, progress) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-          setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
-          )
-        },
-        (fileName) => {
-          const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS}/`, "")
-          setUploadingFiles((current) =>
-            current.map((f) => (f.file.name === originalFileName ? { ...f, status: "completed" } : f)),
-          )
-          setAttachedFiles((prev) => [...prev, validFiles.find((file) => file.name === originalFileName)])
-        },
-        (error) => {
+      for (const file of validFiles) {
+        try {
+          await uploadFileToS3(file, S3Folder.CHAT_UPLOADS_ORIGINAL, (fileName, progress) => {
+            const originalFileName = fileName.replace(`${S3Folder.CHAT_UPLOADS_ORIGINAL}/`, "")
+            setUploadingFiles((current) =>
+              current.map((f) => (f.file.name === originalFileName ? { ...f, progress } : f)),
+            )
+          })
+        } catch (error) {
           console.error("Upload error:", error)
           toast({
             variant: "destructive",
             title: "Upload failed",
-            description: "There was an error uploading your files.",
+            description: `Failed to upload ${file.name}.`,
           })
-        },
-      )
-    } catch (error) {
-      // Error handling is already done in the onError callback
+        }
+      }
     } finally {
       setIsUploading(false)
     }
@@ -91,7 +73,6 @@ export default function HomePage() {
   }
 
   const handleSubmit = async (e) => {
-    console.log("handleSubmit", e)
     if (e && e.preventDefault) {
       e.preventDefault()
     }
@@ -158,23 +139,21 @@ export default function HomePage() {
         />
 
         {uploadingFiles.length > 0 && (
-          <div className="mt-4 space-y-2">
+          <div className="w-full flex flex-wrap gap-2 px-6">
             {uploadingFiles.map((file) => (
-              <div key={file.file.name} className="bg-gray-50 rounded-lg p-2">
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center space-x-2">
-                    <Image src="/attachment.svg" alt="Document" width={16} height={16} />
-                    <span className="text-sm text-gray-600">{file.file.name}</span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleFileDelete(file.file.name)}
-                    className="text-gray-500 hover:text-gray-900">
-                    <X className="h-4 w-4" />
-                  </Button>
+              <div key={file.file.name} className="flex items-center justify-between w-[280px] bg-white rounded-lg p-3">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
+                  <span className="text-sm text-gray-700 truncate">{file.file.name}</span>
                 </div>
-                <Progress value={file.progress} className="h-2" />
+                <div className="flex items-center gap-2">
+                  {file.progress < 100 && <span className="text-xs text-gray-500">{file.progress}%</span>}
+                  <button
+                    className="ml-2 text-gray-400 hover:text-gray-600"
+                    onClick={() => handleFileDelete(file.file.name)}>
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

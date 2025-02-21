@@ -6,7 +6,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useNavbarTitle } from "@/hooks/use-navbar-title"
-import { S3Folder } from "@/services/uploadService"
+import { S3Folder } from "@/services/s3Service"
 
 import ChatSection from "@/components/chat/ChatSection"
 import { withSuspense } from "@/components/shared/withSuspense"
@@ -40,14 +40,14 @@ function ChatPage() {
             initialMessage = {
               role: "user",
               content: `I want to generate a contract.`,
-              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS_ORIGINAL}/${file.name}`),
             }
           } else {
             const message = sessionStorage.getItem("initialMessage")
             initialMessage = {
               role: "user",
               content: message ?? "Hi",
-              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS}/${file.name}`),
+              attachments: files.map((file) => `${S3Folder.CHAT_UPLOADS_ORIGINAL}/${file.name}`),
             }
           }
           setMessages([])

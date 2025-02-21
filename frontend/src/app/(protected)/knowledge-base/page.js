@@ -1,6 +1,6 @@
 "use client"
 
-import { deleteFileFromKnowledgeBase, S3Folder, uploadToKnowledgeBase } from "@/services/uploadService"
+import { deleteFileFromKnowledgeBase, S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
 
 import FileManager from "@/components/shared/FileManager"
 import { KNOWLEDGE_BASE_FILE_EXTENSIONS } from "@/lib/fileUtils"

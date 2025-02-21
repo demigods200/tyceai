@@ -48,22 +48,24 @@ export default function SignUpPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-r from-black to-blue-800 text-white">
+    <div className="flex flex-col pt-16 md:pt-0 md:flex-row min-h-screen bg-gradient-to-r from-black to-blue-800 text-white">
       {/* Left side */}
-      <div className="flex w-1/2 flex-col justify-center">
+      <div className="flex w-full md:w-1/2 flex-col justify-center p-4 md:p-0">
         <div className="flex flex-col items-center mb-12">
           <div className="relative">
             <div className="absolute -top-16 -left-20">
               <Image src="/tyce-logo-blue-bg.svg" alt="Tyce Logo" width={90} height={90} />
             </div>
-            <h1 className="text-7xl font-semibold">Tyce</h1>
+            <h1 className="text-5xl md:text-7xl font-semibold">Tyce</h1>
           </div>
         </div>
-        <p className="text-2xl font-light leading-snug pl-16 text-center">Generate, Edit and Sign documents with AI.</p>
+        <p className="text-xl md:text-2xl font-light leading-snug text-center md:pl-16">
+          Generate, Edit and Sign documents with AI.
+        </p>
       </div>
       {/* Right side - Sign Up form */}
-      <div className="flex w-1/2 items-center justify-center">
-        <div className="w-96">
+      <div className="flex w-full md:w-1/2 mt-8 md:mt-0 items-center justify-center p-4 md:p-0">
+        <div className="w-full max-w-md">
           {isSubmitted ? (
             <div className="text-center space-y-4">
               <h3 className="text-xl font-medium">Check your email</h3>
@@ -74,10 +76,10 @@ export default function SignUpPage() {
             </div>
           ) : (
             <div>
-              <h2 className="mb-2 text-3xl font-semibold">Sign Up</h2>
-              <p className="mb-8 text-sm text-gray-400">
+              <h2 className="mb-2 text-2xl md:text-3xl font-semibold">Sign Up</h2>
+              <p className="mb-8 text-sm">
                 Already have an account?{" "}
-                <Link href="/signin" className="text-blue-500 hover:underline">
+                <Link href="/signin" className="underline">
                   Sign In
                 </Link>
               </p>
