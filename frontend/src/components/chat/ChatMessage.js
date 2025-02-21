@@ -1,5 +1,4 @@
 import Image from "next/image"
-import { X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 

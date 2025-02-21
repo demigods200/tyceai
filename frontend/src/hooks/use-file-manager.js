@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useToast } from "@/hooks/use-toast"
-import { deleteFileFromS3, S3FolderExtensions, uploadFileToS3 } from "@/services/s3Service"
+import { deleteFileFromS3, getDownloadUrl, S3FolderExtensions, uploadFileToS3 } from "@/services/s3Service"
 
 import { validateFiles } from "@/lib/fileUtils"
 
@@ -182,16 +182,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
 
   const handleDownload = async (file) => {
     try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
-          new URLSearchParams({
-            key: file.path,
-          }),
-      )
-
-      if (!response.ok) throw new Error("Failed to get download URL")
-      const { url } = await response.json()
-
+      const { url } = await getDownloadUrl(file.path)
       window.open(url, "_blank")
     } catch (error) {
       toast({

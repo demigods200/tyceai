@@ -140,8 +140,8 @@ async def get_upload_url(request: PresignedUrlRequest):
 
 
 @router.get("/get-download-url")
-async def get_download_url(key: str):
-    """Generate presigned URL for downloading a file from S3"""
+async def get_download_url(key: str, view: bool = False):
+    """Generate presigned URL for downloading or viewing a file from S3"""
     try:
         s3_client = boto3.client(
             "s3",
@@ -151,9 +151,18 @@ async def get_download_url(key: str):
             endpoint_url=settings.s3_endpoint_for_frontend,
         )
 
+        params = {
+            "Bucket": settings.s3_bucket_name,
+            "Key": key,
+        }
+
+        # Only add Content-Disposition for downloads, not for viewing
+        if not view:
+            params["ResponseContentDisposition"] = f'attachment; filename="{key.split("/")[-1]}"'
+
         url = s3_client.generate_presigned_url(
             "get_object",
-            Params={"Bucket": settings.s3_bucket_name, "Key": key},
+            Params=params,
             ExpiresIn=300,  # URL expires in 5 minutes
         )
 

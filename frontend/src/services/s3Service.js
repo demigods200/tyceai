@@ -156,3 +156,19 @@ export async function uploadChatAttachment(file, onProgress = null) {
     xhr.send(formData)
   })
 }
+
+export async function getDownloadUrl(key, view = false) {
+  const response = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
+      new URLSearchParams({
+        key: key,
+        view: view ? "true" : "false",
+      }),
+  )
+
+  if (!response.ok) {
+    throw new Error("Failed to get download URL")
+  }
+
+  return response.json()
+}
