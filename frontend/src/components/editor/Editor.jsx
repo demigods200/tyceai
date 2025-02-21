@@ -118,7 +118,8 @@ export default function Editor({ documentUrl, isChatOpen }) {
     </div>
   )
   let fileName = documentUrl?.split("/").pop()
-  fileName = fileName === "Contract.json" ? "Citibank SOW" : fileName
+  fileName = fileName === "Contract.json" ? "Contract Template" : fileName
+  fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
 
   return (
     <div className="flex flex-col container mx-auto h-full">
