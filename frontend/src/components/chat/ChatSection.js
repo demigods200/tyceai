@@ -184,7 +184,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     }
     onSendMessage(userMessage)
 
-    // Update URL without triggering a full navigation
+    // Replace URL without triggering a full navigation (and therefore re-rendering)
     router.replace(`/chat?template=${template.name}`, undefined, { shallow: true })
   }
 

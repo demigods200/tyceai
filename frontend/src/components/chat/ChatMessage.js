@@ -2,14 +2,6 @@ import Image from "next/image"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import ProjectCard from "./ProjectCard"
 
@@ -111,43 +103,7 @@ export function ChatMessage({ message, messages }) {
 
     let content = null
 
-    if (functionName === "generate_questions_to_fill_missing_information") {
-      content = "Generating questions..."
-
-      if (toolResponse) {
-        try {
-          const questionsData = JSON.parse(toolResponse.content)
-          content = (
-            <Dialog>
-              <DialogTrigger asChild>
-                <strong className="cursor-pointer text-blue-500">
-                  Found missing information required to generate the contract.
-                </strong>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Missing Information</DialogTitle>
-                  <DialogDescription>
-                    Answering these questions is optional but will help generate the contract.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  {questionsData.questions.map((q, index) => (
-                    <div key={index} className="flex gap-2">
-                      <span className="font-medium">{index + 1}.</span>
-                      <span>{q.question}</span>
-                    </div>
-                  ))}
-                </div>
-              </DialogContent>
-            </Dialog>
-          )
-        } catch (e) {
-          console.error("Failed to parse toolResponse.content:", e)
-          content = "Failed to load questions."
-        }
-      }
-    } else if (functionName === "search_knowledge_base") {
+    if (functionName === "search_knowledge_base") {
       content = "Searching knowledge base..."
 
       const toolCallArgs = toolCall.function.arguments
