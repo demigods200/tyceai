@@ -37,19 +37,6 @@ class KnowledgeBaseService:
         response = embedding(model=model_name, input=[text])
         return np.array(response["data"][0]["embedding"])
 
-    async def parse_filename(self, filename: str) -> tuple[str, str]:
-        """Parse client name and project name from filename."""
-        parts = [part.strip() for part in filename.split("-")]
-
-        if len(parts) < 3:
-            # If filename doesn't match expected format, use defaults
-            return "Unknown Client", "Unknown Project"
-
-        return (
-            parts[1],
-            parts[2].rsplit(".", 1)[0],
-        )  # Remove file extension from project name
-
     async def generate_title(self, content: str, max_chars: int = 80) -> str:
         """Generate a title for the document using AI."""
         messages = [
@@ -78,15 +65,12 @@ class KnowledgeBaseService:
         content = await self.file_extraction.convert_file_to_markdown(file)
         embedding = self.generate_embedding(content)
 
-        client_name, project_name = await self.parse_filename(file.filename)
         title = await self.generate_title(content)
 
         doc = KnowledgeBaseDocument(
             file_path=s3_key,
             file_name=file.filename,
             title=title,
-            client_name=client_name,
-            project_name=project_name,
             content=content,
             embedding=embedding,
         )
@@ -191,8 +175,6 @@ class KnowledgeBaseService:
                 r.score,
                 d.file_name,
                 d.title,
-                d.client_name,
-                d.project_name,
                 d.content
             FROM ranked_results r
             JOIN knowledge_base_documents d ON r.file_path = d.file_path

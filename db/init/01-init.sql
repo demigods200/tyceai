@@ -6,8 +6,6 @@ CREATE TABLE knowledge_base_documents (
     id bigint GENERATED ALWAYS AS IDENTITY,
     file_name text NOT NULL,
     title text NOT NULL,
-    client_name text NOT NULL,
-    project_name text NOT NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     content text NOT NULL,
     fts tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED,

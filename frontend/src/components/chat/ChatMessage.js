@@ -1,5 +1,4 @@
 import Image from "next/image"
-import { X } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
@@ -69,11 +68,12 @@ export function ChatMessage({ message, messages }) {
                   <div key={index} className="flex items-center justify-between w-[280px] bg-gray-100 rounded-lg p-3">
                     <div className="flex items-center gap-2 flex-1 min-w-0">
                       <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
-                      <span className="text-sm text-gray-700 truncate">{fileUrl.split("/").pop()}</span>
+                      <span className="text-sm text-gray-700 truncate">
+                        {fileUrl.split("/").pop().endsWith(".md")
+                          ? fileUrl.split("/").pop().slice(0, -3)
+                          : fileUrl.split("/").pop()}
+                      </span>
                     </div>
-                    <button className="ml-2 text-gray-400 hover:text-gray-600" onClick={(e) => e.preventDefault()}>
-                      <X className="h-4 w-4" />
-                    </button>
                   </div>
                 ))}
               </div>
@@ -192,12 +192,7 @@ export function ChatMessage({ message, messages }) {
                   gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
                 }}>
                 {searchData.documents.map((doc) => (
-                  <ProjectCard
-                    key={doc.id}
-                    projectName={doc.project_name}
-                    title={doc.title}
-                    clientName={doc.client_name}
-                  />
+                  <ProjectCard key={doc.id} filePath={doc.file_path} title={doc.title} />
                 ))}
               </div>
             </div>
