@@ -247,11 +247,9 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
       <div className={cn("flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
-          {messages
-            .filter((message) => message.role !== "tool")
-            .map((message, index) => (
-              <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
-            ))}
+          {messages.map((message, index) => (
+            <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
+          ))}
           <div ref={messagesEndRef} /> {/* Scroll anchor */}
         </div>
 
