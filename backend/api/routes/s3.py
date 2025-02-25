@@ -158,7 +158,9 @@ async def get_download_url(key: str, view: bool = False):
 
         # Only add Content-Disposition for downloads, not for viewing
         if not view:
-            params["ResponseContentDisposition"] = f'attachment; filename="{key.split("/")[-1]}"'
+            params["ResponseContentDisposition"] = (
+                f'attachment; filename="{key.split("/")[-1]}"'
+            )
 
         url = s3_client.generate_presigned_url(
             "get_object",
@@ -174,15 +176,16 @@ async def get_download_url(key: str, view: bool = False):
 
 
 @router.delete("/delete")
-async def delete_object(data: dict[str, str] = Body(default=None)):
+async def delete_object(data: dict[str, str | bool] = Body(default=None)):
     """Delete an S3 object"""
     try:
         key = data.get("key")
+        is_folder = data.get("isFolder")
 
         if not key:
             raise HTTPException(status_code=400, detail="Key is required")
 
-        s3_client = boto3.client(
+        s3_client = boto3.resource(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
@@ -190,7 +193,12 @@ async def delete_object(data: dict[str, str] = Body(default=None)):
             endpoint_url=settings.s3_endpoint,
         )
 
-        s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=key)
+        if is_folder:
+            # Delete all the files in the folder because you can't delete folder
+            bucket = s3_client.Bucket(settings.s3_bucket_name)
+            bucket.objects.filter(Prefix=key).delete()
+        else:
+            s3_client.Object(bucket_name=settings.s3_bucket_name, key=key).delete()
 
         return {"message": "File deleted successfully"}
     except ClientError as e:

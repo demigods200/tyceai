@@ -1,9 +1,8 @@
 "use client"
 
-import { deleteFileFromKnowledgeBase, S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
+import { deleteFileFromKnowledgeBase, S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
 
 import FileManager from "@/components/shared/FileManager"
-import { KNOWLEDGE_BASE_FILE_EXTENSIONS } from "@/lib/fileUtils"
 
 export default function KnowledgeBase() {
   return (
@@ -14,7 +13,7 @@ export default function KnowledgeBase() {
           baseFolder={S3Folder.KNOWLEDGE_BASE_UPLOADS}
           onUploadFile={uploadToKnowledgeBase}
           onDeleteFile={deleteFileFromKnowledgeBase}
-          allowedExtensions={KNOWLEDGE_BASE_FILE_EXTENSIONS}
+          allowedExtensions={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]}
         />
       </div>
     </main>

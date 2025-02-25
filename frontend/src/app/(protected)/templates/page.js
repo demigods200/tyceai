@@ -14,6 +14,26 @@ export default function Templates() {
         <h1 className="text-3xl font-bold">Templates</h1>
         <FileManager
           baseFolder={S3Folder.TEMPLATES}
+          preProcessFile={async (file) => {
+            if (!file.name.endsWith(".docx")) {
+              return file
+            }
+            const formData = new FormData()
+            formData.set("file", file)
+            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/import`, {
+              method: "POST",
+              body: formData,
+            })
+            const data = await response.json()
+            const newFile = new File([JSON.stringify(data.document, null, 2)], file.name.replace(".docx", ".json"), {
+              type: "application/json",
+            })
+            Object.defineProperties(newFile, {
+              path: { value: file.path, writable: true, enumerable: true },
+              webkitRelativePath: { value: file.webkitRelativePath, writable: true, enumerable: true }
+            });
+            return newFile
+          }}
           onFileSelect={(file) => {
             router.push(`/editor?documentUrl=${encodeURIComponent(file.path)}&chat=false`)
           }}

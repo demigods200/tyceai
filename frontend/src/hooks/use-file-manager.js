@@ -4,7 +4,7 @@ import { deleteFileFromS3, getDownloadUrl, S3FolderExtensions, uploadFileToS3 } 
 
 import { validateFiles } from "@/lib/fileUtils"
 
-export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } = {}) {
+export function useFileManager(baseFolder, { path, onUploadFile, preProcessFile, onDeleteFile } = {}) {
   const [files, setFiles] = useState([])
   const [rootFolders, setRootFolders] = useState([])
   const [uploadProgress, setUploadProgress] = useState({})
@@ -33,11 +33,11 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
       const fullPath = [baseFolder, ...path]
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-          new URLSearchParams({
-            folder: fullPath.join("/"),
-            include_folders: "true",
-            recursive: "false",
-          }),
+        new URLSearchParams({
+          folder: fullPath.join("/"),
+          include_folders: "true",
+          recursive: "false",
+        }),
       )
 
       if (!response.ok) throw new Error("Failed to fetch files")
@@ -63,11 +63,11 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
     try {
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-          new URLSearchParams({
-            folder: baseFolder,
-            include_folders: "true",
-            recursive: "false",
-          }),
+        new URLSearchParams({
+          folder: baseFolder,
+          include_folders: "true",
+          recursive: "false",
+        }),
       )
 
       if (!response.ok) throw new Error("Failed to fetch files")
@@ -105,7 +105,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
   const handleFileUpload = async (files, path) => {
     if (!files.length) return
 
-    const { validFiles, hasInvalidFiles } = validateFiles(files, baseFolder)
+    let { validFiles, hasInvalidFiles } = validateFiles(files, baseFolder)
 
     if (hasInvalidFiles) {
       const allowedExtensions = S3FolderExtensions[baseFolder] || []
@@ -118,29 +118,24 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
 
     if (validFiles.length === 0) return
 
-    const filePath = [baseFolder, ...path]
+    if (preProcessFile) {
+      validFiles = await Promise.all(validFiles.map(preProcessFile))
+    }
+
+    const currentPath = [baseFolder, ...path].join("/")
 
     // Initialize progress for all files to 0
     setUploadProgress((prev) => ({
       ...prev,
-      ...Object.fromEntries(validFiles.map((file) => [file.name, 0])),
+      ...Object.fromEntries(validFiles.map((file) => [file.path, 0])),
     }))
 
     for (const file of validFiles) {
       try {
-        await onUploadFile(file, filePath.join("/"), (fileName, progress) => {
+        const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
+        await onUploadFile(file, filePath, (fileName, progress) => {
           setUploadProgress((prev) => ({ ...prev, [fileName]: progress }))
         })
-
-        const newFile = {
-          name: file.name,
-          path: `${baseFolder}/${file.name}`,
-          uploadDate: new Date().toISOString(),
-          size: file.size,
-          isFolder: false,
-        }
-
-        setFiles((prev) => [newFile, ...prev])
       } catch (error) {
         setUploadProgress((prev) => {
           const { [file.name]: _, ...rest } = prev
@@ -154,6 +149,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, onDeleteFile } 
         })
       }
     }
+    await fetchFiles(path)
   }
 
   const handleDelete = async (file) => {

@@ -59,6 +59,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         })
                         const data = await response.json()
                         editor.chain().focus().setContent(data.document, true).run()
+                        editor.state.doc.check()
                       }}
                     />
                     Microsoft Word (.docx)
