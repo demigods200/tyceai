@@ -199,7 +199,11 @@ export default function FileList({
                       onClick={(e) => {
                         e.preventDefault()
                         if (!e.shiftKey && !e.metaKey) {
-                          onSelectionChange([file.name])
+                          if (selectedFiles.includes(file.name)) {
+                            onSelectionChange(selectedFiles.filter((fl) => fl !== file.name))
+                          } else {
+                            onSelectionChange([file.name])
+                          }
                         }
                         if (e.metaKey) {
                           if (selectedFiles.includes(file.name)) {
@@ -256,18 +260,20 @@ export default function FileList({
                             Delete
                           </Button>
 
-                          <Button
-                            className="justify-start gap-4"
-                            variant="ghost"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              onDownload(file)
-                            }}>
-                            <DownloadIcon />
-                            Download
-                          </Button>
+                          {!file.isFolder && (
+                            <Button
+                              className="justify-start gap-4 rounded-b-xl"
+                              variant="ghost"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onDownload(file)
+                              }}>
+                              <DownloadIcon />
+                              Download
+                            </Button>
+                          )}
 
-                          <Dialog>
+                          {/* <Dialog>
                             <DialogTrigger asChild>
                               <Button
                                 className="justify-start gap-4 rounded-b-xl"
@@ -304,7 +310,7 @@ export default function FileList({
                                 </Button>
                               </DialogFooter>
                             </DialogContent>
-                          </Dialog>
+                          </Dialog> */}
                         </PopoverContent>
                       </Popover>
                     </div>

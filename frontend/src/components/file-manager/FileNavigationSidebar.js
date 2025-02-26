@@ -2,6 +2,7 @@
 
 import { S3FolderExtensions } from "@/services/s3Service"
 import { FolderIcon, PlusIcon, UploadIcon } from "lucide-react"
+import { DocumentIcon } from "metal-icons/24/outline"
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
@@ -81,12 +82,12 @@ export default function FileNavigationSidebar({
                   </DialogFooter>
                 </DialogContent>
               </Dialog>
-
               <Button className="relative w-full justify-start gap-4" variant="ghost">
                 <input
                   type="file"
                   className="absolute inset-0 opacity-0"
-                  onChange={(e) => onFileUpload(e.target.files, currentPath.join("/"))}
+                  onChange={(e) => onFileUpload(e.target.files, currentPath)}
+                  multiple
                   accept={S3FolderExtensions[baseFolder]?.map((ext) => `.${ext}`).join(",")}
                 />
                 <UploadIcon />
