@@ -165,6 +165,16 @@ class Blockquote(CustomModel):
         return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
 
+class Image(CustomModel):
+    class Attrs(CustomModel):
+        src: str
+        alt: str = Field(default="")
+        title: str = Field(default="")
+
+    type: Literal["image"] = Field(default="image")
+    attrs: Attrs
+
+
 class HorizontalRule(CustomModel):
     type: Literal["horizontalRule"] = Field(default="horizontalRule")
 
@@ -201,7 +211,7 @@ class Generation(CustomModel):
     content: Annotated["Block | Inline", Field(discriminator="type")]
 
 
-Inline = Text | HardBreak
+Inline = Text | HardBreak | Image
 
 Block = (
     Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule
