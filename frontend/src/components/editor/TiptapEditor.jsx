@@ -44,7 +44,6 @@ export default function TiptapEditor({ content, children, className, fileName, o
 
   return (
     <EditorProvider
-      enableContentCheck={false}
       extensions={[
         CustomDocument,
         StarterKit.configure({
