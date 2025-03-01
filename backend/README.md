@@ -48,6 +48,22 @@ This is the backend API for the Tyce project built with FastAPI.
 1. Install Postman Desktop app and maybe Postman CLI `newman`
 2. Run Collection in Postman on a local server to verify endpoints are working
 
+
+## Local tests (start docker compose first)
+#### Run all tests
+```bash
+docker compose exec backend ./run_tests.sh
+```
+#### Run individual file test
+```bash
+docker compose exec backend ./run_tests.sh tests/test_document.py
+```
+
+#### Run individual test
+```bash
+docker compose exec backend ./run_tests.sh tests/test_document.py::test_document_import.py
+```
+
 ## Deployment
 
 Deployed on Digital Ocean App Platform, branch is linked to the App Platform release.
