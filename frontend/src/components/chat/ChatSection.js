@@ -11,7 +11,6 @@ import { Loader2, X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
-import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
@@ -275,7 +274,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                 </div>
               )}
 
-              <div className="h-40 flex flex-col items-start justify-center gap-6 px-6">
+              <div className="h-auto px-6 py-6">
                 <SearchBar
                   message={inputMessage}
                   placeholder="Message Tyce"
@@ -284,40 +283,10 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   isUploading={isUploading}
                   fileInputRef={fileInputRef}
                   onFileChange={handleFileSelect}
+                  onSearchKnowledge={handleSearchKnowledge}
+                  onGenerateDocument={handleGenerateContract}
+                  handleApplyTemplate={handleApplyTemplate}
                 />
-
-                <div className="flex gap-4">
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="bg-transparent text-black font-semibold hover:bg-white"
-                    onClick={handleSearchKnowledge}>
-                    <Image
-                      src="/knowledge-base-blue.svg"
-                      alt="Search knowledge"
-                      width={16}
-                      height={16}
-                      className="mr-2"
-                    />
-                    Search knowledge
-                  </Button>
-
-                  <div className="h-5 w-[1px] bg-gray-200 my-auto" />
-
-                  <TemplatesDialogButton onApplyTemplate={handleApplyTemplate} />
-
-                  <div className="h-5 w-[1px] bg-gray-200 my-auto" />
-
-                  <Button
-                    variant="default"
-                    size="sm"
-                    className="bg-transparent text-black font-semibold hover:bg-white"
-                    onClick={handleGenerateContract}>
-                    {/* disabled={!selectedTemplate || isGenerating}> */}
-                    <Image src="/ai.svg" alt="Generate document" width={16} height={16} className="mr-2" />
-                    Generate document
-                  </Button>
-                </div>
               </div>
             </div>
           </div>
