@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
 
-export default function TopMenu({ fileName, onRename, menuActions }) {
+export default function TopMenu({ fileName, onRename, menuActions, createNewDocument }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
 
@@ -42,6 +42,8 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
+              <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
+              <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
                 <MenubarSubContent>
