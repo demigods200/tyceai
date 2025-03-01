@@ -35,6 +35,7 @@ services:
       watch:
         - path: ./backend/pyproject.toml
           action: rebuild
+          interval: 5s
 
   db:
     build: db
