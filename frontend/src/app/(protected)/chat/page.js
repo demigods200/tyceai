@@ -84,7 +84,7 @@ function ChatPage() {
   }, [messages])
 
   return (
-    <div className="h-full w-full max-w-4xl mx-auto">
+    <div className="h-full w-full">
       <ChatSection onSendMessage={sendMessage} />
     </div>
   )

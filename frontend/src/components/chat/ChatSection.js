@@ -245,7 +245,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         </div>
       )}
 
-      <div className={cn("flex flex-col h-full px-6", containerClassName)}>
+      <div className={cn("max-w-4xl mx-auto flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
           {messages.map((message, index) => (
             <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />

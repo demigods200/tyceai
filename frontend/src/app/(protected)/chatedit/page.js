@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { S3Folder } from "@/services/s3Service"
-import { ArrowLeftRight, Edit, MessageSquare } from "lucide-react"
+import { Edit, MessageSquare } from "lucide-react"
 import { generateSlug } from "random-word-slugs"
 
 import ChatSection from "@/components/chat/ChatSection"
