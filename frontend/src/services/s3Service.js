@@ -86,7 +86,7 @@ export async function deleteFileFromS3(file) {
   return fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/delete`, {
     method: "DELETE",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: file.path }),
+    body: JSON.stringify({ key: file.path, isFolder: file.isFolder }),
   })
 }
 

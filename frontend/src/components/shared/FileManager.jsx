@@ -8,7 +8,7 @@ import FileList from "@/components/file-manager/FileList"
 import FileNavigationSidebar from "@/components/file-manager/FileNavigationSidebar"
 import UploadProgress from "@/components/file-manager/UploadProgress"
 
-export default function FileManager({ baseFolder, onUploadFile, onDeleteFile, onFileSelect }) {
+export default function FileManager({ baseFolder, preProcessFile, onUploadFile, onDeleteFile, onFileSelect }) {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState([])
   const {
@@ -24,6 +24,7 @@ export default function FileManager({ baseFolder, onUploadFile, onDeleteFile, on
   } = useFileManager(baseFolder, {
     path: currentPath,
     onUploadFile,
+    preProcessFile,
     onDeleteFile,
   })
 

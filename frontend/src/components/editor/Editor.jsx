@@ -33,7 +33,7 @@ function getEmptyDocumentContent() {
   }
 }
 
-export default function Editor({ documentUrl, isChatOpen, createNewDocument }) {
+export default function Editor({ documentUrl, isChatOpen }) {
   const saveTimeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
@@ -66,7 +66,6 @@ export default function Editor({ documentUrl, isChatOpen, createNewDocument }) {
         if (documentUrlResponse.ok) {
           const { url } = await documentUrlResponse.json()
           const documentResponse = await fetch(url)
-
           // Only use the loaded content if the fetch was successful
           if (documentResponse.ok) {
             documentContent = await documentResponse.text()
@@ -148,16 +147,13 @@ export default function Editor({ documentUrl, isChatOpen, createNewDocument }) {
     </div>
   )
   let fileName = documentUrl?.split("/").pop()
-  fileName = fileName === "Contract.json" ? "Citibank SOW" : fileName
+  fileName = fileName === "Contract.json" ? "Contract Template" : fileName
+  fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
 
   return (
     <div className="flex flex-col container mx-auto h-full">
       {initialContent !== null && (
-        <TiptapEditor
-          content={initialContent}
-          fileName={fileName}
-          menuActions={menuActions}
-          createNewDocument={createNewDocument}>
+        <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
           <AutoSave />
         </TiptapEditor>
       )}

@@ -13,8 +13,17 @@ from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
 from models.tiptap import node
-from models.tiptap.marks import (Bold, Italic, Link, Marks, Strike, Subscript,
-                                 Superscript, TextStyle, Underline)
+from models.tiptap.marks import (
+    Bold,
+    Italic,
+    Link,
+    Marks,
+    Strike,
+    Subscript,
+    Superscript,
+    TextStyle,
+    Underline,
+)
 
 logger = logging.getLogger()
 
@@ -192,6 +201,7 @@ class DocumentParser:
 
     @no_type_check
     def parse_list(self, paragraph: Paragraph):
+        # FIXME: nested list start number
         numId = paragraph._p.pPr.numPr.numId.val
         level = paragraph._p.pPr.numPr.ilvl.val
         current_numbering = self._numbering.get(numId).get(level)
@@ -201,11 +211,13 @@ class DocumentParser:
             self._current_node = self._current_node._parent
             self.create_list_node(current_numbering, level, numId)
         if self._current_node.attrs.level < level:
-            list_item = node.ListItem(_parent=self._current_node)
-            self._current_node.content.append(list_item)
-            self._current_node = list_item
+            # add nested lists to previous list item
+            self._current_node = self._current_node.content[-1]
             self.create_list_node(current_numbering, level, numId)
         while self._current_node.attrs.level > level:
+            self._numbering_context[
+                f"{self._current_node.attrs.num_id}_{self._current_node.attrs.level}"
+            ] = 0
             self._current_node = self._current_node._parent
             self._current_node = self._current_node._parent
         with self.create_node(node.ListItem):
@@ -252,7 +264,8 @@ class DocumentParser:
         paragraph_style = TextStyle.Attrs()
         marks = self.get_style_marks(paragraph.style.style_id, paragraph.style.type)
 
-        if paragraph.style.name.startswith("Heading"):
+        # tiptap doesn't support heading inside listItem
+        if paragraph.style.name.startswith("Heading") and self._current_node.type != "listItem":
             level = min(int(paragraph.style.name.split(" ")[1]), 6)
             node_type = node.Heading
             paragraph_style = node.Heading.Attrs(level=level)

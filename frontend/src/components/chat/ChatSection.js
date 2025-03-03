@@ -64,7 +64,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       if (role === USER_ROLES.DEMO_USER) {
         const waitTime = 8000 // milliseconds
         await new Promise((resolve) => setTimeout(resolve, waitTime))
-        document_url = `${S3Folder.DOCUMENTS}/${searchParams.get("template")}`
+        document_url = `${S3Folder.DOCUMENTS}/Citibank SOW.json`
       } else {
         const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/generate`, {
           method: "POST",

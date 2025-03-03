@@ -1,5 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
@@ -12,7 +13,7 @@ router = APIRouter(prefix="/document", tags=["document"])
 
 """ A `document` is a file that can be opened in an Editor."""
 
-
+logger = logging.getLogger()
 @router.post("/generate")
 async def generate_document(
     request: GenerateDocumentRequest,
@@ -55,6 +56,7 @@ async def generate_document(
 async def import_document(
     file: Annotated[UploadFile, File()],
 ) -> ImportDocumentResponse:
+    logger.warning(f"file size {file.size}")
     parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
 

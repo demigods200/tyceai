@@ -19,8 +19,9 @@ import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
+import { createNewDocument } from "./utils"
 
-export default function TopMenu({ fileName, onRename, menuActions, createNewDocument }) {
+export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
 
@@ -61,6 +62,7 @@ export default function TopMenu({ fileName, onRename, menuActions, createNewDocu
                         })
                         const data = await response.json()
                         editor.chain().focus().setContent(data.document, true).run()
+                        editor.state.doc.check()
                       }}
                     />
                     Microsoft Word (.docx)
