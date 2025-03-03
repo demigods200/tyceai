@@ -2,6 +2,7 @@ import { Node } from "@tiptap/core"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import Component from "./Component"
+import { pageBreakPlugin } from "./page-break-plugin"
 
 const Page = Node.create({
   name: "page",
@@ -35,6 +36,12 @@ const Page = Node.create({
             "data-show-generated": attributes.showGenerated,
           }
         },
+      },
+      pageHeight: {
+        default: 842 * 1.5
+      },
+      pageWidth: {
+        default: 595 * 1.5
       },
       marginTop: {
         default: 96,
@@ -79,29 +86,29 @@ const Page = Node.create({
       /** @returns {import("@tiptap/core").Command} */
       addNewPage:
         (content = [{ type: "paragraph" }]) =>
-        ({ commands, state }) => {
-          const pos = state.doc.resolve(state.selection.to).after(1)
-          return commands.insertContentAt(pos, {
-            type: "page",
-            content,
-          })
-        },
+          ({ commands, state }) => {
+            const pos = state.doc.resolve(state.selection.to).after(1)
+            return commands.insertContentAt(pos, {
+              type: "page",
+              content,
+            })
+          },
       /** @returns {import("@tiptap/core").Command} */
       deletePage:
         () =>
-        ({ commands, state }) => {
-          const pos = state.doc.resolve(state.selection.to).before(1)
-          const node = state.doc.nodeAt(pos)
-          if (node?.content.size === 2) {
-            return commands.deleteNode("page")
-          }
-          return false
-        },
+          ({ commands, state }) => {
+            const pos = state.doc.resolve(state.selection.to).before(1)
+            const node = state.doc.nodeAt(pos)
+            if (node?.content.size === 2) {
+              return commands.deleteNode("page")
+            }
+            return false
+          },
       updatePadding:
         (padding) =>
-        ({ commands }) => {
-          return commands.updateAttributes("page", padding)
-        },
+          ({ commands }) => {
+            return commands.updateAttributes("page", padding)
+          },
     }
   },
   onUpdate() {
@@ -191,32 +198,16 @@ const Page = Node.create({
         return false
       },
       "Ctrl-Enter": ({ editor }) => {
-        return editor.commands.addNewPage()
+        return editor.commands.setHardBreak()
       },
       Backspace: ({ editor }) => {
         return editor.commands.deletePage()
       },
     }
   },
-  // addProseMirrorPlugins() {
-  //   return [
-  //     new Plugin({
-  //       appendTransaction([transaction], oldState, state) {
-  //         const isLastPage = transaction?.getMeta("isLastPage")
-  //         const isOverflowing = transaction?.getMeta("isOverflowing")
-  //         console.log(transaction.getMeta("foo"))
-  //         console.log(state.tr.getMeta("foo"))
-  //         if (isOverflowing) {
-  //           if (isLastPage) {
-  //             return state.tr.split(state.selection.to, 2)
-  //           } else {
-  //             return state.tr.join(state.selection.to, 2)
-  //           }
-  //         }
-  //       },
-  //     }),
-  //   ]
-  // },
+  addProseMirrorPlugins() {
+    return [pageBreakPlugin(this.editor)]
+  },
 })
 
 export default Page
