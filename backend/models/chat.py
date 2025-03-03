@@ -88,15 +88,6 @@ class ChatRequest(BaseModel):
     messages: List[Message]
 
 
-class GenerateQuestionsRequest(BaseModel):
-    template_url: str
-    messages: List[Message]
-
-
-class GenerateQuestionsResponse(BaseModel):
-    questions: List[dict[str, Optional[str]]]  # List of dicts {"question": "<text>"}
-
-
 class ChatAttachmentResponse(BaseModel):
     """Response model for chat attachment upload and processing"""
     original_url: str

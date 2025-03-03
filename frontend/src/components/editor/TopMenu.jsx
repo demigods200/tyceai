@@ -19,6 +19,7 @@ import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
+import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
@@ -42,6 +43,8 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
+              <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
+              <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
                 <MenubarSubContent>

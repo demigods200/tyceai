@@ -48,33 +48,7 @@ export function useChat() {
           addMessage(assistantMessageWithToolCall)
 
           // Call the corresponding tool
-          if (
-            toolCall.type === "function" &&
-            toolCall.function.name === "generate_questions_to_fill_missing_information"
-          ) {
-            try {
-              const args = toolCall.function.arguments
-              const toolResponse = await callGenerateQuestions({
-                template_url: args.template_url,
-                messages: currentMessages,
-              })
-
-              const functionCallResultMessage = {
-                role: "tool",
-                name: "generate_questions_to_fill_missing_information",
-                content: JSON.stringify(toolResponse),
-                tool_call_id: toolCall.id,
-                id: `tool-response-${messageId}`,
-              }
-              // Send the tool response back to the assistant
-              await sendMessage(functionCallResultMessage)
-            } catch (toolError) {
-              console.error("Tool Error:", toolError)
-              setError(toolError.message)
-            } finally {
-              setLoading(false)
-            }
-          } else if (toolCall.type === "function" && toolCall.function.name === "search_knowledge_base") {
+          if (toolCall.type === "function" && toolCall.function.name === "search_knowledge_base") {
             try {
               const args = toolCall.function.arguments
               const toolResponse = await callSearchKnowledgeBase({

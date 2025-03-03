@@ -25,6 +25,11 @@ const nodeSerializer = {
     }
     defaultNodes.heading(state, node)
   },
+  image(state, node) {
+    if (node.attrs.src.startsWith("data:image/")) {
+      state.image(node.attrs.src)
+    }
+  },
   paragraph(state, node) {
     if (node.childCount > 0) {
       state.addParagraphOptions({
@@ -108,7 +113,15 @@ const markSerializer = {
 }
 
 export default function docxSerializer(content) {
-  const state = new DocxSerializerState(nodeSerializer, markSerializer, {})
+  const state = new DocxSerializerState(nodeSerializer, markSerializer, {
+    getImageBuffer: (src) => {
+      if (src.startsWith("data:image/")) {
+        const base64Data = src.split(",")[1]
+        return Buffer.from(base64Data, "base64")
+      }
+      throw new Error("URL images not supported")
+    },
+  })
   state.renderContent(content)
   const doc = new Document({
     footnotes: state.footnotes,
