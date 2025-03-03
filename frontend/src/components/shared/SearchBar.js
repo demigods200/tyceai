@@ -4,7 +4,7 @@ import React from "react"
 import Image from "next/image"
 import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
 
-import { TemplatesDialogButton } from "@/components/chat/TemplatesDialogButton"
+import { FileSelectorDialog } from "@/components/chat/FileSelectorDialog"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 
@@ -15,10 +15,10 @@ function SearchBar({
   onSubmit,
   isUploading,
   fileInputRef,
-  onFileChange,
+  onKnowledgeBaseAttachmentChange,
+  onLocalAttachmentChange,
   onSearchKnowledge,
   onGenerateDocument,
-  handleApplyTemplate,
 }) {
   const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
     .map((ext) => `.${ext}`)
@@ -34,14 +34,11 @@ function SearchBar({
       <form onSubmit={handleSubmit} className="w-full flex flex-col">
         {/* Buttons at the top left */}
         <div className="flex gap-1 px-4 pt-3 pb-2">
-          <Button
-            variant="default"
-            size="sm"
-            className="bg-transparent text-black font-semibold hover:bg-white"
-            onClick={onSearchKnowledge}>
-            <span className="text-blue-500">@</span>
-            Add
-          </Button>
+          <FileSelectorDialog
+            folder={S3Folder.KNOWLEDGE_BASE_UPLOADS}
+            buttonText="Add"
+            onApply={onKnowledgeBaseAttachmentChange}
+          />
 
           <div className="h-5 w-[1px] bg-gray-200 my-auto" />
 
@@ -53,10 +50,6 @@ function SearchBar({
             <Image src="/knowledge-base-blue.svg" alt="Search Knowledge" width={16} height={16} className="mr-2" />
             Search
           </Button>
-
-          <div className="h-5 w-[1px] bg-gray-200 my-auto" />
-
-          <TemplatesDialogButton onApplyTemplate={handleApplyTemplate} />
 
           <div className="h-5 w-[1px] bg-gray-200 my-auto" />
 
@@ -77,7 +70,7 @@ function SearchBar({
             className="hidden"
             multiple
             accept={acceptedExtensions}
-            onChange={onFileChange}
+            onChange={onLocalAttachmentChange}
             ref={fileInputRef}
           />
           <Textarea

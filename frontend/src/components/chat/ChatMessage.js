@@ -52,11 +52,7 @@ export function ChatMessage({ message, messages }) {
                 <div key={index} className="flex items-center justify-between w-[280px] bg-gray-100 rounded-lg p-3">
                   <div className="flex items-center gap-2 flex-1 min-w-0">
                     <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
-                    <span className="text-sm text-gray-700 truncate">
-                      {fileUrl.split("/").pop().endsWith(".md")
-                        ? fileUrl.split("/").pop().slice(0, -3)
-                        : fileUrl.split("/").pop()}
-                    </span>
+                    <span className="text-sm text-gray-700 truncate">{fileUrl.split("/").pop()}</span>
                   </div>
                 </div>
               ))}

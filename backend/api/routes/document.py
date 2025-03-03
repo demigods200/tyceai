@@ -57,3 +57,13 @@ async def import_document(
 ) -> ImportDocumentResponse:
     parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
+
+
+@router.post("/convert-to-markdown")
+async def convert_file_to_markdown(
+    file: Annotated[UploadFile, File()]) -> str:
+    """ Convert an uploaded file (PDF, DOCX, MD) to markdown format. """
+    document_service = DocumentService()
+    markdown_content = await document_service.convert_file_to_markdown(file)
+    print("markdown_content: ", markdown_content, "\n\n")
+    return markdown_content

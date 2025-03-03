@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
-import { S3Folder, uploadChatAttachment } from "@/services/s3Service"
+import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
 import { Loader2, X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
@@ -15,20 +15,18 @@ import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
-import { TemplatesDialogButton } from "./TemplatesDialogButton"
 
 function ChatSection({ onSendMessage, containerClassName = "" }) {
   const { messages, isLoading, error } = useChatStore()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [inputMessage, setInputMessage] = useState("")
-  const [uploadingFiles, setUploadingFiles] = useState([])
+  const [attachmentFiles, setAttachmentFiles] = useState([])
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
   const role = useUserRole()
   const [isGenerating, setIsGenerating] = useState(false)
-  const [selectedTemplate, setSelectedTemplate] = useState(null)
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
@@ -46,12 +44,13 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       const userMessage = {
         role: "user",
         content: inputMessage,
-        attachments: uploadingFiles.map(({ s3MarkdownPath }) => s3MarkdownPath),
+        attachments: attachmentFiles.map(({ original_url }) => original_url),
+        attachmentsContent: attachmentFiles.map(({ markdown_content }) => markdown_content),
       }
-
+      console.log("userMessage: ", userMessage, "\n\n")
       onSendMessage(userMessage)
       setInputMessage("")
-      setUploadingFiles([])
+      setAttachmentFiles([])
     } catch (error) {
       return
     }
@@ -96,7 +95,89 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     }
   }
 
-  const handleFileSelect = async (e) => {
+  const handleKnowledgeBaseAttachment = async (file) => {
+    // Add the file to attachmentFiles with "loading" status
+    const fileIndex = attachmentFiles.length
+    setAttachmentFiles((currentFiles) => [
+      ...currentFiles,
+      { name: file.name, original_url: file.path, status: "loading" },
+    ])
+
+    try {
+      // Step 1. Download the file from S3
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(file.path)}`,
+      )
+
+      if (!response.ok) {
+        throw new Error(`Failed to get download URL: ${response.statusText}`)
+      }
+
+      const data = await response.json()
+      const downloadUrl = data.url
+
+      if (!downloadUrl) {
+        throw new Error(`Failed to get download URL for file: ${file.name}`)
+      }
+
+      // Fetch the file content using the presigned URL
+      const fileResponse = await fetch(downloadUrl)
+
+      if (!fileResponse.ok) {
+        throw new Error(`Failed to download file: ${fileResponse.statusText}`)
+      }
+
+      const fileBlob = await fileResponse.blob()
+      const fileObject = new File([fileBlob], file.name, {
+        type: fileBlob.type || "application/octet-stream",
+      })
+
+      const formData = new FormData()
+      formData.append("file", fileObject)
+
+      // Step 2.Convert file to markdown
+      const convertResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/convert-to-markdown`, {
+        method: "POST",
+        body: formData,
+      })
+
+      if (!convertResponse.ok) {
+        throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
+      }
+
+      const markdownContent = await convertResponse.text()
+
+      setAttachmentFiles((currentFiles) => {
+        const newFiles = [...currentFiles]
+        newFiles[fileIndex] = {
+          name: file.name,
+          original_url: file.path,
+          markdown_content: markdownContent,
+          status: "completed",
+        }
+        return newFiles
+      })
+    } catch (error) {
+      console.error(`Error processing knowledge base file ${file.name}:`, error)
+
+      // Remove the file from attachmentFiles
+      setAttachmentFiles((currentFiles) => {
+        const newFiles = [...currentFiles]
+        if (newFiles[fileIndex]) {
+          newFiles.splice(fileIndex, 1)
+        }
+        return newFiles
+      })
+
+      toast({
+        title: "Error",
+        description: `Failed to process file: ${file.name}`,
+        variant: "destructive",
+      })
+    }
+  }
+
+  const handleLocalAttachment = async (e) => {
     const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
 
     if (hasInvalidFiles) {
@@ -112,58 +193,71 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     setIsUploading(true)
 
     try {
-      setUploadingFiles((currentFiles) => [
+      // Add files to attachment state first with "uploading" status
+      setAttachmentFiles((currentFiles) => [
         ...currentFiles,
         ...validFiles.map((file) => ({
-          file,
-          status: "loading",
+          name: file.name,
+          status: "uploading",
         })),
       ])
 
-      for (const file of validFiles) {
-        try {
-          console.log("uploading: ", file.name)
-          const { original_url, markdown_url } = await uploadChatAttachment(file)
+      for (let i = 0; i < validFiles.length; i++) {
+        const file = validFiles[i]
+        const fileIndex = attachmentFiles.length + i
 
-          setUploadingFiles((current) =>
-            current.map((f) =>
-              f.file.name === file.name
-                ? {
-                    ...f,
-                    status: "completed",
-                    s3OriginalPath: original_url,
-                    s3MarkdownPath: markdown_url,
-                  }
-                : f,
-            ),
-          )
+        try {
+          // Step 1: Upload file to S3
+          const original_url = await uploadFileToS3(file, S3Folder.CHAT_UPLOADS_ORIGINAL)
+
+          // Step 2: Convert file to markdown
+          const formData = new FormData()
+          formData.append("file", file)
+
+          const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/convert-to-markdown`, {
+            method: "POST",
+            body: formData,
+          })
+
+          if (!response.ok) {
+            throw new Error(`Failed to convert file to markdown: ${response.statusText}`)
+          }
+
+          const markdownContent = await response.text()
+
+          // Update this specific file's status to completed and add the content
+          setAttachmentFiles((currentFiles) => {
+            const newFiles = [...currentFiles]
+            newFiles[fileIndex] = {
+              name: file.name,
+              original_url: original_url,
+              markdown_content: markdownContent,
+              status: "completed",
+            }
+            return newFiles
+          })
         } catch (error) {
-          setUploadingFiles((current) => current.filter((f) => f.file.name !== file.name))
-          console.error("Upload error:", error)
+          console.error(`Error processing file ${file.name}:`, error)
+
+          // Remove the failed file from attachmentFiles
+          setAttachmentFiles((currentFiles) => currentFiles.filter((_, index) => index !== fileIndex))
+
           toast({
+            title: "Error",
+            description: `Failed to process ${file.name}. Please try again.`,
             variant: "destructive",
-            title: "Upload failed",
-            description: `Failed to upload ${file.name}`,
           })
         }
       }
     } catch (error) {
-      console.error("Error processing files:", error)
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Failed to process files",
-      })
+      console.error("Error processing attachments:", error)
     } finally {
       setIsUploading(false)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
     }
   }
 
   const removeFile = (index) => {
-    setUploadingFiles((current) => current.filter((_, i) => i !== index))
+    setAttachmentFiles((current) => current.filter((_, i) => i !== index))
   }
 
   const handleSearchKnowledge = () => {
@@ -172,19 +266,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       content: "I want to search the knowledge base for 4 relevant documents.",
     }
     onSendMessage(userMessage)
-  }
-
-  const handleApplyTemplate = (template) => {
-    setSelectedTemplate(template)
-    const userMessage = {
-      role: "user",
-      content: `I want to create a document using the [TEMPLATE_PATH]${template.path}[/TEMPLATE_PATH] template.`,
-      template_url: template.path,
-    }
-    onSendMessage(userMessage)
-
-    // Replace URL without triggering a full navigation (and therefore re-rendering)
-    router.replace(`/chat?template=${template.name}`, undefined, { shallow: true })
   }
 
   /* START - Scrolling behaviour */
@@ -255,16 +336,16 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         <div className="sticky bottom-0 mt-2 w-full bg-background">
           <div className="w-full bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur">
             <div className="flex flex-col w-full">
-              {uploadingFiles.length > 0 && (
+              {attachmentFiles.length > 0 && (
                 <div className="w-full flex flex-wrap gap-2 p-6 pb-0">
-                  {uploadingFiles.map((file, index) => (
+                  {attachmentFiles.map((file, index) => (
                     <div key={index} className="flex items-center justify-between w-[280px] bg-gray-100 rounded-lg p-3">
                       <div className="flex items-center gap-2 flex-1 min-w-0">
                         <Image src="/attached-file.svg" alt="Document" width={24} height={24} />
-                        <span className="text-sm text-gray-700 truncate">{file.file.name}</span>
+                        <span className="text-sm text-gray-700 truncate">{file.name}</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        {file.status === "loading" && <Loader2 className="h-4 w-4 animate-spin text-gray-700" />}
+                        {file.status === "uploading" && <Loader2 className="h-4 w-4 animate-spin text-gray-700" />}
                         <button className="ml-2 text-gray-400 hover:text-gray-600" onClick={() => removeFile(index)}>
                           <X className="h-4 w-4" />
                         </button>
@@ -282,10 +363,10 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
                   fileInputRef={fileInputRef}
-                  onFileChange={handleFileSelect}
+                  onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
+                  onLocalAttachmentChange={handleLocalAttachment}
                   onSearchKnowledge={handleSearchKnowledge}
                   onGenerateDocument={handleGenerateContract}
-                  handleApplyTemplate={handleApplyTemplate}
                 />
               </div>
             </div>

@@ -1,9 +1,11 @@
 import boto3
 from litellm import acompletion
+from fastapi import UploadFile
 
 from config import settings
 from models.document import Message
 from models.tiptap.node import Document, Generation, PromptField
+from services.file_extraction_service import FileExtraction
 
 
 class DocumentService:
@@ -15,6 +17,7 @@ class DocumentService:
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
+        self.file_extraction = FileExtraction()
 
     async def get_document(self, template_url: str) -> Document:
         try:
@@ -80,3 +83,7 @@ class DocumentService:
         except Exception as e:
             print(f"Error saving document to S3: {str(e)}")
             raise e
+
+    async def convert_file_to_markdown(self, file: UploadFile) -> str:
+        """Delegate to the file extraction service for conversion"""
+        return await self.file_extraction.convert_file_to_markdown(file)

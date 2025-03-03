@@ -1,10 +1,10 @@
 import json
 from typing import AsyncGenerator
 
-from fastapi import APIRouter, UploadFile
+from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
 
-from models.chat import ChatRequest, ChatAttachmentResponse
+from models.chat import ChatRequest
 from services.chat_service import ChatService
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -34,18 +34,3 @@ async def send_message(chat_request: ChatRequest) -> StreamingResponse:
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
-@router.post("/upload-attachment", response_model=ChatAttachmentResponse)
-async def upload_attachment(file: UploadFile) -> ChatAttachmentResponse:
-    """Upload and process a file attachment for chat.
-    Handles both uploading to S3 and extracting markdown content synchronously."""
-
-    chat_service = ChatService()
-    try:
-        result = await chat_service.upload_chat_attachment(file)
-        return result
-    except Exception as e:
-        # Let the service handle specific exceptions and cleanup
-        # Just pass through the HTTPException
-        raise

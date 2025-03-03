@@ -128,35 +128,6 @@ export async function deleteFileFromKnowledgeBase(file) {
   })
 }
 
-export async function uploadChatAttachment(file, onProgress = null) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    const formData = new FormData()
-    formData.append("file", file)
-
-    xhr.addEventListener("load", () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        // Set progress to 100% when complete, we don't have a way to track progress yet
-        onProgress?.(file.name, 100)
-        resolve(JSON.parse(xhr.response))
-      } else {
-        const errorMessage = (() => {
-          try {
-            return JSON.parse(xhr.response).detail || "Upload failed"
-          } catch {
-            return "Upload failed"
-          }
-        })()
-        reject(new Error(errorMessage))
-      }
-    })
-
-    xhr.addEventListener("error", () => reject(new Error("Upload failed")))
-    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/chat/upload-attachment`)
-    xhr.send(formData)
-  })
-}
-
 export async function getDownloadUrl(key, view = false) {
   const response = await fetch(
     `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +

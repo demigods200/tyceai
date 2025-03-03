@@ -1,7 +1,5 @@
 import { useState } from "react"
-import Image from "next/image"
 import { useFileManager } from "@/hooks/use-file-manager"
-import { S3Folder } from "@/services/s3Service"
 import { ChevronRight } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -17,7 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
-const TEMPLATE_CATEGORIES = [
+const FOLDER_CATEGORIES = [
   { id: "sows", name: "SOWs" },
   { id: "msas", name: "MSAs" },
   { id: "ndas", name: "NDAs" },
@@ -27,7 +25,7 @@ const TEMPLATE_CATEGORIES = [
   { id: "employment-contracts", name: "Employment Contracts" },
 ]
 
-function TemplateCard({ template, isSelected, onClick }) {
+function FileCard({ file, isSelected, onClick }) {
   return (
     <Button
       variant="outline"
@@ -38,40 +36,37 @@ function TemplateCard({ template, isSelected, onClick }) {
         "size-32 items-start justify-start p-4 gap-2 border-white text-wrap text-left",
         isSelected ? "border-2 border-primary bg-primary/10 ring-2 ring-primary/20" : "hover:border-primary/50",
       )}
-      onClick={() => onClick(template)}>
-      {template.name.replace(/\.[^/.]+$/, "")}
+      onClick={() => onClick(file)}>
+      {file.name.replace(/\.[^/.]+$/, "")}
     </Button>
   )
 }
 
-export function TemplatesDialogButton({ onApplyTemplate }) {
+export function FileSelectorDialog({ folder, buttonText, onApply }) {
   const [selectedCategory, setSelectedCategory] = useState("sows")
-  const [selectedTemplate, setSelectedTemplate] = useState(null)
-  const [currentPath, setCurrentPath] = useState([""])
-  const { files: templates, isLoading } = useFileManager(S3Folder.TEMPLATES, {
-    path: currentPath.join("/"),
-  })
+  const [selectedFile, setSelectedFile] = useState(null)
+  const { files, isLoading } = useFileManager(folder)
 
-  // TODO: Filter templates by category. Right now we just show all templates for every category.
-  const filteredTemplates = templates
+  // TODO: Filter files by category. Right now we just show all files for every category.
+  const filteredFiles = files
 
   const handleApply = () => {
-    if (selectedTemplate) {
-      onApplyTemplate(selectedTemplate)
+    if (selectedFile) {
+      onApply(selectedFile)
     }
   }
 
   return (
-    <Dialog onOpenChange={(open) => !open && setSelectedTemplate(null)}>
+    <Dialog onOpenChange={(open) => !open && setSelectedFile(null)}>
       <DialogTrigger asChild>
         <Button variant="default" size="sm" className="bg-transparent text-black font-semibold hover:bg-white">
-          <Image src="/templates-blue.svg" alt="Select template" width={16} height={16} className="mr-2" />
-          Template
+          <span className="text-blue-500">@</span>
+          {buttonText}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[900px]">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-semibold">Templates</DialogTitle>
+          <DialogTitle className="text-2xl font-semibold">Files</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
@@ -82,7 +77,7 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
           <div className="flex gap-6">
             {/* Categories sidebar */}
             <div className="w-64 p-4 rounded-lg border border-gray-200">
-              {TEMPLATE_CATEGORIES.map((category) => (
+              {FOLDER_CATEGORIES.map((category) => (
                 <Button
                   key={category.id}
                   variant="ghost"
@@ -94,19 +89,19 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
               ))}
             </div>
 
-            {/* Templates grid */}
+            {/* Files grid */}
             <div className="flex-1 flex flex-col gap-4">
-              <DialogDescription>Select a template:</DialogDescription>
+              <DialogDescription>Select a file:</DialogDescription>
               <div className="flex flex-wrap gap-6">
-                {filteredTemplates.map(
-                  (template) =>
-                    template.name &&
-                    !template.isFolder && (
-                      <TemplateCard
-                        key={template.path}
-                        template={template}
-                        isSelected={selectedTemplate?.path === template.path}
-                        onClick={setSelectedTemplate}
+                {filteredFiles.map(
+                  (file) =>
+                    file.name &&
+                    !file.isFolder && (
+                      <FileCard
+                        key={file.path}
+                        file={file}
+                        isSelected={selectedFile?.path === file.path}
+                        onClick={setSelectedFile}
                       />
                     ),
                 )}
@@ -122,7 +117,7 @@ export function TemplatesDialogButton({ onApplyTemplate }) {
             </Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button variant="primary-outline" size="wide" onClick={handleApply} disabled={!selectedTemplate}>
+            <Button variant="primary-outline" size="wide" onClick={handleApply} disabled={!selectedFile}>
               Apply
             </Button>
           </DialogClose>
