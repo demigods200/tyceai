@@ -19,8 +19,9 @@ import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
+import { createNewDocument } from "./utils"
 
-export default function TopMenu({ fileName, onRename, menuActions, createNewDocument }) {
+export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
 

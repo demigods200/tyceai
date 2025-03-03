@@ -69,15 +69,7 @@ const handleDragAndDrop = (view, event, slice, moved) => {
   return false
 }
 
-export default function TiptapEditor({
-  content,
-  children,
-  className,
-  fileName,
-  onRename,
-  menuActions,
-  createNewDocument,
-}) {
+export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
   try {
     if (content) {
       content = JSON.parse(content)
@@ -138,12 +130,7 @@ export default function TiptapEditor({
       }}
       slotBefore={
         <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
-          <TopMenu
-            fileName={fileName}
-            onRename={onRename}
-            menuActions={menuActions}
-            createNewDocument={createNewDocument}
-          />
+          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
         </div>
       }
