@@ -15,16 +15,6 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
-const FOLDER_CATEGORIES = [
-  { id: "sows", name: "SOWs" },
-  { id: "msas", name: "MSAs" },
-  { id: "ndas", name: "NDAs" },
-  { id: "order-forms", name: "Order Forms" },
-  { id: "vendor-agreements", name: "Vendor Agreements" },
-  { id: "ma", name: "M&A" },
-  { id: "employment-contracts", name: "Employment Contracts" },
-]
-
 function FileCard({ file, isSelected, onClick }) {
   return (
     <Button
@@ -43,12 +33,11 @@ function FileCard({ file, isSelected, onClick }) {
 }
 
 export function FileSelectorDialog({ folder, buttonText, onApply }) {
-  const [selectedCategory, setSelectedCategory] = useState("sows")
   const [selectedFile, setSelectedFile] = useState(null)
-  const { files, isLoading } = useFileManager(folder)
-
-  // TODO: Filter files by category. Right now we just show all files for every category.
-  const filteredFiles = files
+  const [currentPath, setCurrentPath] = useState([])
+  const { files, rootFolders, isLoading } = useFileManager(folder, {
+    path: currentPath,
+  })
 
   const handleApply = () => {
     if (selectedFile) {
@@ -75,15 +64,17 @@ export function FileSelectorDialog({ folder, buttonText, onApply }) {
           </div>
         ) : (
           <div className="flex gap-6">
-            {/* Categories sidebar */}
+            {/* Folders sidebar */}
             <div className="w-64 p-4 rounded-lg border border-gray-200">
-              {FOLDER_CATEGORIES.map((category) => (
+              {rootFolders.map((folder) => (
                 <Button
-                  key={category.id}
+                  key={folder.path}
                   variant="ghost"
-                  className={cn("w-full justify-between mb-2", selectedCategory === category.id && "bg-primary/10")}
-                  onClick={() => setSelectedCategory(category.id)}>
-                  {category.name}
+                  className={cn("w-full justify-between mb-2", currentPath[0] === folder.name && "bg-primary/10")}
+                  onClick={() => {
+                    setCurrentPath([folder.name])
+                  }}>
+                  {folder.name}
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               ))}
@@ -93,7 +84,7 @@ export function FileSelectorDialog({ folder, buttonText, onApply }) {
             <div className="flex-1 flex flex-col gap-4">
               <DialogDescription>Select a file:</DialogDescription>
               <div className="flex flex-wrap gap-6">
-                {filteredFiles.map(
+                {files.map(
                   (file) =>
                     file.name &&
                     !file.isFolder && (
