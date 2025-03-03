@@ -6,6 +6,7 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 import asyncio
 import logging
+import pytest
 
 from sqlalchemy import text
 
@@ -14,7 +15,7 @@ from db.session import get_db_session
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-
+@pytest.mark.asyncio
 async def test_connection():
     try:
         async with get_db_session() as session:

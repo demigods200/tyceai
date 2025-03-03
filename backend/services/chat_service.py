@@ -9,7 +9,7 @@ from litellm import acompletion
 from config import settings
 from models.chat import AssistantMessage, Message, UserMessage, ChatAttachmentResponse
 from models.s3 import S3Folder
-from services.tools import generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool
+from services.tools import  search_knowledge_base_tool
 from services.file_extraction_service import FileExtraction
 
 
@@ -53,56 +53,9 @@ class ChatService:
 
         return prompt_fields
 
-    async def generate_prompt_questions(self, prompt_fields: List[Dict[str, str]], messages_content: str) -> str:
-        """Generate ordered questions for prompt fields using OpenAI"""
-        prompt_text = "\n".join(
-            [f"Field: {field['field_name']}\nPrompt Description: {field['prompt']}" for field in prompt_fields]
-        )
-
-        message_prompt = f"""
-`prompt_fields`:
-\"\"\"
-{prompt_text}
-\"\"\"
-The above prompt_fields are the parts/fields of the document that needs to be generated / filled-in which are taken from the contract template.
-
-`messages_content`:
-\"\"\"
-{messages_content}
-\"\"\"
-The above messages_content is the context information that user has provided in the chat (can include attached documents like meeting notes, transcripts and email threads) which you need to use to fill in the prompt fields.
-
-I want you to do the following: produce specific questions to gather information to fill-in each prompt field that can't be answered from the messages_content alone.
-Each Prompt Description in the prompt_fields describes what should be filled-in into that Field. You have to use the content in the messages_content to try to fill-in the fields. So in the case of the content in messages_content doesn't have the information to fill-in the field, you need generate questions to gather information from the user. Don't ask questions that can be answered by the content in the messages_content. You can consolidate some questions that are similar into one question (e.g. start and end date of the project can be asked in one question). In the `messages_content` do not take any information from similar projects, only take information relating to what the user gave about this project specifically.
-You need to output response in JSON format like so:
-{{
-    "field_names": [
-        {{ "prompt_field1": "prompt1", "question": "question1" }},
-        {{ "prompt_field2": "prompt2", "question": "question2" }},
-    ]
-}}
-Note, if the prompt field can be filled in from the messages_content, you should not even produce a prompt_field object/dict (and corresponding question) in the json output."""
-        message_prompt += "\nTry to only ask 3 questions which related to these topics: 1) start and end date of the project (ask in one question! DO NOT ask separate questions for start and end date), 2) scope of work, 3) pricing, what is included in price. You must ask 3 questions, no less and no more, even if the user has provided information for some of the fields!"  # TODO: delete this
-        messages = [{"role": "user", "content": message_prompt}]
-
-        try:
-            response = await acompletion(
-                model=settings.MODEL,
-                messages=messages,
-                temperature=0.1,
-                stream=False,
-                response_format={"type": "json_object"},
-                timeout=30,
-                max_retries=3,
-            )
-            return response.choices[0].message.content
-        except Exception as e:
-            print(f"Error generating questions: {str(e)}")
-            raise
-
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant for various teams across the company called Tyce, you are helping an employee of a company to draft and generate a contract like Statement of Work or Master Service Agreement or NDA, etc...
-User might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of contracts using a template file, 3) search for relevant documents from a knowledge base, 4) ask questions to user to understand missing information required to generate a contract. User could provide more context about the deal/project that will be used in contract generation. However, most often that context will not have full information to fill in the template fields. In that case you will have access to the tool called `generate-questions_to_fill_missing_information` to generate questions to ask the user to provide more information.
+User might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of contracts using a template file, 3) search for relevant documents from a knowledge base, 4) ask questions to user to understand missing information required to generate a contract. User could provide more context about the deal/project that will be used in contract generation.
 
 To the first user message, you must respond to ask user to provide / attach any relevant information to the project in 1 sentence.
 After this first message, you can answer user's questions or trigger tools or do as usual AI assistant would do (i.e. follow instructions).
@@ -187,7 +140,7 @@ After this first message, you can answer user's questions or trigger tools or do
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.1,
-                tools=[generate_questions_to_fill_missing_information_tool, search_knowledge_base_tool],
+                tools=[search_knowledge_base_tool],
                 tool_choice="auto",
             )
 

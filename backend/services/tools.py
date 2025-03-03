@@ -6,28 +6,6 @@ class ToolDefinition(TypedDict):
     function: dict
 
 
-generate_questions_to_fill_missing_information_tool: ToolDefinition = {
-    "type": "function",
-    "function": {
-        "name": "generate_questions_to_fill_missing_information",
-        "description": "generate_questions_to_fill_missing_information generates a list of questions that will help generate a contract. When user selects a template in the UI with intent to generate a contract, this tool would help the user to fill out any missing information that is needed to generate a contract by providing a list of questions. Then the assistant has the context of what assistant could ask and user would be answering the questions one by one. This tool should be triggered when: 1) user asks what remaining information is needed to generate a contract, 2) users asks to answer questions to fill out the template, and 3) in case user hasn't generated a contract yet, user could ask to generate a contract which would trigger this tool. After the questions are generated, the assistant will ask a question one by one to the user with a prefix of 'Question x/n:' where x is current question and n is the total number of questions.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "template_url": {
-                    "type": "string",
-                    "description": "The S3 URL/path of the template file to generate questions from.",
-                },
-                "significant_project_info": {
-                    "type": "string",
-                    "description": "Signficant project information about the project/deal that will be used in contract generation. For example: scope, requirements, timeline, pricing, etc.",
-                },
-            },
-            "required": ["template_url", "significant_project_info"],
-        },
-    },
-}
-
 search_knowledge_base_tool: ToolDefinition = {
     "type": "function",
     "function": {

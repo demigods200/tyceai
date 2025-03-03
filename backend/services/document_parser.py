@@ -1,4 +1,6 @@
 import logging
+import base64
+from io import BytesIO
 from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -116,6 +118,37 @@ class DocumentParser:
             print("Failed to parse numbering definitions:", e)
             raise e
 
+    def extract_image(self, image_rel) -> node.Image | None:
+        """Extract image from document and convert to base64"""
+        print("image_rel: ", image_rel)
+        try:
+            # Get the image part directly from the relationship
+            # The image_rel is already the relationship object, not just a reference
+            image_part = image_rel.target_part
+
+            # Get image data and content type
+            image_bytes = BytesIO(image_part.blob)
+            content_type = image_part.content_type
+
+            # Convert to base64
+            base64_data = base64.b64encode(image_bytes.getvalue()).decode('utf-8')
+            src = f"data:{content_type};base64,{base64_data}"
+
+            # Create image node
+            image_node = node.Image(
+                attrs=node.Image.Attrs(
+                    src=src,
+                    alt=image_rel.target_ref,
+                    title=image_rel.target_ref
+                )
+            )
+
+            return image_node
+        except Exception as e:
+            print(f"Failed to extract image: {e}")
+            logger.error(f"Failed to extract image: {e}")
+            return None
+
     def parse_table(self, table: Table):
         while not isinstance(self._current_node, node.Page):
             self._current_node = self._current_node._parent
@@ -217,6 +250,12 @@ class DocumentParser:
         marks.add(textstyle_node)
         return marks
 
+    def process_run(self, run: Run, marks: set[Marks]) -> None:
+        """Process a run, handling both images and text"""
+        has_images = self.process_run_images(run)
+        if not has_images or run.text:
+            self.parse_run(run, marks)
+
     def parse_paragraph(
         self,
         paragraph: Paragraph,
@@ -251,12 +290,37 @@ class DocumentParser:
         with self.create_node(node_type, attrs=paragraph_style):
             for inner in paragraph.iter_inner_content():
                 if isinstance(inner, Run):
-                    self.parse_run(inner, marks)
+                    self.process_run(inner, marks)
                     continue
                 link_mark = Link(attrs=Link.Attrs(href=inner.url))
                 marks.add(link_mark)
                 for run in inner.runs:
-                    self.parse_run(run, marks)
+                    self.process_run(run, marks)
+
+    def process_run_images(self, run: Run) -> bool:
+        """Process images in a run and return True if images were found"""
+        found_images = False
+
+        # Look for drawings in the run's XML
+        for element in run._element.findall(".//w:drawing", run._element.nsmap):
+            blip = element.find(".//a:blip", {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"})
+            if blip is not None:
+                # Get the relationship ID
+                embed_id = blip.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed")
+                if embed_id:
+                    # Get the relationship
+                    try:
+                        image_rel = run.part.rels[embed_id]
+                        # Extract the image and create an Image node
+                        image_node = self.extract_image(image_rel)
+                        if image_node:
+                            # Add the image node to the current node's content
+                            self._current_node.content.append(image_node)
+                            found_images = True
+                    except KeyError:
+                        logger.warning(f"Could not find relationship with ID {embed_id}")
+
+        return found_images
 
     def parse_run(self, run: Run, default_marks: set[Marks] | None = None):
         if not run.text:

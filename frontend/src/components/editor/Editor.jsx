@@ -1,13 +1,37 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
+import { uploadFileToS3 } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
 import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
 import WorkflowSidebar from "./WorkflowSidebar"
+
+function getEmptyDocumentContent() {
+  return {
+    type: "doc",
+    content: [
+      {
+        type: "page",
+        attrs: {
+          marginTop: 96,
+          marginBottom: 96,
+          marginLeft: 96,
+          marginRight: 96,
+        },
+        content: [
+          {
+            type: "paragraph",
+            attrs: {},
+            content: [],
+          },
+        ],
+      },
+    ],
+  }
+}
 
 export default function Editor({ documentUrl, isChatOpen }) {
   const saveTimeoutRef = useRef(null)
@@ -22,32 +46,37 @@ export default function Editor({ documentUrl, isChatOpen }) {
     async function loadDocument() {
       if (!documentUrl) {
         setIsDocumentLoading(false)
-        setDocumentLoadError("No document ID provided")
         return
       }
 
       setIsDocumentLoading(true)
       setDocumentLoadError(null)
 
+      // Default to empty document - will be used in all error cases
+      let documentContent = JSON.stringify(getEmptyDocumentContent())
+
       try {
+        // Try to load existing document
         const s3Key = documentUrl
         const documentUrlResponse = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(s3Key)}`,
         )
-        if (!documentUrlResponse.ok) {
-          throw new Error("Failed to get document URL")
+
+        // Only proceed if we got a successful response
+        if (documentUrlResponse.ok) {
+          const { url } = await documentUrlResponse.json()
+          const documentResponse = await fetch(url)
+          // Only use the loaded content if the fetch was successful
+          if (documentResponse.ok) {
+            documentContent = await documentResponse.text()
+          }
         }
-        const { url } = await documentUrlResponse.json()
-        const documentResponse = await fetch(url)
-        if (!documentResponse.ok) {
-          throw new Error("Failed to load document")
-        }
-        const documentContent = await documentResponse.text()
-        setInitialContent(documentContent)
       } catch (error) {
         console.error("Error loading document:", error)
-        setDocumentLoadError("Error loading document. Please try again later.")
+        // We'll use the default empty document
       } finally {
+        // Always set content (either loaded or empty) and finish loading
+        setInitialContent(documentContent)
         setIsDocumentLoading(false)
       }
     }

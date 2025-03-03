@@ -35,6 +35,40 @@ import Signature from "@/tiptap/extensions/Signature"
 
 import BubbleMenu from "./BubbleMenu"
 
+const handleDragAndDrop = (view, event, slice, moved) => {
+  if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
+    const files = event.dataTransfer.files
+    const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY })
+
+    if (!coordinates) return false
+
+    Array.from(files).forEach((file) => {
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          try {
+            const base64 = e.target.result
+            const transaction = view.state.tr.insert(
+              coordinates.pos,
+              view.state.schema.nodes.image.create({ src: base64, title: file.name }),
+            )
+            view.dispatch(transaction)
+          } catch (error) {
+            console.error("Error inserting image:", error)
+          }
+        }
+        reader.onerror = () => {
+          console.error("Error reading file:", file.name)
+        }
+        reader.readAsDataURL(file)
+      }
+    })
+
+    return true
+  }
+  return false
+}
+
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
   try {
     if (content) {
@@ -51,7 +85,10 @@ export default function TiptapEditor({ content, children, className, fileName, o
         }),
         Underline,
         Link,
-        Image,
+        Image.configure({
+          inline: true,
+          allowBase64: true,
+        }),
         Color,
         FontFamily,
         FontSize,
@@ -89,6 +126,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
           class: "focus:outline-none max-w-full",
           "data-show-generated": true,
         },
+        handleDrop: handleDragAndDrop,
       }}
       slotBefore={
         <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">

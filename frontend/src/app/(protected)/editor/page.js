@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useSearchParams } from "next/navigation"
 
 import ChatSidebar from "@/components/chat/ChatSidebar"
 import Editor from "@/components/editor/Editor"
+import { createNewDocument } from "@/components/editor/utils"
 import { withSuspense } from "@/components/shared/withSuspense"
 
 function EditorContent() {
@@ -17,6 +18,13 @@ function EditorContent() {
   })
 
   const [splitPosition, setSplitPosition] = useState(50)
+
+  useEffect(() => {
+    if (!documentUrl) {
+      // Redirect to a new document if no documentUrl is provided
+      createNewDocument()
+    }
+  }, [documentUrl, createNewDocument])
 
   return (
     <div id="split-container" className="flex h-full ">
