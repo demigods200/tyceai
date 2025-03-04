@@ -44,8 +44,8 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
       const userMessage = {
         role: "user",
         content: inputMessage,
-        attachments: attachmentFiles.map(({ original_url }) => original_url),
-        attachmentsContent: attachmentFiles.map(({ markdown_content }) => markdown_content),
+        attachments: attachmentFiles.map(({ filepath }) => filepath),
+        attachmentsContent: attachmentFiles.map(({ content }) => content),
       }
       console.log("userMessage: ", userMessage, "\n\n")
       onSendMessage(userMessage)
@@ -95,12 +95,17 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
     }
   }
 
+  const handleCurrentFileAttachment = (attachment) => {
+    setAttachmentFiles((currentFiles) => [...currentFiles, attachment])
+    console.log(attachmentFiles)
+  }
+
   const handleKnowledgeBaseAttachment = async (file) => {
     // Add the file to attachmentFiles with "loading" status
     const fileIndex = attachmentFiles.length
     setAttachmentFiles((currentFiles) => [
       ...currentFiles,
-      { name: file.name, original_url: file.path, status: "loading" },
+      { name: file.name, filepath: file.path, status: "uploading" },
     ])
 
     try {
@@ -145,14 +150,14 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
       }
 
-      const markdownContent = await convertResponse.text()
+      const content = await convertResponse.text()
 
       setAttachmentFiles((currentFiles) => {
         const newFiles = [...currentFiles]
         newFiles[fileIndex] = {
           name: file.name,
-          original_url: file.path,
-          markdown_content: markdownContent,
+          filepath: file.path,
+          content: content,
           status: "completed",
         }
         return newFiles
@@ -208,7 +213,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
         try {
           // Step 1: Upload file to S3
-          const original_url = await uploadFileToS3(file, S3Folder.CHAT_UPLOADS_ORIGINAL)
+          const filepath = await uploadFileToS3(file, S3Folder.CHAT_UPLOADS_ORIGINAL)
 
           // Step 2: Convert file to markdown
           const formData = new FormData()
@@ -223,15 +228,15 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
             throw new Error(`Failed to convert file to markdown: ${response.statusText}`)
           }
 
-          const markdownContent = await response.text()
+          const content = await response.text()
 
           // Update this specific file's status to completed and add the content
           setAttachmentFiles((currentFiles) => {
             const newFiles = [...currentFiles]
             newFiles[fileIndex] = {
               name: file.name,
-              original_url: original_url,
-              markdown_content: markdownContent,
+              filepath: filepath,
+              content: content,
               status: "completed",
             }
             return newFiles
@@ -363,6 +368,7 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
                   fileInputRef={fileInputRef}
+                  onCurrentFileAttachmentChange={handleCurrentFileAttachment}
                   onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
                   onLocalAttachmentChange={handleLocalAttachment}
                   onSearchKnowledge={handleSearchKnowledge}

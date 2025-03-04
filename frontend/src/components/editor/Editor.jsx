@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useEditorStore } from "@/hooks/use-editor-store"
 import { uploadFileToS3 } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
@@ -41,6 +42,8 @@ export default function Editor({ documentUrl, isChatOpen }) {
   const [initialContent, setInitialContent] = useState(null)
   const [documentLoadError, setDocumentLoadError] = useState(null)
   const [isWorkflowOpen, setIsWorkflowOpen] = useState(false)
+  const setFilepath = useEditorStore((state) => state.setFilepath)
+  const setEditorContent = useEditorStore((state) => state.setEditorContent)
 
   useEffect(() => {
     async function loadDocument() {
@@ -84,6 +87,21 @@ export default function Editor({ documentUrl, isChatOpen }) {
     loadDocument()
   }, [documentUrl])
 
+  // Update filename when URL changes
+  useEffect(() => {
+    if (documentUrl) {
+      setFilepath(documentUrl)
+      console.log(documentUrl)
+    }
+  }, [documentUrl, setFilepath])
+
+  // Clear global editor content state when component unmounts
+  useEffect(() => {
+    return () => {
+      useEditorStore.getState().clearEditorContent()
+    }
+  }, [])
+
   const saveDocument = async (content) => {
     if (!documentUrl || isSaving) return
 
@@ -121,18 +139,25 @@ export default function Editor({ documentUrl, isChatOpen }) {
 
   function AutoSave() {
     const { editor } = useCurrentEditor()
+    editor.on("create", () => {
+      const content = editor.getJSON()
+      setEditorContent(content)
+    })
     editor.on("update", () => {
-      // Don't save if we're still loading or have an error
       if (isDocumentLoading || documentLoadError || !documentUrl) return
 
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)
       }
+
+      // Update global state
+      const content = editor.getJSON()
+      setEditorContent(content)
+
       saveTimeoutRef.current = setTimeout(() => {
-        saveDocument(JSON.stringify(editor.getJSON()))
+        saveDocument(JSON.stringify(content))
       }, 2000)
     })
-
     return null
   }
 
