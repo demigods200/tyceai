@@ -5,29 +5,30 @@ import { pageBreakPluginKey } from "./page-break-plugin"
 export default function Component(props) {
   const { editor } = useCurrentEditor()
   const { marginTop, marginBottom, marginLeft, marginRight, pageHeight } = props.node.attrs
-  const padding = {
-    paddingTop: `${marginTop}px`,
-    paddingBottom: `${marginBottom}px`,
-    paddingLeft: `${marginLeft}px`,
-    paddingRight: `${marginRight}px`,
-  }
   const state = pageBreakPluginKey.getState(editor.state)
-  const noOfPages = state.noOfPages + 1
+  const noOfPages = state.noOfPages
+  const minHeight = noOfPages === 1 ? pageHeight : noOfPages * pageHeight - marginTop - marginBottom
 
   return (
     <NodeViewWrapper>
       <section
         className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none overflow-x-hidden"
         style={{
-          minHeight: noOfPages * pageHeight - marginTop - marginBottom,
+          minHeight,
           width: props.node.attrs.pageWidth,
           overflowX: "clip",
           color: "black",
           fontFamily: "Times New Roman",
           userSelect: "none",
-          ...padding,
         }}>
-        <NodeViewContent className="content" />
+        <NodeViewContent
+          style={{
+            marginTop,
+            marginBottom,
+            marginLeft,
+            marginRight,
+          }}
+        />
       </section>
     </NodeViewWrapper>
   )

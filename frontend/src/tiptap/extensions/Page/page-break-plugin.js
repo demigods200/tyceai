@@ -4,6 +4,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view"
 /**
  * @typedef {Object} breakPoint
  * @property {number} pos
+ * @property {number} pageNo
  */
 
 /**
@@ -12,7 +13,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view"
  */
 function findBreaks(editor, doc) {
   /** @type breakPoint[] */
-  const breaksPoints = []
+  const breakPoints = []
   let height = 0
 
   const { marginTop, marginBottom, pageHeight } = doc.child(0).attrs // page attrs
@@ -22,12 +23,12 @@ function findBreaks(editor, doc) {
     //   breaksPoints.push({ pos })
     //   height = 0
     // }
-    if (["tableRow", "paragraph", "heading"].includes(node.type.name)) {
+    if (["tableRow", "paragraph", "heading", "image"].includes(node.type.name)) {
       const domNode = editor.view.nodeDOM(pos)
       const nodeHeight = domNode?.clientHeight ?? 21
       height += nodeHeight
       if (height >= maxHeight) {
-        breaksPoints.push({ pos })
+        breakPoints.push({ pageNo: breakPoints.length + 1, pos })
         height = nodeHeight
       }
     }
@@ -36,23 +37,30 @@ function findBreaks(editor, doc) {
     }
     return true
   })
-  return breaksPoints
+  return breakPoints
 }
 
 /**
- * @param {breakPoint} _breakPoint
- * @param {number} width
+ * @param {breakPoint} breakPoint
+ * @param {Object} pageProps
+ * @param {number} pageProps.pageWidth
+ * @param {number} pageProps.pageHeight
+ * @param {number} pageProps.marginTop
+ * @param {number} pageProps.marginBottom
+ * @param {number} pageProps.marginLeft
+ * @param {number} pageProps.marginRight
  */
-function createPageBreak(_breakPoint, width) {
+function createPageBreak(breakPoint, { pageWidth, marginTop, marginBottom }) {
   return () => {
     const pageBreak = document.createElement("span")
-    pageBreak.id = "pageBreak"
+    pageBreak.id = `pageBreak-${breakPoint.pageNo}`
     pageBreak.style.display = "block"
     pageBreak.style.backgroundColor = "#f5f5f5"
     pageBreak.style.height = "12px"
-    pageBreak.style.width = `${width * 3}px`
+    pageBreak.style.width = `${pageWidth * 3}px`
     pageBreak.style.marginLeft = `-150%`
-    pageBreak.style.marginBlock = "96px"
+    pageBreak.style.marginBottom = `${marginTop}px`
+    pageBreak.style.marginTop = `${marginBottom}px`
     pageBreak.style.borderBlock = "1px solid #e5e5e5"
     return pageBreak
   }
@@ -65,25 +73,29 @@ export const pageBreakPlugin = (editor) =>
     key: pageBreakPluginKey,
     state: {
       init(_config, editorState) {
-        const { pageWidth } = editorState.doc.child(0).attrs
         const decors = findBreaks(editor, editorState.doc).map((breakPoint, index) =>
-          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, pageWidth), { key: `page-${index}`, side: -1 }),
+          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, editorState.doc.child(0).attrs), {
+            key: `page-${index}`,
+            side: -1,
+          }),
         )
         return {
-          noOfPages: decors.length,
+          noOfPages: decors.length + 1,
           decorations: DecorationSet.create(editorState.doc, decors),
         }
       },
       apply(tr, old) {
-        //  if (!tr.docChanged) {
-        //    return old
+        // if (!tr.docChanged) {
+        //   return old
         // }
-        const { pageWidth } = tr.doc.child(0).attrs
         const decors = findBreaks(editor, tr.doc).map((breakPoint, index) =>
-          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, pageWidth), { key: `page-${index}`, side: -1 }),
+          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, tr.doc.child(0).attrs), {
+            key: `page-${index}`,
+            side: -1,
+          }),
         )
         return {
-          noOfPages: decors.length,
+          noOfPages: decors.length + 1,
           decorations: DecorationSet.create(tr.doc, decors),
         }
       },
