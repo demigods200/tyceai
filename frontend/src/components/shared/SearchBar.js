@@ -1,9 +1,10 @@
 "use client"
 
-import React from "react"
+import React, { useState } from "react"
 import Image from "next/image"
 import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
 
+import { AttachmentOptionsDropdown } from "@/components/chat/AttachmentOptionsDropdown"
 import { FileSelectorDialog } from "@/components/chat/FileSelectorDialog"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -20,6 +21,7 @@ function SearchBar({
   onSearchKnowledge,
   onGenerateDocument,
 }) {
+  const [isFileSelectorOpen, setIsFileSelectorOpen] = useState(false)
   const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
     .map((ext) => `.${ext}`)
     .join(",")
@@ -29,15 +31,29 @@ function SearchBar({
     onSubmit(e)
   }
 
+  const handleKnowledgeBaseClick = () => {
+    setIsFileSelectorOpen(true)
+  }
+
+  const handleFileSelectorClose = (file) => {
+    setIsFileSelectorOpen(false)
+    if (file) {
+      onKnowledgeBaseAttachmentChange(file)
+    }
+  }
+
+  const handleLocalFileClick = () => {
+    fileInputRef.current?.click()
+  }
+
   return (
     <div className="relative w-full bg-indigo-50 border-2 border-white rounded-xl shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)]">
       <form onSubmit={handleSubmit} className="w-full flex flex-col">
         {/* Buttons at the top left */}
         <div className="flex gap-1 px-4 pt-3 pb-2">
-          <FileSelectorDialog
-            folder={S3Folder.KNOWLEDGE_BASE_UPLOADS}
-            buttonText="Add"
-            onApply={onKnowledgeBaseAttachmentChange}
+          <AttachmentOptionsDropdown
+            onKnowledgeBaseClick={handleKnowledgeBaseClick}
+            onLocalFileClick={handleLocalFileClick}
           />
 
           <div className="h-5 w-[1px] bg-gray-200 my-auto" />
@@ -88,16 +104,6 @@ function SearchBar({
           <div className="absolute right-8 top-1/2 -translate-y-1/2 flex items-center justify-center">
             <Button
               variant="ghost"
-              size="icon"
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="hover:bg-transparent">
-              <div className="w-7 h-7 bg-white rounded-full shadow-[4px_4px_15px_0px_rgba(0,0,0,0.10)] flex items-center justify-center">
-                <Image src="/attachment.svg" alt="Attach file" width={14} height={14} />
-              </div>
-            </Button>
-            <Button
-              variant="ghost"
               type="submit"
               size="icon"
               disabled={isUploading || !message}
@@ -109,6 +115,13 @@ function SearchBar({
           </div>
         </div>
       </form>
+
+      <FileSelectorDialog
+        folder={S3Folder.KNOWLEDGE_BASE_UPLOADS}
+        onApply={handleFileSelectorClose}
+        isOpen={isFileSelectorOpen}
+        onOpenChange={setIsFileSelectorOpen}
+      />
     </div>
   )
 }

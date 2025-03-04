@@ -10,7 +10,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
@@ -32,7 +31,7 @@ function FileCard({ file, isSelected, onClick }) {
   )
 }
 
-export function FileSelectorDialog({ folder, buttonText, onApply }) {
+export function FileSelectorDialog({ folder, onApply, isOpen, onOpenChange }) {
   const [selectedFile, setSelectedFile] = useState(null)
   const [currentPath, setCurrentPath] = useState([])
   const { files, rootFolders, isLoading } = useFileManager(folder, {
@@ -46,13 +45,7 @@ export function FileSelectorDialog({ folder, buttonText, onApply }) {
   }
 
   return (
-    <Dialog onOpenChange={(open) => !open && setSelectedFile(null)}>
-      <DialogTrigger asChild>
-        <Button variant="default" size="sm" className="bg-transparent text-black font-semibold hover:bg-white">
-          <span className="text-blue-500">@</span>
-          {buttonText}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[900px]">
         <DialogHeader>
           <DialogTitle className="text-2xl font-semibold">Files</DialogTitle>
