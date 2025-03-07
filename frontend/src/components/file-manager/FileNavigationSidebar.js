@@ -1,8 +1,7 @@
 "use client"
 
-import { S3FolderExtensions } from "@/services/s3Service"
+import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
 import { FolderIcon, PlusIcon, UploadIcon } from "lucide-react"
-import { DocumentIcon } from "metal-icons/24/outline"
 
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Button } from "@/components/ui/button"
@@ -18,10 +17,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
+import { GoogleDrivePicker } from "./GoogleDrivePicker"
 
 export default function FileNavigationSidebar({
   baseFolder,
+  setBaseFolder,
   currentPath,
   rootFolders,
   onPathChange,
@@ -103,26 +105,49 @@ export default function FileNavigationSidebar({
           onClick={() => onPathChange([])}>
           All
         </Button>
+        <GoogleDrivePicker
+          variant="ghost"
+          title="Select File/Folder to Import"
+          onPick={async (files) => {
+            const filesToImport = files.map((file) => ({
+              file_id: file.id,
+              is_folder: file.type === "folder",
+              export: file.mimeType.startsWith("application/vnd.google-apps"),
+              path: [baseFolder, ...currentPath, file.name].join("/"),
+            }))
+            await apiClient.post("/google/files/import", filesToImport)
+          }}
+          className={cn("h-12 w-full justify-start font-bold", currentPath.length === 0 && "bg-[#EAF2FF]")}>
+          Google Drive
+        </GoogleDrivePicker>
         <Accordion type="single" collapsible defaultValue="folders">
           <AccordionItem value="folders" className="border-b-0">
             <AccordionTrigger className="border-b font-bold">Folders</AccordionTrigger>
             <AccordionContent>
               <ScrollArea>
                 <div className="space-y-2 mt-2">
-                  {rootFolders.map((folder) => (
-                    <Button
-                      key={folder.name}
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onPathChange([folder.name])}
-                      className={cn(
-                        "h-12 w-full justify-start [&_svg]:size-6",
-                        currentPath[1] === folder && "bg-[#EAF2FF]",
-                      )}>
-                      <FolderIcon className="size-6" />
-                      {folder.name}
-                    </Button>
-                  ))}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setBaseFolder(S3Folder.KNOWLEDGE_BASE_UPLOADS)}
+                    className={cn(
+                      "h-12 w-full justify-start [&_svg]:size-6",
+                      baseFolder === S3Folder.KNOWLEDGE_BASE_UPLOADS && "bg-[#EAF2FF]",
+                    )}>
+                    <FolderIcon className="size-6" />
+                    Projects
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setBaseFolder(S3Folder.TEMPLATES)}
+                    className={cn(
+                      "h-12 w-full justify-start [&_svg]:size-6",
+                      baseFolder === S3Folder.TEMPLATES && "bg-[#EAF2FF]",
+                    )}>
+                    <FolderIcon className="size-6" />
+                    Templates
+                  </Button>
                 </div>
               </ScrollArea>
             </AccordionContent>

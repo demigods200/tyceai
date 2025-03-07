@@ -21,7 +21,7 @@ export function useFileManager(baseFolder, { path, onUploadFile, preProcessFile,
 
   useEffect(() => {
     fetchFiles(path)
-  }, [path])
+  }, [path, baseFolder])
 
   useEffect(() => {
     fetchRootFolders()

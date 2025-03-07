@@ -7,10 +7,12 @@ import { useDropzone } from "react-dropzone"
 import FileList from "@/components/file-manager/FileList"
 import FileNavigationSidebar from "@/components/file-manager/FileNavigationSidebar"
 import UploadProgress from "@/components/file-manager/UploadProgress"
+import { S3Folder } from "@/services/s3Service"
 
-export default function FileManager({ baseFolder, preProcessFile, onUploadFile, onDeleteFile, onFileSelect }) {
+export default function FileManager({ preProcessFile, onUploadFile, onDeleteFile, onFileSelect }) {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState([])
+  const [baseFolder, setBaseFolder] = useState(S3Folder.KNOWLEDGE_BASE_UPLOADS)
   const {
     files,
     rootFolders,
@@ -39,6 +41,7 @@ export default function FileManager({ baseFolder, preProcessFile, onUploadFile, 
     <div className="flex gap-4 select-none cursor-default h-full">
       <FileNavigationSidebar
         baseFolder={baseFolder}
+        setBaseFolder={setBaseFolder}
         currentPath={currentPath}
         rootFolders={rootFolders}
         onPathChange={setCurrentPath}
