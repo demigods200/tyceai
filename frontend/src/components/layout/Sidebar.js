@@ -154,7 +154,7 @@ export default function Sidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            <SidebarMenuItem>
+    {/* <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
                 className={clsx(
@@ -166,7 +166,7 @@ export default function Sidebar() {
                   <span>Templates</span>
                 </Link>
               </SidebarMenuButton>
-            </SidebarMenuItem>
+            </SidebarMenuItem> */}
           </SidebarGroup>
         </SidebarMenu>
       </SidebarContent>

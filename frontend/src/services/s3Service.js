@@ -10,9 +10,9 @@ export const S3Folder = {
 export const S3FolderExtensions = {
   [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf"],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
-  [S3Folder.DOCUMENTS]: ["json"],
-  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "pptx"],
-  [S3Folder.TEMPLATES]: ["docx"],
+  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "pptx", "json", "tyce"],
+  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "pptx", "json", "tyce"],
+  [S3Folder.TEMPLATES]: ["docx", "tyce"],
 }
 
 // Helper function to get allowed extensions for a folder

@@ -28,21 +28,19 @@ import { Button } from "../ui/button"
 
 /**
  * @param {Object} param0
- * @param {string} param0.variant
- * @param {string} param0.title
- * @param {string} param0.className
- * @param {string} param0.size
+ * @param {Function} param0.onClose
  * @param {React.ReactNode} param0.children
  * @param {(files: DriveFile[]) => void} param0.onPick
  */
 
-export function GoogleDrivePicker({ variant, className, size, children, onPick, title }) {
+export function GoogleDrivePicker({ onPick, title, onClose }) {
   const ref = useRef(null)
   const [token, setToken] = useState()
 
-  const resetToken = () => setToken()
-
   const initToken = () => {
+    if (token) {
+      return
+    }
     apiClient
       .get("/google/token")
       .then((response) => {
@@ -58,34 +56,39 @@ export function GoogleDrivePicker({ variant, className, size, children, onPick, 
   }
 
   useEffect(() => {
+    initToken()
+
     if (!ref.current) {
       return
     }
     const picker = ref.current
-    const onPickHandler = (e) => onPick(e.detail.docs)
+    const onPickHandler = (e) => {
+      onPick(e.detail.docs)
+      onClose()
+    }
 
     picker.addEventListener("picker:picked", onPickHandler)
-    picker.addEventListener("picker:canceled", resetToken)
+    picker.addEventListener("picker:canceled", onClose)
     return () => {
       picker.removeEventListener("picker:picked", onPickHandler)
-      picker.removeEventListener("picker:canceled", resetToken)
+      picker.removeEventListener("picker:canceled", onClose)
     }
-  }, [token, onPick])
+  }, [token, onPick, onClose])
 
   return (
-    <>
-      <Button variant={variant} className={className} size={size} onClick={initToken}>
-        {children}
-      </Button>
-      {token && (
-        <drive-picker ref={ref} oauth-token={token} client-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID} multiselect title={title}>
-          <drive-picker-docs-view
-            enable-drives="default"
-            include-folders="true"
-            select-folder-enabled="true"
-            view-id="DOCUMENTS"></drive-picker-docs-view>
-        </drive-picker>
-      )}
-    </>
+    token && (
+      <drive-picker
+        ref={ref}
+        oauth-token={token}
+        client-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+        multiselect
+        title={title}>
+        <drive-picker-docs-view
+          enable-drives="default"
+          include-folders="true"
+          select-folder-enabled="true"
+          view-id="DOCUMENTS"></drive-picker-docs-view>
+      </drive-picker>
+    )
   )
 }

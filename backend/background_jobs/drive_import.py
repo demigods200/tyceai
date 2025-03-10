@@ -1,3 +1,6 @@
+# type: ignore
+# pyright: reportUnusedCallResult=false
+
 import logging
 import asyncio
 from itertools import batched
@@ -11,12 +14,12 @@ from db.models.file_import_progress import FileImportProgress
 from db.session import engine
 from db.models.google_drive_creds import GoogleDriveCreds
 from models.drive import ImportedFile
-from models.s3 import S3Folder
 from services.google_drive import GoogleDriveService
 from services.knowledge_base_service import KnowledgeBaseService
 
 
 logger = logging.getLogger(__name__)
+
 
 
 async def download_and_upload(
@@ -35,29 +38,27 @@ async def download_and_upload(
     )
     file = drive_service.get_file(drive_file.file_id, drive_file.export)
     s3_client.put_object(Bucket=settings.s3_bucket_name, Key=drive_file.path, Body=file)
-    if drive_file.path.startswith(S3Folder.KNOWLEDGE_BASE_UPLOADS):
-        file_copy = UploadFile(filename=drive_file.path.split("/")[-1], file=file)
-        knowledge_base_service = KnowledgeBaseService()
-        try:
-            _ = await knowledge_base_service.ingest_document(
-                session, file_copy, drive_file.path
-            )
-            _ = await session.execute(
-                update(FileImportProgress)
-                .where(FileImportProgress.file_id == folder_id)
-                .values(imported_files=FileImportProgress.imported_files + 1)
-            )
-        except Exception as e:
-            _ = await session.execute(
-                update(FileImportProgress)
-                .where(FileImportProgress.file_id == folder_id)
-                .values(failed_files=FileImportProgress.failed_files + 1)
-            )
-    else:
-        _ = await session.execute(
+    # move file pointer to beginning of file
+    file.seek(0)
+    file_copy = UploadFile(filename=drive_file.path.split("/")[-1], file=file)
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        logger.warning("ingesting document")
+        await knowledge_base_service.ingest_document(
+            session, file_copy, drive_file.path
+        )
+        await session.execute(
             update(FileImportProgress)
             .where(FileImportProgress.file_id == folder_id)
             .values(imported_files=FileImportProgress.imported_files + 1)
+        )
+    except Exception as e:
+        logger.error(e, exc_info=True)
+        s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=drive_file.path)
+        await session.execute(
+            update(FileImportProgress)
+            .where(FileImportProgress.file_id == folder_id)
+            .values(failed_files=FileImportProgress.failed_files + 1)
         )
     await session.commit()
 
@@ -69,7 +70,6 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
         if not creds:
             raise Exception("Google Drive not authenticated")
 
-        logger.warning("created drive service")
         drive_service = GoogleDriveService(
             access_token=creds.access_token, refresh_token=creds.refresh_token
         )
