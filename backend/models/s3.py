@@ -1,5 +1,4 @@
 from enum import Enum
-from typing import List
 
 from pydantic import BaseModel, field_validator
 
@@ -12,13 +11,13 @@ class S3Folder(str, Enum):
     TEMPLATES = "templates"
 
     @classmethod
-    def get_extensions(cls, folder: str) -> List[str]:
+    def get_extensions(cls, folder: str) -> list[str]:
         extensions = {
             cls.CHAT_UPLOADS_ORIGINAL: ["doc", "docx", "txt", "md", "pdf"],
             cls.CHAT_UPLOADS_MARKDOWN: ["md"],
-            cls.DOCUMENTS: ["json"],
-            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", "pptx"],
-            cls.TEMPLATES: ["json"],
+            cls.DOCUMENTS: ["md", "pdf", "docx", "tyce"],
+            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", "tyce"],
+            cls.TEMPLATES: ["tyce"],
         }
         return extensions.get(folder, [])
 

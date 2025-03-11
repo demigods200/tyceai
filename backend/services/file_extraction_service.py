@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from pathlib import Path
@@ -10,6 +11,8 @@ from docling.document_converter import DocumentConverter, PdfFormatOption, WordF
 from docling.pipeline.simple_pipeline import SimplePipeline
 from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from fastapi import HTTPException, UploadFile
+
+from models.tiptap.node import Document
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +47,11 @@ class FileExtraction:
             content = await file.read()
             return content.decode("utf-8")
 
+        if file_ext == "tyce":
+            tiptap_json = json.load(file.file)
+            document = Document.model_validate(tiptap_json)
+            return document.get_markdown()
+
         if file_ext not in ["pdf", "docx", "md"]:
             raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
 
@@ -53,10 +61,11 @@ class FileExtraction:
             temp_file.flush()
 
             try:
-                conv_results = list(self.doc_converter.convert_all([Path(temp_file.name)]))
+                conv_results = self.doc_converter.convert(Path(temp_file.name))
                 if not conv_results:
                     raise HTTPException(status_code=500, detail="Failed to convert document")
-                markdown_content = conv_results[0].document.export_to_markdown()
+                logger.warning(conv_results)
+                markdown_content = conv_results.document.export_to_markdown()
                 return markdown_content
             finally:
                 os.unlink(temp_file.name)

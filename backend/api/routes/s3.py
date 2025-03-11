@@ -97,6 +97,58 @@ async def create_folder(request: CreateFolderRequest):
     object = s3.put_object(Bucket=settings.s3_bucket_name, Key=request.name + "/")
     return object
 
+@router.get("/file-tree")
+async def get_file_tree():
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+
+    # List all objects in the bucket
+    response = s3_client.list_objects_v2(Bucket=settings.s3_bucket_name)
+
+    # Create a folder tree structure
+    folder_tree = {}
+
+    if "Contents" in response:
+        for item in response["Contents"]:
+            key = item.get("Key", "")
+
+            # Only process folders (objects that end with '/' or have '/' in their path)
+            if key.endswith('/') or '/' in key:
+                path_parts = key.split('/')
+
+                # Skip empty parts
+                path_parts = [part for part in path_parts if part]
+
+                # Build the folder tree
+                current = folder_tree
+                current_path = ""
+                for i, part in enumerate(path_parts):
+                    # If this is the last part and the key doesn't end with '/', it's a file
+                    if i == len(path_parts) - 1 and not key.endswith('/'):
+                        continue
+
+                    # Update the current path
+                    if current_path:
+                        current_path += f"/{part}"
+                    else:
+                        current_path = part
+
+                    # Create the folder node if it doesn't exist
+                    if part not in current:
+                        current[part] = {"path": current_path}
+                    # Ensure path is always set even for existing folders
+                    elif isinstance(current, dict):
+                        if part in current and isinstance(current[part], dict):
+                            current[part]["path"] = current_path
+
+                    current = current[part]
+    return folder_tree
+
 
 @router.post("/get-upload-url")
 async def get_upload_url(request: PresignedUrlRequest):
@@ -198,6 +250,7 @@ async def delete_object(data: dict[str, str | bool] = Body(default=None)):
             bucket = s3_client.Bucket(settings.s3_bucket_name)
             bucket.objects.filter(Prefix=key).delete()
         else:
+            logger.info(f"{key=}")
             s3_client.Object(bucket_name=settings.s3_bucket_name, key=key).delete()
 
         return {"message": "File deleted successfully"}

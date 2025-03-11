@@ -1,4 +1,5 @@
 from io import BytesIO
+import logging
 
 import boto3
 from botocore.exceptions import ClientError
@@ -19,6 +20,8 @@ from models.s3 import S3Folder
 
 router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])
 
+
+logger = logging.getLogger(__name__)
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
@@ -69,6 +72,7 @@ async def upload_knowledge_base_file(
                 session, file_copy, s3_key
             )
         except Exception as e:
+            logger.error(e, exc_info=True)
             # If database ingestion fails, delete the file from S3
             try:
                 s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=s3_key)
@@ -83,10 +87,10 @@ async def upload_knowledge_base_file(
                 detail=f"Failed to ingest document into database: {str(e)}",
             )
 
-        return {"file_path": doc.file_path}
+        return {"file_path": s3_key}
     except Exception as e:
         # Handle any other unexpected errors
-        print(e)
+        logger.error(e, exc_info=True)
         raise HTTPException(
             status_code=500, detail=f"Unexpected error during upload: {str(e)}"
         )

@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Database settings
     DB_POOL_SIZE: int = 5
 
+    # Google Drive Auth
+    GOOGLE_CLIENT_ID: str
+    GOOGLE_CLIENT_SECRET: str
+
     class Config:
         case_sensitive = True
         env_file = ".env"
