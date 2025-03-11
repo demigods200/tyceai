@@ -1,7 +1,8 @@
 from logging.config import fileConfig
 from db.models.common import Base
-from db.models.google_drive_creds import *
-from db.models.file_import_progress import *
+from db.models.google_drive_creds import GoogleDriveCreds
+from db.models.file_import_progress import FileImportProgress
+from db.models.knowledge_base_document import KnowledgeBaseDocument
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
