@@ -13,13 +13,10 @@ from fastapi import (
     status,
 )
 from fastapi.responses import RedirectResponse
-from google.auth.transport.requests import Request as GoogleRequest
-from google.oauth2.credentials import Credentials
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from background_jobs.drive_import import import_from_drive
-from config import settings
 from db.models.file_import_progress import FileImportProgress
 from db.models.google_drive_creds import GoogleDriveCreds
 from db.session import get_db
@@ -29,7 +26,6 @@ from services.google_drive import GoogleDriveService
 router = APIRouter(prefix="/google", tags=["Google"])
 
 TEST_USER_ID = "test_user"  # Hardcoded user ID for testing
-
 
 @router.get("/")
 async def get_auth_url(
@@ -52,7 +48,7 @@ async def handle_auth_callback(
     code: str,
     request: Request,
     _next: Annotated[str, Cookie(alias="next")],
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession,Depends(get_db)],
 ):
     drive_service = GoogleDriveService()
     url = str(request.url.remove_query_params(["state", "code", "scope"]))
@@ -67,25 +63,20 @@ async def handle_auth_callback(
 
 @router.get("/token")
 async def get_access_token(
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession,Depends(get_db)],
 ):
     stmt = select(GoogleDriveCreds)
     creds = await session.scalar(stmt)
     if not creds:
         raise HTTPException(status_code=401, detail="Google Drive not authenticated")
-    credentials = Credentials(
-        client_id=settings.GOOGLE_CLIENT_ID,
-        client_secret=settings.GOOGLE_CLIENT_SECRET,
-        token=creds.access_token,
-        token_uri="https://oauth2.googleapis.com/token",
-        refresh_token=creds.refresh_token,
-    )
-    credentials.refresh(GoogleRequest())
-    return {"access_token": credentials.token}
+    service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
+    if not service.credentials:
+        raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    return {"access_token": service.credentials.token}
 
 
 @router.post("/files/import")
-async def import_file(
+async def import_files(
     files: list[ImportedFile],
     background_tasks: BackgroundTasks,
 ):
@@ -99,7 +90,7 @@ async def import_file(
 
 @router.get("/files/import/progress")
 async def import_progress(
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession,Depends(get_db)],
 ):
     stmt = select(FileImportProgress)
     progress = await session.scalars(stmt)
@@ -108,7 +99,7 @@ async def import_progress(
 
 @router.post("/files/import/progress/clear")
 async def clear_progress(
-    session: AsyncSession = Depends(get_db),
+    session: Annotated[AsyncSession,Depends(get_db)],
 ):
     stmt = delete(FileImportProgress).where(FileImportProgress.imported_files == FileImportProgress.total_files)
     await session.execute(stmt)

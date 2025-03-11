@@ -1,9 +1,10 @@
 from __future__ import annotations
+from datetime import datetime, timedelta
 import logging
 from typing import TYPE_CHECKING
 
 from config import settings
-from google.oauth2.credentials import Credentials
+from google.oauth2.credentials import Credentials, _GOOGLE_OAUTH2_TOKEN_ENDPOINT
 from google.auth.transport.requests import Request
 from google.auth.external_account_authorized_user import (
     Credentials as ExternalCredentials,
@@ -36,8 +37,9 @@ class GoogleDriveService:
         self.credentials = Credentials(
             client_id=settings.GOOGLE_CLIENT_ID,
             client_secret=settings.GOOGLE_CLIENT_SECRET,
+            expiry=datetime.now() + timedelta(hours=3),
             token=access_token,
-            token_uri="https://oauth2.googleapis.com/token",
+            token_uri=_GOOGLE_OAUTH2_TOKEN_ENDPOINT,
             refresh_token=refresh_token,
         )
         self.credentials.refresh(Request())
@@ -141,11 +143,13 @@ class GoogleDriveService:
                     file.get("id", ""), "/".join([path, file.get("name", "")])
                 )
             else:
+                is_google_doc = file.get("mimeType", "").startswith("application/vnd.google-apps")
+                filename = file.get("name", "")
+                if is_google_doc:
+                    filename += ".docx"
                 yield ImportedFile(
-                    path="/".join([path, file.get("name", "")]),
+                    path="/".join([path, filename]),
                     file_id=file.get("id", ""),
                     is_folder=False,
-                    export=file.get("mimeType", "").startswith(
-                        "application/vnd.google-apps"
-                    ),
+                    export=is_google_doc,
                 )

@@ -21,7 +21,6 @@ from services.knowledge_base_service import KnowledgeBaseService
 logger = logging.getLogger(__name__)
 
 
-
 async def download_and_upload(
     folder_id: str, drive_file: ImportedFile, drive_service: GoogleDriveService
 ):
@@ -53,7 +52,7 @@ async def download_and_upload(
             .values(imported_files=FileImportProgress.imported_files + 1)
         )
     except Exception as e:
-        logger.error(e, exc_info=True)
+        logger.error(e)
         s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=drive_file.path)
         await session.execute(
             update(FileImportProgress)

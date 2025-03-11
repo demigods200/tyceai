@@ -10,8 +10,8 @@ export const S3Folder = {
 export const S3FolderExtensions = {
   [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf"],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
-  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "pptx", "json", "tyce"],
-  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "pptx", "json", "tyce"],
+  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", "tyce"],
+  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "json", "tyce"],
   [S3Folder.TEMPLATES]: ["docx", "tyce"],
 }
 

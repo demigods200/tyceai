@@ -15,8 +15,8 @@ class S3Folder(str, Enum):
         extensions = {
             cls.CHAT_UPLOADS_ORIGINAL: ["doc", "docx", "txt", "md", "pdf"],
             cls.CHAT_UPLOADS_MARKDOWN: ["md"],
-            cls.DOCUMENTS: ["md", "pdf", "docx", "pptx", "tyce"],
-            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", "pptx", "tyce"],
+            cls.DOCUMENTS: ["md", "pdf", "docx", "tyce"],
+            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", "tyce"],
             cls.TEMPLATES: ["tyce"],
         }
         return extensions.get(folder, [])
