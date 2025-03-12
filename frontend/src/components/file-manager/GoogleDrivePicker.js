@@ -33,7 +33,7 @@ import { Button } from "../ui/button"
  * @param {(files: DriveFile[]) => void} param0.onPick
  */
 
-export function GoogleDrivePicker({ onPick, title, onClose }) {
+export default function GoogleDrivePicker({ onPick, title, onClose }) {
   const ref = useRef(null)
   const [token, setToken] = useState()
 

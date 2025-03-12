@@ -1,9 +1,11 @@
 import { useState } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { S3FolderExtensions } from "@/services/s3Service"
 import { HardDriveDownloadIcon } from "lucide-react"
 import { DocumentIcon, DocumentsIcon, FolderIcon, PlusIcon, UploadIcon } from "metal-icons/24/outline"
 import { generateSlug } from "random-word-slugs"
+import { createPortal } from "react-dom"
 
 import { apiClient } from "@/lib/http"
 import { Button } from "../ui/button"
@@ -19,7 +21,10 @@ import {
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import GettingStartedDoc from "./getting-started.json"
-import { GoogleDrivePicker } from "./GoogleDrivePicker"
+
+const GoogleDrivePicker = dynamic(() => import("./GoogleDrivePicker"), {
+  ssr: false,
+})
 
 export default function FileManagerHeader({ currentPath, onFileUpload, onCreateFolder }) {
   const router = useRouter()
@@ -220,21 +225,23 @@ export default function FileManagerHeader({ currentPath, onFileUpload, onCreateF
           </div>
         </PopoverContent>
       </Popover>
-      {showGoogleDrive && (
-        <GoogleDrivePicker
-          title="Select File/Folder to Import"
-          onClose={() => setShowGoogleDrive(false)}
-          onPick={async (files) => {
-            const filesToImport = files.map((file) => ({
-              file_id: file.id,
-              is_folder: file.type === "folder",
-              export: file.mimeType.startsWith("application/vnd.google-apps"),
-              path: [...currentPath, file.name].join("/"),
-            }))
-            await apiClient.post("/google/files/import", filesToImport)
-          }}
-        />
-      )}
+      {showGoogleDrive &&
+        createPortal(
+          <GoogleDrivePicker
+            title="Select File/Folder to Import"
+            onClose={() => setShowGoogleDrive(false)}
+            onPick={async (files) => {
+              const filesToImport = files.map((file) => ({
+                file_id: file.id,
+                is_folder: file.type === "folder",
+                export: file.mimeType.startsWith("application/vnd.google-apps"),
+                path: [...currentPath, file.name].join("/"),
+              }))
+              await apiClient.post("/google/files/import", filesToImport)
+            }}
+          />,
+          document.body,
+        )}
     </div>
   )
 }
