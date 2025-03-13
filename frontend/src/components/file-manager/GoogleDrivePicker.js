@@ -48,7 +48,7 @@ export default function GoogleDrivePicker({ onPick, title, onClose }) {
       })
       .catch((e) => {
         if (e instanceof AxiosError && e.status === 401) {
-          window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/google/?next=${window.location}`
+          window.location.href = `/auth/drive/?next=${window.location}`
         } else {
           throw e
         }

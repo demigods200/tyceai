@@ -1,3 +1,4 @@
+from datetime import datetime
 import logging
 from io import BytesIO
 
@@ -7,11 +8,11 @@ import numpy as np
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy import delete, text
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from db.models.knowledge_base_document import KnowledgeBaseDocument
+from db.models import KnowledgeBaseDocument
 from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
@@ -89,9 +90,11 @@ class KnowledgeBaseService:
         )
         stmt = stmt.on_conflict_do_update(
             index_elements=[KnowledgeBaseDocument.file_path],
-            set_=dict(content=stmt.excluded.content, embedding=stmt.excluded.embedding),
-        ).returning()
+            # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
+            set_=dict(title=stmt.excluded.title, content=stmt.excluded.content, embedding=stmt.excluded.embedding, updated_at=datetime.now()),
+        )
         await session.execute(stmt)
+        await session.commit()
 
     async def ingest_documents_from_s3(
         self, session: AsyncSession, s3_folder_path: str
@@ -158,6 +161,14 @@ class KnowledgeBaseService:
         except Exception as e:
             await session.rollback()
             raise e
+
+    async def get_document(self, session: AsyncSession, file_path: str):
+        """Fetch a document from the database."""
+        query = select(KnowledgeBaseDocument).where(
+            KnowledgeBaseDocument.file_path == file_path
+        ).limit(1)
+        result = await session.scalar(query)
+        return result
 
     async def search_documents(
         self, session: AsyncSession, query: SearchKnowledgeBaseRequest

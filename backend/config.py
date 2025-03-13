@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_ID: str
     GOOGLE_CLIENT_SECRET: str
 
+    # Supabase
+    SUPABASE_URL: str
+    SUPABASE_SECRET: str
+
     class Config:
         case_sensitive = True
         env_file = ".env"
@@ -55,7 +59,7 @@ class Settings(BaseSettings):
     @property
     def s3_endpoint(self) -> str | None:
         if self.ENVIRONMENT == "local":
-            return "http://s3:4566"
+            return "http://localhost:4566"
         return None # will default to normal aws endpoint
 
     @property

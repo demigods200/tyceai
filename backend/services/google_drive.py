@@ -34,15 +34,18 @@ class GoogleDriveService:
     def __init__(
         self, access_token: str | None = None, refresh_token: str | None = None
     ):
-        self.credentials = Credentials(
-            client_id=settings.GOOGLE_CLIENT_ID,
-            client_secret=settings.GOOGLE_CLIENT_SECRET,
-            expiry=datetime.now() + timedelta(hours=3),
-            token=access_token,
-            token_uri=_GOOGLE_OAUTH2_TOKEN_ENDPOINT,
-            refresh_token=refresh_token,
-        )
-        self.credentials.refresh(Request())
+        if access_token and refresh_token:
+            self.credentials = Credentials(
+                client_id=settings.GOOGLE_CLIENT_ID,
+                client_secret=settings.GOOGLE_CLIENT_SECRET,
+                expiry=datetime.now() + timedelta(hours=3),
+                token=access_token,
+                token_uri=_GOOGLE_OAUTH2_TOKEN_ENDPOINT,
+                refresh_token=refresh_token,
+            )
+            self.credentials.refresh(Request())
+        else:
+            self.credentials = None
         self.service = None
         if self.credentials:
             self.service = build("drive", "v3", credentials=self.credentials)

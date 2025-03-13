@@ -1,13 +1,16 @@
+from datetime import datetime, timedelta
 from io import BytesIO
 import logging
 
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 
 from config import settings
-from db.session import get_db
+from scheduler import scheduler
+from db.session import get_db, engine
 from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
@@ -22,6 +25,15 @@ router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-docu
 
 
 logger = logging.getLogger(__name__)
+
+async def ingest_document_job(file_copy: UploadFile, s3_key: str):
+    session = async_sessionmaker(engine, expire_on_commit=False)()
+    knowledge_base_service = KnowledgeBaseService()
+    await knowledge_base_service.ingest_document(
+        session, file_copy, s3_key
+    )
+    logger.warning(f"file ingested at {datetime.now()}", )
+
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
@@ -64,11 +76,23 @@ async def upload_knowledge_base_file(
                     status_code=500, detail=f"Failed to upload to S3: {str(e)}"
                 )
 
+        file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
+        knowledge_base_service = KnowledgeBaseService()
+
+        # if file already exists then push ingestion to background job
+        is_old = await knowledge_base_service.get_document(session, s3_key)
+        logger.warning(f"{is_old=}")
+        if is_old:
+            job_id = f"{s3_key}-ingestion"
+            if scheduler.get_job(job_id):
+                scheduler.remove_job(job_id)
+            job = scheduler.add_job(ingest_document_job, args=(file_copy, s3_key), id=job_id, next_run_time=datetime.now() + timedelta(minutes=1))
+            logger.warning(f"triggered job at {datetime.now()}")
+            return { "file_path": s3_key }
+
         # 2. Only proceed with database ingestion if S3 upload succeeded
         try:
-            file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-            knowledge_base_service = KnowledgeBaseService()
-            doc = await knowledge_base_service.ingest_document(
+            await knowledge_base_service.ingest_document(
                 session, file_copy, s3_key
             )
         except Exception as e:
