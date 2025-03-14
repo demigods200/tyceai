@@ -10,9 +10,9 @@ from fastapi import UploadFile
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from config import settings
-from db.models.file_import_progress import FileImportProgress
+from db.models import FileImportProgress
 from db.session import engine
-from db.models.google_drive_creds import GoogleDriveCreds
+from db.models import GoogleDriveCreds
 from models.drive import ImportedFile
 from services.google_drive import GoogleDriveService
 from services.knowledge_base_service import KnowledgeBaseService
@@ -22,7 +22,10 @@ logger = logging.getLogger(__name__)
 
 
 async def download_and_upload(
-    folder_id: str, drive_file: ImportedFile, drive_service: GoogleDriveService
+    user_id: str,
+    folder_id: str,
+    drive_file: ImportedFile,
+    drive_service: GoogleDriveService
 ):
     """
     Download file from google drive and upload it to s3
@@ -48,7 +51,7 @@ async def download_and_upload(
         )
         await session.execute(
             update(FileImportProgress)
-            .where(FileImportProgress.file_id == folder_id)
+            .where(FileImportProgress.file_id == folder_id, FileImportProgress.user_id == user_id)
             .values(imported_files=FileImportProgress.imported_files + 1)
         )
     except Exception as e:
@@ -56,7 +59,7 @@ async def download_and_upload(
         s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=drive_file.path)
         await session.execute(
             update(FileImportProgress)
-            .where(FileImportProgress.file_id == folder_id)
+            .where(FileImportProgress.file_id == folder_id, FileImportProgress.user_id == user_id)
             .values(failed_files=FileImportProgress.failed_files + 1)
         )
     await session.commit()
@@ -64,7 +67,7 @@ async def download_and_upload(
 async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
     try:
         session = async_sessionmaker(engine, expire_on_commit=False)()
-        stmt = select(GoogleDriveCreds)
+        stmt = select(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id)
         creds = await session.scalar(stmt)
         if not creds:
             raise Exception("Google Drive not authenticated")
@@ -79,7 +82,7 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
             progress = FileImportProgress(
                 file_id=imported_file.file_id,
                 file_name=imported_file.path.split("/")[-1],
-                status="IMPORTING",
+                user_id=user_id
             )
             total_files = 0
             if imported_file.is_folder:
@@ -91,7 +94,10 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
                     logger.warning(f"importing {content.path}")
                     promises.append(
                         download_and_upload(
-                            imported_file.file_id, content, drive_service
+                            user_id,
+                            imported_file.file_id,
+                            content,
+                            drive_service
                         )
                     )
                     total_files += 1
@@ -99,7 +105,10 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
             else:
                 promises.append(
                     download_and_upload(
-                        imported_file.file_id, imported_file, drive_service
+                        user_id,
+                        imported_file.file_id,
+                        imported_file,
+                        drive_service
                     )
                 )
                 total_files += 1

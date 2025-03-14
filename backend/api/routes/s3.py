@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import logging
 import boto3
 from botocore.exceptions import ClientError
@@ -5,6 +6,7 @@ from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
 from config import settings
 from fastapi import APIRouter, Body, HTTPException
 from models.s3 import CreateFolderRequest, PresignedUrlRequest, S3Folder
+from utils.supabase import SupabaseUser
 
 router = APIRouter(prefix="/s3", tags=["s3"])
 
@@ -98,7 +100,7 @@ async def create_folder(request: CreateFolderRequest):
     return object
 
 @router.get("/file-tree")
-async def get_file_tree():
+async def get_file_tree(user: SupabaseUser):
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
