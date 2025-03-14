@@ -1,11 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { Eye, EyeOff } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
 
 export default function PageJs() {
   const router = useRouter()
@@ -16,6 +18,14 @@ export default function PageJs() {
   const [error, setError] = useState(null)
 
   const supabase = createClientComponentClient()
+
+  useEffect(() => {
+    supabase.auth.getUser().then((response) => {
+      if (response.data.user) {
+        router.push("/home")
+      }
+    })
+  }, [router, supabase.auth])
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -55,6 +65,18 @@ export default function PageJs() {
       <div className="flex w-full md:w-1/2 mt-8 md:mt-0 items-center justify-center p-4 md:p-0">
         <div className="w-full max-w-md">
           <h2 className="mb-2 text-2xl md:text-3xl font-semibold">Sign In</h2>
+          <Button
+            className="bg-primary"
+            onClick={() =>
+              supabase.auth.signInWithOAuth({
+                provider: "google",
+                options: {
+                  redirectTo: window.location.origin + "/signin",
+                },
+              })
+            }>
+            Sign in with google
+          </Button>
           <p className="mb-8 text-sm">
             Don&apos;t have an account?{" "}
             <Link href="/signup" className="underline">
@@ -114,7 +136,7 @@ export default function PageJs() {
                 </label>
               </div>
               <div className="text-sm">
-                <Link href="/forgot-password" className="underline">
+                <Link href="/auth/forgot-password" className="underline">
                   Forgot password?
                 </Link>
               </div>
