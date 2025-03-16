@@ -47,7 +47,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
         attachments: attachmentFiles.map(({ filepath }) => filepath),
         attachmentsContent: attachmentFiles.map(({ content }) => content),
       }
-      console.log("userMessage: ", userMessage, "\n\n")
       onSendMessage(userMessage)
       setInputMessage("")
       setAttachmentFiles([])
@@ -97,7 +96,6 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
 
   const handleCurrentFileAttachment = (attachment) => {
     setAttachmentFiles((currentFiles) => [...currentFiles, attachment])
-    console.log(attachmentFiles)
   }
 
   const handleKnowledgeBaseAttachment = async (file) => {
