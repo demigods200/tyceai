@@ -161,10 +161,10 @@ async def delete_knowledge_base_file(
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
+async def search_documents(request: SearchKnowledgeBaseRequest, current_user: SupabaseUser, session: AsyncSession = Depends(get_db)):
     knowledge_base_service = KnowledgeBaseService()
     try:
-        return await knowledge_base_service.search_documents(session, request)
+        return await knowledge_base_service.search_documents(current_user.id, session, request)
     except Exception as e:
         print(f"Error searching documents: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
