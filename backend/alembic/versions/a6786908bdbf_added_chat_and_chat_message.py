@@ -40,6 +40,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['chat_id'], ['chat.id'], ),
     sa.PrimaryKeyConstraint('id')
     )
+    op.execute("UPDATE knowledge_base_documents SET updated_at = now()")
     op.alter_column('knowledge_base_documents', 'id',
                existing_type=sa.BIGINT(),
                type_=sa.Integer(),
