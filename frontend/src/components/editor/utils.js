@@ -1,4 +1,5 @@
 import { S3Folder } from "@/services/s3Service"
+import { DOMSerializer } from "prosemirror-model"
 import { generateSlug } from "random-word-slugs"
 
 export function createNewDocument() {
@@ -58,4 +59,59 @@ export function getNodePath(doc, targetNode, targetPos) {
 
   // pre-pend the root "doc" node to the path
   return "/content/0" + path
+}
+
+/**
+ * Creates a flattened representation of the document structure in single level of a Page node
+ * showing node types, positions, and content
+ *
+ * @param {Editor} editor - The Tiptap editor instance
+ * @returns {string} - Formatted string representation of document structure
+ */
+export const getFlattenedDocumentOnPageLevel = (editor) => {
+  if (!editor) return ""
+
+  const serializer = DOMSerializer.fromSchema(editor.schema)
+
+  let map = `<flattened-document-description>
+Flattened Document Structure below in the following format:
+[json_pointer] NodeBlockType (range: a-b)
+where json_pointer is the JSON pointer path to the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types, and a and b in range is starting and end positions of the Range of ProseMirror's NodeBlock.
+</flattened-document-description>
+<flattened-document-content>
+`
+
+  // Get the page node which is the first child of doc
+  const pageNode = editor.state.doc.firstChild
+
+  if (!pageNode) return map
+
+  // Iterate through direct children of the page node
+  pageNode.forEach((node, offset) => {
+    const absolutePos = 1 + offset
+    const from = offset
+    const to = offset + node.nodeSize
+
+    let content = ""
+
+    if (node.type.name === "image") {
+      content = "[Image Node]"
+    } else {
+      const temp = document.createElement("div")
+      const domFragment = serializer.serializeNode(node)
+      temp.appendChild(domFragment)
+      content = temp.innerHTML
+    }
+
+    // Skip if content is empty or just whitespace
+    if (!content.trim()) {
+      return
+    }
+
+    const jsonPointer = getNodePath(editor.state.doc, node, absolutePos)
+    map += `[${jsonPointer}] ${node.type.name} (range: ${from}-${to}):\n${content}\n\n`
+  })
+
+  map += `</flattened-document-content>`
+  return map
 }

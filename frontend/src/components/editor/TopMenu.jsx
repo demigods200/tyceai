@@ -3,7 +3,6 @@ import { usePathname } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
-import { DOMSerializer } from "prosemirror-model"
 
 import {
   Menubar,
@@ -21,60 +20,12 @@ import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
-import { createNewDocument, getNodePath } from "./utils"
+import { createNewDocument, getFlattenedDocumentOnPageLevel } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
   const pathname = usePathname()
-
-  const serializer = DOMSerializer.fromSchema(editor.schema)
-
-  const getFlattenedDocumentOnSingleLevel = () => {
-    if (!editor) return ""
-
-    let map = `<flattened-document-description>
-Flattened Document Structure below in the following format:
-[json_pointer] NodeBlockType (range: a-b)
-where json_pointer is the JSON pointer path to the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types, and a and b in range is starting and end positions of the Range of ProseMirror's NodeBlock.
-</flattened-document-description>
-<flattened-document-content>
-`
-
-    // Get the page node which is the first child of doc
-    const pageNode = editor.state.doc.firstChild
-
-    if (!pageNode) return map
-
-    // Iterate through direct children of the page node
-    pageNode.forEach((node, offset) => {
-      const absolutePos = 1 + offset
-      const from = offset
-      const to = offset + node.nodeSize
-
-      let content = ""
-
-      if (node.type.name === "image") {
-        content = "[Image Node]"
-      } else {
-        const temp = document.createElement("div")
-        const domFragment = serializer.serializeNode(node)
-        temp.appendChild(domFragment)
-        content = temp.innerHTML
-      }
-
-      // Skip if content is empty or just whitespace
-      if (!content.trim()) {
-        return
-      }
-
-      const jsonPointer = getNodePath(editor.state.doc, node, absolutePos)
-      map += `[${jsonPointer}] ${node.type.name} (range: ${from}-${to}):\n${content}\n\n`
-    })
-
-    map += `</flattened-document-content>`
-    return map
-  }
 
   return (
     <div className="flex flex-col items-start py-2 mx-auto">
@@ -167,7 +118,7 @@ where json_pointer is the JSON pointer path to the NodeBlock, NodeBlockType is o
                   {pathname === "/tiptap" && (
                     <MenubarItem
                       onSelect={() => {
-                        const flatDoc = getFlattenedDocumentOnSingleLevel()
+                        const flatDoc = getFlattenedDocumentOnPageLevel(editor)
                         // Download as .txt file
                         const blob = new Blob([flatDoc], { type: "text/plain" })
                         const link = document.createElement("a")
