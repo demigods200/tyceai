@@ -1,3 +1,7 @@
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+
+import { apiClient } from "@/lib/http"
+
 export const S3Folder = {
   CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
   CHAT_UPLOADS_MARKDOWN: "chat-uploads-markdown",
@@ -22,24 +26,17 @@ export const getAllowedExtensions = (folder) => {
 
 // Low-level S3 operations
 export async function getPresignedUrls(file, path) {
-  const params = {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      file_path: [path, file.name].join("/"),
-      content_type: file.type,
-    }),
-  }
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/get-upload-url`, params)
+  const response = await apiClient.post("s3/get-upload-url", {
+    file_path: [path, file.name].join("/"),
+    content_type: file.type,
+  })
 
-  if (!response.ok) {
+  if (response.status !== 200) {
     console.error("Failed to get presigned URLs: ", response)
     throw new Error("Failed to get presigned URLs")
   }
 
-  return response.json()
+  return response.data
 }
 
 export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
@@ -83,14 +80,15 @@ export async function uploadFileToS3(file, path, onProgress = null) {
 }
 
 export async function deleteFileFromS3(file) {
-  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3/delete`, {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: file.path, isFolder: file.isFolder }),
-  })
+  return apiClient.delete("s3/delete", { params: { key: file.path, is_folder: file.isFolder } })
 }
 
 export async function uploadToKnowledgeBase(file, path, onProgress = null) {
+  const supabase = createClientComponentClient()
+  const session = await supabase.auth.getSession()
+  if (!session.data.session) {
+    throw new Error("User not logged in")
+  }
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -118,17 +116,20 @@ export async function uploadToKnowledgeBase(file, path, onProgress = null) {
     xhr.addEventListener("abort", () => reject(new Error("Upload was aborted")))
 
     xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/`)
+    xhr.setRequestHeader("Authorization", `Bearer ${session.data.session.access_token}`)
     xhr.send(formData)
   })
 }
 
-export async function deleteFileFromKnowledgeBase(file) {
-  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/${encodeURIComponent(file.path)}`, {
-    method: "DELETE",
-  })
+export async function deleteFileFromKnowledgeBase(file) { return apiClient.delete(`knowledge-base-document/${encodeURIComponent(file.path)}`)
 }
 
 export async function uploadChatAttachment(file, onProgress = null) {
+  const supabase = createClientComponentClient()
+  const session = await supabase.auth.getSession()
+  if (!session.data.session) {
+    throw new Error("User not logged in")
+  }
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     const formData = new FormData()
@@ -153,22 +154,22 @@ export async function uploadChatAttachment(file, onProgress = null) {
 
     xhr.addEventListener("error", () => reject(new Error("Upload failed")))
     xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/chat/upload-attachment`)
+    xhr.setRequestHeader("Authorization", `Bearer ${session.data.session.access_token}`)
     xhr.send(formData)
   })
 }
 
 export async function getDownloadUrl(key, view = false) {
-  const response = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?` +
-      new URLSearchParams({
-        key: key,
-        view: view ? "true" : "false",
-      }),
-  )
+  const response = await apiClient.get("/s3/get-download-url", {
+    params: {
+      key,
+      view,
+    },
+  })
 
-  if (!response.ok) {
+  if (response.status !== 200) {
     throw new Error("Failed to get download URL")
   }
 
-  return response.json()
+  return response.data
 }

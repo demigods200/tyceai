@@ -31,7 +31,7 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
   const fetchFiles = async (path) => {
     try {
       setIsLoading(true)
-      const fullPath = path
+      const fullPath = path ?? []
       const response = await apiClient.get("s3/list", {
         params: {
           folder: fullPath.join("/"),

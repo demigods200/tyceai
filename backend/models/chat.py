@@ -85,7 +85,8 @@ Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(dis
 
 
 class ChatRequest(BaseModel):
-    messages: List[Message]
+    content: str
+    attachments: list[str]
 
 
 class ChatAttachmentResponse(BaseModel):
