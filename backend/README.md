@@ -59,6 +59,16 @@ docker compose exec backend ./run_tests.sh
 docker compose exec backend ./run_tests.sh tests/test_document.py
 ```
 
+#### Create database migration (using alembic)
+```bash
+docker compose exec backend uv run alembic revision --autogenerate -m "<message>"
+```
+
+#### Run database migration (using alembic)
+```bash
+docker compose exec backend uv run alembic upgrade head
+```
+
 #### Run individual test
 ```bash
 docker compose exec backend ./run_tests.sh tests/test_document.py::test_document_import.py

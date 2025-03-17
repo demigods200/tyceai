@@ -1,8 +1,10 @@
 import { useChatStore } from "@/hooks/use-chat-store"
 import { callGenerateQuestions, streamChat } from "@/services/chatService"
 import { callSearchKnowledgeBase } from "@/services/knowledgeBaseService"
+import { useParams } from "next/navigation"
 
 export function useChat() {
+  const { chatId } = useParams()
   const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
 
   const sendMessage = async (message) => {
@@ -10,19 +12,15 @@ export function useChat() {
     clearError()
 
     const messageId = Date.now().toString()
-    const messageWithId = { ...message, id: `${message.role}-${messageId}` }
 
     // Add the message to the conversation history chat store
-    addMessage(messageWithId)
-
-    // Get the updated messages from chat store
-    const currentMessages = useChatStore.getState().messages
+    addMessage({ role: "user", ...message })
 
     let assistantMessageAdded = false
     let accumulatedContent = ""
 
-    await streamChat({
-      messages: currentMessages,
+    await streamChat(chatId, {
+      message,
       onMessage: async (data) => {
         if (data.content) {
           if (!assistantMessageAdded) {

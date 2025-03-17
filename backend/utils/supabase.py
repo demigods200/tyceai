@@ -1,7 +1,7 @@
 from typing import Annotated
 from gotrue import User
 from supabase import create_client, Client
-from fastapi import Depends, Header
+from fastapi import Depends, HTTPException, Header, status
 
 from config import settings
 
@@ -12,19 +12,19 @@ supabase: Client = create_client(
 
 def get_current_user(authorization: Annotated[str | None, Header()] = None):
     if not authorization:
-        return None
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
     [token_type, token] = authorization.split(" ")
 
     if token_type != "Bearer":
-        return None
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
     user = supabase.auth.get_user(token)
 
     if not user:
-        return None
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
     return user.user
 
 
-SupabaseUser = Annotated[User | None, Depends(get_current_user)]
+SupabaseUser = Annotated[User, Depends(get_current_user)]

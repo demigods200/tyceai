@@ -7,6 +7,7 @@ from fastapi import HTTPException, UploadFile
 from litellm import acompletion
 
 from config import settings
+from db.models import ChatMessage
 from models.chat import AssistantMessage, Message, UserMessage, ChatAttachmentResponse
 from models.s3 import S3Folder
 from services.tools import  search_knowledge_base_tool
@@ -62,15 +63,15 @@ After this first message, you can answer user's questions or trigger tools or do
 """
         return system_prompt
 
-    async def enhance_messages_content_with_attachments(self, messages: List[Message]) -> List[Message]:
+    async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
         """Process messages and enhance their content with file attachments"""
         for msg in messages:
-            if isinstance(msg, UserMessage) and msg.attachments:
-                attachment_contents = []
+            if msg.role == "user" and msg.attachments:
+                attachment_contents: list[str] = []
                 for s3_markdown_path in msg.attachments:
                     file_content = await self.read_markdown_content(s3_markdown_path)
                     attachment_contents.append(
-                        f"<filename>{s3_markdown_path.split('/')[-1]}</filename>\n"
+                        f"<filename>{s3_markdown_path.split('/')[-1]}</filename>\n" +
                         f"<file_content>{file_content}</file_content>"
                     )
 
@@ -128,11 +129,12 @@ After this first message, you can answer user's questions or trigger tools or do
                 tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
         return formatted_msg
 
-    async def generate_response(self, messages: List[Message]) -> AsyncGenerator[str, None]:
+    async def generate_response(self, messages: list[ChatMessage]) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
         formatted_messages = [{"role": "system", "content": self.system_prompt}]
         messages = await self.enhance_messages_content_with_attachments(messages)
-        formatted_messages.extend([self.format_message_for_tool_call(msg) for msg in messages])
+        # formatted_messages.extend([self.format_message_for_tool_call(msg) for msg in messages])
+        formatted_messages.extend([{"role": msg.role, "content": msg.content } for msg in messages])
 
         try:
             response = await acompletion(

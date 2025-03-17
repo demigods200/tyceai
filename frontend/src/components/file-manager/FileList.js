@@ -4,6 +4,7 @@ import { Fragment } from "react"
 import { S3Folder } from "@/services/s3Service"
 import { DownloadIcon, FileIcon, FolderIcon, MoreHorizontal, MoveIcon, Trash2Icon, XIcon } from "lucide-react"
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from "metal-icons/24/outline"
+import DocViewer from "react-doc-viewer"
 
 import {
   Breadcrumb,

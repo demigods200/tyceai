@@ -18,6 +18,7 @@ from models.knowledge_base_document import (
 )
 from services.knowledge_base_service import KnowledgeBaseService
 from models.s3 import S3Folder
+from utils.supabase import SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
 
@@ -26,17 +27,19 @@ router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-docu
 
 logger = logging.getLogger(__name__)
 
+
 async def ingest_document_job(file_copy: UploadFile, s3_key: str):
     session = async_sessionmaker(engine, expire_on_commit=False)()
     knowledge_base_service = KnowledgeBaseService()
-    await knowledge_base_service.ingest_document(
-        session, file_copy, s3_key
+    await knowledge_base_service.ingest_document(session, file_copy, s3_key)
+    logger.warning(
+        f"file ingested at {datetime.now()}",
     )
-    logger.warning(f"file ingested at {datetime.now()}", )
 
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
+    current_user: SupabaseUser,
     path: str = Form(...),
     file: UploadFile = File(...),
     session: AsyncSession = Depends(get_db),
@@ -44,10 +47,7 @@ async def upload_knowledge_base_file(
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     if not S3Folder.validate_extension(file.filename, S3Folder.KNOWLEDGE_BASE_UPLOADS):
         allowed = S3Folder.get_extensions(S3Folder.KNOWLEDGE_BASE_UPLOADS)
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid file extension. Allowed: {', '.join(allowed)}."
-        )
+        raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
     try:
         # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
         file_content = await file.read()
@@ -60,11 +60,9 @@ async def upload_knowledge_base_file(
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
-        s3_key = "/".join([path, file.filename])
+        s3_key = "/".join([current_user.id, path, file.filename])
         try:
-            s3_client.upload_fileobj(
-                BytesIO(file_content), settings.s3_bucket_name, s3_key
-            )
+            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "Unknown")
             if error_code == "NoSuchBucket":
@@ -72,9 +70,7 @@ async def upload_knowledge_base_file(
             elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
                 raise HTTPException(status_code=503, detail="Invalid S3 credentials")
             else:
-                raise HTTPException(
-                    status_code=500, detail=f"Failed to upload to S3: {str(e)}"
-                )
+                raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
         file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
         knowledge_base_service = KnowledgeBaseService()
@@ -86,15 +82,18 @@ async def upload_knowledge_base_file(
             job_id = f"{s3_key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
-            job = scheduler.add_job(ingest_document_job, args=(file_copy, s3_key), id=job_id, next_run_time=datetime.now() + timedelta(minutes=1))
+            job = scheduler.add_job(
+                ingest_document_job,
+                args=(file_copy, s3_key),
+                id=job_id,
+                next_run_time=datetime.now() + timedelta(minutes=1),
+            )
             logger.warning(f"triggered job at {datetime.now()}")
-            return { "file_path": s3_key }
+            return {"file_path": s3_key}
 
         # 2. Only proceed with database ingestion if S3 upload succeeded
         try:
-            await knowledge_base_service.ingest_document(
-                session, file_copy, s3_key
-            )
+            await knowledge_base_service.ingest_document(session, file_copy, s3_key)
         except Exception as e:
             logger.error(e, exc_info=True)
             # If database ingestion fails, delete the file from S3
@@ -102,9 +101,7 @@ async def upload_knowledge_base_file(
                 s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=s3_key)
             except ClientError as s3_error:
                 # Log the cleanup failure but raise the original database error
-                print(
-                    f"Failed to cleanup S3 file after database error: {str(s3_error)}"
-                )
+                print(f"Failed to cleanup S3 file after database error: {str(s3_error)}")
 
             raise HTTPException(
                 status_code=500,
@@ -115,17 +112,16 @@ async def upload_knowledge_base_file(
     except Exception as e:
         # Handle any other unexpected errors
         logger.error(e, exc_info=True)
-        raise HTTPException(
-            status_code=500, detail=f"Unexpected error during upload: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
 
 @router.delete("/{file_path:path}")
 async def delete_knowledge_base_file(
-    file_path: str, session: AsyncSession = Depends(get_db)
+    current_user: SupabaseUser, file_path: str, session: AsyncSession = Depends(get_db)
 ):
     """Delete a file from S3 and database atomically."""
     try:
+        file_path = f"{current_user.id}/{file_path}"
         s3_client = boto3.client(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -161,20 +157,14 @@ async def delete_knowledge_base_file(
         raise
     except Exception as e:
         print(f"Error deleting document: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to delete document: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(
-    request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)
-):
+async def search_documents(request: SearchKnowledgeBaseRequest, session: AsyncSession = Depends(get_db)):
     knowledge_base_service = KnowledgeBaseService()
     try:
         return await knowledge_base_service.search_documents(session, request)
     except Exception as e:
         print(f"Error searching documents: {str(e)}")
-        raise HTTPException(
-            status_code=500, detail=f"Failed to search documents: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
