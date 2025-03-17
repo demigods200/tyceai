@@ -15,6 +15,7 @@ services:
       watch:
         - path: ./frontend/package-lock.json
           action: rebuild
+    network_mode: host
 
   backend:
     build:
@@ -35,6 +36,7 @@ services:
       watch:
         - path: ./backend/pyproject.toml
           action: rebuild
+    network_mode: host
 
   db:
     build: db
@@ -68,5 +70,7 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock"
       - ./s3/init:/etc/localstack/init/ready.d
       - ./s3/local-tyce-documents:/home/local-tyce-documents
+    network_mode: host
+
 volumes:
   postgres_data:

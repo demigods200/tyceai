@@ -6,10 +6,15 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=0.45.2",
+    "apscheduler>=3.11.0",
     "beautifulsoup4>=4.13.1",
     "boto3>=1.36.11",
     "docling>=2.18.0",
     "fastapi>=0.115.8",
+    "google-api-python-client>=2.162.0",
+    "google-auth>=2.38.0",
+    "google-auth-httplib2>=0.2.0",
+    "google-auth-oauthlib>=1.2.1",
     "jinja2>=3.1.5",
     "litellm>=1.60.0",
     "lxml>=5.3.0",
@@ -21,6 +26,7 @@ dependencies = [
     "pydantic-settings>=2.7.1",
     "python-multipart>=0.0.20",
     "sqlalchemy[asyncio]>=2",
+    "supabase>=2.13.0",
     "torch>=2.6.0",
     "torchvision>=0.21.0",
     "uvicorn>=0.34.0",
@@ -48,6 +54,8 @@ dev = [
     "pytest>=8.3.4",
     "python-dotenv>=1.0.1",
     "pytest-asyncio>=0.25.3",
+    "google-api-python-client-stubs>=1.29.0",
+    "alembic>=1.15.1",
 ]
 
 [tool.black]

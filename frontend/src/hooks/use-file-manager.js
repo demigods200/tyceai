@@ -3,10 +3,11 @@ import { useToast } from "@/hooks/use-toast"
 import { deleteFileFromS3, getDownloadUrl, S3FolderExtensions, uploadFileToS3 } from "@/services/s3Service"
 
 import { validateFiles } from "@/lib/fileUtils"
+import { apiClient } from "@/lib/http"
 
-export function useFileManager(baseFolder, { path = [], onUploadFile, preProcessFile, onDeleteFile } = {}) {
+export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFile } = {}) {
   const [files, setFiles] = useState([])
-  const [rootFolders, setRootFolders] = useState([])
+  const [folderTree, setFolderTree] = useState({})
   const [uploadProgress, setUploadProgress] = useState({})
   const [isLoading, setIsLoading] = useState(true)
   const { toast } = useToast()
@@ -24,26 +25,24 @@ export function useFileManager(baseFolder, { path = [], onUploadFile, preProcess
   }, [path])
 
   useEffect(() => {
-    fetchRootFolders()
+    fetchFileTree()
   }, [])
 
   const fetchFiles = async (path) => {
     try {
       setIsLoading(true)
-      const fullPath = [baseFolder, ...path]
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-          new URLSearchParams({
-            folder: fullPath.join("/"),
-            include_folders: "true",
-            recursive: "false",
-          }),
-      )
+      const fullPath = path
+      const response = await apiClient.get("s3/list", {
+        params: {
+          folder: fullPath.join("/"),
+          include_folders: "true",
+          recursive: "false",
+        },
+      })
 
-      if (!response.ok) throw new Error("Failed to fetch files")
-      const data = await response.json()
+      if (response.status !== 200) throw new Error("Failed to fetch files")
 
-      const sortedFiles = data
+      const sortedFiles = response.data
         // Put folders on top
         .sort((a, b) => (a.isFolder && !b.isFolder ? -1 : new Date(b.uploadDate) - new Date(a.uploadDate)))
       setFiles(sortedFiles)
@@ -59,22 +58,10 @@ export function useFileManager(baseFolder, { path = [], onUploadFile, preProcess
     }
   }
 
-  const fetchRootFolders = async () => {
+  const fetchFileTree = async () => {
     try {
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/s3/list?` +
-          new URLSearchParams({
-            folder: baseFolder,
-            include_folders: "true",
-            recursive: "false",
-          }),
-      )
-
-      if (!response.ok) throw new Error("Failed to fetch files")
-      const data = await response.json()
-
-      const folders = data.filter((file) => file.name && file.isFolder)
-      setRootFolders(folders)
+      const fileTreeResponse = await apiClient.get("s3/file-tree")
+      setFolderTree(fileTreeResponse.data)
     } catch (error) {
       console.error("Error fetching files:", error)
       toast({
@@ -86,29 +73,21 @@ export function useFileManager(baseFolder, { path = [], onUploadFile, preProcess
   }
 
   const createFolder = async (name) => {
-    const fullPath = [baseFolder, ...path, name]
-    await fetch(`${process.env.NEXT_PUBLIC_API_URL}/s3`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        name: fullPath.join("/"),
-      }),
+    const fullPath = [...path, name]
+    await apiClient.post("s3", {
+      name: fullPath.join("/"),
     })
-    if (path.length === 0) {
-      fetchRootFolders()
-    }
+    fetchFileTree()
     fetchFiles(path)
   }
 
   const handleFileUpload = async (files, path) => {
     if (!files.length) return
 
-    let { validFiles, hasInvalidFiles } = validateFiles(files, baseFolder)
+    let { validFiles, hasInvalidFiles } = validateFiles(files, path.at(0))
 
     if (hasInvalidFiles) {
-      const allowedExtensions = S3FolderExtensions[baseFolder] || []
+      const allowedExtensions = S3FolderExtensions[path.at(0)] || []
       toast({
         variant: "destructive",
         title: "Invalid file type",
@@ -118,11 +97,11 @@ export function useFileManager(baseFolder, { path = [], onUploadFile, preProcess
 
     if (validFiles.length === 0) return
 
-    if (preProcessFile) {
-      validFiles = await Promise.all(validFiles.map(preProcessFile))
-    }
+    const currentPath = path.join("/")
 
-    const currentPath = [baseFolder, ...path].join("/")
+    if (preProcessFile) {
+      validFiles = await Promise.all(validFiles.map((file) => preProcessFile(file, currentPath)))
+    }
 
     // Initialize progress for all files to 0
     setUploadProgress((prev) => ({
@@ -195,7 +174,7 @@ export function useFileManager(baseFolder, { path = [], onUploadFile, preProcess
 
   return {
     files,
-    rootFolders,
+    folderTree,
     resetFileProgress,
     uploadProgress,
     isLoading,

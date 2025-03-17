@@ -1,6 +1,7 @@
 "use client"
 
 import { Fragment } from "react"
+import { S3Folder } from "@/services/s3Service"
 import { DownloadIcon, FileIcon, FolderIcon, MoreHorizontal, MoveIcon, Trash2Icon, XIcon } from "lucide-react"
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon } from "metal-icons/24/outline"
 
@@ -15,15 +16,6 @@ import {
 } from "@/components/ui/breadcrumb"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -35,12 +27,16 @@ import { cn } from "@/lib/utils"
 
 const ITEMS_TO_SHOW = 3
 
+const map = {
+  [S3Folder.TEMPLATES]: "Templates",
+  [S3Folder.DOCUMENTS]: "Projects",
+}
+
 export default function FileList({
   currentPath,
   files,
   selectedFiles,
   isLoading,
-  rootFolders,
   onPathChange,
   onFileSelect,
   onSelectionChange,
@@ -49,6 +45,8 @@ export default function FileList({
   dropzoneProps,
 }) {
   const { getRootProps, getInputProps, isDragActive } = dropzoneProps
+  const basePath = currentPath.at(0)
+  currentPath = currentPath.slice(1)
 
   return (
     <div className="flex-1 border-2 border-white rounded-xl bg-white">
@@ -57,9 +55,14 @@ export default function FileList({
         <div className="flex justify-between items-center">
           <Breadcrumb>
             <BreadcrumbList className="text-xl">
-              {currentPath.length === 0 && (
+              {currentPath.length > 0 ? (
+                <>
+                  <BreadcrumbLink onClick={() => onPathChange([basePath])}>{map[basePath]}</BreadcrumbLink>
+                  <BreadcrumbSeparator />
+                </>
+              ) : (
                 <BreadcrumbItem>
-                  <BreadcrumbPage>All</BreadcrumbPage>
+                  <BreadcrumbPage>{map[basePath]}</BreadcrumbPage>
                 </BreadcrumbItem>
               )}
               {currentPath.length > ITEMS_TO_SHOW && (
@@ -68,8 +71,10 @@ export default function FileList({
                     <BreadcrumbEllipsis />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent>
-                    {currentPath.slice(0, -ITEMS_TO_SHOW).map((crumb, idx) => (
-                      <DropdownMenuItem key={crumb} onClick={() => onPathChange(currentPath.slice(0, idx + 1))}>
+                    {currentPath.slice(1, -ITEMS_TO_SHOW).map((crumb, idx) => (
+                      <DropdownMenuItem
+                        key={crumb}
+                        onClick={() => onPathChange([basePath, ...currentPath.slice(0, idx + 1)])}>
                         {crumb}
                       </DropdownMenuItem>
                     ))}
@@ -80,7 +85,9 @@ export default function FileList({
                 idx < currentPath.slice(-ITEMS_TO_SHOW).length - 1 ? (
                   <Fragment key={idx}>
                     <BreadcrumbLink
-                      onClick={() => onPathChange(currentPath.slice(0, currentPath.length - ITEMS_TO_SHOW + idx + 1))}>
+                      onClick={() =>
+                        onPathChange([basePath, ...currentPath.slice(0, currentPath.length - ITEMS_TO_SHOW + idx + 1)])
+                      }>
                       {crumb}
                     </BreadcrumbLink>
                     <BreadcrumbSeparator />
@@ -191,7 +198,7 @@ export default function FileList({
                         e.preventDefault()
                         if (file.isFolder) {
                           onSelectionChange([])
-                          onPathChange(currentPath.concat([file.name]))
+                          onPathChange([basePath, ...currentPath.concat([file.name])])
                         } else {
                           onFileSelect?.(file)
                         }
@@ -272,45 +279,6 @@ export default function FileList({
                               Download
                             </Button>
                           )}
-
-                          {/* <Dialog>
-                            <DialogTrigger asChild>
-                              <Button
-                                className="justify-start gap-4 rounded-b-xl"
-                                variant="ghost"
-                                onClick={(e) => e.stopPropagation()}>
-                                <MoveIcon />
-                                Move
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent className="min-w-[50vw]" onClick={(e) => e.stopPropagation()}>
-                              <DialogHeader>
-                                <DialogTitle>Move &ldquo;{file.name}&rdquo;</DialogTitle>
-                              </DialogHeader>
-                              <div className="space-y-2 px-4">
-                                {rootFolders.map((folder) => (
-                                  <Button
-                                    key={folder.name}
-                                    size="sm"
-                                    variant="ghost"
-                                    className="h-12 w-full justify-start [&_svg]:size-6">
-                                    <FolderIcon className="size-6" />
-                                    {folder.name}
-                                  </Button>
-                                ))}
-                              </div>
-                              <DialogFooter>
-                                <DialogClose asChild>
-                                  <Button variant="outline" size="wide">
-                                    Cancel
-                                  </Button>
-                                </DialogClose>
-                                <Button variant="primary-outline" size="wide">
-                                  Move
-                                </Button>
-                              </DialogFooter>
-                            </DialogContent>
-                          </Dialog> */}
                         </PopoverContent>
                       </Popover>
                     </div>

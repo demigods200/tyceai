@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { uploadFileToS3 } from "@/services/s3Service"
+import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
@@ -111,7 +111,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
       const fileName = documentPath.pop().replace(".html", ".json")
       const file = new File([content], fileName, { type: "application/json" })
 
-      await uploadFileToS3(file, documentPath.join("/"))
+      await uploadToKnowledgeBase(file, documentPath.join("/"))
       setLastSaved(new Date())
     } catch (error) {
       console.log(error)

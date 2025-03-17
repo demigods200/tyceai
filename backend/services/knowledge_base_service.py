@@ -1,18 +1,22 @@
+from datetime import datetime
 import logging
 from io import BytesIO
-from typing import List
 
 import boto3
 import numpy as np
 
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
-from sqlalchemy import delete, text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from db.models.knowledge_base_document import KnowledgeBaseDocument
-from models.knowledge_base_document import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+from db.models import KnowledgeBaseDocument
+from models.knowledge_base_document import (
+    SearchKnowledgeBaseRequest,
+    SearchKnowledgeBaseResponse,
+)
 from services.file_extraction_service import FileExtraction
 
 logger = logging.getLogger(__name__)
@@ -21,17 +25,25 @@ logger = logging.getLogger(__name__)
 class KnowledgeBaseService:
     def __init__(self, k: int = 60, initial_limit: int = 20):
         self.k = k  # smoothing factor for hybrid search
-        self.initial_limit = initial_limit  # number of results to fetch from each search method
+        self.initial_limit = (
+            initial_limit  # number of results to fetch from each search method
+        )
         self.file_extraction = FileExtraction()
 
-    def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> np.array:
+    def generate_embedding(
+        self, text: str, model_name: str = "text-embedding-3-large"
+    ) -> np.array:
         input_token_limit = {
             "text-embedding-3-large": 8191,
             "text-embedding-3-small": 8191,
         }
-        max_chars = input_token_limit[model_name] * 3  # TODO: assume 3 tokens per char for now
+        max_chars = (
+            input_token_limit[model_name] * 3
+        )  # TODO: assume 3 tokens per char for now
         if len(text) > max_chars:
-            logger.info(f"Truncating input text for embedding generation from {len(text)} to {max_chars} characters.")
+            logger.info(
+                f"Truncating input text for embedding generation from {len(text)} to {max_chars} characters."
+            )
             text = text[:max_chars]
 
         response = embedding(model=model_name, input=[text])
@@ -60,26 +72,33 @@ class KnowledgeBaseService:
         title = response.choices[0].message.content
         return title
 
-    async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> KnowledgeBaseDocument:
+    async def ingest_document(
+        self, session: AsyncSession, file: UploadFile, s3_key: str
+    ) -> None:
         """Process and ingest a document into the knowledge base."""
         content = await self.file_extraction.convert_file_to_markdown(file)
         embedding = self.generate_embedding(content)
 
         title = await self.generate_title(content)
 
-        doc = KnowledgeBaseDocument(
+        stmt = insert(KnowledgeBaseDocument).values(
             file_path=s3_key,
             file_name=file.filename,
             title=title,
             content=content,
             embedding=embedding,
         )
-        session.add(doc)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=[KnowledgeBaseDocument.file_path],
+            # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
+            set_=dict(title=stmt.excluded.title, content=stmt.excluded.content, embedding=stmt.excluded.embedding, updated_at=datetime.now()),
+        )
+        await session.execute(stmt)
         await session.commit()
-        await session.refresh(doc)
-        return doc
 
-    async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> List[str]:
+    async def ingest_documents_from_s3(
+        self, session: AsyncSession, s3_folder_path: str
+    ) -> list[str]:
         s3_client = boto3.client(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -88,15 +107,19 @@ class KnowledgeBaseService:
             endpoint_url=settings.s3_endpoint,
         )
         bucket = settings.s3_bucket_name
-        prefix = s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"
+        prefix = (
+            s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"
+        )
 
         objects_response = s3_client.list_objects_v2(Bucket=bucket, Prefix=prefix)
         if "Contents" not in objects_response:
             print(f"No documents found in bucket {bucket} under {s3_folder_path}")
             return []
-        print(f"Ingesting {len(objects_response['Contents'])} documents from {s3_folder_path}")
+        print(
+            f"Ingesting {len(objects_response['Contents'])} documents from {s3_folder_path}"
+        )
 
-        doc_file_paths = []
+        doc_file_paths: list[str] = []
         for obj in objects_response["Contents"]:
             key = obj["Key"]
             if key.endswith("/"):  # skip folders
@@ -113,8 +136,8 @@ class KnowledgeBaseService:
                     file=BytesIO(file_content),  # Get just the filename from the S3 key
                 )
 
-                doc = await self.ingest_document(session, file, key)
-                doc_file_paths.append(doc.file_path)
+                await self.ingest_document(session, file, key)
+                doc_file_paths.append(key)
                 print(f"Successfully ingested document from S3 key: {key}")
             except Exception as e:
                 print(f"Failed to ingest document {key}: {str(e)}")
@@ -125,17 +148,27 @@ class KnowledgeBaseService:
     async def delete_document(self, session: AsyncSession, file_path: str):
         """Delete a document from the database."""
         try:
-            query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
+            query = delete(KnowledgeBaseDocument).where(
+                KnowledgeBaseDocument.file_path == file_path
+            )
             result = await session.execute(query)
-            if result.rowcount == 0:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"DB: Document with file_path '{file_path}' not found",
-                )
+            # if result.rowcount == 0:
+            #     raise HTTPException(
+            #         status_code=404,
+            #         detail=f"DB: Document with file_path '{file_path}' not found",
+            #     )
             await session.commit()
         except Exception as e:
             await session.rollback()
             raise e
+
+    async def get_document(self, session: AsyncSession, file_path: str):
+        """Fetch a document from the database."""
+        query = select(KnowledgeBaseDocument).where(
+            KnowledgeBaseDocument.file_path == file_path
+        ).limit(1)
+        result = await session.scalar(query)
+        return result
 
     async def search_documents(
         self, session: AsyncSession, query: SearchKnowledgeBaseRequest

@@ -1,0 +1,123 @@
+from typing import Annotated
+
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Cookie,
+    Depends,
+    HTTPException,
+    Header,
+    Query,
+    Request,
+    Response,
+    status,
+)
+from fastapi.responses import RedirectResponse
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from background_jobs.drive_import import import_from_drive
+from db.models import FileImportProgress
+from db.models import GoogleDriveCreds
+from db.session import get_db
+from models.drive import ImportedFile
+from services.google_drive import GoogleDriveService
+from utils.supabase import SupabaseUser
+
+router = APIRouter(prefix="/google", tags=["Google"])
+
+@router.get("/")
+async def get_auth_url(
+    request: Request,
+    current_user: SupabaseUser,
+    referer: Annotated[str | None, Header()] = None,
+    _next: Annotated[str | None, Query(alias="next")] = None,
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="User not logged in")
+    path = str(request.url.remove_query_params("next")) + "callback"
+    drive_service = GoogleDriveService()
+    auth_url = drive_service.get_auth_url(path)
+    response = RedirectResponse(url=auth_url)
+    response.set_cookie("user_id", current_user.id)
+    if _next or referer:
+        response.set_cookie(
+            "next", _next or referer or "", expires=1800
+        )  # expire after a 30 minutes
+    return response
+
+
+@router.get("/callback")
+async def handle_auth_callback(
+    code: str,
+    request: Request,
+    _next: Annotated[str, Cookie(alias="next")],
+    user_id: Annotated[str, Cookie()],
+    session: Annotated[AsyncSession, Depends(get_db)],
+):
+    drive_service = GoogleDriveService()
+    url = str(request.url.remove_query_params(["state", "code", "scope"]))
+    credentials = drive_service.get_credentials_from_code(code, url)
+    creds = GoogleDriveCreds(
+        access_token=credentials.token, refresh_token=credentials.refresh_token, user_id=user_id
+    )
+    session.add(creds)
+    await session.commit()
+    return RedirectResponse(url=_next)
+
+
+@router.get("/token")
+async def get_access_token(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: SupabaseUser
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="User not logged in")
+    stmt = select(GoogleDriveCreds).where(GoogleDriveCreds.user_id == current_user.id)
+    creds = await session.scalar(stmt)
+    if not creds:
+        raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
+    if not service.credentials:
+        raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    return {"access_token": service.credentials.token}
+
+
+@router.post("/files/import")
+async def import_files(
+    files: list[ImportedFile],
+    background_tasks: BackgroundTasks,
+    current_user: SupabaseUser
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="User not logged in")
+    background_tasks.add_task(
+        import_from_drive,
+        current_user.id,
+        files,
+    )
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.get("/files/import/progress")
+async def import_progress(
+    session: Annotated[AsyncSession,Depends(get_db)],
+    current_user: SupabaseUser,
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="User not logged in")
+    stmt = select(FileImportProgress).where(FileImportProgress.user_id == current_user.id)
+    progress = await session.scalars(stmt)
+    return [*progress.all()]
+
+
+@router.post("/files/import/progress/clear")
+async def clear_progress(
+    session: Annotated[AsyncSession,Depends(get_db)],
+    current_user: SupabaseUser,
+):
+    if not current_user:
+        raise HTTPException(status_code=401, detail="User not logged in")
+    stmt = delete(FileImportProgress).where(FileImportProgress.imported_files == FileImportProgress.total_files, FileImportProgress.user_id == current_user.id)
+    await session.execute(stmt)
+    return True

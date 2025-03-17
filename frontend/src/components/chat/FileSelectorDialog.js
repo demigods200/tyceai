@@ -33,8 +33,8 @@ function FileCard({ file, isSelected, onClick }) {
 
 export function FileSelectorDialog({ folder, onApply, isOpen, onOpenChange }) {
   const [selectedFile, setSelectedFile] = useState(null)
-  const [currentPath, setCurrentPath] = useState([])
-  const { files, rootFolders, isLoading } = useFileManager(folder, {
+  const [currentPath, setCurrentPath] = useState([folder])
+  const { files, folderTree, isLoading } = useFileManager({
     path: currentPath,
   })
 
@@ -59,15 +59,15 @@ export function FileSelectorDialog({ folder, onApply, isOpen, onOpenChange }) {
           <div className="flex gap-6">
             {/* Folders sidebar */}
             <div className="w-64 p-4 rounded-lg border border-gray-200">
-              {rootFolders.map((folder) => (
+              {Object.keys(folderTree).map((folder) => (
                 <Button
-                  key={folder.path}
+                  key={folder}
                   variant="ghost"
-                  className={cn("w-full justify-between mb-2", currentPath[0] === folder.name && "bg-primary/10")}
+                  className={cn("w-full justify-between mb-2", currentPath[0] === folder && "bg-primary/10")}
                   onClick={() => {
-                    setCurrentPath([folder.name])
+                    setCurrentPath([folder])
                   }}>
-                  {folder.name}
+                  {folder}
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               ))}
