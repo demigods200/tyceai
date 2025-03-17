@@ -4,13 +4,13 @@ import logging
 
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 
 from config import settings
 from scheduler import scheduler
-from db.session import get_db, engine
+from db.session import DatabaseSession, engine
 from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
@@ -40,9 +40,9 @@ async def ingest_document_job(file_copy: UploadFile, s3_key: str):
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
     current_user: SupabaseUser,
+    session: DatabaseSession,
     path: str = Form(...),
     file: UploadFile = File(...),
-    session: AsyncSession = Depends(get_db),
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     if not S3Folder.validate_extension(file.filename, S3Folder.KNOWLEDGE_BASE_UPLOADS):
@@ -116,9 +116,7 @@ async def upload_knowledge_base_file(
 
 
 @router.delete("/{file_path:path}")
-async def delete_knowledge_base_file(
-    current_user: SupabaseUser, file_path: str, session: AsyncSession = Depends(get_db)
-):
+async def delete_knowledge_base_file(current_user: SupabaseUser, file_path: str, session: DatabaseSession):
     """Delete a file from S3 and database atomically."""
     try:
         file_path = f"{current_user.id}/{file_path}"
@@ -161,7 +159,7 @@ async def delete_knowledge_base_file(
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(request: SearchKnowledgeBaseRequest, current_user: SupabaseUser, session: AsyncSession = Depends(get_db)):
+async def search_documents(request: SearchKnowledgeBaseRequest, current_user: SupabaseUser, session: DatabaseSession):
     knowledge_base_service = KnowledgeBaseService()
     try:
         return await knowledge_base_service.search_documents(current_user.id, session, request)

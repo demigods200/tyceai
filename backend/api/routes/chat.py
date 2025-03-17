@@ -48,7 +48,7 @@ async def send_message(
     _ = await session.execute(stmt)
     await session.commit()
 
-    stmt = select(ChatMessage).where(ChatMessage.chat_id == chat_id)
+    stmt = select(ChatMessage).where(ChatMessage.chat_id == chat_id).order_by(ChatMessage.created_at)
     messages = await session.scalars(stmt)
 
     async def event_generator() -> AsyncGenerator[str, None]:
