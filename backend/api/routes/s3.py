@@ -1,10 +1,9 @@
-from datetime import datetime, timedelta, timezone
 import logging
 import boto3
 from botocore.exceptions import ClientError
 from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
 from config import settings
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, status
 from models.s3 import CreateFolderRequest, PresignedUrlRequest, S3Folder
 from utils.supabase import SupabaseUser
 
@@ -15,7 +14,7 @@ logger = logging.getLogger()
 
 @router.get("/list")
 async def list_s3_objects(
-    folder: str, include_folders: bool = False, recursive: bool = False
+    folder: str, current_user: SupabaseUser, include_folders: bool = False, recursive: bool = False
 ):
     """
     List objects in an S3 folder
@@ -34,7 +33,7 @@ async def list_s3_objects(
             endpoint_url=settings.s3_endpoint,
         )
 
-        prefix = f"{folder}/"
+        prefix = f"{current_user.id}/{folder}/"
 
         # If not recursive, we need to simulate folder-like behavior
         kwargs = {"Bucket": settings.s3_bucket_name, "Prefix": prefix}
@@ -58,7 +57,7 @@ async def list_s3_objects(
                     objects.append(
                         {
                             "name": item["Key"].split("/")[-1],
-                            "path": item["Key"],
+                            "path": "/".join(item["Key"].split("/")[1:]),
                             "uploadDate": item["LastModified"].isoformat(),
                             "size": item["Size"],
                             "isFolder": is_folder,
@@ -68,13 +67,12 @@ async def list_s3_objects(
         # Handle prefixes (folders) when using delimiter
         if not recursive and "CommonPrefixes" in response:
             for prefix in response["CommonPrefixes"]:
-                folder_name = prefix["Prefix"].split("/")[
-                    -2
-                ]  # -2 because -1 would be empty due to trailing slash
+                folder_name = prefix["Prefix"].split("/")[-2]  # -2 because -1 would be empty due to trailing slash
                 objects.append(
                     {
                         "name": folder_name,
-                        "path": prefix["Prefix"],
+                        # "path": prefix["Prefix"],
+                        "path": "/".join(prefix["Prefix"].split("/")[1:]),
                         "uploadDate": None,  # Folders don't have upload dates
                         "size": 0,
                         "isFolder": True,
@@ -88,7 +86,7 @@ async def list_s3_objects(
 
 
 @router.post("/")
-async def create_folder(request: CreateFolderRequest):
+async def create_folder(request: CreateFolderRequest, current_user: SupabaseUser):
     s3 = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -96,11 +94,12 @@ async def create_folder(request: CreateFolderRequest):
         region_name=settings.AWS_REGION,
         endpoint_url=settings.s3_endpoint,
     )
-    object = s3.put_object(Bucket=settings.s3_bucket_name, Key=request.name + "/")
+    object = s3.put_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{request.name}/")
     return object
 
+
 @router.get("/file-tree")
-async def get_file_tree(user: SupabaseUser):
+async def get_file_tree(current_user: SupabaseUser):
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -110,7 +109,7 @@ async def get_file_tree(user: SupabaseUser):
     )
 
     # List all objects in the bucket
-    response = s3_client.list_objects_v2(Bucket=settings.s3_bucket_name)
+    response = s3_client.list_objects_v2(Bucket=settings.s3_bucket_name, Prefix=current_user.id)
 
     # Create a folder tree structure
     folder_tree = {}
@@ -120,8 +119,8 @@ async def get_file_tree(user: SupabaseUser):
             key = item.get("Key", "")
 
             # Only process folders (objects that end with '/' or have '/' in their path)
-            if key.endswith('/') or '/' in key:
-                path_parts = key.split('/')
+            if key.endswith("/") or "/" in key:
+                path_parts = key.split("/")[1:]
 
                 # Skip empty parts
                 path_parts = [part for part in path_parts if part]
@@ -131,7 +130,7 @@ async def get_file_tree(user: SupabaseUser):
                 current_path = ""
                 for i, part in enumerate(path_parts):
                     # If this is the last part and the key doesn't end with '/', it's a file
-                    if i == len(path_parts) - 1 and not key.endswith('/'):
+                    if i == len(path_parts) - 1 and not key.endswith("/"):
                         continue
 
                     # Update the current path
@@ -153,7 +152,7 @@ async def get_file_tree(user: SupabaseUser):
 
 
 @router.post("/get-upload-url")
-async def get_upload_url(request: PresignedUrlRequest):
+async def get_upload_url(request: PresignedUrlRequest, current_user: SupabaseUser):
     """Generate presigned URLs for uploading files to S3"""
     try:
         s3_client = boto3.client(
@@ -170,7 +169,7 @@ async def get_upload_url(request: PresignedUrlRequest):
                 "put_object",
                 Params={
                     "Bucket": settings.s3_bucket_name,
-                    "Key": s3_key,
+                    "Key": f"{current_user.id}/{s3_key}",
                     "ContentType": request.content_type,
                 },
                 ExpiresIn=600,  # seconds
@@ -188,13 +187,11 @@ async def get_upload_url(request: PresignedUrlRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=f"Invalid request data: {str(e)}")
     except Exception as e:
-        raise HTTPException(
-            status_code=500, detail=f"An unexpected error occurred: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"An unexpected error occurred: {str(e)}")
 
 
 @router.get("/get-download-url")
-async def get_download_url(key: str, view: bool = False):
+async def get_download_url(key: str, current_user: SupabaseUser, view: bool = False):
     """Generate presigned URL for downloading or viewing a file from S3"""
     try:
         s3_client = boto3.client(
@@ -202,19 +199,19 @@ async def get_download_url(key: str, view: bool = False):
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
             region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint_for_frontend,
+            endpoint_url=settings.s3_endpoint,
         )
 
         params = {
             "Bucket": settings.s3_bucket_name,
-            "Key": key,
+            "Key": f"{current_user.id}/{key}",
         }
 
         # Only add Content-Disposition for downloads, not for viewing
         if not view:
-            params["ResponseContentDisposition"] = (
-                f'attachment; filename="{key.split("/")[-1]}"'
-            )
+            params["ResponseContentDisposition"] = f'attachment; filename="{key.split("/")[-1]}"'
+
+        params["ResponseContentType"] = "application/pdf"
 
         url = s3_client.generate_presigned_url(
             "get_object",
@@ -224,17 +221,14 @@ async def get_download_url(key: str, view: bool = False):
 
         return {"url": url}
     except ClientError as e:
-        raise HTTPException(
-            status_code=500, detail=f"Failed to generate download URL: {str(e)}"
-        )
+        raise HTTPException(status_code=500, detail=f"Failed to generate download URL: {str(e)}")
 
 
 @router.delete("/delete")
-async def delete_object(data: dict[str, str | bool] = Body(default=None)):
+async def delete_object(current_user: SupabaseUser, key:str, is_folder: bool):
     """Delete an S3 object"""
     try:
-        key = data.get("key")
-        is_folder = data.get("isFolder")
+        key = f"{current_user.id}/{key}"
 
         if not key:
             raise HTTPException(status_code=400, detail="Key is required")

@@ -120,7 +120,7 @@ function SearchBar({
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
-                onSubmit()
+                onSubmit(e)
               }
             }}
           />

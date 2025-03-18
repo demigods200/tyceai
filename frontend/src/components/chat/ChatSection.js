@@ -13,11 +13,12 @@ import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
+import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
 
-function ChatSection({ onSendMessage, containerClassName = "" }) {
-  const { messages, isLoading, error } = useChatStore()
+function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
+  const { messages, setMessages, isLoading, error } = useChatStore()
   const router = useRouter()
   const searchParams = useSearchParams()
   const [inputMessage, setInputMessage] = useState("")
@@ -32,6 +33,46 @@ function ChatSection({ onSendMessage, containerClassName = "" }) {
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isManualScrolling, setIsManualScrolling] = useState(false)
   const scrollTimeoutRef = useRef(null)
+
+  // Track initialization due to React's double invocation in development mode
+  // which will change zustand's state twice if initialization not checked
+  const initializedRef = useRef(false)
+
+  useEffect(() => {
+    let mounted = true
+    setMessages([])
+
+    if (initializedRef.current) return
+    initializedRef.current = true
+
+    const initializeChat = async () => {
+      try {
+        if (mounted) {
+          const chatMessages = await apiClient.get(`/chat/${chatId}`)
+          if (chatMessages.data.length) {
+            setMessages(chatMessages.data)
+          }
+
+          const message = sessionStorage.getItem("initialMessage")
+          const initialMessage = {
+            role: "user",
+            content: message ?? "Hi",
+            attachments: [],
+            attachmentsContent: [],
+          }
+          await onSendMessage(initialMessage)
+        }
+      } catch (error) {
+        console.error("Error in chat initialization:", error)
+      }
+    }
+
+    initializeChat()
+
+    return () => {
+      mounted = false
+    }
+  }, [chatId])
 
   const handleSubmit = async (e) => {
     if (e?.preventDefault) {

@@ -40,13 +40,7 @@ export default function FileManager({ preProcessFile, onUploadFile, onDeleteFile
     <div className="flex flex-col">
       <FileManagerHeader currentPath={currentPath} onFileUpload={handleFileUpload} onCreateFolder={createFolder} />
       <div className="flex gap-4 select-none cursor-default h-full">
-        <FileNavigationSidebar
-          currentPath={currentPath}
-          folderTree={folderTree}
-          onPathChange={setCurrentPath}
-          onCreateFolder={createFolder}
-          onFileUpload={handleFileUpload}
-        />
+        <FileNavigationSidebar folderTree={folderTree} onPathChange={setCurrentPath} />
         <FileList
           currentPath={currentPath}
           files={files}

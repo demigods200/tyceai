@@ -1,7 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { S3Folder } from "@/services/s3Service"
 import { Edit, MessageSquare } from "lucide-react"
@@ -11,15 +11,20 @@ import ChatSection from "@/components/chat/ChatSection"
 import Editor from "@/components/editor/Editor"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
+import { apiClient } from "@/lib/http"
 
 function ChatEditPage() {
+  const router = useRouter()
   const searchParams = useSearchParams()
+  const chatId = searchParams.get("chatId")
   const documentUrl = searchParams.get("documentUrl")
-  const { sendMessage } = useChat()
+  const isEditorVisibleParam = searchParams.get("isEditorVisible")
+  const isChatVisibleParam = searchParams.get("isChatVisible")
+  const { sendMessage } = useChat(chatId)
 
   // State for visibility, defaulting to both visible
-  const [isChatVisible, setIsChatVisible] = useState(true)
-  const [isEditorVisible, setIsEditorVisible] = useState(true)
+  const [isChatVisible, setIsChatVisible] = useState(isChatVisibleParam ? isChatVisibleParam === "true" : true)
+  const [isEditorVisible, setIsEditorVisible] = useState(isEditorVisibleParam ? isEditorVisibleParam === "true" : true)
   const [splitPosition, setSplitPosition] = useState(50)
   const isDragging = useRef(false)
 
@@ -43,10 +48,10 @@ function ChatEditPage() {
     const newDocumentName = `Untitled ${slug}.json`
     const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
 
-    const params = new URLSearchParams(window.location.search)
+    const params = new URLSearchParams(searchParams.toString())
     params.set("documentUrl", newDocumentUrl)
-    // Use window.location instead of router.replace() to ensure a clean navigation
-    window.location.href = `/chatedit?${params.toString()}`
+    // Use router.replace with shallow routing to update URL without full page reload
+    router.replace(`/chatedit?${params.toString()}`, { shallow: true })
     return false
   }, [])
 
@@ -56,6 +61,20 @@ function ChatEditPage() {
       createNewDocument()
     }
   }, [documentUrl, createNewDocument])
+
+  const createNewChat = useCallback(async () => {
+    const response = await apiClient.post("/chat")
+    const params = new URLSearchParams(searchParams.toString())
+    // Update only the documentUrl parameter
+    params.set("chatId", response.data.id)
+    router.push(`/chatedit?${params.toString()}`, { shallow: true })
+  }, [])
+
+  useEffect(() => {
+    if (isChatVisible && !chatId) {
+      createNewChat()
+    }
+  }, [isChatVisible, chatId, createNewChat])
 
   // Handle mouse events for resizing
   const handleMouseDown = (e) => {
@@ -107,7 +126,13 @@ function ChatEditPage() {
             )}
           </div>
 
-          <ChatSection containerClassName="h-full" onSendMessage={sendMessage} />
+          {chatId ? (
+            <ChatSection chatId={chatId} containerClassName="h-full" onSendMessage={sendMessage} />
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <p className="text-muted-foreground text-lg">Creating chat session...</p>
+            </div>
+          )}
         </div>
       )}
 

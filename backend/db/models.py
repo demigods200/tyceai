@@ -1,9 +1,10 @@
 from datetime import datetime
-from sqlalchemy import Identity, Text, Computed, func
+from typing import Literal
+from uuid import UUID
+from sqlalchemy import ARRAY, ForeignKey, Identity, Index, String, Text, Computed, func
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from pgvector.sqlalchemy import Vector
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-
+from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, relationship
 
 class Base(DeclarativeBase):
     created_at: Mapped[datetime] = mapped_column(default=func.now())
@@ -32,7 +33,7 @@ class GoogleDriveCreds(Base):
 
 
 class KnowledgeBaseDocument(Base):
-    __tablename__:str = "knowledge_base_documents"
+    __tablename__: str = "knowledge_base_documents"
 
     file_path: Mapped[str] = mapped_column(Text, primary_key=True)
     id: Mapped[int] = mapped_column(Identity(always=True), nullable=False)
@@ -41,3 +42,26 @@ class KnowledgeBaseDocument(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
     embedding: Mapped[list[float]] = mapped_column(Vector(3072), nullable=False)
+
+    __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using = 'gin'),)
+
+
+class Chat(Base):
+    __tablename__: str = "chat"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    name: Mapped[str] = mapped_column(default="")
+    messages: Mapped[list["ChatMessage"]] = relationship("ChatMessage", back_populates="chat", cascade="all, delete")
+    user_id: Mapped[str] = mapped_column(nullable=False)
+
+
+class ChatMessage(Base):
+    __tablename__: str = "chat_message"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    role: Mapped[Literal["user", "assistant", "tool"]] = mapped_column(nullable=False)
+    content: Mapped[str] = mapped_column(nullable=False)
+    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), default=[])
+    attachmentsContent: Mapped[list[str]] = mapped_column(ARRAY(Text), default=[])
+    chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
+    chat: Mapped[Chat] = relationship("Chat", back_populates="messages")

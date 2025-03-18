@@ -6,6 +6,7 @@ import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
+import { apiClient } from "@/lib/http"
 import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
 import WorkflowSidebar from "./WorkflowSidebar"
@@ -61,9 +62,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
       try {
         // Try to load existing document
         const s3Key = documentUrl
-        const documentUrlResponse = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(s3Key)}`,
-        )
+        const documentUrlResponse = await apiClient.get(`/s3/get-download-url?key=${encodeURIComponent(s3Key)}`)
 
         // Only proceed if we got a successful response
         if (documentUrlResponse.ok) {

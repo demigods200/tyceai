@@ -16,14 +16,16 @@ export const useChatStore = create((set, get) => ({
   },
 
   addMessage: (message) => {
-    const messages = [
-      ...get().messages,
-      {
-        ...message,
-        attachments: message.attachments || [],
-      },
-    ]
-    get().setMessages(messages)
+    set((state) => ({
+      messages: [
+        ...state.messages,
+        {
+          ...message,
+          attachments: message.attachments || [],
+          attachmentsContent: message.attachmentsContent || [],
+        },
+      ],
+    }))
   },
 
   updateLastMessage: (content) => {

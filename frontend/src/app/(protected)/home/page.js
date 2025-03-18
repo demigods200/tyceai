@@ -11,6 +11,7 @@ import { X } from "lucide-react"
 import { ActionCard } from "@/components/home/ActionCard"
 import SearchBar from "@/components/shared/SearchBar"
 import { validateFiles } from "@/lib/fileUtils"
+import { apiClient } from "@/lib/http"
 
 export default function HomePage() {
   const router = useRouter()
@@ -83,8 +84,8 @@ export default function HomePage() {
       if (attachedFiles.length > 0) {
         await saveFiles(attachedFiles)
       }
-      console.log("FINAL", message)
-      router.push("/chat")
+      const response = await apiClient.post("/chat")
+      router.push(`/chatedit?chatId=${response.data.id}&isEditorVisible=false`)
     } catch (error) {
       console.error("Error saving files:", error)
       toast({

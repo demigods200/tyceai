@@ -33,8 +33,6 @@ async def get_auth_url(
     referer: Annotated[str | None, Header()] = None,
     _next: Annotated[str | None, Query(alias="next")] = None,
 ):
-    if not current_user:
-        raise HTTPException(status_code=401, detail="User not logged in")
     path = str(request.url.remove_query_params("next")) + "callback"
     drive_service = GoogleDriveService()
     auth_url = drive_service.get_auth_url(path)
@@ -56,7 +54,7 @@ async def handle_auth_callback(
     session: Annotated[AsyncSession, Depends(get_db)],
 ):
     drive_service = GoogleDriveService()
-    url = str(request.url.remove_query_params(["state", "code", "scope"]))
+    url = str(request.url.remove_query_params(["state", "code", "scope", "prompt", "authuser"]))
     credentials = drive_service.get_credentials_from_code(code, url)
     creds = GoogleDriveCreds(
         access_token=credentials.token, refresh_token=credentials.refresh_token, user_id=user_id
@@ -71,8 +69,6 @@ async def get_access_token(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: SupabaseUser
 ):
-    if not current_user:
-        raise HTTPException(status_code=401, detail="User not logged in")
     stmt = select(GoogleDriveCreds).where(GoogleDriveCreds.user_id == current_user.id)
     creds = await session.scalar(stmt)
     if not creds:
@@ -89,8 +85,6 @@ async def import_files(
     background_tasks: BackgroundTasks,
     current_user: SupabaseUser
 ):
-    if not current_user:
-        raise HTTPException(status_code=401, detail="User not logged in")
     background_tasks.add_task(
         import_from_drive,
         current_user.id,
@@ -104,8 +98,6 @@ async def import_progress(
     session: Annotated[AsyncSession,Depends(get_db)],
     current_user: SupabaseUser,
 ):
-    if not current_user:
-        raise HTTPException(status_code=401, detail="User not logged in")
     stmt = select(FileImportProgress).where(FileImportProgress.user_id == current_user.id)
     progress = await session.scalars(stmt)
     return [*progress.all()]
@@ -116,8 +108,6 @@ async def clear_progress(
     session: Annotated[AsyncSession,Depends(get_db)],
     current_user: SupabaseUser,
 ):
-    if not current_user:
-        raise HTTPException(status_code=401, detail="User not logged in")
     stmt = delete(FileImportProgress).where(FileImportProgress.imported_files == FileImportProgress.total_files, FileImportProgress.user_id == current_user.id)
     await session.execute(stmt)
     return True

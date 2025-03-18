@@ -1,13 +1,19 @@
-export async function streamChat({ messages, onMessage, onError, onDone }) {
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+
+export async function streamChat(chatId, { message, onMessage, onError, onDone }) {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/chat/send`, {
+    const supabase = createClientComponentClient()
+    const session = await supabase.auth.getSession()
+    if (!session.data.session) {
+      throw new Error("User not logged in")
+    }
+    const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/chat/${chatId}/send`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Authorization: `Bearer ${session.data.session.access_token}`,
       },
-      body: JSON.stringify({
-        messages,
-      }),
+      body: JSON.stringify(message),
     })
 
     if (!response.ok) {

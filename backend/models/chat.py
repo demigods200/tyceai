@@ -90,5 +90,11 @@ class ToolMessage(BaseModel):
 Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
 
 
-class ChatRequest(BaseModel):
-    messages: List[Message]
+ChatRequest = Annotated[Union[UserMessage, ToolMessage], Field(discriminator="role")]
+
+
+class ChatAttachmentResponse(BaseModel):
+    """Response model for chat attachment upload and processing"""
+    original_url: str
+    markdown_url: str
+    file_name: str

@@ -15,6 +15,10 @@ import { cn } from "@/lib/utils"
 import { Separator } from "../ui/separator"
 
 function FileTree({ files, onFolderSelect }) {
+  if (!files) {
+    return null
+  }
+
   return (
     <Accordion collapsible>
       {Object.entries(files).map(
@@ -42,7 +46,7 @@ function FileTree({ files, onFolderSelect }) {
   )
 }
 
-export default function FileNavigationSidebar({ currentPath, folderTree, onPathChange }) {
+export default function FileNavigationSidebar({ folderTree, onPathChange }) {
   return (
     <div
       className="w-64 border-2 border-white rounded-xl bg-white"
