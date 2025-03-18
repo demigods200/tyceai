@@ -54,13 +54,16 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
           }
 
           const message = sessionStorage.getItem("initialMessage")
-          const initialMessage = {
-            role: "user",
-            content: message ?? "Hi",
-            attachments: [],
-            attachmentsContent: [],
+          if (message) {
+            const initialMessage = {
+              role: "user",
+              content: message,
+              attachments: [],
+              attachmentsContent: [],
+            }
+            await onSendMessage(initialMessage)
+            sessionStorage.removeItem("initialMessage")
           }
-          await onSendMessage(initialMessage)
         }
       } catch (error) {
         console.error("Error in chat initialization:", error)

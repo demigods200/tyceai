@@ -12,7 +12,7 @@ export function createNewDocument() {
     },
   })
 
-  const newDocumentName = `Untitled ${slug}.json`
+  const newDocumentName = `Untitled ${slug}.tyce`
   const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
 
   const params = new URLSearchParams(window.location.search)
