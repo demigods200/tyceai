@@ -12,7 +12,8 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
     {
         "role": "user",
         "content": "I want to generate a contract with a template Contract.json in location 'templates/Contract.json'.",
-        "attachments": []
+        "attachments": [],
+        "attachmentsContent": []
     },
     {
         "role": "assistant",
@@ -25,6 +26,10 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
         "attachments": [
             "chat-uploads-markdown/Introductory Call - Jul 26 2024.docx.md",
             "chat-uploads-markdown/Data Migration - Scope and Timeline.pdf.md"
+        ],
+        "attachmentsContent": [
+            "Some file content of Introductory Call - Jul 26 2024.docx...",
+            "Some file content of Data Migration - Scope and Timeline.pdf..."
         ]
     },
     {
@@ -66,6 +71,7 @@ class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
     attachments: Optional[List[str]] = None
+    attachmentsContent: Optional[List[str]] = None
 
 
 class AssistantMessage(BaseModel):
@@ -84,9 +90,7 @@ class ToolMessage(BaseModel):
 Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
 
 
-class ChatRequest(BaseModel):
-    content: str
-    attachments: list[str]
+ChatRequest = Annotated[Union[UserMessage, ToolMessage], Field(discriminator="role")]
 
 
 class ChatAttachmentResponse(BaseModel):

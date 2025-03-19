@@ -1,0 +1,112 @@
+import { useState } from "react"
+import { useFileManager } from "@/hooks/use-file-manager"
+import { ChevronRight } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Spinner } from "@/components/ui/spinner"
+import { cn } from "@/lib/utils"
+
+function FileCard({ file, isSelected, onClick }) {
+  return (
+    <Button
+      variant="outline"
+      style={{
+        boxShadow: "var(--glass-shadow)",
+      }}
+      className={cn(
+        "size-32 items-start justify-start p-4 gap-2 border-white text-wrap text-left",
+        isSelected ? "border-2 border-primary bg-primary/10 ring-2 ring-primary/20" : "hover:border-primary/50",
+      )}
+      onClick={() => onClick(file)}>
+      {file.name.replace(/\.[^/.]+$/, "")}
+    </Button>
+  )
+}
+
+export function FileSelectorDialog({ folder, onApply, isOpen, onOpenChange }) {
+  const [selectedFile, setSelectedFile] = useState(null)
+  const [currentPath, setCurrentPath] = useState([folder])
+  const { files, folderTree, isLoading } = useFileManager({
+    path: currentPath,
+  })
+
+  const handleApply = () => {
+    if (selectedFile) {
+      onApply(selectedFile)
+    }
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[900px]">
+        <DialogHeader>
+          <DialogTitle className="text-2xl font-semibold">Files</DialogTitle>
+        </DialogHeader>
+
+        {isLoading ? (
+          <div className="flex justify-center p-4">
+            <Spinner className="h-6 w-6" />
+          </div>
+        ) : (
+          <div className="flex gap-6">
+            {/* Folders sidebar */}
+            <div className="w-64 p-4 rounded-lg border border-gray-200">
+              {Object.keys(folderTree).map((folder) => (
+                <Button
+                  key={folder}
+                  variant="ghost"
+                  className={cn("w-full justify-between mb-2", currentPath[0] === folder && "bg-primary/10")}
+                  onClick={() => {
+                    setCurrentPath([folder])
+                  }}>
+                  {folder}
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              ))}
+            </div>
+
+            {/* Files grid */}
+            <div className="flex-1 flex flex-col gap-4">
+              <DialogDescription>Select a file:</DialogDescription>
+              <div className="flex flex-wrap gap-6">
+                {files.map(
+                  (file) =>
+                    file.name &&
+                    !file.isFolder && (
+                      <FileCard
+                        key={file.path}
+                        file={file}
+                        isSelected={selectedFile?.path === file.path}
+                        onClick={setSelectedFile}
+                      />
+                    ),
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 mt-4">
+          <DialogClose asChild>
+            <Button variant="outline" size="wide">
+              Cancel
+            </Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="primary-outline" size="wide" onClick={handleApply} disabled={!selectedFile}>
+              Apply
+            </Button>
+          </DialogClose>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

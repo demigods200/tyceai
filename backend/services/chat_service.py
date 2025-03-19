@@ -1,9 +1,8 @@
 import json
-from typing import AsyncGenerator, Dict, List, Optional
+from typing import AsyncGenerator, Dict, List
 
 import boto3
 from bs4 import BeautifulSoup
-from fastapi import HTTPException, UploadFile
 from litellm import acompletion
 
 from config import settings
@@ -11,12 +10,10 @@ from db.models import ChatMessage
 from models.chat import AssistantMessage, Message, UserMessage, ChatAttachmentResponse
 from models.s3 import S3Folder
 from services.tools import  search_knowledge_base_tool
-from services.file_extraction_service import FileExtraction
 
 
 class ChatService:
     def __init__(self):
-        self.template_name = None
         # self.system_prompt = self.get_default_system_prompt()
         self.system_prompt = self.get_system_prompt()
 
@@ -64,14 +61,13 @@ After this first message, you can answer user's questions or trigger tools or do
         return system_prompt
 
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
-        """Process messages and enhance their content with file attachments"""
+        """Process messages and enhance their content with file attachments."""
         for msg in messages:
-            if msg.role == "user" and msg.attachments:
-                attachment_contents: list[str] = []
-                for s3_markdown_path in msg.attachments:
-                    file_content = await self.read_markdown_content(s3_markdown_path)
+            if isinstance(msg, UserMessage) and msg.attachments:
+                attachment_contents = []
+                for file_url, file_content in zip(msg.attachments, msg.attachmentsContent):
                     attachment_contents.append(
-                        f"<filename>{s3_markdown_path.split('/')[-1]}</filename>\n" +
+                        f"<filename>{file_url.split('/')[-1]}</filename>\n"
                         f"<file_content>{file_content}</file_content>"
                     )
 
@@ -85,38 +81,6 @@ After this first message, you can answer user's questions or trigger tools or do
                 msg.content = prompt_with_attachment
 
         return messages
-
-    async def read_markdown_content(self, file_path: str) -> str:
-        try:
-            key = file_path.lstrip("/")
-            if not key.endswith(".md"):
-                extension = key.split(".")[-1]
-                raise ValueError(f"Unsupported file type: {extension}")
-
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
-
-            try:
-                response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
-                content = response["Body"].read()
-
-                return content.decode("utf-8")
-
-            except s3_client.exceptions.NoSuchKey:
-                raise HTTPException(status_code=404, detail=f"File not found: {key}")
-            except s3_client.exceptions.NoSuchBucket:
-                raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.s3_bucket_name}")
-
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
-        except Exception as e:
-            print(f"Error processing file content: {str(e)}")
-            raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
     def format_message_for_tool_call(self, message: Message) -> dict:
         """OpenAI (and LiteLLM) API requires arguments for function call to be formatted as a string."""
@@ -185,124 +149,3 @@ After this first message, you can answer user's questions or trigger tools or do
         except Exception as e:
             print(f"Error generating response: {str(e)}")
             raise Exception(f"OpenAI API error: {str(e)}")
-
-    async def upload_chat_attachment(self, file: UploadFile) -> ChatAttachmentResponse:
-        """Process a chat attachment by uploading original file to S3 and saving extracted markdown
-        content to a different S3 folder which will be later used for AI input.
-        This method ensures atomicity - either both operations succeed or both fail.
-        """
-        file_ext = file.filename.lower().split(".")[-1]
-
-        if not S3Folder.validate_extension(file.filename, S3Folder.CHAT_UPLOADS_ORIGINAL):
-            allowed = S3Folder.get_extensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
-            raise HTTPException(
-                status_code=400,
-                detail=f"Unsupported file type: {file_ext}. Allowed types: {', '.join(allowed)}"
-            )
-
-        original_key = f"{S3Folder.CHAT_UPLOADS_ORIGINAL.value}/{file.filename}"
-        markdown_key = f"{S3Folder.CHAT_UPLOADS_MARKDOWN.value}/{file.filename}.md"
-
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
-
-        uploaded_original = False
-        uploaded_markdown = False
-
-        try:
-            # 1. Read file content once and keep in memory
-            content = await file.read()
-
-            # 2. Upload original file
-            await self._upload_to_s3(s3_client, original_key, content, file.content_type)
-            uploaded_original = True
-
-            # 3. Reset file for extraction
-            await file.seek(0)
-
-            # 4. Extract content
-            file_extractor = FileExtraction()
-            try:
-                markdown_content = await file_extractor.convert_file_to_markdown(file)
-            except Exception as e:
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Failed to extract content from file: {str(e)}"
-                )
-
-            # 5. Upload extracted content
-            await self._upload_to_s3(
-                s3_client,
-                markdown_key,
-                markdown_content.encode("utf-8"),
-                "text/markdown"
-            )
-            uploaded_markdown = True
-
-            return ChatAttachmentResponse(
-                original_url=original_key,
-                markdown_url=markdown_key,
-                file_name=file.filename
-            )
-
-        except Exception as e:
-            await self._handle_upload_failure(
-                s3_client,
-                original_key if uploaded_original else None,
-                markdown_key if uploaded_markdown else None,
-                str(e)
-            )
-
-            # Re-raise appropriate exception
-            if isinstance(e, HTTPException):
-                raise
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to process attachment: {str(e)}"
-            )
-
-    async def _upload_to_s3(self, s3_client, key: str, content: bytes, content_type: str):
-        """Upload content to S3 with error handling"""
-        try:
-            s3_client.put_object(
-                Bucket=settings.s3_bucket_name,
-                Key=key,
-                Body=content,
-                ContentType=content_type
-            )
-        except Exception as e:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to upload to S3: {str(e)}"
-            )
-
-    async def _handle_upload_failure(
-        self,
-        s3_client,
-        original_key: Optional[str],
-        markdown_key: Optional[str],
-        error_message: str
-    ):
-        """Clean up S3 objects to keep both in sync in case of failure of attachment upload."""
-        try:
-            if original_key:
-                s3_client.delete_object(
-                    Bucket=settings.s3_bucket_name,
-                    Key=original_key
-                )
-            if markdown_key:
-                s3_client.delete_object(
-                    Bucket=settings.s3_bucket_name,
-                    Key=markdown_key
-                )
-        except Exception as cleanup_error:
-            # Log cleanup error but don't raise - we want to raise the original error
-            print(
-                f"Failed to cleanup S3 objects after error. Original error: {error_message}, "
-                f"Cleanup error: {str(cleanup_error)}"
-            )

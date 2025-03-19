@@ -59,8 +59,9 @@ class ChatMessage(Base):
     __tablename__: str = "chat_message"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
-    role: Mapped[Literal["user", "assistant"]] = mapped_column(nullable=False)
+    role: Mapped[Literal["user", "assistant", "tool"]] = mapped_column(nullable=False)
     content: Mapped[str] = mapped_column(nullable=False)
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), default=[])
+    attachmentsContent: Mapped[list[str]] = mapped_column(ARRAY(Text), default=[])
     chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
     chat: Mapped[Chat] = relationship("Chat", back_populates="messages")

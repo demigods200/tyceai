@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { usePathname } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
@@ -19,11 +20,12 @@ import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
-import { createNewDocument } from "./utils"
+import { createNewDocument, getFlattenedDocumentOnPageLevel } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
+  const pathname = usePathname()
 
   return (
     <div className="flex flex-col items-start py-2 mx-auto">
@@ -70,7 +72,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
-                      accept=".json"
+                      accept=".tyce"
                       className="absolute inset-0 opacity-0"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
@@ -78,7 +80,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         editor.chain().focus().setContent(JSON.parse(content), true).run()
                       }}
                     />
-                    Tiptap JSON (.json)
+                    Tyce Doc (.tyce)
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
@@ -108,11 +110,25 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      link.download = name + ".json"
+                      link.download = name + ".tyce"
                       link.click()
                     }}>
-                    Tiptap JSON (.json)
+                    Tyce Doc (.tyce)
                   </MenubarItem>
+                  {pathname === "/tiptap" && (
+                    <MenubarItem
+                      onSelect={() => {
+                        const flatDoc = getFlattenedDocumentOnPageLevel(editor)
+                        // Download as .txt file
+                        const blob = new Blob([flatDoc], { type: "text/plain" })
+                        const link = document.createElement("a")
+                        link.href = window.URL.createObjectURL(blob)
+                        link.download = name + "_structure.txt"
+                        link.click()
+                      }}>
+                      Get Flattened Document (.txt)
+                    </MenubarItem>
+                  )}
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>

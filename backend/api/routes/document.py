@@ -38,7 +38,7 @@ async def generate_document(
         # 3. Upload document to S3
         document_name = request.template_url.split("/")[-1].split(".")[0]
         document_id = datetime.now(timezone.utc).strftime("%Y-%m-%d:%H-%M-%S")
-        document_url = f"documents/{document_name}_{document_id}.json"
+        document_url = f"documents/{document_name}_{document_id}.tyce"
         await document_service.save_document(document_url, document)
 
         return GenerateDocumentResponse(
@@ -59,3 +59,13 @@ async def import_document(
     logger.warning(f"file size {file.size}")
     parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
+
+
+@router.post("/convert-to-markdown")
+async def convert_file_to_markdown(
+    file: Annotated[UploadFile, File()]) -> str:
+    """ Convert an uploaded file (PDF, DOCX, MD) to markdown format. """
+    document_service = DocumentService()
+    markdown_content = await document_service.convert_file_to_markdown(file)
+    print("markdown_content: ", markdown_content, "\n\n")
+    return markdown_content
