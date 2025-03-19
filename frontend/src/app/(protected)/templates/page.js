@@ -25,7 +25,7 @@ export default function Templates() {
               body: formData,
             })
             const data = await response.json()
-            const newFile = new File([JSON.stringify(data.document, null, 2)], file.name.replace(".docx", ".json"), {
+            const newFile = new File([JSON.stringify(data.document, null, 2)], file.name.replace(".docx", ".tyce"), {
               type: "application/json",
             })
             Object.defineProperties(newFile, {

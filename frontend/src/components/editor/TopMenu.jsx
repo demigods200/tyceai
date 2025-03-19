@@ -72,7 +72,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
-                      accept=".json"
+                      accept=".tyce"
                       className="absolute inset-0 opacity-0"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
@@ -80,7 +80,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         editor.chain().focus().setContent(JSON.parse(content), true).run()
                       }}
                     />
-                    Tiptap JSON (.json)
+                    Tyce Doc (.tyce)
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
@@ -110,10 +110,10 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      link.download = name + ".json"
+                      link.download = name + ".tyce"
                       link.click()
                     }}>
-                    Tiptap JSON (.json)
+                    Tyce Doc (.tyce)
                   </MenubarItem>
                   {pathname === "/tiptap" && (
                     <MenubarItem
