@@ -110,20 +110,16 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         await new Promise((resolve) => setTimeout(resolve, waitTime))
         document_url = `${S3Folder.DOCUMENTS}/Citibank SOW.json`
       } else {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/generate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
-            messages,
-          }),
+        const response = await apiClient.post(`/document/generate`, {
+          template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
+          messages,
         })
 
-        if (!response.ok) {
+        if (response.status !== 200) {
           throw new Error("Failed to generate document")
         }
 
-        document_url = (await response.json()).document_url
+        document_url = response.data.document_url
       }
 
       router.push(`/chat-editor?documentUrl=${document_url}`)
@@ -153,24 +149,17 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
 
     try {
       // Step 1. Download the file from S3
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/s3/get-download-url?key=${encodeURIComponent(file.path)}`,
-      )
-
-      if (!response.ok) {
+      const response = await apiClient.get(`/s3/get-download-url?key=${encodeURIComponent(file.path)}`)
+      if (response.status !== 200) {
         throw new Error(`Failed to get download URL: ${response.statusText}`)
       }
 
-      const data = await response.json()
-      const downloadUrl = data.url
-
+      const downloadUrl = response.data.url
       if (!downloadUrl) {
         throw new Error(`Failed to get download URL for file: ${file.name}`)
       }
-
       // Fetch the file content using the presigned URL
       const fileResponse = await fetch(downloadUrl)
-
       if (!fileResponse.ok) {
         throw new Error(`Failed to download file: ${fileResponse.statusText}`)
       }
@@ -179,21 +168,15 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
       const fileObject = new File([fileBlob], file.name, {
         type: fileBlob.type || "application/octet-stream",
       })
-
       const formData = new FormData()
       formData.append("file", fileObject)
 
       // Step 2.Convert file to markdown
-      const convertResponse = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/convert-to-markdown`, {
-        method: "POST",
-        body: formData,
-      })
-
-      if (!convertResponse.ok) {
+      const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
+      if (convertResponse.status !== 200) {
         throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
       }
-
-      const content = await convertResponse.text()
+      const content = await convertResponse.data
 
       setAttachmentFiles((currentFiles) => {
         const newFiles = [...currentFiles]
@@ -262,16 +245,11 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
           const formData = new FormData()
           formData.append("file", file)
 
-          const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/convert-to-markdown`, {
-            method: "POST",
-            body: formData,
-          })
-
-          if (!response.ok) {
+          const response = await apiClient.post(`/document/convert-to-markdown`, formData)
+          if (response.status !== 200) {
             throw new Error(`Failed to convert file to markdown: ${response.statusText}`)
           }
-
-          const content = await response.text()
+          const content = await response.data
 
           // Update this specific file's status to completed and add the content
           setAttachmentFiles((currentFiles) => {
