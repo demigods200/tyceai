@@ -13,6 +13,7 @@ from docling.pipeline.standard_pdf_pipeline import StandardPdfPipeline
 from fastapi import HTTPException, UploadFile
 
 from models.tiptap.node import Document
+from utils.files import TyceFile
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ class FileExtraction:
             content = await file.read()
             return content.decode("utf-8")
 
-        if file_ext == "tyce":
+        if file_ext == TyceFile.Document or file_ext == TyceFile.DocumentTemplate:
             tiptap_json = json.load(file.file)
             document = Document.model_validate(tiptap_json)
             return document.get_markdown()

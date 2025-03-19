@@ -1,6 +1,8 @@
 from enum import Enum
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
+
+from utils.files import TyceFile
 
 
 class S3Folder(str, Enum):
@@ -15,9 +17,9 @@ class S3Folder(str, Enum):
         extensions = {
             cls.CHAT_UPLOADS_ORIGINAL: ["doc", "docx", "txt", "md", "pdf"],
             cls.CHAT_UPLOADS_MARKDOWN: ["md"],
-            cls.DOCUMENTS: ["md", "pdf", "docx", "tyce"],
-            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", "tyce"],
-            cls.TEMPLATES: ["tyce"],
+            cls.DOCUMENTS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
+            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
+            cls.TEMPLATES: [TyceFile.Document, TyceFile.DocumentTemplate],
         }
         return extensions.get(folder, [])
 
@@ -26,6 +28,7 @@ class S3Folder(str, Enum):
         extension = filename.split(".")[-1].lower() if "." in filename else ""
         allowed_extensions = cls.get_extensions(folder)
         return not allowed_extensions or extension in allowed_extensions
+
 
 class PresignedUrlRequest(BaseModel):
     file_path: str
@@ -38,10 +41,14 @@ class PresignedUrlRequest(BaseModel):
             allowed = S3Folder.get_extensions(folder)
             raise ValueError(
                 f"File in path '{file_path}' has invalid extension for folder {folder}. "
-                f"Allowed extensions are: {', '.join(f'.{ext}' for ext in allowed)}"
+                + f"Allowed extensions are: {', '.join(f'.{ext}' for ext in allowed)}"
             )
         return file_path
 
 
 class CreateFolderRequest(BaseModel):
     name: str
+
+class CopyFileRequest(BaseModel):
+    from_: str = Field(alias="from")
+    to: str

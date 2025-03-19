@@ -89,8 +89,13 @@ class ChatRequest(BaseModel):
     attachments: list[str]
 
 
+class UpdateChatMessageRequest(BaseModel):
+    content: str
+
+
 class ChatAttachmentResponse(BaseModel):
     """Response model for chat attachment upload and processing"""
+
     original_url: str
     markdown_url: str
     file_name: str

@@ -1,5 +1,10 @@
 import { S3FolderExtensions } from "@/services/s3Service"
 
+export const TyceFile = {
+  Document: "tdc",
+  DocumentTemplate: "tdt"
+}
+
 export const validateFiles = (files, folder) => {
   const validFiles = []
   const invalidFiles = []

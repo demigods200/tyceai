@@ -3,6 +3,7 @@ import { defaultMarks, defaultNodes, DocxSerializerState } from "prosemirror-doc
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { numbering } from "./styles/numbering"
+import { pxToTwips } from "./utils"
 
 /** @type {import("prosemirror-docx").NodeSerializer} */
 const nodeSerializer = {
@@ -31,27 +32,30 @@ const nodeSerializer = {
     }
   },
   paragraph(state, node) {
+    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
+    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
     if (node.childCount > 0) {
       state.addParagraphOptions({
         alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined, // word uses "both" instead of justify
         indent: {
-          left: node.attrs.leftIndent || undefined,
-          right: node.attrs.rightIndent || undefined,
-          // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
-          // ...(node.attrs.firstLineIndent > 0
-          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
-          //   : {
-          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
-          //   }),
+          left: leftIndent + pxToTwips(node.attrs.leftIndent),
+          right: rightIndent + pxToTwips(node.attrs.rightIndent),
         },
       })
     }
     defaultNodes.paragraph(state, node)
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent,
+        right: rightIndent,
+      },
+    })
   },
   page(state, node) {
     state.renderContent(node)
   },
   promptField(state, node) {
+    state.text(`[${node.attrs.field}]`)
     state.renderContent(node)
   },
   signature(state, node) {
@@ -59,6 +63,14 @@ const nodeSerializer = {
   },
   // TODO: Simplify the list implementation and allow different numbering formats in future
   orderedList(state, node) {
+    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
+    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent + pxToTwips(node.attrs.leftIndent),
+        right: rightIndent + pxToTwips(node.attrs.rightIndent),
+      },
+    })
     if (!state.currentNumbering) {
       const nextId = "1/a/i"
       state.currentNumbering = { reference: nextId, level: 0 }
@@ -73,8 +85,22 @@ const nodeSerializer = {
       const { reference, level } = state.currentNumbering
       state.currentNumbering = { reference, level: level - 1 }
     }
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent,
+        right: rightIndent,
+      },
+    })
   },
   bulletList(state, node) {
+    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
+    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent + pxToTwips(node.attrs.leftIndent),
+        right: rightIndent + pxToTwips(node.attrs.rightIndent),
+      },
+    })
     if (!state.currentNumbering) {
       const nextId = "●/○/■"
       state.currentNumbering = { reference: nextId, level: 0 }
@@ -89,8 +115,30 @@ const nodeSerializer = {
       const { reference, level } = state.currentNumbering
       state.currentNumbering = { reference, level: level - 1 }
     }
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent,
+        right: rightIndent,
+      },
+    })
   },
-  listItem: defaultNodes.list_item,
+  listItem(state, node) {
+    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
+    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent + pxToTwips(node.attrs.leftIndent),
+        right: rightIndent + pxToTwips(node.attrs.rightIndent),
+      },
+    })
+    defaultNodes.list_item(state, node)
+    state.addParagraphOptions({
+      indent: {
+        left: leftIndent,
+        right: rightIndent,
+      },
+    })
+  },
   hardBreak: defaultNodes.hard_break,
   table(state, node) {
     state.table(node, { tableOptions: { width: { size: "100%" } } })

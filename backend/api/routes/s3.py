@@ -4,7 +4,7 @@ from botocore.exceptions import ClientError
 from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
 from config import settings
 from fastapi import APIRouter, Body, HTTPException, status
-from models.s3 import CreateFolderRequest, PresignedUrlRequest, S3Folder
+from models.s3 import CopyFileRequest, CreateFolderRequest, PresignedUrlRequest, S3Folder
 from utils.supabase import SupabaseUser
 
 router = APIRouter(prefix="/s3", tags=["s3"])
@@ -211,8 +211,6 @@ async def get_download_url(key: str, current_user: SupabaseUser, view: bool = Fa
         if not view:
             params["ResponseContentDisposition"] = f'attachment; filename="{key.split("/")[-1]}"'
 
-        params["ResponseContentType"] = "application/pdf"
-
         url = s3_client.generate_presigned_url(
             "get_object",
             Params=params,
@@ -225,7 +223,7 @@ async def get_download_url(key: str, current_user: SupabaseUser, view: bool = Fa
 
 
 @router.delete("/delete")
-async def delete_object(current_user: SupabaseUser, key:str, is_folder: bool):
+async def delete_object(current_user: SupabaseUser, key: str, is_folder: bool):
     """Delete an S3 object"""
     try:
         key = f"{current_user.id}/{key}"
@@ -252,3 +250,25 @@ async def delete_object(current_user: SupabaseUser, key:str, is_folder: bool):
         return {"message": "File deleted successfully"}
     except ClientError as e:
         raise HTTPException(status_code=500, detail=f"Failed to delete file: {str(e)}")
+
+
+@router.post("/copy")
+async def copy_object(current_user: SupabaseUser, data: CopyFileRequest):
+    """Delete an S3 object"""
+    try:
+        data.to = current_user.id + "/" + data.to
+        data.from_ = current_user.id + "/" + data.from_
+
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+
+        result = s3_client.get_object(Key=data.from_, Bucket=settings.s3_bucket_name)
+        s3_client.upload_fileobj(result.get("Body"), settings.s3_bucket_name, data.to)
+        return "/".join(data.to.split("/")[1:])
+    except ClientError as e:
+        raise HTTPException(status_code=500, detail=f"Failed to copy file: {str(e)}")
