@@ -65,8 +65,8 @@ export default function Editor({ documentUrl, isChatOpen }) {
         const documentUrlResponse = await apiClient.get(`/s3/get-download-url?key=${encodeURIComponent(s3Key)}`)
 
         // Only proceed if we got a successful response
-        if (documentUrlResponse.ok) {
-          const { url } = await documentUrlResponse.json()
+        if (documentUrlResponse.status === 200) {
+          const url = documentUrlResponse.data.url
           const documentResponse = await fetch(url)
           // Only use the loaded content if the fetch was successful
           if (documentResponse.ok) {
@@ -107,11 +107,12 @@ export default function Editor({ documentUrl, isChatOpen }) {
     setIsSaving(true)
     try {
       const documentPath = documentUrl.split("/")
-      const fileName = documentPath.pop().replace(".html", ".json")
+      const fileName = documentPath.pop().replace(".html", ".tyce")
       const file = new File([content], fileName, { type: "application/json" })
 
       await uploadToKnowledgeBase(file, documentPath.join("/"))
       setLastSaved(new Date())
+      console.log("Document saved successfully!")
     } catch (error) {
       console.log(error)
       // Error handling is already done in the onError callback
