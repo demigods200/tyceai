@@ -35,7 +35,7 @@ export default function Templates() {
             return newFile
           }}
           onFileSelect={(file) => {
-            router.push(`/editor?documentUrl=${encodeURIComponent(file.path)}&chat=false`)
+            router.push(`/chat-editor?documentUrl=${encodeURIComponent(file.path)}&isChatVisible=false`)
           }}
         />
       </div>

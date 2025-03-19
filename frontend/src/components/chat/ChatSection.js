@@ -100,6 +100,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   }
 
   const handleGenerateContract = async () => {
+    // TODO: PROPER IMPLEMENTATION! DIDN'T CHECK
     setIsGenerating(true)
     try {
       let document_url
@@ -125,7 +126,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         document_url = (await response.json()).document_url
       }
 
-      router.push(`/editor?documentUrl=${document_url}`)
+      router.push(`/chat-editor?documentUrl=${document_url}`)
     } catch (error) {
       console.error("Error generating document:", error)
       toast({

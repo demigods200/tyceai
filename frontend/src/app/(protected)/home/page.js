@@ -85,7 +85,7 @@ export default function HomePage() {
         await saveFiles(attachedFiles)
       }
       const response = await apiClient.post("/chat")
-      router.push(`/chatedit?chatId=${response.data.id}&isEditorVisible=false`)
+      router.push(`/chat-editor?chatId=${response.data.id}&isEditorVisible=false`)
     } catch (error) {
       console.error("Error saving files:", error)
       toast({
@@ -97,11 +97,12 @@ export default function HomePage() {
   }
 
   const handleGenerateClick = async () => {
+    // TODO: PROPER IMPLEMENTATION!
     try {
       if (attachedFiles.length > 0) {
         await saveFiles(attachedFiles)
       }
-      router.push(`/chat?template=${encodeURIComponent("Contract")}`)
+      router.push(`/chat-editor?documentUrl=${encodeURIComponent("Contract")}`)
     } catch (error) {
       console.error("Error processing generate click:", error)
       toast({

@@ -13,7 +13,7 @@ import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import { apiClient } from "@/lib/http"
 
-function ChatEditPage() {
+function ChatEditorPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const chatId = searchParams.get("chatId")
@@ -51,7 +51,7 @@ function ChatEditPage() {
     const params = new URLSearchParams(searchParams.toString())
     params.set("documentUrl", newDocumentUrl)
     // Use router.replace with shallow routing to update URL without full page reload
-    router.replace(`/chatedit?${params.toString()}`, { shallow: true })
+    router.replace(`/chat-editor?${params.toString()}`, { shallow: true })
     return false
   }, [])
 
@@ -67,7 +67,7 @@ function ChatEditPage() {
     const params = new URLSearchParams(searchParams.toString())
     // Update only the documentUrl parameter
     params.set("chatId", response.data.id)
-    router.push(`/chatedit?${params.toString()}`, { shallow: true })
+    router.push(`/chat-editor?${params.toString()}`, { shallow: true })
   }, [])
 
   useEffect(() => {
@@ -173,4 +173,4 @@ function ChatEditPage() {
   )
 }
 
-export default withSuspense(ChatEditPage)
+export default withSuspense(ChatEditorPage)

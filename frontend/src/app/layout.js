@@ -10,8 +10,8 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: "Tyce - Sales Platform",
-  description: "Manage your sales document pipeline with Tyce",
+  title: "Tyce - vibe writing with AI",
+  description: "Generate and edit documents with AI",
   icons: {
     icon: [
       { url: "/favicon.ico" },

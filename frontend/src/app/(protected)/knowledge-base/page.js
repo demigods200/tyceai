@@ -18,7 +18,7 @@ export default function KnowledgeBase() {
           }}
           onFileSelect={(file) => {
             if (file.name.endsWith(".tyce")) {
-              router.push(`/chatedit?documentUrl=${encodeURIComponent(file.path)}&isChatVisible=false`)
+              router.push(`/chat-editor?documentUrl=${encodeURIComponent(file.path)}&isChatVisible=false`)
             }
           }}
         />

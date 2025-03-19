@@ -14,7 +14,6 @@ from services.tools import  search_knowledge_base_tool
 
 class ChatService:
     def __init__(self):
-        self.template_name = None
         # self.system_prompt = self.get_default_system_prompt()
         self.system_prompt = self.get_system_prompt()
 
