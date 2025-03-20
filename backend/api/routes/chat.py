@@ -2,15 +2,15 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import insert, select
+from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from utils.supabase import SupabaseUser
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import ChatRequest
+from models.chat import ChatRequest, ChatAttachmentResponse, UpdateChatMessageRequest
 from services.chat_service import ChatService
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -22,6 +22,12 @@ logger = logging.getLogger(__name__)
 
 messages: list[ChatMessage] = []
 
+@router.get("/")
+async def get_chats(session: DatabaseSession, current_user: SupabaseUser):
+    stmt = select(Chat).where(Chat.user_id == current_user.id)
+    chats = await session.scalars(stmt)
+    return chats.all()
+
 @router.post("/")
 async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
     chat = Chat(user_id=current_user.id)
@@ -32,19 +38,34 @@ async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
 
 
 @router.get("/{chat_id}")
-async def get_chat(chat_id: str, session: DatabaseSession, current_user: SupabaseUser):
-    stmt = select(Chat).where(Chat.id == chat_id, Chat.user_id == current_user.id).options(joinedload(Chat.messages)).limit(1)
-    chat = await session.scalar(stmt)
-    if not chat:
-        raise HTTPException(status_code=404, detail="Chat not found")
+async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: SupabaseUser):
+    chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
+    if not chat or chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat.messages
+
+
+@router.put("/{chat_id}/{message_id}")
+async def update_chat_message(
+    chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession, current_user: SupabaseUser
+):
+    message = await session.get(ChatMessage, message_id)
+    if not message or message.chat_id == chat_id or message.chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    message.content = data.content
+    await session.commit()
+    await session.refresh(message)
+    return message
 
 
 @router.post("/{chat_id}/send")
 async def send_message(
     chat_id: str, chat_request: ChatRequest, session: DatabaseSession, current_user: SupabaseUser
 ) -> StreamingResponse:
-    stmt = insert(ChatMessage).values(
+    chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
+    if not chat or chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    user_message = ChatMessage(
         role=chat_request.role,
         content=chat_request.content,
         attachments=chat_request.attachments,
@@ -53,18 +74,14 @@ async def send_message(
         edit_file_md=chat_request.edit_file_md,
         edit_file_flat_structure=chat_request.edit_file_flat_structure,
         chat_id=chat_id)
-    _ = await session.execute(stmt)
+    chat.messages.append(user_message)
     await session.commit()
-
-    stmt = select(ChatMessage).where(ChatMessage.chat_id == chat_id).order_by(ChatMessage.created_at)
-    messages = await session.scalars(stmt)
 
     async def event_generator() -> AsyncGenerator[str, None]:
         chat_service = ChatService(current_user)
         content, tool_calls = "", []
         try:
-            all_messages = list(messages.all())
-            async for chunk in chat_service.generate_response(messages=all_messages):
+            async for chunk in chat_service.generate_response(messages=chat.messages.copy()):
                 # If the chunk is a string, it's content
                 if isinstance(chunk, str):
                     json_chunk = json.dumps({"content": chunk})
@@ -81,8 +98,8 @@ async def send_message(
             print("error: ", e)
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
-        stmt = insert(ChatMessage).values(role="assistant", content=content, tool_calls=tool_calls, chat_id=chat_id)
-        _ = await session.execute(stmt)
+        assistant_message = ChatMessage(role="assistant", content=content, tool_calls=tool_calls, chat_id=chat_id)
+        session.add(assistant_message)
         await session.commit()
 
         yield "data: [DONE]\n\n"

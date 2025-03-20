@@ -1,6 +1,7 @@
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { apiClient } from "@/lib/http"
+import { TyceFile } from "@/lib/fileUtils"
 
 export const S3Folder = {
   CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
@@ -14,9 +15,9 @@ export const S3Folder = {
 export const S3FolderExtensions = {
   [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf", "tyce"],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
-  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", "tyce"],
-  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "json", "tyce"],
-  [S3Folder.TEMPLATES]: ["docx", "tyce"],
+  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.TEMPLATES]: ["docx", TyceFile.Document, TyceFile.DocumentTemplate],
 }
 
 // Helper function to get allowed extensions for a folder

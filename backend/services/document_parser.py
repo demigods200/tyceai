@@ -31,9 +31,7 @@ logger = logging.getLogger()
 class BulletStyle(TypedDict):
     start: int
     type: str
-    format: Literal[
-        "bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"
-    ]
+    format: Literal["bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"]
     lvlText: str
     justify: Literal["left"]
     indent: dict[Literal["left", "right", "hanging"], int]
@@ -85,15 +83,11 @@ class DocumentParser:
         try:
             num: dict[int, dict[int, BulletStyle]] = {}
             abstract_num: dict[int, dict[int, BulletStyle]] = {}
-            numbering = (
-                self._document.part.numbering_part.numbering_definitions._numbering
-            )
+            numbering = self._document.part.numbering_part.numbering_definitions._numbering
             # TODO: look into binding this xml to actual class using register_element_cls
             for numbering_type in numbering.iterchildren():
                 if isinstance(numbering_type, CT_Num):
-                    num[numbering_type.numId] = abstract_num.pop(
-                        numbering_type.abstractNumId.val
-                    )
+                    num[numbering_type.numId] = abstract_num.pop(numbering_type.abstractNumId.val)
                     continue
                 abstract_num_id = get_val(numbering_type, "@w:abstractNumId")
                 levels = {}
@@ -107,9 +101,9 @@ class DocumentParser:
                         "lvlText": get_val(level, ".//w:lvlText/@w:val"),
                         "justify": get_val(level, ".//w:lvlJc/@w:val"),
                         "indent": {
-                            "left": int(get_val(level, ".//w:ind/@w:left")),
-                            "right": int(get_val(level, ".//w:ind/@w:right")),
-                            "hanging": int(get_val(level, ".//w:ind/@w:hanging")),
+                            "left": int(get_val(level, ".//w:ind/@w:left")) / 15,
+                            "right": int(get_val(level, ".//w:ind/@w:right")) / 15,
+                            "hanging": int(get_val(level, ".//w:ind/@w:hanging")) / 15,
                         },
                     }
                 abstract_num[int(abstract_num_id)] = levels
@@ -130,16 +124,12 @@ class DocumentParser:
             content_type = image_part.content_type
 
             # Convert to base64
-            base64_data = base64.b64encode(image_bytes.getvalue()).decode('utf-8')
+            base64_data = base64.b64encode(image_bytes.getvalue()).decode("utf-8")
             src = f"data:{content_type};base64,{base64_data}"
 
             # Create image node
             image_node = node.Image(
-                attrs=node.Image.Attrs(
-                    src=src,
-                    alt=image_rel.target_ref,
-                    title=image_rel.target_ref
-                )
+                attrs=node.Image.Attrs(src=src, alt=image_rel.target_ref, title=image_rel.target_ref)
             )
 
             return image_node
@@ -180,9 +170,9 @@ class DocumentParser:
             b_type = bullet_type.get(numbering["format"], "")
         list_attrs = node.ListAttrs(
             level=level,
-            leftIndent=numbering["indent"]["left"],
-            rightIndent=numbering["indent"]["right"],
-            # firstLineIndent=numbering["indent"]["hanging"],
+            # leftIndent=numbering["indent"]["left"],
+            # rightIndent=numbering["indent"]["right"],
+            # leftIndent=numbering["indent"]["hanging"],
             start=self._numbering_context[f"{num_id}_{level}"] + 1,
             type=b_type,
             num_id=num_id,
@@ -192,9 +182,7 @@ class DocumentParser:
             self._current_node.content.append(bullet_list)
             self._current_node = bullet_list
         else:
-            ordered_list = node.OrderedList(
-                _parent=self._current_node, attrs=list_attrs
-            )
+            ordered_list = node.OrderedList(_parent=self._current_node, attrs=list_attrs)
             self._current_node.content.append(ordered_list)
             self._current_node = ordered_list
 
@@ -214,12 +202,18 @@ class DocumentParser:
             self._current_node = self._current_node.content[-1]
             self.create_list_node(current_numbering, level, numId)
         while self._current_node.attrs.level > level:
-            self._numbering_context[
-                f"{self._current_node.attrs.num_id}_{self._current_node.attrs.level}"
-            ] = 0
+            self._numbering_context[f"{self._current_node.attrs.num_id}_{self._current_node.attrs.level}"] = 0
             self._current_node = self._current_node._parent
             self._current_node = self._current_node._parent
-        with self.create_node(node.ListItem):
+        with self.create_node(
+            node.ListItem,
+            attrs=TextStyle.Attrs(
+                rightIndent=current_numbering["indent"]["right"],
+                computedRightIndent=current_numbering["indent"]["right"],
+                leftIndent=current_numbering["indent"]["hanging"],
+                computedLeftIndent=current_numbering["indent"]["hanging"],
+            ),
+        ):
             self.parse_paragraph(paragraph)
             self._numbering_context[f"{numId}_{level}"] += 1
 
@@ -255,6 +249,7 @@ class DocumentParser:
         if not has_images or run.text:
             self.parse_run(run, marks)
 
+    @no_type_check
     def parse_paragraph(
         self,
         paragraph: Paragraph,
@@ -270,21 +265,34 @@ class DocumentParser:
             paragraph_style = node.Heading.Attrs(level=level)
 
         if paragraph.paragraph_format.left_indent:
-            paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips
+            paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips / 15
+            p_node = self._current_node._parent
+            paragraph_style.computedLeftIndent = paragraph.paragraph_format.left_indent.twips / 15
+            while not isinstance(p_node, (node.Page, node.Document)):
+                if hasattr(p_node, "attrs") and hasattr(p_node.attrs, "leftIndent"):
+                    paragraph_style.leftIndent -= p_node.attrs.leftIndent
+                p_node = p_node._parent
+            if isinstance(self._current_node, node.ListItem):
+                self._current_node.attrs.leftIndent = paragraph_style.leftIndent
+                self._current_node.attrs.computedLeftIndent = paragraph_style.leftIndent
         if paragraph.paragraph_format.right_indent:
-            paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips
+            paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips / 15
         if paragraph.paragraph_format.alignment:
-            paragraph_style.textAlign = (
-                paragraph.paragraph_format.alignment.name.lower()
-            )
-        # try:
-        #     if paragraph.paragraph_format.first_line_indent:
-        #         paragraph_style.firstLineIndent = (
-        #             paragraph.paragraph_format.first_line_indent.twips
-        #         )
-        # except ValueError as e:
-        #     # fix the failed parsing
-        #     logger.warning(e.args[0])
+            paragraph_style.textAlign = paragraph.paragraph_format.alignment.name.lower()
+        try:
+            if paragraph.paragraph_format.first_line_indent:
+                paragraph_style.leftIndent += paragraph.paragraph_format.first_line_indent.twips / 15
+                p_node = self._current_node._parent
+                paragraph_style.computedLeftIndent += paragraph.paragraph_format.first_line_indent.twips / 15
+                while not isinstance(p_node, (node.Page, node.Document)):
+                    if hasattr(p_node, "attrs") and hasattr(p_node.attrs, "leftIndent"):
+                        paragraph_style.leftIndent -= p_node.attrs.leftIndent
+                    p_node = p_node._parent
+                if isinstance(self._current_node, node.ListItem):
+                    self._current_node.attrs.firstLineIndent = paragraph_style.leftIndent
+        except ValueError as e:
+            # fix the failed parsing
+            logger.warning(e.args[0])
 
         with self.create_node(node_type, attrs=paragraph_style):
             for inner in paragraph.iter_inner_content():
@@ -362,9 +370,7 @@ class DocumentParser:
                     if content._p.pPr.numPr is not None:
                         self.parse_list(content)
                     else:
-                        while isinstance(
-                            self._current_node, (node.BulletList, node.OrderedList)
-                        ):
+                        while isinstance(self._current_node, (node.BulletList, node.OrderedList)):
                             self._current_node = self._current_node._parent
                         self.parse_paragraph(content)
         return self._current_node

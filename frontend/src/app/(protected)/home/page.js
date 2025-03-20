@@ -5,6 +5,7 @@ import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { useIndexedDB } from "@/hooks/use-indexed-db"
 import { useToast } from "@/hooks/use-toast"
+import useUser from "@/hooks/use-user"
 import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
 import { X } from "lucide-react"
 
@@ -22,6 +23,8 @@ export default function HomePage() {
   const { saveFiles } = useIndexedDB()
   const { toast } = useToast()
   const fileInputRef = useRef(null)
+  const user = useUser()
+  const firstName = user?.user_metadata?.name?.split(" ").at(0)
 
   const handleFileAttachment = async (e) => {
     const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
@@ -124,7 +127,12 @@ export default function HomePage() {
             </div>
             <div className="flex items-center gap-2">
               <h1 className="text-5xl font-bold leading-normal">
-                Welcome back, <span className="text-blue-600">Lylia</span>
+                Welcome back
+                {firstName && (
+                  <>
+                    , <span className="text-blue-600">{firstName}</span>
+                  </>
+                )}
               </h1>
             </div>
           </div>

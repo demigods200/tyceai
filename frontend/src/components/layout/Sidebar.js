@@ -1,18 +1,15 @@
 "use client"
 
-import React from "react"
+import React, { useEffect, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import clsx from "clsx"
-import { ChevronDown } from "lucide-react"
-import { BookOpenIcon, ClipboardIcon, LayoutColumnsIcon, LogoutIcon, PlusIcon } from "metal-icons/24/outline"
+import { ChevronDown, SettingsIcon } from "lucide-react"
+import { BookOpenIcon, ChatBubbleRoundIcon, LogoutIcon, PlusIcon } from "metal-icons/24/outline"
 
-import { CheckFeatureFlag } from "@/components/demo/CheckFeatureFlag"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
   Sidebar as SidebarComponent,
@@ -28,14 +25,15 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { apiClient } from "@/lib/http"
 
 export default function Sidebar() {
   const router = useRouter()
   const supabase = createClientComponentClient()
   const { toast } = useToast()
-  const role = useUserRole()
   const { setOpen } = useSidebar()
   const pathname = usePathname()
+  const [chats, setChats] = useState([])
 
   const handleSignOut = async () => {
     try {
@@ -72,11 +70,9 @@ export default function Sidebar() {
     }
   }
 
-  const projectItems = [
-    { name: "Scotiabank Web Application", url: "/projects/scotiabank" },
-    { name: "SaskPower RFP for Energy Efficiency", url: "/projects/saskpower" },
-    { name: "Citibank Data Assessment", url: "/projects/citibank" },
-  ]
+  useEffect(() => {
+    apiClient.get("chat").then(response => setChats(response.data))
+  }, [])
 
   return (
     <SidebarComponent collapsible="icon" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
@@ -113,32 +109,30 @@ export default function Sidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-              <Collapsible className="group/collapsible" defaultOpen={false}>
-                <SidebarMenuItem>
-                  <CollapsibleTrigger asChild>
-                    <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
-                      <ClipboardIcon />
-                      Projects
-                      <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
-                    </SidebarMenuButton>
-                  </CollapsibleTrigger>
-                  <CollapsibleContent>
-                    <SidebarMenuSub>
-                      {projectItems.map((item) => (
-                        <SidebarMenuSubItem key={item.name}>
-                          <SidebarMenuSubButton asChild>
-                            <Link href={item.url}>
-                              <span className="truncate text-ellipsis">{item.name}</span>
-                            </Link>
-                          </SidebarMenuSubButton>
-                        </SidebarMenuSubItem>
-                      ))}
-                    </SidebarMenuSub>
-                  </CollapsibleContent>
-                </SidebarMenuItem>
-              </Collapsible>
-            </CheckFeatureFlag>
+            <Collapsible className="group/collapsible" defaultOpen={false}>
+              <SidebarMenuItem>
+                <CollapsibleTrigger asChild>
+                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+                    <ChatBubbleRoundIcon />
+                    Chats
+                    <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                  </SidebarMenuButton>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <SidebarMenuSub>
+                    {chats.map((chat) => (
+                      <SidebarMenuSubItem key={chat.id}>
+                        <SidebarMenuSubButton asChild>
+                          <Link href={`/chats/${chat.id}`}>
+                            <span className="truncate text-ellipsis">{chat.name || "Untitled Chat"}</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
+                </CollapsibleContent>
+              </SidebarMenuItem>
+            </Collapsible>
 
             <SidebarMenuItem>
               <SidebarMenuButton
@@ -153,20 +147,6 @@ export default function Sidebar() {
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>
-
-            {/* <SidebarMenuItem>
-              <SidebarMenuButton
-                asChild
-                className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
-                  pathname === "/templates" && "font-bold",
-                )}>
-                <Link href="/templates">
-                  <LayoutColumnsIcon />
-                  <span>Templates</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem> */}
           </SidebarGroup>
         </SidebarMenu>
       </SidebarContent>
@@ -177,15 +157,12 @@ export default function Sidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
-          <CheckFeatureFlag eligibleRoles={[USER_ROLES.DEMO_USER]}>
-            <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10">
-              <Avatar className="size-8">
-                <AvatarImage src="/profile-photo.jpeg" alt="Profile Photo" />
-                <AvatarFallback>AC</AvatarFallback>
-              </Avatar>
-              <span>Account</span>
-            </SidebarMenuButton>
-          </CheckFeatureFlag>
+          <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+            <Link href="/settings">
+              <SettingsIcon />
+              <span>Settings</span>
+            </Link>
+          </SidebarMenuButton>
 
           <SidebarMenuItem>
             <SidebarMenuButton

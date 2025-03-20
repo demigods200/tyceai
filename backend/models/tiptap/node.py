@@ -112,6 +112,7 @@ class Paragraph(CustomModel):
 
 class ListItem(CustomModel):
     type: Literal["listItem"] = Field(default="listItem")
+    attrs: TextStyle.Attrs = Field(default=TextStyle.Attrs())
     content: list["Paragraph | BulletList | OrderedList"] = Field(default=[])
 
     def get_prompt_fields(self):

@@ -34,6 +34,7 @@ import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
 
 import BubbleMenu from "./BubbleMenu"
+import Ruler from "./Ruler"
 
 const handleDragAndDrop = (view, event, slice, moved) => {
   if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
@@ -93,7 +94,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         FontFamily,
         FontSize,
         Indentation.configure({
-          types: ["heading", "paragraph", "bulletList", "orderedList"],
+          types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
         }),
         Highlight,
         Superscript,
@@ -132,6 +133,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
           <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
+          <Ruler />
         </div>
       }
       onUpdate={(props) => {
@@ -166,7 +168,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         }
       }}
       editorContainerProps={{
-        className: cn("max-h-full overflow-scroll max-w-full mx-auto", className),
+        className: cn("max-h-full max-w-full mx-auto", className),
       }}>
       {children}
       <BubbleMenu />

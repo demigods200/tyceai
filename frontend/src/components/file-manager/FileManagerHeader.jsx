@@ -21,6 +21,7 @@ import {
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import GettingStartedDoc from "./getting-started.json"
+import { TyceFile } from "@/lib/fileUtils"
 
 const GoogleDrivePicker = dynamic(() => import("./GoogleDrivePicker"), {
   ssr: false,
@@ -161,7 +162,7 @@ export default function FileManagerHeader({ currentPath, onFileUpload, onCreateF
                     noun: ["animals", "business", "food", "place", "technology", "thing"],
                   },
                 })
-                const tyceFile = new File([JSON.stringify(GettingStartedDoc, null, 2)], `${slug}.tyce`, {
+                const tyceFile = new File([JSON.stringify(GettingStartedDoc, null, 2)], `${slug}.${TyceFile.Document}`, {
                   type: "application/json",
                 })
                 await onFileUpload([tyceFile], currentPath)
@@ -193,7 +194,7 @@ export default function FileManagerHeader({ currentPath, onFileUpload, onCreateF
                     const response = await apiClient.post("document/import", formData)
                     const tyceFile = new File(
                       [JSON.stringify(response.data.document, null, 2)],
-                      file.name.replace(".docx", ".tyce"),
+                      file.name.replace(".docx", "." + TyceFile.DocumentTemplate),
                       {
                         type: "application/json",
                       },
