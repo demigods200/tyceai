@@ -210,7 +210,9 @@ class DocumentParser:
             node.ListItem,
             attrs=TextStyle.Attrs(
                 rightIndent=current_numbering["indent"]["right"],
+                computedRightIndent=current_numbering["indent"]["right"],
                 leftIndent=current_numbering["indent"]["hanging"],
+                computedLeftIndent=current_numbering["indent"]["hanging"],
             ),
         ):
             self.parse_paragraph(paragraph)
@@ -248,6 +250,7 @@ class DocumentParser:
         if not has_images or run.text:
             self.parse_run(run, marks)
 
+    @no_type_check
     def parse_paragraph(
         self,
         paragraph: Paragraph,
@@ -265,12 +268,14 @@ class DocumentParser:
         if paragraph.paragraph_format.left_indent:
             paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips / 15
             p_node = self._current_node._parent
+            paragraph_style.computedLeftIndent = paragraph.paragraph_format.left_indent.twips / 15
             while not isinstance(p_node, (node.Page, node.Document)):
                 if hasattr(p_node, "attrs") and hasattr(p_node.attrs, "leftIndent"):
                     paragraph_style.leftIndent -= p_node.attrs.leftIndent
                 p_node = p_node._parent
             if isinstance(self._current_node, node.ListItem):
                 self._current_node.attrs.leftIndent = paragraph_style.leftIndent
+                self._current_node.attrs.computedLeftIndent = paragraph_style.leftIndent
         if paragraph.paragraph_format.right_indent:
             paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips / 15
         if paragraph.paragraph_format.alignment:
@@ -279,6 +284,7 @@ class DocumentParser:
             if paragraph.paragraph_format.first_line_indent:
                 paragraph_style.leftIndent += paragraph.paragraph_format.first_line_indent.twips / 15
                 p_node = self._current_node._parent
+                paragraph_style.computedLeftIndent += paragraph.paragraph_format.first_line_indent.twips / 15
                 while not isinstance(p_node, (node.Page, node.Document)):
                     if hasattr(p_node, "attrs") and hasattr(p_node.attrs, "leftIndent"):
                         paragraph_style.leftIndent -= p_node.attrs.leftIndent

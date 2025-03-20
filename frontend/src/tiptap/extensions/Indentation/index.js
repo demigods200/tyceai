@@ -1,5 +1,18 @@
 import { Extension } from "@tiptap/react"
-import { resolveConfig } from "prettier"
+
+function applyIndent(tr, pos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent }) {
+  if (leftIndent !== undefined) {
+    tr = tr.setNodeAttribute(pos, "leftIndent", leftIndent)
+  }
+
+  if (rightIndent !== undefined) {
+    tr = tr.setNodeAttribute(pos, "rightIndent", rightIndent)
+  }
+
+  tr = tr.setNodeAttribute(pos, "computedRightIndent", computedRightIndent)
+  tr = tr.setNodeAttribute(pos, "computedLeftIndent", computedLeftIndent)
+  return tr
+}
 
 /**
  * This helps with rular functionality
@@ -43,6 +56,12 @@ const Indentation = Extension.create({
           //     }
           //   },
           // },
+          computedRightIndent: {
+            default: 10,
+            renderHTML() {
+              return {}
+            },
+          },
           rightIndent: {
             default: 10,
             parseHTML: (element) => {
@@ -60,6 +79,12 @@ const Indentation = Extension.create({
               return {
                 style: `--right-indent: ${attributes.rightIndent}px`, // these are in twips and 1440 twip = 1inch
               }
+            },
+          },
+          computedLeftIndent: {
+            default: 10,
+            renderHTML() {
+              return {}
             },
           },
           leftIndent: {
@@ -91,22 +116,20 @@ const Indentation = Extension.create({
               return
             }
             let parentPos = resolvedPos.before()
-            if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-              parentPos = resolvedPos.before(resolvedPos.depth - 1)
-            }
-
             const { leftIndent, rightIndent } = options
 
-            if (!dispatch) {
-              return true
+            let computedRightIndent = 0
+            let computedLeftIndent = 0
+
+            for (let depth = resolvedPos.depth; depth > 1; depth--) {
+              computedLeftIndent += resolvedPos.node(depth)?.attrs?.leftIndent ?? 0
+              computedRightIndent += resolvedPos.node(depth)?.attrs?.rightIndent ?? 0
             }
 
-            if (leftIndent !== undefined) {
-              tr = tr.setNodeAttribute(parentPos, "leftIndent", leftIndent)
-            }
-
-            if (rightIndent !== undefined) {
-              tr = tr.setNodeAttribute(parentPos, "rightIndent", rightIndent)
+            tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
+            if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+              parentPos = resolvedPos.before(resolvedPos.depth - 1)
+              tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
             }
             return dispatch(tr)
           },

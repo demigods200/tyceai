@@ -168,8 +168,9 @@ class TextStyle(CustomModel):
         )
         leftIndent: float | int | None = Field(default=0)
         rightIndent: float | int | None = Field(default=0)
+        computedLeftIndent: float | int | None = Field(default=0)
+        computedRightIndent: float | int | None = Field(default=0)
         firstLineIndent: float | int | None = Field(default=0)
-        hangingIndent: float | int | None = Field(default=0)
         generated: bool = Field(default=False)
         textAlign: Literal["left", "right", "center", "justify"] | None = Field(
             default=None

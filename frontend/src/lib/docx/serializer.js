@@ -32,24 +32,16 @@ const nodeSerializer = {
     }
   },
   paragraph(state, node) {
-    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
-    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
     if (node.childCount > 0) {
       state.addParagraphOptions({
         alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined, // word uses "both" instead of justify
         indent: {
-          left: leftIndent + pxToTwips(node.attrs.leftIndent),
-          right: rightIndent + pxToTwips(node.attrs.rightIndent),
+          left: pxToTwips(node.attrs.computedLeftIndent),
+          right: pxToTwips(node.attrs.computedRightIndent),
         },
       })
     }
     defaultNodes.paragraph(state, node)
-    state.addParagraphOptions({
-      indent: {
-        left: leftIndent,
-        right: rightIndent,
-      },
-    })
   },
   page(state, node) {
     state.renderContent(node)
@@ -63,14 +55,6 @@ const nodeSerializer = {
   },
   // TODO: Simplify the list implementation and allow different numbering formats in future
   orderedList(state, node) {
-    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
-    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
-    state.addParagraphOptions({
-      indent: {
-        left: leftIndent + pxToTwips(node.attrs.leftIndent),
-        right: rightIndent + pxToTwips(node.attrs.rightIndent),
-      },
-    })
     if (!state.currentNumbering) {
       const nextId = "1/a/i"
       state.currentNumbering = { reference: nextId, level: 0 }
@@ -85,22 +69,8 @@ const nodeSerializer = {
       const { reference, level } = state.currentNumbering
       state.currentNumbering = { reference, level: level - 1 }
     }
-    state.addParagraphOptions({
-      indent: {
-        left: leftIndent,
-        right: rightIndent,
-      },
-    })
   },
   bulletList(state, node) {
-    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
-    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
-    state.addParagraphOptions({
-      indent: {
-        left: leftIndent + pxToTwips(node.attrs.leftIndent),
-        right: rightIndent + pxToTwips(node.attrs.rightIndent),
-      },
-    })
     if (!state.currentNumbering) {
       const nextId = "●/○/■"
       state.currentNumbering = { reference: nextId, level: 0 }
@@ -115,29 +85,18 @@ const nodeSerializer = {
       const { reference, level } = state.currentNumbering
       state.currentNumbering = { reference, level: level - 1 }
     }
-    state.addParagraphOptions({
-      indent: {
-        left: leftIndent,
-        right: rightIndent,
-      },
-    })
   },
   listItem(state, node) {
-    const leftIndent = state.nextParentParagraphOpts?.indent.left ?? 0
-    const rightIndent = state.nextParentParagraphOpts?.indent.right ?? 0
     state.addParagraphOptions({
       indent: {
-        left: leftIndent + pxToTwips(node.attrs.leftIndent),
-        right: rightIndent + pxToTwips(node.attrs.rightIndent),
+        left: pxToTwips(node.attrs.computedLeftIndent),
+        // ...(node.attrs.computedLeftIndent >= 0
+        //   ? { firstLine: pxToTwips(node.attrs.computedLeftIndent) }
+        //   : { hanging: Math.abs(pxToTwips(node.attrs.computedLeftIndent)) }),
+        right: pxToTwips(node.attrs.computedRightIndent),
       },
     })
     defaultNodes.list_item(state, node)
-    state.addParagraphOptions({
-      indent: {
-        left: leftIndent,
-        right: rightIndent,
-      },
-    })
   },
   hardBreak: defaultNodes.hard_break,
   table(state, node) {

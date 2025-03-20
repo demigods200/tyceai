@@ -24,6 +24,7 @@ export default function Ruler() {
   for (let depth = resolvedPos.depth; depth > 1; depth--) {
     leftIndent += resolvedPos.node(depth - 2)?.attrs?.leftIndent ?? 0
   }
+  const oldLeftIndent = editor.getAttributes(nodeType)?.leftIndent ?? 0
 
   const breakingPoint = marginLeft / 10
   const breakingMeasure = (breakingPoint - 2) / 4
@@ -66,8 +67,8 @@ export default function Ruler() {
             const handleMouseUp = () => {
               guideRef.current.style.display = "none"
               if (editor.isEditable) {
-                const newIndent = newPosition - marginLeft
-                editor.chain().focus().setIndent({ leftIndent: newIndent }).run()
+                const newIndent = startLeft - newPosition
+                editor.chain().focus().setIndent({ leftIndent: oldLeftIndent - newIndent }).run()
               }
               document.removeEventListener("mousemove", handleMouseMove)
               document.removeEventListener("mouseup", handleMouseUp)
