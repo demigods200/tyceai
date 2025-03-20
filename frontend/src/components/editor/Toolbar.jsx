@@ -16,6 +16,7 @@ import { CheckFeatureFlag } from "../demo/CheckFeatureFlag"
 import { Separator } from "../ui/separator"
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
+import { getParamsForEdit, previewEdit } from "./AIEdits"
 import AlignmentMenu from "./AlignmentMenu"
 import AnchorLink from "./AnchorLink"
 import ColorPicker from "./ColorPicker"
@@ -170,6 +171,45 @@ export default function Toolbar() {
         <Generate />
       </CheckFeatureFlag>,
       <PromptFieldButton key="promptField" />,
+      <Toggle
+        value="preview-ai-edits"
+        key="preview-ai-edits"
+        size="sm"
+        aria-label="Toggle Preview AI Edits"
+        pressed={false}
+        onClick={() => {
+          const AIEditOutputs = [
+            {
+              comment_on_edit:
+                "Filling in the effective date as 'January 15, 2025' in the paragraph describing the Statement of Work effective date.",
+              edit: {
+                content:
+                  '<p style="--right-indent: 0.006944444444444444in; --left-indent: 0.006944444444444444in; text-align: left">THIS STATEMENT OF WORK (hereinafter referred to as "SOW") is made and entered into as of January 15, 2025 (hereinafter referred to as "Effective Date") by and between CIBC who is entering this into this SOW for the benefit of its Affiliate (hereinafter referred to as "Customer") and Company ABC (hereinafter referred to as "Supplier").</p>',
+                json_pointer: "/content/0/content/2",
+                type: "replace",
+              },
+            },
+            // {
+            //   'comment_on_edit': "Clarify the effective date format in the terms and conditions section to 'Month DD, YYYY'.",
+            //   'edit': {
+            //     'content': '<p style="--right-indent: 0.006944444444444444in; --left-indent: 0.006944444444444444in;">This SOW is subject to terms and conditions of the Master Service Agreement and Terms and Conditions below executed between the parties with an effective date of January 15, 2025.<span style="color: #000000; font-family: Times New Roman; font-size: 10pt"> </span></p>',
+            //     'json_pointer': '/content/0/content/4',
+            //     'type': 'replace'
+            //   }
+            // }
+          ]
+
+          const editParams = getParamsForEdit(editor, AIEditOutputs[0])
+          previewEdit(editor, editParams)
+          // if (command) {
+          //   const { from, to } = command.range
+          //   const { content, options } = command
+          //   editor.chain().focus(from).deleteRange({from, to}).run()
+          //   editor.chain().focus(from).insertContentAt(from, content, options).run()
+          // }
+        }}>
+        <ListIcon />
+      </Toggle>,
     ],
   ]
   const [difference, setDifference] = useState(controlGroups.length)

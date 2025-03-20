@@ -11,7 +11,7 @@ export async function streamChat(chatId, { message, onMessage, onError, onDone }
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${session.data.session.access_token}`
+        Authorization: `Bearer ${session.data.session.access_token}`,
       },
       body: JSON.stringify(message),
     })

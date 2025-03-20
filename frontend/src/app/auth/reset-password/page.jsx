@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import Image from "next/image"
+import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { Eye, EyeOff } from "lucide-react"
-import { useRouter } from "next/navigation"
 
 export default function Page() {
   const [password, setPassword] = useState("")

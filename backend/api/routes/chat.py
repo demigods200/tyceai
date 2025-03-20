@@ -29,7 +29,7 @@ async def get_chats(session: DatabaseSession, current_user: SupabaseUser):
     return chats.all()
 
 @router.post("/")
-async def create_chat_thread(session: DatabaseSession, current_user: SupabaseUser):
+async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
     chat = Chat(user_id=current_user.id)
     session.add(chat)
     await session.commit()
@@ -95,18 +95,3 @@ async def send_message(
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
-@router.post("/upload-attachment", response_model=ChatAttachmentResponse)
-async def upload_attachment(file: UploadFile) -> ChatAttachmentResponse:
-    """Upload and process a file attachment for chat.
-    Handles both uploading to S3 and extracting markdown content synchronously."""
-
-    chat_service = ChatService()
-    try:
-        result = await chat_service.upload_chat_attachment(file)
-        return result
-    except Exception as e:
-        # Let the service handle specific exceptions and cleanup
-        # Just pass through the HTTPException
-        raise

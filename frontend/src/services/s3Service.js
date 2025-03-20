@@ -122,42 +122,8 @@ export async function uploadToKnowledgeBase(file, path, onProgress = null) {
   })
 }
 
-export async function deleteFileFromKnowledgeBase(file) { return apiClient.delete(`knowledge-base-document/${encodeURIComponent(file.path)}`)
-}
-
-export async function uploadChatAttachment(file, onProgress = null) {
-  const supabase = createClientComponentClient()
-  const session = await supabase.auth.getSession()
-  if (!session.data.session) {
-    throw new Error("User not logged in")
-  }
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    const formData = new FormData()
-    formData.append("file", file)
-
-    xhr.addEventListener("load", () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        // Set progress to 100% when complete, we don't have a way to track progress yet
-        onProgress?.(file.name, 100)
-        resolve(JSON.parse(xhr.response))
-      } else {
-        const errorMessage = (() => {
-          try {
-            return JSON.parse(xhr.response).detail || "Upload failed"
-          } catch {
-            return "Upload failed"
-          }
-        })()
-        reject(new Error(errorMessage))
-      }
-    })
-
-    xhr.addEventListener("error", () => reject(new Error("Upload failed")))
-    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/chat/upload-attachment`)
-    xhr.setRequestHeader("Authorization", `Bearer ${session.data.session.access_token}`)
-    xhr.send(formData)
-  })
+export async function deleteFileFromKnowledgeBase(file) {
+  return apiClient.delete(`knowledge-base-document/${encodeURIComponent(file.path)}`)
 }
 
 export async function getDownloadUrl(key, view = false) {

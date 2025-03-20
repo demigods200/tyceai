@@ -38,10 +38,10 @@ const Page = Node.create({
         },
       },
       pageHeight: {
-        default: 842 * 1.5
+        default: 842 * 1.5,
       },
       pageWidth: {
-        default: 595 * 1.5
+        default: 595 * 1.5,
       },
       marginTop: {
         default: 96,
@@ -85,9 +85,9 @@ const Page = Node.create({
     return {
       updatePadding:
         (padding) =>
-          ({ commands }) => {
-            return commands.updateAttributes("page", padding)
-          },
+        ({ commands }) => {
+          return commands.updateAttributes("page", padding)
+        },
     }
   },
   addProseMirrorPlugins() {
