@@ -1,4 +1,5 @@
 import Image from "next/image"
+import { Edit } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
@@ -38,6 +39,21 @@ export function ChatMessage({ message, messages }) {
                       .pop()
                       .replace(/\.[^/.]+$/, "")}
                   </span>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {message.edit_file && (
+          <>
+            <div className="w-full mt-4 h-px bg-gray-200" />
+            <div className="mt-4 flex flex-wrap gap-2">
+              <div className="flex items-center justify-between w-[280px] bg-blue-100 rounded-lg p-3">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  {/* <Image src="/attached-file.svg" alt="Document" width={24} height={24} /> */}
+                  <Edit className="h-5 w-5" />
+                  <span className="text-sm text-gray-700 truncate">{message.edit_file.split("/").pop()}</span>
                 </div>
               </div>
             </div>

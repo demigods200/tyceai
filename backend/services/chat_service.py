@@ -1,25 +1,36 @@
 import json
+import logging
 from typing import AsyncGenerator, Dict, List
 
 import boto3
 from bs4 import BeautifulSoup
 from litellm import acompletion
+from fastapi import HTTPException
 
 from config import settings
+from models.chat import AssistantMessage, Message, UserMessage, ToolMessage
 from db.models import ChatMessage
-from models.chat import AssistantMessage, Message, UserMessage, ChatAttachmentResponse
-from models.s3 import S3Folder
-from services.tools import  search_knowledge_base_tool
+from services.tools import  search_knowledge_base_tool, edit_tool
+from utils.supabase import SupabaseUser
+
+logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    def __init__(self):
+    def __init__(self, current_user: SupabaseUser):
+        self.current_user = current_user
         # self.system_prompt = self.get_default_system_prompt()
         self.system_prompt = self.get_system_prompt()
 
     def get_default_system_prompt(self) -> str:
         return """You are an AI sales assistant helping users with their sales documents.
         You provide clear, professional, and helpful responses while maintaining a friendly tone."""
+
+    def get_system_prompt(self) -> str:
+        system_prompt = """You are an AI assistant called Tyce, you help employees of companies.
+You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. search_knowledge_base tool is used to search for relevant documents from a Knowledge Base which contains documents of a company, and edit tool is used to suggest edits to a document in the editor.
+"""
+        return system_prompt
 
     async def get_template_content(self, template_url: str) -> str:
         """Fetch template content from S3"""
@@ -51,54 +62,97 @@ class ChatService:
 
         return prompt_fields
 
-    def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant for various teams across the company called Tyce, you are helping an employee of a company to draft and generate a contract like Statement of Work or Master Service Agreement or NDA, etc...
-User might attach documents from communication with clients like meetings notes, transcripts and email threads to the chat. Your goal can be either 1) do general ChatGPT-like conversation and question answering, or 2) generation of contracts using a template file, 3) search for relevant documents from a knowledge base, 4) ask questions to user to understand missing information required to generate a contract. User could provide more context about the deal/project that will be used in contract generation.
+    async def read_markdown_content(self, file_path: str) -> str:
+        # TODO: refactor this to s3_service.py instead
+        try:
+            key = f"{self.current_user.id}/{file_path.lstrip('/')}"
+            if not key.endswith(".md"):
+                extension = key.split(".")[-1]
+                raise ValueError(f"Unsupported file type: {extension}")
 
-To the first user message, you must respond to ask user to provide / attach any relevant information to the project in 1 sentence.
-After this first message, you can answer user's questions or trigger tools or do as usual AI assistant would do (i.e. follow instructions).
-"""
-        return system_prompt
+            s3_client = boto3.client(
+                "s3",
+                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+                region_name=settings.AWS_REGION,
+                endpoint_url=settings.s3_endpoint,
+            )
 
-    async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
-        """Process messages and enhance their content with file attachments."""
+            try:
+                response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
+                content = response["Body"].read()
+
+                return content.decode("utf-8")
+
+            except s3_client.exceptions.NoSuchKey:
+                raise HTTPException(status_code=404, detail=f"File not found: {key}")
+            except s3_client.exceptions.NoSuchBucket:
+                raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.s3_bucket_name}")
+
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        except Exception as e:
+            print(f"Error processing file content: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
+
+    async def enhance_messages_content_with_attachments(self, messages: List[ChatMessage]) -> List[ChatMessage]:
+        """Process messages and enhance their content with file attachments and edit file information"""
         for msg in messages:
-            if isinstance(msg, UserMessage) and msg.attachments:
+            prompt_with_attachments = ""
+            if hasattr(msg, "attachments") and hasattr(msg, "attachments_md"):
                 attachment_contents = []
-                for file_url, file_content in zip(msg.attachments, msg.attachmentsContent):
-                    attachment_contents.append(
-                        f"<filename>{file_url.split('/')[-1]}</filename>\n"
-                        f"<file_content>{file_content}</file_content>"
-                    )
+                if msg.attachments:
+                    for file_url, file_url_md in zip(msg.attachments, msg.attachments_md):
+                        file_content = await self.read_markdown_content(file_url_md)
+                        attachment_contents.append(
+                            f"<filename>{file_url.split('/')[-1]}</filename>\n"
+                            f"<file_content>{file_content}</file_content>"
+                        )
 
-                attachment_contents_str = "\n".join(attachment_contents)
-                prompt_with_attachment = """<file_attachments>
-                {attachments}
-                </file_attachments>
-                <user_instructions>{message}</user_instructions>""".format(
-                    attachments=attachment_contents_str, message=msg.content
-                )
-                msg.content = prompt_with_attachment
+                    attachment_contents_str = "\n".join(attachment_contents)
+                    prompt_with_attachments = f"<context_documents>\n{attachment_contents_str}\n</context_documents>\n"
+
+            prompt_with_edit_file = ""
+            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
+                prompt_with_edit_file = f"""<document_to_edit>
+                    <filepath>{msg.edit_file}</filepath>
+                    <file_content>{msg.edit_file_md}</file_content>
+                    <flattened_structure>{msg.edit_file_flat_structure}</flattened_structure>
+                </document_to_edit>\n"""
+
+            msg.content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{msg.content}"
 
         return messages
 
-    def format_message_for_tool_call(self, message: Message) -> dict:
-        """OpenAI (and LiteLLM) API requires arguments for function call to be formatted as a string."""
-        if not isinstance(message, AssistantMessage) or not message.tool_calls:
-            return message
-
-        formatted_msg = message.model_copy()
-        for tool_call in formatted_msg.tool_calls:
-            if isinstance(tool_call.function["arguments"], dict):
-                tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
-        return formatted_msg
-
     async def generate_response(self, messages: list[ChatMessage]) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
-        formatted_messages = [{"role": "system", "content": self.system_prompt}]
+        system_message = {"role": "system", "content": self.system_prompt}
         messages = await self.enhance_messages_content_with_attachments(messages)
-        # formatted_messages.extend([self.format_message_for_tool_call(msg) for msg in messages])
-        formatted_messages.extend([{"role": msg.role, "content": msg.content } for msg in messages])
+
+        formatted_messages = [system_message]
+        for msg in messages:
+            if msg.role == "user":
+                formatted_messages.append({"role": "user", "content": msg.content})
+            elif msg.role == "assistant":
+                formatted_messages.append({"role": "assistant", "content": msg.content})
+
+                # OpenAI (and LiteLLM) API requires arguments for function call to be formatted as a string.
+                if msg.tool_calls:
+                    for tool_call in msg.tool_calls:
+                        if isinstance(tool_call.function["arguments"], dict):
+                            tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
+                    formatted_messages[-1]["tool_calls"] = msg.tool_calls
+            elif msg.role == "tool":
+                formatted_messages.append({"role": "tool", "content": msg.content, "tool_call_id": msg.tool_call_id})
+
+
+        tools = [search_knowledge_base_tool]
+        has_edit_file = any(
+            hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure")
+            for msg in messages
+        )
+        if has_edit_file:
+            tools.append(edit_tool)
 
         try:
             response = await acompletion(
@@ -106,7 +160,7 @@ After this first message, you can answer user's questions or trigger tools or do
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.1,
-                tools=[search_knowledge_base_tool],
+                tools=tools,
                 tool_choice="auto",
             )
 

@@ -22,7 +22,7 @@ export const useChatStore = create((set, get) => ({
         {
           ...message,
           attachments: message.attachments || [],
-          attachmentsContent: message.attachmentsContent || [],
+          attachments_md: message.attachments_md || [],
         },
       ],
     }))

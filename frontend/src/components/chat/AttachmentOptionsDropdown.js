@@ -5,11 +5,11 @@ import { FileJson } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
-export function AttachmentOptionsDropdown({ onCurrentFileClick, onKnowledgeBaseClick, onLocalFileClick }) {
+export function AttachmentOptionsDropdown({ onEditFileClick, onKnowledgeBaseClick, onLocalFileClick }) {
   const [isOpen, setIsOpen] = useState(false)
 
-  const handleCurrentFileClick = () => {
-    onCurrentFileClick()
+  const handleEditFileClick = () => {
+    onEditFileClick()
     setIsOpen(false)
   }
 
@@ -33,9 +33,9 @@ export function AttachmentOptionsDropdown({ onCurrentFileClick, onKnowledgeBaseC
       </PopoverTrigger>
       <PopoverContent className="w-48 p-2" align="start">
         <div className="flex flex-col gap-1">
-          <Button variant="ghost" className="w-full justify-start gap-2 px-2" onClick={handleCurrentFileClick}>
+          <Button variant="ghost" className="w-full justify-start gap-2 px-2" onClick={handleEditFileClick}>
             <FileJson className="h-4 w-4 text-blue-500" />
-            Current File
+            Edit File
           </Button>
           <Button variant="ghost" className="w-full justify-start gap-2 px-2" onClick={handleKnowledgeBaseClick}>
             <Image src="/knowledge-base-blue.svg" alt="Knowledge Base" width={16} height={16} />

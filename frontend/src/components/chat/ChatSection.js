@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useChatStore } from "@/hooks/use-chat-store"
+import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
 import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
@@ -18,21 +19,26 @@ import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
 
 function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
-  const { messages, setMessages, isLoading, error } = useChatStore()
   const router = useRouter()
+  const { messages, setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
-  const [inputMessage, setInputMessage] = useState("")
-  const [attachmentFiles, setAttachmentFiles] = useState([])
-  const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
   const role = useUserRole()
-  const [isGenerating, setIsGenerating] = useState(false)
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
+  const scrollTimeoutRef = useRef(null)
+  const editorJSONContent = useEditorStore((state) => state.JSONContent)
+  const editorFilepath = useEditorStore((state) => state.filepath)
+  const editorFlatContent = useEditorStore((state) => state.flatContent)
+
+  const [inputMessage, setInputMessage] = useState("")
+  const [attachmentFiles, setAttachmentFiles] = useState([])
+  const [editFilename, setEditFilename] = useState(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const [isGenerating, setIsGenerating] = useState(false)
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isManualScrolling, setIsManualScrolling] = useState(false)
-  const scrollTimeoutRef = useRef(null)
 
   // Track initialization due to React's double invocation in development mode
   // which will change zustand's state twice if initialization not checked
@@ -59,7 +65,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
               role: "user",
               content: message,
               attachments: [],
-              attachmentsContent: [],
+              attachments_md: [],
             }
             await onSendMessage(initialMessage)
             sessionStorage.removeItem("initialMessage")
@@ -89,12 +95,46 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         role: "user",
         content: inputMessage,
         attachments: attachmentFiles.map(({ filepath }) => filepath),
-        attachmentsContent: attachmentFiles.map(({ content }) => content),
+        attachments_md: attachmentFiles.map(({ filepath_md }) => filepath_md),
       }
+
+      // upload latest versions of editor's content to S3 only when user message sends a message
+      if (editFilename) {
+        const editorContent = JSON.stringify(editorJSONContent)
+        const fileBlob = new Blob([editorContent], { type: "application/json" })
+        const fileObject = new File([fileBlob], editFilename, { type: "application/json" })
+
+        console.log("uploading file to S3: ", fileObject)
+        const copiedFilepath = await uploadFileToS3(fileObject, S3Folder.CHAT_UPLOADS_ORIGINAL)
+        console.log("uploaded file to S3: ", copiedFilepath)
+
+        const formData = new FormData()
+        formData.append("file", fileObject)
+        const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
+        if (convertResponse.status !== 200) {
+          throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
+        }
+        const content = await convertResponse.data
+
+        const filename_md = editFilename.replace(".tyce", ".md")
+        const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
+        const mdBlob = new Blob([content], { type: "text/markdown" })
+        const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
+        console.log("uploading markdown file to S3: ", mdFile)
+        await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
+        console.log("uploaded markdown file to S3: ", filepath_md)
+
+        userMessage.edit_file = copiedFilepath
+        userMessage.edit_file_md = filepath_md
+        userMessage.edit_file_flat_structure = editorFlatContent
+      }
+
       onSendMessage(userMessage)
       setInputMessage("")
       setAttachmentFiles([])
+      setEditFilename(null)
     } catch (error) {
+      console.error("Error in handleSubmit:", error)
       return
     }
   }
@@ -135,8 +175,18 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     }
   }
 
-  const handleCurrentFileAttachment = (attachment) => {
-    setAttachmentFiles((currentFiles) => [...currentFiles, attachment])
+  const handleEditFileAttachment = async () => {
+    if (!editorJSONContent || !editorFilepath) {
+      console.log("editorJSONContent: ", editorJSONContent)
+      console.log("editorFilepath: ", editorFilepath)
+      toast({
+        title: "Error",
+        description: "No document is currently open in the editor.",
+        variant: "destructive",
+      })
+      return
+    }
+    setEditFilename(editorFilepath.split("/").pop())
   }
 
   const handleKnowledgeBaseAttachment = async (file) => {
@@ -178,12 +228,18 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
       }
       const content = await convertResponse.data
 
+      const filename_md = file.name.replace(/\.[^.]+$/, ".md")
+      const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
+      const mdBlob = new Blob([content], { type: "text/markdown" })
+      const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
+      await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
+
       setAttachmentFiles((currentFiles) => {
         const newFiles = [...currentFiles]
         newFiles[fileIndex] = {
           name: file.name,
           filepath: file.path,
-          content: content,
+          filepath_md: filepath_md,
           status: "completed",
         }
         return newFiles
@@ -251,13 +307,19 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
           }
           const content = await response.data
 
+          const filename_md = file.name.replace(/\.[^.]+$/, ".md")
+          const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
+          const mdBlob = new Blob([content], { type: "text/markdown" })
+          const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
+          await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
+
           // Update this specific file's status to completed and add the content
           setAttachmentFiles((currentFiles) => {
             const newFiles = [...currentFiles]
             newFiles[fileIndex] = {
               name: file.name,
               filepath: filepath,
-              content: content,
+              filepath_md: filepath_md,
               status: "completed",
             }
             return newFiles
@@ -381,6 +443,20 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
                 </div>
               )}
 
+              {editFilename && (
+                <div className="w-full flex flex-wrap gap-2 p-6 pb-0">
+                  <div className="flex items-center justify-between w-[280px] bg-blue-100 rounded-lg p-3">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <Image src="/attached-file.svg" alt="Edit Document" width={24} height={24} />
+                      <span className="text-sm text-blue-700 truncate">{editFilename} (Edit)</span>
+                    </div>
+                    <button className="ml-2 text-blue-400 hover:text-blue-600" onClick={() => setEditFilename(null)}>
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <div className="h-auto px-6 py-6">
                 <SearchBar
                   message={inputMessage}
@@ -389,7 +465,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
                   fileInputRef={fileInputRef}
-                  onCurrentFileAttachmentChange={handleCurrentFileAttachment}
+                  onEditFileAttachmentChange={handleEditFileAttachment}
                   onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
                   onLocalAttachmentChange={handleLocalAttachment}
                   onSearchKnowledge={handleSearchKnowledge}
