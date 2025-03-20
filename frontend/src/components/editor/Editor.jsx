@@ -9,6 +9,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { apiClient } from "@/lib/http"
 import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
+import { getFlatContentOnPageLevel } from "./utils"
 import WorkflowSidebar from "./WorkflowSidebar"
 
 function getEmptyDocumentContent() {
@@ -44,7 +45,8 @@ export default function Editor({ documentUrl, isChatOpen }) {
   const [documentLoadError, setDocumentLoadError] = useState(null)
   const [isWorkflowOpen, setIsWorkflowOpen] = useState(false)
   const setFilepath = useEditorStore((state) => state.setFilepath)
-  const setEditorContent = useEditorStore((state) => state.setEditorContent)
+  const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
+  const setFlatContent = useEditorStore((state) => state.setFlatContent)
 
   useEffect(() => {
     async function loadDocument() {
@@ -97,7 +99,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
   // Clear global editor content state when component unmounts
   useEffect(() => {
     return () => {
-      useEditorStore.getState().clearEditorContent()
+      useEditorStore.getState().clearState()
     }
   }, [])
 
@@ -141,7 +143,8 @@ export default function Editor({ documentUrl, isChatOpen }) {
     const { editor } = useCurrentEditor()
     editor.on("create", () => {
       const content = editor.getJSON()
-      setEditorContent(content)
+      setEditorJSONContent(content)
+      setFlatContent(getFlatContentOnPageLevel(editor))
     })
     editor.on("update", () => {
       if (isDocumentLoading || documentLoadError || !documentUrl) return
@@ -150,9 +153,9 @@ export default function Editor({ documentUrl, isChatOpen }) {
         clearTimeout(saveTimeoutRef.current)
       }
 
-      // Update global state
       const content = editor.getJSON()
-      setEditorContent(content)
+      setEditorJSONContent(content)
+      setFlatContent(getFlatContentOnPageLevel(editor))
 
       saveTimeoutRef.current = setTimeout(() => {
         saveDocument(JSON.stringify(content))

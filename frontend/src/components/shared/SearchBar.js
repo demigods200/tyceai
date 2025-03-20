@@ -2,7 +2,6 @@
 
 import React, { useState } from "react"
 import Image from "next/image"
-import { useEditorStore } from "@/hooks/use-editor-store"
 import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
 
 import { AttachmentOptionsDropdown } from "@/components/chat/AttachmentOptionsDropdown"
@@ -17,15 +16,13 @@ function SearchBar({
   onSubmit,
   isUploading,
   fileInputRef,
-  onCurrentFileAttachmentChange,
+  onEditFileAttachmentChange,
   onKnowledgeBaseAttachmentChange,
   onLocalAttachmentChange,
   onSearchKnowledge,
   onGenerateDocument,
 }) {
   const [isFileSelectorOpen, setIsFileSelectorOpen] = useState(false)
-  const editorContent = useEditorStore((state) => state.editorContent)
-  const filepath = useEditorStore((state) => state.filepath)
   const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
     .map((ext) => `.${ext}`)
     .join(",")
@@ -50,31 +47,13 @@ function SearchBar({
     fileInputRef.current?.click()
   }
 
-  const handleCurrentFileClick = () => {
-    if (editorContent) {
-      // Wrap the Tiptap JSON content into a string for now
-      const contentAsString = JSON.stringify(editorContent, null, 2)
-
-      const attachment = {
-        name: filepath.split("/").pop(),
-        filepath: filepath,
-        content: contentAsString,
-        status: "completed",
-      }
-
-      onCurrentFileAttachmentChange(attachment)
-    } else {
-      console.error("No editor content found!")
-    }
-  }
-
   return (
     <div className="relative w-full bg-indigo-50 border-2 border-white rounded-xl shadow-[inset_10px_10px_30px_0px_rgba(212,229,255,0.40)]">
       <form onSubmit={handleSubmit} className="w-full flex flex-col">
         {/* Buttons at the top left */}
         <div className="flex gap-1 px-4 pt-3 pb-2">
           <AttachmentOptionsDropdown
-            onCurrentFileClick={handleCurrentFileClick}
+            onEditFileClick={onEditFileAttachmentChange}
             onKnowledgeBaseClick={handleKnowledgeBaseClick}
             onLocalFileClick={handleLocalFileClick}
           />

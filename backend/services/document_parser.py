@@ -120,7 +120,6 @@ class DocumentParser:
 
     def extract_image(self, image_rel) -> node.Image | None:
         """Extract image from document and convert to base64"""
-        print("image_rel: ", image_rel)
         try:
             # Get the image part directly from the relationship
             # The image_rel is already the relationship object, not just a reference

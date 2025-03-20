@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
-from sqlalchemy import ARRAY, ForeignKey, Identity, Index, String, Text, Computed, func
+from sqlalchemy import ARRAY, ForeignKey, Identity, Index, String, Text, Computed, func, JSON
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, relationship
@@ -56,12 +56,24 @@ class Chat(Base):
 
 
 class ChatMessage(Base):
+    """ This table handles 3 types of messages: user, assistant, tool."""
     __tablename__: str = "chat_message"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     role: Mapped[Literal["user", "assistant", "tool"]] = mapped_column(nullable=False)
-    content: Mapped[str] = mapped_column(nullable=False)
-    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), default=[])
-    attachmentsContent: Mapped[list[str]] = mapped_column(ARRAY(Text), default=[])
+    content: Mapped[str] = mapped_column(nullable=True)  # can be null for role="assistant" messages
     chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
     chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
+
+    # for role="user" message, our custom added fields, i.e. not native to OpenAI API
+    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default='{}', nullable=True)
+    attachments_md: Mapped[list[str]] = mapped_column(ARRAY(String), server_default='{}', nullable=True)
+    edit_file: Mapped[str] = mapped_column(nullable=True)
+    edit_file_md: Mapped[str] = mapped_column(nullable=True)
+    edit_file_flat_structure: Mapped[str] = mapped_column(nullable=True)
+
+    # for role="assistant" message
+    tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)
+
+    # for role="tool" message
+    tool_call_id: Mapped[str] = mapped_column(nullable=True)

@@ -44,7 +44,15 @@ async def get_chat(chat_id: str, session: DatabaseSession, current_user: Supabas
 async def send_message(
     chat_id: str, chat_request: ChatRequest, session: DatabaseSession, current_user: SupabaseUser
 ) -> StreamingResponse:
-    stmt = insert(ChatMessage).values(role="user", content=chat_request.content, attachments=chat_request.attachments, attachmentsContent=chat_request.attachmentsContent, chat_id=chat_id)
+    stmt = insert(ChatMessage).values(
+        role=chat_request.role,
+        content=chat_request.content,
+        attachments=chat_request.attachments,
+        attachments_md=chat_request.attachments_md,
+        edit_file=chat_request.edit_file,
+        edit_file_md=chat_request.edit_file_md,
+        edit_file_flat_structure=chat_request.edit_file_flat_structure,
+        chat_id=chat_id)
     _ = await session.execute(stmt)
     await session.commit()
 
@@ -52,25 +60,28 @@ async def send_message(
     messages = await session.scalars(stmt)
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        chat_service = ChatService()
-        message = ""
+        chat_service = ChatService(current_user)
+        content, tool_calls = "", []
         try:
-            async for chunk in chat_service.generate_response(messages=list(messages.all())):
+            all_messages = list(messages.all())
+            async for chunk in chat_service.generate_response(messages=all_messages):
                 # If the chunk is a string, it's content
                 if isinstance(chunk, str):
                     json_chunk = json.dumps({"content": chunk})
-                    message += chunk
+                    content += chunk
                     yield f"data: {json_chunk}\n\n"
                 # If the chunk is a dict, it's a tool call (note OpenAI format), still assistant role
                 elif isinstance(chunk, dict):  # this is not streaming, it was "accumulated" into single chunk
                     json_chunk = json.dumps({"tool_calls": [chunk]})
+                    tool_calls.append(chunk)
                     yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
             logger.error(e, exc_info=True)
+            print("error: ", e)
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
-        stmt = insert(ChatMessage).values(role="assistant", content=message, chat_id=chat_id)
+        stmt = insert(ChatMessage).values(role="assistant", content=content, tool_calls=tool_calls, chat_id=chat_id)
         _ = await session.execute(stmt)
         await session.commit()
 
