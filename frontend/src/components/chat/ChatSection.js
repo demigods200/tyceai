@@ -83,6 +83,37 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     }
   }, [chatId])
 
+  const uploadEditorContent = async (filename, jsonContent, flatContent) => {
+    // Create JSON file from editor content
+    const editorContent = JSON.stringify(jsonContent)
+    const fileBlob = new Blob([editorContent], { type: "application/json" })
+    const fileObject = new File([fileBlob], filename, { type: "application/json" })
+
+    const copiedFilepath = await uploadFileToS3(fileObject, S3Folder.CHAT_UPLOADS_ORIGINAL)
+
+    // Convert to markdown
+    const formData = new FormData()
+    formData.append("file", fileObject)
+    const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
+    if (convertResponse.status !== 200) {
+      throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
+    }
+    const content = await convertResponse.data
+
+    // Upload markdown version
+    const filename_md = filename.replace(".tyce", ".md")
+    const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
+    const mdBlob = new Blob([content], { type: "text/markdown" })
+    const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
+    await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
+
+    return {
+      edit_file: copiedFilepath,
+      edit_file_md: filepath_md,
+      edit_file_flat_structure: flatContent,
+    }
+  }
+
   const handleSubmit = async (e) => {
     if (e?.preventDefault) {
       e.preventDefault()
@@ -100,33 +131,8 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
 
       // upload latest versions of editor's content to S3 only when user message sends a message
       if (editFilename) {
-        const editorContent = JSON.stringify(editorJSONContent)
-        const fileBlob = new Blob([editorContent], { type: "application/json" })
-        const fileObject = new File([fileBlob], editFilename, { type: "application/json" })
-
-        console.log("uploading file to S3: ", fileObject)
-        const copiedFilepath = await uploadFileToS3(fileObject, S3Folder.CHAT_UPLOADS_ORIGINAL)
-        console.log("uploaded file to S3: ", copiedFilepath)
-
-        const formData = new FormData()
-        formData.append("file", fileObject)
-        const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
-        if (convertResponse.status !== 200) {
-          throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
-        }
-        const content = await convertResponse.data
-
-        const filename_md = editFilename.replace(".tyce", ".md")
-        const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
-        const mdBlob = new Blob([content], { type: "text/markdown" })
-        const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
-        console.log("uploading markdown file to S3: ", mdFile)
-        await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
-        console.log("uploaded markdown file to S3: ", filepath_md)
-
-        userMessage.edit_file = copiedFilepath
-        userMessage.edit_file_md = filepath_md
-        userMessage.edit_file_flat_structure = editorFlatContent
+        const editorFileData = await uploadEditorContent(editFilename, editorJSONContent, editorFlatContent)
+        Object.assign(userMessage, editorFileData)
       }
 
       onSendMessage(userMessage)
@@ -177,8 +183,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
 
   const handleEditFileAttachment = async () => {
     if (!editorJSONContent || !editorFilepath) {
-      console.log("editorJSONContent: ", editorJSONContent)
-      console.log("editorFilepath: ", editorFilepath)
       toast({
         title: "Error",
         description: "No document is currently open in the editor.",

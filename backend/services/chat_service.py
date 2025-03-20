@@ -124,10 +124,9 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
 
         return messages
 
-    async def generate_response(self, messages: list[ChatMessage]) -> AsyncGenerator[str, None]:
-        """Generate streaming response"""
+    async def format_messages_for_completion_api(self, messages: List[ChatMessage]) -> List[Dict]:
+        """Format chat messages into the structure required by the LLM Completion API"""
         system_message = {"role": "system", "content": self.system_prompt}
-        messages = await self.enhance_messages_content_with_attachments(messages)
 
         formatted_messages = [system_message]
         for msg in messages:
@@ -145,6 +144,12 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
             elif msg.role == "tool":
                 formatted_messages.append({"role": "tool", "content": msg.content, "tool_call_id": msg.tool_call_id})
 
+        return formatted_messages
+
+    async def generate_response(self, messages: list[ChatMessage]) -> AsyncGenerator[str, None]:
+        """Generate streaming response"""
+        messages = await self.enhance_messages_content_with_attachments(messages)
+        formatted_messages = await self.format_messages_for_completion_api(messages)
 
         tools = [search_knowledge_base_tool]
         has_edit_file = any(
