@@ -44,27 +44,48 @@ export function useChat(chatId) {
           addMessage(assistantMessageWithToolCall)
 
           // Call the corresponding tool
-          if (toolCall.type === "function" && toolCall.function.name === "search_knowledge_base") {
-            try {
-              const args = toolCall.function.arguments
-              const toolResponse = await callSearchKnowledgeBase({
-                query_text: args.query_text,
-                n_documents: args.n_documents,
-              })
+          if (toolCall.type === "function") {
+            if (toolCall.function.name === "search_knowledge_base") {
+              try {
+                const toolResponse = await callSearchKnowledgeBase({
+                  query_text: toolCall.function.arguments.query_text,
+                  n_documents: toolCall.function.arguments.n_documents,
+                })
 
-              const functionCallResultMessage = {
-                role: "tool",
-                name: "search_knowledge_base",
-                content: JSON.stringify(toolResponse),
-                tool_call_id: toolCall.id,
-                id: `tool-response-${messageId}`,
+                const functionCallResultMessage = {
+                  role: "tool",
+                  name: "search_knowledge_base",
+                  content: JSON.stringify(toolResponse),
+                  tool_call_id: toolCall.id,
+                  id: `tool-response-${messageId}`,
+                }
+                await sendMessage(functionCallResultMessage)
+              } catch (toolError) {
+                console.error("Tool Error:", toolError)
+                setError(toolError.message)
+              } finally {
+                setLoading(false)
               }
-              await sendMessage(functionCallResultMessage)
-            } catch (toolError) {
-              console.error("Tool Error:", toolError)
-              setError(toolError.message)
-            } finally {
-              setLoading(false)
+            } else if (toolCall.function.name === "edit") {
+              try {
+                // For edit tool, we don't need to make an actual API call
+                // We just need to render the edit in the chat
+                const toolResponse = "Generated edit operation is valid and could be applied to the Tiptap Editor."
+
+                const functionCallResultMessage = {
+                  role: "tool",
+                  name: "edit",
+                  content: toolResponse,
+                  tool_call_id: toolCall.id,
+                  id: `tool-response-${messageId}`,
+                }
+                await sendMessage(functionCallResultMessage)
+              } catch (toolError) {
+                console.error("Edit Tool Error:", toolError)
+                setError(toolError.message)
+              } finally {
+                setLoading(false)
+              }
             }
           }
         }

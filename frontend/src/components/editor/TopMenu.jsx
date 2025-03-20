@@ -20,7 +20,7 @@ import docxSerializer from "@/lib/docx/serializer"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
-import { createNewDocument, getFlattenedDocumentOnPageLevel } from "./utils"
+import { createNewDocument, getFlatContentOnPageLevel } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
@@ -118,7 +118,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   {pathname === "/tiptap" && (
                     <MenubarItem
                       onSelect={() => {
-                        const flatDoc = getFlattenedDocumentOnPageLevel(editor)
+                        const flatDoc = getFlatContentOnPageLevel(editor)
                         // Download as .txt file
                         const blob = new Blob([flatDoc], { type: "text/plain" })
                         const link = document.createElement("a")

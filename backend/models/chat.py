@@ -13,7 +13,7 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
         "role": "user",
         "content": "I want to generate a contract with a template Contract.json in location 'templates/Contract.json'.",
         "attachments": [],
-        "attachmentsContent": []
+        "attachments_md": []
     },
     {
         "role": "assistant",
@@ -27,7 +27,7 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
             "chat-uploads-markdown/Introductory Call - Jul 26 2024.docx.md",
             "chat-uploads-markdown/Data Migration - Scope and Timeline.pdf.md"
         ],
-        "attachmentsContent": [
+        "attachments_md": [
             "Some file content of Introductory Call - Jul 26 2024.docx...",
             "Some file content of Data Migration - Scope and Timeline.pdf..."
         ]
@@ -70,8 +70,11 @@ class ToolCall(BaseModel):
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
-    attachments: Optional[List[str]] = None
-    attachmentsContent: Optional[List[str]] = None
+    attachments: Optional[List[str]] = None  # list of paths in S3
+    attachments_md: Optional[List[str]] = None  # list of paths in S3 of markdowns of attachments
+    edit_file: Optional[str] = None  # path in S3
+    edit_file_md: Optional[str] = None  # path to markdown content of the file that is being edited
+    edit_file_flat_structure: Optional[str] = None  # path toflat structure of the file to edit
 
 
 class AssistantMessage(BaseModel):
@@ -89,17 +92,4 @@ class ToolMessage(BaseModel):
 # SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
 
-
 ChatRequest = Annotated[Union[UserMessage, ToolMessage], Field(discriminator="role")]
-
-
-class UpdateChatMessageRequest(BaseModel):
-    content: str
-
-
-class ChatAttachmentResponse(BaseModel):
-    """Response model for chat attachment upload and processing"""
-
-    original_url: str
-    markdown_url: str
-    file_name: str

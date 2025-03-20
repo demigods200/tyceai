@@ -18,7 +18,6 @@ logger = logging.getLogger()
 async def generate_document(
     request: GenerateDocumentRequest,
 ) -> GenerateDocumentResponse:
-    print("request: ", request)
     document_service = DocumentService()
 
     try:
@@ -67,5 +66,4 @@ async def convert_file_to_markdown(
     """ Convert an uploaded file (PDF, DOCX, MD) to markdown format. """
     document_service = DocumentService()
     markdown_content = await document_service.convert_file_to_markdown(file)
-    print("markdown_content: ", markdown_content, "\n\n")
     return markdown_content

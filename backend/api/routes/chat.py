@@ -65,30 +65,40 @@ async def send_message(
     chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
     if not chat or chat.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    user_message = ChatMessage(role="user", content=chat_request.content, attachments=chat_request.attachments)
+    user_message = ChatMessage(
+        role=chat_request.role,
+        content=chat_request.content,
+        attachments=chat_request.attachments,
+        attachments_md=chat_request.attachments_md,
+        edit_file=chat_request.edit_file,
+        edit_file_md=chat_request.edit_file_md,
+        edit_file_flat_structure=chat_request.edit_file_flat_structure,
+        chat_id=chat_id)
     chat.messages.append(user_message)
     await session.commit()
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        chat_service = ChatService()
-        message = ""
+        chat_service = ChatService(current_user)
+        content, tool_calls = "", []
         try:
             async for chunk in chat_service.generate_response(messages=chat.messages.copy()):
                 # If the chunk is a string, it's content
                 if isinstance(chunk, str):
                     json_chunk = json.dumps({"content": chunk})
-                    message += chunk
+                    content += chunk
                     yield f"data: {json_chunk}\n\n"
                 # If the chunk is a dict, it's a tool call (note OpenAI format), still assistant role
                 elif isinstance(chunk, dict):  # this is not streaming, it was "accumulated" into single chunk
                     json_chunk = json.dumps({"tool_calls": [chunk]})
+                    tool_calls.append(chunk)
                     yield f"data: {json_chunk}\n\n"
 
         except Exception as e:
             logger.error(e, exc_info=True)
+            print("error: ", e)
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
-        assistant_message = ChatMessage(role="assistant", content=message, chat_id=chat.id)
+        assistant_message = ChatMessage(role="assistant", content=content, tool_calls=tool_calls, chat_id=chat_id)
         session.add(assistant_message)
         await session.commit()
 

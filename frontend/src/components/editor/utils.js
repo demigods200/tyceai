@@ -68,7 +68,7 @@ export function getNodePath(doc, targetNode, targetPos) {
  * @param {Editor} editor - The Tiptap editor instance
  * @returns {string} - Formatted string representation of document structure
  */
-export const getFlattenedDocumentOnPageLevel = (editor) => {
+export const getFlatContentOnPageLevel = (editor) => {
   if (!editor) return ""
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
