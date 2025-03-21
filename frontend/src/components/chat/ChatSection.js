@@ -17,6 +17,7 @@ import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
+import Message from "@/app/(protected)/chat-editor/Message"
 
 function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const router = useRouter()
@@ -419,8 +420,11 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
 
       <div className={cn("max-w-4xl mx-auto flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
-          {messages.map((message, index) => (
+          {/*messages.map((message, index) => (
             <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
+          ))*/}
+          {messages.map((message, index) => (
+            <Message key={message.id || `message-${index}`} {...message} />
           ))}
           <div ref={messagesEndRef} /> {/* Scroll anchor */}
         </div>

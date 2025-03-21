@@ -36,6 +36,17 @@ export const useChatStore = create((set, get) => ({
     }
   },
 
+  upsertMessage: (newMessage) => {
+    const exists = get().messages.find((message) => message.id === newMessage.id)
+    if (exists) {
+      set((state) => ({
+        messages: state.messages.map((message) => (message.id === newMessage.id ? newMessage : message)),
+      }))
+    } else {
+      get().addMessage(newMessage)
+    }
+  },
+
   setLoading: (isLoading) => set({ isLoading }),
   setError: (error) => set({ error }),
   clearError: () => set({ error: null }),
