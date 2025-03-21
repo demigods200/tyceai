@@ -1,12 +1,14 @@
 from datetime import datetime
 import logging
 from io import BytesIO
+from typing import Any
 
 import boto3
 import numpy as np
 
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
+from numpy._typing import NDArray
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,7 +30,7 @@ class KnowledgeBaseService:
         self.initial_limit = initial_limit  # number of results to fetch from each search method
         self.file_extraction = FileExtraction()
 
-    def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> np.array:
+    def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> NDArray[Any]:
         input_token_limit = {
             "text-embedding-3-large": 8191,
             "text-embedding-3-small": 8191,
