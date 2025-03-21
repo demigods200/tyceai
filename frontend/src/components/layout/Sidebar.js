@@ -71,7 +71,7 @@ export default function Sidebar() {
   }
 
   useEffect(() => {
-    apiClient.get("chat").then(response => setChats(response.data))
+    apiClient.get("chat").then((response) => setChats(response.data))
   }, [])
 
   return (

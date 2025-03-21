@@ -11,8 +11,8 @@ import ChatSection from "@/components/chat/ChatSection"
 import Editor from "@/components/editor/Editor"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
-import { apiClient } from "@/lib/http"
 import { TyceFile } from "@/lib/fileUtils"
+import { apiClient } from "@/lib/http"
 
 function ChatEditorPage() {
   const router = useRouter()

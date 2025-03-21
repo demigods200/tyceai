@@ -110,29 +110,29 @@ const Indentation = Extension.create({
       /** @returns {import("@tiptap/core").Command} */
       setIndent:
         (options) =>
-          ({ tr, state, dispatch }) => {
-            let resolvedPos = state.selection.$from
-            if (resolvedPos.pos === 0) {
-              return
-            }
-            let parentPos = resolvedPos.before()
-            const { leftIndent, rightIndent } = options
+        ({ tr, state, dispatch }) => {
+          let resolvedPos = state.selection.$from
+          if (resolvedPos.pos === 0) {
+            return
+          }
+          let parentPos = resolvedPos.before()
+          const { leftIndent, rightIndent } = options
 
-            let computedRightIndent = 0
-            let computedLeftIndent = 0
+          let computedRightIndent = 0
+          let computedLeftIndent = 0
 
-            for (let depth = resolvedPos.depth; depth > 1; depth--) {
-              computedLeftIndent += resolvedPos.node(depth)?.attrs?.leftIndent ?? 0
-              computedRightIndent += resolvedPos.node(depth)?.attrs?.rightIndent ?? 0
-            }
+          for (let depth = resolvedPos.depth; depth > 1; depth--) {
+            computedLeftIndent += resolvedPos.node(depth)?.attrs?.leftIndent ?? 0
+            computedRightIndent += resolvedPos.node(depth)?.attrs?.rightIndent ?? 0
+          }
 
+          tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
+          if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+            parentPos = resolvedPos.before(resolvedPos.depth - 1)
             tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
-            if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-              parentPos = resolvedPos.before(resolvedPos.depth - 1)
-              tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
-            }
-            return dispatch(tr)
-          },
+          }
+          return dispatch(tr)
+        },
     }
   },
 })

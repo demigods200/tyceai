@@ -52,9 +52,7 @@ export default function TemplateConfirmation({ templateFile }) {
                   .concat(name + "." + TyceFile.Document)
                   .join("/"),
               })
-              router.push(
-                `/editor?documentUrl=${encodeURIComponent(response.data)}&chat=false`,
-              )
+              router.push(`/editor?documentUrl=${encodeURIComponent(response.data)}&chat=false`)
               setIsLoading(false)
             }}
             className="space-y-4">

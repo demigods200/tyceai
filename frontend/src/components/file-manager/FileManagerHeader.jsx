@@ -7,6 +7,7 @@ import { DocumentIcon, DocumentsIcon, FolderIcon, PlusIcon, UploadIcon } from "m
 import { generateSlug } from "random-word-slugs"
 import { createPortal } from "react-dom"
 
+import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { Button } from "../ui/button"
 import {
@@ -21,7 +22,6 @@ import {
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import GettingStartedDoc from "./getting-started.json"
-import { TyceFile } from "@/lib/fileUtils"
 
 const GoogleDrivePicker = dynamic(() => import("./GoogleDrivePicker"), {
   ssr: false,
@@ -162,9 +162,13 @@ export default function FileManagerHeader({ currentPath, onFileUpload, onCreateF
                     noun: ["animals", "business", "food", "place", "technology", "thing"],
                   },
                 })
-                const tyceFile = new File([JSON.stringify(GettingStartedDoc, null, 2)], `${slug}.${TyceFile.Document}`, {
-                  type: "application/json",
-                })
+                const tyceFile = new File(
+                  [JSON.stringify(GettingStartedDoc, null, 2)],
+                  `${slug}.${TyceFile.Document}`,
+                  {
+                    type: "application/json",
+                  },
+                )
                 await onFileUpload([tyceFile], currentPath)
                 router.push(
                   `/chat-editor?documentUrl=${encodeURIComponent([...currentPath, tyceFile.name].join("/"))}&isChatVisible=false`,
