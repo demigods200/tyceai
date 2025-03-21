@@ -1,12 +1,17 @@
 import json
 import logging
 from collections.abc import AsyncGenerator
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
+from openai import OpenAI
+from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
+from tools.search_knowledge import search_knowledge_base
+from tools.utils import ToolCall, create_openai_tools, stream_toolcall
 from utils.supabase import SupabaseUser
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
@@ -20,13 +25,13 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 
 logger = logging.getLogger(__name__)
 
-messages: list[ChatMessage] = []
 
 @router.get("/")
 async def get_chats(session: DatabaseSession, current_user: SupabaseUser):
     stmt = select(Chat).where(Chat.user_id == current_user.id)
     chats = await session.scalars(stmt)
     return chats.all()
+
 
 @router.post("/")
 async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
@@ -60,7 +65,11 @@ async def update_chat_message(
 
 @router.post("/{chat_id}/send")
 async def send_message(
-    chat_id: str, chat_request: ChatRequest, session: DatabaseSession, current_user: SupabaseUser
+    chat_id: str,
+    chat_request: ChatRequest,
+    session: DatabaseSession,
+    current_user: SupabaseUser,
+    mode: Literal["chat", "knowledge"] = "chat",
 ) -> StreamingResponse:
     chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
     if not chat or chat.user_id != current_user.id:
@@ -73,26 +82,23 @@ async def send_message(
         edit_file=chat_request.edit_file,
         edit_file_md=chat_request.edit_file_md,
         edit_file_flat_structure=chat_request.edit_file_flat_structure,
-        chat_id=chat_id)
+        chat_id=chat_id,
+    )
     chat.messages.append(user_message)
     await session.commit()
+
+    if mode == "knowledge":
+        return StreamingResponse(
+            call_knowledge_tool(chat_id, user_message, current_user, session), media_type="text/event-stream"
+        )
 
     async def event_generator() -> AsyncGenerator[str, None]:
         chat_service = ChatService(current_user)
         content, tool_calls = "", []
         try:
             async for chunk in chat_service.generate_response(messages=chat.messages.copy()):
-                # If the chunk is a string, it's content
-                if isinstance(chunk, str):
-                    json_chunk = json.dumps({"content": chunk})
-                    content += chunk
-                    yield f"data: {json_chunk}\n\n"
-                # If the chunk is a dict, it's a tool call (note OpenAI format), still assistant role
-                elif isinstance(chunk, dict):  # this is not streaming, it was "accumulated" into single chunk
-                    json_chunk = json.dumps({"tool_calls": [chunk]})
-                    tool_calls.append(chunk)
-                    yield f"data: {json_chunk}\n\n"
-
+                content += chunk
+                yield json.dumps({"role": "assistant", "content": content})
         except Exception as e:
             logger.error(e, exc_info=True)
             print("error: ", e)
@@ -102,6 +108,39 @@ async def send_message(
         session.add(assistant_message)
         await session.commit()
 
-        yield "data: [DONE]\n\n"
-
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
+
+def call_knowledge_tool(chat_id: str, user_message: ChatMessage, current_user: SupabaseUser, session: DatabaseSession):
+    async def save_to_db(tool_calls: list[ToolCall]):
+        for tool_call in tool_calls:
+            tool_message = ChatMessage(
+                role="tool",
+                name=tool_call.get("name"),
+                args=tool_call.get("args"),
+                content=tool_call["content"],
+                chat_id=chat_id,
+            )
+            session.add(tool_message)
+            await session.commit()
+
+    messages: list[ChatCompletionMessageParam] = [
+        {
+            "role": "system",
+            "content": "You are a search query preparation tool, from given user input try to craft meticulous query to search in existing documents.",
+        },
+        {"role": "user", "content": user_message.content},
+    ]
+
+    client = OpenAI()
+
+    completion = client.chat.completions.create(
+        model="gpt-4o",
+        messages=messages,
+        tools=create_openai_tools(search_knowledge_base, ignore=["user_id", "session"]),
+        stream=True,
+    )
+
+    stream = stream_toolcall(completion, callback=save_to_db, user_id=current_user.id, session=session)
+
+    return stream

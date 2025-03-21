@@ -76,4 +76,6 @@ class ChatMessage(Base):
     tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)
 
     # for role="tool" message
+    name: Mapped[str] = mapped_column(nullable=True)
+    args: Mapped[dict[str, bool | int | float | str]] = mapped_column(JSON, nullable=True)
     tool_call_id: Mapped[str] = mapped_column(nullable=True)
