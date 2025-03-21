@@ -6,6 +6,7 @@ import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
+import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
@@ -109,7 +110,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
     setIsSaving(true)
     try {
       const documentPath = documentUrl.split("/")
-      const fileName = documentPath.pop().replace(".html", ".tyce")
+      const fileName = documentPath.pop().replace(".html", `.${TyceFile.Document}`)
       const file = new File([content], fileName, { type: "application/json" })
 
       await uploadToKnowledgeBase(file, documentPath.join("/"))

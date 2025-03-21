@@ -12,6 +12,7 @@ import Editor from "@/components/editor/Editor"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import { apiClient } from "@/lib/http"
+import { TyceFile } from "@/lib/fileUtils"
 
 function ChatEditorPage() {
   const router = useRouter()
@@ -45,7 +46,7 @@ function ChatEditorPage() {
       },
     })
 
-    const newDocumentName = `Untitled ${slug}.tyce`
+    const newDocumentName = `Untitled ${slug}.${TyceFile.Document}`
     const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
 
     const params = new URLSearchParams(searchParams.toString())

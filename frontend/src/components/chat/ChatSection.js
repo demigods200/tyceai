@@ -101,7 +101,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     const content = await convertResponse.data
 
     // Upload markdown version
-    const filename_md = filename.replace(".tyce", ".md")
+    const filename_md = filename.replace(/\.[^.]+$/, ".md")
     const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
     const mdBlob = new Blob([content], { type: "text/markdown" })
     const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
