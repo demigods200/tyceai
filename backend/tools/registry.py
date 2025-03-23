@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from typing import Any
-from tools.search_knowledge import search_knowledge_base
 
-available_tools: list[Callable[..., Any]] = [search_knowledge_base]
+from tools.knowledge_base import knowledge_base_tool
+
+available_tools: list[Callable[..., Any]] = [knowledge_base_tool]
 
 tool_registry = {tool.__name__: tool for tool in available_tools}

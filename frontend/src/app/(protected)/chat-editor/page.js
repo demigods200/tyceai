@@ -53,14 +53,14 @@ function ChatEditorPage() {
     // Use router.replace with shallow routing to update URL without full page reload
     router.replace(`/chat-editor?${params.toString()}`, { shallow: true })
     return false
-  }, [])
+  }, [searchParams, router])
 
   useEffect(() => {
     if (!documentUrl) {
       // Redirect to a new document if no documentUrl is provided
       createNewDocument()
     }
-  }, [documentUrl, createNewDocument])
+  }, [documentUrl, chatId, createNewDocument])
 
   const createNewChat = useCallback(async () => {
     const response = await apiClient.post("/chat")

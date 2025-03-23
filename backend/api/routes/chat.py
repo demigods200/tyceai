@@ -10,8 +10,9 @@ from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from tools.search_knowledge import search_knowledge_base
+from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolCall, create_openai_tools, stream_toolcall
+from utils.openai import format_messages
 from utils.supabase import SupabaseUser
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
@@ -44,10 +45,17 @@ async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
 
 @router.get("/{chat_id}")
 async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: SupabaseUser):
-    chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
-    if not chat or chat.user_id != current_user.id:
+    stmt = (
+        select(ChatMessage)
+        .where(ChatMessage.chat_id == chat_id)
+        .order_by(ChatMessage.created_at)
+        .options(joinedload(ChatMessage.chat))
+    )
+    result = await session.scalars(stmt)
+    chat_messages = result.all()
+    if chat_messages and chat_messages[0].chat.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    return chat.messages
+    return chat_messages
 
 
 @router.put("/{chat_id}/{message_id}")
@@ -89,7 +97,7 @@ async def send_message(
 
     if mode == "knowledge":
         return StreamingResponse(
-            call_knowledge_tool(chat_id, user_message, current_user, session), media_type="text/event-stream"
+            call_knowledge_tool(chat_id, chat.messages, current_user, session), media_type="text/event-stream"
         )
 
     async def event_generator() -> AsyncGenerator[str, None]:
@@ -111,7 +119,9 @@ async def send_message(
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
-def call_knowledge_tool(chat_id: str, user_message: ChatMessage, current_user: SupabaseUser, session: DatabaseSession):
+def call_knowledge_tool(
+    chat_id: str, chat_messages: list[ChatMessage], current_user: SupabaseUser, session: DatabaseSession
+):
     async def save_to_db(tool_calls: list[ToolCall]):
         for tool_call in tool_calls:
             tool_message = ChatMessage(
@@ -124,21 +134,19 @@ def call_knowledge_tool(chat_id: str, user_message: ChatMessage, current_user: S
             session.add(tool_message)
             await session.commit()
 
-    messages: list[ChatCompletionMessageParam] = [
-        {
-            "role": "system",
-            "content": "You are a search query preparation tool, from given user input try to craft meticulous query to search in existing documents.",
-        },
-        {"role": "user", "content": user_message.content},
-    ]
+    messages = format_messages(
+        system_prompt="You are a search query preparation tool, from given user input try to craft meticulous query to search in existing documents.",
+        messages=chat_messages,
+    )
 
     client = OpenAI()
 
     completion = client.chat.completions.create(
         model="gpt-4o",
         messages=messages,
-        tools=create_openai_tools(search_knowledge_base, ignore=["user_id", "session"]),
+        tools=create_openai_tools(knowledge_base_tool, ignore=["user_id", "session"]),
         stream=True,
+        tool_choice="required"
     )
 
     stream = stream_toolcall(completion, callback=save_to_db, user_id=current_user.id, session=session)

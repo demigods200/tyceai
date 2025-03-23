@@ -8,6 +8,7 @@ import { AttachmentOptionsDropdown } from "@/components/chat/AttachmentOptionsDr
 import { FileSelectorDialog } from "@/components/chat/FileSelectorDialog"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 
 function SearchBar({
   message,
@@ -19,17 +20,17 @@ function SearchBar({
   onEditFileAttachmentChange,
   onKnowledgeBaseAttachmentChange,
   onLocalAttachmentChange,
-  onSearchKnowledge,
   onGenerateDocument,
 }) {
   const [isFileSelectorOpen, setIsFileSelectorOpen] = useState(false)
+  const [mode, setMode] = useState("chat")
   const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
     .map((ext) => `.${ext}`)
     .join(",")
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSubmit(e)
+    onSubmit(e, mode)
   }
 
   const handleKnowledgeBaseClick = () => {
@@ -61,10 +62,11 @@ function SearchBar({
           <div className="h-5 w-[1px] bg-gray-200 my-auto" />
 
           <Button
+            type="button"
             variant="default"
             size="sm"
-            className="bg-transparent text-black font-semibold hover:bg-white"
-            onClick={onSearchKnowledge}>
+            className={cn("bg-transparent text-black font-semibold hover:bg-white", mode === "knowledge" && "bg-blue-900")}
+            onClick={() => setMode((mode) => (mode !== "knowledge" ? "knowledge" : "chat"))}>
             <Image src="/knowledge-base-blue.svg" alt="Search Knowledge" width={16} height={16} className="mr-2" />
             Search
           </Button>
@@ -99,7 +101,7 @@ function SearchBar({
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
-                onSubmit(e)
+                onSubmit(e, mode)
               }
             }}
           />

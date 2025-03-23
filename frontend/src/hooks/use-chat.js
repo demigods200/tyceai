@@ -24,7 +24,7 @@ const apiClient = ky.create({
 export function useChat(chatId) {
   const { isLoading, error, addMessage, upsertMessage, setLoading, setError, clearError } = useChatStore()
 
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, mode = "chat") => {
     setLoading(true)
     clearError()
 
@@ -33,14 +33,12 @@ export function useChat(chatId) {
     // Add the user message to the conversation history
     addMessage(message)
 
-    const response = await apiClient.post(`chat/${chatId}/send`, { json: message })
+    const searchParams = new URLSearchParams({ mode })
+    const response = await apiClient.post(`chat/${chatId}/send`, { json: message, searchParams })
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     while (true) {
       const { done, value } = await reader.read()
-      if (done) {
-        break
-      }
       try {
         const parsedMessages = JSON.parse(decoder.decode(value).trim())
         if (Array.isArray(parsedMessages)) {
@@ -50,8 +48,14 @@ export function useChat(chatId) {
         } else {
           upsertMessage({ id: messageId, ...parsedMessages })
         }
-      } catch (e) { }
+      } catch (e) {
+        console.log(e)
+      }
+      if (done) {
+        break
+      }
     }
+    setLoading(false)
   }
 
   return {

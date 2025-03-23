@@ -16,8 +16,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
-import { ChatMessage } from "./ChatMessage"
-import Message from "@/app/(protected)/chat-editor/Message"
+import Message from "./Message"
 
 function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const router = useRouter()
@@ -41,36 +40,26 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isManualScrolling, setIsManualScrolling] = useState(false)
 
-  // Track initialization due to React's double invocation in development mode
-  // which will change zustand's state twice if initialization not checked
-  const initializedRef = useRef(false)
-
   useEffect(() => {
-    let mounted = true
     setMessages([])
-
-    if (initializedRef.current) return
-    initializedRef.current = true
 
     const initializeChat = async () => {
       try {
-        if (mounted) {
-          const chatMessages = await apiClient.get(`/chat/${chatId}`)
-          if (chatMessages.data.length) {
-            setMessages(chatMessages.data)
-          }
+        const chatMessages = await apiClient.get(`/chat/${chatId}`)
+        if (chatMessages.data.length) {
+          setMessages(chatMessages.data)
+        }
 
-          const message = sessionStorage.getItem("initialMessage")
-          if (message) {
-            const initialMessage = {
-              role: "user",
-              content: message,
-              attachments: [],
-              attachments_md: [],
-            }
-            await onSendMessage(initialMessage)
-            sessionStorage.removeItem("initialMessage")
+        const message = sessionStorage.getItem("initialMessage")
+        if (message) {
+          const initialMessage = {
+            role: "user",
+            content: message,
+            attachments: [],
+            attachments_md: [],
           }
+          await onSendMessage(initialMessage)
+          sessionStorage.removeItem("initialMessage")
         }
       } catch (error) {
         console.error("Error in chat initialization:", error)
@@ -78,10 +67,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     }
 
     initializeChat()
-
-    return () => {
-      mounted = false
-    }
   }, [chatId])
 
   const uploadEditorContent = async (filename, jsonContent, flatContent) => {
@@ -115,7 +100,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     }
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, mode) => {
     if (e?.preventDefault) {
       e.preventDefault()
     }
@@ -136,7 +121,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         Object.assign(userMessage, editorFileData)
       }
 
-      onSendMessage(userMessage)
+      onSendMessage(userMessage, mode)
       setInputMessage("")
       setAttachmentFiles([])
       setEditFilename(null)
@@ -353,14 +338,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     setAttachmentFiles((current) => current.filter((_, i) => i !== index))
   }
 
-  const handleSearchKnowledge = () => {
-    const userMessage = {
-      role: "user",
-      content: "I want to search the knowledge base for 4 relevant documents.",
-    }
-    onSendMessage(userMessage)
-  }
-
   /* START - Scrolling behaviour */
   const isAtBottom = () => {
     const container = chatContainerRef.current
@@ -476,7 +453,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
                   onEditFileAttachmentChange={handleEditFileAttachment}
                   onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
                   onLocalAttachmentChange={handleLocalAttachment}
-                  onSearchKnowledge={handleSearchKnowledge}
                   onGenerateDocument={handleGenerateContract}
                 />
               </div>

@@ -6,19 +6,29 @@ from models.knowledge_base_document import KnowledgeBaseDocumentResponse, Search
 from services.knowledge_base_service import KnowledgeBaseService
 
 system_prompt = """
-You are a document researcher. Find relevant information from user provided documents using query provided by user.
+You are a document researcher. Find relevant information from user provided documents using query provided by user. Do not mention about documents in the response only add references for documents. Make the response user friendly and easily understandable.
+
+If someone is not asking a query and sending random message, reply that they need to specify proper query to search information
+
+If you don't have any data regarding it, reply that you can't find anything related to their query in projects, please try again with another query.
 
 Mention the file_path in reference for each information.
 
-Strictly use following format to link the references: [[1]](file_path), [[2]](file_path)
-"""
+Strictly use following format to link the references: [^1], [^2]
+
+Increment number for each reference and If the answer has references then add following footnote at the end:
+
+Sources:
+[^1]: file_path
+[^2]: file_path
+""".strip()
 
 
 def format_document(document: KnowledgeBaseDocumentResponse):
-    return f"File Path: {document.file_path}\n" + document.content
+    return f"File Path: {"/".join(document.file_path.split("/")[1:])}\n" + document.content
 
 
-async def search_knowledge_base(query: str, user_id: str, session: AsyncSession):
+async def knowledge_base_tool(query: str, user_id: str, session: AsyncSession):
     """
     Search knowledge base for facts, knowledge summary or references
 
@@ -26,7 +36,6 @@ async def search_knowledge_base(query: str, user_id: str, session: AsyncSession)
     :param str user_id: current user id
     :param AsyncSession session: current database session
     """
-    print(f"{user_id=}")
 
     client = OpenAI(api_key=settings.OPENAI_API_KEY)
     service = KnowledgeBaseService()

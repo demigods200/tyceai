@@ -1,11 +1,11 @@
 from collections.abc import AsyncGenerator, Callable, Generator, Coroutine
 import json
-import logging
 from typing import Any, Literal, TypedDict
 from openai import Stream
 from openai.types.chat import ChatCompletionChunk, ChatCompletionToolParam
 
 from tools.registry import tool_registry
+from utils import logger
 
 
 class ToolCall(TypedDict):
@@ -18,8 +18,6 @@ class ToolCall(TypedDict):
 
 typemap = {"str": "string", "int": "number", "float": "number", "bool": "boolean", "None": "null"}
 
-
-logger = logging.getLogger(__name__)
 
 AsyncCallable = Callable[[list[ToolCall]], Coroutine[None, None, None]]
 
@@ -81,7 +79,6 @@ async def stream_toolcall(completion: Stream[ChatCompletionChunk], callback: Asy
         if not tool_calls:
             continue
         for tool_call in tool_calls:
-            logger.warning(tool_call)
             if not tool_call.function:
                 continue
             if tool_call.id:
@@ -101,7 +98,6 @@ async def stream_toolcall(completion: Stream[ChatCompletionChunk], callback: Asy
     if response["name"] and raw_args:
         response["args"] = json.loads(raw_args)
         fn_calls.append(response.copy())
-    logger.warning(fn_calls)
     for call in fn_calls:
         response_idx = tool_call_map[call["id"]]
         fn = tool_registry.get(call["name"])
@@ -109,7 +105,6 @@ async def stream_toolcall(completion: Stream[ChatCompletionChunk], callback: Asy
             raise Exception(
                 f"OpenAI tool {call['name']} not found, Check if you have registered the tools in tools/registry.py"
             )
-        logger.warning(call)
         result = fn(**call["args"], **kwargs)
         if isinstance(result, AsyncGenerator):
             async for chunk in result:

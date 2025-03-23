@@ -54,7 +54,8 @@ async def handle_auth_callback(
     session: Annotated[AsyncSession, Depends(get_db)],
 ):
     drive_service = GoogleDriveService()
-    url = str(request.url.remove_query_params(["state", "code", "scope", "prompt", "authuser"]))
+    url = "http://localhost:8000/google/callback"
+    # url = str(request.url.remove_query_params(["state", "code", "scope", "prompt", "authuser"]))
     credentials = drive_service.get_credentials_from_code(code, url)
     creds = GoogleDriveCreds(
         access_token=credentials.token, refresh_token=credentials.refresh_token, user_id=user_id

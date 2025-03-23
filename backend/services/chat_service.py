@@ -6,11 +6,12 @@ import boto3
 from bs4 import BeautifulSoup
 from litellm import acompletion
 from fastapi import HTTPException
+from openai.types.chat import ChatCompletionMessageParam
 
 from config import settings
 from models.chat import AssistantMessage, Message, UserMessage, ToolMessage
 from db.models import ChatMessage
-from services.tools import  search_knowledge_base_tool, edit_tool
+from services.tools import search_knowledge_base_tool, edit_tool
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -124,40 +125,43 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
 
         return messages
 
-    async def format_messages_for_completion_api(self, messages: List[ChatMessage]) -> List[Dict]:
+    def format_messages_for_completion_api(self, messages: list[ChatMessage]) -> list[ChatCompletionMessageParam]:
         """Format chat messages into the structure required by the LLM Completion API"""
-        system_message = {"role": "system", "content": self.system_prompt}
+        system_message: ChatCompletionMessageParam = {"role": "system", "content": self.system_prompt}
 
-        formatted_messages = [system_message]
+        formatted_messages: list[ChatCompletionMessageParam] = [system_message]
         for msg in messages:
             if msg.role == "user":
                 formatted_messages.append({"role": "user", "content": msg.content})
             elif msg.role == "assistant":
                 formatted_messages.append({"role": "assistant", "content": msg.content})
-
-                # OpenAI (and LiteLLM) API requires arguments for function call to be formatted as a string.
-                if msg.tool_calls:
-                    for tool_call in msg.tool_calls:
-                        if isinstance(tool_call.function["arguments"], dict):
-                            tool_call.function["arguments"] = json.dumps(tool_call.function["arguments"])
-                    formatted_messages[-1]["tool_calls"] = msg.tool_calls
             elif msg.role == "tool":
-                formatted_messages.append({"role": "tool", "content": msg.content, "tool_call_id": msg.tool_call_id})
+                formatted_messages.append(
+                    {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": str(msg.id),
+                                "type": "function",
+                                "function": {"name": msg.name, "arguments": json.dumps(msg.args)},
+                            }
+                        ],
+                    }
+                )
+                formatted_messages.append({"role": "tool", "content": msg.content, "tool_call_id": str(msg.id)})
 
         return formatted_messages
 
     async def generate_response(self, messages: list[ChatMessage]) -> AsyncGenerator[str, None]:
         """Generate streaming response"""
         messages = await self.enhance_messages_content_with_attachments(messages)
-        formatted_messages = await self.format_messages_for_completion_api(messages)
+        formatted_messages = self.format_messages_for_completion_api(messages)
 
-        tools = [search_knowledge_base_tool]
-        has_edit_file = any(
-            hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure")
-            for msg in messages
-        )
-        if has_edit_file:
-            tools.append(edit_tool)
+        # tools = [search_knowledge_base_tool]
+        # has_edit_file = any(hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") for msg in messages)
+        # if has_edit_file:
+        #     tools.append(edit_tool)
 
         try:
             response = await acompletion(
@@ -165,8 +169,8 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                 messages=formatted_messages,
                 stream=True,
                 temperature=0.1,
-                tools=tools,
-                tool_choice="auto",
+                # tools=tools,
+                # tool_choice="auto",
             )
 
             current_tool_call = None
