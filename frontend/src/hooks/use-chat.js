@@ -15,7 +15,7 @@ const apiClient = ky.create({
           }
           request.headers.set("Authorization", `Bearer ${session.data.session.access_token}`)
           return request
-        } catch (e) { }
+        } catch (e) {}
       },
     ],
   },
@@ -50,7 +50,11 @@ export function useChat(chatId) {
         } else {
           upsertMessage({ id: messageId, ...parsedMessages })
         }
-      } catch (e) { }
+      } catch (e) {
+        console.log("Error: ", e)
+      } finally {
+        setLoading(false)
+      }
     }
   }
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
+import Message from "@/app/(protected)/chat-editor/Message"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
@@ -17,7 +18,6 @@ import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
-import Message from "@/app/(protected)/chat-editor/Message"
 
 function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const router = useRouter()
