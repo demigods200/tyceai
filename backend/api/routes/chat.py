@@ -1,22 +1,25 @@
+from datetime import datetime, timezone
 import json
 import logging
 from collections.abc import AsyncGenerator
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, UploadFile, status
+import boto3
+from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from openai import OpenAI
-from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
+from config import settings
+from tools.generate_document import generate_document_tool
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolCall, create_openai_tools, stream_toolcall
 from utils.openai import format_messages
 from utils.supabase import SupabaseUser
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import ChatRequest, ChatAttachmentResponse, UpdateChatMessageRequest
+from models.chat import ChatRequest, UpdateChatMessageRequest
 from services.chat_service import ChatService
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -77,7 +80,7 @@ async def send_message(
     chat_request: ChatRequest,
     session: DatabaseSession,
     current_user: SupabaseUser,
-    mode: Literal["chat", "knowledge"] = "chat",
+    mode: Literal["chat", "knowledge", "generate"] = "chat",
 ) -> StreamingResponse:
     chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
     if not chat or chat.user_id != current_user.id:
@@ -98,6 +101,10 @@ async def send_message(
     if mode == "knowledge":
         return StreamingResponse(
             call_knowledge_tool(chat_id, chat.messages, current_user, session), media_type="text/event-stream"
+        )
+    if mode == "generate":
+        return StreamingResponse(
+            call_generate_tool(chat_id, chat.messages, current_user, session), media_type="text/event-stream"
         )
 
     async def event_generator() -> AsyncGenerator[str, None]:
@@ -146,9 +153,59 @@ def call_knowledge_tool(
         messages=messages,
         tools=create_openai_tools(knowledge_base_tool, ignore=["user_id", "session"]),
         stream=True,
-        tool_choice="required"
+        tool_choice="required",
     )
 
     stream = stream_toolcall(completion, callback=save_to_db, user_id=current_user.id, session=session)
+
+    return stream
+
+
+def call_generate_tool(
+    chat_id: str, chat_messages: list[ChatMessage], current_user: SupabaseUser, session: DatabaseSession
+):
+    async def save_to_db(tool_calls: list[ToolCall]):
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+        for tool_call in tool_calls:
+            document_id = datetime.now(timezone.utc).strftime("%Y-%m-%d:%H-%M-%S")
+            document_url = f"{current_user.id}/documents/{document_id}.tyce"
+            _ = s3_client.put_object(
+                Bucket=settings.s3_bucket_name,
+                Key=document_url,
+                Body=tool_call["content"],
+                ContentType="application/json",
+            )
+            tool_message = ChatMessage(
+                role="tool",
+                name=tool_call.get("name"),
+                args=tool_call.get("args"),
+                content=document_url,
+                chat_id=chat_id,
+            )
+            session.add(tool_message)
+            await session.commit()
+
+    messages = format_messages(
+        system_prompt="You are a document prompt preparation tool, from user messages try to craft meticulous detailed prompt to create beautiful document.",
+        messages=chat_messages,
+    )
+
+    client = OpenAI()
+
+    completion = client.chat.completions.create(
+        model="gpt-4o",
+        messages=messages,
+        tools=create_openai_tools(generate_document_tool, ignore=["user_id", "session"]),
+        stream=True,
+        tool_choice="required",
+    )
+
+    stream = stream_toolcall(completion, callback=save_to_db, user_id=current_user.id)
 
     return stream

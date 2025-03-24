@@ -5,7 +5,6 @@ from openai import Stream
 from openai.types.chat import ChatCompletionChunk, ChatCompletionToolParam
 
 from tools.registry import tool_registry
-from utils import logger
 
 
 class ToolCall(TypedDict):

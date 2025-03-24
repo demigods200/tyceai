@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
@@ -18,10 +19,12 @@ import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import Message from "./Message"
 
-function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
+function ChatSection({ containerClassName = "" }) {
   const router = useRouter()
   const { messages, setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
+  const chatId = searchParams.get("chatId")
+  const { sendMessage: onSendMessage } = useChat(chatId)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
   const role = useUserRole()
@@ -133,28 +136,35 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
 
   const handleGenerateContract = async () => {
     // TODO: PROPER IMPLEMENTATION! DIDN'T CHECK
-    setIsGenerating(true)
+    // setIsGenerating(true)
     try {
-      let document_url
+      // let document_url
 
-      if (role === USER_ROLES.DEMO_USER) {
-        const waitTime = 8000 // milliseconds
-        await new Promise((resolve) => setTimeout(resolve, waitTime))
-        document_url = `${S3Folder.DOCUMENTS}/Citibank SOW.json`
-      } else {
-        const response = await apiClient.post(`/document/generate`, {
-          template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
-          messages,
-        })
+      // if (role === USER_ROLES.DEMO_USER) {
+      //   const waitTime = 8000 // milliseconds
+      //   await new Promise((resolve) => setTimeout(resolve, waitTime))
+      //   document_url = `${S3Folder.DOCUMENTS}/Citibank SOW.json`
+      // } else {
+      onSendMessage(
+        {
+          role: "user",
+          content: "I want to generate document",
+        },
+        "generate",
+      )
+      // const response = await apiClient.post(`/document/generate`, {
+      //   template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
+      //   messages,
+      // })
 
-        if (response.status !== 200) {
-          throw new Error("Failed to generate document")
-        }
+      // if (response.status !== 200) {
+      //   throw new Error("Failed to generate document")
+      // }
 
-        document_url = response.data.document_url
-      }
+      // document_url = response.data.document_url
+      // }
 
-      router.push(`/chat-editor?documentUrl=${document_url}`)
+      // router.push(`/chat-editor?documentUrl=${document_url}`)
     } catch (error) {
       console.error("Error generating document:", error)
       toast({
@@ -163,7 +173,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         variant: "destructive",
       })
     } finally {
-      setIsGenerating(false)
+      // setIsGenerating(false)
     }
   }
 

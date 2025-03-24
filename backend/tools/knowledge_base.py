@@ -1,6 +1,5 @@
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessageParam
-from config import settings
 from sqlalchemy.ext.asyncio import AsyncSession
 from models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from services.knowledge_base_service import KnowledgeBaseService
@@ -37,7 +36,7 @@ async def knowledge_base_tool(query: str, user_id: str, session: AsyncSession):
     :param AsyncSession session: current database session
     """
 
-    client = OpenAI(api_key=settings.OPENAI_API_KEY)
+    client = OpenAI()
     service = KnowledgeBaseService()
     result = await service.search_documents(
         query=SearchKnowledgeBaseRequest(query_text=query, n_documents=2), session=session, user_id=user_id
