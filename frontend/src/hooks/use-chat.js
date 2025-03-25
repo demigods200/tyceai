@@ -15,43 +15,79 @@ const apiClient = ky.create({
           }
           request.headers.set("Authorization", `Bearer ${session.data.session.access_token}`)
           return request
-        } catch (e) { }
+        } catch (e) {}
       },
     ],
   },
 })
 
-export function useChat(chatId) {
-  const { isLoading, error, addMessage, upsertMessage, setLoading, setError, clearError } = useChatStore()
+const DELIMITER = "#$%TYCE%$#"
 
-  const sendMessage = async (message) => {
+export function useChat(chatId) {
+  const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
+
+  const sendMessage = async (message, toolChoice = "auto") => {
     setLoading(true)
     clearError()
-
-    const messageId = Date.now().toString()
 
     // Add the user message to the conversation history
     addMessage(message)
 
-    const response = await apiClient.post(`chat/${chatId}/send`, { json: message })
+    const response = await apiClient.post(`chat/${chatId}/send`, {
+      json: message,
+      searchParams: {
+        tool_choice: toolChoice,
+      },
+    })
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
+    let isFirstChunk = true
+
     while (true) {
       const { done, value } = await reader.read()
       if (done) {
         break
       }
       try {
-        const parsedMessages = JSON.parse(decoder.decode(value).trim())
-        if (Array.isArray(parsedMessages)) {
-          for (const message of parsedMessages) {
-            upsertMessage({ id: messageId, ...message })
+        const decodedValue = decoder.decode(value)
+        const chunks = decodedValue
+          .split(DELIMITER)
+          .map((chunk) => chunk.trim())
+          .filter((chunk) => chunk !== "")
+        for (const chunk of chunks) {
+          const parsedMessage = JSON.parse(chunk)
+          if (parsedMessage.role === "assistant") {
+            if (isFirstChunk) {
+              // For the first chunk of this assistant message, create a new message
+              addMessage({
+                role: "assistant",
+                content: parsedMessage.content,
+                tool_calls: parsedMessage.tool_calls,
+                id: Date.now().toString(),
+              })
+              isFirstChunk = false
+            } else {
+              // For subsequent chunks of the same assistant message, append to it
+              const lastMessageContent =
+                useChatStore.getState().messages[useChatStore.getState().messages.length - 1].content
+              updateLastMessage(lastMessageContent + parsedMessage.content)
+            }
+          } else if (Array.isArray(parsedMessage)) {
+            // Handle array of tool messages
+            for (const toolMessage of parsedMessage) {
+              addMessage(toolMessage)
+            }
+            // Reset isFirstChunk since the next assistant message should be new
+            isFirstChunk = true
+          } else {
+            console.warn("Unexpected message role!")
           }
-        } else {
-          upsertMessage({ id: messageId, ...parsedMessages })
         }
-      } catch (e) { }
+      } catch (e) {
+        console.log("Error: ", e)
+      }
     }
+    setLoading(false)
   }
 
   return {

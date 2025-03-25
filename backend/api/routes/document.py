@@ -8,6 +8,7 @@ from fastapi import APIRouter, File, HTTPException, UploadFile
 from models.document import GenerateDocumentRequest, GenerateDocumentResponse, ImportDocumentResponse
 from services.document_parser import DocumentParser
 from services.document_service import DocumentService
+from utils.files import TyceFile
 
 router = APIRouter(prefix="/document", tags=["document"])
 
@@ -37,7 +38,7 @@ async def generate_document(
         # 3. Upload document to S3
         document_name = request.template_url.split("/")[-1].split(".")[0]
         document_id = datetime.now(timezone.utc).strftime("%Y-%m-%d:%H-%M-%S")
-        document_url = f"documents/{document_name}_{document_id}.tyce"
+        document_url = f"documents/{document_name}_{document_id}.{TyceFile.Document}"
         await document_service.save_document(document_url, document)
 
         return GenerateDocumentResponse(

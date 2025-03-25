@@ -11,6 +11,7 @@ import ChatSection from "@/components/chat/ChatSection"
 import Editor from "@/components/editor/Editor"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
+import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 
 function ChatEditorPage() {
@@ -45,7 +46,7 @@ function ChatEditorPage() {
       },
     })
 
-    const newDocumentName = `Untitled ${slug}.tyce`
+    const newDocumentName = `Untitled ${slug}.${TyceFile.Document}`
     const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
 
     const params = new URLSearchParams(searchParams.toString())

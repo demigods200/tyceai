@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
+import Message from "@/app/(protected)/chat-editor/Message"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
@@ -17,7 +18,6 @@ import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
-import Message from "@/app/(protected)/chat-editor/Message"
 
 function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const router = useRouter()
@@ -102,7 +102,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     const content = await convertResponse.data
 
     // Upload markdown version
-    const filename_md = filename.replace(".tyce", ".md")
+    const filename_md = filename.replace(/\.[^.]+$/, ".md")
     const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
     const mdBlob = new Blob([content], { type: "text/markdown" })
     const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
