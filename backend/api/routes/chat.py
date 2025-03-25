@@ -10,7 +10,7 @@ from sqlalchemy.orm import joinedload
 
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import UserMessage, UpdateChatMessageRequest, ToolCall
+from models.chat import ToolCall, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from utils.supabase import SupabaseUser
 
@@ -70,12 +70,13 @@ async def send_message(
     """
     Handles either:
     1. Assistant message without tool_calls
-    2. Tool call Flow consisting of 3 steps:
+    2. Tool call flow consisting of 3 steps:
         - Assistant message with tool_calls
         - Tool messages
         - Assistant message
 
-    tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk
+    tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
+    This is because the frontend could render tool_calls and tool_messages as components.
     """
     chat_service = ChatService(current_user, session)
     chat = await chat_service.create_user_message(chat_id, chat_request)
@@ -94,14 +95,16 @@ async def send_message(
                     json_chunk = json.dumps({"content": chunk})
                     assistant_content += chunk
                     yield f"data: {json_chunk}\n\n"
-                # If the chunk is a dict, it's assitant message with tool_calls
-                elif isinstance(chunk, list):  # this is not streaming, it was "accumulated" into single chunk for frontend component rendering
+                # If the chunk is a list, it's assitant message's tool_calls
+                elif isinstance(chunk, list):
                     tool_calls = chunk
                     json_chunk = json.dumps(tool_calls)
                     yield f"data: {json_chunk}\n\n"
 
             if assistant_content or tool_calls:
-                assistant_db_message = await chat_service.save_assistant_message(chat_id, {"content": assistant_content, "tool_calls": tool_calls})
+                assistant_db_message = await chat_service.save_assistant_message(
+                    chat_id, {"content": assistant_content, "tool_calls": tool_calls}
+                )
                 messages.append(assistant_db_message)
 
             if tool_calls:

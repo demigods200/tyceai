@@ -1,27 +1,23 @@
-from collections.abc import AsyncGenerator, Callable, Coroutine
+import asyncio
 import json
 import logging
-from typing import Any, Literal, TypedDict, Union
+from collections.abc import AsyncGenerator, Callable
+from typing import Any
+
 from openai.types.chat import ChatCompletionToolParam
-import asyncio
 
-from tools.registry import tool_registry
-
-
-class ToolCall(TypedDict):
-    id: str
-    role: Literal["tool"]
-    name: str
-    args: dict[str, Any]
-    content: str
-
-
-typemap = {"str": "string", "int": "number", "float": "number", "bool": "boolean", "None": "null", "list": "array", "dict": "object"}
+typemap = {
+    "str": "string",
+    "int": "number",
+    "float": "number",
+    "bool": "boolean",
+    "None": "null",
+    "list": "array",
+    "dict": "object",
+}
 
 
 logger = logging.getLogger(__name__)
-
-AsyncCallable = Callable[[list[ToolCall]], Coroutine[None, None, None]]
 
 
 def create_openai_tool(fn: Callable[..., Any], ignore: list[str] | None = None) -> ChatCompletionToolParam:
@@ -58,20 +54,23 @@ def create_openai_tool(fn: Callable[..., Any], ignore: list[str] | None = None) 
     tool = ChatCompletionToolParam(
         type="function",
         function={
-                "name": fn.__name__,
-                "description": description,
-                "parameters": {"type": "object", "properties": props, "required": required},
-            },
+            "name": fn.__name__,
+            "description": description,
+            "parameters": {"type": "object", "properties": props, "required": required},
+        },
     )
 
     return tool
 
-async def execute_tool_calls(fn_calls: list[dict[str, Any]], tool_registry: dict[str, Callable[..., Any]], callback: AsyncCallable | None = None, **kwargs) -> AsyncGenerator[dict[str, Any], None]:
+
+async def execute_tool_calls(
+    fn_calls: list[dict[str, Any]], tool_registry: dict[str, Callable[..., Any]], **kwargs
+) -> AsyncGenerator[dict[str, Any], None]:
     """
-    Execute the extracted tool calls
+    Execute the tool calls
 
     :param fn_calls: List of tool calls to execute
-    :param callback: Callback function to call after execution
+    :param tool_registry: Dictionary of tool functions
     :param kwargs: Additional arguments to pass to the tool functions
     :return: Generator yielding the updated tool calls as JSON
     """
@@ -88,8 +87,7 @@ async def execute_tool_calls(fn_calls: list[dict[str, Any]], tool_registry: dict
         else:
             result = fn(**json.loads(call["function"]["arguments"]), **kwargs)
 
-        # Convert Pydantic models to dict before serializing
-        if hasattr(result, "model_dump"):  # Pydantic v2
+        if hasattr(result, "model_dump"):
             result_data = result.model_dump()
         else:
             result_data = result
@@ -97,8 +95,6 @@ async def execute_tool_calls(fn_calls: list[dict[str, Any]], tool_registry: dict
         fn_output = {
             "id": call["id"],
             "name": call["function"]["name"],
-            "content": json.dumps(result_data) if not isinstance(result_data, str) else result_data
+            "content": json.dumps(result_data) if not isinstance(result_data, str) else result_data,
         }
         yield fn_output
-        if callback:
-            await callback(fn_calls)

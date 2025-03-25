@@ -1,22 +1,21 @@
 import json
 import logging
-from typing import AsyncGenerator, Dict, List, Literal, Any
+from typing import Any, AsyncGenerator, Dict, List, Literal
 
 import boto3
 from bs4 import BeautifulSoup
-from litellm import acompletion
 from fastapi import HTTPException, status
+from litellm import acompletion
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from models.chat import AssistantMessage, Message, UserMessage, ToolMessage, ToolCall
-from db.models import ChatMessage, Chat
-from services.tools import search_knowledge_base_tool, edit_tool
-from tools.utils import execute_tool_calls, create_openai_tool
-from utils.supabase import SupabaseUser
-from models.chat import ChatRequest
-from tools.search_knowledge import search_knowledge_base
+from db.models import Chat, ChatMessage
 from db.session import AsyncSession
+from models.chat import AssistantMessage, ChatRequest, Message, ToolCall, ToolMessage, UserMessage
+from services.tools import edit_tool, search_knowledge_base_tool
+from tools.search_knowledge import search_knowledge_base
+from tools.utils import create_openai_tool, execute_tool_calls
+from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +24,6 @@ class ChatService:
     def __init__(self, current_user: SupabaseUser, session: AsyncSession = None):
         self.current_user = current_user
         self.session = session
-        # self.system_prompt = self.get_default_system_prompt()
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry = {
@@ -33,11 +31,6 @@ class ChatService:
             # "edit": edit_tool
         }
         self.tools = [create_openai_tool(fn, ignore=["user_id", "session"]) for fn in self.tool_registry.values()]
-
-
-    def get_default_system_prompt(self) -> str:
-        return """You are an AI sales assistant helping users with their sales documents.
-        You provide clear, professional, and helpful responses while maintaining a friendly tone."""
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies.
@@ -124,7 +117,9 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                             )
 
                         attachment_contents_str = "\n".join(attachment_contents)
-                        prompt_with_attachments = f"<context_documents>\n{attachment_contents_str}\n</context_documents>\n"
+                        prompt_with_attachments = (
+                            f"<context_documents>\n{attachment_contents_str}\n</context_documents>\n"
+                        )
 
                 prompt_with_edit_file = ""
                 if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
@@ -206,7 +201,6 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                 if chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
                 # Handle tool calls
-                # Because response is streaming, we need to "catch" the function name and arguments
                 elif chunk.choices[0].delta.tool_calls:
                     for tool_call in chunk.choices[0].delta.tool_calls:
                         # Start of new tool call
@@ -226,13 +220,19 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                             if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                                 current_tool_call["arguments"] = json.dumps(parsed_arguments)
                                 print("current_tool_call: ", current_tool_call, flush=True)
-                                extracted_tool_call = {"id": tool_call_id, "type": "function", "function": current_tool_call}
+                                extracted_tool_call = {
+                                    "id": tool_call_id,
+                                    "type": "function",
+                                    "function": current_tool_call,
+                                }
                                 tool_calls.append(extracted_tool_call)
                                 current_tool_call = None
                                 accumulated_arguments = ""
                         except json.JSONDecodeError:
                             pass
-                    yield tool_calls
+
+            if tool_calls:
+                yield tool_calls
 
         except Exception as e:
             print(f"Error generating response: {str(e)}")
@@ -242,18 +242,17 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         # Execute tool calls and yield all results at once
         tool_messages: list[ToolMessage] = []
         async for tool_call_output in execute_tool_calls(
-            tool_calls,
-            self.tool_registry,
-            user_id=self.current_user.id,
-            session=self.session
+            tool_calls, self.tool_registry, user_id=self.current_user.id, session=self.session
         ):
             if tool_call_output.get("content"):
-                tool_messages.append({
-                    "role": "tool",
-                    "tool_call_id": tool_call_output["id"],
-                    "name": tool_call_output["name"],
-                    "content": tool_call_output["content"]
-                })
+                tool_messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": tool_call_output["id"],
+                        "name": tool_call_output["name"],
+                        "content": tool_call_output["content"],
+                    }
+                )
 
         return tool_messages
 
@@ -277,9 +276,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
 
         if chat.user_id != self.current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="You don't have access to this chat"
-            )
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You don't have access to this chat")
 
         # Create user message
         user_message = ChatMessage(
@@ -303,7 +300,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
             role="assistant",
             content=message.get("content", ""),
             tool_calls=message.get("tool_calls", []),
-            chat_id=chat_id
+            chat_id=chat_id,
         )
         self.session.add(assistant_message)
         await self.session.commit()
@@ -316,7 +313,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
             content=message.get("content", ""),
             tool_call_id=message.get("tool_call_id", ""),
             name=message.get("name", ""),
-            chat_id=chat_id
+            chat_id=chat_id,
         )
         self.session.add(tool_message)
         await self.session.commit()

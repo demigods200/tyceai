@@ -25,7 +25,7 @@ repos:
     hooks:
       - id: backend-pre-commit
         name: Backend Pre-commit
-        entry: cd backend && uv run pre-commit run
+        entry: bash -c 'cd backend && pre-commit run --config .pre-commit-config.yaml'
         files: ^backend/
         language: system
         pass_filenames: false
@@ -36,7 +36,7 @@ repos:
     hooks:
       - id: frontend-lint-fix
         name: Frontend ESLint Fix
-        entry: cd frontend && npm run lint:fix
+        entry: bash -c 'cd frontend && npm run lint:fix'
         files: ^frontend/.*\.(js|jsx)$
         language: system
         pass_filenames: false
@@ -44,7 +44,7 @@ repos:
 
       - id: frontend-format
         name: Frontend Prettier
-        entry: cd frontend && npm run format
+        entry: bash -c 'cd frontend && npm run format'
         files: ^frontend/.*\.(js|jsx|json|css|md)$
         language: system
         pass_filenames: false
@@ -52,7 +52,7 @@ repos:
 
       - id: frontend-lint
         name: Frontend ESLint Check
-        entry: cd frontend && npm run lint
+        entry: bash -c 'cd frontend && npm run lint'
         files: ^frontend/.*\.(js|jsx)$
         language: system
         pass_filenames: false
