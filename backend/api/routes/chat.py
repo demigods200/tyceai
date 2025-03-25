@@ -80,6 +80,7 @@ async def send_message(
     """
     chat_service = ChatService(current_user, session)
     chat = await chat_service.create_user_message(chat_id, chat_request)
+    DELIMITER = "#$%TYCE%$#"
 
     async def event_generator() -> AsyncGenerator[str, None]:
         assistant_content, tool_calls = "", None  # part of assistant message
@@ -93,11 +94,11 @@ async def send_message(
                 # If the chunk is a string, it's markdown content w/o tool_calls
                 if isinstance(chunk, str):
                     assistant_content += chunk
-                    yield json.dumps({"role": "assistant", "content": chunk})
+                    yield json.dumps({"role": "assistant", "content": chunk}) + DELIMITER
                 # If the chunk is a list, it's assitant message's tool_calls
                 elif isinstance(chunk, list):
                     tool_calls = chunk
-                    yield json.dumps({"role": "assistant", "tool_calls": tool_calls})
+                    yield json.dumps({"role": "assistant", "tool_calls": tool_calls}) + DELIMITER
 
             if assistant_content or tool_calls:
                 assistant_db_message = await chat_service.save_assistant_message(
@@ -107,7 +108,7 @@ async def send_message(
 
             if tool_calls:
                 tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-                yield json.dumps(tool_messages)
+                yield json.dumps(tool_messages) + DELIMITER
                 for tool_message in tool_messages:
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
                     messages.append(tool_db_message)
@@ -118,7 +119,7 @@ async def send_message(
                 async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
                     if isinstance(chunk, str):
                         assistant_content += chunk
-                        yield json.dumps({"role": "assistant", "content": chunk})
+                        yield json.dumps({"role": "assistant", "content": chunk}) + DELIMITER
 
                 await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
 

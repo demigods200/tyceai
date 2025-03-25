@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    def __init__(self, current_user: SupabaseUser, session: AsyncSession = None):
+    def __init__(self, current_user: SupabaseUser, session: AsyncSession):
         self.current_user = current_user
         self.session = session
         self.system_prompt = self.get_system_prompt()
