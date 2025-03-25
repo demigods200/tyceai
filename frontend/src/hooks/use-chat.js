@@ -73,7 +73,6 @@ export function useChat(chatId) {
               updateLastMessage(lastMessageContent + parsedMessage.content)
             }
           } else if (Array.isArray(parsedMessage)) {
-            console.log("toolMessages!!!!")
             // Handle array of tool messages
             for (const toolMessage of parsedMessage) {
               addMessage(toolMessage)
