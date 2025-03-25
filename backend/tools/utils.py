@@ -20,7 +20,7 @@ typemap = {
 logger = logging.getLogger(__name__)
 
 
-def create_openai_tool(fn: Callable[..., Any], ignore: list[str] | None = None) -> ChatCompletionToolParam:
+def function_to_tool_schema(fn: Callable[..., Any], ignore: list[str] | None = None) -> ChatCompletionToolParam:
     """
     Create OpenAI tool call schema from given function
 

@@ -1,6 +1,6 @@
 import json
 import logging
-from typing import Any, AsyncGenerator, Dict, List, Literal
+from typing import Any, AsyncGenerator, Callable, Dict, List, Literal
 
 import boto3
 from bs4 import BeautifulSoup
@@ -12,9 +12,9 @@ from config import settings
 from db.models import Chat, ChatMessage
 from db.session import AsyncSession
 from models.chat import AssistantMessage, ChatRequest, Message, ToolCall, ToolMessage, UserMessage
-from services.tools import edit_tool, search_knowledge_base_tool
+from services.tools import ToolDefinition, edit_tool_call, search_knowledge_base_tool
 from tools.search_knowledge import search_knowledge_base
-from tools.utils import create_openai_tool, execute_tool_calls
+from tools.utils import execute_tool_calls, function_to_tool_schema
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -26,11 +26,15 @@ class ChatService:
         self.session = session
         self.system_prompt = self.get_system_prompt()
 
-        self.tool_registry = {
+        self.tool_registry: dict[str, Callable | ToolDefinition] = {
             "search_knowledge_base": search_knowledge_base,
-            # "edit": edit_tool
+            # "edit": edit_tool_call
         }
-        self.tools = [create_openai_tool(fn, ignore=["user_id", "session"]) for fn in self.tool_registry.values()]
+        self.tools = [
+            function_to_tool_schema(fn, ignore=["user_id", "session"])
+            for fn in self.tool_registry.values()
+            if callable(fn)
+        ]
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies.

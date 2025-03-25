@@ -7,7 +7,8 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
 [
     {
         "role": "system",
-        "content": "You are an AI assistant for sales teams called Tyce..."
+        "content": "You are an AI assistant for sales teams called Tyce...",
+        "tool_calls": None
     },
     {
         "role": "user",
@@ -60,9 +61,11 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
 ]
 """
 
+
 class FunctionCall(BaseModel):
     name: str
     arguments: str  # JSON as a string!
+
 
 class ToolCall(BaseModel):
     id: str  # Required by OpenAI

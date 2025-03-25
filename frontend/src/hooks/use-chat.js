@@ -26,7 +26,7 @@ const DELIMITER = "#$%TYCE%$#"
 export function useChat(chatId) {
   const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
 
-  const sendMessage = async (message, toolChoice = "search") => {
+  const sendMessage = async (message, toolChoice = "auto") => {
     setLoading(true)
     clearError()
 

@@ -30,47 +30,47 @@ search_knowledge_base_tool: ToolDefinition = {
     },
 }
 
-edit_tool: ToolDefinition = {
+edit_tool_call: ToolDefinition = {
+    "type": "function",
+    "function": {
+        "name": "edit_call",
+        "description": "This tool `edit_call` can be used to call an edit operation on a block in the document.",
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+        },
+    },
+}
+
+edit_tool_response: ToolDefinition = {
     "type": "function",
     "function": {
         "name": "edit",
-        "description":
-            "This tool `edit` can be used to edit a block in the document. This tool can only be called when there is a Tiptap document given in the context."
-            "This tool can only edit 1 whole Node block that is given in the `flattened_structure`."
-            "This tool can be applied in parallel, i.e. multiple times within a single conversation turn, as there can be multiple edit blocks to be applied to the document."
-            "`comment_on_edit` and `edit` parameters should be consistent with each other and refer to the same edit.",
+        "description": "This tool `edit` can be used to edit a block in the document."
+        "This tool can only edit 1 whole Node block that is given in the `flattened_structure`. The edit should only edit the node/section/part of the document that is most relevant to user's prompt AND for which the json_pointer location is given in input prompt."
+        "This tool can be applied in parallel, i.e. multiple times within a single conversation turn, as there can be multiple edit blocks to be applied to the document.",
         "parameters": {
             "type": "object",
-            "required": ["comment_on_edit", "edit"],
+            "required": ["operation_type", "content", "json_pointer"],
             "additionalProperties": False,
             "properties": {
-                "comment_on_edit": {
-                    "type": "string", "description": "A detailed comment of the user's requested prompt and the `edit` operation to be made. Do not write any HTML here. This `comment_on_edit` is just a commentary of the `edit` operation to be made but the main content is in the `edit.content`."
+                "edit_operation_type": {
+                    "type": "string",
+                    "enum": ["replace", "insert", "delete"],
+                    "description": "Type of edit operation to perform, can only be one of the following: replace, insert, delete."
+                    "Replace: replace operation has to fully replace the node block that is given in the `flattened_structure`. i.e. It cannot span multiple node blocks that were given in the `flattened_structure`."
+                    "Insert: The `content` should be the new content that will be inserted. The content would be inserted after the `json_pointer` location that you generate."
+                    "Delete: The `content` should just be <p></p> and the deletion location would be the json_pointer location that you generate that references one of the json_pointers in the `flattened_structure`.",
                 },
-                "edit": {
-                    "type": "object",
-                    "required": ["type", "content", "json_pointer"],
-                    "description": "The edit operation to be applied to the Tiptap Editor. The edit should only edit the node/section/part of the document that is most relevant to user's prompt AND for which the json_pointer location is given in input prompt.",
-                    "properties": {
-                        "type": {
-                            "type": "string",
-                            "enum": ["replace", "insert", "delete"],
-                            "description":
-                                "Type of edit operation to perform, can only be one of the following: replace, insert, delete."
-                                "Replace: replace operation has to fully replace the node block that is given in the `flattened_structure`. i.e. It cannot span multiple node blocks that were given in the `flattened_structure`."
-                                "Insert: The `content` should be the new content that will be inserted. The insertion location would be appended to the json_pointer location that you generate."
-                                "Delete: The `content` should just be <p></p> and the deletion location would be the json_pointer location that you generate that references one of the json_pointers in the `flattened_structure`."
-                        },
-                        "content": {
-                            "type": "string",
-                            "description": "The new content to be inserted or used for replacement, in HTML format, this will be applied to the Tiptap Editor. Should be consistent with the `comment_on_edit` parameter."
-                        },
-                        "json_pointer": {
-                            "type": "string",
-                            "description": "The json_pointer location of the edit in the document."
-                        },
-                    }
-                }
+                "content": {
+                    "type": "string",
+                    "description": "The new content to be inserted or used for replacement, in HTML format, this will be applied to the Tiptap Editor. Should be consistent with the `comment_on_edit` parameter.",
+                },
+                "json_pointer": {
+                    "type": "string",
+                    "description": "The json_pointer location of the edit in the document.",
+                },
             },
         },
     },

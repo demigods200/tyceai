@@ -73,7 +73,7 @@ async def send_message(
     2. Tool call flow consisting of 3 steps:
         - Assistant message with tool_calls -> {"content": "...", "tool_calls": [{"id": "...", "type": "function", "function": {"name": "...", "arguments": "..."}}]}
         - Tool messages -> [{"role": "tool", "tool_call_id": "...", "name": "...", "content": "..."}]
-        - Assistant message -> {"content": "..."}
+        - Assistant message w/ tool_choice="none" -> {"content": "..."}
 
     tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
     This is because the frontend could render tool_calls and tool_messages as components.
