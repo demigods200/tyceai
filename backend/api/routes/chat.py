@@ -1,7 +1,7 @@
 import json
 import logging
 from collections.abc import AsyncGenerator
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
@@ -106,7 +106,7 @@ async def send_message(
                 messages.append(assistant_db_message)
 
             if tool_calls:
-                tool_messages = await chat_service.generate_tool_messages(tool_calls)
+                tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
                 yield json.dumps(tool_messages)
                 for tool_message in tool_messages:
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
