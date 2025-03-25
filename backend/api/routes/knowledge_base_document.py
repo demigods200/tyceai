@@ -166,3 +166,19 @@ async def search_documents(request: SearchKnowledgeBaseRequest, current_user: Su
     except Exception as e:
         print(f"Error searching documents: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
+
+
+@router.post("/download")
+async def download_document(key: str, current_user: SupabaseUser):
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+
+    file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{key}")
+    content = file.get("Body").read()
+    content_type = file.get("ContentType", "application/octet-stream")
+    return Response(content, media_type=content_type)

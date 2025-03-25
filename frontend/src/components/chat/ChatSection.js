@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
+import Message from "@/app/(protected)/chat-editor/Message"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
@@ -14,16 +15,13 @@ import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
-import { apiClient } from "@/lib/http"
+import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
-import { ChatMessage } from "./ChatMessage"
-import Message from "@/app/(protected)/chat-editor/Message"
 
 function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const router = useRouter()
   const { messages, setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
-  const fileInputRef = useRef(null)
   const { toast } = useToast()
   const role = useUserRole()
   const messagesEndRef = useRef(null)
@@ -55,9 +53,9 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     const initializeChat = async () => {
       try {
         if (mounted) {
-          const chatMessages = await apiClient.get(`/chat/${chatId}`)
-          if (chatMessages.data.length) {
-            setMessages(chatMessages.data)
+          const chatMessages = await apiClient.get(`chat/${chatId}`).json()
+          if (chatMessages.length) {
+            setMessages(chatMessages)
           }
 
           const message = sessionStorage.getItem("initialMessage")
@@ -95,7 +93,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     // Convert to markdown
     const formData = new FormData()
     formData.append("file", fileObject)
-    const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
+    const convertResponse = await apiClient.post(`document/convert-to-markdown`, formData)
     if (convertResponse.status !== 200) {
       throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
     }
@@ -157,9 +155,11 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         await new Promise((resolve) => setTimeout(resolve, waitTime))
         document_url = `${S3Folder.DOCUMENTS}/Citibank SOW.json`
       } else {
-        const response = await apiClient.post(`/document/generate`, {
-          template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
-          messages,
+        const response = await apiClient.post(`document/generate`, {
+          json: {
+            template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
+            messages,
+          },
         })
 
         if (response.status !== 200) {
@@ -227,7 +227,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
       formData.append("file", fileObject)
 
       // Step 2.Convert file to markdown
-      const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
+      const convertResponse = await apiClient.post(`document/convert-to-markdown`, { body: formData })
       if (convertResponse.status !== 200) {
         throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
       }
@@ -306,7 +306,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
           const formData = new FormData()
           formData.append("file", file)
 
-          const response = await apiClient.post(`/document/convert-to-markdown`, formData)
+          const response = await apiClient.post(`document/convert-to-markdown`, { body: formData })
           if (response.status !== 200) {
             throw new Error(`Failed to convert file to markdown: ${response.statusText}`)
           }
@@ -359,6 +359,32 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
       content: "I want to search the knowledge base for 4 relevant documents.",
     }
     onSendMessage(userMessage)
+  }
+
+  /**
+   * @param {File[]} files
+   */
+  async function setFiles(files) {
+    setAttachmentFiles((old) =>
+      old.concat(files.map((file) => ({ name: file.name, filepath: "", filepath_md: "", status: "uploading" }))),
+    )
+    for (const file of files) {
+      const formData = new FormData()
+      formData.set("file", file)
+      const response = await apiClient.post(`chat/${chatId}/upload`, { body: formData }).json()
+      setAttachmentFiles((old) =>
+        old.map((oldFile) =>
+          oldFile.name == response.file_name
+            ? {
+              name: response.file_name,
+              filepath: response.original_url,
+              filepath_md: response.markdown_url,
+              status: "completed",
+            }
+            : oldFile,
+        ),
+      )
+    }
   }
 
   /* START - Scrolling behaviour */
@@ -472,10 +498,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
                   setMessage={setInputMessage}
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
-                  fileInputRef={fileInputRef}
-                  onEditFileAttachmentChange={handleEditFileAttachment}
-                  onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
-                  onLocalAttachmentChange={handleLocalAttachment}
+                  setFiles={setFiles}
                   onSearchKnowledge={handleSearchKnowledge}
                   onGenerateDocument={handleGenerateContract}
                 />
