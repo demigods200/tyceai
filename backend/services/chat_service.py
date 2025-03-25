@@ -219,7 +219,6 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                             parsed_arguments = json.loads(accumulated_arguments)
                             if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                                 current_tool_call["arguments"] = json.dumps(parsed_arguments)
-                                print("current_tool_call: ", current_tool_call, flush=True)
                                 extracted_tool_call = {
                                     "id": tool_call_id,
                                     "type": "function",

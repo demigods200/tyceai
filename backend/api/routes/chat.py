@@ -69,11 +69,11 @@ async def send_message(
 ) -> StreamingResponse:
     """
     Handles either:
-    1. Assistant message without tool_calls
+    1. Assistant message without tool_calls -> {"content": "..."}
     2. Tool call flow consisting of 3 steps:
-        - Assistant message with tool_calls
-        - Tool messages
-        - Assistant message
+        - Assistant message with tool_calls -> {"content": "...", "tool_calls": [{"id": "...", "type": "function", "function": {"name": "...", "arguments": "..."}}]}
+        - Tool messages -> [{"role": "tool", "tool_call_id": "...", "name": "...", "content": "..."}]
+        - Assistant message -> {"content": "..."}
 
     tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
     This is because the frontend could render tool_calls and tool_messages as components.
@@ -92,14 +92,12 @@ async def send_message(
             ):
                 # If the chunk is a string, it's markdown content w/o tool_calls
                 if isinstance(chunk, str):
-                    json_chunk = json.dumps({"content": chunk})
                     assistant_content += chunk
-                    yield f"data: {json_chunk}\n\n"
+                    yield json.dumps({"role": "assistant", "content": chunk})
                 # If the chunk is a list, it's assitant message's tool_calls
                 elif isinstance(chunk, list):
                     tool_calls = chunk
-                    json_chunk = json.dumps(tool_calls)
-                    yield f"data: {json_chunk}\n\n"
+                    yield json.dumps({"role": "assistant", "tool_calls": tool_calls})
 
             if assistant_content or tool_calls:
                 assistant_db_message = await chat_service.save_assistant_message(
@@ -109,8 +107,7 @@ async def send_message(
 
             if tool_calls:
                 tool_messages = await chat_service.generate_tool_messages(tool_calls)
-                json_chunk = json.dumps(tool_messages)
-                yield f"data: {json_chunk}\n\n"
+                yield json.dumps(tool_messages)
                 for tool_message in tool_messages:
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
                     messages.append(tool_db_message)
@@ -120,9 +117,8 @@ async def send_message(
                 assistant_content = ""
                 async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
                     if isinstance(chunk, str):
-                        json_chunk = json.dumps({"content": chunk})
                         assistant_content += chunk
-                        yield f"data: {json_chunk}\n\n"
+                        yield json.dumps({"role": "assistant", "content": chunk})
 
                 await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
 
