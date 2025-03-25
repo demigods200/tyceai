@@ -42,9 +42,9 @@ export interface ChatStore {
   isLoading: boolean
   error: Error | null
   setMessages: (messages: ChatMessage[]) => void
-  addMessage: (message: Partial<ChatMessage>) => void
+  addMessage: (message: ChatMessage) => void
   upsertMessage: (message: Partial<ChatMessage>) => void
-  addToolMessages: (messages: Partial<ToolMessage>[]) => void
+  addToolMessages: (messages: ToolMessage[]) => void
   setLoading: (isLoading: boolean) => void
   setError: (error: Error | null) => void
   clearError: () => void
