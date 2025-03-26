@@ -432,7 +432,7 @@ function ChatSection({ chatId, onSendMessage, setEditorVisible, containerClassNa
             <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
           ))*/}
           {messages.map((message, index) => (
-            <Message key={message.id || `message-${index}`} {...message} />
+            <Message key={message.id || `message-${index}`} {...message} index={index} />
           ))}
           <div ref={messagesEndRef} /> {/* Scroll anchor */}
         </div>

@@ -112,3 +112,15 @@ class ChatAttachmentResponse(BaseModel):
     original_url: str
     markdown_url: str
     file_name: str
+
+
+class EditOperation(BaseModel):
+    edit_operation_type: Literal["replace", "insert", "delete"]
+    content: str
+    json_pointer: str
+
+
+class RegenerateEditRequest(BaseModel):
+    edit_operation: EditOperation
+    previous_document_flat_structure: str
+    current_document_flat_structure: str
