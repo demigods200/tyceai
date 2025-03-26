@@ -14,12 +14,13 @@ import { Loader2, X } from "lucide-react"
 import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Spinner } from "@/components/ui/spinner"
+import { TOOL_CHOICES } from "@/lib/constants"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
 
-function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
+function ChatSection({ chatId, onSendMessage, setEditorVisible, containerClassName = "" }) {
   const router = useRouter()
   const { messages, setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
@@ -40,6 +41,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const [isGenerating, setIsGenerating] = useState(false)
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isManualScrolling, setIsManualScrolling] = useState(false)
+  const [toolChoice, setToolChoice] = useState(TOOL_CHOICES.AUTO)
 
   // Track initialization due to React's double invocation in development mode
   // which will change zustand's state twice if initialization not checked
@@ -68,7 +70,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
               attachments: [],
               attachments_md: [],
             }
-            await onSendMessage(initialMessage)
+            await onSendMessage(initialMessage, toolChoice)
             sessionStorage.removeItem("initialMessage")
           }
         }
@@ -136,7 +138,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         Object.assign(userMessage, editorFileData)
       }
 
-      onSendMessage(userMessage)
+      onSendMessage(userMessage, toolChoice)
       setInputMessage("")
       setAttachmentFiles([])
       setEditFilename(null)
@@ -180,18 +182,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     } finally {
       setIsGenerating(false)
     }
-  }
-
-  const handleEditFileAttachment = async () => {
-    if (!editorJSONContent || !editorFilepath) {
-      toast({
-        title: "Error",
-        description: "No document is currently open in the editor.",
-        variant: "destructive",
-      })
-      return
-    }
-    setEditFilename(editorFilepath.split("/").pop())
   }
 
   const handleKnowledgeBaseAttachment = async (file) => {
@@ -361,6 +351,24 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     onSendMessage(userMessage)
   }
 
+  const handleToggleEditMode = () => {
+    if (toolChoice === TOOL_CHOICES.EDIT) {
+      setToolChoice(TOOL_CHOICES.AUTO)
+      setEditFilename(null)
+    } else {
+      if (!editorJSONContent || !editorFilepath) {
+        toast({
+          title: "No Document Open",
+          description: "Open document in the Editor to enable Edit mode.",
+          variant: "destructive",
+        })
+        return
+      }
+      setToolChoice(TOOL_CHOICES.EDIT)
+      setEditFilename(editorFilepath.split("/").pop())
+    }
+  }
+
   /* START - Scrolling behaviour */
   const isAtBottom = () => {
     const container = chatContainerRef.current
@@ -473,11 +481,12 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
                   fileInputRef={fileInputRef}
-                  onEditFileAttachmentChange={handleEditFileAttachment}
                   onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
                   onLocalAttachmentChange={handleLocalAttachment}
+                  onToggleEditMode={handleToggleEditMode}
                   onSearchKnowledge={handleSearchKnowledge}
                   onGenerateDocument={handleGenerateContract}
+                  toolChoice={toolChoice}
                 />
               </div>
             </div>

@@ -128,7 +128,12 @@ function ChatEditorPage() {
           </div>
 
           {chatId ? (
-            <ChatSection chatId={chatId} containerClassName="h-full" onSendMessage={sendMessage} />
+            <ChatSection
+              chatId={chatId}
+              containerClassName="h-full"
+              onSendMessage={sendMessage}
+              setEditorVisible={setIsEditorVisible}
+            />
           ) : (
             <div className="flex items-center justify-center h-full">
               <p className="text-muted-foreground text-lg">Creating chat session...</p>

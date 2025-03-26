@@ -33,8 +33,8 @@ search_knowledge_base_tool: ToolDefinition = {
 edit_tool_call: ToolDefinition = {
     "type": "function",
     "function": {
-        "name": "edit_call",
-        "description": "This tool `edit_call` can be used to call an edit operation on a block in the document.",
+        "name": "edit",
+        "description": "This tool `edit` can be used to call an edit operation on a block in the document.",
         "parameters": {
             "type": "object",
             "properties": {},

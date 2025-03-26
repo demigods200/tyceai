@@ -12,7 +12,8 @@ from config import settings
 from db.models import Chat, ChatMessage
 from db.session import AsyncSession
 from models.chat import AssistantMessage, ChatRequest, Message, ToolCall, ToolMessage, UserMessage
-from services.tools import ToolDefinition, edit_tool_call, search_knowledge_base_tool
+from services.tools import ToolDefinition, edit_tool_call, edit_tool_response, search_knowledge_base_tool
+from tools.edit import edit_tool
 from tools.search_knowledge import search_knowledge_base
 from tools.utils import execute_tool_calls, function_to_tool_schema
 from utils.supabase import SupabaseUser
@@ -26,14 +27,10 @@ class ChatService:
         self.session = session
         self.system_prompt = self.get_system_prompt()
 
-        self.tool_registry: dict[str, Callable | ToolDefinition] = {
-            "search_knowledge_base": search_knowledge_base,
-            # "edit": edit_tool_call
-        }
-        self.tools = [
-            function_to_tool_schema(fn, ignore=["user_id", "session"])
-            for fn in self.tool_registry.values()
-            if callable(fn)
+        self.tool_registry: dict[str, Callable] = {"search_knowledge_base": search_knowledge_base, "edit": edit_tool}
+        self.tools: list[ToolDefinition] = [
+            function_to_tool_schema(search_knowledge_base, ignore=["user_id", "session"]),
+            edit_tool_response,
         ]
 
     def get_system_prompt(self) -> str:
@@ -179,6 +176,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         openai_tool_choice = "none"
         if tool_choice == "auto":
             openai_tool_choice = "auto"
+
         elif tool_choice == "search":
             openai_tool_choice = {"type": "function", "function": {"name": "search_knowledge_base"}}
         elif tool_choice == "edit":
@@ -244,19 +242,33 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
     async def generate_tool_messages(self, tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Execute tool calls and yield all results at once
         tool_messages: list[ToolMessage] = []
-        async for tool_call_output in execute_tool_calls(
-            tool_calls, self.tool_registry, user_id=self.current_user.id, session=self.session
-        ):
-            if tool_call_output.get("content"):
-                tool_messages.append(
-                    {
-                        "role": "tool",
-                        "tool_call_id": tool_call_output["id"],
-                        "name": tool_call_output["name"],
-                        "content": tool_call_output["content"],
-                    }
-                )
+        assert tool_calls, "No tool calls found in the last message"
 
+        for tool_call in tool_calls:
+            name = tool_call["function"]["name"]
+            arguments = tool_call["function"]["arguments"]
+            fn = self.tool_registry.get(name)
+            if not fn:
+                raise Exception(f"Tool {name} not found")
+            if name == "edit":
+                result = fn()
+            elif name == "search_knowledge_base":
+                result = await fn(arguments, user_id=self.current_user.id, session=self.session)
+            else:
+                raise Exception(f"Tool {name} not found")
+
+            if hasattr(result, "model_dump"):
+                result_data = result.model_dump()
+            else:
+                result_data = result
+
+            tool_message = {
+                "role": "tool",
+                "tool_call_id": tool_call["id"],
+                "name": tool_call["function"]["name"],
+                "content": json.dumps(result_data) if not isinstance(result_data, str) else result_data,
+            }
+            tool_messages.append(tool_message)
         return tool_messages
 
     async def create_user_message(self, chat_id: str, chat_request: ChatRequest) -> Chat:

@@ -3,11 +3,14 @@
 import React, { useState } from "react"
 import Image from "next/image"
 import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
+import { Edit } from "lucide-react"
 
 import { AttachmentOptionsDropdown } from "@/components/chat/AttachmentOptionsDropdown"
 import { FileSelectorDialog } from "@/components/chat/FileSelectorDialog"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { TOOL_CHOICES } from "@/lib/constants"
+import { cn } from "@/lib/utils"
 
 function SearchBar({
   message,
@@ -16,11 +19,12 @@ function SearchBar({
   onSubmit,
   isUploading,
   fileInputRef,
-  onEditFileAttachmentChange,
   onKnowledgeBaseAttachmentChange,
   onLocalAttachmentChange,
+  onToggleEditMode,
   onSearchKnowledge,
   onGenerateDocument,
+  toolChoice,
 }) {
   const [isFileSelectorOpen, setIsFileSelectorOpen] = useState(false)
   const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
@@ -53,10 +57,23 @@ function SearchBar({
         {/* Buttons at the top left */}
         <div className="flex gap-1 px-4 pt-3 pb-2">
           <AttachmentOptionsDropdown
-            onEditFileClick={onEditFileAttachmentChange}
             onKnowledgeBaseClick={handleKnowledgeBaseClick}
             onLocalFileClick={handleLocalFileClick}
           />
+
+          <div className="h-5 w-[1px] bg-gray-200 my-auto" />
+
+          <Button
+            variant="default"
+            size="sm"
+            className={cn(
+              "text-black font-semibold",
+              toolChoice === TOOL_CHOICES.EDIT ? "bg-white" : "bg-transparent hover:bg-white",
+            )}
+            onClick={onToggleEditMode}>
+            <Edit className="h-4 w-4 mr-2 text-blue-600" />
+            Edit
+          </Button>
 
           <div className="h-5 w-[1px] bg-gray-200 my-auto" />
 

@@ -2,6 +2,8 @@ import { useChatStore } from "@/hooks/use-chat-store"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import ky from "ky"
 
+import { TOOL_CHOICES } from "@/lib/constants"
+
 const apiClient = ky.create({
   prefixUrl: process.env.NEXT_PUBLIC_API_URL,
   hooks: {
@@ -26,7 +28,7 @@ const DELIMITER = "#$%TYCE%$#"
 export function useChat(chatId) {
   const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
 
-  const sendMessage = async (message, toolChoice = "auto") => {
+  const sendMessage = async (message, toolChoice = TOOL_CHOICES.AUTO) => {
     setLoading(true)
     clearError()
 
@@ -54,8 +56,10 @@ export function useChat(chatId) {
           .split(DELIMITER)
           .map((chunk) => chunk.trim())
           .filter((chunk) => chunk !== "")
+        console.log("chunks: ", chunks)
         for (const chunk of chunks) {
           const parsedMessage = JSON.parse(chunk)
+          console.log("parsedMessage: ", parsedMessage)
           if (parsedMessage.role === "assistant") {
             if (isFirstChunk) {
               // For the first chunk of this assistant message, create a new message
