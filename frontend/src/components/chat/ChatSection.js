@@ -17,6 +17,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
+import { ChatMessage } from "./ChatMessage"
 import Message from "./Message"
 
 function ChatSection({ containerClassName = "" }) {
@@ -90,7 +91,7 @@ function ChatSection({ containerClassName = "" }) {
     const content = await convertResponse.data
 
     // Upload markdown version
-    const filename_md = filename.replace(".tyce", ".md")
+    const filename_md = filename.replace(/\.[^.]+$/, ".md")
     const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
     const mdBlob = new Blob([content], { type: "text/markdown" })
     const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })

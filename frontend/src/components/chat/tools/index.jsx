@@ -7,7 +7,6 @@ const TOOL_MESSAGE_COMPONENTS = {
   generate_document_tool: GenerateDocumentTool,
 }
 
-
 export default function ToolMessage(props) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.name]
 

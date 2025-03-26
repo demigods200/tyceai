@@ -17,6 +17,7 @@ import {
   MenubarTrigger,
 } from "@/components/ui/menubar"
 import docxSerializer from "@/lib/docx/serializer"
+import { TyceFile } from "@/lib/fileUtils"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
@@ -72,7 +73,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
-                      accept=".tyce"
+                      accept={`${TyceFile.Document},${TyceFile.DocumentTemplate}`}
                       className="absolute inset-0 opacity-0"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
@@ -80,7 +81,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         editor.chain().focus().setContent(JSON.parse(content), true).run()
                       }}
                     />
-                    Tyce Doc (.tyce)
+                    Tyce Doc or Template (.{TyceFile.Document} or .{TyceFile.DocumentTemplate})
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
@@ -110,10 +111,10 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      link.download = name + ".tyce"
+                      link.download = name + `.${TyceFile.Document}`
                       link.click()
                     }}>
-                    Tyce Doc (.tyce)
+                    Tyce Doc or Template (.{TyceFile.Document} or .{TyceFile.DocumentTemplate})
                   </MenubarItem>
                   {pathname === "/tiptap" && (
                     <MenubarItem

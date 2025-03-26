@@ -1,5 +1,6 @@
 import Image from "next/image"
 import ReactMarkdown from "react-markdown"
+
 import ToolMessage from "./tools"
 
 export default function Message({ role, ...props }) {
@@ -25,7 +26,9 @@ function AssistantMessage({ content }) {
         height={28}
         className="rounded-full flex-shrink-0"
       />
-      <div><ReactMarkdown>{content}</ReactMarkdown></div>
+      <div>
+        <ReactMarkdown>{content}</ReactMarkdown>
+      </div>
     </div>
   )
 }

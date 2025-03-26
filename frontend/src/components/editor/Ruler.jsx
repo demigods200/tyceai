@@ -1,9 +1,9 @@
+import { useRef } from "react"
 import { useCurrentEditor } from "@tiptap/react"
 import { TriangleIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Separator } from "../ui/separator"
-import { useRef } from "react"
 
 export default function Ruler() {
   const { editor } = useCurrentEditor()
@@ -18,9 +18,7 @@ export default function Ruler() {
   if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
     nodeType = "listItem"
   }
-  let { leftIndent = 0, rightIndent = 0 } = editor.isActive()
-    ? editor.getAttributes(nodeType)
-    : {}
+  let { leftIndent = 0, rightIndent = 0 } = editor.isActive() ? editor.getAttributes(nodeType) : {}
   for (let depth = resolvedPos.depth; depth > 1; depth--) {
     leftIndent += resolvedPos.node(depth - 2)?.attrs?.leftIndent ?? 0
   }
@@ -50,7 +48,7 @@ export default function Ruler() {
           ref={leftArrowRef}
           className="absolute -translate-x-1/2 cursor-ew-resize select-none"
           style={{ left: marginLeft + leftIndent, WebkitUserSelect: "none" }}
-          onMouseDown={function(e){
+          onMouseDown={function (e) {
             e.stopPropagation()
             const startX = e.clientX
             const startLeft = marginLeft + (leftIndent || 0)
@@ -68,7 +66,11 @@ export default function Ruler() {
               guideRef.current.style.display = "none"
               if (editor.isEditable) {
                 const newIndent = startLeft - newPosition
-                editor.chain().focus().setIndent({ leftIndent: oldLeftIndent - newIndent }).run()
+                editor
+                  .chain()
+                  .focus()
+                  .setIndent({ leftIndent: oldLeftIndent - newIndent })
+                  .run()
               }
               document.removeEventListener("mousemove", handleMouseMove)
               document.removeEventListener("mouseup", handleMouseUp)

@@ -1,8 +1,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { ArrowUpRightFromCircle } from "lucide-react"
 import { DocumentsIcon } from "metal-icons/24/outline"
 
 import { Button } from "@/components/ui/button"
-import { ArrowUpRightFromCircle } from "lucide-react"
 
 export default function GenerateDocumentTool({ name, args, content }) {
   const searchParams = useSearchParams()

@@ -4,11 +4,16 @@ import { getDownloadUrl } from "@/services/s3Service"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
 export default function SourcePreview({ children }) {
-  const url = children.filter(child => child).at(0).trim()
+  const url = children
+    .filter((child) => child)
+    .at(0)
+    .trim()
 
   return (
     <Dialog>
-      <DialogTrigger className="cursor-pointer" asChild><span>{children}</span></DialogTrigger>
+      <DialogTrigger className="cursor-pointer" asChild>
+        <span>{children}</span>
+      </DialogTrigger>
       <DialogContent className="max-w-2xl" aria-describedby="Hello">
         <DialogHeader>
           <DialogTitle>{url?.split("/").at(-1)}</DialogTitle>

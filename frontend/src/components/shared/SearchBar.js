@@ -65,7 +65,10 @@ function SearchBar({
             type="button"
             variant="default"
             size="sm"
-            className={cn("bg-transparent text-black font-semibold hover:bg-white", mode === "knowledge" && "bg-blue-900")}
+            className={cn(
+              "bg-transparent text-black font-semibold hover:bg-white",
+              mode === "knowledge" && "bg-blue-900",
+            )}
             onClick={() => setMode((mode) => (mode !== "knowledge" ? "knowledge" : "chat"))}>
             <Image src="/knowledge-base-blue.svg" alt="Search Knowledge" width={16} height={16} className="mr-2" />
             Search
