@@ -140,7 +140,6 @@ def update_edit_operation(
 @router.post("/regenerate-edit")
 async def regenerate_edit(
     request: RegenerateEditRequest,
-    session: DatabaseSession,
     current_user: SupabaseUser,
 ) -> EditOperation:
     """

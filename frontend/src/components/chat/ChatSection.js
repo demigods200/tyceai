@@ -141,7 +141,6 @@ function ChatSection({ chatId, onSendMessage, setEditorVisible, containerClassNa
       onSendMessage(userMessage, toolChoice)
       setInputMessage("")
       setAttachmentFiles([])
-      setEditFilename(null)
     } catch (error) {
       console.error("Error in handleSubmit:", error)
       return

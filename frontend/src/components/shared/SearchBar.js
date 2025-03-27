@@ -70,6 +70,7 @@ function SearchBar({
               "text-black font-semibold",
               toolChoice === TOOL_CHOICES.EDIT ? "bg-white" : "bg-transparent hover:bg-white",
             )}
+            type="button"
             onClick={onToggleEditMode}>
             <Edit className="h-4 w-4 mr-2 text-blue-600" />
             Edit

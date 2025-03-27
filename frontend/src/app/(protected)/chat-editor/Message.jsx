@@ -45,6 +45,7 @@ function EditToolCall({ args, index }) {
   const functionArguments = typeof args === "string" ? JSON.parse(args) : args
   const [isApplying, setIsApplying] = useState(false)
   const currentFlatContent = useEditorStore((state) => state.flatContent)
+  const addEditOperation = useEditorStore((state) => state.addEditOperation)
   const messages = useChatStore((state) => state.messages)
   const { toast } = useToast()
 
@@ -52,9 +53,7 @@ function EditToolCall({ args, index }) {
     try {
       setIsApplying(true)
 
-      // Get the previous user message with edit_file_flat_structure
       const previousUserMessage = messages[index - 1]
-
       if (!previousUserMessage?.edit_file_flat_structure) {
         throw new Error("Could not find previous document state")
       }
@@ -69,9 +68,8 @@ function EditToolCall({ args, index }) {
         current_document_flat_structure: currentFlatContent,
       })
 
-      // Here you would typically dispatch an action to your editor state
-      // to apply the edit with the response.data
-      console.log("Edit applied:", response.data)
+      // Add the edit operation to the queue to be executed in the Editor
+      addEditOperation(response.data)
     } catch (error) {
       console.error("Failed to apply edit:", error)
       toast({

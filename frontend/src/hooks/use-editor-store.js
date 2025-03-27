@@ -6,8 +6,23 @@ export const useEditorStore = create((set) => ({
   filepath: null,
   JSONContent: null,
   flatContent: null,
+  editOperations: [],
+
   setFilepath: (filepath) => set({ filepath }),
   setJSONContent: (content) => set({ JSONContent: content }),
   setFlatContent: (flatContent) => set({ flatContent }),
-  clearState: () => set({ JSONContent: null, filepath: null, flatContent: null }),
+
+  addEditOperation: (operation) =>
+    set((state) => ({
+      editOperations: [...state.editOperations, operation],
+    })),
+  clearEditOperations: () => set({ editOperations: [] }),
+
+  clearState: () =>
+    set({
+      JSONContent: null,
+      filepath: null,
+      flatContent: null,
+      editOperations: [],
+    }),
 }))

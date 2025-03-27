@@ -5,6 +5,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
+import { previewEdit } from "@/components/editor/AIEdits"
 import { Spinner } from "@/components/ui/spinner"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
@@ -165,6 +166,26 @@ export default function Editor({ documentUrl, isChatOpen }) {
     return null
   }
 
+  function EditOperationsProcessor() {
+    const { editor } = useCurrentEditor()
+    const editOperations = useEditorStore((state) => state.editOperations)
+    const clearEditOperations = useEditorStore((state) => state.clearEditOperations)
+
+    useEffect(() => {
+      if (!editor || !editOperations.length) return
+
+      // Process all pending edit operations
+      editOperations.forEach((operation) => {
+        previewEdit(editor, operation)
+      })
+
+      // Clear the operations after processing
+      clearEditOperations()
+    }, [editor, editOperations, clearEditOperations])
+
+    return null
+  }
+
   const menuActions = (
     <div className="flex items-center">
       <ActionBar
@@ -184,6 +205,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
       {initialContent !== null && (
         <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
           <AutoSave />
+          <EditOperationsProcessor />
         </TiptapEditor>
       )}
     </div>

@@ -47,29 +47,29 @@ edit_tool_response: ToolDefinition = {
     "type": "function",
     "function": {
         "name": "edit",
-        "description": "This tool `edit` can be used to edit a block in the document."
+        "description": "This tool `edit` can be used to edit a block in the Tiptap Editor document."
         "This tool can only edit 1 whole Node block that is given in the `flattened_structure`. The edit should only edit the node/section/part of the document that is most relevant to user's prompt AND for which the json_pointer location is given in input prompt."
         "This tool can be applied in parallel, i.e. multiple times within a single conversation turn, as there can be multiple edit blocks to be applied to the document.",
         "parameters": {
             "type": "object",
-            "required": ["operation_type", "content", "json_pointer"],
+            "required": ["edit_operation_type", "content", "json_pointer"],
             "additionalProperties": False,
             "properties": {
                 "edit_operation_type": {
                     "type": "string",
                     "enum": ["replace", "insert", "delete"],
                     "description": "Type of edit operation to perform, can only be one of the following: replace, insert, delete."
-                    "Replace: replace operation has to fully replace the node block that is given in the `flattened_structure`. i.e. It cannot span multiple node blocks that were given in the `flattened_structure`."
-                    "Insert: The `content` should be the new content that will be inserted. The content would be inserted after the `json_pointer` location that you generate."
+                    "Replace: replace operation will fully replace the node block that is referenced by json_pointer from the `flattened_structure`. i.e. It cannot span multiple node blocks that were given in the `flattened_structure`. The new generated `content` will be inserted at the json_pointer location replacing the existing content."
+                    "Insert: The `content` should be the new content that will be inserted. The content would be inserted right after the `json_pointer` location that you generate."
                     "Delete: The `content` should just be <p></p> and the deletion location would be the json_pointer location that you generate that references one of the json_pointers in the `flattened_structure`.",
                 },
                 "content": {
                     "type": "string",
-                    "description": "The new content to be inserted or used for replacement, in HTML format, this will be applied to the Tiptap Editor. Should be consistent with the `comment_on_edit` parameter.",
+                    "description": "The new content to be inserted or used for replacement, in HTML format, this will be applied to the Tiptap Editor.",
                 },
                 "json_pointer": {
                     "type": "string",
-                    "description": "The json_pointer location of the edit in the document.",
+                    "description": "The json_pointer location of the edit in the document. Can only be one of the json_pointers in the `flattened_structure`.",
                 },
             },
         },
