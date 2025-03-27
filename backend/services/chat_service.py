@@ -2,12 +2,14 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from typing import Any, Callable, Literal
+from uuid import uuid4
 
 import boto3
 from bs4 import BeautifulSoup
 from fastapi import HTTPException, status
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
+from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from config import settings
@@ -28,20 +30,12 @@ class ChatService:
         self.session = session
         self.system_prompt = self.get_system_prompt()
 
-        self.tool_registry: dict[str, Callable[..., Any] | ToolDefinition] = {
-            "search_knowledge_base": knowledge_base_tool,
-            # "edit": edit_tool_call
-        }
-        self.tools = [
-            function_to_tool_schema(fn, ignore=["user_id", "session"])
-            for fn in self.tool_registry.values()
-            if callable(fn)
-        ]
+        self.available_tools: list[Callable[..., Any]] = [knowledge_base_tool]
+        self.tools = [function_to_tool_schema(fn, ignore=["user_id", "session"]) for fn in self.available_tools]
+        self.tool_registry = {tool.__name__: tool for tool in self.available_tools}
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant called Tyce, you help employees of companies.
-You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. search_knowledge_base tool is used to search for relevant documents from a Knowledge Base which contains documents of a company, and edit tool is used to suggest edits to a document in the editor.
-"""
+        system_prompt = """You are an AI assistant called Tyce, you help employees of companies."""
         return system_prompt
 
     async def get_template_content(self, template_url: str) -> str:
@@ -60,19 +54,6 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         except Exception as e:
             print(f"Error reading template from S3: {str(e)}")
             raise
-
-    def extract_prompt_fields(self, html_content: str) -> list[dict[str, str]]:
-        """Extract prompt fields from HTML template"""
-        soup = BeautifulSoup(html_content, "html.parser")
-        prompt_fields = []
-
-        for span in soup.find_all("span", class_="prompt-field"):
-            field_name = span.get("data-field-name")
-            prompt = span.get("data-prompt")
-            if field_name and prompt:
-                prompt_fields.append({"field_name": field_name, "prompt": prompt})
-
-        return prompt_fields
 
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
@@ -144,7 +125,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         system_message: ChatCompletionMessageParam = {"role": "system", "content": self.system_prompt}
 
         formatted_messages: list[ChatCompletionMessageParam] = [system_message]
-        for msg in messages:
+        for idx, msg in enumerate(messages):
             if msg.role == "user":
                 formatted_messages.append({"role": "user", "content": msg.content})
             elif msg.role == "assistant":
@@ -157,20 +138,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                             tool_call["function"]["arguments"] = json.dumps(tool_call["function"]["arguments"])
                     formatted_messages[-1]["tool_calls"] = msg.tool_calls
             elif msg.role == "tool":
-                formatted_messages.append(
-                    {
-                        "role": "assistant",
-                        "content": None,
-                        "tool_calls": [
-                            {
-                                "id": str(msg.id),
-                                "type": "function",
-                                "function": {"name": msg.name, "arguments": json.dumps(msg.args)},
-                            }
-                        ],
-                    }
-                )
-                formatted_messages.append({"role": "tool", "content": msg.content, "tool_call_id": str(msg.id)})
+                formatted_messages.append({"role": "tool", "content": msg.content, "tool_call_id": msg.tool_call_id})
 
         return formatted_messages
 
@@ -178,7 +146,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         self,
         messages: list[ChatMessage],
         tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
-    ) -> AsyncGenerator[str, None]:
+    ) -> AsyncGenerator[dict[str, Any], None]:
         """Generate streaming response
         can return either or both:
         1) markdown content of assistant message
@@ -195,70 +163,63 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         if tool_choice == "auto":
             openai_tool_choice = "auto"
         elif tool_choice == "search":
-            openai_tool_choice = {"type": "function", "function": {"name": "search_knowledge_base"}}
+            openai_tool_choice = {"type": "function", "function": {"name": knowledge_base_tool.__name__}}
         elif tool_choice == "edit":
             openai_tool_choice = {"type": "function", "function": {"name": "edit"}}
 
-        try:
-            response = await acompletion(
-                model=settings.MODEL,
-                messages=formatted_messages,
-                stream=True,
-                temperature=0.1,
-                tools=self.tools,
-                tool_choice=openai_tool_choice,
-                parallel_tool_calls=True,
-            )
+        response = await acompletion(
+            model=settings.MODEL,
+            messages=formatted_messages,
+            stream=True,
+            temperature=0.1,
+            tools=self.tools,
+            tool_choice=openai_tool_choice,
+            parallel_tool_calls=True,
+        )
 
-            tool_calls: list[dict[str, Any]] = []
-            current_tool_call = None
-            tool_call_id = None
-            accumulated_arguments = ""
+        tool_calls: list[dict[str, Any]] = []
+        current_tool_call = None
+        tool_call_id = None
+        accumulated_arguments = ""
+        message = {"id": str(uuid4()), "role": "assistant", "content": ""}
 
-            async for chunk in response:
-                # Handle regular content
-                if chunk.choices[0].delta.content:
-                    yield chunk.choices[0].delta.content
-                # Handle tool calls
-                elif chunk.choices[0].delta.tool_calls:
-                    for tool_call in chunk.choices[0].delta.tool_calls:
-                        # Start of new tool call
-                        if hasattr(tool_call.function, "name") and tool_call.function.name:
-                            current_tool_call = {"name": tool_call.function.name, "arguments": ""}
+        async for chunk in response:
+            # Handle regular content
+            if chunk.choices[0].delta.content:
+                message["content"] += chunk.choices[0].delta.content
+                yield message
+            # Handle tool calls
+            elif chunk.choices[0].delta.tool_calls:
+                for tool_call in chunk.choices[0].delta.tool_calls:
+                    # Start of new tool call
+                    if hasattr(tool_call.function, "name") and tool_call.function.name:
+                        current_tool_call = {"name": tool_call.function.name, "arguments": ""}
 
-                        if hasattr(tool_call, "id") and tool_call.id:
-                            tool_call_id = tool_call.id
+                    # Accumulate arguments
+                    if hasattr(tool_call.function, "arguments"):
+                        accumulated_arguments += tool_call.function.arguments
 
-                        # Accumulate arguments
-                        if hasattr(tool_call.function, "arguments"):
-                            accumulated_arguments += tool_call.function.arguments
-
-                        # Try to yield complete tool call if we have valid JSON and a name
-                        try:
-                            parsed_arguments = json.loads(accumulated_arguments)
-                            if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
-                                current_tool_call["arguments"] = json.dumps(parsed_arguments)
-                                extracted_tool_call = {
-                                    "id": tool_call_id,
-                                    "type": "function",
-                                    "function": current_tool_call,
-                                }
-                                tool_calls.append(extracted_tool_call)
-                                current_tool_call = None
-                                accumulated_arguments = ""
-                        except json.JSONDecodeError:
-                            pass
-
-            if tool_calls:
-                yield tool_calls
-
-        except Exception as e:
-            print(f"Error generating response: {str(e)}")
-            raise Exception(f"OpenAI API error: {str(e)}")
+                    # Try to yield complete tool call if we have valid JSON and a name
+                    try:
+                        parsed_arguments = json.loads(accumulated_arguments)
+                        if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
+                            current_tool_call["arguments"] = json.dumps(parsed_arguments)
+                            extracted_tool_call = {
+                                "id": str(uuid4()),
+                                "type": "function",
+                                "function": current_tool_call,
+                            }
+                            tool_calls.append(extracted_tool_call)
+                            message["tool_calls"] = tool_calls
+                            yield message
+                            current_tool_call = None
+                            accumulated_arguments = ""
+                    except json.JSONDecodeError:
+                        pass
 
     async def generate_tool_messages(self, tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Execute tool calls and yield all results at once
-        tool_messages: list[ToolMessage] = []
+        tool_messages: list[dict[str, Any]] = []
         async for tool_call_output in execute_tool_calls(
             tool_calls, self.tool_registry, user_id=self.current_user.id, session=self.session
         ):
@@ -266,15 +227,16 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                 tool_messages.append(
                     {
                         "role": "tool",
+                        "id": tool_call_output["id"],
                         "tool_call_id": tool_call_output["id"],
                         "name": tool_call_output["name"],
+                        "args": tool_call_output["args"],
                         "content": tool_call_output["content"],
                     }
                 )
-
         return tool_messages
 
-    async def create_user_message(self, chat_id: str, chat_request: ChatRequest) -> Chat:
+    async def create_user_message(self, chat_id: str, chat_request: ChatRequest) -> list[ChatMessage]:
         """
         Create and persist a user message for a chat.
 
@@ -310,10 +272,20 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         self.session.add(user_message)
         chat.messages.append(user_message)
         await self.session.commit()
+        stmt = (
+            select(ChatMessage)
+            .where(ChatMessage.chat_id == chat_id)
+            .order_by(ChatMessage.created_at)
+            .options(joinedload(ChatMessage.chat))
+        )
+        result = await self.session.scalars(stmt)
+        chat_messages = result.all()
 
-        return chat
+        return list(chat_messages)
 
-    async def save_assistant_message(self, chat_id: str, message: dict) -> ChatMessage:
+    async def save_assistant_message(self, chat_id: str, message: dict[str, Any]) -> ChatMessage:
+        logger.warning("")
+        logger.warning("saving assistant message")
         assistant_message = ChatMessage(
             role="assistant",
             content=message.get("content", ""),
@@ -325,15 +297,24 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
         await self.session.refresh(assistant_message)  # Refresh to get the generated ID
         return assistant_message
 
-    async def save_tool_message(self, chat_id: str, message: dict) -> ChatMessage:
+    async def save_tool_message(self, chat_id: str, message: dict[str, Any]):
+        logger.warning("")
+        logger.warning("saving tool message")
         tool_message = ChatMessage(
             role="tool",
+            id=message.get("id", ""),
             content=message.get("content", ""),
             tool_call_id=message.get("tool_call_id", ""),
             name=message.get("name", ""),
+            args=message.get("args"),
             chat_id=chat_id,
         )
         self.session.add(tool_message)
         await self.session.commit()
-        await self.session.refresh(tool_message)  # Refresh to get the generated ID
-        return tool_message
+        return ToolMessage(
+            id=message.get("id"),
+            role="tool",
+            tool_call_id=message.get("tool_call_id", ""),
+            name=message.get("name"),
+            args=message.get("args"),
+        )

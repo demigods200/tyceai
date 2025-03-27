@@ -22,7 +22,8 @@ const apiClient = ky.create({
 })
 
 export function useChat(chatId) {
-  const { isLoading, error, addMessage, updateLastMessage, setLoading, setError, clearError } = useChatStore()
+  const { isLoading, error, addMessage, updateLastMessage, upsertMessage, setLoading, setError, clearError } =
+    useChatStore()
 
   const sendMessage = async (message, toolChoice = "auto") => {
     setLoading(true)
@@ -39,50 +40,28 @@ export function useChat(chatId) {
     })
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
-    let isFirstChunk = true
+    const DELIMITER = "#$%TYCE%$#"
 
     while (true) {
       const { done, value } = await reader.read()
-      if (done) {
+      if (done || !value) {
         break
       }
-      try {
-        const decodedValue = decoder.decode(value)
-        const chunks = decodedValue
-          .split(DELIMITER)
-          .map((chunk) => chunk.trim())
-          .filter((chunk) => chunk !== "")
-        for (const chunk of chunks) {
-          const parsedMessage = JSON.parse(chunk)
-          if (parsedMessage.role === "assistant") {
-            if (isFirstChunk) {
-              // For the first chunk of this assistant message, create a new message
-              addMessage({
-                role: "assistant",
-                content: parsedMessage.content,
-                tool_calls: parsedMessage.tool_calls,
-                id: Date.now().toString(),
-              })
-              isFirstChunk = false
-            } else {
-              // For subsequent chunks of the same assistant message, append to it
-              const lastMessageContent =
-                useChatStore.getState().messages[useChatStore.getState().messages.length - 1].content
-              updateLastMessage(lastMessageContent + parsedMessage.content)
-            }
-          } else if (Array.isArray(parsedMessage)) {
-            // Handle array of tool messages
-            for (const toolMessage of parsedMessage) {
-              addMessage(toolMessage)
-            }
-            // Reset isFirstChunk since the next assistant message should be new
-            isFirstChunk = true
-          } else {
-            console.warn("Unexpected message role!")
-          }
+      const decodedValue = decoder.decode(value).trim()
+      for (let chunk of decodedValue.split(DELIMITER)) {
+        if (!chunk.trim()) {
+          continue
         }
-      } catch (e) {
-        console.log("Error: ", e)
+
+        try {
+          const parsedMessage = JSON.parse(chunk)
+          console.log({ parsedMessage })
+          for (const message of parsedMessage) {
+            upsertMessage(message)
+          }
+        } catch (e) {
+          console.log("Error: ", e)
+        }
       }
     }
     setLoading(false)

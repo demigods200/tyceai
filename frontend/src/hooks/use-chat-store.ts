@@ -2,7 +2,7 @@ import { ChatMessage, ChatStore, ToolMessage } from "@/types/chat"
 import { create } from "zustand"
 
 export const useChatStore = create<ChatStore>((set, get) => ({
-  messages: [] as ChatMessage[],
+  messages: [],
   isLoading: false,
   error: null,
 
@@ -35,12 +35,15 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     }
   },
 
-  upsertMessage: (newMessage: Partial<ChatMessage>): void => {
-    set((state) => ({
-      messages: state.messages.map((msg) =>
-        msg.id === newMessage.id ? ({ ...msg, ...newMessage } as ChatMessage) : msg,
-      ),
-    }))
+  upsertMessage: (newMessage: ChatMessage): void => {
+    const exists = get().messages.find((message) => message.id === newMessage.id)
+    if (exists) {
+      set((state) => ({
+        messages: state.messages.map((message) => (message.id === newMessage.id ? newMessage : message)),
+      }))
+    } else {
+      get().addMessage(newMessage)
+    }
   },
 
   addToolMessages: (toolMessages: ToolMessage[]): void => {

@@ -23,7 +23,7 @@ function SearchBar({
   onGenerateDocument,
 }) {
   const [isFileSelectorOpen, setIsFileSelectorOpen] = useState(false)
-  const [mode, setMode] = useState("chat")
+  const [mode, setMode] = useState("auto")
   const acceptedExtensions = getAllowedExtensions(S3Folder.CHAT_UPLOADS_ORIGINAL)
     .map((ext) => `.${ext}`)
     .join(",")
@@ -65,11 +65,8 @@ function SearchBar({
             type="button"
             variant="default"
             size="sm"
-            className={cn(
-              "bg-transparent text-black font-semibold hover:bg-white",
-              mode === "knowledge" && "bg-blue-900",
-            )}
-            onClick={() => setMode((mode) => (mode !== "knowledge" ? "knowledge" : "chat"))}>
+            className={cn("bg-transparent text-black font-semibold hover:bg-white", mode === "search" && "bg-blue-900")}
+            onClick={() => setMode((mode) => (mode !== "search" ? "search" : "auto"))}>
             <Image src="/knowledge-base-blue.svg" alt="Search Knowledge" width={16} height={16} className="mr-2" />
             Search
           </Button>

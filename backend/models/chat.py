@@ -90,9 +90,11 @@ class AssistantMessage(BaseModel):
 
 
 class ToolMessage(BaseModel):
+    id: str | None = None
     role: Literal["tool"] = "tool"
-    content: Optional[str] = None
-    name: Optional[str] = None
+    content: str | None = None
+    name: str | None = None
+    args: dict | None = None
     tool_call_id: str
 
 

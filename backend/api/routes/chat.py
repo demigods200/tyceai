@@ -86,49 +86,58 @@ async def send_message(
     This is because the frontend could render tool_calls and tool_messages as components.
     """
     chat_service = ChatService(current_user, session)
-    chat = await chat_service.create_user_message(chat_id, chat_request)
+    chat_messages = await chat_service.create_user_message(chat_id, chat_request)
     DELIMITER = "#$%TYCE%$#"
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        assistant_content, tool_calls = "", None  # part of assistant message
+        generated_messages = []
+        assistant_msg = None
 
         try:
-            messages = chat.messages.copy()
+            messages = chat_messages.copy()
             async for chunk in chat_service.generate_assistant_response(
                 messages=messages,
                 tool_choice=tool_choice,
             ):
-                # If the chunk is a string, it's markdown content w/o tool_calls
-                if isinstance(chunk, str):
-                    assistant_content += chunk
-                    yield json.dumps({"role": "assistant", "content": chunk}) + DELIMITER
-                # If the chunk is a list, it's assitant message's tool_calls
-                elif isinstance(chunk, list):
-                    tool_calls = chunk
-                    yield json.dumps({"role": "assistant", "tool_calls": tool_calls}) + DELIMITER
+                assistant_msg = chunk
+                yield json.dumps([chunk]) + DELIMITER
 
-            if assistant_content or tool_calls:
+            generated_messages.append(assistant_msg)
+
+            if assistant_msg.get("content") or assistant_msg.get("tool_calls"):
                 assistant_db_message = await chat_service.save_assistant_message(
-                    chat_id, {"content": assistant_content, "tool_calls": tool_calls}
+                    chat_id, {"content": assistant_msg.get("content"), "tool_calls": assistant_msg.get("tool_calls")}
                 )
                 messages.append(assistant_db_message)
 
-            if tool_calls:
+            if tool_calls := assistant_msg.get("tool_calls"):
+                logger.warning(tool_calls)
                 tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-                yield json.dumps(tool_messages) + DELIMITER
-                for tool_message in tool_messages:
+                for idx, tool_message in enumerate(tool_messages):
+
+                    # taking content out before sending to user and db
+                    content = tool_message.pop("content")
+                    generated_messages.append(tool_message)
+
+                    yield json.dumps(generated_messages) + DELIMITER
+
+                    logger.warning(tool_message)
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
+
+                    # putting content back for assistant message context
+                    logger.warning("updating here ===")
+                    tool_db_message.content = content
+                    logger.warning("appending here ===")
                     messages.append(tool_db_message)
 
-                # Note, we are generating only 1 assistant response for all tool_messages
-                # Alternatively, we could generate an assistant response for each tool_message
-                assistant_content = ""
-                async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
-                    if isinstance(chunk, str):
-                        assistant_content += chunk
-                        yield json.dumps({"role": "assistant", "content": chunk}) + DELIMITER
+                    # separate assistant message for each tool_call
+                    generated_messages.append(None)
+                    async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
+                        generated_messages[-1] = chunk
+                        yield json.dumps(generated_messages) + DELIMITER
 
-                await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
+                    assistant_content = generated_messages[-1].get("content")
+                    await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
 
         except Exception as e:
             logger.error(e, exc_info=True)
