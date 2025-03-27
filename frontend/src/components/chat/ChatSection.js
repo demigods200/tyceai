@@ -20,7 +20,7 @@ import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
 import { ChatMessage } from "./ChatMessage"
 
-function ChatSection({ chatId, onSendMessage, setEditorVisible, containerClassName = "" }) {
+function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const router = useRouter()
   const { messages, setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
