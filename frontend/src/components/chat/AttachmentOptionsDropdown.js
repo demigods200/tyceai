@@ -34,7 +34,7 @@ export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
         </PopoverTrigger>
         <PopoverContent className="w-48 p-2" align="start">
           <div className="flex flex-col gap-1">
-            <Button variant="ghost" className="w-full justify-start gap-2 px-2" onClick={() => { }}>
+            <Button variant="ghost" className="w-full justify-start gap-2 px-2" onClick={() => {}}>
               <FileJsonIcon className="h-4 w-4 text-blue-500" />
               Edit File
             </Button>

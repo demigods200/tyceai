@@ -7,7 +7,8 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
 [
     {
         "role": "system",
-        "content": "You are an AI assistant for sales teams called Tyce..."
+        "content": "You are an AI assistant for sales teams called Tyce...",
+        "tool_calls": None
     },
     {
         "role": "user",
@@ -61,10 +62,15 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
 """
 
 
+class FunctionCall(BaseModel):
+    name: str
+    arguments: str  # JSON as a string!
+
+
 class ToolCall(BaseModel):
     id: str  # Required by OpenAI
     type: Literal["function"] = "function"  # Only "function" is currently supported
-    function: dict[str, Any]
+    function: FunctionCall
 
 
 class UserMessage(BaseModel):
@@ -84,8 +90,9 @@ class AssistantMessage(BaseModel):
 
 
 class ToolMessage(BaseModel):
+    id: str | None = None
     role: Literal["tool"] = "tool"
-    content: Optional[str] = None
+    content: str | None = None
     tool_call_id: str
 
 

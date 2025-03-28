@@ -189,6 +189,276 @@ export default async function Page() {
                     },
                   ],
                 },
+
+                {
+                  content: [
+                    {
+                      content: [
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Section",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Description",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableHeader",
+                        },
+                      ],
+                      type: "tableRow",
+                    },
+                    {
+                      content: [
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Context",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableCell",
+                        },
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Citibank is undergoing a significant technological transformation to modernize its operations. This includes a strategic partnership with Google Cloud to migrate approximately 500 applications, which aims to enhance productivity, reduce costs, and improve service offerings.",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableCell",
+                        },
+                      ],
+                      type: "tableRow",
+                    },
+                    {
+                      content: [
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Goals",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableCell",
+                        },
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "The primary goals are to leverage Google Cloud's infrastructure for improved digital offerings, streamline workflows, and implement advanced AI capabilities using Vertex AI, thereby positioning Citibank as a technologically advanced institution.",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableCell",
+                        },
+                      ],
+                      type: "tableRow",
+                    },
+                    {
+                      content: [
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Deliverables",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableCell",
+                        },
+                        {
+                          attrs: { colspan: 1, colwidth: null, rowspan: 1 },
+                          content: [
+                            {
+                              content: [
+                                {
+                                  marks: [],
+                                  text: "Successful migration of applications to Google Cloud, enhanced AI capabilities in software development, document processing, and customer service operations, and a comprehensive risk management plan to address potential challenges during the migration.",
+                                  type: "text",
+                                },
+                              ],
+                              type: "paragraph",
+                            },
+                          ],
+                          type: "tableCell",
+                        },
+                      ],
+                      type: "tableRow",
+                    },
+                  ],
+                  marks: null,
+                  type: "table",
+                },
+
+                {
+                  attrs: { generated: false, leftIndent: 10, rightIndent: 10, textAlign: null },
+                  content: [
+                    { text: "**Executive Summary**", type: "text" },
+                    {
+                      attrs: {
+                        generated: false,
+                        leftIndent: 10,
+                        rightIndent: 10,
+                        textAlign: null,
+                      },
+                      json_pointer: "/content/0/content/7/content/0/content/1",
+                      type: "paragraph",
+                    },
+                    {
+                      content: [
+                        {
+                          content: [
+                            {
+                              attrs: { colspan: 1, rowspan: 1 },
+                              content: [
+                                {
+                                  content: [
+                                    {
+                                      text: "Context and Purpose",
+                                      type: "text",
+                                    },
+                                  ],
+                                  type: "paragraph",
+                                },
+                              ],
+                              type: "tableHeader",
+                            },
+                            {
+                              attrs: { colspan: 1, rowspan: 1 },
+                              content: [
+                                {
+                                  content: [
+                                    {
+                                      text: "Goals and Deliverables",
+                                      type: "text",
+                                    },
+                                  ],
+                                  type: "paragraph",
+                                },
+                              ],
+                              type: "tableHeader",
+                            },
+                          ],
+                          type: "tableRow",
+                        },
+                        {
+                          content: [
+                            {
+                              attrs: { colspan: 1, rowspan: 1 },
+                              content: [
+                                {
+                                  content: [
+                                    {
+                                      text: "Citibank is undergoing a significant transformation to modernize its operations and improve its technological infrastructure. This initiative, driven by a strategic partnership with Google Cloud, focuses on enhancing Citibank’s digital offerings and operational efficiency.",
+                                      type: "text",
+                                    },
+                                  ],
+                                  type: "paragraph",
+                                },
+                              ],
+                              type: "tableCell",
+                            },
+                            {
+                              attrs: { colspan: 1, rowspan: 1 },
+                              content: [
+                                {
+                                  content: [
+                                    {
+                                      text: "- Migrate 500 applications to Google Cloud.",
+                                      type: "text",
+                                    },
+                                  ],
+                                  type: "paragraph",
+                                },
+                                {
+                                  content: [
+                                    {
+                                      text: "- Implement Vertex AI for generative AI capabilities.",
+                                      type: "text",
+                                    },
+                                  ],
+                                  type: "paragraph",
+                                },
+                                {
+                                  content: [
+                                    {
+                                      text: "- Enhance digital product offerings and streamline workflows.",
+                                      type: "text",
+                                    },
+                                  ],
+                                  type: "paragraph",
+                                },
+                              ],
+                              type: "tableCell",
+                            },
+                          ],
+                          type: "tableRow",
+                        },
+                      ],
+                      type: "table",
+                    },
+                    {
+                      attrs: {
+                        generated: false,
+                        leftIndent: 10,
+                        rightIndent: 10,
+                        textAlign: null,
+                      },
+                      json_pointer: "/content/0/content/7/content/0/content/2",
+                      type: "paragraph",
+                    },
+                  ],
+                  type: "paragraph",
+                },
               ],
             },
           ],

@@ -1,37 +1,51 @@
 import { useChatStore } from "@/hooks/use-chat-store"
+
 import apiClient from "@/lib/ky"
 
 export function useChat(chatId) {
-  const { isLoading, error, addMessage, upsertMessage, setLoading, setError, clearError } = useChatStore()
+  const { isLoading, error, addMessage, updateLastMessage, upsertMessage, setLoading, setError, clearError } =
+    useChatStore()
 
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, toolChoice = "auto") => {
     setLoading(true)
     clearError()
-
-    const messageId = Date.now().toString()
 
     // Add the user message to the conversation history
     addMessage(message)
 
-    const response = await apiClient.post(`chat/${chatId}/send`, { json: message })
+    const response = await apiClient.post(`chat/${chatId}/send`, {
+      json: message,
+      searchParams: {
+        tool_choice: toolChoice,
+      },
+    })
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
+    const DELIMITER = "#$%TYCE%$#"
+
     while (true) {
       const { done, value } = await reader.read()
-      if (done) {
+      if (done || !value) {
         break
       }
-      try {
-        const parsedMessages = JSON.parse(decoder.decode(value).trim())
-        if (Array.isArray(parsedMessages)) {
-          for (const message of parsedMessages) {
-            upsertMessage({ id: messageId, ...message })
-          }
-        } else {
-          upsertMessage({ id: messageId, ...parsedMessages })
+      const decodedValue = decoder.decode(value).trim()
+      for (let chunk of decodedValue.split(DELIMITER)) {
+        if (!chunk.trim()) {
+          continue
         }
-      } catch (e) { }
+
+        try {
+          const parsedMessage = JSON.parse(chunk)
+          console.log({ parsedMessage })
+          for (const message of parsedMessage) {
+            upsertMessage(message)
+          }
+        } catch (e) {
+          console.log("Error: ", e)
+        }
+      }
     }
+    setLoading(false)
   }
 
   return {

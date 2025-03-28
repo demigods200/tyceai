@@ -1,6 +1,7 @@
 from __future__ import annotations
 from datetime import datetime, timedelta
 import logging
+import os
 from typing import TYPE_CHECKING
 
 from config import settings
@@ -18,6 +19,8 @@ from models.drive import ImportedFile
 
 logger = logging.getLogger(__name__)
 
+
+os.environ['OAUTHLIB_RELAX_TOKEN_SCOPE'] = '1'
 
 class GoogleDriveService:
     SCOPES: list[str] = [
@@ -60,6 +63,7 @@ class GoogleDriveService:
                     "token_uri": "https://oauth2.googleapis.com/token",
                     "redirect_uris": [redirect_uri],
                     "scopes": self.SCOPES,
+
                 }
             },
             self.SCOPES,

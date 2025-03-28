@@ -19,7 +19,7 @@ export default function UpdateProfileForm() {
     return null
   }
 
-  const [ firstName, lastName ] = user.user_metadata.name.split(" ")
+  const [firstName, lastName] = user.user_metadata.name?.split(" ") ?? ["", ""]
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -58,23 +58,11 @@ export default function UpdateProfileForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="first-name">First Name</Label>
-            <Input
-              id="first-name"
-              name="first-name"
-              type="text"
-              defaultValue={firstName}
-              required
-            />
+            <Input id="first-name" name="first-name" type="text" defaultValue={firstName} required />
           </div>
           <div className="space-y-2">
             <Label htmlFor="last-name">Last Name</Label>
-            <Input
-              id="last-name"
-              name="last-name"
-              type="text"
-              defaultValue={lastName}
-              required
-            />
+            <Input id="last-name" name="last-name" type="text" defaultValue={lastName} required />
           </div>
 
           <Button type="submit" className="w-full bg-primary" disabled={isLoading}>

@@ -12,7 +12,7 @@ const apiClient = ky.create({
           if (session.data.session) {
             request.headers.set("Authorization", `Bearer ${session.data.session.access_token}`)
           }
-        } catch (e) { }
+        } catch (e) {}
       },
     ],
   },
