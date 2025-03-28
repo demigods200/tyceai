@@ -21,7 +21,6 @@ function ChatEditorPage() {
   const documentUrl = searchParams.get("documentUrl")
   const isEditorVisibleParam = searchParams.get("isEditorVisible")
   const isChatVisibleParam = searchParams.get("isChatVisible")
-  const { sendMessage } = useChat(chatId)
 
   // State for visibility, defaulting to both visible
   const [isChatVisible, setIsChatVisible] = useState(isChatVisibleParam ? isChatVisibleParam === "true" : true)
@@ -54,14 +53,14 @@ function ChatEditorPage() {
     // Use router.replace with shallow routing to update URL without full page reload
     router.replace(`/chat-editor?${params.toString()}`, { shallow: true })
     return false
-  }, [])
+  }, [searchParams, router])
 
   useEffect(() => {
     if (!documentUrl) {
       // Redirect to a new document if no documentUrl is provided
       createNewDocument()
     }
-  }, [documentUrl, createNewDocument])
+  }, [documentUrl, chatId, createNewDocument])
 
   const createNewChat = useCallback(async () => {
     const response = await apiClient.post("/chat")
@@ -69,7 +68,7 @@ function ChatEditorPage() {
     // Update only the documentUrl parameter
     params.set("chatId", response.data.id)
     router.push(`/chat-editor?${params.toString()}`, { shallow: true })
-  }, [])
+  }, [router, searchParams])
 
   useEffect(() => {
     if (isChatVisible && !chatId) {
@@ -128,7 +127,7 @@ function ChatEditorPage() {
           </div>
 
           {chatId ? (
-            <ChatSection chatId={chatId} containerClassName="h-full" onSendMessage={sendMessage} />
+            <ChatSection containerClassName="h-full" />
           ) : (
             <div className="flex items-center justify-center h-full">
               <p className="text-muted-foreground text-lg">Creating chat session...</p>

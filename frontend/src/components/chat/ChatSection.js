@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import { useRouter, useSearchParams } from "next/navigation"
-import Message from "@/app/(protected)/chat-editor/Message"
+import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
-import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
+import { useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
+import { CanceledError } from "axios"
 import { Loader2, X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
@@ -17,15 +18,15 @@ import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
-import { ChatMessage } from "./ChatMessage"
+import Message from "./Message"
 
-function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
-  const router = useRouter()
-  const { messages, setMessages, isLoading, error } = useChatStore()
+function ChatSection({ containerClassName = "" }) {
+  const { setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
+  const chatId = searchParams.get("chatId")
+  const { messages, sendMessage: onSendMessage } = useChat(chatId)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
-  const role = useUserRole()
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
   const scrollTimeoutRef = useRef(null)
@@ -41,47 +42,37 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isManualScrolling, setIsManualScrolling] = useState(false)
 
-  // Track initialization due to React's double invocation in development mode
-  // which will change zustand's state twice if initialization not checked
-  const initializedRef = useRef(false)
-
   useEffect(() => {
-    let mounted = true
+    const abortController = new AbortController()
     setMessages([])
-
-    if (initializedRef.current) return
-    initializedRef.current = true
 
     const initializeChat = async () => {
       try {
-        if (mounted) {
-          const chatMessages = await apiClient.get(`/chat/${chatId}`)
-          if (chatMessages.data.length) {
-            setMessages(chatMessages.data)
-          }
+        const chatMessages = await apiClient.get(`/chat/${chatId}`, { signal: abortController.signal })
+        if (chatMessages.data.length) {
+          setMessages(chatMessages.data)
+        }
 
-          const message = sessionStorage.getItem("initialMessage")
-          if (message) {
-            const initialMessage = {
-              role: "user",
-              content: message,
-              attachments: [],
-              attachments_md: [],
-            }
-            await onSendMessage(initialMessage)
-            sessionStorage.removeItem("initialMessage")
+        const message = sessionStorage.getItem("initialMessage")
+        if (message) {
+          const initialMessage = {
+            role: "user",
+            content: message,
+            attachments: [],
+            attachments_md: [],
           }
+          await onSendMessage(initialMessage)
+          sessionStorage.removeItem("initialMessage")
         }
       } catch (error) {
-        console.error("Error in chat initialization:", error)
+        if ((!error) instanceof CanceledError) {
+          console.error("Error in chat initialization:", error)
+        }
       }
     }
 
     initializeChat()
-
-    return () => {
-      mounted = false
-    }
+    return () => abortController.abort()
   }, [chatId])
 
   const uploadEditorContent = async (filename, jsonContent, flatContent) => {
@@ -115,7 +106,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     }
   }
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, mode) => {
     if (e?.preventDefault) {
       e.preventDefault()
     }
@@ -136,49 +127,13 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
         Object.assign(userMessage, editorFileData)
       }
 
-      onSendMessage(userMessage)
+      onSendMessage(userMessage, mode)
       setInputMessage("")
       setAttachmentFiles([])
       setEditFilename(null)
     } catch (error) {
       console.error("Error in handleSubmit:", error)
       return
-    }
-  }
-
-  const handleGenerateContract = async () => {
-    // TODO: PROPER IMPLEMENTATION! DIDN'T CHECK
-    setIsGenerating(true)
-    try {
-      let document_url
-
-      if (role === USER_ROLES.DEMO_USER) {
-        const waitTime = 8000 // milliseconds
-        await new Promise((resolve) => setTimeout(resolve, waitTime))
-        document_url = `${S3Folder.DOCUMENTS}/Citibank SOW.json`
-      } else {
-        const response = await apiClient.post(`/document/generate`, {
-          template_url: `${S3Folder.TEMPLATES}/${searchParams.get("template")}`,
-          messages,
-        })
-
-        if (response.status !== 200) {
-          throw new Error("Failed to generate document")
-        }
-
-        document_url = response.data.document_url
-      }
-
-      router.push(`/chat-editor?documentUrl=${document_url}`)
-    } catch (error) {
-      console.error("Error generating document:", error)
-      toast({
-        title: "Error",
-        description: "Failed to generate document. Please try again.",
-        variant: "destructive",
-      })
-    } finally {
-      setIsGenerating(false)
     }
   }
 
@@ -353,14 +308,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
     setAttachmentFiles((current) => current.filter((_, i) => i !== index))
   }
 
-  const handleSearchKnowledge = () => {
-    const userMessage = {
-      role: "user",
-      content: "I want to search the knowledge base for 4 relevant documents.",
-    }
-    onSendMessage(userMessage)
-  }
-
   /* START - Scrolling behaviour */
   const isAtBottom = () => {
     const container = chatContainerRef.current
@@ -420,12 +367,25 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
 
       <div className={cn("max-w-4xl mx-auto flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
-          {/*messages.map((message, index) => (
-            <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
-          ))*/}
-          {messages.map((message, index) => (
-            <Message key={message.id || `message-${index}`} {...message} />
-          ))}
+          {messages.map((message, index) => {
+            const prevMsg = messages[index - 1]
+            let props = {}
+            if (prevMsg) {
+              if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
+                props = {
+                  name: prevMsg.tool_calls.at(0).function.name,
+                  args: JSON.parse(prevMsg.tool_calls.at(0).function.arguments),
+                }
+              }
+              if (prevMsg.role === "tool") {
+                props = {
+                  toolResponse: true,
+                }
+              }
+            }
+
+            return <Message key={message.id || `message-${index}`} {...message} {...props} />
+          })}
           <div ref={messagesEndRef} /> {/* Scroll anchor */}
         </div>
 
@@ -476,8 +436,6 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
                   onEditFileAttachmentChange={handleEditFileAttachment}
                   onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
                   onLocalAttachmentChange={handleLocalAttachment}
-                  onSearchKnowledge={handleSearchKnowledge}
-                  onGenerateDocument={handleGenerateContract}
                 />
               </div>
             </div>

@@ -168,6 +168,7 @@ class KnowledgeBaseService:
                 SELECT file_path,
                     RANK() OVER (ORDER BY embedding <=> :embedding) AS rank
                 FROM knowledge_base_documents
+                WHERE file_path LIKE :user_id
                 ORDER BY embedding <=> :embedding
                 LIMIT :initial_limit
             ),
@@ -175,7 +176,7 @@ class KnowledgeBaseService:
                 SELECT file_path,
                     RANK() OVER (ORDER BY ts_rank_cd(fts, query) DESC) AS rank
                 FROM knowledge_base_documents, plainto_tsquery('english', :query) query
-                WHERE fts @@ query
+                WHERE fts @@ query AND file_path LIKE :user_id
                 ORDER BY ts_rank_cd(fts, query) DESC
                 LIMIT :initial_limit
             ),
@@ -208,7 +209,7 @@ class KnowledgeBaseService:
                 "query": query.query_text,
                 "embedding": query_embedding,
                 "k": self.k,
-                # "user_id": user_id,
+                "user_id": user_id + "/%",
                 "initial_limit": self.initial_limit,
                 "limit": query.n_documents,
             },

@@ -19,7 +19,7 @@ export default function UpdateProfileForm() {
     return null
   }
 
-  const [firstName, lastName] = user.user_metadata.name.split(" ")
+  const [firstName, lastName] = user.user_metadata.name?.split(" ") ?? ["", ""]
 
   const handleSubmit = async (e) => {
     e.preventDefault()

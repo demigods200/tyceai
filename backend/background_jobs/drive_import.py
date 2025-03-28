@@ -30,6 +30,7 @@ async def download_and_upload(
     """
     Download file from google drive and upload it to s3
     """
+    drive_file.path = user_id + "/" + drive_file.path
     session = async_sessionmaker(engine, expire_on_commit=False)()
     s3_client = boto3.client(
         "s3",
