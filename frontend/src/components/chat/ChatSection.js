@@ -7,8 +7,9 @@ import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { useToast } from "@/hooks/use-toast"
-import { USER_ROLES, useUserRole } from "@/hooks/use-user-role"
+import { useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
+import { CanceledError } from "axios"
 import { Loader2, X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
@@ -17,18 +18,15 @@ import { Spinner } from "@/components/ui/spinner"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import { cn } from "@/lib/utils"
-import { ChatMessage } from "./ChatMessage"
 import Message from "./Message"
 
 function ChatSection({ containerClassName = "" }) {
-  const router = useRouter()
   const { setMessages, isLoading, error } = useChatStore()
   const searchParams = useSearchParams()
   const chatId = searchParams.get("chatId")
   const { messages, sendMessage: onSendMessage } = useChat(chatId)
   const fileInputRef = useRef(null)
   const { toast } = useToast()
-  const role = useUserRole()
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
   const scrollTimeoutRef = useRef(null)
@@ -45,11 +43,12 @@ function ChatSection({ containerClassName = "" }) {
   const [isManualScrolling, setIsManualScrolling] = useState(false)
 
   useEffect(() => {
+    const abortController = new AbortController()
     setMessages([])
 
     const initializeChat = async () => {
       try {
-        const chatMessages = await apiClient.get(`/chat/${chatId}`)
+        const chatMessages = await apiClient.get(`/chat/${chatId}`, { signal: abortController.signal })
         if (chatMessages.data.length) {
           setMessages(chatMessages.data)
         }
@@ -66,11 +65,14 @@ function ChatSection({ containerClassName = "" }) {
           sessionStorage.removeItem("initialMessage")
         }
       } catch (error) {
-        console.error("Error in chat initialization:", error)
+        if ((!error) instanceof CanceledError) {
+          console.error("Error in chat initialization:", error)
+        }
       }
     }
 
     initializeChat()
+    return () => abortController.abort()
   }, [chatId])
 
   const uploadEditorContent = async (filename, jsonContent, flatContent) => {
