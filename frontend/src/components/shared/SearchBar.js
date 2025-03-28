@@ -13,7 +13,7 @@ function SearchBar({
   setMessage,
   onSubmit,
   isUploading,
-  setFiles,
+  addAttachments,
   onSearchKnowledge,
   onGenerateDocument,
 }) {
@@ -27,7 +27,7 @@ function SearchBar({
       <form onSubmit={handleSubmit} className="w-full flex flex-col">
         {/* Buttons at the top left */}
         <div className="flex gap-1 px-4 pt-3 pb-2">
-          <AttachmentOptionsDropdown setFiles={setFiles} />
+          <AttachmentOptionsDropdown addAttachments={addAttachments} />
 
           <div className="h-5 w-[1px] bg-gray-200 my-auto" />
 

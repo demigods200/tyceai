@@ -12,9 +12,9 @@ import { FileSelectorDialog } from "./FileSelectorDialog"
 
 /**
  * @param {Object} param0
- * @param {(files: File[]) => void} param0.setFiles
+ * @param {(files: File[]) => void} param0.addAttachments
  */
-export function AttachmentOptionsDropdown({ setFiles }) {
+export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
   const [isOpen, setIsOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
   const [showKnowledgeBase, setShowKnowledgeBase] = useState(false)
