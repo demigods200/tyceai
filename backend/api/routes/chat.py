@@ -3,15 +3,18 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+import boto3
+from fastapi import APIRouter, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
+from config import settings
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import UpdateChatMessageRequest, UserMessage
+from models.chat import ChatAttachmentResponse, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
+from services.document_service import DocumentService
 from tools.knowledge_base import knowledge_base_tool
 from utils.supabase import SupabaseUser
 
@@ -65,6 +68,46 @@ async def update_chat_message(
     await session.commit()
     await session.refresh(message)
     return message
+
+
+@router.post("/{chat_id}/upload")
+async def upload_chat_attachment(
+    chat_id: str,
+    file: UploadFile,
+    session: DatabaseSession,
+    current_user: SupabaseUser,
+) -> ChatAttachmentResponse:
+    chat = await session.get(Chat, chat_id)
+    if not chat or chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+
+    assert file.filename is not None
+
+    document_service = DocumentService()
+    markdown_content = await document_service.convert_file_to_markdown(file)
+
+    await file.seek(0)
+    content = await file.read()
+
+    s3_key = "/".join([current_user.id, "chat", chat_id, file.filename])
+    s3_markdown_key = "/".join([current_user.id, "chat", chat_id, file.filename.rsplit(".", 1)[0] + ".md"])
+
+    file_upload = s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
+    markdown_upload = s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
+
+    return ChatAttachmentResponse(
+        original_url=s3_key,
+        markdown_url=s3_markdown_key,
+        file_name=file.filename,
+    )
 
 
 @router.post("/{chat_id}/send")

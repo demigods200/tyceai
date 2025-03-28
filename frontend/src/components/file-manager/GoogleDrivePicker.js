@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react"
 
 import "@googleworkspace/drive-picker-element"
 
+import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
 import { AxiosError } from "axios"
+import mime from "mime"
 
 import { apiClient } from "@/lib/http"
 import { Button } from "../ui/button"
@@ -75,6 +77,12 @@ export default function GoogleDrivePicker({ onPick, title, onClose }) {
     }
   }, [token, onPick, onClose])
 
+  const googleMimes = ["application/vnd.google-apps.document"]
+  const supportedMimes = S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]
+    .map((ext) => mime.getType(ext))
+    .join(",")
+    .concat(googleMimes)
+
   return (
     token && (
       <drive-picker
@@ -86,6 +94,7 @@ export default function GoogleDrivePicker({ onPick, title, onClose }) {
         <drive-picker-docs-view
           enable-drives="default"
           include-folders="true"
+          mime-types={supportedMimes}
           select-folder-enabled="true"
           view-id="DOCUMENTS"></drive-picker-docs-view>
       </drive-picker>

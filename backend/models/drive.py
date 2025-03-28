@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ImportedFile(BaseModel):
@@ -6,3 +6,4 @@ class ImportedFile(BaseModel):
     path: str
     is_folder: bool
     export: bool
+    mime_type: str | None = Field(None)

@@ -58,7 +58,7 @@ class ChatService:
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
         try:
-            key = f"{self.current_user.id}/{file_path.lstrip('/')}"
+            key = f"{file_path.lstrip('/')}"
             if not key.endswith(".md"):
                 extension = key.split(".")[-1]
                 raise ValueError(f"Unsupported file type: {extension}")

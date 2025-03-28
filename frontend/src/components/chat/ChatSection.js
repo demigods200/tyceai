@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { useToast } from "@/hooks/use-toast"
-import { useUserRole } from "@/hooks/use-user-role"
 import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
 import { CanceledError } from "axios"
 import { Loader2, X } from "lucide-react"
@@ -15,24 +13,21 @@ import { Loader2, X } from "lucide-react"
 import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Spinner } from "@/components/ui/spinner"
-import { validateFiles } from "@/lib/fileUtils"
-import { apiClient } from "@/lib/http"
+import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import Message from "./Message"
 
 function ChatSection({ containerClassName = "" }) {
-  const { setMessages, isLoading, error } = useChatStore()
-  const searchParams = useSearchParams()
-  const chatId = searchParams.get("chatId")
-  const { messages, sendMessage: onSendMessage } = useChat(chatId)
-  const fileInputRef = useRef(null)
-  const { toast } = useToast()
+  const { setMessages, isLoading } = useChatStore()
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
   const scrollTimeoutRef = useRef(null)
   const editorJSONContent = useEditorStore((state) => state.JSONContent)
   const editorFilepath = useEditorStore((state) => state.filepath)
   const editorFlatContent = useEditorStore((state) => state.flatContent)
+  const searchParams = useSearchParams()
+  const chatId = searchParams.get("chatId")
+  const { messages = [], sendMessage: onSendMessage } = useChat(chatId)
 
   const [inputMessage, setInputMessage] = useState("")
   const [attachmentFiles, setAttachmentFiles] = useState([])
@@ -48,9 +43,9 @@ function ChatSection({ containerClassName = "" }) {
 
     const initializeChat = async () => {
       try {
-        const chatMessages = await apiClient.get(`/chat/${chatId}`, { signal: abortController.signal })
-        if (chatMessages.data.length) {
-          setMessages(chatMessages.data)
+        const chatMessages = await apiClient.get(`chat/${chatId}`, { signal: abortController.signal }).json()
+        if (chatMessages.length) {
+          setMessages(chatMessages)
         }
 
         const message = sessionStorage.getItem("initialMessage")
@@ -63,9 +58,10 @@ function ChatSection({ containerClassName = "" }) {
           }
           await onSendMessage(initialMessage)
           sessionStorage.removeItem("initialMessage")
+        } else {
         }
       } catch (error) {
-        if ((!error) instanceof CanceledError) {
+        if (!(error instanceof CanceledError)) {
           console.error("Error in chat initialization:", error)
         }
       }
@@ -86,7 +82,7 @@ function ChatSection({ containerClassName = "" }) {
     // Convert to markdown
     const formData = new FormData()
     formData.append("file", fileObject)
-    const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
+    const convertResponse = await apiClient.post(`document/convert-to-markdown`, formData)
     if (convertResponse.status !== 200) {
       throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
     }
@@ -137,175 +133,42 @@ function ChatSection({ containerClassName = "" }) {
     }
   }
 
-  const handleEditFileAttachment = async () => {
-    if (!editorJSONContent || !editorFilepath) {
-      toast({
-        title: "Error",
-        description: "No document is currently open in the editor.",
-        variant: "destructive",
-      })
-      return
-    }
-    setEditFilename(editorFilepath.split("/").pop())
-  }
-
-  const handleKnowledgeBaseAttachment = async (file) => {
-    // Add the file to attachmentFiles with "loading" status
-    const fileIndex = attachmentFiles.length
-    setAttachmentFiles((currentFiles) => [
-      ...currentFiles,
-      { name: file.name, filepath: file.path, status: "uploading" },
-    ])
-
-    try {
-      // Step 1. Download the file from S3
-      const response = await apiClient.get(`/s3/get-download-url?key=${encodeURIComponent(file.path)}`)
-      if (response.status !== 200) {
-        throw new Error(`Failed to get download URL: ${response.statusText}`)
-      }
-
-      const downloadUrl = response.data.url
-      if (!downloadUrl) {
-        throw new Error(`Failed to get download URL for file: ${file.name}`)
-      }
-      // Fetch the file content using the presigned URL
-      const fileResponse = await fetch(downloadUrl)
-      if (!fileResponse.ok) {
-        throw new Error(`Failed to download file: ${fileResponse.statusText}`)
-      }
-
-      const fileBlob = await fileResponse.blob()
-      const fileObject = new File([fileBlob], file.name, {
-        type: fileBlob.type || "application/octet-stream",
-      })
-      const formData = new FormData()
-      formData.append("file", fileObject)
-
-      // Step 2.Convert file to markdown
-      const convertResponse = await apiClient.post(`/document/convert-to-markdown`, formData)
-      if (convertResponse.status !== 200) {
-        throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
-      }
-      const content = await convertResponse.data
-
-      const filename_md = file.name.replace(/\.[^.]+$/, ".md")
-      const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
-      const mdBlob = new Blob([content], { type: "text/markdown" })
-      const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
-      await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
-
-      setAttachmentFiles((currentFiles) => {
-        const newFiles = [...currentFiles]
-        newFiles[fileIndex] = {
-          name: file.name,
-          filepath: file.path,
-          filepath_md: filepath_md,
-          status: "completed",
-        }
-        return newFiles
-      })
-    } catch (error) {
-      console.error(`Error processing knowledge base file ${file.name}:`, error)
-
-      // Remove the file from attachmentFiles
-      setAttachmentFiles((currentFiles) => {
-        const newFiles = [...currentFiles]
-        if (newFiles[fileIndex]) {
-          newFiles.splice(fileIndex, 1)
-        }
-        return newFiles
-      })
-
-      toast({
-        title: "Error",
-        description: `Failed to process file: ${file.name}`,
-        variant: "destructive",
-      })
-    }
-  }
-
-  const handleLocalAttachment = async (e) => {
-    const { validFiles, hasInvalidFiles } = validateFiles(e.target.files)
-
-    if (hasInvalidFiles) {
-      toast({
-        title: "Invalid file type",
-        description: "Only .doc, .docx, .txt, and .md files are allowed.",
-        variant: "destructive",
-      })
-    }
-
-    if (!validFiles.length) return
-
-    setIsUploading(true)
-
-    try {
-      // Add files to attachment state first with "uploading" status
-      setAttachmentFiles((currentFiles) => [
-        ...currentFiles,
-        ...validFiles.map((file) => ({
-          name: file.name,
-          status: "uploading",
-        })),
-      ])
-
-      for (let i = 0; i < validFiles.length; i++) {
-        const file = validFiles[i]
-        const fileIndex = attachmentFiles.length + i
-
-        try {
-          // Step 1: Upload file to S3
-          const filepath = await uploadFileToS3(file, S3Folder.CHAT_UPLOADS_ORIGINAL)
-
-          // Step 2: Convert file to markdown
-          const formData = new FormData()
-          formData.append("file", file)
-
-          const response = await apiClient.post(`/document/convert-to-markdown`, formData)
-          if (response.status !== 200) {
-            throw new Error(`Failed to convert file to markdown: ${response.statusText}`)
-          }
-          const content = await response.data
-
-          const filename_md = file.name.replace(/\.[^.]+$/, ".md")
-          const filepath_md = `${S3Folder.CHAT_UPLOADS_MARKDOWN}/${filename_md}`
-          const mdBlob = new Blob([content], { type: "text/markdown" })
-          const mdFile = new File([mdBlob], filename_md, { type: "text/markdown" })
-          await uploadFileToS3(mdFile, S3Folder.CHAT_UPLOADS_MARKDOWN)
-
-          // Update this specific file's status to completed and add the content
-          setAttachmentFiles((currentFiles) => {
-            const newFiles = [...currentFiles]
-            newFiles[fileIndex] = {
-              name: file.name,
-              filepath: filepath,
-              filepath_md: filepath_md,
-              status: "completed",
-            }
-            return newFiles
-          })
-        } catch (error) {
-          console.error(`Error processing file ${file.name}:`, error)
-
-          // Remove the failed file from attachmentFiles
-          setAttachmentFiles((currentFiles) => currentFiles.filter((_, index) => index !== fileIndex))
-
-          toast({
-            title: "Error",
-            description: `Failed to process ${file.name}. Please try again.`,
-            variant: "destructive",
-          })
-        }
-      }
-    } catch (error) {
-      console.error("Error processing attachments:", error)
-    } finally {
-      setIsUploading(false)
-    }
-  }
-
   const removeFile = (index) => {
     setAttachmentFiles((current) => current.filter((_, i) => i !== index))
+  }
+
+  const handleSearchKnowledge = () => {
+    const userMessage = {
+      role: "user",
+      content: "I want to search the knowledge base for 4 relevant documents.",
+    }
+    onSendMessage(userMessage)
+  }
+
+  /**
+   * @param {File[]} files
+   */
+  async function addAttachments(files) {
+    setAttachmentFiles((old) =>
+      old.concat(files.map((file) => ({ name: file.name, filepath: "", filepath_md: "", status: "uploading" }))),
+    )
+    for (const file of files) {
+      const formData = new FormData()
+      formData.set("file", file)
+      const response = await apiClient.post(`chat/${chatId}/upload`, { body: formData }).json()
+      setAttachmentFiles((old) =>
+        old.map((oldFile) =>
+          oldFile.name == response.file_name
+            ? {
+                name: response.file_name,
+                filepath: response.original_url,
+                filepath_md: response.markdown_url,
+                status: "completed",
+              }
+            : oldFile,
+        ),
+      )
+    }
   }
 
   /* START - Scrolling behaviour */
@@ -432,10 +295,7 @@ function ChatSection({ containerClassName = "" }) {
                   setMessage={setInputMessage}
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
-                  fileInputRef={fileInputRef}
-                  onEditFileAttachmentChange={handleEditFileAttachment}
-                  onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
-                  onLocalAttachmentChange={handleLocalAttachment}
+                  addAttachments={addAttachments}
                 />
               </div>
             </div>
