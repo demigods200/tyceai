@@ -61,14 +61,14 @@ function ChatSection({ containerClassName = "" }) {
         } else {
         }
       } catch (error) {
-        if (!(error instanceof CanceledError)) {
+        if (error !== "unmounting") {
           console.error("Error in chat initialization:", error)
         }
       }
     }
 
     initializeChat()
-    return () => abortController.abort()
+    return () => abortController.abort("unmounting")
   }, [chatId])
 
   const uploadEditorContent = async (filename, jsonContent, flatContent) => {
