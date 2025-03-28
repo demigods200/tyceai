@@ -1,10 +1,12 @@
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
-from sqlalchemy import ARRAY, ForeignKey, Identity, Index, String, Text, Computed, func, JSON
-from sqlalchemy.dialects.postgresql import TSVECTOR
+
 from pgvector.sqlalchemy import Vector
+from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, relationship
+
 
 class Base(DeclarativeBase):
     created_at: Mapped[datetime] = mapped_column(default=func.now())
@@ -43,7 +45,7 @@ class KnowledgeBaseDocument(Base):
     fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
     embedding: Mapped[list[float]] = mapped_column(Vector(3072), nullable=False)
 
-    __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using = 'gin'),)
+    __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
 
 
 class Chat(Base):
@@ -56,7 +58,8 @@ class Chat(Base):
 
 
 class ChatMessage(Base):
-    """ This table handles 3 types of messages: user, assistant, tool."""
+    """This table handles 3 types of messages: user, assistant, tool."""
+
     __tablename__: str = "chat_message"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
@@ -66,8 +69,8 @@ class ChatMessage(Base):
     chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
     # for role="user" message, our custom added fields, i.e. not native to OpenAI API
-    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default='{}', nullable=True)
-    attachments_md: Mapped[list[str]] = mapped_column(ARRAY(String), server_default='{}', nullable=True)
+    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
+    attachments_md: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
     edit_file: Mapped[str] = mapped_column(nullable=True)
     edit_file_md: Mapped[str] = mapped_column(nullable=True)
     edit_file_flat_structure: Mapped[str] = mapped_column(nullable=True)
@@ -76,6 +79,4 @@ class ChatMessage(Base):
     tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)
 
     # for role="tool" message
-    name: Mapped[str] = mapped_column(nullable=True)
-    args: Mapped[dict[str, bool | int | float | str]] = mapped_column(JSON, nullable=True)
     tool_call_id: Mapped[str] = mapped_column(nullable=True)

@@ -135,29 +135,6 @@ function ChatSection({ containerClassName = "" }) {
     }
   }
 
-  const handleGenerateContract = async () => {
-    // TODO: PROPER IMPLEMENTATION! DIDN'T CHECK
-    // setIsGenerating(true)
-    try {
-      onSendMessage(
-        {
-          role: "user",
-          content: "I want to generate document",
-        },
-        "generate",
-      )
-    } catch (error) {
-      console.error("Error generating document:", error)
-      toast({
-        title: "Error",
-        description: "Failed to generate document. Please try again.",
-        variant: "destructive",
-      })
-    } finally {
-      // setIsGenerating(false)
-    }
-  }
-
   const handleEditFileAttachment = async () => {
     if (!editorJSONContent || !editorFilepath) {
       toast({
@@ -388,12 +365,25 @@ function ChatSection({ containerClassName = "" }) {
 
       <div className={cn("max-w-4xl mx-auto flex flex-col h-full px-6", containerClassName)}>
         <div className="flex-1 space-y-6 pt-8 overflow-y-auto" ref={chatContainerRef} onScroll={handleScroll}>
-          {/*messages.map((message, index) => (
-            <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
-          ))*/}
-          {messages.map((message, index) => (
-            <Message key={message.id || `message-${index}`} {...message} toolName={messages[index - 1]?.name} />
-          ))}
+          {messages.map((message, index) => {
+            const prevMsg = messages[index - 1]
+            let props = {}
+            if (prevMsg) {
+              if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
+                props = {
+                  name: prevMsg.tool_calls.at(0).function.name,
+                  args: JSON.parse(prevMsg.tool_calls.at(0).function.arguments),
+                }
+              }
+              if (prevMsg.role === "tool") {
+                props = {
+                  toolResponse: true,
+                }
+              }
+            }
+
+            return <Message key={message.id || `message-${index}`} {...message} {...props} />
+          })}
           <div ref={messagesEndRef} /> {/* Scroll anchor */}
         </div>
 
@@ -444,7 +434,6 @@ function ChatSection({ containerClassName = "" }) {
                   onEditFileAttachmentChange={handleEditFileAttachment}
                   onKnowledgeBaseAttachmentChange={handleKnowledgeBaseAttachment}
                   onLocalAttachmentChange={handleLocalAttachment}
-                  onGenerateDocument={handleGenerateContract}
                 />
               </div>
             </div>

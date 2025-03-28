@@ -148,13 +148,12 @@ class ChatService:
         tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
     ) -> AsyncGenerator[dict[str, Any], None]:
         """Generate streaming response
-        can return either or both:
-        1) markdown content of assistant message
-        2) tool_calls of assistant message
-
+                can return either or both:
+                1) markdown content of assistant message
+                2) tool_calls of assistant message
         :param messages: List of chat messages
-        :param tool_choice: Which tool to use: none, auto, search, or edit
-        :return: Generator yielding response chunks
+                :param tool_choice: Which tool to use: none, auto, search, or edit
+                :return: Generator yielding response chunks
         """
         messages = await self.enhance_messages_content_with_attachments(messages)
         formatted_messages = self.format_messages_for_completion_api(messages)
@@ -195,6 +194,9 @@ class ChatService:
                     if hasattr(tool_call.function, "name") and tool_call.function.name:
                         current_tool_call = {"name": tool_call.function.name, "arguments": ""}
 
+                    if hasattr(tool_call, "id") and tool_call.id:
+                        tool_call_id = tool_call.id
+
                     # Accumulate arguments
                     if hasattr(tool_call.function, "arguments"):
                         accumulated_arguments += tool_call.function.arguments
@@ -205,7 +207,7 @@ class ChatService:
                         if current_tool_call and current_tool_call["name"]:  # Only yield if we have a valid name
                             current_tool_call["arguments"] = json.dumps(parsed_arguments)
                             extracted_tool_call = {
-                                "id": str(uuid4()),
+                                "id": tool_call_id,
                                 "type": "function",
                                 "function": current_tool_call,
                             }
@@ -227,10 +229,8 @@ class ChatService:
                 tool_messages.append(
                     {
                         "role": "tool",
-                        "id": tool_call_output["id"],
+                        "id": str(uuid4()),
                         "tool_call_id": tool_call_output["id"],
-                        "name": tool_call_output["name"],
-                        "args": tool_call_output["args"],
                         "content": tool_call_output["content"],
                     }
                 )
@@ -302,11 +302,9 @@ class ChatService:
         logger.warning("saving tool message")
         tool_message = ChatMessage(
             role="tool",
-            id=message.get("id", ""),
+            id=message.get("id"),
             content=message.get("content", ""),
             tool_call_id=message.get("tool_call_id", ""),
-            name=message.get("name", ""),
-            args=message.get("args"),
             chat_id=chat_id,
         )
         self.session.add(tool_message)
@@ -315,6 +313,4 @@ class ChatService:
             id=message.get("id"),
             role="tool",
             tool_call_id=message.get("tool_call_id", ""),
-            name=message.get("name"),
-            args=message.get("args"),
         )

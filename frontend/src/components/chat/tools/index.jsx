@@ -1,9 +1,7 @@
-import GenerateDocumentTool from "./GenerateDocumentTool"
 import KnowledgeBaseTool from "./KnowledgeBaseTool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,
-  generate_document_tool: GenerateDocumentTool,
 }
 
 export default function ToolMessage(props) {

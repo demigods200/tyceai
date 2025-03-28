@@ -20,7 +20,6 @@ function SearchBar({
   onEditFileAttachmentChange,
   onKnowledgeBaseAttachmentChange,
   onLocalAttachmentChange,
-  onGenerateDocument,
 }) {
   const [isFileSelectorOpen, setIsFileSelectorOpen] = useState(false)
   const [mode, setMode] = useState("auto")
@@ -69,17 +68,6 @@ function SearchBar({
             onClick={() => setMode((mode) => (mode !== "search" ? "search" : "auto"))}>
             <Image src="/knowledge-base-blue.svg" alt="Search Knowledge" width={16} height={16} className="mr-2" />
             Search
-          </Button>
-
-          <div className="h-5 w-[1px] bg-gray-200 my-auto" />
-
-          <Button
-            variant="default"
-            size="sm"
-            className="bg-transparent text-black font-semibold hover:bg-white"
-            onClick={onGenerateDocument}>
-            <Image src="/ai.svg" alt="Generate Document" width={16} height={16} className="mr-2" />
-            Generate
           </Button>
         </div>
 

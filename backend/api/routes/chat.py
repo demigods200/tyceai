@@ -12,6 +12,7 @@ from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
 from models.chat import UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
+from tools.knowledge_base import knowledge_base_tool
 from utils.supabase import SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -114,20 +115,22 @@ async def send_message(
                 logger.warning(tool_calls)
                 tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
                 for idx, tool_message in enumerate(tool_messages):
-
                     # taking content out before sending to user and db
-                    content = tool_message.pop("content")
-                    generated_messages.append(tool_message)
+                    content: str = tool_message.pop("content")
+
+                    # modify tool content based on requirements
+                    if tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__:
+                        tool_message["content"] = json.dumps(
+                            list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
+                        )
+                        generated_messages.append(tool_message)
 
                     yield json.dumps(generated_messages) + DELIMITER
 
-                    logger.warning(tool_message)
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
 
                     # putting content back for assistant message context
-                    logger.warning("updating here ===")
                     tool_db_message.content = content
-                    logger.warning("appending here ===")
                     messages.append(tool_db_message)
 
                     # separate assistant message for each tool_call
@@ -145,53 +148,3 @@ async def send_message(
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
-# def call_generate_tool(
-#     chat_id: str, chat_messages: list[ChatMessage], current_user: SupabaseUser, session: DatabaseSession
-# ):
-#     async def save_to_db(tool_calls: list[ToolCall]):
-#         s3_client = boto3.client(
-#             "s3",
-#             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-#             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-#             region_name=settings.AWS_REGION,
-#             endpoint_url=settings.s3_endpoint,
-#         )
-#         for tool_call in tool_calls:
-#             document_id = datetime.now(timezone.utc).strftime("%Y-%m-%d:%H-%M-%S")
-#             document_url = f"{current_user.id}/documents/{document_id}.tyce"
-#             _ = s3_client.put_object(
-#                 Bucket=settings.s3_bucket_name,
-#                 Key=document_url,
-#                 Body=tool_call["content"],
-#                 ContentType="application/json",
-#             )
-#             tool_message = ChatMessage(
-#                 role="tool",
-#                 name=tool_call.get("name"),
-#                 args=tool_call.get("args"),
-#                 content=document_url,
-#                 chat_id=chat_id,
-#             )
-#             session.add(tool_message)
-#             await session.commit()
-#
-#     messages = format_messages(
-#         system_prompt="You are a document prompt preparation tool, from user messages try to craft meticulous detailed prompt to create beautiful document.",
-#         messages=chat_messages,
-#     )
-#
-#     client = OpenAI()
-#
-#     completion = client.chat.completions.create(
-#         model="gpt-4o",
-#         messages=messages,
-#         tools=create_openai_tools(generate_document_tool, ignore=["user_id", "session"]),
-#         stream=True,
-#         tool_choice="required",
-#     )
-#
-#     stream = stream_toolcall(completion, callback=save_to_db, user_id=current_user.id)
-#
-#     return stream
