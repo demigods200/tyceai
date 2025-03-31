@@ -190,7 +190,7 @@ You have access to 2 tools at your disposal: 1) search_knowledge_base, 2) edit. 
                 temperature=0.1,
                 tools=self.tools,
                 tool_choice=openai_tool_choice,
-                parallel_tool_calls=True,
+                parallel_tool_calls=False,
             )
 
             tool_calls: list[dict[str, Any]] = []

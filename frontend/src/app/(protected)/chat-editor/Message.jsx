@@ -84,6 +84,9 @@ function EditToolCall({ args, index }) {
 
   return (
     <div className="border border-gray-300 rounded-md p-4 my-2 bg-white relative">
+      <div className="absolute top-2 left-2 text-sm font-medium text-gray-600">
+        {functionArguments.edit_operation_type}
+      </div>
       <button
         onClick={handleApply}
         disabled={isApplying || !currentFlatContent}

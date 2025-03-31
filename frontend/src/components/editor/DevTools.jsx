@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react"
 import { useCurrentEditor } from "@tiptap/react"
-
 import applyDevTools from "prosemirror-dev-tools"
 
 /**

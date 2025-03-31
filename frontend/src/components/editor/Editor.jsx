@@ -5,15 +5,15 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
-import { previewEdit } from "@/components/editor/AIEdits"
+import { previewEdit } from "@/components/editor/AIEditFunctions"
 import { Spinner } from "@/components/ui/spinner"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import ActionBar from "./action-bar"
+import { DevTools } from "./DevTools"
 import TiptapEditor from "./TiptapEditor"
 import { getFlatContentOnPageLevel } from "./utils"
 import WorkflowSidebar from "./WorkflowSidebar"
-import { DevTools } from "./DevTools"
 
 function getEmptyDocumentContent() {
   return {

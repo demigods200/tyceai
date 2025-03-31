@@ -135,4 +135,56 @@
   /* li:has(ul, ol) { */
   /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
   /* } */
+
+  .ai-edit-wrapper {
+    position: relative;
+    margin: 0.5em 0;
+    padding: 2px;
+    border-radius: 4px;
+  }
+
+  .ai-edit-highlight {
+    background-color: rgba(144, 238, 144, 0.3);
+    outline: 1px solid rgba(60, 179, 113, 0.5);
+    outline-offset: -1px; /* Keep outline inside the padding */
+  }
+
+  .ai-edit-actions {
+    position: absolute;
+    top: -20px;
+    right: 5px;
+    display: flex;
+    gap: 5px;
+    background: white;
+    padding: 3px 5px;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    z-index: 10;
+    transition: opacity 0.15s ease-in-out;
+  }
+
+  .ai-edit-actions button {
+    padding: 2px 8px;
+    font-size: 0.8rem;
+    line-height: 1.2;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    background-color: #f8f8f8;
+    white-space: nowrap;
+  }
+  .ai-edit-actions button:hover {
+    background-color: #eee;
+    border-color: #bbb;
+  }
+
+  .edit-accept-btn {
+    color: #28a745; /* Green */
+    border-color: #b8dbc0;
+  }
+
+  .edit-reject-btn {
+    color: #dc3545; /* Red */
+    border-color: #f1c1c6;
+  }
 }
