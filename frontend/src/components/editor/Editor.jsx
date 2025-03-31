@@ -13,6 +13,7 @@ import ActionBar from "./action-bar"
 import TiptapEditor from "./TiptapEditor"
 import { getFlatContentOnPageLevel } from "./utils"
 import WorkflowSidebar from "./WorkflowSidebar"
+import { DevTools } from "./DevTools"
 
 function getEmptyDocumentContent() {
   return {
@@ -206,6 +207,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
         <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
           <AutoSave />
           <EditOperationsProcessor />
+          <DevTools />
         </TiptapEditor>
       )}
     </div>
