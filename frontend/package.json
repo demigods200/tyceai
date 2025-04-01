@@ -64,6 +64,7 @@
     "ky": "^1.7.5",
     "lucide-react": "^0.454.0",
     "metal-icons": "^0.2.3",
+    "nanoid": "^5.1.5",
     "next": "15.0.2",
     "next-auth": "^4.24.10",
     "prosemirror-docx": "^0.2.0",

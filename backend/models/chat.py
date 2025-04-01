@@ -112,19 +112,3 @@ class ChatAttachmentResponse(BaseModel):
     original_url: str
     markdown_url: str
     file_name: str
-
-
-class Operation(BaseModel):
-    content: str
-
-
-class EditOperation(BaseModel):
-    insert_operation: Operation
-    delete_operation: Operation
-    range: dict[str, int]
-
-
-class RegenerateEditRequest(BaseModel):
-    edit_operation: EditOperation
-    previous_document_flat_structure: str
-    current_document_flat_structure: str

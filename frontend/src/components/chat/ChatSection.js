@@ -431,7 +431,7 @@ function ChatSection({ chatId, onSendMessage, containerClassName = "" }) {
             <ChatMessage key={message.id || `message-${index}`} message={message} messages={messages} />
           ))*/}
           {messages.map((message, index) => (
-            <Message key={message.id || `message-${index}`} {...message} index={index} />
+            <Message key={message.id || `message-${index}`} {...message} />
           ))}
           <div ref={messagesEndRef} /> {/* Scroll anchor */}
         </div>

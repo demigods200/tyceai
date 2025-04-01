@@ -32,6 +32,7 @@ import "./editor.css"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import { AIDeletion } from "@/tiptap/extensions/AIEdit/AIDeletion"
 import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
+import { UniqueID } from "@/tiptap/extensions/AIEdit/UniqueID"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
@@ -125,6 +126,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         AIEdit,
         AIDeletion,
         AIInsertion,
+        UniqueID,
       ]}
       immediatelyRender={false}
       content={content}

@@ -63,7 +63,7 @@ export function getNodePath(doc, targetNode, targetPos) {
 
 /**
  * Creates a flattened representation of the document structure in single level of a Page node
- * showing node types, positions, and content
+ * showing node types, IDs, positions, and content
  *
  * @param {Editor} editor - The Tiptap editor instance
  * @returns {string} - Formatted string representation of document structure
@@ -75,8 +75,8 @@ export const getFlatContentOnPageLevel = (editor) => {
 
   let map = `<flattened-document-description>
 Flattened Document Structure below in the following format:
-[json_pointer] NodeBlockType (range: a-b)
-where json_pointer is the JSON pointer path to the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types, and a and b in range is starting and end positions of the Range of ProseMirror's NodeBlock.
+[node_id] NodeBlockType (range: a-b)
+where node_id is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types, and a and b in range is starting and end positions of the Range of ProseMirror's NodeBlock.
 </flattened-document-description>
 <flattened-document-content>
 `
@@ -90,7 +90,7 @@ where json_pointer is the JSON pointer path to the NodeBlock, NodeBlockType is o
   pageNode.forEach((node, offset) => {
     const absolutePos = 1 + offset
     const from = offset
-    const to = offset + node.nodeSize
+    const to = from + node.nodeSize
 
     let content = ""
 
@@ -108,8 +108,9 @@ where json_pointer is the JSON pointer path to the NodeBlock, NodeBlockType is o
       return
     }
 
-    const jsonPointer = getNodePath(editor.state.doc, node, absolutePos)
-    map += `[${jsonPointer}] ${node.type.name} (range: ${from}-${to}):\n${content}\n\n`
+    const nodeId = node.attrs["data-node-id"] || "NO_ID" // Get the node ID, provide fallback
+
+    map += `[${nodeId}] ${node.type.name} (range: ${from}-${to}):\n${content}\n\n`
   })
 
   map += `</flattened-document-content>`

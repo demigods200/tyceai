@@ -3,32 +3,61 @@ import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
 import { createNodeFromContent } from "@tiptap/core"
 
 /**
- * Applies an AI edit operation (insert, delete, or replace) to the document.
- * Conditionally creates AIDeletion/AIInsertion nodes based on content,
- * wraps them in an AIEdit node (if at least one operation has content),
- * and replaces content within the specified range.
+ * Finds the position and node object for a given data-node-id attribute.
+ * @param {import('@tiptap/pm/model').Node} doc The ProseMirror document node.
+ * @param {string} nodeId The data-node-id to search for.
+ * @returns {{pos: number, node: import('@tiptap/pm/model').Node} | null} The position and node, or null if not found.
+ */
+export function findNodePosById(doc, nodeId) {
+  let found = null
+  if (!nodeId) return null
+
+  doc.descendants((node, pos) => {
+    if (node.attrs["data-node-id"] === nodeId) {
+      found = { pos, node }
+      return false // Stop searching once found
+    }
+    return true // Continue searching otherwise
+  })
+  return found
+}
+
+/**
+ * Applies an AI edit operation (insert, delete, or replace) to the document
+ * based on a target node ID.
  */
 export function applyEditOperation(editor, operation) {
   const { state, view, schema } = editor
-  const { delete_operation, insert_operation, range } = operation
+  const { node_id, delete_operation, insert_operation } = operation
 
-  // --- 1. Validate Range ---
-  if (range?.from == null || range?.to == null || range.from < 0 || range.to < range.from) {
-    console.error("Invalid range provided for AI edit:", range)
-    toast({ title: "Edit Error", description: "Invalid edit range received.", variant: "destructive" })
+  // --- 1. Validate Node ID ---
+  if (!node_id) {
+    console.error("Missing node_id for AI edit:", operation)
+    toast({ title: "Edit Error", description: "No target node ID provided.", variant: "destructive" })
     return
   }
-  if (range.to > state.doc.content.size) {
-    console.error("Edit range exceeds document size:", range, "Doc size:", state.doc.content.size)
-    toast({ title: "Edit Error", description: "Edit range is outside document.", variant: "destructive" })
+
+  // --- 2. Find Node by ID ---
+  const targetNodeInfo = findNodePosById(state.doc, node_id)
+
+  if (!targetNodeInfo) {
+    console.error(`Node with ID "${node_id}" not found in the document.`)
+    toast({
+      title: "Edit Error",
+      description: `Target node (ID: ${node_id}) not found. It might have been deleted.`,
+      variant: "destructive",
+    })
     return
   }
+
+  const { pos, node } = targetNodeInfo
+  const range = { from: pos, to: pos + node.nodeSize } // Calculate range from found node
 
   const tr = state.tr
   const editId = generateAIEditId()
-  const childrenNodes = [] // Array to hold actual child nodes
+  const childrenNodes = []
 
-  // --- 2. Conditionally Prepare Deletion Node ---
+  // --- 3. Conditionally Prepare Deletion Node ---
   let deletionNode = null
   const deleteHtml = delete_operation?.content || ""
   if (deleteHtml.trim() !== "") {
@@ -36,10 +65,9 @@ export function applyEditOperation(editor, operation) {
       const deletionContent = createNodeFromContent(deleteHtml, schema, {
         parseOptions: { preserveWhitespace: "full" },
       })
-      // Only create node if parsing resulted in actual content
       if (deletionContent && (!deletionContent.isText || deletionContent.textContent.trim())) {
         deletionNode = schema.nodes.aiDeletion.create({}, deletionContent)
-        childrenNodes.push(deletionNode) // Add to children list
+        childrenNodes.push(deletionNode)
       } else {
         console.warn("Parsed deletion HTML resulted in empty content, skipping deletion node.")
       }
@@ -53,7 +81,7 @@ export function applyEditOperation(editor, operation) {
     }
   }
 
-  // --- 3. Conditionally Prepare Insertion Node ---
+  // --- 4. Conditionally Prepare Insertion Node ---
   let insertionNode = null
   const insertHtml = insert_operation?.content || ""
   if (insertHtml.trim() !== "") {
@@ -63,7 +91,7 @@ export function applyEditOperation(editor, operation) {
       })
       if (insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())) {
         insertionNode = schema.nodes.aiInsertion.create({}, insertionContent)
-        childrenNodes.push(insertionNode) // Add to children list
+        childrenNodes.push(insertionNode)
       } else {
         console.warn("Parsed insertion HTML resulted in empty content, skipping insertion node.")
       }
@@ -77,26 +105,20 @@ export function applyEditOperation(editor, operation) {
     }
   }
 
-  // --- 4. Check if any operation produced content ---
+  // --- 5. Check if any operation produced content ---
   if (childrenNodes.length === 0) {
     console.warn("AI Edit resulted in no content for deletion or insertion. Aborting edit application.")
     toast({ title: "Empty Edit", description: "The AI edit didn't contain any changes.", variant: "warning" })
-    return // Don't apply an empty edit
+    return
   }
 
-  // --- 5. Create the Main AIEdit Node ---
-  // Pass the conditionally populated childrenNodes array
-  const aiEditNode = schema.nodes.AIEdit.create(
-    { "data-ai-edit-id": editId },
-    childrenNodes, // Array contains [deletion], [insertion], or [deletion, insertion]
-  )
+  // --- 6. Create the Main AIEdit Node ---
+  const aiEditNode = schema.nodes.AIEdit.create({ "data-ai-edit-id": editId }, childrenNodes)
 
-  // --- 6. Replace Content in Range ---
+  // --- 7. Replace Content in Range (using the range derived from node_id) ---
   tr.replaceWith(range.from, range.to, aiEditNode)
-
-  // --- 7. Dispatch ---
   view.dispatch(tr)
   console.log(
-    `Applied AI Edit (ID: ${editId}) with children: ${childrenNodes.map((n) => n.type.name).join(", ")} at range [${range.from}, ${range.to}]`,
+    `Applied AI Edit (ID: ${editId}) for Node ID: ${node_id} with children: ${childrenNodes.map((n) => n.type.name).join(", ")} at range [${range.from}, ${range.to}]`,
   )
 }

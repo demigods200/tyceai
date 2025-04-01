@@ -81,14 +81,18 @@ edit_tool_response_second_gen: ToolDefinition = {
     "type": "function",
     "function": {
         "name": "edit",
-        "description": "This tool `edit` can be used to edit a block in the Tiptap Editor document."
-        "It can delete and insert operations in the document. Each operation works on a single Node block that is given in the `flattened_structure`."
-        "Either delete or insert operation has to be provided, both can also be provided. Note that in case both are provided, then it becomes a 'replace' operation which consists of deletion and insertion, delete operation first executed and then insert operation is executed.",
+        "description": "This tool `edit` applies changes to a specific block in the Tiptap Editor document identified by its unique `node_id`. "
+        "It performs delete and/or insert operations on the target block. The `flattened_structure` provided in the context contains the `node_id` for each available block. "
+        "If both delete and insert operations are provided, it acts as a 'replace' operation (delete first, then insert). At least one operation (delete or insert) must have non-empty content.",
         "parameters": {
             "type": "object",
-            "required": ["delete_operation", "insert_operation", "json_pointer"],
+            "required": ["node_id", "delete_operation", "insert_operation"],
             "additionalProperties": False,
             "properties": {
+                "node_id": {
+                    "type": "string",
+                    "description": "The unique identifier (`data-node-id`) of the document node block to be edited. This ID must correspond to one of the `node_id` values present in the `flattened_structure` provided in the prompt context.",
+                },
                 "delete_operation": {
                     "type": "object",
                     "required": ["content"],
@@ -96,7 +100,7 @@ edit_tool_response_second_gen: ToolDefinition = {
                     "properties": {
                         "content": {
                             "type": "string",
-                            "description": "Content to be delete in HTML format. This content can be either: 1) empty string if no delete operation is performed, 2) content from the document at the json_pointer location which is to be deleted.",
+                            "description": "HTML content to represent the original state if this node is being deleted or replaced. Provide an empty string if only inserting.",
                         },
                     },
                 },
@@ -107,26 +111,7 @@ edit_tool_response_second_gen: ToolDefinition = {
                     "properties": {
                         "content": {
                             "type": "string",
-                            "description": "The new content in HTML format. This content can be either: 1) empty string if no insert operation is performed, or 2) new content that will be inserted at the json_pointer location.",
-                        },
-                    },
-                },
-                "range": {
-                    "type": "object",
-                    "required": ["from", "to"],
-                    "additionalProperties": False,
-                    "description": "The range of the edit in the document."
-                    "If the edit is only a deletion operation, the the from and to positions should refer to one of the node blocks in the `flattened_structure`."
-                    "If the edit is only an insertion operation, then the `from` and `to` positions should be the same number and refer to one of the 'ends` of the node block in the `flattened_structure`."
-                    "If the edit is a replace operation (i.e. deletion + insertion), then the `from` and `to` positions should refer to one of the node blocks in the `flattened_structure` which will be replaced by the new content.",
-                    "properties": {
-                        "from": {
-                            "type": "integer",
-                            "description": "Starting position of the edit of the Range in the document where edit will be applied. You can only reference the position of a single node block given in the `flattened_structure`.",
-                        },
-                        "to": {
-                            "type": "integer",
-                            "description": "Ending position of the edit of the Range in the document where edit will be applied. You can only reference the position of a single node block given in the `flattened_structure`.",
+                            "description": "New HTML content to be inserted. Provide an empty string if only deleting.",
                         },
                     },
                 },

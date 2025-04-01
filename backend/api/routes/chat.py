@@ -3,14 +3,14 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import EditOperation, RegenerateEditRequest, ToolCall, UpdateChatMessageRequest, UserMessage
+from models.chat import UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from utils.supabase import SupabaseUser
 
@@ -129,30 +129,3 @@ async def send_message(
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
-def update_edit_operation(
-    edit_operation: EditOperation, previous_document_flat_structure: str, current_document_flat_structure: str
-) -> EditOperation:
-    return edit_operation
-
-
-@router.post("/regenerate-edit")
-async def regenerate_edit(
-    request: RegenerateEditRequest,
-    current_user: SupabaseUser,
-) -> EditOperation:
-    """
-    Re-generates the edit operation to ensure it's compatible with the current document state.
-    Returns the updated edit operation arguments.
-    """
-    try:
-        new_edit_operation = update_edit_operation(
-            request.edit_operation, request.previous_document_flat_structure, request.current_document_flat_structure
-        )
-
-        return new_edit_operation
-
-    except Exception as e:
-        logger.error(f"Error applying edit: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to apply edit")

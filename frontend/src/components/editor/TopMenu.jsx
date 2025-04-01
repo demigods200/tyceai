@@ -116,20 +116,20 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     }}>
                     Tyce Doc or Template (.{TyceFile.Document} or .{TyceFile.DocumentTemplate})
                   </MenubarItem>
-                  {pathname === "/tiptap" && (
-                    <MenubarItem
-                      onSelect={() => {
-                        const flatDoc = getFlatContentOnPageLevel(editor)
-                        // Download as .txt file
-                        const blob = new Blob([flatDoc], { type: "text/plain" })
-                        const link = document.createElement("a")
-                        link.href = window.URL.createObjectURL(blob)
-                        link.download = name + "_structure.txt"
-                        link.click()
-                      }}>
-                      Get Flattened Document (.txt)
-                    </MenubarItem>
-                  )}
+                  {/* {pathname === "/tiptap" && ( */}
+                  <MenubarItem
+                    onSelect={() => {
+                      const flatDoc = getFlatContentOnPageLevel(editor)
+                      // Download as .txt file
+                      const blob = new Blob([flatDoc], { type: "text/plain" })
+                      const link = document.createElement("a")
+                      link.href = window.URL.createObjectURL(blob)
+                      link.download = name + "_structure.txt"
+                      link.click()
+                    }}>
+                    Get Flattened Document (.txt)
+                  </MenubarItem>
+                  {/* )} */}
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>
