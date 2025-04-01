@@ -114,10 +114,14 @@ class ChatAttachmentResponse(BaseModel):
     file_name: str
 
 
-class EditOperation(BaseModel):
-    edit_operation_type: Literal["replace", "insert", "delete"]
+class Operation(BaseModel):
     content: str
-    json_pointer: str
+
+
+class EditOperation(BaseModel):
+    insert_operation: Operation
+    delete_operation: Operation
+    range: dict[str, int]
 
 
 class RegenerateEditRequest(BaseModel):

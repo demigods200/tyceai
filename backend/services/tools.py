@@ -77,6 +77,65 @@ edit_tool_response: ToolDefinition = {
 }
 
 
+edit_tool_response_second_gen: ToolDefinition = {
+    "type": "function",
+    "function": {
+        "name": "edit",
+        "description": "This tool `edit` can be used to edit a block in the Tiptap Editor document."
+        "It can delete and insert operations in the document. Each operation works on a single Node block that is given in the `flattened_structure`."
+        "Either delete or insert operation has to be provided, both can also be provided. Note that in case both are provided, then it becomes a 'replace' operation which consists of deletion and insertion, delete operation first executed and then insert operation is executed.",
+        "parameters": {
+            "type": "object",
+            "required": ["delete_operation", "insert_operation", "json_pointer"],
+            "additionalProperties": False,
+            "properties": {
+                "delete_operation": {
+                    "type": "object",
+                    "required": ["content"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "content": {
+                            "type": "string",
+                            "description": "Content to be delete in HTML format. This content can be either: 1) empty string if no delete operation is performed, 2) content from the document at the json_pointer location which is to be deleted.",
+                        },
+                    },
+                },
+                "insert_operation": {
+                    "type": "object",
+                    "required": ["content"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "content": {
+                            "type": "string",
+                            "description": "The new content in HTML format. This content can be either: 1) empty string if no insert operation is performed, or 2) new content that will be inserted at the json_pointer location.",
+                        },
+                    },
+                },
+                "range": {
+                    "type": "object",
+                    "required": ["from", "to"],
+                    "additionalProperties": False,
+                    "description": "The range of the edit in the document."
+                    "If the edit is only a deletion operation, the the from and to positions should refer to one of the node blocks in the `flattened_structure`."
+                    "If the edit is only an insertion operation, then the `from` and `to` positions should be the same number and refer to one of the 'ends` of the node block in the `flattened_structure`."
+                    "If the edit is a replace operation (i.e. deletion + insertion), then the `from` and `to` positions should refer to one of the node blocks in the `flattened_structure` which will be replaced by the new content.",
+                    "properties": {
+                        "from": {
+                            "type": "integer",
+                            "description": "Starting position of the edit of the Range in the document where edit will be applied. You can only reference the position of a single node block given in the `flattened_structure`.",
+                        },
+                        "to": {
+                            "type": "integer",
+                            "description": "Ending position of the edit of the Range in the document where edit will be applied. You can only reference the position of a single node block given in the `flattened_structure`.",
+                        },
+                    },
+                },
+            },
+        },
+    },
+}
+
+
 # edit_tool: ToolDefinition = {
 #     "type": "function",
 #     "function": {

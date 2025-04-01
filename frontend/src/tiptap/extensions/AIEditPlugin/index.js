@@ -1,3 +1,4 @@
+import { Fragment } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
@@ -51,7 +52,14 @@ function acceptAIEdit(view, pos, id) {
     return // Stop if validation fails
   }
 
-  const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, node.content)
+  // Find the insertion node *if it exists*
+  const insertionNode = node.content.content.find((child) => child.type.name === "aiInsertion")
+  let replacementContent = Fragment.empty // Default to empty
+  if (insertionNode) {
+    replacementContent = insertionNode.content // Use insertion content if it exists
+  }
+  // Replace the entire AIEdit node with the insertion content (or empty)
+  const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, replacementContent)
   view.dispatch(transaction)
 }
 
@@ -72,7 +80,14 @@ function rejectAIEdit(view, pos, id) {
     return // Stop if validation fails
   }
 
-  const transaction = state.tr.delete(pos, pos + node.nodeSize)
+  // Find the deletion node *if it exists*
+  const deletionNode = node.content.content.find((child) => child.type.name === "aiDeletion")
+  let replacementContent = Fragment.empty // Default to empty
+  if (deletionNode) {
+    replacementContent = deletionNode.content // Use deletion content (original) if it exists
+  }
+  // Replace the entire AIEdit node with the deletion content (or empty)
+  const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, replacementContent)
   view.dispatch(transaction)
 }
 
@@ -129,7 +144,7 @@ function createActionWidget(pos, id, view) {
 }
 
 /**
- * This plugin manages 2 AI Edit Decorations: Node Highlight and Action Buttons.
+ * This plugin manages 2 AI Edit Decorations: Deletion/Insertion Highlight and Accept/Reject Buttons.
  * @param {object} options - Plugin configuration options.
  * @param {import("@tiptap/core").Editor} options.editor - The Tiptap editor instance. This is crucial for accessing the view.
  * @returns {Plugin} The configured ProseMirror plugin instance.
@@ -137,8 +152,6 @@ function createActionWidget(pos, id, view) {
 export const AIEditPlugin = (options = {}) => {
   const { editor } = options
 
-  // Ensure the editor instance was actually passed. Without it, the plugin cannot function
-  // correctly as it needs the view for dispatching actions and potentially other operations.
   if (!editor) {
     console.error("AIEdit Plugin requires the editor instance, but none was provided.")
     // Return a minimal, inactive plugin to avoid crashing Tiptap initialization
@@ -167,11 +180,9 @@ export const AIEditPlugin = (options = {}) => {
     },
 
     props: {
-      // Provides decorations to the ProseMirror view based on the current plugin state.
       // This function is called whenever the view needs to redraw decorations.
       decorations(state) {
         const { doc } = state
-        // Get the current list of edits from this plugin's state
         const pluginState = this.getState(state)
 
         // If state is not ready or there are no edits, return an empty set

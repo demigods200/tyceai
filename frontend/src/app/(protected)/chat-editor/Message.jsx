@@ -84,8 +84,8 @@ function EditToolCall({ args, index }) {
 
   return (
     <div className="border border-gray-300 rounded-md p-4 my-2 bg-white relative">
-      <div className="absolute top-2 left-2 text-sm font-medium text-gray-600">
-        {functionArguments.edit_operation_type}
+      <div>
+        {functionArguments.range.from}-{functionArguments.range.to}
       </div>
       <button
         onClick={handleApply}
@@ -93,7 +93,12 @@ function EditToolCall({ args, index }) {
         className="absolute top-2 right-2 px-3 py-1 bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:bg-gray-400 disabled:cursor-not-allowed">
         {isApplying ? "Applying..." : "Apply"}
       </button>
-      <div dangerouslySetInnerHTML={{ __html: functionArguments.content }} className="mt-6" />
+
+      <div
+        dangerouslySetInnerHTML={{ __html: functionArguments.delete_operation.content }}
+        className="mt-6 bg-red-200"
+      />
+      <div dangerouslySetInnerHTML={{ __html: functionArguments.insert_operation.content }} className="bg-green-200" />
     </div>
   )
 }

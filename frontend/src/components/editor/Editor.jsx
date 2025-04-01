@@ -5,7 +5,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
-import { previewEdit } from "@/components/editor/AIEditFunctions"
+import { applyEditOperation } from "@/components/editor/AIEditFunctions"
 import { Spinner } from "@/components/ui/spinner"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
@@ -177,7 +177,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
 
       // Process all pending edit operations
       editOperations.forEach((operation) => {
-        previewEdit(editor, operation)
+        applyEditOperation(editor, operation)
       })
 
       // Clear the operations after processing

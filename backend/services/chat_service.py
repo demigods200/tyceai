@@ -12,7 +12,7 @@ from config import settings
 from db.models import Chat, ChatMessage
 from db.session import AsyncSession
 from models.chat import AssistantMessage, ChatRequest, Message, ToolCall, ToolMessage, UserMessage
-from services.tools import ToolDefinition, edit_tool_call, edit_tool_response, search_knowledge_base_tool
+from services.tools import ToolDefinition, edit_tool_response, edit_tool_response_second_gen, search_knowledge_base_tool
 from tools.edit import edit_tool
 from tools.search_knowledge import search_knowledge_base
 from tools.utils import execute_tool_calls, function_to_tool_schema
@@ -30,7 +30,8 @@ class ChatService:
         self.tool_registry: dict[str, Callable] = {"search_knowledge_base": search_knowledge_base, "edit": edit_tool}
         self.tools: list[ToolDefinition] = [
             function_to_tool_schema(search_knowledge_base, ignore=["user_id", "session"]),
-            edit_tool_response,
+            # edit_tool_response,
+            edit_tool_response_second_gen,
         ]
 
     def get_system_prompt(self) -> str:

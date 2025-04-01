@@ -2,21 +2,20 @@ import { AIEditPlugin } from "@/tiptap/extensions/AIEditPlugin"
 import { mergeAttributes, Node } from "@tiptap/core"
 import { v4 as uuidv4 } from "uuid"
 
+import { AIDeletion } from "./AIDeletion"
+import { AIInsertion } from "./AIInsertion"
+
 export function generateAIEditId() {
   return uuidv4()
 }
 
 export const AIEdit = Node.create({
-  // Example of AI Edit node in HTML:
-  // <div class="ai-edit-wrapper" data-edit-id="edit-id">
-  //   <!-- content -->
-  // </div>
   name: "AIEdit",
 
   group: "block",
-  content: "block+", // must have one or more blocks
-  defining: true,
-  isolating: true,
+  content: `${AIDeletion.name}? ${AIInsertion.name}?`,
+  defining: true, // This node defines a specific edit unit
+  isolating: true, // Isolate the edit content from surroundings
 
   addAttributes() {
     return {
@@ -47,12 +46,10 @@ export const AIEdit = Node.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0]
+    return ["div", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0] // 0 renders child content
   },
 
   addProseMirrorPlugins() {
-    return [
-      AIEditPlugin({ editor: this.editor }), // Pass editor instance via options
-    ]
+    return [AIEditPlugin({ editor: this.editor })]
   },
 })
