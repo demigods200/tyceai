@@ -4,6 +4,8 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import { BookOpenCheckIcon } from "lucide-react"
 import ReactMarkdown from "react-markdown"
 
+import HtmlRenderer from "@/components/shared/HtmlRenderer"
+
 export default function Message({ role, ...props }) {
   if (role === "user") {
     return <UserMessage {...props} />
@@ -71,15 +73,13 @@ function EditToolCall({ args }) {
       </button>
 
       {functionArguments.delete_operation?.content && (
-        <div className="mt-6 p-2 bg-red-100 border border-red-200 rounded text-red-800 text-xs line-through overflow-hidden max-h-20">
-          <span className="font-semibold">[Delete]</span>
-          <div dangerouslySetInnerHTML={{ __html: functionArguments.delete_operation.content }} />
+        <div className="mt-6 p-2 bg-red-100 border border-red-200 rounded overflow-hidden">
+          <HtmlRenderer htmlContent={functionArguments.delete_operation.content} />
         </div>
       )}
       {functionArguments.insert_operation?.content && (
-        <div className="mt-2 p-2 bg-green-100 border border-green-200 rounded text-green-800 text-xs overflow-hidden max-h-20">
-          <span className="font-semibold">[Insert]</span>
-          <div dangerouslySetInnerHTML={{ __html: functionArguments.insert_operation.content }} />
+        <div className="mt-2 p-2 bg-green-100 border border-green-200 rounded  overflow-hidden">
+          <HtmlRenderer htmlContent={functionArguments.insert_operation.content} />
         </div>
       )}
     </div>
