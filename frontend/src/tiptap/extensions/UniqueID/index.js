@@ -66,7 +66,6 @@ export const UniqueID = Extension.create({
                   newId = nanoid(NODE_ID_LENGTH)
                 }
 
-                // console.log(`Assigning ID ${newId} to ${node.type.name} at pos ${pos}`)
                 tr.setNodeAttribute(pos, "data-node-id", newId)
                 generatedIdsThisTransaction.add(newId)
                 modified = true
