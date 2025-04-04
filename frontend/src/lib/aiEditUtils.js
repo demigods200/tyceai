@@ -1,5 +1,5 @@
 import { toast } from "@/hooks/use-toast"
-import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
+import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { createNodeFromContent } from "@tiptap/core"
 import { DOMSerializer } from "prosemirror-model"
 

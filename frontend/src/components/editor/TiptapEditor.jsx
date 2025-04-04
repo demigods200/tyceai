@@ -29,13 +29,13 @@ import TopMenu from "./TopMenu"
 
 import "./editor.css"
 
-import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import { AIDeletion } from "@/tiptap/extensions/AIEdit/AIDeletion"
+import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
-import { UniqueID } from "@/tiptap/extensions/AIEdit/UniqueID"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
+import { UniqueID } from "@/tiptap/extensions/UniqueID"
 
 import BubbleMenu from "./BubbleMenu"
 import Ruler from "./Ruler"

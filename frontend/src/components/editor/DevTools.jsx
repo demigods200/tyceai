@@ -6,7 +6,7 @@ import applyDevTools from "prosemirror-dev-tools"
 
 /**
  * A component that applies ProseMirror Dev Tools only in development environment.
- * It renders nothing itself.
+ * A button on the bottom right appears to open the dev tools.
  */
 export function DevTools() {
   const { editor } = useCurrentEditor()
