@@ -56,10 +56,8 @@ export function useChat(chatId) {
           .split(DELIMITER)
           .map((chunk) => chunk.trim())
           .filter((chunk) => chunk !== "")
-        console.log("chunks: ", chunks)
         for (const chunk of chunks) {
           const parsedMessage = JSON.parse(chunk)
-          console.log("parsedMessage: ", parsedMessage)
           if (parsedMessage.role === "assistant") {
             if (isFirstChunk) {
               // For the first chunk of this assistant message, create a new message
@@ -88,7 +86,7 @@ export function useChat(chatId) {
           }
         }
       } catch (e) {
-        console.log("Error: ", e)
+        console.error("Error: ", e)
       }
     }
     setLoading(false)

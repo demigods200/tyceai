@@ -21,7 +21,7 @@ class EditToolResponse(BaseModel):
 
 
 def edit_tool() -> str:
-    return "Edit can be applied to the Editor."
+    return "Edit could be applied to the Editor by the user."
 
 
 def edit_tool_old(messages: list[Message]) -> EditToolResponse:
