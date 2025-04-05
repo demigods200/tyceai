@@ -52,7 +52,6 @@ export const useChatStore = create<ChatStore>((set, get) => ({
       role: "tool" as const,
       content: msg.content || null,
       tool_call_id: msg.tool_call_id!, // Required field for ToolMessage
-      name: msg.name || null,
     }))
 
     set((state) => ({

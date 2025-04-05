@@ -123,8 +123,6 @@ function ChatSection({ containerClassName = "" }) {
         const editorFileData = await uploadEditorContent(editFilename, editorJSONContent, editorFlatContent)
         Object.assign(userMessage, editorFileData)
       }
-      console.log("userMessage", userMessage)
-      console.log("toolChoice", toolChoice)
 
       onSendMessage(userMessage, toolChoice)
       setInputMessage("")
@@ -138,14 +136,6 @@ function ChatSection({ containerClassName = "" }) {
   const removeFile = (index) => {
     setAttachmentFiles((current) => current.filter((_, i) => i !== index))
   }
-
-  // const handleSearchKnowledge = () => {
-  //   const userMessage = {
-  //     role: "user",
-  //     content: "I want to search the knowledge base for 4 relevant documents.",
-  //   }
-  //   onSendMessage(userMessage)
-  // }
 
   const handleToggleEditMode = () => {
     if (toolChoice === TOOL_CHOICES.EDIT) {
