@@ -2,6 +2,7 @@ from fastapi import APIRouter
 from openai import OpenAI
 
 from models.ai import GenerateParams, StructuredOutput
+from utils.supabase import SupabaseUser
 
 router = APIRouter(prefix="/ai", tags=["AI"])
 
@@ -9,7 +10,7 @@ MODEL = "gpt-4o-mini"
 
 
 @router.post("/generate")
-async def generate_document(params: GenerateParams):
+async def generate_document(params: GenerateParams, _: SupabaseUser):
     client = OpenAI()
     completion = client.beta.chat.completions.parse(
         model=MODEL,

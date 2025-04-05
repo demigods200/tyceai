@@ -24,7 +24,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className="[&_*]:scroll-smooth">
       <body className={`${inter.className} antialiased`}>
         {children}
         <Toaster />

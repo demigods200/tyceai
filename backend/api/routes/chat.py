@@ -3,15 +3,19 @@ import logging
 from collections.abc import AsyncGenerator
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+import boto3
+from fastapi import APIRouter, HTTPException, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
+from config import settings
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import UpdateChatMessageRequest, UserMessage
+from models.chat import ChatAttachmentResponse, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
+from services.document_service import DocumentService
+from tools.knowledge_base import knowledge_base_tool
 from utils.supabase import SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -40,10 +44,17 @@ async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
 
 @router.get("/{chat_id}")
 async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: SupabaseUser):
-    chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
-    if not chat or chat.user_id != current_user.id:
+    stmt = (
+        select(ChatMessage)
+        .where(ChatMessage.chat_id == chat_id)
+        .order_by(ChatMessage.created_at)
+        .options(joinedload(ChatMessage.chat))
+    )
+    result = await session.scalars(stmt)
+    chat_messages = result.all()
+    if chat_messages and chat_messages[0].chat.user_id != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    return chat.messages
+    return chat_messages
 
 
 @router.put("/{chat_id}/{message_id}")
@@ -57,6 +68,46 @@ async def update_chat_message(
     await session.commit()
     await session.refresh(message)
     return message
+
+
+@router.post("/{chat_id}/upload")
+async def upload_chat_attachment(
+    chat_id: str,
+    file: UploadFile,
+    session: DatabaseSession,
+    current_user: SupabaseUser,
+) -> ChatAttachmentResponse:
+    chat = await session.get(Chat, chat_id)
+    if not chat or chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+
+    assert file.filename is not None
+
+    document_service = DocumentService()
+    markdown_content = await document_service.convert_file_to_markdown(file)
+
+    await file.seek(0)
+    content = await file.read()
+
+    s3_key = "/".join([current_user.id, "chat", chat_id, file.filename])
+    s3_markdown_key = "/".join([current_user.id, "chat", chat_id, file.filename.rsplit(".", 1)[0] + ".md"])
+
+    file_upload = s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
+    markdown_upload = s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
+
+    return ChatAttachmentResponse(
+        original_url=s3_key,
+        markdown_url=s3_markdown_key,
+        file_name=file.filename,
+    )
 
 
 @router.post("/{chat_id}/send")
@@ -79,49 +130,60 @@ async def send_message(
     This is because the frontend could render tool_calls and tool_messages as components.
     """
     chat_service = ChatService(current_user, session)
-    chat = await chat_service.create_user_message(chat_id, chat_request)
+    chat_messages = await chat_service.create_user_message(chat_id, chat_request)
     DELIMITER = "#$%TYCE%$#"
 
     async def event_generator() -> AsyncGenerator[str, None]:
-        assistant_content, tool_calls = "", None  # part of assistant message
+        generated_messages = []
+        assistant_msg = None
 
         try:
-            messages = chat.messages.copy()
+            messages = chat_messages.copy()
             async for chunk in chat_service.generate_assistant_response(
                 messages=messages,
                 tool_choice=tool_choice,
             ):
-                # If the chunk is a string, it's markdown content w/o tool_calls
-                if isinstance(chunk, str):
-                    assistant_content += chunk
-                    yield json.dumps({"role": "assistant", "content": chunk}) + DELIMITER
-                # If the chunk is a list, it's assitant message's tool_calls
-                elif isinstance(chunk, list):
-                    tool_calls = chunk
-                    yield json.dumps({"role": "assistant", "tool_calls": tool_calls}) + DELIMITER
+                assistant_msg = chunk
+                yield json.dumps([chunk]) + DELIMITER
 
-            if assistant_content or tool_calls:
+            generated_messages.append(assistant_msg)
+
+            if assistant_msg.get("content") or assistant_msg.get("tool_calls"):
                 assistant_db_message = await chat_service.save_assistant_message(
-                    chat_id, {"content": assistant_content, "tool_calls": tool_calls}
+                    chat_id, {"content": assistant_msg.get("content"), "tool_calls": assistant_msg.get("tool_calls")}
                 )
                 messages.append(assistant_db_message)
 
-            if tool_calls:
+            if tool_calls := assistant_msg.get("tool_calls"):
+                logger.warning(tool_calls)
                 tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-                yield json.dumps(tool_messages) + DELIMITER
-                for tool_message in tool_messages:
+                for idx, tool_message in enumerate(tool_messages):
+                    # taking content out before sending to user and db
+                    content: str = tool_message.pop("content")
+
+                    # modify tool content based on requirements
+                    if tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__:
+                        tool_message["content"] = json.dumps(
+                            list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
+                        )
+                        generated_messages.append(tool_message)
+
+                    yield json.dumps(generated_messages) + DELIMITER
+
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
+
+                    # putting content back for assistant message context
+                    tool_db_message.content = content
                     messages.append(tool_db_message)
 
-                # Note, we are generating only 1 assistant response for all tool_messages
-                # Alternatively, we could generate an assistant response for each tool_message
-                assistant_content = ""
-                async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
-                    if isinstance(chunk, str):
-                        assistant_content += chunk
-                        yield json.dumps({"role": "assistant", "content": chunk}) + DELIMITER
+                    # separate assistant message for each tool_call
+                    generated_messages.append(None)
+                    async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
+                        generated_messages[-1] = chunk
+                        yield json.dumps(generated_messages) + DELIMITER
 
-                await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
+                    assistant_content = generated_messages[-1].get("content")
+                    await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
 
         except Exception as e:
             logger.error(e, exc_info=True)

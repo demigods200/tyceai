@@ -78,14 +78,14 @@ async def execute_tool_calls(
         fn = tool_registry.get(call["function"]["name"])
         if not fn:
             raise Exception(
-                f"OpenAI tool {call['name']} not found, Check if you have registered the tools in tools/registry.py"
+                f"OpenAI tool {call["function"]["name"]} not found, Check if you have registered the tools in tools/registry.py"
             )
-        logger.warning(call)
 
+        args = json.loads(call["function"]["arguments"])
         if asyncio.iscoroutinefunction(fn):
-            result = await fn(**json.loads(call["function"]["arguments"]), **kwargs)
+            result = await fn(**args, **kwargs)
         else:
-            result = fn(**json.loads(call["function"]["arguments"]), **kwargs)
+            result = fn(**args, **kwargs)
 
         if hasattr(result, "model_dump"):
             result_data = result.model_dump()
@@ -95,6 +95,7 @@ async def execute_tool_calls(
         fn_output = {
             "id": call["id"],
             "name": call["function"]["name"],
+            "args": args,
             "content": json.dumps(result_data) if not isinstance(result_data, str) else result_data,
         }
         yield fn_output

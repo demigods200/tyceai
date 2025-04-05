@@ -31,7 +31,6 @@ export interface AssistantMessage extends BaseMessage {
 
 export interface ToolMessage extends BaseMessage {
   role: "tool"
-  name?: string | null
   tool_call_id: string
 }
 

@@ -94,7 +94,6 @@ export default function Editor({ documentUrl, isChatOpen }) {
   useEffect(() => {
     if (documentUrl) {
       setFilepath(documentUrl)
-      console.log(documentUrl)
     }
   }, [documentUrl, setFilepath])
 
