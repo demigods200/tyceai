@@ -83,7 +83,10 @@ export default function HomePage() {
     if (!message.trim() && attachedFiles.length === 0) return
 
     try {
-      sessionStorage.setItem("initialMessage", message)
+      if (typeof window !== "undefined") {
+        // for Vercel's build process on server side
+        sessionStorage.setItem("initialMessage", message)
+      }
       if (attachedFiles.length > 0) {
         await saveFiles(attachedFiles)
       }
