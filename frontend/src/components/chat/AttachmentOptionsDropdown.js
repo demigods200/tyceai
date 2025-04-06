@@ -1,20 +1,25 @@
+"use client"
+
 import { useState } from "react"
+import dynamic from "next/dynamic"
 import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
-import { FileJsonIcon, PaperclipIcon } from "lucide-react"
+import { PaperclipIcon } from "lucide-react"
 import { BookOpenIcon } from "metal-icons/24/outline"
 import { createPortal } from "react-dom"
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import apiClient from "@/lib/ky"
-import GoogleDrivePicker from "../file-manager/GoogleDrivePicker"
 import { FileSelectorDialog } from "./FileSelectorDialog"
+
+// Dynamically import GoogleDrivePicker with SSR disabled
+const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
 /**
  * @param {Object} param0
  * @param {(files: File[]) => void} param0.addAttachments
  */
-export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
+export function AttachmentOptionsDropdown({ addAttachments }) {
   const [isOpen, setIsOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
   const [showKnowledgeBase, setShowKnowledgeBase] = useState(false)
@@ -34,10 +39,6 @@ export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
         </PopoverTrigger>
         <PopoverContent className="w-48 p-2" align="start">
           <div className="flex flex-col gap-1">
-            <Button variant="ghost" className="w-full justify-start gap-2 px-2" onClick={() => {}}>
-              <FileJsonIcon className="h-4 w-4 text-blue-500" />
-              Edit File
-            </Button>
             <Button
               variant="ghost"
               className="w-full justify-start gap-2 px-2"
@@ -65,7 +66,7 @@ export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
                     const file = e.target.files.item(idx)
                     files.push(file)
                   }
-                  setFiles(files)
+                  addAttachments(files)
                   setIsOpen(false)
                 }}
               />
@@ -97,7 +98,7 @@ export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
                 return new File([content], file.name, { type: content.type })
               })
               const processedFiles = await Promise.all(files)
-              setFiles(processedFiles)
+              addAttachments(processedFiles)
               setShowGoogleDrive(false)
             }}
           />,
@@ -112,7 +113,7 @@ export function AttachmentOptionsDropdown({ addAttachments: setFiles }) {
           const response = await apiClient.post("knowledge-base-document/download", { searchParams })
           const content = await response.blob()
           const finalFile = new File([content], file.name, { type: content.type })
-          setFiles([finalFile])
+          addAttachments([finalFile])
         }}
         isOpen={showKnowledgeBase}
         onOpenChange={setShowKnowledgeBase}

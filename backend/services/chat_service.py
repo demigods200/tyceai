@@ -5,7 +5,6 @@ from typing import Any, Callable, Literal
 from uuid import uuid4
 
 import boto3
-from bs4 import BeautifulSoup
 from fastapi import HTTPException, status
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
@@ -16,9 +15,9 @@ from config import settings
 from db.models import Chat, ChatMessage
 from db.session import AsyncSession
 from models.chat import ChatRequest, ToolMessage
-from services.tools import ToolDefinition
+from services.tools import ToolDefinition, edit_tool, edit_tool_fn
 from tools.knowledge_base import knowledge_base_tool
-from tools.utils import execute_tool_calls, function_to_tool_schema
+from tools.utils import function_to_tool_schema
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -30,9 +29,11 @@ class ChatService:
         self.session = session
         self.system_prompt = self.get_system_prompt()
 
-        self.available_tools: list[Callable[..., Any]] = [knowledge_base_tool]
-        self.tools = [function_to_tool_schema(fn, ignore=["user_id", "session"]) for fn in self.available_tools]
-        self.tool_registry = {tool.__name__: tool for tool in self.available_tools}
+        self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool, "edit": edit_tool_fn}
+        self.tools: list[ToolDefinition] = [
+            function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"]),
+            edit_tool,
+        ]
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies."""
@@ -173,7 +174,7 @@ class ChatService:
             temperature=0.1,
             tools=self.tools,
             tool_choice=openai_tool_choice,
-            parallel_tool_calls=True,
+            parallel_tool_calls=False,
         )
 
         tool_calls: list[dict[str, Any]] = []
@@ -222,18 +223,32 @@ class ChatService:
     async def generate_tool_messages(self, tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Execute tool calls and yield all results at once
         tool_messages: list[dict[str, Any]] = []
-        async for tool_call_output in execute_tool_calls(
-            tool_calls, self.tool_registry, user_id=self.current_user.id, session=self.session
-        ):
-            if tool_call_output.get("content"):
-                tool_messages.append(
-                    {
-                        "role": "tool",
-                        "id": str(uuid4()),
-                        "tool_call_id": tool_call_output["id"],
-                        "content": tool_call_output["content"],
-                    }
-                )
+        for tool_call in tool_calls:
+            name = tool_call["function"]["name"]
+            arguments = tool_call["function"]["arguments"]
+            fn = self.tool_registry.get(name)
+            if not fn:
+                raise Exception(f"Tool {name} not found")
+            if name == "edit":
+                result = fn()
+            elif name == "knowledge_base_tool":
+                result = await fn(**json.loads(arguments), user_id=self.current_user.id, session=self.session)
+            else:
+                raise Exception(f"Tool {name} not found")
+
+            if hasattr(result, "model_dump"):
+                result_data = result.model_dump()
+            else:
+                result_data = result
+
+            tool_message = {
+                "role": "tool",
+                "id": str(uuid4()),
+                "tool_call_id": tool_call["id"],
+                "content": json.dumps(result_data) if not isinstance(result_data, str) else result_data,
+            }
+            tool_messages.append(tool_message)
+
         return tool_messages
 
     async def create_user_message(self, chat_id: str, chat_request: ChatRequest) -> list[ChatMessage]:

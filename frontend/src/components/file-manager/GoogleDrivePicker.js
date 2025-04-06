@@ -9,7 +9,6 @@ import { AxiosError } from "axios"
 import mime from "mime"
 
 import { apiClient } from "@/lib/http"
-import { Button } from "../ui/button"
 
 /**
  * @typedef {Object} DriveFile

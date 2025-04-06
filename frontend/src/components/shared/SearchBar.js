@@ -1,19 +1,28 @@
 "use client"
 
-import { useState } from "react"
 import Image from "next/image"
-import { ArrowUpIcon } from "lucide-react"
+import { ArrowUpIcon, Edit } from "lucide-react"
 
 import { AttachmentOptionsDropdown } from "@/components/chat/AttachmentOptionsDropdown"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { TOOL_CHOICES } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 
-function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, addAttachments }) {
-  const [mode, setMode] = useState("auto")
+function SearchBar({
+  message,
+  placeholder,
+  setMessage,
+  onSubmit,
+  isUploading,
+  onToggleEditMode,
+  onToggleSearchMode,
+  toolChoice,
+  addAttachments,
+}) {
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSubmit(e, mode)
+    onSubmit(e)
   }
 
   return (
@@ -29,8 +38,26 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, ad
             type="button"
             variant="default"
             size="sm"
-            className={cn("bg-transparent text-black font-semibold hover:bg-white", mode === "search" && "bg-blue-900")}
-            onClick={() => setMode((mode) => (mode !== "search" ? "search" : "auto"))}>
+            className={cn(
+              "text-black font-semibold",
+              toolChoice === TOOL_CHOICES.EDIT ? "bg-white" : "bg-transparent hover:bg-white",
+            )}
+            onClick={onToggleEditMode}>
+            <Edit className="h-4 w-4 mr-2 text-blue-600" />
+            Edit
+          </Button>
+
+          <div className="h-5 w-[1px] bg-gray-200 my-auto" />
+
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            className={cn(
+              "text-black font-semibold",
+              toolChoice === TOOL_CHOICES.SEARCH ? "bg-white" : "bg-transparent hover:bg-white",
+            )}
+            onClick={onToggleSearchMode}>
             <Image src="/knowledge-base-blue.svg" alt="Search Knowledge" width={16} height={16} className="mr-2" />
             Search
           </Button>
@@ -45,7 +72,7 @@ function SearchBar({ message, placeholder, setMessage, onSubmit, isUploading, ad
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
-                onSubmit(e, mode)
+                onSubmit(e)
               }
             }}
           />

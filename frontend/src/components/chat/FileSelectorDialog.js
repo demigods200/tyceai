@@ -1,3 +1,5 @@
+"use client"
+
 import { useState } from "react"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { ChevronRight } from "lucide-react"

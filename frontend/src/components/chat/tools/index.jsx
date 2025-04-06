@@ -2,6 +2,7 @@ import KnowledgeBaseTool from "./KnowledgeBaseTool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,
+  edit: (props) => null, // Edit tool doesn't have a function response to show to user
 }
 
 export default function ToolMessage(props) {
