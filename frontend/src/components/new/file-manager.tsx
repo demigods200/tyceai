@@ -265,7 +265,7 @@ export default function DocumentManagement() {
                       if (checked && selectedFiles.includes(file.name)) {
                         setSelectedFiles((oldFiles) => oldFiles.concat([file.name]))
                       } else {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((file) => file.name !== file.name))
+                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
                       }
                     }}
                   />
