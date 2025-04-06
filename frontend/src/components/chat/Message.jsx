@@ -1,8 +1,10 @@
+"use client"
+
 import { useState } from "react"
 import Image from "next/image"
 import { useEditorStore } from "@/hooks/use-editor-store"
 
-import HtmlRenderer from "@/components/shared/HtmlRenderer"
+import HtmlRenderer from "@/components/chat/HtmlRenderer"
 import ChatMarkdown from "./ChatMarkdown"
 import ToolMessage from "./tools"
 
