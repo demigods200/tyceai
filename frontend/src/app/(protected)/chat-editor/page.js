@@ -12,6 +12,7 @@ import { withSuspense } from "@/components/shared/withSuspense"
 import { Button } from "@/components/ui/button"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
+import { cn } from "@/lib/utils"
 
 function ChatEditorPage() {
   const router = useRouter()
@@ -26,13 +27,6 @@ function ChatEditorPage() {
   const [isEditorVisible, setIsEditorVisible] = useState(isEditorVisibleParam ? isEditorVisibleParam === "true" : true)
   const [splitPosition, setSplitPosition] = useState(50)
   const isDragging = useRef(false)
-
-  // Ensure at least one component is visible which is Editor by default
-  useEffect(() => {
-    if (!isChatVisible && !isEditorVisible) {
-      setIsEditorVisible(true)
-    }
-  }, [isChatVisible, isEditorVisible])
 
   const createNewDocument = useCallback(() => {
     const slug = generateSlug(2, {
@@ -103,73 +97,62 @@ function ChatEditorPage() {
   }
 
   return (
-    <div id="split-container" className="flex h-full overflow-hidden">
-      {isChatVisible && (
-        <div
-          className="relative overflow-hidden h-full"
-          style={{ width: isEditorVisible ? `${splitPosition}%` : "100%" }}>
-          {/* Chat view */}
-          <div className="absolute top-4 right-4 flex gap-2 z-10">
-            {isEditorVisible ? (
-              <Button variant="outline" size="icon" title="Full Chat View" onClick={() => setIsEditorVisible(false)}>
-                <MessageSquare className="h-5 w-5" />
-              </Button>
+    <div className="flex flex-col h-screen">
+      <div className="flex items-center bg-gray-50 h-14 border border-gray-200 backdrop-blur px-4 flex-shrink-0">
+        <div className="w-full flex items-center justify-end">
+          <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="icon"
+              title={isChatVisible ? "Hide Chat" : "Show Chat"}
+              onClick={() => setIsChatVisible(!isChatVisible)}
+              className={cn("border", isChatVisible && "bg-gray-200 dark:bg-gray-700")}
+              disabled={isChatVisible && !isEditorVisible}>
+              <MessageSquare className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              title={isEditorVisible ? "Hide Editor" : "Show Editor"}
+              onClick={() => setIsEditorVisible(!isEditorVisible)}
+              className={cn("border", isEditorVisible && "bg-gray-200 dark:bg-gray-700")}
+              disabled={isEditorVisible && !isChatVisible}>
+              <Edit className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div id="split-container" className="flex flex-grow overflow-hidden">
+        {isChatVisible && (
+          <div
+            className="relative overflow-hidden h-full"
+            style={{ width: isEditorVisible ? `${splitPosition}%` : "100%" }}>
+            {chatId ? (
+              <ChatSection containerClassName="h-full" />
             ) : (
-              <Button
-                variant="outline"
-                size="icon"
-                title="Switch to Editor"
-                onClick={() => {
-                  setIsEditorVisible(true)
-                }}>
-                <Edit className="h-5 w-5" />
-              </Button>
+              <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground text-lg">Creating chat session...</p>
+              </div>
             )}
           </div>
+        )}
 
-          {chatId ? (
-            <ChatSection containerClassName="h-full" />
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <p className="text-muted-foreground text-lg">Creating chat session...</p>
-            </div>
-          )}
-        </div>
-      )}
+        {isChatVisible && isEditorVisible && (
+          <div
+            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors flex-shrink-0"
+            onMouseDown={handleMouseDown}
+          />
+        )}
 
-      {isChatVisible && isEditorVisible && (
-        <div
-          className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors"
-          onMouseDown={handleMouseDown}
-        />
-      )}
-
-      {isEditorVisible && (
-        <div
-          style={{ width: isChatVisible ? `${100 - splitPosition}%` : "100%" }}
-          className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col relative">
-          {/* Editor view buttons */}
-          <div className="absolute top-4 left-4 flex gap-2 z-10">
-            {isChatVisible ? (
-              <Button variant="outline" size="icon" title="Full Editor View" onClick={() => setIsChatVisible(false)}>
-                <Edit className="h-5 w-5" />
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="icon"
-                title="Switch to Chat"
-                onClick={() => {
-                  setIsChatVisible(true)
-                }}>
-                <MessageSquare className="h-5 w-5" />
-              </Button>
-            )}
+        {isEditorVisible && (
+          <div
+            style={{ width: isChatVisible ? `${100 - splitPosition}%` : "100%" }}
+            className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col relative">
+            <Editor documentUrl={documentUrl} isChatOpen={isChatVisible} createNewDocument={createNewDocument} />
           </div>
-
-          <Editor documentUrl={documentUrl} isChatOpen={isChatVisible} createNewDocument={createNewDocument} />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }
