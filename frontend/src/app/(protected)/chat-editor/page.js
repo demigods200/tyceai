@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useChat } from "@/hooks/use-chat"
 import { S3Folder } from "@/services/s3Service"
 import { Edit, MessageSquare } from "lucide-react"
 import { generateSlug } from "random-word-slugs"
@@ -104,9 +103,11 @@ function ChatEditorPage() {
   }
 
   return (
-    <div id="split-container" className="flex h-full">
+    <div id="split-container" className="flex h-full overflow-hidden">
       {isChatVisible && (
-        <div className="relative" style={{ width: isEditorVisible ? `${splitPosition}%` : "100%" }}>
+        <div
+          className="relative overflow-hidden h-full"
+          style={{ width: isEditorVisible ? `${splitPosition}%` : "100%" }}>
           {/* Chat view */}
           <div className="absolute top-4 right-4 flex gap-2 z-10">
             {isEditorVisible ? (
@@ -146,7 +147,7 @@ function ChatEditorPage() {
       {isEditorVisible && (
         <div
           style={{ width: isChatVisible ? `${100 - splitPosition}%` : "100%" }}
-          className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col px-10 pt-10 relative">
+          className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col relative">
           {/* Editor view buttons */}
           <div className="absolute top-4 left-4 flex gap-2 z-10">
             {isChatVisible ? (

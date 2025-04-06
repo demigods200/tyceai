@@ -16,12 +16,13 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "@/components/ui/menubar"
+import { getFlatContentOnPageLevel } from "@/lib/aiEditUtils"
 import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import AnchorForm from "./AnchorForm"
-import { createNewDocument, getFlatContentOnPageLevel } from "./utils"
+import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
@@ -116,15 +117,14 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     }}>
                     Tyce Doc or Template (.{TyceFile.Document} or .{TyceFile.DocumentTemplate})
                   </MenubarItem>
-                  {pathname === "/tiptap" && (
+                  {process.env.NODE_ENV === "development" && (
                     <MenubarItem
                       onSelect={() => {
                         const flatDoc = getFlatContentOnPageLevel(editor)
-                        // Download as .txt file
                         const blob = new Blob([flatDoc], { type: "text/plain" })
                         const link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        link.download = name + "_structure.txt"
+                        link.download = name + "_flat_structure.txt"
                         link.click()
                       }}>
                       Get Flattened Document (.txt)

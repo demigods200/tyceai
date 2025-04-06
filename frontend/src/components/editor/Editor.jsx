@@ -6,11 +6,12 @@ import { uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Spinner } from "@/components/ui/spinner"
+import { applyEditOperation, getFlatContentOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import ActionBar from "./action-bar"
+import { DevTools } from "./DevTools"
 import TiptapEditor from "./TiptapEditor"
-import { getFlatContentOnPageLevel } from "./utils"
 import WorkflowSidebar from "./WorkflowSidebar"
 
 function getEmptyDocumentContent() {
@@ -93,7 +94,6 @@ export default function Editor({ documentUrl, isChatOpen }) {
   useEffect(() => {
     if (documentUrl) {
       setFilepath(documentUrl)
-      console.log(documentUrl)
     }
   }, [documentUrl, setFilepath])
 
@@ -104,14 +104,14 @@ export default function Editor({ documentUrl, isChatOpen }) {
     }
   }, [])
 
-  const saveDocument = async (content) => {
+  const saveDocument = async (contentString) => {
     if (!documentUrl || isSaving) return
 
     setIsSaving(true)
     try {
       const documentPath = documentUrl.split("/")
       const fileName = documentPath.pop().replace(".html", `.${TyceFile.Document}`)
-      const file = new File([content], fileName, { type: "application/json" })
+      const file = new File([contentString], fileName, { type: "application/json" })
 
       await uploadToKnowledgeBase(file, documentPath.join("/"))
       setLastSaved(new Date())
@@ -142,26 +142,92 @@ export default function Editor({ documentUrl, isChatOpen }) {
 
   function AutoSave() {
     const { editor } = useCurrentEditor()
-    editor.on("create", () => {
-      const content = editor.getJSON()
-      setEditorJSONContent(content)
-      setFlatContent(getFlatContentOnPageLevel(editor))
-    })
-    editor.on("update", () => {
-      if (isDocumentLoading || documentLoadError || !documentUrl) return
 
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current)
+    useEffect(() => {
+      const processInitialContent = () => {
+        if (editor) {
+          const content = editor.getJSON()
+          setEditorJSONContent(content)
+          setFlatContent(getFlatContentOnPageLevel(editor))
+        }
       }
 
-      const content = editor.getJSON()
-      setEditorJSONContent(content)
-      setFlatContent(getFlatContentOnPageLevel(editor))
+      if (editor) {
+        editor.on("create", processInitialContent)
+        // Also run on mount in case 'create' event fires before useEffect runs
+        processInitialContent()
+      }
 
-      saveTimeoutRef.current = setTimeout(() => {
-        saveDocument(JSON.stringify(content))
-      }, 2000)
-    })
+      return () => {
+        if (editor) {
+          editor.off("create", processInitialContent)
+        }
+      }
+    }, [editor])
+
+    useEffect(() => {
+      const handleUpdate = () => {
+        if (!editor || isDocumentLoading || documentLoadError || !documentUrl) return
+
+        if (saveTimeoutRef.current) {
+          clearTimeout(saveTimeoutRef.current)
+        }
+
+        const rawContent = editor.getJSON()
+        setEditorJSONContent(rawContent)
+        setFlatContent(getFlatContentOnPageLevel(editor))
+
+        saveTimeoutRef.current = setTimeout(() => {
+          try {
+            const contentJSONWithoutEdits = rejectAIEditsInJSON(rawContent)
+            if (contentJSONWithoutEdits) {
+              const contentString = JSON.stringify(contentJSONWithoutEdits)
+              saveDocument(contentString)
+            } else {
+              console.warn(
+                `Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`,
+              )
+            }
+          } catch (error) {
+            console.error("Error resolving AI edits in JSON:", error)
+          }
+        }, 2000)
+      }
+
+      if (editor) {
+        editor.on("update", handleUpdate)
+      }
+
+      return () => {
+        if (editor) {
+          editor.off("update", handleUpdate)
+        }
+        if (saveTimeoutRef.current) {
+          clearTimeout(saveTimeoutRef.current)
+        }
+      }
+    }, [editor, isDocumentLoading, documentLoadError, documentUrl])
+
+    return null
+  }
+
+  function EditOperationsProcessor() {
+    const { editor } = useCurrentEditor()
+    const editOperations = useEditorStore((state) => state.editOperations)
+    const clearEditOperations = useEditorStore((state) => state.clearEditOperations)
+
+    useEffect(() => {
+      if (!editor || !editOperations.length) return
+
+      // Process all pending edit operations
+      editOperations.forEach((operation) => {
+        applyEditOperation(editor, operation)
+      })
+
+      // Clear the operations after processing
+      clearEditOperations()
+    }, [editor, editOperations, clearEditOperations])
+
     return null
   }
 
@@ -180,10 +246,12 @@ export default function Editor({ documentUrl, isChatOpen }) {
   fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
 
   return (
-    <div className="flex flex-col container mx-auto h-full">
+    <div className="flex flex-col h-full px-10 pt-10">
       {initialContent !== null && (
         <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
           <AutoSave />
+          <EditOperationsProcessor />
+          <DevTools />
         </TiptapEditor>
       )}
     </div>

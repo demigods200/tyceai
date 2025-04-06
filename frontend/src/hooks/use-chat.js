@@ -1,12 +1,13 @@
 import { useChatStore } from "@/hooks/use-chat-store"
 
+import { TOOL_CHOICES } from "@/lib/constants"
 import apiClient from "@/lib/ky"
 
 export function useChat(chatId) {
   const { isLoading, error, addMessage, updateLastMessage, upsertMessage, setLoading, setError, clearError } =
     useChatStore()
 
-  const sendMessage = async (message, toolChoice = "auto") => {
+  const sendMessage = async (message, toolChoice = TOOL_CHOICES.AUTO) => {
     setLoading(true)
     clearError()
 
@@ -36,12 +37,11 @@ export function useChat(chatId) {
 
         try {
           const parsedMessage = JSON.parse(chunk)
-          console.log({ parsedMessage })
           for (const message of parsedMessage) {
             upsertMessage(message)
           }
         } catch (e) {
-          console.log("Error: ", e)
+          console.error("Error: ", e)
         }
       }
     }

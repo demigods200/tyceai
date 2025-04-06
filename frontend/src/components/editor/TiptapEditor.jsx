@@ -29,9 +29,13 @@ import TopMenu from "./TopMenu"
 
 import "./editor.css"
 
+import { AIDeletion } from "@/tiptap/extensions/AIEdit/AIDeletion"
+import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
+import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
+import { UniqueID } from "@/tiptap/extensions/UniqueID"
 
 import BubbleMenu from "./BubbleMenu"
 import Ruler from "./Ruler"
@@ -119,6 +123,10 @@ export default function TiptapEditor({ content, children, className, fileName, o
         GeneratedNode.configure({
           types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList", "table"],
         }),
+        AIEdit,
+        AIDeletion,
+        AIInsertion,
+        UniqueID,
       ]}
       immediatelyRender={false}
       content={content}
@@ -168,7 +176,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         }
       }}
       editorContainerProps={{
-        className: cn("max-h-full max-w-full mx-auto", className),
+        className: cn("max-h-full max-w-full mx-auto overflow-y-auto", className),
       }}>
       {children}
       <BubbleMenu />

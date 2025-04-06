@@ -33,6 +33,7 @@
     "@supabase/auth-helpers-nextjs": "^0.10.0",
     "@tanstack/react-query": "^5.59.16",
     "@tinymce/tinymce-react": "^5.1.1",
+    "@tiptap/core": "^2.11.5",
     "@tiptap/extension-bubble-menu": "^2.11.5",
     "@tiptap/extension-color": "^2.11.0",
     "@tiptap/extension-font-family": "^2.11.0",
@@ -63,6 +64,7 @@
     "ky": "^1.7.5",
     "lucide-react": "^0.454.0",
     "metal-icons": "^0.2.3",
+    "nanoid": "^5.1.5",
     "mime": "^4.0.6",
     "next": "15.0.2",
     "next-auth": "^4.24.10",
@@ -86,6 +88,7 @@
     "eslint-plugin-import": "^2.31.0",
     "postcss": "^8",
     "prettier": "^3.3.3",
+    "prosemirror-dev-tools": "^4.2.0",
     "tailwindcss": "^3.4.1"
   }
 }

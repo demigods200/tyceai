@@ -7,12 +7,12 @@ import { useChat } from "@/hooks/use-chat"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { S3Folder, uploadFileToS3 } from "@/services/s3Service"
-import { CanceledError } from "axios"
 import { Loader2, X } from "lucide-react"
 
 import SearchBar from "@/components/shared/SearchBar"
 import { withSuspense } from "@/components/shared/withSuspense"
 import { Spinner } from "@/components/ui/spinner"
+import { TOOL_CHOICES } from "@/lib/constants"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import Message from "./Message"
@@ -36,6 +36,7 @@ function ChatSection({ containerClassName = "" }) {
   const [isGenerating, setIsGenerating] = useState(false)
   const [shouldAutoScroll, setShouldAutoScroll] = useState(true)
   const [isManualScrolling, setIsManualScrolling] = useState(false)
+  const [toolChoice, setToolChoice] = useState(TOOL_CHOICES.AUTO)
 
   useEffect(() => {
     const abortController = new AbortController()
@@ -56,7 +57,7 @@ function ChatSection({ containerClassName = "" }) {
             attachments: [],
             attachments_md: [],
           }
-          await onSendMessage(initialMessage)
+          await onSendMessage(initialMessage, toolChoice)
           sessionStorage.removeItem("initialMessage")
         } else {
         }
@@ -82,7 +83,7 @@ function ChatSection({ containerClassName = "" }) {
     // Convert to markdown
     const formData = new FormData()
     formData.append("file", fileObject)
-    const convertResponse = await apiClient.post(`document/convert-to-markdown`, formData)
+    const convertResponse = await apiClient.post(`document/convert-to-markdown`, { body: formData })
     if (convertResponse.status !== 200) {
       throw new Error(`Failed to convert file to markdown: ${convertResponse.statusText}`)
     }
@@ -102,7 +103,7 @@ function ChatSection({ containerClassName = "" }) {
     }
   }
 
-  const handleSubmit = async (e, mode) => {
+  const handleSubmit = async (e) => {
     if (e?.preventDefault) {
       e.preventDefault()
     }
@@ -123,10 +124,9 @@ function ChatSection({ containerClassName = "" }) {
         Object.assign(userMessage, editorFileData)
       }
 
-      onSendMessage(userMessage, mode)
+      onSendMessage(userMessage, toolChoice)
       setInputMessage("")
       setAttachmentFiles([])
-      setEditFilename(null)
     } catch (error) {
       console.error("Error in handleSubmit:", error)
       return
@@ -137,12 +137,30 @@ function ChatSection({ containerClassName = "" }) {
     setAttachmentFiles((current) => current.filter((_, i) => i !== index))
   }
 
-  const handleSearchKnowledge = () => {
-    const userMessage = {
-      role: "user",
-      content: "I want to search the knowledge base for 4 relevant documents.",
+  const handleToggleEditMode = () => {
+    if (toolChoice === TOOL_CHOICES.EDIT) {
+      setToolChoice(TOOL_CHOICES.AUTO)
+      setEditFilename(null)
+    } else {
+      if (!editorJSONContent || !editorFilepath) {
+        toast({
+          title: "No Document Open",
+          description: "Open document in the Editor to enable Edit mode.",
+          variant: "destructive",
+        })
+        return
+      }
+      setToolChoice(TOOL_CHOICES.EDIT)
+      setEditFilename(editorFilepath.split("/").pop())
     }
-    onSendMessage(userMessage)
+  }
+
+  const handleToggleSearchMode = () => {
+    if (toolChoice === TOOL_CHOICES.SEARCH) {
+      setToolChoice(TOOL_CHOICES.AUTO)
+    } else {
+      setToolChoice(TOOL_CHOICES.SEARCH)
+    }
   }
 
   /**
@@ -295,6 +313,9 @@ function ChatSection({ containerClassName = "" }) {
                   setMessage={setInputMessage}
                   onSubmit={handleSubmit}
                   isUploading={isUploading}
+                  onToggleEditMode={handleToggleEditMode}
+                  onToggleSearchMode={handleToggleSearchMode}
+                  toolChoice={toolChoice}
                   addAttachments={addAttachments}
                 />
               </div>
