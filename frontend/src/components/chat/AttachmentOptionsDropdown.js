@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import dynamic from "next/dynamic"
 import { getAllowedExtensions, S3Folder } from "@/services/s3Service"
 import { PaperclipIcon } from "lucide-react"
 import { BookOpenIcon } from "metal-icons/24/outline"
@@ -9,8 +10,10 @@ import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import apiClient from "@/lib/ky"
-import GoogleDrivePicker from "../file-manager/GoogleDrivePicker"
 import { FileSelectorDialog } from "./FileSelectorDialog"
+
+// Dynamically import GoogleDrivePicker with SSR disabled
+const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
 /**
  * @param {Object} param0

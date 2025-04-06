@@ -1,3 +1,5 @@
+"use client"
+
 import { S3Folder } from "@/services/s3Service"
 import { generateSlug } from "random-word-slugs"
 

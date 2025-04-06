@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useChat } from "@/hooks/use-chat"
 import { S3Folder } from "@/services/s3Service"
 import { Edit, MessageSquare } from "lucide-react"
 import { generateSlug } from "random-word-slugs"

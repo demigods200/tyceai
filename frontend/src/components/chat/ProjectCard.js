@@ -1,3 +1,5 @@
+"use client"
+
 import { useState } from "react"
 import { useToast } from "@/hooks/use-toast"
 import { getDownloadUrl, S3Folder } from "@/services/s3Service"
