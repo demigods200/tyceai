@@ -2,6 +2,7 @@ import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
+import kyClient from "@/lib/ky"
 
 export const S3Folder = {
   CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
@@ -81,49 +82,21 @@ export async function uploadFileToS3(file, path, onProgress = null) {
 }
 
 export async function deleteFileFromS3(file) {
-  return apiClient.delete("s3/delete", { params: { key: file.path, is_folder: file.isFolder } })
+  return kyClient.delete("s3/delete", { searchParams: { key: file.path, is_folder: file.isFolder } })
 }
 
 export async function uploadToKnowledgeBase(file, path, onProgress = null) {
-  const supabase = createClientComponentClient()
-  const session = await supabase.auth.getSession()
-  if (!session.data.session) {
-    throw new Error("User not logged in")
-  }
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
 
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-
-    xhr.addEventListener("load", () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress?.(file.name, 100)
-        resolve(JSON.parse(xhr.response))
-      } else {
-        const errorMessage = (() => {
-          try {
-            return JSON.parse(xhr.response).detail || "Upload failed"
-          } catch {
-            return "Upload failed"
-          }
-        })()
-        reject(new Error(errorMessage))
-      }
-    })
-
-    xhr.addEventListener("error", () => reject(new Error("Network error occurred")))
-    xhr.addEventListener("abort", () => reject(new Error("Upload was aborted")))
-
-    xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/knowledge-base-document/`)
-    xhr.setRequestHeader("Authorization", `Bearer ${session.data.session.access_token}`)
-    xhr.send(formData)
-  })
+  const response = await kyClient.post("knowledge-base-document", { body: formData }).json()
+  onProgress?.(file.name, 100)
+  return response
 }
 
-export async function deleteFileFromKnowledgeBase(file) {
-  return apiClient.delete(`knowledge-base-document/${encodeURIComponent(file.path)}`)
+export function deleteFileFromKnowledgeBase(file) {
+  return kyClient.delete(`knowledge-base-document/${encodeURIComponent(file.path)}`)
 }
 
 export async function getDownloadUrl(key, view = false) {

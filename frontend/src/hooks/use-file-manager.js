@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
-import { useToast } from "@/hooks/use-toast"
 import { deleteFileFromS3, getDownloadUrl, S3FolderExtensions, uploadFileToS3 } from "@/services/s3Service"
+import { toast } from "sonner"
 
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
@@ -10,7 +10,6 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
   const [folderTree, setFolderTree] = useState({})
   const [uploadProgress, setUploadProgress] = useState({})
   const [isLoading, setIsLoading] = useState(true)
-  const { toast } = useToast()
 
   if (!onUploadFile) {
     onUploadFile = uploadFileToS3
@@ -48,10 +47,9 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       setFiles(sortedFiles)
     } catch (error) {
       console.error("Error fetching files:", error)
-      toast({
-        variant: "destructive",
-        title: "Error",
+      toast.error("Error", {
         description: "Failed to load files. Please try again later.",
+        dismissible: true,
       })
     } finally {
       setIsLoading(false)
@@ -64,10 +62,9 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       setFolderTree(fileTreeResponse.data)
     } catch (error) {
       console.error("Error fetching files:", error)
-      toast({
-        variant: "destructive",
-        title: "Error",
+      toast.error("Error", {
         description: "Failed to load files. Please try again later.",
+        dismissible: true,
       })
     }
   }
@@ -88,10 +85,9 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
 
     if (hasInvalidFiles) {
       const allowedExtensions = S3FolderExtensions[path.at(0)] || []
-      toast({
-        variant: "destructive",
-        title: "Invalid file type",
+      toast.error("Invalid file type", {
         description: `Only ${allowedExtensions.map((ext) => `.${ext}`).join(", ")} files are allowed.`,
+        dismissible: true,
       })
     }
 
@@ -103,6 +99,7 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       validFiles = await Promise.all(validFiles.map((file) => preProcessFile(file, currentPath)))
     }
 
+    console.log({ uploadProgress })
     // Initialize progress for all files to 0
     setUploadProgress((prev) => ({
       ...prev,
@@ -113,6 +110,7 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       try {
         const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
         await onUploadFile(file, filePath, (fileName, progress) => {
+          console.trace(fileName)
           setUploadProgress((prev) => ({ ...prev, [fileName]: progress }))
         })
       } catch (error) {
@@ -121,10 +119,9 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
           return rest
         })
 
-        toast({
-          variant: "destructive",
-          title: "Upload failed",
+        toast.error("Upload failed", {
           description: error.message || "There was an error uploading your file.",
+          dismissible: true,
         })
       }
     }
@@ -141,16 +138,16 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
 
       setFiles(files.filter((f) => f.path !== file.path))
 
-      toast({
-        title: "Success",
+      toast.success("Success", {
         description: "File deleted successfully",
+        dismissible: true,
       })
     } catch (error) {
+      throw error
       console.error("Error deleting file:", error)
-      toast({
-        variant: "destructive",
-        title: "Delete failed",
+      toast.error("Delete failed", {
         description: error.message || "Could not delete the file.",
+        dismissible: true,
       })
     }
   }
@@ -160,10 +157,9 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       const { url } = await getDownloadUrl(file.path)
       window.open(url, "_blank")
     } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Download failed",
+      toast.error("Download failed", {
         description: "Could not download the file.",
+        dismissible: true,
       })
     }
   }

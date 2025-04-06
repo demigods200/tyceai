@@ -46,5 +46,5 @@ export default function useUser() {
     }
   }, [supabase])
 
-  return user
+  return user ?? {}
 }
