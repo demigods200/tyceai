@@ -32,6 +32,8 @@ export default function Sidebar() {
   const [chats, setChats] = useState([])
   const [chatLimit, setChatLimit] = useState(5)
 
+  const [firstName, lastName] = user?.user_metadata?.name.split(" ") ?? ["", ""]
+
   useEffect(() => {
     const abortController = new AbortController()
     try {
@@ -152,11 +154,11 @@ export default function Sidebar() {
               asChild
               className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
               <Link href="/new/profile">
-                <Avatar className="size-10 rounded-full grayscale">
-                  <AvatarImage />
+                <Avatar className="size-10 rounded-full">
+                  <AvatarImage src={user?.user_metadata?.picture} />
                   <AvatarFallback className="rounded-lg">
-                    {user.user_metadata?.firstName[0]}
-                    {user.user_metadata?.lastName[0]}
+                    {firstName[0]}
+                    {lastName[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
