@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "../ui/button"
 import { DialogFooter, DialogHeader, DialogOverlay } from "../ui/dialog"
 
-export default function UploadProgress({ fileProgress }: { fileProgress: Record<string, number> }) {
+export default function UploadProgress({ fileProgress }) {
   const [open, setOpen] = useState(false)
   const files = Object.entries(fileProgress)
   const pendingFiles = files.filter(([_, progress]) => progress < 100)

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
-import { IconEye, IconEyeOff, IconLoader, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
+import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"

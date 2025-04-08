@@ -2,78 +2,140 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { S3Folder } from "@/services/s3Service"
-import { Edit, MessageSquare } from "lucide-react"
+import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
+import { AlertTriangle } from "lucide-react"
 import { generateSlug } from "random-word-slugs"
 
 import ChatSection from "@/components/chat/ChatSection"
 import Editor from "@/components/editor/Editor"
+import { DISPLAY_STATES, DisplayModeToggle } from "@/components/layout/DisplayModeToggle"
 import { withSuspense } from "@/components/shared/withSuspense"
-import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
+
+function getEmptyDocumentContent() {
+  return {
+    type: "doc",
+    content: [
+      {
+        type: "page",
+        attrs: {
+          marginTop: 96,
+          marginBottom: 96,
+          marginLeft: 96,
+          marginRight: 96,
+        },
+        content: [
+          {
+            type: "paragraph",
+            attrs: {},
+            content: [{ type: "text", text: "Get Started with Tyce" }],
+          },
+        ],
+      },
+    ],
+  }
+}
 
 function ChatEditorPage() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const chatId = searchParams.get("chatId")
   const documentUrl = searchParams.get("documentUrl")
-  const isEditorVisibleParam = searchParams.get("isEditorVisible")
-  const isChatVisibleParam = searchParams.get("isChatVisible")
 
-  // State for visibility, defaulting to both visible
-  const [isChatVisible, setIsChatVisible] = useState(isChatVisibleParam ? isChatVisibleParam === "true" : true)
-  const [isEditorVisible, setIsEditorVisible] = useState(isEditorVisibleParam ? isEditorVisibleParam === "true" : true)
-  const [splitPosition, setSplitPosition] = useState(50)
+  const [displayMode, setDisplayMode] = useState(() => {
+    const urlChatId = searchParams.get("chatId")
+    const urlDocumentUrl = searchParams.get("documentUrl")
+    if (urlChatId && urlDocumentUrl) return DISPLAY_STATES.BOTH
+    if (urlChatId) return DISPLAY_STATES.CHAT
+    return DISPLAY_STATES.EDITOR
+  })
+
+  const [splitPosition, setSplitPosition] = useState(60)
   const isDragging = useRef(false)
 
-  // Ensure at least one component is visible which is Editor by default
-  useEffect(() => {
-    if (!isChatVisible && !isEditorVisible) {
-      setIsEditorVisible(true)
+  const [isCreatingDocument, setIsCreatingDocument] = useState(false)
+  const [documentCreationError, setDocumentCreationError] = useState(null)
+  const [isCreatingChat, setIsCreatingChat] = useState(false)
+  const [chatCreationError, setChatCreationError] = useState(null)
+
+  const createNewDocument = useCallback(async () => {
+    if (isCreatingDocument || documentUrl) return
+    setIsCreatingDocument(true)
+    setDocumentCreationError(null)
+    console.log("Attempting to create new document...")
+
+    try {
+      const slug = generateSlug(2, {
+        format: "Title",
+        partsOfSpeech: ["adjective", "noun"],
+        categories: {
+          adjective: ["appearance", "color", "condition", "personality", "size"],
+          noun: ["animals", "business", "food", "place", "technology", "thing"],
+        },
+      })
+
+      const newDocumentName = `New ${slug}.${TyceFile.Document}`
+      const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
+      const emptyContentString = JSON.stringify(getEmptyDocumentContent())
+      const file = new File([emptyContentString], newDocumentName, { type: "application/json" })
+
+      await uploadToKnowledgeBase(file, S3Folder.DOCUMENTS)
+      console.log(`Successfully created initial empty document: ${newDocumentKey}`)
+
+      const params = new URLSearchParams(searchParams.toString())
+      params.set("documentUrl", newDocumentKey)
+      router.replace(`/chat-editor?${params.toString()}`, { shallow: true })
+      console.log("Set documentUrl in search params:", params.toString())
+    } catch (error) {
+      console.error("Failed to create new document:", error)
+      setDocumentCreationError("Could not create a new document. Please try again later.")
+    } finally {
+      setIsCreatingDocument(false)
     }
-  }, [isChatVisible, isEditorVisible])
-
-  const createNewDocument = useCallback(() => {
-    const slug = generateSlug(2, {
-      format: "Title",
-      partsOfSpeech: ["adjective", "noun"],
-      categories: {
-        adjective: ["appearance", "color", "condition", "personality", "size"],
-        noun: ["animals", "business", "food", "place", "technology", "thing"],
-      },
-    })
-
-    const newDocumentName = `Untitled ${slug}.${TyceFile.Document}`
-    const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
-
-    const params = new URLSearchParams(searchParams.toString())
-    params.set("documentUrl", newDocumentUrl)
-    // Use router.replace with shallow routing to update URL without full page reload
-    router.replace(`/chat-editor?${params.toString()}`, { shallow: true })
-    return false
-  }, [searchParams, router])
-
-  useEffect(() => {
-    if (!documentUrl) {
-      // Redirect to a new document if no documentUrl is provided
-      createNewDocument()
-    }
-  }, [documentUrl, chatId, createNewDocument])
+  }, [searchParams, router, documentUrl, isCreatingDocument])
 
   const createNewChat = useCallback(async () => {
-    const response = await apiClient.post("/chat")
-    const params = new URLSearchParams(searchParams.toString())
-    // Update only the documentUrl parameter
-    params.set("chatId", response.data.id)
-    router.push(`/chat-editor?${params.toString()}`, { shallow: true })
-  }, [router, searchParams])
+    if (isCreatingChat || chatId) return
+    setIsCreatingChat(true)
+    setChatCreationError(null)
+    console.log("Attempting to create new chat...")
+
+    try {
+      const response = await apiClient.post("/chat")
+      const newChatId = response.data.id
+      console.log(`Successfully created new chat: ${newChatId}`)
+
+      const params = new URLSearchParams(searchParams.toString())
+      params.set("chatId", newChatId)
+      router.replace(`/chat-editor?${params.toString()}`, { shallow: true })
+      console.log("Set chatId in search params:", params.toString())
+    } catch (error) {
+      console.error("Failed to create new chat:", error)
+      setChatCreationError("Could not create a new chat session. Please try again.")
+    } finally {
+      setIsCreatingChat(false)
+    }
+  }, [router, searchParams, chatId, isCreatingChat])
 
   useEffect(() => {
-    if (isChatVisible && !chatId) {
-      createNewChat()
+    const urlChatId = searchParams.get("chatId")
+    const urlDocumentUrl = searchParams.get("documentUrl")
+    if (!urlChatId && !urlDocumentUrl) {
+      console.log("Initial load: No params found, creating document.")
+      setDisplayMode(DISPLAY_STATES.EDITOR)
+      createNewDocument()
+    } else {
+      if (urlChatId && urlDocumentUrl && displayMode !== DISPLAY_STATES.BOTH) {
+        setDisplayMode(DISPLAY_STATES.BOTH)
+      } else if (urlChatId && !urlDocumentUrl && displayMode !== DISPLAY_STATES.CHAT) {
+        setDisplayMode(DISPLAY_STATES.CHAT)
+      } else if (!urlChatId && urlDocumentUrl && displayMode !== DISPLAY_STATES.EDITOR) {
+        setDisplayMode(DISPLAY_STATES.EDITOR)
+      }
     }
-  }, [isChatVisible, chatId, createNewChat])
+  }, [searchParams, createNewDocument])
 
   // Handle mouse events for resizing
   const handleMouseDown = (e) => {
@@ -91,8 +153,8 @@ function ChatEditorPage() {
     const containerRect = container.getBoundingClientRect()
     const newPosition = ((e.clientX - containerRect.left) / containerRect.width) * 100
 
-    // Limit the position between 30% and 70%
-    const limitedPosition = Math.min(Math.max(newPosition, 30), 70)
+    // Limit the position between 50% and 65%
+    const limitedPosition = Math.min(Math.max(newPosition, 50), 65)
     setSplitPosition(limitedPosition)
   }
 
@@ -102,74 +164,110 @@ function ChatEditorPage() {
     document.removeEventListener("mouseup", handleMouseUp)
   }
 
+  const showChat = displayMode === DISPLAY_STATES.CHAT || displayMode === DISPLAY_STATES.BOTH
+  const showEditor = displayMode === DISPLAY_STATES.EDITOR || displayMode === DISPLAY_STATES.BOTH
+
+  const handleChatIconClick = () => {
+    if (displayMode === DISPLAY_STATES.EDITOR) {
+      setDisplayMode(DISPLAY_STATES.BOTH)
+      if (!chatId && !isCreatingChat) {
+        createNewChat()
+      }
+    } else if (displayMode === DISPLAY_STATES.BOTH) {
+      setDisplayMode(DISPLAY_STATES.CHAT)
+    }
+  }
+
+  const handleEditorIconClick = () => {
+    if (displayMode === DISPLAY_STATES.CHAT) {
+      setDisplayMode(DISPLAY_STATES.BOTH)
+      if (!documentUrl && !isCreatingDocument) {
+        createNewDocument()
+      }
+    } else if (displayMode === DISPLAY_STATES.BOTH) {
+      setDisplayMode(DISPLAY_STATES.EDITOR)
+    }
+  }
+
+  const isLoadingChat = isCreatingChat && !chatId && !chatCreationError
+  const isLoadingDocument = isCreatingDocument && !documentUrl && !documentCreationError
+
   return (
-    <div id="split-container" className="flex h-full overflow-hidden">
-      {isChatVisible && (
-        <div
-          className="relative overflow-hidden h-full"
-          style={{ width: isEditorVisible ? `${splitPosition}%` : "100%" }}>
-          {/* Chat view */}
-          <div className="absolute top-4 right-4 flex gap-2 z-10">
-            {isEditorVisible ? (
-              <Button variant="outline" size="icon" title="Full Chat View" onClick={() => setIsEditorVisible(false)}>
-                <MessageSquare className="h-5 w-5" />
-              </Button>
+    <div className="flex flex-col h-screen">
+      {/* Header with Toggle Buttons */}
+      <div className="flex items-center bg-gray-50 h-14 border-b border-gray-200 px-4 flex-shrink-0">
+        <div className="w-full flex items-center justify-end">
+          <DisplayModeToggle
+            displayMode={displayMode}
+            onChatClick={handleChatIconClick}
+            onEditorClick={handleEditorIconClick}
+            isLoadingChat={isLoadingChat}
+            isLoadingDocument={isLoadingDocument}
+          />
+        </div>
+      </div>
+
+      <div id="split-container" className="flex flex-grow overflow-hidden">
+        {/* Editor Section */}
+        {showEditor && (
+          <div
+            className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col relative"
+            style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${splitPosition}%` : "100%" }}>
+            {documentUrl ? (
+              <Editor key={documentUrl} documentUrl={documentUrl} isChatOpen={showChat} />
+            ) : documentCreationError ? (
+              <div className="flex items-center justify-center h-full flex-col gap-2 text-red-600">
+                <AlertTriangle className="h-10 w-10" />
+                <p className="text-lg text-center max-w-sm">{documentCreationError}</p>
+              </div>
+            ) : isLoadingDocument ? (
+              <div className="flex items-center justify-center h-full flex-col gap-2">
+                <Spinner size={50} />
+                <p className="text-muted-foreground text-lg">Creating new document...</p>
+              </div>
             ) : (
-              <Button
-                variant="outline"
-                size="icon"
-                title="Switch to Editor"
-                onClick={() => {
-                  setIsEditorVisible(true)
-                }}>
-                <Edit className="h-5 w-5" />
-              </Button>
+              <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground text-lg">Initializing editor...</p>
+              </div>
             )}
           </div>
+        )}
 
-          {chatId ? (
-            <ChatSection containerClassName="h-full" />
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <p className="text-muted-foreground text-lg">Creating chat session...</p>
-            </div>
-          )}
-        </div>
-      )}
+        {/* Resizer */}
+        {displayMode === DISPLAY_STATES.BOTH && (
+          <div
+            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors flex-shrink-0"
+            onMouseDown={handleMouseDown}
+            role="separator"
+            aria-label="Resize panel"
+          />
+        )}
 
-      {isChatVisible && isEditorVisible && (
-        <div
-          className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors"
-          onMouseDown={handleMouseDown}
-        />
-      )}
-
-      {isEditorVisible && (
-        <div
-          style={{ width: isChatVisible ? `${100 - splitPosition}%` : "100%" }}
-          className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col relative">
-          {/* Editor view buttons */}
-          <div className="absolute top-4 left-4 flex gap-2 z-10">
-            {isChatVisible ? (
-              <Button variant="outline" size="icon" title="Full Editor View" onClick={() => setIsChatVisible(false)}>
-                <Edit className="h-5 w-5" />
-              </Button>
+        {/* Chat Section */}
+        {showChat && (
+          <div
+            className="relative overflow-hidden h-full"
+            style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${100 - splitPosition}%` : "100%" }}>
+            {chatId ? (
+              <ChatSection key={chatId} containerClassName="h-full" documentUrl={documentUrl} />
+            ) : chatCreationError ? (
+              <div className="flex items-center justify-center h-full flex-col gap-2 text-red-600">
+                <AlertTriangle className="h-10 w-10" />
+                <p className="text-lg text-center max-w-sm">{chatCreationError}</p>
+              </div>
+            ) : isLoadingChat ? (
+              <div className="flex items-center justify-center h-full">
+                {" "}
+                <Spinner size={50} />{" "}
+              </div>
             ) : (
-              <Button
-                variant="outline"
-                size="icon"
-                title="Switch to Chat"
-                onClick={() => {
-                  setIsChatVisible(true)
-                }}>
-                <MessageSquare className="h-5 w-5" />
-              </Button>
+              <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground text-lg">Initializing chat...</p>
+              </div>
             )}
           </div>
-
-          <Editor documentUrl={documentUrl} isChatOpen={isChatVisible} createNewDocument={createNewDocument} />
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

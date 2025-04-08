@@ -23,7 +23,7 @@ export default function KnowledgeBase() {
           }}
           onFileSelect={(file) => {
             if (file.name.endsWith(TyceFile.Document)) {
-              return router.push(`/editor?documentUrl=${encodeURIComponent(file.path)}&chat=false`)
+              return router.push(`/chat-editor?documentUrl=${encodeURIComponent(file.path)}`)
             }
             if (file.name.endsWith(TyceFile.DocumentTemplate)) {
               setSelectedTemplate(file)

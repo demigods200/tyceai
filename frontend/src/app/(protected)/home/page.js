@@ -88,7 +88,7 @@ export default function HomePage() {
         await saveFiles(attachedFiles)
       }
       const response = await apiClient.post("/chat")
-      router.push(`/chat-editor?chatId=${response.data.id}&isEditorVisible=false`)
+      router.push(`/chat-editor?chatId=${response.data.id}`)
     } catch (error) {
       console.error("Error saving files:", error)
       toast({

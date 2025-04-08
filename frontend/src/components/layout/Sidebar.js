@@ -123,7 +123,7 @@ export default function Sidebar() {
                     {chats.map((chat) => (
                       <SidebarMenuSubItem key={chat.id}>
                         <SidebarMenuSubButton asChild>
-                          <Link href={`/chat-editor?chatId=${chat.id}&isEditorVisible=false`}>
+                          <Link href={`/chat-editor?chatId=${chat.id}`}>
                             <span className="truncate text-ellipsis">{chat.name || "Untitled Chat"}</span>
                           </Link>
                         </SidebarMenuSubButton>
