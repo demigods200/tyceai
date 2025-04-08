@@ -15,7 +15,7 @@ export default function UpdateProfileForm() {
   const supabase = createClientComponentClient()
   const user = useUser()
 
-  if (!user) {
+  if (!user || !user.user_metadata) {
     return null
   }
 

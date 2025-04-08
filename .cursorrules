@@ -42,7 +42,7 @@ Some of the core backend packages used:
 <coding-instructions>
 Follow these rules when writing code:
 - My local dev environment is on MacOS Sonoma, M2 MacBook Air 15 inch, 16GB RAM
-- Use Javascript instead of Typescript
+- Use Javascript instead of Typescript, but some files are implemented in Typescript in our codebase
 - line-length is 120 characters
 - Try to use server components by default and implement client components only when necessary
 - Utilize Next.js Image component for optimized images

@@ -326,7 +326,7 @@ export default function DocumentManagement() {
   )
 }
 
-function NewFolderDialog({ createFolder }: { createFolder: (name: string) => void }) {
+function NewFolderDialog({ createFolder }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -368,7 +368,7 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => voi
   )
 }
 
-function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
+function Breadcrumbs({ path, setPath }) {
   return (
     <div className="flex items-center gap-2">
       {path.length === 1 && <h1 className="text-xl font-bold">Projects</h1>}

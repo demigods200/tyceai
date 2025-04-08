@@ -1,7 +1,7 @@
 import Sidebar from "@/components/new/sidebar"
 import { SidebarProvider } from "@/components/ui/sidebar"
 
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default function Layout({ children }) {
   return (
     <SidebarProvider defaultOpen={false}>
       <div className="flex h-screen w-screen bg-main relative">

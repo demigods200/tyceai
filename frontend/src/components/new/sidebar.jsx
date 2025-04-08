@@ -155,8 +155,8 @@ export default function Sidebar() {
                 <Avatar className="size-10 rounded-full grayscale">
                   <AvatarImage />
                   <AvatarFallback className="rounded-lg">
-                    {user.user_metadata?.firstName[0]}
-                    {user.user_metadata?.lastName[0]}
+                    {user.user_metadata?.firstName?.[0]}
+                    {user.user_metadata?.lastName?.[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
