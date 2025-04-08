@@ -13,6 +13,7 @@ module.exports = {
       },
       colors: {
         primary: "#0061FD",
+        secondary: "#1A1D4C",
         background: "var(--background)",
         foreground: "var(--foreground)",
         sidebar: {
@@ -25,11 +26,6 @@ module.exports = {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
-      },
-      borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
       },
       keyframes: {
         "accordion-down": {
