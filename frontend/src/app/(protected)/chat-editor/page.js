@@ -231,7 +231,7 @@ function ChatEditorPage() {
             className="relative overflow-hidden h-full"
             style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${splitPosition}%` : "100%" }}>
             {chatId ? (
-              <ChatSection key={chatId} containerClassName="h-full" />
+              <ChatSection key={chatId} containerClassName="h-full" documentUrl={documentUrl} />
             ) : chatCreationError ? (
               <div className="flex items-center justify-center h-full flex-col gap-2 text-red-600">
                 <AlertTriangle className="h-10 w-10" />
