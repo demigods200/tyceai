@@ -154,7 +154,7 @@ export default function DocumentManagement() {
         <div {...getRootProps({ className: "relative rounded-lg bg-white py-4 px-6 " })}>
           <input {...getInputProps()} />
           {isDragActive && (
-            <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD] rounded-lg">
+            <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD] rounded-lg">
               Drop files here
             </div>
           )}

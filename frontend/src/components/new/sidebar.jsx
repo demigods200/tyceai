@@ -59,7 +59,7 @@ export default function Sidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
+            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:size-12! [&>svg]:size-5">
               <Link href="/home">
                 <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
               </Link>
@@ -76,7 +76,7 @@ export default function Sidebar() {
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6 hover:bg-neutral-900/90 hover:text-neutral-50 bg-primary text-neutral-50">
+                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 hover:bg-neutral-900/90 hover:text-neutral-50 bg-primary text-neutral-50">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
@@ -95,7 +95,7 @@ export default function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem>
-              <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6" asChild>
+              <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6" asChild>
                 <Link href="/new/files">
                   <IconFolder />
                   Files
@@ -152,7 +152,7 @@ export default function Sidebar() {
             <SidebarMenuButton
               size="lg"
               asChild
-              className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
+              className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
               <Link href="/new/profile">
                 <Avatar className="size-10 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />

@@ -91,7 +91,7 @@ export default function FontFamilySelector() {
         size="sm"
         value="font-family"
         aria-label="font-family"
-        className="!ring-transparent !ring-offset-transparent justify-between"
+        className="ring-transparent! ring-offset-transparent! justify-between"
         style={{ fontFamily: selectedFont }}
         asChild>
         <SelectTrigger className="w-[180px] bg-transparent h-9 border-0">

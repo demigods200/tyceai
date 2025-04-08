@@ -48,7 +48,7 @@ export default function ProjectCard({ filePath, title }) {
 
   return (
     <>
-      <Card className="shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur min-w-[280px] max-w-[400px] w-full">
+      <Card className="shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur-sm min-w-[280px] max-w-[400px] w-full">
         <CardHeader>
           <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 leading-tight inline-block border-b border-gray-200 pb-4 min-h-[3rem] flex items-center">
             {cleanPath}

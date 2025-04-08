@@ -25,7 +25,7 @@ export default function Page() {
   }
 
   return (
-    <div className="flex flex-col pt-16 md:pt-0 md:flex-row min-h-screen bg-gradient-to-r from-black to-blue-800 text-white">
+    <div className="flex flex-col pt-16 md:pt-0 md:flex-row min-h-screen bg-linear-to-r from-black to-blue-800 text-white">
       {/* Left side */}
       <div className="flex w-full md:w-1/2 flex-col justify-center p-4 md:p-0">
         <div className="flex flex-col items-center mb-12">
@@ -56,7 +56,7 @@ export default function Page() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="h-12 w-full rounded-lg border-0 bg-white px-4 pr-12 text-black shadow-sm ring-0 focus:ring-2 focus:ring-blue-500"
+                  className="h-12 w-full rounded-lg border-0 bg-white px-4 pr-12 text-black shadow-xs ring-0 focus:ring-2 focus:ring-blue-500"
                   placeholder="Create a strong password"
                 />
                 <button
@@ -78,7 +78,7 @@ export default function Page() {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="h-12 w-full rounded-lg border-0 bg-white px-4 pr-12 text-black shadow-sm ring-0 focus:ring-2 focus:ring-blue-500"
+                  className="h-12 w-full rounded-lg border-0 bg-white px-4 pr-12 text-black shadow-xs ring-0 focus:ring-2 focus:ring-blue-500"
                   placeholder="Create a strong password"
                 />
                 <button
@@ -93,7 +93,7 @@ export default function Page() {
             <button
               type="submit"
               disabled={password !== confirmPassword}
-              className="w-full rounded-md bg-blue-600 px-4 py-2 text-md font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+              className="w-full rounded-md bg-blue-600 px-4 py-2 text-md font-medium text-white hover:bg-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
               Forgot Password
             </button>
           </form>
