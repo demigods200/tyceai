@@ -153,8 +153,8 @@ function ChatEditorPage() {
     const containerRect = container.getBoundingClientRect()
     const newPosition = ((e.clientX - containerRect.left) / containerRect.width) * 100
 
-    // Limit the position between 30% and 70%
-    const limitedPosition = Math.min(Math.max(newPosition, 30), 70)
+    // Limit the position between 50% and 65%
+    const limitedPosition = Math.min(Math.max(newPosition, 50), 65)
     setSplitPosition(limitedPosition)
   }
 
