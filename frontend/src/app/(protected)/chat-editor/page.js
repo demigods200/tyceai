@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
-import { AlertTriangle, Edit, MessageSquare } from "lucide-react"
+import { AlertTriangle } from "lucide-react"
 import { generateSlug } from "random-word-slugs"
 
 import ChatSection from "@/components/chat/ChatSection"
@@ -52,7 +52,7 @@ function ChatEditorPage() {
     return DISPLAY_STATES.EDITOR
   })
 
-  const [splitPosition, setSplitPosition] = useState(50)
+  const [splitPosition, setSplitPosition] = useState(60)
   const isDragging = useRef(false)
 
   const [isCreatingDocument, setIsCreatingDocument] = useState(false)
@@ -208,46 +208,11 @@ function ChatEditorPage() {
       </div>
 
       <div id="split-container" className="flex flex-grow overflow-hidden">
-        {/* Chat Section */}
-        {showChat && (
-          <div
-            className="relative overflow-hidden h-full"
-            style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${splitPosition}%` : "100%" }}>
-            {chatId ? (
-              <ChatSection key={chatId} containerClassName="h-full" documentUrl={documentUrl} />
-            ) : chatCreationError ? (
-              <div className="flex items-center justify-center h-full flex-col gap-2 text-red-600">
-                <AlertTriangle className="h-10 w-10" />
-                <p className="text-lg text-center max-w-sm">{chatCreationError}</p>
-              </div>
-            ) : isLoadingChat ? (
-              <div className="flex items-center justify-center h-full">
-                {" "}
-                <Spinner size={50} />{" "}
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-full">
-                <p className="text-muted-foreground text-lg">Initializing chat...</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Resizer */}
-        {displayMode === DISPLAY_STATES.BOTH && (
-          <div
-            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors flex-shrink-0"
-            onMouseDown={handleMouseDown}
-            role="separator"
-            aria-label="Resize panel"
-          />
-        )}
-
         {/* Editor Section */}
         {showEditor && (
           <div
             className="h-full bg-neutral-100 dark:bg-gray-900 flex flex-col relative"
-            style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${100 - splitPosition}%` : "100%" }}>
+            style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${splitPosition}%` : "100%" }}>
             {documentUrl ? (
               <Editor key={documentUrl} documentUrl={documentUrl} isChatOpen={showChat} />
             ) : documentCreationError ? (
@@ -263,6 +228,41 @@ function ChatEditorPage() {
             ) : (
               <div className="flex items-center justify-center h-full">
                 <p className="text-muted-foreground text-lg">Initializing editor...</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Resizer */}
+        {displayMode === DISPLAY_STATES.BOTH && (
+          <div
+            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors flex-shrink-0"
+            onMouseDown={handleMouseDown}
+            role="separator"
+            aria-label="Resize panel"
+          />
+        )}
+
+        {/* Chat Section */}
+        {showChat && (
+          <div
+            className="relative overflow-hidden h-full"
+            style={{ width: displayMode === DISPLAY_STATES.BOTH ? `${100 - splitPosition}%` : "100%" }}>
+            {chatId ? (
+              <ChatSection key={chatId} containerClassName="h-full" documentUrl={documentUrl} />
+            ) : chatCreationError ? (
+              <div className="flex items-center justify-center h-full flex-col gap-2 text-red-600">
+                <AlertTriangle className="h-10 w-10" />
+                <p className="text-lg text-center max-w-sm">{chatCreationError}</p>
+              </div>
+            ) : isLoadingChat ? (
+              <div className="flex items-center justify-center h-full">
+                {" "}
+                <Spinner size={50} />{" "}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground text-lg">Initializing chat...</p>
               </div>
             )}
           </div>
