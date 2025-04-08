@@ -4,6 +4,7 @@ import "./globals.css"
 
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { Toaster } from "@/components/ui/toaster"
+import QueryProvider from "@/lib/query-providers"
 
 const inter = Inter({
   subsets: ["latin"],
@@ -27,9 +28,11 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className="[&_*]:scroll-smooth">
       <body className={`${inter.className} antialiased`}>
-        {children}
-        <Toaster />
-        <SonnerToaster closeButton={true} />
+        <QueryProvider>
+          {children}
+          <Toaster />
+          <SonnerToaster closeButton={true} />
+        </QueryProvider>
       </body>
     </html>
   )
