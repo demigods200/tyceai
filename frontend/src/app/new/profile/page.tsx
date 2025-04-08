@@ -23,6 +23,14 @@ async function updateProfile(formData: FormData) {
   revalidatePath("/new/profile")
 }
 
+async function logout() {
+  "use server"
+
+  const supabase = createServerComponentClient({ cookies })
+  await supabase.auth.signOut()
+  redirect("/login")
+}
+
 export default async function Profile() {
   const supabase = createServerComponentClient({ cookies })
   const userResponse = await supabase.auth.getUser()
@@ -49,10 +57,12 @@ export default async function Profile() {
             <p className="text-lg text-[#828282]">{userInfo.email}</p>
           </div>
         </div>
-        <Button variant="ghost" className="text-neutral-500 text-base [&_svg]:size-5">
-          Logout
-          <IconLogout />
-        </Button>
+        <form action={logout}>
+          <Button type="submit" variant="ghost" className="text-neutral-500 text-base [&_svg]:size-5">
+            Logout
+            <IconLogout />
+          </Button>
+        </form>
       </div>
 
       <Tabs defaultValue="account">
