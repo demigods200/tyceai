@@ -4,7 +4,7 @@ import fs from 'fs';
 
 test('import DOCX document and render in editor', async ({ page }) => {
   // Navigate to the editor page
-  await page.goto('/chat-editor?isChatVisible=false');
+  await page.goto('/chat-editor');
 
   // Wait for the editor to load
   await page.waitForSelector('.ProseMirror', { state: 'visible', timeout: 10000 });

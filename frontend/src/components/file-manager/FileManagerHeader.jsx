@@ -172,9 +172,7 @@ export default function FileManagerHeader({ currentPath, onFileUpload, onCreateF
                   },
                 )
                 await onFileUpload([tyceFile], currentPath)
-                router.push(
-                  `/chat-editor?documentUrl=${encodeURIComponent([...currentPath, tyceFile.name].join("/"))}&isChatVisible=false`,
-                )
+                router.push(`/chat-editor?documentUrl=${encodeURIComponent([...currentPath, tyceFile.name].join("/"))}`)
               }}>
               <DocumentIcon />
               Document
@@ -207,7 +205,7 @@ export default function FileManagerHeader({ currentPath, onFileUpload, onCreateF
                     )
                     await onFileUpload([tyceFile], currentPath)
                     router.push(
-                      `/chat-editor?documentUrl=${encodeURIComponent([...currentPath, tyceFile.name].join("/"))}&isChatVisible=false`,
+                      `/chat-editor?documentUrl=${encodeURIComponent([...currentPath, tyceFile.name].join("/"))}`,
                     )
                   }}>
                   <label htmlFor="file" className="block text-sm mb-2">
