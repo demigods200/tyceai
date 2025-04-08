@@ -151,12 +151,12 @@ export default function Sidebar() {
               size="lg"
               asChild
               className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-              <Link href="/new/profile">
+              <Link href="/settings">
                 <Avatar className="size-10 rounded-full grayscale">
                   <AvatarImage />
                   <AvatarFallback className="rounded-lg">
-                    {user.user_metadata?.firstName[0]}
-                    {user.user_metadata?.lastName[0]}
+                    {user.user_metadata?.firstName?.[0]}
+                    {user.user_metadata?.lastName?.[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">

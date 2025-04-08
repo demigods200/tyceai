@@ -110,8 +110,8 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       try {
         const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
         await onUploadFile(file, filePath, (fileName, progress) => {
-          if (process.env.NODE_ENV !== 'production') {
-            console.log(`File upload progress for ${fileName}: ${progress}`);
+          if (process.env.NODE_ENV !== "production") {
+            console.log(`File upload progress for ${fileName}: ${progress}`)
           }
           setUploadProgress((prev) => ({ ...prev, [fileName]: progress }))
         })

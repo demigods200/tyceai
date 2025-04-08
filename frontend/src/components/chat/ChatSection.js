@@ -17,7 +17,7 @@ import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import Message from "./Message"
 
-function ChatSection({ containerClassName = "" }) {
+function ChatSection({ containerClassName = "", documentUrl }) {
   const { setMessages, isLoading } = useChatStore()
   const messagesEndRef = useRef(null)
   const chatContainerRef = useRef(null)
@@ -317,6 +317,7 @@ function ChatSection({ containerClassName = "" }) {
                   onToggleSearchMode={handleToggleSearchMode}
                   toolChoice={toolChoice}
                   addAttachments={addAttachments}
+                  documentUrl={documentUrl}
                 />
               </div>
             </div>

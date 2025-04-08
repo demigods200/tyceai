@@ -19,6 +19,7 @@ function SearchBar({
   onToggleSearchMode,
   toolChoice,
   addAttachments,
+  documentUrl,
 }) {
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -42,7 +43,8 @@ function SearchBar({
               "text-black font-semibold",
               toolChoice === TOOL_CHOICES.EDIT ? "bg-white" : "bg-transparent hover:bg-white",
             )}
-            onClick={onToggleEditMode}>
+            onClick={onToggleEditMode}
+            disabled={!documentUrl}>
             <Edit className="h-4 w-4 mr-2 text-blue-600" />
             Edit
           </Button>
