@@ -47,6 +47,7 @@ Follow these rules when writing code:
 - Try to use server components by default and implement client components only when necessary
 - Utilize Next.js Image component for optimized images
 - Use CSS Modules or Tailwind CSS for styling
+- Do not write dark mode for CSS, we only have light mode
 - Implement proper error boundaries
 - Follow Next.js naming conventions for special files
 - Use environment variables for configuration

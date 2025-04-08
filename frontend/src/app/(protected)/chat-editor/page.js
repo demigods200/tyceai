@@ -8,18 +8,11 @@ import { generateSlug } from "random-word-slugs"
 
 import ChatSection from "@/components/chat/ChatSection"
 import Editor from "@/components/editor/Editor"
+import { DISPLAY_STATES, DisplayModeToggle } from "@/components/layout/DisplayModeToggle"
 import { withSuspense } from "@/components/shared/withSuspense"
-import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
-import { cn } from "@/lib/utils"
-
-const DISPLAY_STATES = {
-  CHAT: "chat",
-  EDITOR: "editor",
-  BOTH: "both",
-}
 
 function getEmptyDocumentContent() {
   return {
@@ -52,9 +45,10 @@ function ChatEditorPage() {
   const documentUrl = searchParams.get("documentUrl")
 
   const [displayMode, setDisplayMode] = useState(() => {
-    if (chatId && documentUrl) return DISPLAY_STATES.BOTH
-    if (chatId) return DISPLAY_STATES.CHAT
-    if (documentUrl) return DISPLAY_STATES.EDITOR
+    const urlChatId = searchParams.get("chatId")
+    const urlDocumentUrl = searchParams.get("documentUrl")
+    if (urlChatId && urlDocumentUrl) return DISPLAY_STATES.BOTH
+    if (urlChatId) return DISPLAY_STATES.CHAT
     return DISPLAY_STATES.EDITOR
   })
 
@@ -66,7 +60,6 @@ function ChatEditorPage() {
   const [isCreatingChat, setIsCreatingChat] = useState(false)
   const [chatCreationError, setChatCreationError] = useState(null)
 
-  // --- Creation Functions ---
   const createNewDocument = useCallback(async () => {
     if (isCreatingDocument || documentUrl) return
     setIsCreatingDocument(true)
@@ -127,11 +120,22 @@ function ChatEditorPage() {
   }, [router, searchParams, chatId, isCreatingChat])
 
   useEffect(() => {
-    if (!chatId && !documentUrl) {
+    const urlChatId = searchParams.get("chatId")
+    const urlDocumentUrl = searchParams.get("documentUrl")
+    if (!urlChatId && !urlDocumentUrl) {
       console.log("Initial load: No params found, creating document.")
+      setDisplayMode(DISPLAY_STATES.EDITOR)
       createNewDocument()
+    } else {
+      if (urlChatId && urlDocumentUrl && displayMode !== DISPLAY_STATES.BOTH) {
+        setDisplayMode(DISPLAY_STATES.BOTH)
+      } else if (urlChatId && !urlDocumentUrl && displayMode !== DISPLAY_STATES.CHAT) {
+        setDisplayMode(DISPLAY_STATES.CHAT)
+      } else if (!urlChatId && urlDocumentUrl && displayMode !== DISPLAY_STATES.EDITOR) {
+        setDisplayMode(DISPLAY_STATES.EDITOR)
+      }
     }
-  }, [chatId, documentUrl, createNewDocument])
+  }, [searchParams, createNewDocument])
 
   // Handle mouse events for resizing
   const handleMouseDown = (e) => {
@@ -163,19 +167,23 @@ function ChatEditorPage() {
   const showChat = displayMode === DISPLAY_STATES.CHAT || displayMode === DISPLAY_STATES.BOTH
   const showEditor = displayMode === DISPLAY_STATES.EDITOR || displayMode === DISPLAY_STATES.BOTH
 
-  const handleChatButtonClick = () => {
+  const handleChatIconClick = () => {
     if (displayMode === DISPLAY_STATES.EDITOR) {
       setDisplayMode(DISPLAY_STATES.BOTH)
-      if (!chatId) createNewChat()
+      if (!chatId && !isCreatingChat) {
+        createNewChat()
+      }
     } else if (displayMode === DISPLAY_STATES.BOTH) {
       setDisplayMode(DISPLAY_STATES.CHAT)
     }
   }
 
-  const handleEditorButtonClick = () => {
+  const handleEditorIconClick = () => {
     if (displayMode === DISPLAY_STATES.CHAT) {
       setDisplayMode(DISPLAY_STATES.BOTH)
-      if (!documentUrl) createNewDocument()
+      if (!documentUrl && !isCreatingDocument) {
+        createNewDocument()
+      }
     } else if (displayMode === DISPLAY_STATES.BOTH) {
       setDisplayMode(DISPLAY_STATES.EDITOR)
     }
@@ -187,40 +195,15 @@ function ChatEditorPage() {
   return (
     <div className="flex flex-col h-screen">
       {/* Header with Toggle Buttons */}
-      <div className="flex items-center bg-gray-50 h-14 border border-gray-200 backdrop-blur px-4 flex-shrink-0">
+      <div className="flex items-center bg-gray-50 h-14 border-b border-gray-200 px-4 flex-shrink-0">
         <div className="w-full flex items-center justify-end">
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              title={
-                displayMode === DISPLAY_STATES.CHAT
-                  ? "Chat only view"
-                  : displayMode === DISPLAY_STATES.BOTH
-                    ? "Switch to Chat only"
-                    : "Show Chat"
-              }
-              onClick={handleChatButtonClick}
-              className={cn("border", showChat && "bg-gray-200 dark:bg-gray-700")}
-              disabled={displayMode === DISPLAY_STATES.CHAT}>
-              <MessageSquare className="h-5 w-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              title={
-                displayMode === DISPLAY_STATES.EDITOR
-                  ? "Editor only view"
-                  : displayMode === DISPLAY_STATES.BOTH
-                    ? "Switch to Editor only"
-                    : "Show Editor"
-              }
-              onClick={handleEditorButtonClick}
-              className={cn("border", showEditor && "bg-gray-200 dark:bg-gray-700")}
-              disabled={displayMode === DISPLAY_STATES.EDITOR}>
-              <Edit className="h-5 w-5" />
-            </Button>
-          </div>
+          <DisplayModeToggle
+            displayMode={displayMode}
+            onChatClick={handleChatIconClick}
+            onEditorClick={handleEditorIconClick}
+            isLoadingChat={isLoadingChat}
+            isLoadingDocument={isLoadingDocument}
+          />
         </div>
       </div>
 
@@ -255,6 +238,8 @@ function ChatEditorPage() {
           <div
             className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors flex-shrink-0"
             onMouseDown={handleMouseDown}
+            role="separator"
+            aria-label="Resize panel"
           />
         )}
 
