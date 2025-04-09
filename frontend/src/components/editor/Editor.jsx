@@ -246,7 +246,7 @@ export default function Editor({ documentUrl, isChatOpen }) {
   fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
 
   return (
-    <div className="flex flex-col h-full px-10 pt-4">
+    <div className="flex flex-col h-full">
       {initialContent !== null && (
         <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
           <AutoSave />

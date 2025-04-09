@@ -138,7 +138,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         handleDrop: handleDragAndDrop,
       }}
       slotBefore={
-        <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
+        <div className="sticky bg-white z-10 border-b border-neutral-200 w-full">
           <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
           <Ruler />

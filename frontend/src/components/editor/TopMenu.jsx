@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { usePathname } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
@@ -27,23 +26,22 @@ import { createNewDocument } from "./utils"
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
-  const pathname = usePathname()
 
   return (
-    <div className="flex flex-col items-start py-2 mx-auto">
-      <div className="inline-block">
+    <div className="flex flex-col items-start pt-2 pb-1 w-full">
+      <div className="px-2">
         <Input
-          className="pl-1.5 pr-1 py-1 h-8 w-full text-xl text-ellipsis font-bold focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+          className="pl-2 pr-1 py-1 h-8 w-full text-xl text-ellipsis font-bold focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-white border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={(e) => onRename?.(e.target.value)}
         />
-        <div className="px-1.5 h-0 invisible font-bold text-xl border border-black max-w-3xl overflow-clip text-ellipsis text-nowrap">
+        <div className="px-2 h-0 invisible font-bold text-xl border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap">
           {name}
         </div>
       </div>
       <div className="flex w-full justify-between">
-        <Menubar className="border-0 rounded-none bg-neutral-100">
+        <Menubar className="border-0 rounded-none bg-white px-2">
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>
@@ -158,7 +156,6 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem>
-                {/* disabled={!editor.can().cut()} onSelect={() => editor.chain().focus().cut().run()}> */}
                 Cut <MenubarShortcut>⌘+X</MenubarShortcut>
               </MenubarItem>
               <MenubarItem>

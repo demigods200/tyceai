@@ -32,7 +32,7 @@ export default function Sidebar() {
   const [chats, setChats] = useState([])
   const [chatLimit, setChatLimit] = useState(5)
 
-  const [firstName, lastName] = user?.user_metadata?.name.split(" ") ?? ["", ""]
+  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
 
   useEffect(() => {
     const abortController = new AbortController()

@@ -187,8 +187,7 @@ export default function Toolbar() {
 
           if (entry.intersectionRatio <= 0.9) {
             setDifference((diff) => Math.min(diff, idx))
-            entry.target.style.opacity = 0
-            entry.target.style.pointerEvents = "none"
+            entry.target.style.display = "none"
           } else {
             setDifference((diff) => Math.max(diff, idx))
             entry.target.style = {}
@@ -211,28 +210,32 @@ export default function Toolbar() {
     }
   }, [])
 
+  if (!editor) {
+    return null // Or a loading state
+  }
+
+  console.log("difference", difference)
+  console.log("controlGroups", controlGroups)
+
   return (
     <ToggleGroup
       size="sm"
       type="single"
-      className="!justify-start p-2 bg-[linear-gradient(0deg,_#EDEDED_0%,_#EDEDED_100%)] border border-white rounded-2xl h-12">
-      <div className="flex gap-2 overflow-hidden" ref={toolbarRef}>
+      className="flex !justify-start px-2 py-1 bg-white h-auto min-h-10 w-full items-center gap-x-1">
+      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center flex-shrink" ref={toolbarRef}>
         {controlGroups.map((group, idx) => (
-          <div className="flex gap-2" key={idx}>
+          <div className="flex gap-x-1 items-center" key={idx}>
             {group}
-            {idx !== controlGroups.length - 1 && <Separator className="bg-neutral-300 h-9" orientation="vertical" />}
+            {idx !== controlGroups.length - 1 && <Separator className="bg-neutral-300 h-6" orientation="vertical" />}
           </div>
         ))}
       </div>
-      {difference < controlGroups.length - 1 && (
+      {difference < controlGroups.length && (
         <MoreMenu>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 p-2">
             {controlGroups.slice(difference).map((group, idx) => (
-              <div className="flex gap-2" key={idx}>
+              <div className="flex gap-x-1 items-center" key={idx}>
                 {group}
-                {idx !== controlGroups.slice(difference).length - 1 && (
-                  <Separator className="bg-neutral-300 h-9" orientation="vertical" />
-                )}
               </div>
             ))}
           </div>
