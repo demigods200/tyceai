@@ -33,7 +33,6 @@ import { AIDeletion } from "@/tiptap/extensions/AIEdit/AIDeletion"
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
-import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 
@@ -120,9 +119,6 @@ export default function TiptapEditor({ content, children, className, fileName, o
         TableCell,
         PromptField,
         Signature,
-        GeneratedNode.configure({
-          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList", "table"],
-        }),
         AIEdit,
         AIDeletion,
         AIInsertion,
