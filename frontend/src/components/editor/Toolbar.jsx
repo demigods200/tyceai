@@ -187,7 +187,8 @@ export default function Toolbar() {
 
           if (entry.intersectionRatio <= 0.9) {
             setDifference((diff) => Math.min(diff, idx))
-            entry.target.style.display = "none"
+            entry.target.style.opacity = "0"
+            entry.target.style.pointerEvents = "none"
           } else {
             setDifference((diff) => Math.max(diff, idx))
             entry.target.style = {}
@@ -214,9 +215,6 @@ export default function Toolbar() {
     return null // Or a loading state
   }
 
-  console.log("difference", difference)
-  console.log("controlGroups", controlGroups)
-
   return (
     <ToggleGroup
       size="sm"
@@ -234,7 +232,7 @@ export default function Toolbar() {
         <MoreMenu>
           <div className="flex flex-wrap gap-2 p-2">
             {controlGroups.slice(difference).map((group, idx) => (
-              <div className="flex gap-x-1 items-center" key={idx}>
+              <div className="flex gap-x-1 items-center" key={`more-${idx}`}>
                 {group}
               </div>
             ))}
