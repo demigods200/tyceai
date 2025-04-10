@@ -121,7 +121,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         TableRow,
         TableHeader,
         TableCell,
-        PromptField,
+        // PromptField,
         Signature,
         AIEdit,
         AIDeletion,
@@ -179,7 +179,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         className: cn("max-h-full max-w-full mx-auto overflow-y-auto", className),
       }}>
       {children}
-      <BubbleMenu />
+      {/* <BubbleMenu /> */}
     </EditorProvider>
   )
 }
