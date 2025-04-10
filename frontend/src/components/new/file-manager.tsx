@@ -4,11 +4,9 @@ import { Fragment, useState } from "react"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
 import {
-  IconArrowsUpDown,
   IconBrandGoogleDrive,
   IconCaretDownFilled,
   IconCaretUpDownFilled,
-  IconCheck,
   IconChevronDown,
   IconChevronsRight,
   IconCloud,
@@ -46,22 +44,13 @@ import UploadProgress from "./upload-progress"
 export default function DocumentManagement() {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState(["documents"])
-  const {
-    files,
-    folderTree,
-    resetFileProgress,
-    createFolder,
-    uploadProgress,
-    handleFileUpload,
-    handleDelete,
-    handleDownload,
-    isLoading,
-  } = useFileManager({
-    path: currentPath,
-    onUploadFile: uploadToKnowledgeBase,
-    preProcessFile: undefined,
-    onDeleteFile: deleteFileFromKnowledgeBase,
-  })
+  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload, isLoading } =
+    useFileManager({
+      path: currentPath,
+      onUploadFile: uploadToKnowledgeBase,
+      preProcessFile: undefined,
+      onDeleteFile: deleteFileFromKnowledgeBase,
+    })
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
@@ -326,7 +315,7 @@ export default function DocumentManagement() {
   )
 }
 
-function NewFolderDialog({ createFolder }) {
+function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Promise<void> }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -368,7 +357,7 @@ function NewFolderDialog({ createFolder }) {
   )
 }
 
-function Breadcrumbs({ path, setPath }) {
+function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2">
       {path.length === 1 && <h1 className="text-xl font-bold">Projects</h1>}

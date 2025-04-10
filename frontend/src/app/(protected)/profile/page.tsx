@@ -20,7 +20,7 @@ async function updateProfile(formData: FormData) {
       name: `${firstName} ${lastName}`,
     },
   })
-  revalidatePath("/new/profile")
+  revalidatePath("/profile")
 }
 
 async function logout() {
