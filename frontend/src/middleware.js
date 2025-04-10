@@ -10,8 +10,8 @@ export async function middleware(req) {
   } = await supabase.auth.getSession()
 
   // Authentication-protected routes
-  const protectedRoutes = ["/", "/chat-editor", "/knowledge-base", "/templates", "/new", "/settings"]
-  const isProtectedRoute = protectedRoutes.some((route) => req.nextUrl.pathname.startsWith(route))
+  const protectedRoutes = ["/", "/chat-editor", "/files", "/profile"]
+  const isProtectedRoute = protectedRoutes.some((route) => req.nextUrl.pathname === route)
 
   // If no session and trying to access protected routes, redirect to /signin
   if (!session && isProtectedRoute) {

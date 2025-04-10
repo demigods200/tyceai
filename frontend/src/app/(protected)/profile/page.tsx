@@ -39,7 +39,7 @@ export default async function Profile() {
     redirect("/")
   }
 
-  const [firstName, lastName] = userInfo?.user_metadata?.name.split(" ") ?? ["", ""]
+  const [firstName, lastName] = userInfo.user_metadata?.name?.split(" ") ?? ["", ""]
 
   return (
     <div className="py-20 mx-auto max-w-4xl">
@@ -53,7 +53,7 @@ export default async function Profile() {
             </AvatarFallback>
           </Avatar>
           <div>
-            <h1 className="text-2xl font-medium text-[#4f4f4f]">{userInfo.user_metadata.name}</h1>
+            <h1 className="text-2xl font-medium text-[#4f4f4f]">{userInfo.user_metadata?.name}</h1>
             <p className="text-lg text-[#828282]">{userInfo.email}</p>
           </div>
         </div>

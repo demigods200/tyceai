@@ -14,7 +14,7 @@ export default async function Home() {
     redirect("/")
   }
   let salutation = "Hello"
-  const name = userInfo.user_metadata.name?.split(" ")?.at(0) ?? ""
+  const name = userInfo.user_metadata?.name?.split(" ")?.at(0) ?? ""
   if (name) {
     salutation += ` ${name}`
   }
