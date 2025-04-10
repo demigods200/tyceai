@@ -6,13 +6,13 @@ import {
   ListIcon,
   ListOrderedIcon,
   Redo2Icon,
+  RemoveFormattingIcon,
   Strikethrough,
   TableIcon,
   UnderlineIcon,
   Undo2Icon,
 } from "lucide-react"
 
-import { CheckFeatureFlag } from "../demo/CheckFeatureFlag"
 import { Separator } from "../ui/separator"
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
@@ -20,12 +20,13 @@ import AlignmentMenu from "./AlignmentMenu"
 import ColorPicker from "./ColorPicker"
 import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
-import Generate from "./Generate"
+// import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
 import LinkDialog from "./LinkDialog"
 import MoreMenu from "./MoreMenu"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
-import PromptFieldButton from "./PromptFieldButton"
+
+// import PromptFieldButton from "./PromptFieldButton"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
@@ -109,7 +110,21 @@ export default function Toolbar() {
       </Toggle>,
       <ColorPicker key="fontColor" />,
     ],
-    [<ImagePicker key="image" />],
+    [
+      <LinkDialog key="link" />,
+      <ImagePicker key="image" />,
+      <Toggle
+        value="table"
+        key="table"
+        size="sm"
+        pressed={false}
+        aria-label="Add Table"
+        onClick={() => {
+          editor.chain().focus().insertTable().run()
+        }}>
+        <TableIcon />
+      </Toggle>,
+    ],
     [
       /* <Toggle
       value="code"
@@ -122,16 +137,6 @@ export default function Toolbar() {
       <CodeIcon />
     </Toggle>, */
       <AlignmentMenu key="alignment" />,
-      /* <Toggle
-      value="clear_formatting"
-      key="clear_formatting"
-      pressed={false}
-      aria-label="Clear Formatting"
-      onClick={() => {
-        editor.chain().focus().unsetAllMarks().run()
-      }}>
-      <RemoveFormattingIcon />
-    </Toggle>, */
       <Toggle
         value="unordered_list"
         key="unordered_list"
@@ -154,22 +159,21 @@ export default function Toolbar() {
         }}>
         <ListOrderedIcon />
       </Toggle>,
-      <LinkDialog key="link" />,
+
       <Toggle
-        value="table"
-        key="table"
-        size="sm"
+        value="clear_formatting"
+        key="clear_formatting"
         pressed={false}
-        aria-label="Add Table"
+        aria-label="Clear Formatting"
         onClick={() => {
-          editor.chain().focus().insertTable().run()
+          editor.chain().focus().unsetAllMarks().run()
         }}>
-        <TableIcon />
+        <RemoveFormattingIcon />
       </Toggle>,
-      <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
-        <Generate />
-      </CheckFeatureFlag>,
-      <PromptFieldButton key="promptField" />,
+      // <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
+      //   <Generate />
+      // </CheckFeatureFlag>,
+      // <PromptFieldButton key="promptField" />,
     ],
   ]
   const [difference, setDifference] = useState(controlGroups.length)
