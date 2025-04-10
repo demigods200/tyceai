@@ -28,21 +28,23 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const [name, setName] = useState(fileName)
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
 
+  const nameWithoutExtension = name.split(".")[0]
+
   return (
-    <div className="flex flex-col items-start pt-2 pb-1 w-full">
+    <div className="flex flex-col items-start pt-2 w-full">
       <div className="px-2">
         <Input
-          className="pl-2 pr-1 py-1 h-8 w-full text-xl text-ellipsis font-bold focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-white border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-          value={name}
+          className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-white border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+          value={nameWithoutExtension}
           onChange={(e) => setName(e.target.value)}
           onBlur={(e) => onRename?.(e.target.value)}
         />
-        <div className="px-2 h-0 invisible font-bold text-xl border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap">
-          {name}
+        <div className="px-2 h-0 invisible font-normal text-lg border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap leading-snug">
+          {nameWithoutExtension}
         </div>
       </div>
-      <div className="flex w-full justify-between">
-        <Menubar className="border-0 rounded-none bg-white px-2">
+      <div className="flex w-full justify-between pl-1">
+        <Menubar className="border-0 rounded-none bg-white">
           <MenubarMenu>
             <MenubarTrigger>File</MenubarTrigger>
             <MenubarContent>

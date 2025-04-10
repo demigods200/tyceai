@@ -233,12 +233,12 @@ export default function Editor({ documentUrl, isChatOpen }) {
 
   const menuActions = (
     <div className="flex items-center">
-      <ActionBar
+      {/* <ActionBar
         showWorkflowButton={!isChatOpen}
         isWorkflowOpen={isWorkflowOpen}
         onWorkflowToggle={() => setIsWorkflowOpen(!isWorkflowOpen)}
       />
-      <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} />
+      <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} /> */}
     </div>
   )
   let fileName = documentUrl?.split("/").pop()
