@@ -65,27 +65,66 @@
     column-width: 0px;
   }
 
+  /* Table-specific styling */
   table {
-    /* FIXME: Fix resizing issues */
+    border-collapse: collapse;
+    margin: 0;
+    overflow: hidden;
     table-layout: fixed;
     width: 100%;
 
-    tr {
+    td,
+    th {
       border: 1px solid black;
+      box-sizing: border-box;
+      min-width: 1em;
+      padding: 6px 8px;
+      position: relative;
+      vertical-align: top;
 
-      th {
-        font-weight: normal;
-        text-align: start;
-      }
-
-      th,
-      td {
-        border: 1px solid black;
-        padding: 4px;
-        overflow: hidden;
-        overflow-wrap: break-word;
+      > * {
+        margin-bottom: 0;
       }
     }
+
+    th {
+      background-color: #f0f0f0;
+      font-weight: bold;
+      text-align: left;
+    }
+
+    .selectedCell:after {
+      background: #878787;
+      content: "";
+      opacity: 0.5;
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+      position: absolute;
+      z-index: 2;
+    }
+
+    .column-resize-handle {
+      background-color: #0015ff;
+      bottom: -1px;
+      pointer-events: none;
+      position: absolute;
+      right: -1px;
+      top: 0;
+      width: 2px;
+    }
+  }
+
+  .tableWrapper {
+    margin: 1.5rem 0;
+    overflow-x: auto;
+  }
+
+  &.resize-cursor {
+    cursor: ew-resize;
+    cursor: col-resize;
   }
 
   *:where(ul, ol) {
@@ -93,8 +132,8 @@
   }
 
   *:where(p, h1, h2, h3, h4, h5, h6, li) {
-    margin-inline-start: var(--left-indent);
-    margin-inline-end: var(--right-indent);
+    margin-inline-start: 5px;
+    margin-inline-end: 5px;
   }
 
   ol,

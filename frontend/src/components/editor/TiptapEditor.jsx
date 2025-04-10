@@ -109,14 +109,14 @@ export default function TiptapEditor({ content, children, className, fileName, o
         Page,
         ExtendedList,
         ListKeymap,
-        Table.configure({
-          resizable: false,
-          handleWidth: 20,
-        }),
         TextStyle,
         TextAlign.configure({
           defaultAlignment: "left",
           types: ["heading", "paragraph"],
+        }),
+        Table.configure({
+          resizable: true,
+          handleWidth: 20,
         }),
         TableRow,
         TableHeader,
