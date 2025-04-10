@@ -1,6 +1,6 @@
 "use client"
 
-import { FileText, MessageSquare } from "lucide-react"
+import { IconFile, IconMessage } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -39,7 +39,7 @@ export function DisplayModeToggle({ displayMode, onChatClick, onEditorClick, isL
               ? "Switch to Editor only"
               : "Show Editor"
         }>
-        <FileText className={cn("h-5 w-5 transition-colors", isEditorActive ? "text-white" : "text-blue-600")} />
+        <IconFile className={cn("h-5 w-5 transition-colors", isEditorActive ? "text-white" : "text-blue-600")} />
       </Button>
 
       {/* Chat Button */}
@@ -64,7 +64,7 @@ export function DisplayModeToggle({ displayMode, onChatClick, onEditorClick, isL
               ? "Switch to Chat only"
               : "Show Chat"
         }>
-        <MessageSquare className={cn("h-5 w-5 transition-colors", isChatActive ? "text-white" : "text-blue-600")} />
+        <IconMessage className={cn("h-5 w-5 transition-colors", isChatActive ? "text-white" : "text-blue-600")} />
       </Button>
     </div>
   )
