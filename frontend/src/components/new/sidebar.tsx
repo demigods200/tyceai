@@ -37,7 +37,7 @@ export default function Sidebar() {
     placeholderData: [],
   })
 
-  const [firstName, lastName] = user?.user_metadata?.name.split(" ") ?? ["", ""]
+  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
 
   return (
     <SidebarComponent
