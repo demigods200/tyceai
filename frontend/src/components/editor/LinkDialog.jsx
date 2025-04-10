@@ -1,5 +1,5 @@
+import { IconLink } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { LinkIcon } from "lucide-react"
 
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Toggle } from "../ui/toggle"
@@ -25,7 +25,7 @@ export default function LinkDialog() {
           aria-label="Toggle Link"
           size="sm"
           onClick={handleToggleClick}>
-          <LinkIcon />
+          <IconLink />
         </Toggle>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">

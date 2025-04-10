@@ -46,7 +46,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
       <div className="flex w-full justify-between pl-1">
         <Menubar className="border-0 rounded-none bg-white">
           <MenubarMenu>
-            <MenubarTrigger>File</MenubarTrigger>
+            <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
               <MenubarSeparator />
@@ -144,7 +144,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Edit</MenubarTrigger>
+            <MenubarTrigger className="font-normal">Edit</MenubarTrigger>
             <MenubarContent>
               <MenubarItem disabled={!editor.can().undo()} onSelect={() => editor.chain().focus().undo().run()}>
                 Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
@@ -173,7 +173,13 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Insert</MenubarTrigger>
+            <MenubarTrigger className="font-normal">View</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem>Full Screen</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
@@ -199,8 +205,8 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               </Dialog>
             </MenubarContent>
           </MenubarMenu>
-          {/* <MenubarMenu>
-            <MenubarTrigger>Format</MenubarTrigger>
+          <MenubarMenu>
+            <MenubarTrigger className="font-normal">Format</MenubarTrigger>
             <MenubarContent>
               <MenubarSub>
                 <MenubarSubTrigger>Text</MenubarSubTrigger>
@@ -295,7 +301,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               <MenubarSeparator />
               <MenubarItem onSelect={() => editor.chain().focus().unsetAllMarks().run()}>Clear formatting</MenubarItem>
             </MenubarContent>
-          </MenubarMenu> */}
+          </MenubarMenu>
         </Menubar>
         {menuActions}
       </div>

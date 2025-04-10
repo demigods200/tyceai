@@ -1,17 +1,17 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { useCurrentEditor } from "@tiptap/react"
 import {
-  Bold,
-  Italic,
-  ListIcon,
-  ListOrderedIcon,
-  Redo2Icon,
-  RemoveFormattingIcon,
-  Strikethrough,
-  TableIcon,
-  UnderlineIcon,
-  Undo2Icon,
-} from "lucide-react"
+  IconArrowBackUp,
+  IconArrowForwardUp,
+  IconBold,
+  IconEraser,
+  IconItalic,
+  IconList,
+  IconListNumbers,
+  IconStrikethrough,
+  IconTable,
+  IconUnderline,
+} from "@tabler/icons-react"
+import { useCurrentEditor } from "@tiptap/react"
 
 import { Separator } from "../ui/separator"
 import { Toggle } from "../ui/toggle"
@@ -43,7 +43,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().undo().run()
         }}>
-        <Undo2Icon />
+        <IconArrowBackUp />
       </Toggle>,
       <Toggle
         value="redo"
@@ -55,7 +55,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().redo().run()
         }}>
-        <Redo2Icon />
+        <IconArrowForwardUp />
       </Toggle>,
     ],
     [
@@ -73,7 +73,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleBold().run()
         }}>
-        <Bold />
+        <IconBold />
       </Toggle>,
       <Toggle
         value="italic"
@@ -84,7 +84,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleItalic().run()
         }}>
-        <Italic />
+        <IconItalic />
       </Toggle>,
       <Toggle
         value="underline"
@@ -95,7 +95,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleUnderline().run()
         }}>
-        <UnderlineIcon />
+        <IconUnderline />
       </Toggle>,
       <Toggle
         value="strikethrough"
@@ -106,7 +106,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleStrike().run()
         }}>
-        <Strikethrough />
+        <IconStrikethrough />
       </Toggle>,
       <ColorPicker key="fontColor" />,
     ],
@@ -122,7 +122,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().insertTable().run()
         }}>
-        <TableIcon />
+        <IconTable />
       </Toggle>,
     ],
     [
@@ -146,7 +146,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleBulletList().run()
         }}>
-        <ListIcon />
+        <IconList />
       </Toggle>,
       <Toggle
         value="ordered_list"
@@ -157,7 +157,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleOrderedList().run()
         }}>
-        <ListOrderedIcon />
+        <IconListNumbers />
       </Toggle>,
 
       <Toggle
@@ -168,7 +168,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().unsetAllMarks().run()
         }}>
-        <RemoveFormattingIcon />
+        <IconEraser />
       </Toggle>,
       // <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
       //   <Generate />
