@@ -195,11 +195,9 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   <LinkForm />
                 </DialogContent>
               </Dialog>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => editor.chain().focus().addNewPage()}>Page break</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
-          <MenubarMenu>
+          {/* <MenubarMenu>
             <MenubarTrigger>Format</MenubarTrigger>
             <MenubarContent>
               <MenubarSub>
@@ -295,7 +293,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               <MenubarSeparator />
               <MenubarItem onSelect={() => editor.chain().focus().unsetAllMarks().run()}>Clear formatting</MenubarItem>
             </MenubarContent>
-          </MenubarMenu>
+          </MenubarMenu> */}
         </Menubar>
         {menuActions}
       </div>
