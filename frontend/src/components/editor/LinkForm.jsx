@@ -5,7 +5,7 @@ import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle
 import { Input } from "../ui/input"
 import { Label } from "../ui/label"
 
-export default function AnchorForm() {
+export default function LinkForm() {
   const { editor } = useCurrentEditor()
 
   return (
@@ -14,8 +14,35 @@ export default function AnchorForm() {
       onSubmit={(e) => {
         e.preventDefault()
         const formData = new FormData(e.target)
-        const href = formData.get("link")
-        editor?.chain().focus().setLink({ href }).run()
+        const href = formData.get("link")?.toString().trim()
+
+        if (!href) {
+          console.warn("Link URL is empty.")
+          return
+        }
+
+        const { state } = editor
+        const { from, empty } = state.selection
+        const linkAttrs = { href: href, target: "_blank" }
+        let transaction = editor.chain().focus()
+        if (empty) {
+          // If no text is selected, insert the URL as text and mark it as a link
+          transaction = transaction.insertContentAt(from, {
+            type: "text",
+            text: href,
+            marks: [
+              {
+                type: "link",
+                attrs: linkAttrs,
+              },
+            ],
+          })
+        } else {
+          // If text is selected, apply the link to the selection
+          transaction = transaction.extendMarkRange("link").setLink(linkAttrs)
+        }
+
+        transaction.run()
       }}>
       <DialogHeader>
         <DialogTitle>Add Link</DialogTitle>
@@ -26,7 +53,7 @@ export default function AnchorForm() {
           <Label htmlFor="link" className="sr-only">
             Link
           </Label>
-          <Input id="link" type="url" name="link" placeholder="https://example.com" />
+          <Input id="link" type="url" name="link" placeholder="https://example.com" required />
         </div>
       </div>
       <DialogFooter>

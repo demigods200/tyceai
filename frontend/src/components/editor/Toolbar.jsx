@@ -17,12 +17,12 @@ import { Separator } from "../ui/separator"
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
 import AlignmentMenu from "./AlignmentMenu"
-import AnchorLink from "./AnchorLink"
 import ColorPicker from "./ColorPicker"
 import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
 import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
+import LinkDialog from "./LinkDialog"
 import MoreMenu from "./MoreMenu"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
 import PromptFieldButton from "./PromptFieldButton"
@@ -154,7 +154,7 @@ export default function Toolbar() {
         }}>
         <ListOrderedIcon />
       </Toggle>,
-      <AnchorLink key="anchor" />,
+      <LinkDialog key="link" />,
       <Toggle
         value="table"
         key="table"

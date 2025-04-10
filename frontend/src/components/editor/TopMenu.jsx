@@ -20,12 +20,13 @@ import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
-import AnchorForm from "./AnchorForm"
+import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
 
   return (
     <div className="flex flex-col items-start pt-2 pb-1 w-full">
@@ -130,11 +131,6 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   )}
                 </MenubarSubContent>
               </MenubarSub>
-              <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>
-                Share
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => print()}>Print</MenubarItem>
               <Dialog>
                 <DialogTrigger asChild>
                   <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
@@ -180,18 +176,27 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <MenubarItem onSelect={(e) => e.preventDefault()}>Link</MenubarItem>
-                </DialogTrigger>
+              <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+                <MenubarItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    if (!editor) return
+
+                    if (editor.isActive("link")) {
+                      editor.chain().focus().unsetLink().run()
+                      setIsLinkDialogOpen(false)
+                    } else {
+                      setIsLinkDialogOpen(true)
+                    }
+                  }}>
+                  {editor?.isActive("link") ? "Unlink" : "Link"}
+                </MenubarItem>
                 <DialogContent className="sm:max-w-[425px]">
-                  <AnchorForm />
+                  <LinkForm />
                 </DialogContent>
               </Dialog>
               <MenubarSeparator />
               <MenubarItem onSelect={() => editor.chain().focus().addNewPage()}>Page break</MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem>Print</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>

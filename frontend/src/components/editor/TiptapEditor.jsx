@@ -88,7 +88,11 @@ export default function TiptapEditor({ content, children, className, fileName, o
           document: false,
         }),
         Underline,
-        Link,
+        Link.configure({
+          openOnClick: true,
+          defaultProtocol: "https",
+          protocols: ["http", "https"],
+        }),
         Image.configure({
           inline: true,
           allowBase64: true,
