@@ -15,7 +15,7 @@ export async function middleware(req) {
 
   // If no session and trying to access protected routes, redirect to /signin
   if (!session && isProtectedRoute) {
-    return NextResponse.redirect(new URL("/signin", req.url))
+    return NextResponse.redirect(new URL("/login", req.url))
   }
 
   return res
