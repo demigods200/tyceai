@@ -20,7 +20,7 @@ async function updateProfile(formData: FormData) {
       name: `${firstName} ${lastName}`,
     },
   })
-  revalidatePath("/new/profile")
+  revalidatePath("/profile")
 }
 
 async function logout() {
@@ -96,7 +96,7 @@ export default async function Profile() {
                   type="text"
                   defaultValue={firstName}
                   placeholder="Enter first name..."
-                  className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-none"
+                  className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-hidden"
                 />
               </div>
 
@@ -110,7 +110,7 @@ export default async function Profile() {
                   type="text"
                   defaultValue={lastName}
                   placeholder="Enter last name..."
-                  className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-none"
+                  className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-hidden"
                 />
               </div>
 
@@ -124,7 +124,7 @@ export default async function Profile() {
                     type="email"
                     disabled
                     defaultValue={userInfo.email}
-                    className="w-full rounded-lg border border-[#e0e0e0] bg-[#f2f2f2] p-3 pr-10 text-[#4f4f4f] focus:outline-none"
+                    className="w-full rounded-lg border border-[#e0e0e0] bg-[#f2f2f2] p-3 pr-10 text-[#4f4f4f] focus:outline-hidden"
                   />
                   <IconLock size={20} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#828282]" />
                 </div>
@@ -147,7 +147,7 @@ export default async function Profile() {
                 type="password"
                 name="password"
                 placeholder="Enter current password"
-                className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-none"
+                className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-hidden"
               />
             </div>
 
@@ -160,7 +160,7 @@ export default async function Profile() {
                 type="password"
                 name="newPassword"
                 placeholder="Enter New Password"
-                className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-none"
+                className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-hidden"
               />
             </div>
             <Button type="submit" variant="primary">

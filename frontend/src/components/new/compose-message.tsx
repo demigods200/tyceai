@@ -1,0 +1,225 @@
+"use client"
+
+import { useState } from "react"
+import dynamic from "next/dynamic"
+import {
+  IconArrowUp,
+  IconBook,
+  IconBrandGoogleDrive,
+  IconCircleXFilled,
+  IconFile,
+  IconFileTextSpark,
+  IconLink,
+  IconLoader2,
+  IconPaperclip,
+  IconPlus,
+  IconUpload,
+} from "@tabler/icons-react"
+import { createPortal } from "react-dom"
+
+import { Textarea } from "@/components/ui/textarea"
+import apiClient from "@/lib/ky"
+import { cn } from "@/lib/utils"
+import { Button } from "../ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import KnowledgeBaseSelector from "./knowledge-base-selector"
+
+const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
+
+type Props = {
+  onSend?: (args: {
+    message: string
+    mode: string
+    attachments: Array<{ name: string; filepath: string; filepath_md: string }>
+  }) => void
+}
+
+export default function ComposeMessage({ onSend }: Props) {
+  const [mode, setMode] = useState<"search" | "auto">()
+  const [isUploading, setIsUploading] = useState(false)
+  const [message, setMessage] = useState("")
+  const [picker, setPicker] = useState<"drive" | "knowledge-base">()
+  const [attachments, setAttachments] = useState([])
+
+  async function addAttachments(files: File[]) {
+    setAttachments((old) =>
+      old.concat(files.map((file) => ({ name: file.name, filepath: "", filepath_md: "", status: "uploading" }))),
+    )
+    for (const file of files) {
+      const formData = new FormData()
+      formData.set("file", file)
+      const response = await apiClient
+        .post(`chat/upload`, { body: formData })
+        .json<{ file_name: string; original_url: string; markdown_url: string }>()
+      setAttachments((old) =>
+        old.map((oldFile) =>
+          oldFile.name == response.file_name
+            ? {
+                name: response.file_name,
+                filepath: response.original_url,
+                filepath_md: response.markdown_url,
+                status: "completed",
+              }
+            : oldFile,
+        ),
+      )
+    }
+  }
+
+  return (
+    <div className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+      {Boolean(attachments.length) && (
+        <div className="flex flex-col py-1 px-1.5">
+          {attachments.map((attachment, idx) => (
+            <div
+              key={attachment.name}
+              className={cn(
+                "flex item-center justify-between bg-[#F6F7F8] p-1",
+                idx === 0 && "rounded-tl-lg rounded-tr-lg",
+                idx === attachments.length - 1 && "rounded-bl-lg rounded-br-lg",
+              )}>
+              <Button variant="link" className="px-1 h-6">
+                <IconFile />
+                {attachment.name}
+              </Button>
+              <Button size="icon" variant="secondary" className="size-6">
+                {attachment.status === "uploading" ? (
+                  <IconLoader2 className="animate-spin" />
+                ) : (
+                  <IconCircleXFilled className="text-[#9D9EB2]" />
+                )}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <Textarea
+        rows={2}
+        value={message}
+        onChange={(e) => setMessage(e.currentTarget.value)}
+        className="border-none resize-none focus-visible:ring-0 min-h-min"
+        placeholder="Inquire with Tyce Anything, and use @ to reference your knowledge base or templates."></Textarea>
+
+      <div className="flex items-center gap-1 py-1 px-1.5">
+        <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
+          <PopoverTrigger asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+              <IconPlus />
+              <span>Add</span>
+            </Button>
+          </PopoverTrigger>
+          {isUploading ? (
+            <PopoverContent className="p-1 rounded-xl w-max overflow-clip">
+              <div className="flex flex-col gap-1 animate-in slide-in-from-right-full">
+                <Button
+                  variant="ghost"
+                  className="p-1.5 rounded-md h-8 justify-start"
+                  onClick={() => setPicker("drive")}>
+                  <IconBrandGoogleDrive />
+                  From Google Drive
+                </Button>
+                <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
+                  <input
+                    type="file"
+                    className="absolute inset-0 opacity-0"
+                    onChange={(e) => addAttachments(Array.from(e.target.files))}
+                  />
+                  <IconUpload />
+                  From My Computer
+                </Button>
+                <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
+                  <IconLink />
+                  External Source
+                </Button>
+              </div>
+            </PopoverContent>
+          ) : (
+            <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
+              <Button
+                variant="ghost"
+                className="p-1.5 rounded-md h-8 justify-start"
+                onClick={() => setPicker("knowledge-base")}>
+                <IconBook />
+                Knowledge Base
+              </Button>
+              <Button
+                variant="ghost"
+                className="p-1.5 rounded-md h-8 justify-start"
+                onClick={() => setIsUploading(true)}>
+                <IconPaperclip />
+                Upload
+              </Button>
+              <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start">
+                <IconLink />
+                Url
+              </Button>
+            </PopoverContent>
+          )}
+        </Popover>
+        <Button
+          size="sm"
+          variant="outline"
+          className={cn(
+            "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+            mode === "search" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary",
+          )}
+          onClick={() => setMode((old) => (old === "search" ? "auto" : "search"))}>
+          <IconBook />
+          <span>Search</span>
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+          <IconFileTextSpark />
+          <span>Generate</span>
+        </Button>
+
+        <Button
+          size="icon"
+          variant="primary"
+          className="size-8 ml-auto rounded-lg"
+          onClick={() => onSend({ message, mode, attachments })}>
+          <IconArrowUp />
+        </Button>
+      </div>
+      {picker === "drive" &&
+        createPortal(
+          <GoogleDrivePicker
+            title="Select file to attach"
+            onClose={() => setPicker(undefined)}
+            onPick={async (googleFiles) => {
+              const files = googleFiles.map(async (file) => {
+                const response = await apiClient.post("google/files/download", {
+                  json: {
+                    file_id: file.id,
+                    is_folder: file.type === "folder",
+                    path: "",
+                    export: file.mimeType.startsWith("application/vnd.google-apps"),
+                    mime_type: file.mimeType,
+                  },
+                })
+                if (file.mimeType.startsWith("application/vnd.google-apps")) {
+                  file.name += ".docx"
+                }
+                const content = await response.blob()
+                return new File([content], file.name, { type: content.type })
+              })
+              const processedFiles = await Promise.all(files)
+              addAttachments(processedFiles)
+              setPicker(undefined)
+            }}
+          />,
+          document.body,
+        )}
+      <KnowledgeBaseSelector
+        open={picker === "knowledge-base"}
+        onOpenChange={(open) => !open && setPicker(undefined)}
+        onPick={addAttachments}
+      />
+    </div>
+  )
+}

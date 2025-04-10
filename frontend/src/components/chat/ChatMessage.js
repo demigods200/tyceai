@@ -91,7 +91,7 @@ export function ChatMessage({ message, messages }) {
         try {
           const searchData = JSON.parse(toolResponse.content)
           return (
-            <div className="bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur p-6">
+            <div className="bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur-sm p-6">
               <div className="flex items-center gap-2 mb-4">
                 <Image src="/knowledge-base-blue.svg" alt="Knowledge Base" width={20} height={20} />
                 <h3 className="font-semibold">Search Knowledge Prompt</h3>
@@ -101,7 +101,7 @@ export function ChatMessage({ message, messages }) {
                   <p className="text-sm text-gray-500">Search Prompt</p>
                   <Textarea
                     value={toolCallArgs.query_text}
-                    className="w-full h-fit-content text-sm p-2 border rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full h-fit-content text-sm p-2 border rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                     onChange={(e) => e.preventDefault()}
                     readOnly
                   />
@@ -111,7 +111,7 @@ export function ChatMessage({ message, messages }) {
                   <input
                     type="number"
                     value={toolCallArgs.n_documents}
-                    className="w-full text-sm p-2 border rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full text-sm p-2 border rounded-md bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500"
                     onChange={(e) => e.preventDefault()}
                     readOnly
                   />
@@ -130,14 +130,8 @@ export function ChatMessage({ message, messages }) {
   }
 
   const renderUserMessage = (message) => (
-    <div className="flex items-start gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur">
-      <Image
-        src="/profile-photo.jpeg"
-        alt="User avatar"
-        width={32}
-        height={32}
-        className="rounded-full flex-shrink-0"
-      />
+    <div className="flex items-start gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur-sm">
+      <Image src="/profile-photo.jpeg" alt="User avatar" width={32} height={32} className="rounded-full shrink-0" />
       <div className="flex-1">{message.tool_calls ? renderToolCallContent(message) : renderUserContent(message)}</div>
     </div>
   )
@@ -154,7 +148,7 @@ export function ChatMessage({ message, messages }) {
             </div>
           ),
           code: ({ node, inline, ...props }) =>
-            inline ? <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded" {...props} /> : <code {...props} />,
+            inline ? <code className="bg-gray-200 dark:bg-gray-900 px-1 rounded-sm" {...props} /> : <code {...props} />,
         }}>
         {content}
       </ReactMarkdown>
@@ -182,13 +176,7 @@ export function ChatMessage({ message, messages }) {
 
   const renderAssistantMessage = (message) => (
     <div className="flex items-start gap-4 w-full p-4">
-      <Image
-        src="/tyce-logo.svg"
-        alt="Assistant avatar"
-        width={28}
-        height={28}
-        className="rounded-full flex-shrink-0"
-      />
+      <Image src="/tyce-logo.svg" alt="Assistant avatar" width={28} height={28} className="rounded-full shrink-0" />
       <div className="flex-1">
         {message.role === "tool" ? renderToolResponseMessage(message) : renderAssistantContent(message.content)}
       </div>

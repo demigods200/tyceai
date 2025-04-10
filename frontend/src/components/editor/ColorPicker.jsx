@@ -100,7 +100,7 @@ export default function ColorPicker() {
           className="border-none rounded-lg appearance-none ring-0 size-9"
           value="font-color"
           aria-label="font-color">
-          <span className="size-7 min-w-7 rounded" style={{ backgroundColor: color }}></span>
+          <span className="size-7 min-w-7 rounded-sm" style={{ backgroundColor: color }}></span>
         </Toggle>
       </PopoverTrigger>
       <PopoverContent className="w-64">

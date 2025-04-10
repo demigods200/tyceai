@@ -41,7 +41,7 @@ export default function UploadProgress({ uploadProgress, onReset }) {
           boxShadow:
             "0px 4px 24px -1px rgba(0, 0, 0, 0.10), 8px 8px 44px 0px rgba(255, 255, 255, 0.15) inset, 20px 24px 64px 0px rgba(182, 199, 213, 0.20) inset",
         }}
-        className="h-1/2 fixed bottom-0 right-0 mx-24 w-96 bg-white pt-2 rounded-t-2xl shadow backdrop-blur-sm select-none cursor-default border-2 border-white [&[data-state=closed]]:translate-y-[92%] transition-transform">
+        className="h-1/2 fixed bottom-0 right-0 mx-24 w-96 bg-white pt-2 rounded-t-2xl shadow-sm backdrop-blur-xs select-none cursor-default border-2 border-white data-[state=closed]:translate-y-[92%] transition-transform">
         <div className="flex items-center px-4 pb-2">
           <h3 className="flex-1">
             {uploadingCount > 0 ? `Uploading ${uploadingCount} files` : `Uploaded ${uploadedCount} files`}

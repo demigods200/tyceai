@@ -59,7 +59,7 @@ export default function WorkflowSidebar({ isOpen, onClose }) {
       <div
         className={cn(
           "fixed top-[30%] right-0 bg-white rounded-tl-2xl rounded-bl-2xl",
-          "border-2 border-white backdrop-blur",
+          "border-2 border-white backdrop-blur-sm",
           "shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)]",
           "transition-transform duration-300 ease-in-out z-50",
           "w-[400px]",

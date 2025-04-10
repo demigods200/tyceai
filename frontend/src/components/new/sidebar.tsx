@@ -1,10 +1,11 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import useUser from "@/hooks/use-user"
 import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
+import { useQuery } from "@tanstack/react-query"
 
 import {
   Sidebar as SidebarComponent,
@@ -29,24 +30,14 @@ export default function Sidebar() {
   const user = useUser()
   const { setOpen } = useSidebar()
   const [openPopover, setOpenPopover] = useState(false)
-  const [chats, setChats] = useState([])
   const [chatLimit, setChatLimit] = useState(5)
+  const { data: chats } = useQuery({
+    queryKey: ["chat", "list"],
+    queryFn: () => apiClient.get("chat").json<{ id: string; name: string }[]>(),
+    placeholderData: [],
+  })
 
   const [firstName, lastName] = user?.user_metadata?.name.split(" ") ?? ["", ""]
-
-  useEffect(() => {
-    const abortController = new AbortController()
-    try {
-      apiClient.get("chat", { signal: abortController.signal }).json().then(setChats)
-    } catch (e) {
-      if (e !== "unmounted") {
-        throw e
-      }
-    }
-    return () => {
-      abortController.abort("unmounted")
-    }
-  }, [])
 
   return (
     <SidebarComponent
@@ -59,8 +50,8 @@ export default function Sidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
-              <Link href="/home">
+            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:size-12! [&>svg]:size-5">
+              <Link href="/">
                 <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
               </Link>
             </SidebarMenuButton>
@@ -76,7 +67,7 @@ export default function Sidebar() {
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6 hover:bg-neutral-900/90 hover:text-neutral-50 bg-primary text-neutral-50">
+                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 hover:bg-neutral-900/90 hover:text-neutral-50 bg-primary text-neutral-50">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
@@ -95,8 +86,8 @@ export default function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem>
-              <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6" asChild>
-                <Link href="/new/files">
+              <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6" asChild>
+                <Link href="/files">
                   <IconFolder />
                   Files
                 </Link>
@@ -113,7 +104,7 @@ export default function Sidebar() {
             <SidebarMenu>
               {Array.from({ length: 5 }).map((_, idx) => (
                 <SidebarMenuItem key={idx}>
-                  <SidebarMenuButton>Foo</SidebarMenuButton>
+                  <SidebarMenuButton className="text-nowrap">Foo</SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
               <SidebarMenuItem>
@@ -131,7 +122,7 @@ export default function Sidebar() {
             <SidebarMenu>
               {chats.slice(0, chatLimit).map((chat) => (
                 <SidebarMenuItem key={chat.id}>
-                  <SidebarMenuButton>{chat.name || "Untitled Chat"}</SidebarMenuButton>
+                  <SidebarMenuButton className="text-nowrap">{chat.name || "Untitled Chat"}</SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
               {chatLimit < chats.length && (
@@ -152,9 +143,9 @@ export default function Sidebar() {
             <SidebarMenuButton
               size="lg"
               asChild
-              className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6 data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
-              <Link href="/new/profile">
-                <Avatar className="size-10 rounded-full">
+              className="h-10 my-1 group-data-[collapsible=icon]:size-10! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
+              <Link href="/profile">
+                <Avatar className="size-7 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />
                   <AvatarFallback className="rounded-lg">
                     {firstName[0]}

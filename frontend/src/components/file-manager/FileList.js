@@ -162,7 +162,7 @@ export default function FileList({
 
         {/* Files List */}
         <div className="rounded-lg">
-          <div className="grid grid-cols-[1fr,160px,110px,40px] text-sm py-4 text-neutral-600 border-b">
+          <div className="grid grid-cols-[1fr_160px_110px_40px] text-sm py-4 text-neutral-600 border-b">
             <div>Name</div>
             <div>Upload date</div>
             <div>File size</div>
@@ -174,7 +174,7 @@ export default function FileList({
               {[...Array(3)].map((_, i) => (
                 <div
                   key={i}
-                  className="grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b">
+                  className="grid grid-cols-[1fr_160px_100px_40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b">
                   <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
                   <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
                   <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
@@ -185,7 +185,7 @@ export default function FileList({
             <ScrollArea {...getRootProps({ className: "h-[calc(100dvh-20rem)]" })}>
               <input {...getInputProps()} />
               {isDragActive && (
-                <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-sm border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">
+                <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD]">
                   Drop files here
                 </div>
               )}
@@ -232,7 +232,7 @@ export default function FileList({
                         }
                       }}
                       className={cn(
-                        "grid grid-cols-[1fr,160px,100px,40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b",
+                        "grid grid-cols-[1fr_160px_100px_40px] py-4 px-2 text-sm items-center hover:bg-neutral-100 hover:cursor-pointer border-b",
                         selectedFiles.includes(file.name) && "bg-[#EAF2FF]",
                       )}>
                       <div className="flex items-center gap-2 text-ellipsis select-none">

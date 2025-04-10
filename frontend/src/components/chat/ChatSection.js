@@ -238,7 +238,7 @@ function ChatSection({ containerClassName = "", documentUrl }) {
   return (
     <>
       {isGenerating && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-xs z-50 flex items-center justify-center">
           <div className="flex flex-col items-center gap-2">
             <Spinner className="h-12 w-12" />
             <p className="text-lg text-muted-foreground">Generating document...</p>
@@ -271,7 +271,7 @@ function ChatSection({ containerClassName = "", documentUrl }) {
         </div>
 
         <div className="sticky bottom-0 mt-2 w-full bg-background">
-          <div className="w-full bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur">
+          <div className="w-full bg-white rounded-tl-2xl rounded-tr-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] backdrop-blur-sm">
             <div className="flex flex-col w-full">
               {attachmentFiles.length > 0 && (
                 <div className="w-full flex flex-wrap gap-2 p-6 pb-0">

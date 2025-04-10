@@ -70,17 +70,11 @@ async def update_chat_message(
     return message
 
 
-@router.post("/{chat_id}/upload")
+@router.post("/upload")
 async def upload_chat_attachment(
-    chat_id: str,
     file: UploadFile,
-    session: DatabaseSession,
     current_user: SupabaseUser,
 ) -> ChatAttachmentResponse:
-    chat = await session.get(Chat, chat_id)
-    if not chat or chat.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -97,11 +91,11 @@ async def upload_chat_attachment(
     await file.seek(0)
     content = await file.read()
 
-    s3_key = "/".join([current_user.id, "chat", chat_id, file.filename])
-    s3_markdown_key = "/".join([current_user.id, "chat", chat_id, file.filename.rsplit(".", 1)[0] + ".md"])
+    s3_key = "/".join([current_user.id, "chat", "original", file.filename])
+    s3_markdown_key = "/".join([current_user.id, "chat", "markdown", file.filename.rsplit(".", 1)[0] + ".md"])
 
-    file_upload = s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
-    markdown_upload = s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
+    s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
+    s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
 
     return ChatAttachmentResponse(
         original_url=s3_key,

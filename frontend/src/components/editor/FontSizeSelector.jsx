@@ -15,7 +15,7 @@ export default function FontSizeSelector() {
       <ToggleGroupItem
         size="sm"
         value="font-size"
-        className="!ring-transparent !ring-offset-transparent"
+        className="ring-transparent! ring-offset-transparent!"
         aria-label="Font Size"
         asChild>
         <SelectTrigger className="min-w-[80px] w-[80px] bg-transparent h-9 justify-between border-0">

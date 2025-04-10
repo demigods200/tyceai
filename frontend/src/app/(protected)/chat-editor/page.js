@@ -195,7 +195,7 @@ function ChatEditorPage() {
   return (
     <div className="flex flex-col h-screen">
       {/* Header with Toggle Buttons */}
-      <div className="flex items-center bg-gray-50 h-14 border-b border-gray-200 px-4 flex-shrink-0">
+      <div className="flex items-center bg-gray-50 h-14 border-b border-gray-200 px-4 shrink-0">
         <div className="w-full flex items-center justify-end">
           <DisplayModeToggle
             displayMode={displayMode}
@@ -207,7 +207,7 @@ function ChatEditorPage() {
         </div>
       </div>
 
-      <div id="split-container" className="flex flex-grow overflow-hidden">
+      <div id="split-container" className="flex grow overflow-hidden">
         {/* Editor Section */}
         {showEditor && (
           <div
@@ -236,7 +236,7 @@ function ChatEditorPage() {
         {/* Resizer */}
         {displayMode === DISPLAY_STATES.BOTH && (
           <div
-            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors flex-shrink-0"
+            className="w-1 bg-gray-200 hover:bg-gray-300 cursor-col-resize active:bg-gray-400 transition-colors shrink-0"
             onMouseDown={handleMouseDown}
             role="separator"
             aria-label="Resize panel"

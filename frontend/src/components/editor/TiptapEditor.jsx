@@ -132,7 +132,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
       content={content}
       editorProps={{
         attributes: {
-          class: "focus:outline-none max-w-full",
+          class: "focus:outline-hidden max-w-full",
           "data-show-generated": true,
         },
         handleDrop: handleDragAndDrop,
