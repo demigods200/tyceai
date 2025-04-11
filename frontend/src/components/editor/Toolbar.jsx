@@ -224,7 +224,7 @@ export default function Toolbar() {
       size="sm"
       type="single"
       className="flex !justify-start px-2 bg-white h-auto min-h-10 w-full items-center gap-x-1">
-      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center flex-shrink" ref={toolbarRef}>
+      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink" ref={toolbarRef}>
         {controlGroups.map((group, idx) => (
           <div className="flex gap-x-1 items-center" key={idx}>
             {group}

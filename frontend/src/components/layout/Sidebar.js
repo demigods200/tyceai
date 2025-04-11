@@ -79,7 +79,7 @@ export default function Sidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:!size-12 [&>svg]:size-5">
+            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:size-12! [&>svg]:size-5">
               <Link href="/home">
                 <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
               </Link>
@@ -99,7 +99,7 @@ export default function Sidebar() {
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6",
                   pathname === "/home" && "font-bold",
                 )}>
                 <Link href="/home">
@@ -112,7 +112,7 @@ export default function Sidebar() {
             <Collapsible className="group/collapsible" defaultOpen={false}>
               <SidebarMenuItem>
                 <CollapsibleTrigger asChild>
-                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6">
                     <ChatBubbleRoundIcon />
                     Chats
                     <ChevronDown className="ml-auto transition-transform group-data-[state=open]/collapsible:rotate-180" />
@@ -138,7 +138,7 @@ export default function Sidebar() {
               <SidebarMenuButton
                 asChild
                 className={clsx(
-                  "h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6",
+                  "h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6",
                   pathname === "/knowledge-base" && "font-bold",
                 )}>
                 <Link href="/knowledge-base">
@@ -157,7 +157,7 @@ export default function Sidebar() {
 
       <SidebarFooter>
         <SidebarMenu>
-          <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6">
+          <SidebarMenuButton asChild className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6">
             <Link href="/settings">
               <SettingsIcon />
               <span>Settings</span>
@@ -166,7 +166,7 @@ export default function Sidebar() {
 
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="h-10 group-data-[collapsible=icon]:!size-10 [&>svg]:size-6"
+              className="h-10 group-data-[collapsible=icon]:size-10! [&>svg]:size-6"
               onClick={handleSignOut}>
               <LogoutIcon />
               <span>Logout</span>

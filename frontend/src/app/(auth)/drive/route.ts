@@ -2,14 +2,11 @@ import { cookies, headers } from "next/headers"
 import { NextResponse } from "next/server"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
-/**
- * @param {Request} request
- */
-export async function GET(request) {
+export async function GET(request: Request) {
   const supabase = createServerComponentClient({ cookies })
   const session = await supabase.auth.getSession()
   if (!session.data.session) {
-    return NextResponse()
+    return new NextResponse()
   }
   const reqHeaders = new Headers()
   const nextHeaders = await headers()

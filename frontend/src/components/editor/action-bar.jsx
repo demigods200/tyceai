@@ -15,7 +15,7 @@ export default function ActionBar({ showWorkflowButton, isWorkflowOpen, onWorkfl
           className={cn(
             "font-bold",
             isWorkflowOpen
-              ? "bg-gradient-to-r from-[#0061FD] from-5% to-[#89B6FF] to-[114%] [&_svg]:fill-white"
+              ? "bg-linear-to-r from-[#0061FD] from-5% to-[#89B6FF] to-114% [&_svg]:fill-white"
               : "[&_svg]:fill-blue-500",
           )}
           onClick={onWorkflowToggle}>

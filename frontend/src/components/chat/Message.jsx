@@ -55,12 +55,12 @@ function EditToolCall({ args }) {
       </button>
 
       {functionArguments.delete_operation?.content && (
-        <div className="mt-6 p-2 bg-red-100 border border-red-200 rounded overflow-hidden">
+        <div className="mt-6 p-2 bg-red-100 border border-red-200 rounded-sm overflow-hidden">
           <HtmlRenderer htmlContent={functionArguments.delete_operation.content} />
         </div>
       )}
       {functionArguments.insert_operation?.content && (
-        <div className="mt-2 p-2 bg-green-100 border border-green-200 rounded  overflow-hidden">
+        <div className="mt-2 p-2 bg-green-100 border border-green-200 rounded-sm  overflow-hidden">
           <HtmlRenderer htmlContent={functionArguments.insert_operation.content} />
         </div>
       )}
@@ -70,14 +70,8 @@ function EditToolCall({ args }) {
 
 function AssistantMessage({ content, tool_calls }) {
   return (
-    <div className="flex items-center gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur">
-      <Image
-        src="/tyce-logo.svg"
-        alt="Assistant avatar"
-        width={28}
-        height={28}
-        className="rounded-full flex-shrink-0"
-      />
+    <div className="flex items-center gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur-sm">
+      <Image src="/tyce-logo.svg" alt="Assistant avatar" width={28} height={28} className="rounded-full shrink-0" />
       <div className="flex flex-col gap-2 w-full">
         {tool_calls?.length > 0 && (
           <div>
@@ -101,14 +95,8 @@ function AssistantMessage({ content, tool_calls }) {
 
 function UserMessage({ content, attachments: attachmentFiles }) {
   return (
-    <div className="flex items-center gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur">
-      <Image
-        src="/profile-photo.jpeg"
-        alt="User avatar"
-        width={32}
-        height={32}
-        className="rounded-full flex-shrink-0"
-      />
+    <div className="flex items-center gap-4 w-full p-4 bg-white rounded-2xl shadow-[0px_4px_24px_-1px_rgba(0,0,0,0.10),inset_8px_8px_44px_0px_rgba(255,255,255,0.15),inset_20px_24px_64px_0px_rgba(182,199,213,0.20)] border-2 border-white backdrop-blur-sm">
+      <Image src="/profile-photo.jpeg" alt="User avatar" width={32} height={32} className="rounded-full shrink-0" />
       <div className="flex flex-col">
         <div>{content}</div>
         {attachmentFiles.length > 0 && (

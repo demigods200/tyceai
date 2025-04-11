@@ -11,30 +11,46 @@ import mime from "mime"
 import { apiClient } from "@/lib/http"
 
 /**
- * @typedef {Object} DriveFile
- * @property {string} description - Description of the file
- * @property {string} embedUrl - URL for embedding the file
- * @property {string} iconUrl - URL of the file's icon
- * @property {string} id - Unique identifier for the file
- * @property {boolean} isShared - Whether the file is shared
- * @property {number} lastEditedUtc - Timestamp of last edit in UTC
- * @property {string} mimeType - MIME type of the file
- * @property {string} name - Name of the file
- * @property {string} organizationDisplayName - Display name of the organization
- * @property {string} serviceId - Service identifier
- * @property {number} sizeBytes - Size of the file in bytes
- * @property {"file" | "folder"} type - Type of the item
- * @property {string} url - URL to access the file
+ * Drive file information returned by Google Drive Picker
  */
+type DriveFile = {
+  /** Description of the file */
+  description: string
+  /** URL for embedding the file */
+  embedUrl: string
+  /** URL of the file's icon */
+  iconUrl: string
+  /** Unique identifier for the file */
+  id: string
+  /** Whether the file is shared */
+  isShared: boolean
+  /** Timestamp of last edit in UTC */
+  lastEditedUtc: number
+  /** MIME type of the file */
+  mimeType: string
+  /** Name of the file */
+  name: string
+  /** Display name of the organization */
+  organizationDisplayName: string
+  /** Service identifier */
+  serviceId: string
+  /** Size of the file in bytes */
+  sizeBytes: number
+  /** Type of the item */
+  type: "file" | "folder"
+  /** URL to access the file */
+  url: string
+}
 
-/**
- * @param {Object} param0
- * @param {Function} param0.onClose
- * @param {React.ReactNode} param0.children
- * @param {(files: DriveFile[]) => void} param0.onPick
- */
-
-export default function GoogleDrivePicker({ onPick, title, onClose }) {
+export default function GoogleDrivePicker({
+  onPick,
+  title,
+  onClose,
+}: {
+  onPick: (files: DriveFile[]) => void
+  title: string
+  onClose: () => void
+}) {
   const ref = useRef(null)
   const [token, setToken] = useState()
 
@@ -49,7 +65,7 @@ export default function GoogleDrivePicker({ onPick, title, onClose }) {
       })
       .catch((e) => {
         if (e instanceof AxiosError && e.status === 401) {
-          window.location.href = `/auth/drive/?next=${window.location}`
+          window.location.href = `/drive/?next=${window.location}`
         } else {
           throw e
         }
@@ -80,22 +96,26 @@ export default function GoogleDrivePicker({ onPick, title, onClose }) {
   const supportedMimes = S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]
     .map((ext) => mime.getType(ext))
     .join(",")
-    .concat(googleMimes)
+    .concat(...googleMimes)
 
   return (
     token && (
+      //@ts-ignore
       <drive-picker
         ref={ref}
         oauth-token={token}
         client-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}
         multiselect
         title={title}>
+        {/* @ts-ignore */}
         <drive-picker-docs-view
           enable-drives="default"
           include-folders="true"
           mime-types={supportedMimes}
           select-folder-enabled="true"
+          // @ts-ignore
           view-id="DOCUMENTS"></drive-picker-docs-view>
+        {/* @ts-ignore */}
       </drive-picker>
     )
   )
