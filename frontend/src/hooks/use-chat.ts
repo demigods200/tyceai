@@ -1,18 +1,33 @@
 import { useChatStore } from "@/hooks/use-chat-store"
+import { ChatMessage } from "@/types/chat"
+import { useQueryClient } from "@tanstack/react-query"
 
 import { TOOL_CHOICES } from "@/lib/constants"
 import apiClient from "@/lib/ky"
 
-export function useChat(chatId) {
-  const { isLoading, error, addMessage, updateLastMessage, upsertMessage, setLoading, setError, clearError } =
-    useChatStore()
+export function useChat(chatId: string) {
+  const { isLoading, error, addMessage, setLoading, clearError } = useChatStore()
+  const queryClient = useQueryClient()
 
-  const sendMessage = async (message, toolChoice = TOOL_CHOICES.AUTO) => {
+  // upserts current query data of chat messages
+  function upsertMessage(newMessage: ChatMessage) {
+    return (oldMessages: ChatMessage[]) => {
+      const exists = oldMessages.find((message) => message.id === newMessage.id)
+      if (exists) {
+        return oldMessages.map((message) => (message.id === newMessage.id ? newMessage : message))
+      } else {
+        return [...oldMessages, newMessage]
+      }
+    }
+  }
+
+  const sendMessage = async (message: ChatMessage, toolChoice = TOOL_CHOICES.AUTO) => {
     setLoading(true)
     clearError()
 
     // Add the user message to the conversation history
     addMessage(message)
+    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old) => old.concat(message))
 
     const response = await apiClient.post(`chat/${chatId}/send`, {
       json: message,
@@ -38,7 +53,7 @@ export function useChat(chatId) {
         try {
           const parsedMessage = JSON.parse(chunk)
           for (const message of parsedMessage) {
-            upsertMessage(message)
+            queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
           }
         } catch (e) {
           console.error("Error: ", e)

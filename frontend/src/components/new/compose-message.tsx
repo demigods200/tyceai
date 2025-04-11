@@ -1,7 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useChat } from "@/hooks/use-chat"
 import {
   IconArrowUp,
   IconBook,
@@ -27,19 +29,67 @@ import KnowledgeBaseSelector from "./knowledge-base-selector"
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
 type Props = {
-  onSend?: (args: {
+  message?: string
+  attachments?: {
+    name: string
+    filepath: string
+    filepath_md: string
+    status: "uploading" | "completed"
+  }[]
+}
+
+export default function ComposeMessage(props: Props) {
+  const [mode, setMode] = useState<"search" | "auto">()
+  const [isUploading, setIsUploading] = useState(false)
+  const [message, setMessage] = useState(props.message ?? "")
+  const [picker, setPicker] = useState<"drive" | "knowledge-base">()
+  const [attachments, setAttachments] = useState(props.attachments ?? [])
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const chatId = searchParams.get("chatId")
+  const { sendMessage } = useChat(chatId)
+
+  useEffect(() => {
+    let timeout = null
+    const initialMessage = sessionStorage.getItem("initialMessage")
+    if (initialMessage) {
+      timeout = setTimeout(() => {
+        onSend(JSON.parse(initialMessage))
+        sessionStorage.removeItem("initialMessage")
+      }, 200)
+    }
+    return () => clearTimeout(timeout)
+  }, [])
+
+  async function onSend(args: {
     message: string
     mode: string
     attachments: Array<{ name: string; filepath: string; filepath_md: string }>
-  }) => void
-}
+  }) {
+    if (!chatId) {
+      const chat = await apiClient.post("chat").json<{ id: string; name: string }>()
+      if (pathname !== "/chat") {
+        sessionStorage.setItem("initialMessage", JSON.stringify(args))
+        return router.push(`/chat?chatId=${chat.id}`)
+      } else {
+        const params = new URLSearchParams(searchParams.toString())
+        params.set("chatId", chat.id)
+        return router.replace(pathname + "?" + params.toString())
+      }
+    }
 
-export default function ComposeMessage({ onSend }: Props) {
-  const [mode, setMode] = useState<"search" | "auto">()
-  const [isUploading, setIsUploading] = useState(false)
-  const [message, setMessage] = useState("")
-  const [picker, setPicker] = useState<"drive" | "knowledge-base">()
-  const [attachments, setAttachments] = useState([])
+    // at this point chatId exists
+    sendMessage({
+      id: crypto.randomUUID(),
+      role: "user",
+      content: args.message,
+      attachments: args.attachments.map(({ filepath }) => filepath),
+      attachments_md: args.attachments.map(({ filepath_md }) => filepath_md),
+    })
+    setMessage("")
+    setAttachments([])
+  }
 
   async function addAttachments(files: File[]) {
     setAttachments((old) =>
@@ -55,11 +105,11 @@ export default function ComposeMessage({ onSend }: Props) {
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
-                name: response.file_name,
-                filepath: response.original_url,
-                filepath_md: response.markdown_url,
-                status: "completed",
-              }
+              name: response.file_name,
+              filepath: response.original_url,
+              filepath_md: response.markdown_url,
+              status: "completed",
+            }
             : oldFile,
         ),
       )
