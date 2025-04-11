@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useMemo } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import useUser from "@/hooks/use-user"
@@ -25,19 +25,80 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Separator } from "../ui/separator"
+import { Skeleton } from "@/components/ui/skeleton"
+
+interface DocumentListItem {
+  file_path: string
+  file_name: string
+  updated_at: string
+  created_at: string
+}
+
+interface ListDocumentsResponse {
+  documents: DocumentListItem[]
+}
+
+const ITEMS_PER_PAGE = 7
 
 export default function Sidebar() {
   const user = useUser()
   const { setOpen } = useSidebar()
   const [openPopover, setOpenPopover] = useState(false)
-  const [chatLimit, setChatLimit] = useState(5)
-  const { data: chats } = useQuery({
+  const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
+  const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
+  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
+
+  const { data: chatsResponse, isLoading: isLoadingChats } = useQuery({
     queryKey: ["chat", "list"],
     queryFn: () => apiClient.get("chat").json<{ id: string; name: string }[]>(),
     placeholderData: [],
+    enabled: !!user,
   })
 
-  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
+  const allChats = chatsResponse ?? []
+
+  const {
+    data: documentsResponse,
+    isLoading: isLoadingDocuments,
+    error: documentsError,
+  } = useQuery<ListDocumentsResponse>({
+    queryKey: ["documents", "list", { sortBy: "updated_at", order: "desc", limit: 100 }],
+    queryFn: () =>
+      apiClient
+        .get("knowledge-base-document/list", {
+          searchParams: {
+            sortBy: "updated_at",
+            order: "desc",
+            limit: 100
+          },
+        })
+        .json<ListDocumentsResponse>(),
+    enabled: !!user,
+    placeholderData: { documents: [] },
+  })
+
+  const allDocuments = documentsResponse?.documents ?? []
+
+  const documentsToShow = useMemo(
+    () => allDocuments.slice(0, displayedDocCount),
+    [allDocuments, displayedDocCount],
+  )
+  const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
+
+  const showMoreDocuments = () => {
+    setDisplayedDocCount((prevCount) => prevCount + ITEMS_PER_PAGE)
+  }
+
+  const showMoreChats = () => {
+    setDisplayedChatCount((prevCount) => prevCount + ITEMS_PER_PAGE)
+  }
+
+  const getDocumentLink = (filePath: string): string => {
+    const pathParts = filePath.split("/")
+    if (pathParts.length <= 1) return "/files"
+    const fileName = pathParts.slice(-2).join("/")
+    return `/chat-editor?documentUrl=${fileName}`
+  }
 
   return (
     <SidebarComponent
@@ -102,14 +163,44 @@ export default function Sidebar() {
           <SidebarGroupLabel className="text-nowrap">Recent Documents</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <SidebarMenuItem key={idx}>
-                  <SidebarMenuButton className="text-nowrap">Foo</SidebarMenuButton>
+              {isLoadingDocuments &&
+                Array.from({ length: 3 }).map((_, idx) => (
+                  <SidebarMenuItem key={`skel-${idx}`}>
+                    <Skeleton className="h-8 w-full" />
+                  </SidebarMenuItem>
+                ))}
+
+              {!isLoadingDocuments && documentsError && (
+                <SidebarMenuItem>
+                  <span className="text-xs text-red-500 px-3 py-2">Failed to load docs</span>
                 </SidebarMenuItem>
-              ))}
-              <SidebarMenuItem>
-                <SidebarMenuButton>See All</SidebarMenuButton>
-              </SidebarMenuItem>
+              )}
+
+              {!isLoadingDocuments &&
+                !documentsError &&
+                documentsToShow.map((doc) => (
+                  <SidebarMenuItem key={doc.file_path}>
+                    <SidebarMenuButton className="text-nowrap h-8" asChild>
+                      <Link href={getDocumentLink(doc.file_path)} title={doc.file_name}>
+                        {doc.file_name.replace(".json", "")}
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+
+              {!isLoadingDocuments && !documentsError && displayedDocCount < allDocuments.length && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton className="h-8" onClick={showMoreDocuments}>
+                    See More
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+
+              {!isLoadingDocuments && !documentsError && allDocuments.length === 0 && (
+                <SidebarMenuItem>
+                  <span className="text-xs text-muted-foreground px-3 py-2">No recent documents</span>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -120,14 +211,31 @@ export default function Sidebar() {
           <SidebarGroupLabel className="text-nowrap">Recent Chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {chats.slice(0, chatLimit).map((chat) => (
-                <SidebarMenuItem key={chat.id}>
-                  <SidebarMenuButton className="text-nowrap">{chat.name || "Untitled Chat"}</SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-              {chatLimit < chats.length && (
+              {isLoadingChats &&
+                Array.from({ length: 3 }).map((_, idx) => (
+                  <SidebarMenuItem key={`chat-skel-${idx}`}>
+                    <Skeleton className="h-8 w-full" />
+                  </SidebarMenuItem>
+                ))}
+
+              {!isLoadingChats &&
+                chatsToShow.map((chat) => (
+                  <SidebarMenuItem key={chat.id}>
+                    <SidebarMenuButton className="text-nowrap h-8">{chat.name || "Untitled Chat"}</SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+
+              {!isLoadingChats && displayedChatCount < allChats.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton onClick={() => setChatLimit(chats.length)}>See All</SidebarMenuButton>
+                  <SidebarMenuButton className="h-8" onClick={showMoreChats}>
+                    See More
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+
+              {!isLoadingChats && allChats.length === 0 && (
+                <SidebarMenuItem>
+                  <span className="text-xs text-muted-foreground px-3 py-2">No recent chats</span>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
