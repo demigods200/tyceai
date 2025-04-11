@@ -41,7 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
 import UploadProgress from "./upload-progress"
 
-export default function DocumentManagement() {
+export default function FileManager() {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload, isLoading } =
@@ -60,7 +60,7 @@ export default function DocumentManagement() {
   })
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen p-6">
       {/* Top Navigation Bar */}
       <header className="px-6 py-4 flex items-center justify-between">
         <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
@@ -360,12 +360,10 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2">
-      {path.length === 1 && <h1 className="text-xl font-bold">Projects</h1>}
-      {path.length > 1 && (
-        <Button variant="ghost" size="icon" className="size-5" onClick={() => setPath([path.at(0)])}>
-          <IconHome />
-        </Button>
-      )}
+
+      <Button variant="ghost" size="icon" className="size-8" onClick={() => setPath([path.at(0)])}>
+        <IconHome style={{ width: 24, height: 24 }} />
+      </Button>
       {path.slice(1).map((part, idx) => (
         <Fragment key={part}>
           <IconChevronsRight className="size-4 text-[#828282]" />
