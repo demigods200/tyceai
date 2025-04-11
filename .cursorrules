@@ -11,12 +11,14 @@ We have `dev` and `prod` environments (and also local development) linked to `de
 Some of the core frontend packages used:
 "@tiptap/react": "^2.11.0",
 "lucide-react": "^0.454.0",
-"next": "15.0.2",
+"next": "^15.3.0",
 "react": "^18.3.1",
-"tailwindcss": "^3.4.1"
+"tailwindcss": "^4.1.3"
 "radix-ui",
 "zustand": "^5.0.2",
-"metal-icons": "^0.2.3"
+"@tabler/icons-react": "^3.31.0"
+"ky": "^1.7.5"
+"@tanstack/react-query": "^5.72.0"
 
 Some of the core backend packages used:
 "boto3>=1.36.11",
