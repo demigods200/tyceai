@@ -4,6 +4,7 @@
         "bierner.markdown-mermaid",  // Mermaid diagrams in markdown files
         "zainchen.json",  // JSON formatter
         "ms-python.python",  // Python extension
-        "redhat.vscode-xml"  // XML formatter
+        "redhat.vscode-xml",  // XML formatter,
+        "bradlc.vscode-tailwindcss"  // TailwindCSS Intellisense extension
     ]
 }

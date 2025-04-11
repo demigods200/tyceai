@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { usePathname } from "next/navigation"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
@@ -21,31 +20,33 @@ import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
-import AnchorForm from "./AnchorForm"
+import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
   const [name, setName] = useState(fileName)
-  const pathname = usePathname()
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
+
+  const nameWithoutExtension = name.split(".")[0]
 
   return (
-    <div className="flex flex-col items-start py-2 mx-auto">
-      <div className="inline-block">
+    <div className="flex flex-col items-start pt-2 w-full">
+      <div className="px-2">
         <Input
-          className="pl-1.5 pr-1 py-1 h-8 w-full text-xl text-ellipsis font-bold focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-          value={name}
+          className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-white border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+          value={nameWithoutExtension}
           onChange={(e) => setName(e.target.value)}
           onBlur={(e) => onRename?.(e.target.value)}
         />
-        <div className="px-1.5 h-0 invisible font-bold text-xl border border-black max-w-3xl overflow-clip text-ellipsis text-nowrap">
-          {name}
+        <div className="px-2 h-0 invisible font-normal text-lg border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap leading-snug">
+          {nameWithoutExtension}
         </div>
       </div>
-      <div className="flex w-full justify-between">
-        <Menubar className="border-0 rounded-none bg-neutral-100">
+      <div className="flex w-full justify-between pl-1">
+        <Menubar className="border-0 rounded-none bg-white">
           <MenubarMenu>
-            <MenubarTrigger>File</MenubarTrigger>
+            <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
               <MenubarSeparator />
@@ -132,11 +133,6 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   )}
                 </MenubarSubContent>
               </MenubarSub>
-              <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>
-                Share
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => print()}>Print</MenubarItem>
               <Dialog>
                 <DialogTrigger asChild>
                   <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
@@ -148,7 +144,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Edit</MenubarTrigger>
+            <MenubarTrigger className="font-normal">Edit</MenubarTrigger>
             <MenubarContent>
               <MenubarItem disabled={!editor.can().undo()} onSelect={() => editor.chain().focus().undo().run()}>
                 Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
@@ -158,7 +154,6 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem>
-                {/* disabled={!editor.can().cut()} onSelect={() => editor.chain().focus().cut().run()}> */}
                 Cut <MenubarShortcut>⌘+X</MenubarShortcut>
               </MenubarItem>
               <MenubarItem>
@@ -178,27 +173,40 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Insert</MenubarTrigger>
+            <MenubarTrigger className="font-normal">View</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem>Full Screen</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <MenubarItem onSelect={(e) => e.preventDefault()}>Link</MenubarItem>
-                </DialogTrigger>
+              <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+                <MenubarItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    if (!editor) return
+
+                    if (editor.isActive("link")) {
+                      editor.chain().focus().unsetLink().run()
+                      setIsLinkDialogOpen(false)
+                    } else {
+                      setIsLinkDialogOpen(true)
+                    }
+                  }}>
+                  {editor?.isActive("link") ? "Unlink" : "Link"}
+                </MenubarItem>
                 <DialogContent className="sm:max-w-[425px]">
-                  <AnchorForm />
+                  <LinkForm />
                 </DialogContent>
               </Dialog>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => editor.chain().focus().addNewPage()}>Page break</MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem>Print</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Format</MenubarTrigger>
+            <MenubarTrigger className="font-normal">Format</MenubarTrigger>
             <MenubarContent>
               <MenubarSub>
                 <MenubarSubTrigger>Text</MenubarSubTrigger>

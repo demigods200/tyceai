@@ -91,10 +91,10 @@ export default function FontFamilySelector() {
         size="sm"
         value="font-family"
         aria-label="font-family"
-        className="ring-transparent! ring-offset-transparent! justify-between"
+        className="w-[150px] !ring-transparent !ring-offset-transparent"
         style={{ fontFamily: selectedFont }}
         asChild>
-        <SelectTrigger className="w-[180px] bg-transparent h-9 border-0">
+        <SelectTrigger className="bg-transparent h-9 border-0">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>

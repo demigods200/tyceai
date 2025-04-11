@@ -37,7 +37,7 @@ repos:
       - id: frontend-lint-fix
         name: Frontend ESLint Fix
         entry: bash -c 'cd frontend && npm run lint:fix'
-        files: ^frontend/.*\.(js|jsx)$
+        files: ^frontend/.*\.(js|jsx|ts|tsx)$
         language: system
         pass_filenames: false
         types: [javascript]
@@ -45,7 +45,7 @@ repos:
       - id: frontend-format
         name: Frontend Prettier
         entry: bash -c 'cd frontend && npm run format'
-        files: ^frontend/.*\.(js|jsx|json|css|md)$
+        files: ^frontend/.*\.(js|jsx|ts|tsx|json|css|md)$
         language: system
         pass_filenames: false
         types: [javascript]
@@ -53,7 +53,7 @@ repos:
       - id: frontend-lint
         name: Frontend ESLint Check
         entry: bash -c 'cd frontend && npm run lint'
-        files: ^frontend/.*\.(js|jsx)$
+        files: ^frontend/.*\.(js|jsx|ts|tsx)$
         language: system
         pass_filenames: false
         types: [javascript]

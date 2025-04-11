@@ -1,3 +1,4 @@
+import { IconPhoto } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 import { ImageIcon } from "lucide-react"
 
@@ -23,7 +24,7 @@ export default function ImagePicker() {
     <Dialog>
       <DialogTrigger asChild>
         <Toggle value="Link" pressed={false} aria-label="Toggle Image" size="sm">
-          <ImageIcon />
+          <IconPhoto />
         </Toggle>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">

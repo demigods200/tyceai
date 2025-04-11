@@ -1,4 +1,5 @@
 import { PopoverTrigger } from "@radix-ui/react-popover"
+import { IconTextColor } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 import { CirclePicker } from "react-color"
 
@@ -95,12 +96,8 @@ export default function ColorPicker() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Toggle
-          pressed={false}
-          className="border-none rounded-lg appearance-none ring-0 size-9"
-          value="font-color"
-          aria-label="font-color">
-          <span className="size-7 min-w-7 rounded-sm" style={{ backgroundColor: color }}></span>
+        <Toggle pressed={false} value="font-color" aria-label="font-color">
+          <IconTextColor style={{ color: color, width: "1.3rem", height: "1.3rem" }} />
         </Toggle>
       </PopoverTrigger>
       <PopoverContent className="w-64">

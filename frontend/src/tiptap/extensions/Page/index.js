@@ -28,15 +28,6 @@ const Page = Node.create({
   },
   addAttributes() {
     return {
-      showGenerated: {
-        default: false,
-        parseHTML: (element) => element.dataset.showGenerated,
-        renderHTML: (attributes) => {
-          return {
-            "data-show-generated": attributes.showGenerated,
-          }
-        },
-      },
       pageHeight: {
         default: 842 * 1.5,
       },

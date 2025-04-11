@@ -33,7 +33,6 @@ import { AIDeletion } from "@/tiptap/extensions/AIEdit/AIDeletion"
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
-import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 
@@ -89,7 +88,11 @@ export default function TiptapEditor({ content, children, className, fileName, o
           document: false,
         }),
         Underline,
-        Link,
+        Link.configure({
+          openOnClick: true,
+          defaultProtocol: "https",
+          protocols: ["http", "https"],
+        }),
         Image.configure({
           inline: true,
           allowBase64: true,
@@ -106,23 +109,20 @@ export default function TiptapEditor({ content, children, className, fileName, o
         Page,
         ExtendedList,
         ListKeymap,
-        Table.configure({
-          resizable: false,
-          handleWidth: 20,
-        }),
         TextStyle,
         TextAlign.configure({
           defaultAlignment: "left",
           types: ["heading", "paragraph"],
         }),
+        Table.configure({
+          resizable: true,
+          handleWidth: 20,
+        }),
         TableRow,
         TableHeader,
         TableCell,
-        PromptField,
+        // PromptField,
         Signature,
-        GeneratedNode.configure({
-          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList", "table"],
-        }),
         AIEdit,
         AIDeletion,
         AIInsertion,
@@ -138,7 +138,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         handleDrop: handleDragAndDrop,
       }}
       slotBefore={
-        <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
+        <div className="sticky bg-white z-10 border-b border-neutral-200 w-full">
           <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
           <Ruler />
@@ -179,7 +179,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
         className: cn("max-h-full max-w-full mx-auto overflow-y-auto", className),
       }}>
       {children}
-      <BubbleMenu />
+      {/* <BubbleMenu /> */}
     </EditorProvider>
   )
 }
