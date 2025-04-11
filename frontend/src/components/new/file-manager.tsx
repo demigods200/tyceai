@@ -140,7 +140,7 @@ export default function FileManager() {
         </div>
 
         {/* Document Table */}
-        <div {...getRootProps({ className: "relative rounded-lg bg-white py-4 px-6 " })}>
+        <div {...getRootProps({ className: "relative rounded-lg bg-white py-4 px-6 border border-zinc-200" })}>
           <input {...getInputProps()} />
           {isDragActive && (
             <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD] rounded-lg">
@@ -176,7 +176,7 @@ export default function FileManager() {
           </div>
 
           {isLoading &&
-            new Array(5).fill(null).map((_, idx) => (
+            new Array(7).fill(null).map((_, idx) => (
               <div
                 key={idx}
                 className={cn("grid grid-cols-[auto_1.5fr_1fr_auto] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2]")}>
@@ -360,7 +360,6 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2">
-
       <Button variant="ghost" size="icon" className="size-8" onClick={() => setPath([path.at(0)])}>
         <IconHome style={{ width: 24, height: 24 }} />
       </Button>

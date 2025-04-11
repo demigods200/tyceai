@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import useUser from "@/hooks/use-user"
@@ -20,12 +20,12 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
+import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Separator } from "../ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
 
 interface DocumentListItem {
   file_path: string
@@ -69,7 +69,7 @@ export default function Sidebar() {
           searchParams: {
             sortBy: "updated_at",
             order: "desc",
-            limit: 100
+            limit: 100,
           },
         })
         .json<ListDocumentsResponse>(),
@@ -79,10 +79,7 @@ export default function Sidebar() {
 
   const allDocuments = documentsResponse?.documents ?? []
 
-  const documentsToShow = useMemo(
-    () => allDocuments.slice(0, displayedDocCount),
-    [allDocuments, displayedDocCount],
-  )
+  const documentsToShow = useMemo(() => allDocuments.slice(0, displayedDocCount), [allDocuments, displayedDocCount])
   const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
 
   const showMoreDocuments = () => {
@@ -190,7 +187,7 @@ export default function Sidebar() {
 
               {!isLoadingDocuments && !documentsError && displayedDocCount < allDocuments.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8" onClick={showMoreDocuments}>
+                  <SidebarMenuButton className="h-8 text-blue-600" onClick={showMoreDocuments}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -227,7 +224,7 @@ export default function Sidebar() {
 
               {!isLoadingChats && displayedChatCount < allChats.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8" onClick={showMoreChats}>
+                  <SidebarMenuButton className="h-8 text-blue-600" onClick={showMoreChats}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
