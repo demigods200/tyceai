@@ -38,14 +38,13 @@ function getEmptyDocumentContent() {
   }
 }
 
-export default function Editor({ documentUrl, isChatOpen }) {
+export default function Editor({ documentUrl }) {
   const saveTimeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
   const [isDocumentLoading, setIsDocumentLoading] = useState(true)
   const [initialContent, setInitialContent] = useState(null)
   const [documentLoadError, setDocumentLoadError] = useState(null)
-  const [isWorkflowOpen, setIsWorkflowOpen] = useState(false)
   const setFilepath = useEditorStore((state) => state.setFilepath)
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setFlatContent = useEditorStore((state) => state.setFlatContent)
@@ -241,19 +240,17 @@ export default function Editor({ documentUrl, isChatOpen }) {
       <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} /> */}
     </div>
   )
-  let fileName = documentUrl?.split("/").pop()
+  let fileName = documentUrl?.split("/").pop() ?? ""
   fileName = fileName === "Contract.json" ? "Contract Template" : fileName
   fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
 
   return (
     <div className="flex flex-col h-full">
-      {initialContent !== null && (
-        <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
-          <AutoSave />
-          <EditOperationsProcessor />
-          <DevTools />
-        </TiptapEditor>
-      )}
+      <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
+        <AutoSave />
+        <EditOperationsProcessor />
+        {/*<DevTools /> */}
+      </TiptapEditor>
     </div>
   )
 }

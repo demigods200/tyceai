@@ -4,7 +4,10 @@ import { useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
+import { useEditorStore } from "@/hooks/use-editor-store"
+import { ChatMessage } from "@/types/chat"
 import {
+  IconArrowForward,
   IconArrowUp,
   IconBook,
   IconBrandGoogleDrive,
@@ -20,6 +23,7 @@ import {
 import { createPortal } from "react-dom"
 
 import { Textarea } from "@/components/ui/textarea"
+import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import { Button } from "../ui/button"
@@ -30,6 +34,7 @@ const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/Google
 
 type Props = {
   message?: string
+  placeholder?: string
   attachments?: {
     name: string
     filepath: string
@@ -39,7 +44,7 @@ type Props = {
 }
 
 export default function ComposeMessage(props: Props) {
-  const [mode, setMode] = useState<"search" | "auto">()
+  const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState(props.message ?? "")
   const [picker, setPicker] = useState<"drive" | "knowledge-base">()
@@ -47,19 +52,18 @@ export default function ComposeMessage(props: Props) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
-  const chatId = searchParams.get("chatId")
-  const { sendMessage } = useChat(chatId)
+  let chatId = searchParams.get("chatId")
+  let documentUrl = searchParams.get("documentUrl") ?? "Untitled." + TyceFile.Document
+  const { sendMessage } = useChat()
+  const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
 
   useEffect(() => {
-    let timeout = null
-    const initialMessage = sessionStorage.getItem("initialMessage")
-    if (initialMessage) {
-      timeout = setTimeout(() => {
-        onSend(JSON.parse(initialMessage))
-        sessionStorage.removeItem("initialMessage")
-      }, 200)
+    const message = sessionStorage.getItem("message")
+    if (message) {
+      onSend(JSON.parse(message)).then(() => {
+        sessionStorage.removeItem("message")
+      })
     }
-    return () => clearTimeout(timeout)
   }, [])
 
   async function onSend(args: {
@@ -69,24 +73,42 @@ export default function ComposeMessage(props: Props) {
   }) {
     if (!chatId) {
       const chat = await apiClient.post("chat").json<{ id: string; name: string }>()
+      chatId = chat.id
       if (pathname !== "/chat") {
-        sessionStorage.setItem("initialMessage", JSON.stringify(args))
+        sessionStorage.setItem("message", JSON.stringify(args))
         return router.push(`/chat?chatId=${chat.id}`)
       } else {
         const params = new URLSearchParams(searchParams.toString())
         params.set("chatId", chat.id)
-        return router.replace(pathname + "?" + params.toString())
+        router.replace(pathname + "?" + params.toString())
       }
     }
 
     // at this point chatId exists
-    sendMessage({
+
+    let payload: ChatMessage = {
       id: crypto.randomUUID(),
-      role: "user",
+      role: "user" as const,
       content: args.message,
       attachments: args.attachments.map(({ filepath }) => filepath),
       attachments_md: args.attachments.map(({ filepath_md }) => filepath_md),
-    })
+    }
+
+    if (mode === "edit") {
+      const formData = new FormData()
+      const file = new File([JSON.stringify(editorJSONContent)], documentUrl.split("/").at(-1), {
+        type: "application/json",
+      })
+      formData.set("file", file)
+      const response = await apiClient
+        .post(`chat/upload`, { body: formData })
+        .json<{ file_name: string; original_url: string; markdown_url: string }>()
+      payload.edit_file = response.original_url
+      payload.edit_file_md = response.markdown_url
+      payload.edit_file_flat_structure = editorFlatContent
+    }
+
+    sendMessage(chatId, payload, mode)
     setMessage("")
     setAttachments([])
   }
@@ -105,11 +127,11 @@ export default function ComposeMessage(props: Props) {
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
-              name: response.file_name,
-              filepath: response.original_url,
-              filepath_md: response.markdown_url,
-              status: "completed",
-            }
+                name: response.file_name,
+                filepath: response.original_url,
+                filepath_md: response.markdown_url,
+                status: "completed",
+              }
             : oldFile,
         ),
       )
@@ -118,6 +140,20 @@ export default function ComposeMessage(props: Props) {
 
   return (
     <div className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+      {mode === "edit" && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Button variant="ghost" className="px-1 h-6">
+            <IconArrowForward />
+            {documentUrl.split("/").at(-1)}
+          </Button>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setMode("auto")}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
       {Boolean(attachments.length) && (
         <div className="flex flex-col py-1 px-1.5">
           {attachments.map((attachment, idx) => (
@@ -128,9 +164,9 @@ export default function ComposeMessage(props: Props) {
                 idx === 0 && "rounded-tl-lg rounded-tr-lg",
                 idx === attachments.length - 1 && "rounded-bl-lg rounded-br-lg",
               )}>
-              <Button variant="link" className="px-1 h-6">
+              <Button variant="link" className="px-1 h-6 w-11/12 justify-start">
                 <IconFile />
-                {attachment.name}
+                <span className="truncate">{attachment.name}</span>
               </Button>
               <Button size="icon" variant="secondary" className="size-6">
                 {attachment.status === "uploading" ? (
@@ -148,7 +184,7 @@ export default function ComposeMessage(props: Props) {
         value={message}
         onChange={(e) => setMessage(e.currentTarget.value)}
         className="border-none resize-none focus-visible:ring-0 min-h-min"
-        placeholder="Inquire with Tyce Anything, and use @ to reference your knowledge base or templates."></Textarea>
+        placeholder={props.placeholder}></Textarea>
 
       <div className="flex items-center gap-1 py-1 px-1.5">
         <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
@@ -214,7 +250,7 @@ export default function ComposeMessage(props: Props) {
           variant="outline"
           className={cn(
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "search" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary",
+            mode === "search" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary border-primary",
           )}
           onClick={() => setMode((old) => (old === "search" ? "auto" : "search"))}>
           <IconBook />
@@ -223,7 +259,11 @@ export default function ComposeMessage(props: Props) {
         <Button
           size="sm"
           variant="outline"
-          className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+          className={cn(
+            "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+            mode === "edit" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary border-primary",
+          )}
+          onClick={() => setMode((old) => (old === "edit" ? "auto" : "edit"))}>
           <IconFileTextSpark />
           <span>Generate</span>
         </Button>
@@ -260,7 +300,6 @@ export default function ComposeMessage(props: Props) {
               })
               const processedFiles = await Promise.all(files)
               addAttachments(processedFiles)
-              setPicker(undefined)
             }}
           />,
           document.body,
@@ -268,6 +307,7 @@ export default function ComposeMessage(props: Props) {
       <KnowledgeBaseSelector
         open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
+        multiple
         onPick={addAttachments}
       />
     </div>

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
 import useUser from "@/hooks/use-user"
 import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -25,7 +26,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Separator } from "../ui/separator"
-import { useRouter, useSearchParams } from "next/navigation"
 
 export default function Sidebar() {
   const user = useUser()
@@ -125,12 +125,14 @@ export default function Sidebar() {
             <SidebarMenu>
               {chats.slice(0, chatLimit).map((chat) => (
                 <SidebarMenuItem key={chat.id}>
-                <SidebarMenuButton className="text-nowrap" onClick={() => {
-                  const params = new URLSearchParams(searchParams.toString())
-                  params.set("chatId", chat.id)
-                  router.push("/chat?" + params.toString())
-                }}>
-                  {chat.name || "Untitled Chat"}
+                  <SidebarMenuButton
+                    className="text-nowrap"
+                    onClick={() => {
+                      const params = new URLSearchParams(searchParams.toString())
+                      params.set("chatId", chat.id)
+                      router.push("/chat?" + params.toString())
+                    }}>
+                    {chat.name || "Untitled Chat"}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}

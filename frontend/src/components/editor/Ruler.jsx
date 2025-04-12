@@ -28,7 +28,7 @@ export default function Ruler() {
   const breakingMeasure = (breakingPoint - 2) / 4
 
   return (
-    <div className="w-full overflow-x-hidden">
+    <div className="w-full overflow-x-hidden border-r">
       <div className="mx-auto relative" style={{ width: pageWidth, WebkitUserSelect: "none" }}>
         <div className="flex gap-2.5 pt-2 overflow-hidden items-end relative select-none">
           {new Array(82).fill(null).map((_, idx) => (

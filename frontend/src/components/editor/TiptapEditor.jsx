@@ -133,7 +133,6 @@ export default function TiptapEditor({ content, children, className, fileName, o
       editorProps={{
         attributes: {
           class: "focus:outline-hidden max-w-full",
-          "data-show-generated": true,
         },
         handleDrop: handleDragAndDrop,
       }}
@@ -144,39 +143,8 @@ export default function TiptapEditor({ content, children, className, fileName, o
           <Ruler />
         </div>
       }
-      onUpdate={(props) => {
-        const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
-        if (isTextUpdate) {
-          const marks = props.editor.state.selection.$anchor.marks()
-          const pos = props.editor.state.selection.$anchor.pos
-          const node = props.editor.state.doc.nodeAt(pos)
-
-          const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
-
-          // FIX: This only works for text nodes right now. update this to support all the nodes
-          if (generatedMark && node) {
-            const start = pos - node.nodeSize
-            const end = pos
-
-            props.editor
-              .chain()
-              .setTextSelection({ from: start, to: end })
-              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-              .setTextSelection({ from: end, to: end })
-              .run()
-
-            // TODO: Achieve this using single command later on
-            props.editor
-              .chain()
-              .setNodeSelection(pos)
-              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-              .setTextSelection({ from: end, to: end })
-              .run()
-          }
-        }
-      }}
       editorContainerProps={{
-        className: cn("max-h-full max-w-full mx-auto overflow-y-auto", className),
+        className: cn("max-h-full max-w-full overflow-y-auto", className),
       }}>
       {children}
       {/* <BubbleMenu /> */}

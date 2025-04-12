@@ -31,10 +31,10 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const nameWithoutExtension = name.split(".")[0]
 
   return (
-    <div className="flex flex-col items-start pt-2 w-full">
+    <div className="flex flex-col items-start pt-2 w-full bg-gray-100">
       <div className="px-2">
         <Input
-          className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-white border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+          className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-inherit border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
           value={nameWithoutExtension}
           onChange={(e) => setName(e.target.value)}
           onBlur={(e) => onRename?.(e.target.value)}
@@ -44,7 +44,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
         </div>
       </div>
       <div className="flex w-full justify-between pl-1">
-        <Menubar className="border-0 rounded-none bg-white">
+        <Menubar className="border-0 rounded-none bg-inherit">
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>

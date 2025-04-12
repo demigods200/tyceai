@@ -1,14 +1,11 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.knowledge_base_document import (
-    KnowledgeBaseDocumentResponse,
-    SearchKnowledgeBaseRequest,
-)
+from models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from services.knowledge_base_service import KnowledgeBaseService
 
 
 def format_document(document: KnowledgeBaseDocumentResponse):
-    return f"File Path: {"/".join(document.file_path.split("/")[1:])}\n" + document.content
+    return f"File Path: {" / ".join(document.file_path.split(" / ")[1:])}\n" + document.content
 
 
 async def knowledge_base_tool(query: str, n_documents: int, user_id: str, session: AsyncSession):
@@ -20,7 +17,6 @@ async def knowledge_base_tool(query: str, n_documents: int, user_id: str, sessio
     Mention the file_path in reference for each information.
     Strictly use following format to link the references: [^1], [^2]
     Increment number for each reference and If the answer has references then add following footnote at the end:
-    Sources:
     [^1]: file_path
     [^2]: file_path
 
