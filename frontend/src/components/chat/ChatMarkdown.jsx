@@ -20,8 +20,8 @@ function footnotePlugin() {
    * @param {import('react-markdown/lib').Root} tree
    * @return {undefined}
    */
-  return function (tree) {
-    visit(tree, "element", function (node) {
+  return function(tree) {
+    visit(tree, "element", function(node) {
       if (node.tagName === "a") {
         if (node.properties.dataFootnoteRef) {
           node.properties.href += uuid
@@ -48,17 +48,8 @@ export default function ChatMarkdown(props) {
       rehypePlugins={[footnotePlugin]}
       className="prose"
       components={{
-        li: ({ node, ...props }) => (
-          <li {...props} className={cn(props.className, "target:bg-blue-200 rounded-md scroll-my-80")}>
-            {props.id?.indexOf("-fn-") > 0 ? (
-              <SourcePreview>{props.children.flatMap((child) => child.props?.children)}</SourcePreview>
-            ) : (
-              props.children
-            )}
-          </li>
-        ),
         ol: ({ node, ...props }) => <ol {...props} className={cn(props.className, "list-outside")} />,
-        ul: ({ node, ...props }) => <ul {...props} />,
+        section: ({ node, ...props }) => <SourcePreview>{props.children}</SourcePreview>,
         p: ({ node, ...props }) => (
           <p
             {...props}
