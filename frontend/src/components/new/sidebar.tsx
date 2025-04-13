@@ -66,7 +66,7 @@ export default function Sidebar() {
       apiClient
         .get("knowledge-base-document/list", {
           searchParams: {
-            sortBy: "updated_at",
+            sortBy: "updated_at", // TODO: sort by `last_opened_at`
             order: "desc",
             limit: 100,
           },

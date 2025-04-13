@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
@@ -124,6 +125,12 @@ async def send_message(
     This is because the frontend could render tool_calls and tool_messages as components.
     """
     chat_service = ChatService(current_user, session)
+    chat = await session.get(Chat, chat_id)
+    if not chat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+    if chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
     chat_messages = await chat_service.create_user_message(chat_id, chat_request)
     DELIMITER = "#$%TYCE%$#"
 
@@ -139,6 +146,13 @@ async def send_message(
             ):
                 assistant_msg = chunk
                 yield json.dumps([chunk]) + DELIMITER
+
+            if not chat.name and assistant_msg and (assistant_msg.get("content") or assistant_msg.get("tool_calls")):
+                asyncio.create_task(
+                    chat_service.generate_and_save_chat_title(
+                        chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
+                    )
+                )
 
             generated_messages.append(assistant_msg)
 
