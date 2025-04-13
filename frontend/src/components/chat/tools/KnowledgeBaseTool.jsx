@@ -1,11 +1,5 @@
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
-
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@radix-ui/react-accordion"
 
 export default function KnowledgeBaseTool({ name, args, content }) {
   return (
@@ -14,7 +8,7 @@ export default function KnowledgeBaseTool({ name, args, content }) {
         <AccordionItem value={name} className="border-b-0">
           <AccordionTrigger className="flex items-center justify-between transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-xs text-[#9D9EB2]">
             <IconChevronRight className="size-4 shrink-0 transition-transform duration-200" />
-            <IconBook className="size-4 mr-1"/>
+            <IconBook className="size-4 mr-1" />
             Search Knowledge
           </AccordionTrigger>
           <AccordionContent className="text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down text-[#9D9EB2]">

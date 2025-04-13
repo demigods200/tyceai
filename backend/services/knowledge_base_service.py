@@ -1,21 +1,24 @@
-from datetime import datetime
 import logging
+from datetime import datetime
 from io import BytesIO
-from typing import Any
+from typing import Any, Optional
 
 import boto3
 import numpy as np
-
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
 from numpy._typing import NDArray
+from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy import delete, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.models import KnowledgeBaseDocument
 from models.knowledge_base_document import (
+    DocumentListItemResponse,
+    ListDocumentsResponse,
+    ListDocumentsSortBy,
+    OrderDirection,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
@@ -217,3 +220,31 @@ class KnowledgeBaseService:
 
         documents = result.mappings().all()
         return SearchKnowledgeBaseResponse(documents=list(documents))
+
+    async def list_documents(
+        self,
+        user_id: str,
+        session: AsyncSession,
+        sort_by: ListDocumentsSortBy = ListDocumentsSortBy.UPDATED_AT,
+        order: OrderDirection = OrderDirection.DESC,
+        limit: Optional[int] = None,
+    ) -> ListDocumentsResponse:
+        """Lists documents for a user with sorting, ordering, and limiting."""
+        stmt = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"))
+
+        sort_column = getattr(KnowledgeBaseDocument, sort_by.value)
+        if order == OrderDirection.DESC:
+            stmt = stmt.order_by(desc(sort_column))
+        else:
+            stmt = stmt.order_by(asc(sort_column))
+
+        if limit is not None:
+            stmt = stmt.limit(limit)
+
+        result = await session.execute(stmt)
+        documents_orm = result.scalars().all()
+
+        # Convert ORM objects to Pydantic models
+        documents_dto = [DocumentListItemResponse.model_validate(doc) for doc in documents_orm]
+
+        return ListDocumentsResponse(documents=documents_dto)

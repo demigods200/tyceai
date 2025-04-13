@@ -1,10 +1,11 @@
+import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import boto3
-from fastapi import APIRouter, HTTPException, UploadFile, status
+from fastapi import APIRouter, HTTPException, Query, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -12,7 +13,7 @@ from sqlalchemy.orm import joinedload
 from config import settings
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import ChatAttachmentResponse, UpdateChatMessageRequest, UserMessage
+from models.chat import ChatAttachmentResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.document_service import DocumentService
 from tools.knowledge_base import knowledge_base_tool
@@ -27,8 +28,22 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/")
-async def get_chats(session: DatabaseSession, current_user: SupabaseUser):
-    stmt = select(Chat).where(Chat.user_id == current_user.id)
+async def get_chats(
+    session: DatabaseSession,
+    current_user: SupabaseUser,
+    params: Annotated[FilterParams, Query()],
+):
+    sortable_fields = ["created_at", "updated_at", "name"]
+    if params.sortBy not in sortable_fields:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid sortBy field. Allowed fields are: {', '.join(sortable_fields)}",
+        )
+
+    sort_column = getattr(Chat, params.sortBy)
+    sort_direction = getattr(sort_column, params.order)
+
+    stmt = select(Chat).where(Chat.user_id == current_user.id).order_by(sort_direction()).limit(params.limit)
     chats = await session.scalars(stmt)
     return chats.all()
 
@@ -124,6 +139,12 @@ async def send_message(
     This is because the frontend could render tool_calls and tool_messages as components.
     """
     chat_service = ChatService(current_user, session)
+    chat = await session.get(Chat, chat_id)
+    if not chat:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+    if chat.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
     chat_messages = await chat_service.create_user_message(chat_id, chat_request)
     DELIMITER = "#$%TYCE%$#"
 
@@ -139,6 +160,13 @@ async def send_message(
             ):
                 assistant_msg = chunk
                 yield json.dumps([chunk]) + DELIMITER
+
+            if not chat.name and assistant_msg and (assistant_msg.get("content") or assistant_msg.get("tool_calls")):
+                asyncio.create_task(
+                    chat_service.generate_and_save_chat_title(
+                        chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
+                    )
+                )
 
             generated_messages.append(assistant_msg)
 

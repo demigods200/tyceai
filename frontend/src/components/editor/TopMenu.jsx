@@ -75,7 +75,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
-                      accept={`${TyceFile.Document},${TyceFile.DocumentTemplate}`}
+                      accept={`${TyceFile.Document}`}
                       className="absolute inset-0 opacity-0"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
@@ -83,7 +83,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         editor.chain().focus().setContent(JSON.parse(content), true).run()
                       }}
                     />
-                    Tyce Doc or Template (.{TyceFile.Document} or .{TyceFile.DocumentTemplate})
+                    Tyce Doc (.{TyceFile.Document})
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
@@ -116,7 +116,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       link.download = name + `.${TyceFile.Document}`
                       link.click()
                     }}>
-                    Tyce Doc or Template (.{TyceFile.Document} or .{TyceFile.DocumentTemplate})
+                    Tyce Doc (.{TyceFile.Document})
                   </MenubarItem>
                   {process.env.NODE_ENV === "development" && (
                     <MenubarItem

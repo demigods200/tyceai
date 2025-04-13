@@ -20,8 +20,8 @@ function footnotePlugin() {
    * @param {import('react-markdown/lib').Root} tree
    * @return {undefined}
    */
-  return function(tree) {
-    visit(tree, "element", function(node) {
+  return function (tree) {
+    visit(tree, "element", function (node) {
       if (node.tagName === "a") {
         if (node.properties.dataFootnoteRef) {
           node.properties.href += uuid
