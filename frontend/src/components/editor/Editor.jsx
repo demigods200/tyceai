@@ -1,9 +1,11 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { uploadToKnowledgeBase } from "@/services/s3Service"
+import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
 import { useCurrentEditor } from "@tiptap/react"
+import { generateSlug } from "random-word-slugs"
 
 import { Spinner } from "@/components/ui/spinner"
 import { applyEditOperation, getFlatContentOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
@@ -43,11 +45,14 @@ export default function Editor({ documentUrl }) {
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState(null)
   const [isDocumentLoading, setIsDocumentLoading] = useState(true)
-  const [initialContent, setInitialContent] = useState(null)
+  const [initialContent, setInitialContent] = useState()
   const [documentLoadError, setDocumentLoadError] = useState(null)
   const setFilepath = useEditorStore((state) => state.setFilepath)
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setFlatContent = useEditorStore((state) => state.setFlatContent)
+  const pathname = usePathname()
+  const router = useRouter()
+  const searchParams = useSearchParams()
 
   useEffect(() => {
     async function loadDocument() {
@@ -104,7 +109,25 @@ export default function Editor({ documentUrl }) {
   }, [])
 
   const saveDocument = async (contentString) => {
-    if (!documentUrl || isSaving) return
+    if (isSaving) return
+
+    if (!documentUrl) {
+      // lazy initialize document
+      const slug = generateSlug(2, {
+        format: "Title",
+        partsOfSpeech: ["adjective", "noun"],
+        categories: {
+          adjective: ["appearance", "color", "condition", "personality", "size"],
+          noun: ["animals", "business", "food", "place", "technology", "thing"],
+        },
+      })
+      const newDocumentName = `New ${slug}.${TyceFile.Document}`
+      const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
+      documentUrl = newDocumentKey
+      const params = new URLSearchParams(searchParams.toString())
+      params.set("documentUrl", documentUrl)
+      router.replace(pathname + "?" + params.toString())
+    }
 
     setIsSaving(true)
     try {
@@ -166,7 +189,7 @@ export default function Editor({ documentUrl }) {
 
     useEffect(() => {
       const handleUpdate = () => {
-        if (!editor || isDocumentLoading || documentLoadError || !documentUrl) return
+        if (!editor || isDocumentLoading || documentLoadError) return
 
         if (saveTimeoutRef.current) {
           clearTimeout(saveTimeoutRef.current)
@@ -240,16 +263,14 @@ export default function Editor({ documentUrl }) {
       <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} /> */}
     </div>
   )
-  let fileName = documentUrl?.split("/").pop() ?? ""
-  fileName = fileName === "Contract.json" ? "Contract Template" : fileName
-  fileName = fileName === "Citibank SOW.json" ? "Citibank SOW" : fileName
+  const fileName = documentUrl?.split("/").pop() ?? ""
 
   return (
     <div className="flex flex-col h-full">
       <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
         <AutoSave />
         <EditOperationsProcessor />
-        {/*<DevTools /> */}
+        {/* <DevTools /> */}
       </TiptapEditor>
     </div>
   )

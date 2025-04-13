@@ -18,7 +18,7 @@ export const UniqueID = Extension.create({
         types: Array.from(ID_TARGET_NODES),
         attributes: {
           "data-node-id": {
-            default: null, // Start with null, ID assigned by plugin
+            default: nanoid(NODE_ID_LENGTH), // Start with null, ID assigned by plugin
             parseHTML: (element) => element.getAttribute("data-node-id"),
             renderHTML: (attributes) => {
               // Only render the attribute if it has a value

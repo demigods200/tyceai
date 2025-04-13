@@ -173,6 +173,7 @@ export function applyEditOperation(editor, operation) {
   const aiEditNode = schema.nodes.AIEdit.create({ "data-ai-edit-id": editId }, childrenNodes)
 
   // --- 7. Replace Content in Range (using the range derived from node_id) ---
+  tr.setMeta("preventUpdate", true)
   tr.replaceWith(range.from, range.to, aiEditNode)
   view.dispatch(tr)
   console.log(
