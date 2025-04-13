@@ -64,7 +64,8 @@ export function useChat(chatId: string) {
       }
 
       // update the recent chats list in the Sidebar after first assistant message
-      const messageCount = useChatStore.getState().messages.length
+      const cachedMessages = queryClient.getQueryData<ChatMessage[]>(["chat", chatId])
+      const messageCount = cachedMessages?.length ?? 0
       if (messageCount === 2) {
         setTimeout(async () => {
           await queryClient.invalidateQueries({ queryKey: ["chat", "list"] })
