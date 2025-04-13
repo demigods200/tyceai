@@ -28,3 +28,6 @@ See database records:
 
 Delete all records and reset auto-increment:
 `TRUNCATE TABLE documents RESTART IDENTITY;`
+
+## Migrate to most recent database schema with Alembic
+`docker compose exec backend uv run alembic upgrade head`
