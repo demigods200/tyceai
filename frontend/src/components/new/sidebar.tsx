@@ -54,7 +54,6 @@ export default function Sidebar() {
     placeholderData: [],
     enabled: !!user,
   })
-
   const allChats = chatsResponse ?? []
 
   const {
@@ -169,7 +168,7 @@ export default function Sidebar() {
 
               {!isLoadingDocuments && documentsError && (
                 <SidebarMenuItem>
-                  <span className="text-xs text-red-500 px-3 py-2">Failed to load docs</span>
+                  <span className="text-xs px-3 py-2">Failed to load docs</span>
                 </SidebarMenuItem>
               )}
 
