@@ -1,11 +1,16 @@
+import type { ToolMessage as ToolMessageType } from "@/types/chat"
+
+import EditTool from "./EditTool"
 import KnowledgeBaseTool from "./KnowledgeBaseTool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,
-  edit: (props) => null, // Edit tool doesn't have a function response to show to user
+  edit: EditTool,
 }
 
-export default function ToolMessage(props) {
+export type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
+
+export default function ToolMessage(props: ToolMessageProps) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.name]
 
   if (Component) {
@@ -20,7 +25,7 @@ export default function ToolMessage(props) {
           {Object.entries(props.args).map(([key, val]) => (
             <div key={key} className="flex gap-2">
               <span className="capitalize font-bold">{key}:</span>
-              <span>{val}</span>
+              <span>{String(val)}</span>
             </div>
           ))}
         </div>

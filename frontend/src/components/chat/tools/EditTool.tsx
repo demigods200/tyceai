@@ -1,0 +1,68 @@
+import { useState } from "react"
+import { useSearchParams } from "next/navigation"
+import { useEditorStore } from "@/hooks/use-editor-store"
+import type { ToolMessage } from "@/types/chat"
+import { IconArrowForward } from "@tabler/icons-react"
+
+import { Button } from "@/components/ui/button"
+import { TyceFile } from "@/lib/fileUtils"
+import { cn } from "@/lib/utils"
+import HtmlRenderer from "../HtmlRenderer"
+
+export type ToolMessageProps = ToolMessage & { name: string; args: Record<string, unknown> }
+
+export default function EditTool({ args }: ToolMessageProps) {
+  const functionArguments = typeof args === "string" ? JSON.parse(args) : args
+  const [isApplying, setIsApplying] = useState(false)
+  const addEditOperation = useEditorStore((state) => state.addEditOperation)
+  const searchParams = useSearchParams()
+  let documentUrl = searchParams.get("documentUrl") ?? "Untitled." + TyceFile.Document
+
+  const handleApply = () => {
+    setIsApplying(true)
+    try {
+      const editOperation = {
+        node_id: functionArguments.node_id,
+        delete_operation: functionArguments.delete_operation,
+        insert_operation: functionArguments.insert_operation,
+      }
+
+      addEditOperation(editOperation)
+    } catch (error) {
+      console.error("Failed to queue edit:", error)
+      alert(`Error preparing edit: ${error.message}`)
+    } finally {
+      setIsApplying(false)
+    }
+  }
+
+  return (
+    <div className="my-2 space-y-2">
+      <div className={cn("flex item-center text-xs text-[#9D9EB2] gap-1")}>
+        <IconArrowForward className="size-4" />
+        {documentUrl.split("/").at(-1)}
+      </div>
+      <div className="bg-[#F7F7F7] rounded-2xl p-4 relative flex flex-col gap-2 items-end">
+        <div className="w-full">
+          {functionArguments.delete_operation?.content && (
+            <div className="bg-[#FFE5E5] overflow-hidden">
+              <HtmlRenderer htmlContent={functionArguments.delete_operation.content} />
+            </div>
+          )}
+          {functionArguments.insert_operation?.content && (
+            <div className="bg-[#ECFEEC] overflow-hidden">
+              <HtmlRenderer htmlContent={functionArguments.insert_operation.content} />
+            </div>
+          )}
+        </div>
+        <Button
+          onClick={handleApply}
+          variant="primary"
+          disabled={isApplying || !functionArguments.node_id}
+          className="rounded-lg">
+          {isApplying ? "Queued" : "Apply"}
+        </Button>
+      </div>
+    </div>
+  )
+}

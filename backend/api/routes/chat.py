@@ -189,6 +189,8 @@ async def send_message(
                             list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
                         )
                         generated_messages.append(tool_message)
+                    else:
+                        generated_messages.append(tool_message)
 
                     yield json.dumps(generated_messages) + DELIMITER
 

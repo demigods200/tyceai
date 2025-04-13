@@ -46,7 +46,9 @@ export default function HtmlRenderer({ htmlContent }) {
       // TODO: import styles from the editor's state
       const styledHtml = `
         <style>
-          body { margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; line-height: 1.4; }
+          * { margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; line-height: 1.4; }
+          p { padding: 4px; }
+          *:empty { display: none }
         </style>
         ${htmlContent}
       `
@@ -72,7 +74,7 @@ export default function HtmlRenderer({ htmlContent }) {
         overflow: "hidden",
       }}
       title="Rendered HTML Content"
-      sandbox="allow-scripts allow-same-origin"
+      sandbox="allow-same-origin"
     />
   )
 }

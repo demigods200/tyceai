@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
+import { withSuspense } from "../shared/withSuspense"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -47,7 +48,7 @@ interface ChatListItem {
 
 const ITEMS_PER_PAGE = 7
 
-export default function Sidebar() {
+export default withSuspense(function Sidebar() {
   const user = useUser()
   const { setOpen } = useSidebar()
   const [openPopover, setOpenPopover] = useState(false)
@@ -55,7 +56,7 @@ export default function Sidebar() {
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
 
-  const { data: chatsResponse, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
+  const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
     queryFn: () =>
       apiClient
@@ -70,7 +71,6 @@ export default function Sidebar() {
     placeholderData: [],
     enabled: !!user,
   })
-  const allChats = chatsResponse ?? []
 
   const {
     data: documentsResponse,
@@ -92,9 +92,10 @@ export default function Sidebar() {
     placeholderData: { documents: [] },
   })
 
-  const allDocuments = documentsResponse?.documents ?? []
-
-  const documentsToShow = useMemo(() => allDocuments.slice(0, displayedDocCount), [allDocuments, displayedDocCount])
+  const documentsToShow = useMemo(
+    () => documentsResponse.documents.slice(0, displayedDocCount),
+    [documentsResponse.documents, displayedDocCount],
+  )
   const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
 
   const showMoreDocuments = () => {
@@ -204,7 +205,7 @@ export default function Sidebar() {
                   </SidebarMenuItem>
                 ))}
 
-              {!isLoadingDocuments && !documentsError && displayedDocCount < allDocuments.length && (
+              {!isLoadingDocuments && !documentsError && displayedDocCount < documentsResponse.documents.length && (
                 <SidebarMenuItem>
                   <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreDocuments}>
                     See More
@@ -212,7 +213,7 @@ export default function Sidebar() {
                 </SidebarMenuItem>
               )}
 
-              {!isLoadingDocuments && !documentsError && allDocuments.length === 0 && (
+              {!isLoadingDocuments && !documentsError && documentsResponse.documents.length === 0 && (
                 <SidebarMenuItem>
                   <span className="text-xs text-muted-foreground px-3 py-2">No recent documents</span>
                 </SidebarMenuItem>
@@ -291,4 +292,4 @@ export default function Sidebar() {
       </SidebarFooter>
     </SidebarComponent>
   )
-}
+})

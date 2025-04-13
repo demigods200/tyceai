@@ -22,7 +22,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
       <div className="py-4">
         {messages.map((message, index) => {
           const prevMsg = messages[index - 1]
-          let props = {}
+          let props: { name: string; args: Record<string, unknown> } | { toolResponse: boolean } = null
           if (prevMsg) {
             if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
               props = {
@@ -37,6 +37,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
             }
           }
 
+          // @ts-ignore
           return <Message key={message.id || `message-${index}`} {...message} {...props} />
         })}
       </div>

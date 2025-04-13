@@ -1,10 +1,13 @@
+import type { ToolMessage } from "@/types/chat"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
-export default function KnowledgeBaseTool({ name, args, content }) {
+export type ToolMessageProps = ToolMessage & { name: string; args: Record<string, unknown> }
+
+export default function KnowledgeBaseTool({ name, args, content }: ToolMessageProps) {
   return (
     <div className="flex items-start gap-4 w-full px-4 bg-white backdrop-blur-sm">
-      <Accordion collapsible>
+      <Accordion type="single" collapsible>
         <AccordionItem value={name} className="border-b-0">
           <AccordionTrigger className="flex items-center justify-between transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-xs text-[#9D9EB2]">
             <IconChevronRight className="size-4 shrink-0 transition-transform duration-200" />
@@ -12,7 +15,7 @@ export default function KnowledgeBaseTool({ name, args, content }) {
             Search Knowledge
           </AccordionTrigger>
           <AccordionContent className="text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down text-[#9D9EB2]">
-            {args?.query}
+            {String(args?.query)}
           </AccordionContent>
         </AccordionItem>
       </Accordion>

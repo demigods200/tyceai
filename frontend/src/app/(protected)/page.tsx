@@ -1,3 +1,4 @@
+import { Suspense } from "react"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
@@ -67,7 +68,9 @@ export default async function Home() {
             </div>
           ))}
         </div>
-        <ComposeMessage />
+        <Suspense>
+          <ComposeMessage placeholder="Inquire with Tyce Anything, and use @ to reference your knowledge base or templates." />
+        </Suspense>
       </div>
     </div>
   )

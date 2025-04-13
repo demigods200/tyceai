@@ -1,8 +1,10 @@
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
-
-import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import kyClient from "@/lib/ky"
+
+export const TyceFile = {
+  Document: "tdc",
+  DocumentTemplate: "tdt",
+}
 
 export const S3Folder = {
   CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",

@@ -2,11 +2,10 @@ import { useChatStore } from "@/hooks/use-chat-store"
 import { ChatMessage } from "@/types/chat"
 import { useQueryClient } from "@tanstack/react-query"
 
-import { TOOL_CHOICES } from "@/lib/constants"
 import apiClient from "@/lib/ky"
 
-export function useChat(chatId: string) {
-  const { isLoading, error, addMessage, setLoading, clearError } = useChatStore()
+export function useChat(chatId?: string) {
+  const { isLoading, error, setLoading, clearError } = useChatStore()
   const queryClient = useQueryClient()
 
   // upserts current query data of chat messages
@@ -21,14 +20,16 @@ export function useChat(chatId: string) {
     }
   }
 
-  const sendMessage = async (message: ChatMessage, toolChoice = TOOL_CHOICES.AUTO) => {
+  const sendMessage = async (
+    chatId: string,
+    message: ChatMessage,
+    toolChoice: "auto" | "none" | "edit" | "search" = "auto",
+  ) => {
     setLoading(true)
     clearError()
 
     // Add the user message to the conversation history
-    addMessage(message)
-    // Optimistically update the query cache, handling the case where cache might be empty
-    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old) => (old ? [...old, message] : [message]))
+    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
 
     try {
       const response = await apiClient.post(`chat/${chatId}/send`, {
