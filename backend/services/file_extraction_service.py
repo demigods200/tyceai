@@ -17,6 +17,7 @@ from utils.files import TyceFile
 
 logger = logging.getLogger(__name__)
 
+
 class FileExtraction:
     def __init__(self):
         # assume we are only accepting "digitally-born" documents and no scanned pdfs, therefore no OCR
@@ -65,7 +66,6 @@ class FileExtraction:
                 conv_results = self.doc_converter.convert(Path(temp_file.name))
                 if not conv_results:
                     raise HTTPException(status_code=500, detail="Failed to convert document")
-                logger.warning(conv_results)
                 markdown_content = conv_results.document.export_to_markdown()
                 return markdown_content
             finally:

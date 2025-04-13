@@ -1,23 +1,26 @@
+import logging
 from datetime import datetime, timedelta
 from io import BytesIO
-import logging
+from typing import Optional
 
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-
 from config import settings
-from scheduler import scheduler
 from db.session import DatabaseSession, engine
 from models.knowledge_base_document import (
+    ListDocumentsResponse,
+    ListDocumentsSortBy,
+    OrderDirection,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
 )
-from services.knowledge_base_service import KnowledgeBaseService
 from models.s3 import S3Folder
+from scheduler import scheduler
+from services.knowledge_base_service import KnowledgeBaseService
 from utils.supabase import SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
@@ -156,6 +159,32 @@ async def delete_knowledge_base_file(current_user: SupabaseUser, file_path: str,
     except Exception as e:
         print(f"Error deleting document: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
+
+
+@router.get("/list", response_model=ListDocumentsResponse)
+async def list_documents_endpoint(
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+    sort_by: ListDocumentsSortBy = Query(
+        default=ListDocumentsSortBy.UPDATED_AT,
+        description="Field to sort documents by.",
+    ),
+    order: OrderDirection = Query(default=OrderDirection.DESC, description="Sort direction (asc or desc)."),
+    limit: Optional[int] = Query(default=100, ge=1, le=1000, description="Maximum number of documents to return."),
+):
+    """Lists documents for the current user with optional sorting, ordering, and limiting."""
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        return await knowledge_base_service.list_documents(
+            user_id=current_user.id,
+            session=session,
+            sort_by=sort_by,
+            order=order,
+            limit=limit,
+        )
+    except Exception as e:
+        logger.error(f"Error listing documents: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to list documents")
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponse)

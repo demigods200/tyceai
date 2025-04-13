@@ -31,38 +31,52 @@ export function useChat(chatId?: string) {
     // Add the user message to the conversation history
     queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
 
-    const response = await apiClient.post(`chat/${chatId}/send`, {
-      json: message,
-      searchParams: {
-        tool_choice: toolChoice,
-      },
-    })
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    const DELIMITER = "#$%TYCE%$#"
+    try {
+      const response = await apiClient.post(`chat/${chatId}/send`, {
+        json: message,
+        searchParams: {
+          tool_choice: toolChoice,
+        },
+      })
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      const DELIMITER = "#$%TYCE%$#"
 
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done || !value) {
-        break
-      }
-      const decodedValue = decoder.decode(value).trim()
-      for (let chunk of decodedValue.split(DELIMITER)) {
-        if (!chunk.trim()) {
-          continue
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done || !value) {
+          break
         }
-
-        try {
-          const parsedMessage = JSON.parse(chunk)
-          for (const message of parsedMessage) {
-            queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
+        const decodedValue = decoder.decode(value).trim()
+        for (let chunk of decodedValue.split(DELIMITER)) {
+          if (!chunk.trim()) {
+            continue
           }
-        } catch (e) {
-          console.error("Error: ", e)
+
+          try {
+            const parsedMessage = JSON.parse(chunk)
+            for (const message of parsedMessage) {
+              queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
+            }
+          } catch (e) {
+            console.error("Error parsing message chunk: ", e)
+          }
         }
       }
+
+      // update the recent chats list in the Sidebar after first assistant message
+      const cachedMessages = queryClient.getQueryData<ChatMessage[]>(["chat", chatId])
+      const messageCount = cachedMessages?.length ?? 0
+      if (messageCount === 2) {
+        setTimeout(async () => {
+          await queryClient.invalidateQueries({ queryKey: ["chat", "list"] })
+        }, 1000)
+      }
+    } catch (err) {
+      console.error("Error sending message:", err)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   return {

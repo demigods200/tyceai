@@ -1,10 +1,12 @@
-from typing import List
+from datetime import datetime
+from enum import Enum
 
 from pydantic import BaseModel
 
 
 class UploadKnowledgeBaseResponse(BaseModel):
     file_path: str
+
 
 class DeleteKnowledgeBaseRequest(BaseModel):
     file_path: str
@@ -26,4 +28,31 @@ class KnowledgeBaseDocumentResponse(BaseModel):
 
 
 class SearchKnowledgeBaseResponse(BaseModel):
-    documents: List[KnowledgeBaseDocumentResponse]
+    documents: list[KnowledgeBaseDocumentResponse]
+
+
+class ListDocumentsSortBy(str, Enum):
+    UPDATED_AT = "updated_at"
+    CREATED_AT = "created_at"
+    FILE_NAME = "file_name"
+
+
+class OrderDirection(str, Enum):
+    ASC = "asc"
+    DESC = "desc"
+
+
+class DocumentListItemResponse(BaseModel):
+    """Represents a single document in a list response."""
+
+    file_path: str
+    file_name: str
+    updated_at: datetime
+    created_at: datetime
+
+    class Config:
+        from_attributes = True  # Allow creating model from ORM object
+
+
+class ListDocumentsResponse(BaseModel):
+    documents: list[DocumentListItemResponse]

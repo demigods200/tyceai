@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { deleteFileFromS3, getDownloadUrl, S3FolderExtensions, uploadFileToS3 } from "@/services/s3Service"
+import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import { validateFiles } from "@/lib/fileUtils"
@@ -10,6 +11,7 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
   const [folderTree, setFolderTree] = useState({})
   const [uploadProgress, setUploadProgress] = useState({})
   const [isLoading, setIsLoading] = useState(true)
+  const queryClient = useQueryClient()
 
   if (!onUploadFile) {
     onUploadFile = uploadFileToS3
@@ -128,6 +130,7 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       }
     }
     await fetchFiles(path)
+    queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
   const handleDelete = async (file) => {
@@ -139,6 +142,7 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       if (!response.ok) throw new Error("Failed to delete file")
 
       setFiles(files.filter((f) => f.path !== file.path))
+      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
 
       toast.success("Success", {
         description: "File deleted successfully",

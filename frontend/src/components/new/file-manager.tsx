@@ -41,7 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
 import UploadProgress from "./upload-progress"
 
-export default function DocumentManagement() {
+export default function FileManager() {
   const [selectedFiles, setSelectedFiles] = useState([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload, isLoading } =
@@ -60,7 +60,7 @@ export default function DocumentManagement() {
   })
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen p-6">
       {/* Top Navigation Bar */}
       <header className="px-6 py-4 flex items-center justify-between">
         <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
@@ -140,7 +140,7 @@ export default function DocumentManagement() {
         </div>
 
         {/* Document Table */}
-        <div {...getRootProps({ className: "relative rounded-lg bg-white py-4 px-6 " })}>
+        <div {...getRootProps({ className: "relative rounded-lg bg-white py-4 px-6 border border-zinc-200" })}>
           <input {...getInputProps()} />
           {isDragActive && (
             <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD] rounded-lg">
@@ -176,7 +176,7 @@ export default function DocumentManagement() {
           </div>
 
           {isLoading &&
-            new Array(5).fill(null).map((_, idx) => (
+            new Array(7).fill(null).map((_, idx) => (
               <div
                 key={idx}
                 className={cn("grid grid-cols-[auto_1.5fr_1fr_auto] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2]")}>
@@ -360,12 +360,9 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2">
-      {path.length === 1 && <h1 className="text-xl font-bold">Projects</h1>}
-      {path.length > 1 && (
-        <Button variant="ghost" size="icon" className="size-5" onClick={() => setPath([path.at(0)])}>
-          <IconHome />
-        </Button>
-      )}
+      <Button variant="ghost" size="icon" className="size-8" onClick={() => setPath([path.at(0)])}>
+        <IconHome style={{ width: 24, height: 24 }} />
+      </Button>
       {path.slice(1).map((part, idx) => (
         <Fragment key={part}>
           <IconChevronsRight className="size-4 text-[#828282]" />

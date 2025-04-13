@@ -299,8 +299,6 @@ class ChatService:
         return list(chat_messages)
 
     async def save_assistant_message(self, chat_id: str, message: dict[str, Any]) -> ChatMessage:
-        logger.warning("")
-        logger.warning("saving assistant message")
         assistant_message = ChatMessage(
             role="assistant",
             content=message.get("content", ""),
@@ -329,3 +327,56 @@ class ChatService:
             role="tool",
             tool_call_id=message.get("tool_call_id", ""),
         )
+
+    async def generate_and_save_chat_title(
+        self, chat_id: str, user_content: str, assistant_message: dict[str, Any]
+    ) -> None:
+        """Generates a title based on the initial user and assistant messages and saves it."""
+        try:
+            assistant_content_summary = ""
+            if assistant_message.get("content"):
+                assistant_content_summary = assistant_message["content"][:1000]
+            elif assistant_message.get("tool_calls"):
+                tool_name = assistant_message["tool_calls"][0]["function"]["name"]
+                assistant_content_summary = f"Assistant initiated tool: {tool_name} with arguments: {assistant_message['tool_calls'][0]['function']['arguments']}"
+            else:
+                logger.warning("No assistant message content or tool calls found. Title generation incorrect.")
+
+            prompt = f"""Based on the start of the conversation below, generate a concise title with the following requirements:
+- max 5 words long
+- max 30 characters long
+- plain text
+- no quotes
+- no markdown
+
+User message: {user_content[:1000]}
+Assistant message: {assistant_content_summary}
+
+Title:"""
+
+            title_response = await acompletion(
+                model="gpt-4o-mini",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.2,
+                stream=False,
+            )
+            generated_title = title_response.choices[0].message.content.strip()
+
+            if not generated_title:
+                logger.warning(f"Title generation resulted in empty string for chat_id: {chat_id}")
+                return
+
+            # Save the title to the database
+            chat = await self.session.get(Chat, chat_id)
+            if chat and not chat.name:
+                chat.name = generated_title
+                await self.session.commit()
+                logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {generated_title}")
+            elif chat and chat.name:
+                logger.warning(f"Chat {chat_id} already has a title, skipping update.")
+            else:
+                logger.warning(f"Chat {chat_id} not found during title saving.")
+
+        except Exception as e:
+            # Don't raise an error here, failure here shouldn't break the chat flow
+            logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
