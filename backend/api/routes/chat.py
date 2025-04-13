@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import boto3
 from fastapi import APIRouter, HTTPException, Query, UploadFile, status
@@ -13,7 +13,7 @@ from sqlalchemy.orm import joinedload
 from config import settings
 from db.models import Chat, ChatMessage
 from db.session import DatabaseSession
-from models.chat import ChatAttachmentResponse, UpdateChatMessageRequest, UserMessage
+from models.chat import ChatAttachmentResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.document_service import DocumentService
 from tools.knowledge_base import knowledge_base_tool
@@ -31,21 +31,19 @@ logger = logging.getLogger(__name__)
 async def get_chats(
     session: DatabaseSession,
     current_user: SupabaseUser,
-    sortBy: str = Query("created_at", alias="sortBy", description="Field to sort by (e.g., created_at, updated_at)"),
-    order: Literal["asc", "desc"] = Query("desc", description="Sort order"),
-    limit: int = Query(100, ge=1, le=1000, description="Maximum number of chats to return"),
+    params: Annotated[FilterParams, Query()],
 ):
     sortable_fields = ["created_at", "updated_at", "name"]
-    if sortBy not in sortable_fields:
+    if params.sortBy not in sortable_fields:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid sortBy field. Allowed fields are: {', '.join(sortable_fields)}",
         )
 
-    sort_column = getattr(Chat, sortBy)
-    sort_direction = getattr(sort_column, order)
+    sort_column = getattr(Chat, params.sortBy)
+    sort_direction = getattr(sort_column, params.order)
 
-    stmt = select(Chat).where(Chat.user_id == current_user.id).order_by(sort_direction()).limit(limit)
+    stmt = select(Chat).where(Chat.user_id == current_user.id).order_by(sort_direction()).limit(params.limit)
     chats = await session.scalars(stmt)
     return chats.all()
 

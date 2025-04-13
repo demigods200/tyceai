@@ -1,4 +1,4 @@
-from typing import Annotated, Any, List, Literal, Optional, Union
+from typing import Annotated, List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -62,6 +62,14 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
 """
 
 
+class FilterParams(BaseModel):
+    """Query parameters for the GET /chats endpoint."""
+
+    sortBy: Literal["created_at", "updated_at", "name"] = Field("created_at", description="Field to sort by")
+    order: Literal["asc", "desc"] = Field("desc", description="Sort order")
+    limit: int = Field(100, ge=1, le=1000, description="Maximum number of chats to return")
+
+
 class FunctionCall(BaseModel):
     name: str
     arguments: str  # JSON as a string!
@@ -76,8 +84,8 @@ class ToolCall(BaseModel):
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
-    attachments: Optional[List[str]] = None  # list of paths in S3
-    attachments_md: Optional[List[str]] = None  # list of paths in S3 of markdowns of attachments
+    attachments: Optional[list[str]] = None  # list of paths in S3
+    attachments_md: Optional[list[str]] = None  # list of paths in S3 of markdowns of attachments
     edit_file: Optional[str] = None  # path in S3
     edit_file_md: Optional[str] = None  # path to markdown content of the file that is being edited
     edit_file_flat_structure: Optional[str] = None  # path toflat structure of the file to edit
@@ -86,7 +94,7 @@ class UserMessage(BaseModel):
 class AssistantMessage(BaseModel):
     role: Literal["assistant"] = "assistant"
     content: Optional[str] = None
-    tool_calls: Optional[List[ToolCall]] = None
+    tool_calls: Optional[list[ToolCall]] = None
 
 
 class ToolMessage(BaseModel):

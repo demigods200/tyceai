@@ -1,8 +1,7 @@
 from datetime import datetime
 from enum import Enum
-from typing import List, Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class UploadKnowledgeBaseResponse(BaseModel):
@@ -29,7 +28,7 @@ class KnowledgeBaseDocumentResponse(BaseModel):
 
 
 class SearchKnowledgeBaseResponse(BaseModel):
-    documents: List[KnowledgeBaseDocumentResponse]
+    documents: list[KnowledgeBaseDocumentResponse]
 
 
 class ListDocumentsSortBy(str, Enum):
@@ -56,4 +55,4 @@ class DocumentListItemResponse(BaseModel):
 
 
 class ListDocumentsResponse(BaseModel):
-    documents: List[DocumentListItemResponse]
+    documents: list[DocumentListItemResponse]
