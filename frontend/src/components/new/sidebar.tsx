@@ -38,6 +38,13 @@ interface ListDocumentsResponse {
   documents: DocumentListItem[]
 }
 
+interface ChatListItem {
+  id: string
+  name: string
+  created_at: string
+  updated_at: string
+}
+
 const ITEMS_PER_PAGE = 7
 
 export default function Sidebar() {
@@ -48,9 +55,18 @@ export default function Sidebar() {
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
 
-  const { data: chatsResponse, isLoading: isLoadingChats } = useQuery({
-    queryKey: ["chat", "list"],
-    queryFn: () => apiClient.get("chat").json<{ id: string; name: string }[]>(),
+  const { data: chatsResponse, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
+    queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
+    queryFn: () =>
+      apiClient
+        .get("chat", {
+          searchParams: {
+            limit: 100,
+            sortBy: "created_at",
+            order: "desc",
+          },
+        })
+        .json<ChatListItem[]>(),
     placeholderData: [],
     enabled: !!user,
   })
@@ -94,6 +110,10 @@ export default function Sidebar() {
     if (pathParts.length <= 1) return "/files"
     const fileName = pathParts.slice(-2).join("/")
     return `/chat-editor?documentUrl=${fileName}`
+  }
+
+  const getChatLink = (chatId: string): string => {
+    return `/chat-editor?chatId=${chatId}`
   }
 
   return (
@@ -186,7 +206,7 @@ export default function Sidebar() {
 
               {!isLoadingDocuments && !documentsError && displayedDocCount < allDocuments.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8 text-blue-600" onClick={showMoreDocuments}>
+                  <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreDocuments}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -217,13 +237,17 @@ export default function Sidebar() {
               {!isLoadingChats &&
                 chatsToShow.map((chat) => (
                   <SidebarMenuItem key={chat.id}>
-                    <SidebarMenuButton className="text-nowrap h-8">{chat.name || "Untitled Chat"}</SidebarMenuButton>
+                    <SidebarMenuButton className="text-nowrap h-8" asChild>
+                      <Link href={getChatLink(chat.id)} title={chat.name || "Untitled Chat"}>
+                        {chat.name || "Untitled Chat"}
+                      </Link>
+                    </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
 
               {!isLoadingChats && displayedChatCount < allChats.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8 text-blue-600" onClick={showMoreChats}>
+                  <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreChats}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
