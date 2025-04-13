@@ -19,7 +19,13 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
     isError,
   } = useQuery({
     queryKey: ["chat", chatId],
-    queryFn: () => apiClient.get(`chat/${chatId}`).json<ChatMessage[]>(),
+    queryFn: async () => {
+      // do not fetch message from server when it's initial message from home page
+      if (sessionStorage.getItem("message")) {
+        return []
+      }
+      return apiClient.get(`chat/${chatId}`).json<ChatMessage[]>()
+    },
     enabled: Boolean(chatId),
     placeholderData: [],
   })

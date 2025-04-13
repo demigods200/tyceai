@@ -1,7 +1,9 @@
 "use client"
 
 import { Fragment, useState } from "react"
+import dynamic from "next/dynamic"
 import { useFileManager } from "@/hooks/use-file-manager"
+import useGoogleToken from "@/hooks/use-google-token"
 import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
 import {
   IconBrandGoogleDrive,
@@ -20,11 +22,13 @@ import {
   IconSortDescending,
   IconTrash,
 } from "@tabler/icons-react"
+import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import dayjs from "@/lib/dayjs"
+import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import {
   Dialog,
@@ -41,9 +45,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
 import UploadProgress from "./upload-progress"
 
+const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
+
 export default function FileManager() {
   const [selectedFiles, setSelectedFiles] = useState([])
+  const [showGoogleDrive, setShowGoogleDrive] = useState(false)
   const [currentPath, setCurrentPath] = useState(["documents"])
+  const token = useGoogleToken()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload, isLoading } =
     useFileManager({
       path: currentPath,
@@ -91,9 +99,18 @@ export default function FileManager() {
                 <IconFile />
                 Upload Document
               </Button>
-              <Button variant="ghost" className="h-12 [&_svg]:size-5 w-full justify-start">
+              <Button
+                variant="ghost"
+                className="h-12 [&_svg]:size-5 w-full justify-start"
+                onClick={() => {
+                  if (token) {
+                    setShowGoogleDrive(true)
+                  } else {
+                    window.location.assign("/drive?next=" + window.location.toString())
+                  }
+                }}>
                 <IconBrandGoogleDrive />
-                Connect to Google drive
+                {token ? "Google Drive" : "Connect to Google Drive"}{" "}
               </Button>
               <Button variant="ghost" className="h-12 [&_svg]:size-5 w-full justify-start" disabled>
                 <IconCloud />
@@ -118,6 +135,24 @@ export default function FileManager() {
             </PopoverContent>
           </Popover>
         </div>
+        {showGoogleDrive &&
+          createPortal(
+            <GoogleDrivePicker
+              title="Select File/Folder to Import"
+              token={token}
+              onClose={() => setShowGoogleDrive(false)}
+              onPick={async (files) => {
+                const filesToImport = files.map((file) => ({
+                  file_id: file.id,
+                  is_folder: file.type === "folder",
+                  export: file.mimeType.startsWith("application/vnd.google-apps"),
+                  path: [...currentPath, file.name].join("/"),
+                }))
+                await apiClient.post("google/files/import", { json: filesToImport })
+              }}
+            />,
+            document.body,
+          )}
       </header>
 
       {/* Document List Section */}

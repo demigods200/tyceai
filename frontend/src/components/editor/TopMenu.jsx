@@ -25,7 +25,7 @@ import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
-  const [name, setName] = useState(fileName)
+  const [name, setName] = useState(fileName ?? "New Document")
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
 
   const nameWithoutExtension = name.split(".")[0]

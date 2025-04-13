@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import useGoogleToken from "@/hooks/use-google-token"
 import { ChatMessage } from "@/types/chat"
 import {
   IconArrowForward,
@@ -26,6 +27,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
@@ -43,7 +45,7 @@ type Props = {
   }[]
 }
 
-export default function ComposeMessage(props: Props) {
+export default withSuspense(function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState(props.message ?? "")
@@ -51,19 +53,22 @@ export default function ComposeMessage(props: Props) {
   const [attachments, setAttachments] = useState(props.attachments ?? [])
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const token = useGoogleToken()
   const router = useRouter()
-  let chatId = searchParams.get("chatId")
   let documentUrl = searchParams.get("documentUrl") ?? "Untitled." + TyceFile.Document
-  const { sendMessage } = useChat()
+  const { sendMessage, isLoading } = useChat()
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
 
   useEffect(() => {
+    let timeout = null
     const message = sessionStorage.getItem("message")
     if (message) {
-      onSend(JSON.parse(message)).then(() => {
+      timeout = setTimeout(() => {
+        onSend(JSON.parse(message))
         sessionStorage.removeItem("message")
-      })
+      }, 100)
     }
+    return () => clearTimeout(timeout)
   }, [])
 
   async function onSend(args: {
@@ -71,6 +76,8 @@ export default function ComposeMessage(props: Props) {
     mode: string
     attachments: Array<{ name: string; filepath: string; filepath_md: string }>
   }) {
+    let chatId = searchParams.get("chatId")
+
     if (!chatId) {
       const chat = await apiClient.post("chat").json<{ id: string; name: string }>()
       chatId = chat.id
@@ -168,7 +175,13 @@ export default function ComposeMessage(props: Props) {
                 <IconFile />
                 <span className="truncate">{attachment.name}</span>
               </Button>
-              <Button size="icon" variant="secondary" className="size-6">
+              <Button
+                size="icon"
+                variant="secondary"
+                className="size-6"
+                onClick={() => {
+                  setAttachments((oldAttch) => oldAttch.filter((attch) => attch.filepath !== attachment.filepath))
+                }}>
                 {attachment.status === "uploading" ? (
                   <IconLoader2 className="animate-spin" />
                 ) : (
@@ -183,6 +196,12 @@ export default function ComposeMessage(props: Props) {
         rows={2}
         value={message}
         onChange={(e) => setMessage(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            onSend({ message, mode, attachments })
+            e.preventDefault()
+          }
+        }}
         className="border-none resize-none focus-visible:ring-0 min-h-min"
         placeholder={props.placeholder}></Textarea>
 
@@ -203,9 +222,15 @@ export default function ComposeMessage(props: Props) {
                 <Button
                   variant="ghost"
                   className="p-1.5 rounded-md h-8 justify-start"
-                  onClick={() => setPicker("drive")}>
+                  onClick={() => {
+                    if (token) {
+                      setPicker("drive")
+                    } else {
+                      window.location.assign("/drive?next=" + window.location.toString())
+                    }
+                  }}>
                   <IconBrandGoogleDrive />
-                  From Google Drive
+                  {token ? "From Google Drive" : "Connect Google Drive"}
                 </Button>
                 <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
                   <input
@@ -273,7 +298,7 @@ export default function ComposeMessage(props: Props) {
           variant="primary"
           className="size-8 ml-auto rounded-lg"
           onClick={() => onSend({ message, mode, attachments })}>
-          <IconArrowUp />
+          {isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
         </Button>
       </div>
       {picker === "drive" &&
@@ -281,6 +306,7 @@ export default function ComposeMessage(props: Props) {
           <GoogleDrivePicker
             title="Select file to attach"
             onClose={() => setPicker(undefined)}
+            token={token}
             onPick={async (googleFiles) => {
               const files = googleFiles.map(async (file) => {
                 const response = await apiClient.post("google/files/download", {
@@ -312,4 +338,4 @@ export default function ComposeMessage(props: Props) {
       />
     </div>
   )
-}
+})

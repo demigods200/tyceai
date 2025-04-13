@@ -57,6 +57,7 @@ edit_tool: ToolDefinition = {
                             "type": "string",
                             "description": "HTML content that represents the original state of the node which will be deleted or replaced."
                             "Can only be in HTML format, no markdown format."
+                            "Do not return empty HTML tags."
                             "Return an empty string if only inserting (i.e. no deletion).",
                         },
                     },

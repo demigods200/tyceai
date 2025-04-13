@@ -1,31 +1,27 @@
 # type: ignore
 # pyright: reportUnusedCallResult=false
 
-import logging
 import asyncio
+import logging
 from itertools import batched
 
 import boto3
 from fastapi import UploadFile
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
+
 from config import settings
-from db.models import FileImportProgress
+from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import engine
-from db.models import GoogleDriveCreds
 from models.drive import ImportedFile
 from services.google_drive import GoogleDriveService
 from services.knowledge_base_service import KnowledgeBaseService
-
 
 logger = logging.getLogger(__name__)
 
 
 async def download_and_upload(
-    user_id: str,
-    folder_id: str,
-    drive_file: ImportedFile,
-    drive_service: GoogleDriveService
+    user_id: str, folder_id: str, drive_file: ImportedFile, drive_service: GoogleDriveService
 ):
     """
     Download file from google drive and upload it to s3
@@ -47,9 +43,7 @@ async def download_and_upload(
     knowledge_base_service = KnowledgeBaseService()
     try:
         logger.warning("ingesting document")
-        await knowledge_base_service.ingest_document(
-            session, file_copy, drive_file.path
-        )
+        await knowledge_base_service.ingest_document(session, file_copy, drive_file.path)
         await session.execute(
             update(FileImportProgress)
             .where(FileImportProgress.file_id == folder_id, FileImportProgress.user_id == user_id)
@@ -65,6 +59,7 @@ async def download_and_upload(
         )
     await session.commit()
 
+
 async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
     try:
         session = async_sessionmaker(engine, expire_on_commit=False)()
@@ -73,45 +68,27 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
         if not creds:
             raise Exception("Google Drive not authenticated")
 
-        drive_service = GoogleDriveService(
-            access_token=creds.access_token, refresh_token=creds.refresh_token
-        )
+        drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
         promises = []
         logger.warning("looping over files")
 
         for imported_file in imported_files:
             progress = FileImportProgress(
-                file_id=imported_file.file_id,
-                file_name=imported_file.path.split("/")[-1],
-                user_id=user_id
+                file_id=imported_file.file_id, file_name=imported_file.path.split("/")[-1], user_id=user_id
             )
             total_files = 0
             if imported_file.is_folder:
                 logger.warning("walking folder")
-                folder_content = drive_service.walk_drive_folder(
-                    imported_file.file_id, imported_file.path
-                )
+                folder_content = drive_service.walk_drive_folder(imported_file.file_id, imported_file.path)
                 for content in folder_content:
                     logger.warning(f"importing {content.path}")
-                    promises.append(
-                        download_and_upload(
-                            user_id,
-                            imported_file.file_id,
-                            content,
-                            drive_service
-                        )
-                    )
+                    promises.append(download_and_upload(user_id, imported_file.file_id, content, drive_service))
                     total_files += 1
 
             else:
-                promises.append(
-                    download_and_upload(
-                        user_id,
-                        imported_file.file_id,
-                        imported_file,
-                        drive_service
-                    )
-                )
+                if imported_file.export:
+                    imported_file.path += ".docx"
+                promises.append(download_and_upload(user_id, imported_file.file_id, imported_file, drive_service))
                 total_files += 1
             progress.total_files = total_files
             session.add(progress)

@@ -46,35 +46,16 @@ export default function GoogleDrivePicker({
   onPick,
   title,
   onClose,
+  token,
 }: {
   onPick: (files: DriveFile[]) => void
   title: string
   onClose: () => void
+  token: string
 }) {
   const ref = useRef(null)
-  const [token, setToken] = useState()
-
-  const initToken = () => {
-    if (token) {
-      return
-    }
-    apiClient
-      .get("/google/token")
-      .then((response) => {
-        setToken(response.data.access_token)
-      })
-      .catch((e) => {
-        if (e instanceof AxiosError && e.status === 401) {
-          window.location.href = `/drive/?next=${window.location}`
-        } else {
-          throw e
-        }
-      })
-  }
 
   useEffect(() => {
-    initToken()
-
     if (!ref.current) {
       return
     }

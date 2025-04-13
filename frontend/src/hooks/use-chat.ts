@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useChatStore } from "@/hooks/use-chat-store"
 import { ChatMessage } from "@/types/chat"
 import { useQueryClient } from "@tanstack/react-query"
@@ -5,7 +6,8 @@ import { useQueryClient } from "@tanstack/react-query"
 import apiClient from "@/lib/ky"
 
 export function useChat(chatId?: string) {
-  const { isLoading, error, setLoading, clearError } = useChatStore()
+  const { error, clearError } = useChatStore()
+  const [isLoading, setLoading] = useState(false)
   const queryClient = useQueryClient()
 
   // upserts current query data of chat messages

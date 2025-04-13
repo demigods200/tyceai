@@ -27,7 +27,7 @@ type Props = {
 } & DialogProps
 
 export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Props) {
-  const [selectedFiles, setSelectedFiles] = useState([])
+  const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const { files, handleDelete, handleDownload, isLoading } = useFileManager({
     path: currentPath,
@@ -115,14 +115,14 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                   key={file.path + file.name}
                   className={cn(
                     "grid gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2]",
-                    selectedFiles.includes(file.name) && "bg-[#f2f2f2]",
+                    selectedFiles.includes(file.path) && "bg-[#f2f2f2]",
                     multiple ? "grid-cols-[auto_1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
                   )}
                   onDoubleClick={(e) => {
                     e.preventDefault()
                     if (file.isFolder) {
                       setSelectedFiles([])
-                      setCurrentPath(currentPath.concat([file.name]))
+                      setCurrentPath(currentPath.concat([file.path]))
                     } else {
                       // onFileSelect?.(file)
                     }
@@ -130,30 +130,30 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                   onClick={(e) => {
                     e.preventDefault()
                     if (!e.shiftKey && !e.metaKey) {
-                      if (selectedFiles.includes(file.name)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
+                      if (selectedFiles.includes(file.path)) {
+                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
                       } else {
-                        setSelectedFiles([file.name])
+                        setSelectedFiles([file.path])
                       }
                     }
                     if (e.metaKey) {
-                      if (selectedFiles.includes(file.name)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
+                      if (selectedFiles.includes(file.path)) {
+                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
                       } else {
-                        setSelectedFiles((oldFiles) => oldFiles.concat([file.name]))
+                        setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
                       }
                     }
                     if (e.shiftKey) {
                       const lastSelectedFile = selectedFiles.at(-1)
                       if (lastSelectedFile) {
                         setSelectedFiles((oldFiles) => {
-                          const index = files.findIndex((file) => file.name === lastSelectedFile)
+                          const index = files.findIndex((file) => file.path === lastSelectedFile)
                           let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.name))
-                          return oldFiles.concat(fileSlice.map((file) => file.name))
+                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
+                          return oldFiles.concat(fileSlice.map((file) => file.path))
                         })
                       } else {
-                        setSelectedFiles([file.name])
+                        setSelectedFiles([file.path])
                       }
                     }
                   }}>
@@ -161,12 +161,12 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                     <div className="place-items-center w-10">
                       <Checkbox
                         className="block"
-                        checked={selectedFiles.includes(file.name)}
+                        checked={selectedFiles.includes(file.path)}
                         onCheckedChange={(checked) => {
-                          if (checked && selectedFiles.includes(file.name)) {
-                            setSelectedFiles((oldFiles) => oldFiles.concat([file.name]))
+                          if (checked && selectedFiles.includes(file.path)) {
+                            setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
                           } else {
-                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
+                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
                           }
                         }}
                       />
@@ -227,22 +227,25 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
           </DialogClose>
-          <Button
-            variant="primary"
-            onClick={async () => {
-              const files = [] as File[]
-              for (const file of selectedFiles) {
-                const content = await apiClient
-                  .post("knowledge-base-document/download", {
-                    searchParams: { key: file.path },
-                  })
-                  .blob()
-                files.push(new File([content], file.name, { type: content.type }))
-              }
-              onPick(files)
-            }}>
-            Select
-          </Button>
+          <DialogClose asChild>
+            <Button
+              variant="primary"
+              onClick={async () => {
+                const files = [] as File[]
+                for (const file of selectedFiles) {
+                  console.log({ file })
+                  const content = await apiClient
+                    .post("knowledge-base-document/download", {
+                      searchParams: { key: file },
+                    })
+                    .blob()
+                  files.push(new File([content], file.split("/").at(-1), { type: content.type }))
+                }
+                onPick(files)
+              }}>
+              Select
+            </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
