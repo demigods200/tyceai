@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useEffect, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import * as Switch from "@radix-ui/react-switch"
 import { IconFile, IconMessageBolt } from "@tabler/icons-react"
@@ -10,50 +10,86 @@ import { cn } from "@/lib/utils"
 
 const DisplaySwitch = React.forwardRef<
   React.ComponentRef<typeof Switch.Root>,
-  React.ComponentPropsWithoutRef<typeof Switch.Root> & { mode: "chat" | "editor" | "both" }
->(({ className, mode = "chat", ...props }, ref) => {
+  React.ComponentPropsWithoutRef<typeof Switch.Root> & {
+    mode: "chat" | "editor" | "both"
+    onModeChange: (sizes: number[]) => void
+  }
+>(({ className, mode = "chat", onModeChange, ...props }, ref) => {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const [modeState, setModeState] = useState(mode)
 
   const setMode = (newMode: typeof mode) => {
+    setModeState(newMode)
     const params = new URLSearchParams(searchParams.toString())
     params.set("mode", newMode)
     router.replace(pathname + "?" + params.toString())
+    if (newMode === "editor") {
+      onModeChange([100, 0])
+    }
+    if (newMode === "chat") {
+      onModeChange([0, 100])
+    }
+    if (newMode === "both") {
+      onModeChange([65, 35])
+    }
   }
 
   return (
     <div className={cn("flex gap-2 items-center max-w-min", className)}>
-      <Button
-        size="icon"
-        variant="secondary"
-        className={cn("size-6 rounded-full", ["editor", "both"].includes(mode) && "bg-primary/10 [&_svg]:text-primary")}
-        onClick={() => setMode("editor")}>
-        <IconFile />
-      </Button>
       <Switch.Root
-        data-mode={mode}
+        data-mode={modeState}
         checked={false}
-        onClick={() => setMode("both")}
         className={cn(
-          "inline-flex h-6 w-12 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 bg-primary data-[state=unchecked]:bg-input",
+          "inline-flex h-10 w-22 gap-1 shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=unchecked]:bg-input relative",
         )}
         {...props}
         ref={ref}>
-        <Switch.Thumb
-          data-mode={mode}
+        <Button
+          asChild
+          size="icon"
+          variant="secondary"
           className={cn(
-            " pointer-events-none block h-4 w-4 rounded-full border bg-white shadow-lg ring-0 transition-transform data-[mode=chat]:translate-x-7 data-[mode=both]:translate-x-3.5 data-[mode=editor]:translate-x-0",
+            "p-2 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+            ["both", "editor"].includes(modeState) && "bg-transparent hover:bg-transparent",
+          )}
+          onClick={() => {
+            if (modeState === "both") {
+              setMode("editor")
+            } else if (modeState === "chat") {
+              setMode("both")
+            }
+          }}>
+          <IconFile />
+        </Button>
+        <Switch.Thumb
+          data-mode={modeState}
+          className={cn(
+            "block inset-y-0 w-10 rounded-full bg-[#6DA1FD] transition-all absolute",
+            modeState === "both" && "right-1 w-[84px]",
+            modeState === "chat" && "right-1 w-10",
+            modeState === "editor" && "right-[55%] w-10",
           )}
         />
+        <Button
+          size="icon"
+          asChild
+          variant="secondary"
+          className={cn(
+            "p-2 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+            ["both", "chat"].includes(modeState) && "bg-transparent hover:bg-transparent",
+          )}
+          onClick={() => {
+            if (modeState === "both") {
+              setMode("chat")
+            } else if (modeState === "editor") {
+              setMode("both")
+            }
+          }}>
+          <IconMessageBolt />
+        </Button>
       </Switch.Root>
-      <Button
-        size="icon"
-        variant="secondary"
-        className={cn("size-6 rounded-full", ["chat", "both"].includes(mode) && "bg-primary/10 [&_svg]:text-primary")}
-        onClick={() => setMode("chat")}>
-        <IconMessageBolt />
-      </Button>
     </div>
   )
 })

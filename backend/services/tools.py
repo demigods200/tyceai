@@ -38,7 +38,7 @@ edit_tool: ToolDefinition = {
         "description": "This tool `edit` generates an Edit Block that can be applied to a specific block in the Tiptap Editor document identified by its unique `node_id`. "
         "It generates delete and/or insert operations on the target block. The `flattened_structure` provided in the context contains the `node_id` for each available block. "
         "If both delete and insert operations are generated, it acts as a 'replace' operation (delete first, then insert). At least one operation (delete or insert) must have non-empty content."
-        "Assistant's response following this tool call should summarize or analyze the edit operation that you produced (note that edit operation is not yet applied to the document when you generate it), you must not repeat the edit operation in your response.",
+        "Assistant's response following this tool call should summarize or analyze the edit operation that you produced, you must not repeat the edit operation (i.e. the `content`) in your response!",
         "parameters": {
             "type": "object",
             "required": ["node_id", "delete_operation", "insert_operation"],
@@ -56,8 +56,9 @@ edit_tool: ToolDefinition = {
                         "content": {
                             "type": "string",
                             "description": "HTML content that represents the original state of the node which will be deleted or replaced."
-                            "Can only be in HTML format, no markdown format."
-                            "Return an empty string if only inserting (i.e. no deletion).",
+                            "Can only be in HTML format, no markdown format at all!"
+                            "Do not return empty HTML tags."
+                            "Return an empty string only if you are not deleting anything, i.e. only inserting.",
                         },
                     },
                 },
@@ -69,8 +70,8 @@ edit_tool: ToolDefinition = {
                         "content": {
                             "type": "string",
                             "description": "New HTML content to be inserted. Provide an empty string if only deleting."
-                            "Can only be in HTML format, no markdown format."
-                            "Return an empty string if only deleting (i.e. no insertion).",
+                            "Can only be in HTML format, no markdown format at all!"
+                            "Return an empty string only if you are not inserting anything, i.e. only deleting.",
                         },
                     },
                 },

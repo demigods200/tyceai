@@ -162,10 +162,8 @@ async def send_message(
                 yield json.dumps([chunk]) + DELIMITER
 
             if not chat.name and assistant_msg and (assistant_msg.get("content") or assistant_msg.get("tool_calls")):
-                asyncio.create_task(
-                    chat_service.generate_and_save_chat_title(
-                        chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
-                    )
+                await chat_service.generate_and_save_chat_title(
+                    chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
                 )
 
             generated_messages.append(assistant_msg)

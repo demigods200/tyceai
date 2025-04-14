@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import useUser from "@/hooks/use-user"
 import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -51,6 +52,7 @@ const ITEMS_PER_PAGE = 7
 export default withSuspense(function Sidebar() {
   const user = useUser()
   const { setOpen } = useSidebar()
+  const searchParams = useSearchParams()
   const [openPopover, setOpenPopover] = useState(false)
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
@@ -110,12 +112,17 @@ export default withSuspense(function Sidebar() {
     const pathParts = filePath.split("/")
     if (pathParts.length <= 1) return "/files"
     const fileName = pathParts.slice(-2).join("/")
-    return `/chat-editor?documentUrl=${fileName}`
+    const params = new URLSearchParams(searchParams.toString())
+    params.set("documentUrl", fileName)
+    return `/chat?${params.toString()}`
   }
 
   const getChatLink = (chatId: string): string => {
-    return `/chat-editor?chatId=${chatId}`
+    const params = new URLSearchParams(searchParams.toString())
+    params.set("chatId", chatId)
+    return `/chat?${params.toString()}`
   }
+
 
   return (
     <SidebarComponent

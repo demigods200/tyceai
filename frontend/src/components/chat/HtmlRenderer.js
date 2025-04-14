@@ -48,7 +48,6 @@ export default function HtmlRenderer({ htmlContent }) {
         <style>
           * { margin: 0; padding: 0; overflow: hidden; font-family: sans-serif; line-height: 1.4; }
           p { padding: 4px; }
-          *:empty { display: none }
         </style>
         ${htmlContent}
       `
