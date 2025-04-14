@@ -28,8 +28,8 @@ export default function Ruler() {
   const breakingMeasure = (breakingPoint - 2) / 4
 
   return (
-    <div className="w-full overflow-x-hidden border-r">
-      <div className="mx-auto relative" style={{ width: pageWidth, WebkitUserSelect: "none" }}>
+    <div className="w-min relative">
+      <div style={{ width: pageWidth, WebkitUserSelect: "none" }}>
         <div className="flex gap-2.5 pt-2 overflow-hidden items-end relative select-none">
           {new Array(82).fill(null).map((_, idx) => (
             <div className="flex flex-col relative h-5 justify-end pointer-events-none" key={idx}>
@@ -48,7 +48,10 @@ export default function Ruler() {
           <div
             ref={leftArrowRef}
             className="absolute -translate-x-1/2 cursor-ew-resize select-none"
-            style={{ left: marginLeft + leftIndent, WebkitUserSelect: "none" }}
+            style={{
+              left: Number.isNaN(marginLeft + leftIndent) ? 0 : marginLeft + leftIndent,
+              WebkitUserSelect: "none",
+            }}
             onMouseDown={function (e) {
               e.stopPropagation()
               const startX = e.clientX
@@ -83,13 +86,13 @@ export default function Ruler() {
             <TriangleIcon className="rotate-180 text-blue-500 fill-blue-500" size={10} />
           </div>
         </div>
-        <Separator
-          ref={guideRef}
-          orientation="vertical"
-          className="absolute h-screen bg-blue-500"
-          style={{ display: "none" }}
-        />
       </div>
+      <Separator
+        ref={guideRef}
+        orientation="vertical"
+        className="absolute h-screen bg-primary"
+        style={{ display: "none" }}
+      />
     </div>
   )
 }

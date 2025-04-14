@@ -29,6 +29,7 @@ import { useDropzone } from "react-dropzone"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import dayjs from "@/lib/dayjs"
+import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import {
@@ -251,7 +252,7 @@ export default function FileManager() {
                     setCurrentPath(currentPath.concat([file.name]))
                   } else {
                     const fileExtension = file.name.split(".").pop()?.toLowerCase()
-                    if (fileExtension === "tc") {
+                    if (fileExtension === TyceFile.Document) {
                       const params = new URLSearchParams()
                       params.set("documentUrl", file.path)
                       params.set("mode", "editor")

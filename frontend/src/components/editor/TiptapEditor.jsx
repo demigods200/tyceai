@@ -34,8 +34,9 @@ import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import Signature from "@/tiptap/extensions/Signature"
-import { UniqueID } from "@/tiptap/extensions/UniqueID"
+import { applyUniqueIds, UniqueID } from "@/tiptap/extensions/UniqueID"
 
+import { ScrollArea } from "../ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 import Ruler from "./Ruler"
 
@@ -130,6 +131,13 @@ export default function TiptapEditor({ content, children, className, fileName, o
       ]}
       immediatelyRender={false}
       content={content}
+      onCreate={(props) => {
+        const tr = applyUniqueIds(props.editor.state.tr)
+        if (tr) {
+          tr.setMeta("preventUpdate", true)
+          props.editor.view.dispatch(tr)
+        }
+      }}
       editorProps={{
         attributes: {
           class: "focus:outline-hidden max-w-full",
@@ -137,13 +145,16 @@ export default function TiptapEditor({ content, children, className, fileName, o
         handleDrop: handleDragAndDrop,
       }}
       slotBefore={
-        <div className="sticky bg-white z-10 border-b border-neutral-200 w-full">
+        <div className="sticky bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
           <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
           <Toolbar />
           <Ruler />
         </div>
       }
       editorContainerProps={{
+        style: {
+          scrollbarWidth: "thin",
+        },
         className: cn("max-h-full max-w-full overflow-y-auto", className),
       }}>
       {children}

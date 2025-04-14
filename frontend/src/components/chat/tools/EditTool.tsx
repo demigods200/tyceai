@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import type { ToolMessage } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
@@ -16,6 +16,8 @@ export default function EditTool({ args }: ToolMessageProps) {
   const [isApplying, setIsApplying] = useState(false)
   const addEditOperation = useEditorStore((state) => state.addEditOperation)
   const searchParams = useSearchParams()
+  const pathname = usePathname()
+  const router = useRouter()
   let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
 
   const handleApply = () => {
@@ -26,8 +28,12 @@ export default function EditTool({ args }: ToolMessageProps) {
         delete_operation: functionArguments.delete_operation,
         insert_operation: functionArguments.insert_operation,
       }
-
       addEditOperation(editOperation)
+      const params = new URLSearchParams(searchParams.toString())
+      if (params.get("mode") === "chat") {
+        params.set("mode", "both")
+        router.replace(pathname + "?" + params.toString())
+      }
     } catch (error) {
       console.error("Failed to queue edit:", error)
       alert(`Error preparing edit: ${error.message}`)

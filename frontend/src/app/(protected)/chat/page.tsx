@@ -1,6 +1,6 @@
 "use client"
 
-import { use, useRef } from "react"
+import { use, useCallback, useEffect, useRef, useState } from "react"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
 import Editor from "@/components/editor/Editor"
@@ -17,17 +17,23 @@ export default function Chat({
 }) {
   const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
-  let editor = 65
-  let chat = 35
 
-  if (mode === "chat") {
-    chat = 100
-    editor = 0
-  }
-  if (mode === "editor") {
-    editor = 100
-    chat = 0
-  }
+  const setupSplits = useCallback(() => {
+    if (mode === "chat") {
+      return [0, 100]
+    }
+    if (mode === "editor") {
+      return [100, 0]
+    }
+    return [65, 35]
+  }, [mode])
+
+  const [split, setSplit] = useState(setupSplits)
+
+  useEffect(() => {
+    setSplit(setupSplits)
+    ref.current.setLayout(setupSplits())
+  }, [mode, setupSplits])
 
   return (
     <div className="flex flex-col">
@@ -44,16 +50,12 @@ export default function Chat({
         direction="horizontal"
         className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
         ref={ref}>
-        <ResizablePanel defaultSize={editor}>
-          <Editor documentUrl={documentUrl} />
+        <ResizablePanel defaultSize={split[0]}>
+          <Editor key={documentUrl} documentUrl={documentUrl} />
         </ResizablePanel>
         <ResizableHandle />
-        <ResizablePanel defaultSize={chat}>
-          <div
-            className={cn(
-              "container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full",
-              mode === "both" && "border-l border-l-gray-200",
-            )}>
+        <ResizablePanel defaultSize={split[1]} className="border-l border-l-gray-200">
+          <div className="container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full">
             <ChatMessages chatId={chatId} />
             <ComposeMessage placeholder="Ask Anything, use + to add resources" />
           </div>

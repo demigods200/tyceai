@@ -278,9 +278,9 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
                   <input
                     type="file"
+                    multiple
                     className="absolute inset-0 opacity-0"
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
-                    multiple
                   />
                   <IconUpload />
                   From My Computer
