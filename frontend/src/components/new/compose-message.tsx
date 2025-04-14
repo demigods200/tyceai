@@ -281,7 +281,6 @@ export default withSuspense(function ComposeMessage(props: Props) {
                     multiple
                     className="absolute inset-0 opacity-0"
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
-                    multiple
                   />
                   <IconUpload />
                   From My Computer
