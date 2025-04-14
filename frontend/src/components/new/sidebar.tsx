@@ -62,7 +62,7 @@ export default withSuspense(function Sidebar() {
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
     queryFn: () =>
       apiClient
-        .get("chat", {
+        .get("chat/", {
           searchParams: {
             limit: 100,
             sortBy: "created_at",
