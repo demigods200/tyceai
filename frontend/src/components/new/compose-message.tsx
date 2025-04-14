@@ -55,7 +55,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const searchParams = useSearchParams()
   const token = useGoogleToken()
   const router = useRouter()
-  let documentUrl = searchParams.get("documentUrl") ?? "Untitled." + TyceFile.Document
+  let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const { sendMessage, isLoading } = useChat()
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
 

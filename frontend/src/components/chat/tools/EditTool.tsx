@@ -16,7 +16,7 @@ export default function EditTool({ args }: ToolMessageProps) {
   const [isApplying, setIsApplying] = useState(false)
   const addEditOperation = useEditorStore((state) => state.addEditOperation)
   const searchParams = useSearchParams()
-  let documentUrl = searchParams.get("documentUrl") ?? "Untitled." + TyceFile.Document
+  let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
 
   const handleApply = () => {
     setIsApplying(true)

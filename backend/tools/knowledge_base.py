@@ -8,30 +8,23 @@ def format_document(document: KnowledgeBaseDocumentResponse):
     return f"File Path: {" / ".join(document.file_path.split(" / ")[1:])}\n" + document.content
 
 
-async def knowledge_base_tool(query: str, n_documents: int, user_id: str, session: AsyncSession):
+async def knowledge_base_tool(query_text: str, n_documents: int, user_id: str, session: AsyncSession):
     """
-    Search knowledge base for facts, knowledge summary or references
-    You are a document researcher. Find relevant information from user provided documents using query provided by user. Do not mention about documents in the response only add references for documents. Make the response user friendly and easily understandable.
-    In the next message
-    If someone is not asking a query and sending random message, reply that they need to specify proper query to search information
-    If you don't have any data regarding it, reply that you can't find anything related to their query in projects, please try again with another query.
-    Mention the file_path in reference for each information.
-    Strictly use GitHub footnote format to link the references: [^1], [^2]
-    Increment number for each reference and If the answer has references then add GitHub footnote at the end:
-    [^1]: file_path
-    [^2]: file_path
-    Example:
-    Statement from document [^1]
-    [^1]: document or file path
+    Knowledge Base is a database of documents of a company's past projects. User can search for relevant past documents to find documents or answer questions. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search is based on the `query_text` which is information about this new project that user is trying to generate a contract for. This information `query_text` is extracted from user's messages from the current chat thread/history about the project. User can also specify how many documents they are searching for which will be the `n_documents` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search.
 
-    :param str query: query to search for in knowledge base
-    :param int n_documents: number of documents to search for
+    If someone is not asking a query and sending random message, reply that they need to specify proper query to search information
+    If you don't have any data regarding it, reply that you can't find anything related to their query in projects, please try again with another query. In your subsequent response, don't mention the file paths of the documents.
+
+    :param str query_text: The query text to search for in the knowledge base. This is based on user's messages from the chat thread/history about the project. A part of this text_query should be a summary in full sentences which is used in semantic search, and one sentence should be a list of keywords which is used in keyword search. Could be 4 sentences maximum.
+    :param int n_documents: The number of documents of the hybrid search to return. If not specified, the default is 3.
     :param str user_id: current user id
     :param AsyncSession session: current database session
     """
     service = KnowledgeBaseService()
     result = await service.search_documents(
-        user_id=user_id, session=session, query=SearchKnowledgeBaseRequest(query_text=query, n_documents=n_documents)
+        user_id=user_id,
+        session=session,
+        query=SearchKnowledgeBaseRequest(query_text=query_text, n_documents=n_documents),
     )
     for doc in result.documents:
         doc.file_path = "/".join(doc.file_path.split("/")[1:])

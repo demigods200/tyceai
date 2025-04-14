@@ -36,17 +36,19 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
 
   return (
     <Dialog {...props}>
-      <DialogContent className="min-w-5/6 lg:min-w-3/5 max-h-[90vh] overflow-y-auto gap-0">
-        <DialogHeader>
-          <DialogTitle>Knowledge Base</DialogTitle>
-        </DialogHeader>
-        <div className="px-4 py-2">
-          <div className="relative">
-            <IconSearch className="absolute top-1/2 -translate-y-1/2 left-2 text-[#BDBDBD]" />
-            <Input type="search" placeholder="Search a folder or file" className="rounded-full pl-10" />
+      <DialogContent className="min-w-5/6 lg:min-w-3/5 max-h-[90vh] flex flex-col gap-0 p-0">
+        <div className="px-6 pt-6 pb-0">
+          <DialogHeader>
+            <DialogTitle>Knowledge Base</DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <div className="relative">
+              <IconSearch className="absolute top-1/2 -translate-y-1/2 left-2 text-[#BDBDBD]" />
+              <Input type="search" placeholder="Search a folder or file" className="rounded-full pl-10" />
+            </div>
           </div>
         </div>
-        <div className="flex flex-col gap-0 p-6 bg-[#F6F7F8]">
+        <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
           <div className="bg-white py-4 px-6 rounded-2xl">
             <div
               className={cn(
@@ -227,7 +229,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
               ))}
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="p-4 border-t">
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
           </DialogClose>

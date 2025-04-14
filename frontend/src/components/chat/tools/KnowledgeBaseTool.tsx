@@ -15,7 +15,7 @@ export default function KnowledgeBaseTool({ name, args, content }: ToolMessagePr
             Search Knowledge
           </AccordionTrigger>
           <AccordionContent className="text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down text-[#9D9EB2]">
-            {String(args?.query)}
+            {String(args?.query_text)}
           </AccordionContent>
         </AccordionItem>
       </Accordion>
