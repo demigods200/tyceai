@@ -36,7 +36,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
 
   return (
     <Dialog {...props}>
-      <DialogContent className="min-w-5/6 lg:min-w-3/5 gap-0">
+      <DialogContent className="min-w-5/6 lg:min-w-3/5 max-h-[90vh] overflow-y-auto gap-0">
         <DialogHeader>
           <DialogTitle>Knowledge Base</DialogTitle>
         </DialogHeader>
@@ -163,12 +163,16 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         className="block"
                         checked={selectedFiles.includes(file.path)}
                         onCheckedChange={(checked) => {
-                          if (checked && selectedFiles.includes(file.path)) {
-                            setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
+                          if (checked) {
+                            setSelectedFiles((oldFiles) =>
+                              oldFiles.includes(file.path) ? oldFiles : oldFiles.concat([file.path]),
+                            )
                           } else {
                             setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
                           }
                         }}
+                        // stopPropagation() to prevent the row's click handler
+                        onClick={(e) => e.stopPropagation()}
                       />
                     </div>
                   )}

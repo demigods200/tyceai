@@ -263,7 +263,7 @@ export default function Editor({ documentUrl }) {
       <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} /> */}
     </div>
   )
-  const fileName = documentUrl?.split("/").pop() ?? ""
+  const fileName = documentUrl?.split("/").pop() ?? null
 
   return (
     <div className="flex flex-col h-full">
