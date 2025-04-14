@@ -30,8 +30,10 @@ export default function EditTool({ args }: ToolMessageProps) {
       }
       addEditOperation(editOperation)
       const params = new URLSearchParams(searchParams.toString())
-      params.set("mode", "both")
-      router.replace(pathname + "?" + params.toString())
+      if (params.get("mode") === "chat") {
+        params.set("mode", "both")
+        router.replace(pathname + "?" + params.toString())
+      }
     } catch (error) {
       console.error("Failed to queue edit:", error)
       alert(`Error preparing edit: ${error.message}`)
