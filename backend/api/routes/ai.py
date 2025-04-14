@@ -4,7 +4,7 @@ from openai import OpenAI
 from models.ai import GenerateParams, StructuredOutput
 from utils.supabase import SupabaseUser
 
-router = APIRouter(prefix="/ai", tags=["AI"])
+router = APIRouter(prefix="/ai", tags=["AI"], redirect_slashes=False)
 
 MODEL = "gpt-4o-mini"
 

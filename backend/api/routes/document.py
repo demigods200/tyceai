@@ -1,6 +1,6 @@
 import asyncio
-from datetime import datetime, timezone
 import logging
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
@@ -10,11 +10,13 @@ from services.document_parser import DocumentParser
 from services.document_service import DocumentService
 from utils.files import TyceFile
 
-router = APIRouter(prefix="/document", tags=["document"])
+router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False)
 
 """ A `document` is a file that can be opened in an Editor."""
 
 logger = logging.getLogger()
+
+
 @router.post("/generate")
 async def generate_document(
     request: GenerateDocumentRequest,
@@ -28,12 +30,7 @@ async def generate_document(
 
         # 2. Generate nodes for each prompt field and replace it with prompt field in-place
         # Using asyncio.gather here to fill all the fields simultaneously
-        await asyncio.gather(
-            *[
-                document_service.fill_prompt_field(field, request.messages)
-                for field in prompt_fields
-            ]
-        )
+        await asyncio.gather(*[document_service.fill_prompt_field(field, request.messages) for field in prompt_fields])
 
         # 3. Upload document to S3
         document_name = request.template_url.split("/")[-1].split(".")[0]
@@ -62,9 +59,8 @@ async def import_document(
 
 
 @router.post("/convert-to-markdown")
-async def convert_file_to_markdown(
-    file: Annotated[UploadFile, File()]) -> str:
-    """ Convert an uploaded file (PDF, DOCX, MD) to markdown format. """
+async def convert_file_to_markdown(file: Annotated[UploadFile, File()]) -> str:
+    """Convert an uploaded file (PDF, DOCX, MD) to markdown format."""
     document_service = DocumentService()
     markdown_content = await document_service.convert_file_to_markdown(file)
     return markdown_content
