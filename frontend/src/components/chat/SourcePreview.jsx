@@ -42,7 +42,7 @@ export default function SourcePreview({ children }) {
             sources.map((source, index) => (
               <div
                 key={index}
-                className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 p-3 hover:bg-gray-50 m-2"
+                className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2"
               >
                 <div className="flex items-center gap-3 overflow-hidden">
                   <IconFileText className="h-5 w-5 text-gray-500 flex-shrink-0" />
@@ -53,19 +53,21 @@ export default function SourcePreview({ children }) {
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <Button
                     variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 hover:bg-gray-300"
+                    size="sm"
+                    className="h-7 px-2 gap-1 hover:bg-gray-300"
                     aria-label={`Add source ${getFilename(source)}`}
                   >
                     <IconPlus className="h-4 w-4" />
+                    <span >Add</span>
                   </Button>
                   <Button
                     variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 hover:bg-gray-300"
+                    size="sm"
+                    className="h-7 px-2 gap-1 hover:bg-gray-300"
                     aria-label={`Download source ${getFilename(source)}`}
                   >
                     <IconDownload className="h-4 w-4" />
+                    <span>Download</span>
                   </Button>
                 </div>
               </div>

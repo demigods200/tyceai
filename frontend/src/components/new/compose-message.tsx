@@ -108,7 +108,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       })
       formData.set("file", file)
       const response = await apiClient
-        .post(`chat/upload`, { body: formData })
+        .post(`chat/upload`, { body: formData, timeout: 60000 })
         .json<{ file_name: string; original_url: string; markdown_url: string }>()
       payload.edit_file = response.original_url
       payload.edit_file_md = response.markdown_url
@@ -128,7 +128,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       const formData = new FormData()
       formData.set("file", file)
       const response = await apiClient
-        .post(`chat/upload`, { body: formData })
+        .post(`chat/upload`, { body: formData, timeout: 60000 })
         .json<{ file_name: string; original_url: string; markdown_url: string }>()
       setAttachments((old) =>
         old.map((oldFile) =>
