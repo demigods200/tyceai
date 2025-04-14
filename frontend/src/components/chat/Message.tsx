@@ -6,8 +6,9 @@ import { IconFile } from "@tabler/icons-react"
 import { cn } from "@/lib/utils"
 import ChatMarkdown from "./ChatMarkdown"
 import ToolMessage from "./tools"
+import SourcePreview from "./SourcePreview"
 
-type AssistantMessageProps = AssistantMessage & { toolResponse: boolean }
+type AssistantMessageProps = AssistantMessage & { toolResponse: boolean; toolResponseContent: string }
 type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
 
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
@@ -29,16 +30,17 @@ export default function Message<T extends ChatMessage["role"]>(props: Props<T>) 
   throw new Error(`Unsupported message role`)
 }
 
-function AssistantMessage({ content, toolResponse }: AssistantMessageProps) {
+function AssistantMessage({ content, toolResponseContent }: AssistantMessageProps) {
   if (!content) {
     return null
   }
 
   return (
     <div
-      className={cn("flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white", toolResponse && "pt-0")}>
-      <div className="flex flex-col gap-2 w-full">
+      className={cn("flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white")}>
+      <div className="flex flex-col gap-6 w-full items-start">
         <ChatMarkdown>{content}</ChatMarkdown>
+        {toolResponseContent && <SourcePreview>{toolResponseContent}</SourcePreview>}
       </div>
     </div>
   )
