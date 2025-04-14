@@ -55,7 +55,7 @@ function createPageBreak(breakPoint, { pageWidth, marginTop, marginBottom }) {
     const pageBreak = document.createElement("span")
     pageBreak.id = `pageBreak-${breakPoint.pageNo}`
     pageBreak.style.display = "block"
-    pageBreak.style.backgroundColor = "#f5f5f5"
+    pageBreak.style.backgroundColor = "white"
     pageBreak.style.height = "12px"
     pageBreak.style.width = `${pageWidth * 3}px`
     pageBreak.style.marginLeft = `-150%`

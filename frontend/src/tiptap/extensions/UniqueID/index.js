@@ -29,9 +29,14 @@ export function applyUniqueIds(tr) {
           newId = nanoid(NODE_ID_LENGTH)
         }
 
-        tr.setNodeAttribute(pos, "data-node-id", newId)
-        generatedIdsThisTransaction.add(newId)
-        modified = true
+        // TODO: figure out what's really wrong with setNodeAttribute call here
+        try {
+          tr.setNodeAttribute(pos, "data-node-id", newId)
+          generatedIdsThisTransaction.add(newId)
+          modified = true
+        } catch (e) {
+          console.warn(e)
+        }
       }
       // Stop descending into children of this node once an ID is assigned (or it's confirmed not needed)
       // This assumes IDs are only needed on the top-level block nodes in ID_TARGET_NODES
