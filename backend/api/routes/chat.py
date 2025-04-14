@@ -22,7 +22,7 @@ from utils.supabase import SupabaseUser
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
 
 
-router = APIRouter(prefix="/chat", tags=["chat"])
+router = APIRouter(prefix="/chat", tags=["chat"], redirect_slashes=False)
 
 logger = logging.getLogger(__name__)
 

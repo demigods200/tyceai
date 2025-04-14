@@ -10,9 +10,10 @@ from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
 from services.google_drive import GoogleDriveService
+from utils.logger import logger
 from utils.supabase import SupabaseUser
 
-router = APIRouter(prefix="/google", tags=["Google"])
+router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
 
 
 @router.get("/")
@@ -22,7 +23,10 @@ async def get_auth_url(
     referer: Annotated[str | None, Header()] = None,
     _next: Annotated[str | None, Query(alias="next")] = None,
 ):
-    path = str(request.url.remove_query_params("next")) + "callback"
+    host = request.url.scheme + "://" + (request.url.hostname or "")
+    if port := request.url.port:
+        host += ":" + str(port)
+    path = f"{host}/google/callback"
     drive_service = GoogleDriveService()
     auth_url = drive_service.get_auth_url(path)
     response = RedirectResponse(url=auth_url)
@@ -41,8 +45,10 @@ async def handle_auth_callback(
     session: Annotated[AsyncSession, Depends(get_db)],
 ):
     drive_service = GoogleDriveService()
-    url = "http://localhost:8000/google/callback"
-    # url = str(request.url.remove_query_params(["state", "code", "scope", "prompt", "authuser"]))
+    host = request.url.scheme + "://" + (request.url.hostname or "")
+    if port := request.url.port:
+        host += ":" + str(port)
+    url = f"{host}/google/callback"
     credentials = drive_service.get_credentials_from_code(code, url)
     creds = GoogleDriveCreds(access_token=credentials.token, refresh_token=credentials.refresh_token, user_id=user_id)
     session.add(creds)

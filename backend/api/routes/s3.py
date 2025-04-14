@@ -1,13 +1,15 @@
 import logging
+
 import boto3
 from botocore.exceptions import ClientError
-from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
-from config import settings
 from fastapi import APIRouter, Body, HTTPException, status
+from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
+
+from config import settings
 from models.s3 import CopyFileRequest, CreateFolderRequest, PresignedUrlRequest, S3Folder
 from utils.supabase import SupabaseUser
 
-router = APIRouter(prefix="/s3", tags=["s3"])
+router = APIRouter(prefix="/s3", tags=["s3"], redirect_slashes=False)
 
 logger = logging.getLogger()
 

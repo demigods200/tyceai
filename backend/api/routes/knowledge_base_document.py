@@ -25,7 +25,7 @@ from utils.supabase import SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
 
-router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"])
+router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"], redirect_slashes=False)
 
 
 logger = logging.getLogger(__name__)
