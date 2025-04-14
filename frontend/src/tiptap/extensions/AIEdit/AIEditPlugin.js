@@ -88,6 +88,7 @@ function rejectAIEdit(view, pos, id) {
   }
   // Replace the entire AIEdit node with the deletion content (or empty)
   const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, replacementContent)
+  transaction.setMeta("preventUpdate", true)
   view.dispatch(transaction)
 }
 
@@ -127,8 +128,8 @@ function createActionWidget(pos, id, view) {
     rejectAIEdit(view, pos, id)
   }
 
-  widgetDOM.appendChild(acceptBtn)
   widgetDOM.appendChild(rejectBtn)
+  widgetDOM.appendChild(acceptBtn)
 
   // Add a 'mousedown' listener to the widget container.
   // This prevents the editor from losing focus or changing selection when the buttons are clicked.

@@ -1,3 +1,5 @@
+@reference "tailwindcss";
+
 /*
  * CSS styling based on Google Docs editor, manually extracted from the editor.
  * TODO: Verify these styles with Office Word. Most of it is same but still verify it for accuracy
@@ -138,7 +140,7 @@
 
   ol,
   ul {
-    list-style-type: revert-layer;
+    list-style-type: auto;
     /* padding-inline-start: 20px; */
   }
 
@@ -224,14 +226,15 @@
 
   .ai-edit-actions {
     position: absolute;
-    top: -12px;
+    bottom: 0px;
     right: 5px;
+    transform: translateY(100%);
     display: flex;
     gap: 5px;
     background: white;
-    padding: 3px 5px;
+    padding: 6px;
     border-radius: 4px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
     z-index: 10;
     transition: opacity 0.15s ease-in-out;
     pointer-events: none;
@@ -241,22 +244,25 @@
     pointer-events: auto;
   }
 
-  .ai-edit-actions button {
-    padding: 2px 8px;
-    font-size: 0.8rem;
-    line-height: 1.2;
-    cursor: pointer;
-    border: 1px solid #ccc;
-    border-radius: 3px;
-    background-color: #f8f8f8;
-    white-space: nowrap;
-  }
+  /* .ai-edit-actions button { */
+  /*   padding: 2px 8px; */
+  /*   font-size: 0.8rem; */
+  /*   line-height: 1.2; */
+  /*   cursor: pointer; */
+  /*   border: 1px solid #ccc; */
+  /*   border-radius: 3px; */
+  /*   background-color: #f8f8f8; */
+  /*   white-space: nowrap; */
+  /* } */
 
   .edit-accept-btn {
-    color: #28a745;
+    font-family: Inter;
+    cursor: pointer;
+    @apply rounded-lg bg-[#DFF7DF] text-[#3D663D] py-1.5 px-3 font-medium text-sm cursor-pointer hover:bg-[#DFF0DF];
   }
 
   .edit-reject-btn {
-    color: #dc3545;
+    font-family: Inter;
+    @apply rounded-lg bg-white text-[#EC6060] py-1.5 px-3 border border-[#F8D2D2] font-medium text-sm cursor-pointer hover:bg-gray-100;
   }
 }

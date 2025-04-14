@@ -34,8 +34,15 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
     preProcessFile: undefined,
   })
 
+  const onOpenChange = (open: boolean) => {
+    if (!open) {
+      setSelectedFiles([])
+    }
+    props.onOpenChange(open)
+  }
+
   return (
-    <Dialog {...props}>
+    <Dialog {...props} onOpenChange={onOpenChange}>
       <DialogContent className="min-w-5/6 lg:min-w-3/5 max-h-[90vh] flex flex-col gap-0 p-0">
         <div className="px-6 pt-6 pb-0">
           <DialogHeader>

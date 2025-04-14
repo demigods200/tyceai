@@ -123,7 +123,6 @@ export default withSuspense(function Sidebar() {
     return `/chat?${params.toString()}`
   }
 
-
   return (
     <SidebarComponent
       collapsible="icon"
@@ -158,13 +157,21 @@ export default withSuspense(function Sidebar() {
                   </SidebarMenuButton>
                 </PopoverTrigger>
                 <PopoverContent className="max-h-min w-52 p-0 rounded-lg" side="right" align="start">
-                  <Button variant="ghost" className="h-12 px-2 [&_svg]:size-5 w-full justify-start">
-                    <IconFile />
-                    Draft a Document
+                  <Button
+                    variant="ghost"
+                    asChild
+                    className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
+                    onClick={() => {}}>
+                    <Link href="/chat?mode=editor">
+                      <IconFile />
+                      Draft a Document
+                    </Link>
                   </Button>
-                  <Button variant="ghost" className="h-12 px-2 [&_svg]:size-5 w-full justify-start">
-                    <IconMessage2Search />
-                    Chat
+                  <Button variant="ghost" className="h-12 px-2 [&_svg]:size-5 w-full justify-start" asChild>
+                    <Link href="/chat?mode=chat">
+                      <IconMessage2Search />
+                      Chat
+                    </Link>
                   </Button>
                 </PopoverContent>
               </Popover>

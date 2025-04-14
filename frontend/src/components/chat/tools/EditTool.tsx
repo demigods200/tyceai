@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import type { ToolMessage } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
@@ -16,6 +16,8 @@ export default function EditTool({ args }: ToolMessageProps) {
   const [isApplying, setIsApplying] = useState(false)
   const addEditOperation = useEditorStore((state) => state.addEditOperation)
   const searchParams = useSearchParams()
+  const pathname = usePathname()
+  const router = useRouter()
   let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
 
   const handleApply = () => {
@@ -26,8 +28,10 @@ export default function EditTool({ args }: ToolMessageProps) {
         delete_operation: functionArguments.delete_operation,
         insert_operation: functionArguments.insert_operation,
       }
-
       addEditOperation(editOperation)
+      const params = new URLSearchParams(searchParams.toString())
+      params.set("mode", "both")
+      router.replace(pathname + "?" + params.toString())
     } catch (error) {
       console.error("Failed to queue edit:", error)
       alert(`Error preparing edit: ${error.message}`)
@@ -40,7 +44,7 @@ export default function EditTool({ args }: ToolMessageProps) {
     <div className="my-2 space-y-2">
       <div className={cn("flex item-center text-xs text-[#9D9EB2] gap-1")}>
         <IconArrowForward className="size-4" />
-        {documentUrl.split("/").at(-1)}
+        {documentUrl.split("/").at(-1)} {functionArguments.node_id}
       </div>
       <div className="bg-[#F7F7F7] rounded-2xl p-4 relative flex flex-col gap-2 items-end">
         <div className="w-full">

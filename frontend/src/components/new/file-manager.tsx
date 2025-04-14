@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react"
 import dynamic from "next/dynamic"
+import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
@@ -24,11 +25,11 @@ import {
 } from "@tabler/icons-react"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
-import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import dayjs from "@/lib/dayjs"
+import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import {
@@ -251,7 +252,7 @@ export default function FileManager() {
                     setCurrentPath(currentPath.concat([file.name]))
                   } else {
                     const fileExtension = file.name.split(".").pop()?.toLowerCase()
-                    if (fileExtension === "tc") {
+                    if (fileExtension === TyceFile.Document) {
                       const params = new URLSearchParams()
                       params.set("documentUrl", file.path)
                       params.set("mode", "editor")
