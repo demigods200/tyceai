@@ -59,9 +59,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
         ) : (
           messages.map((message, index) => {
             const prevMsg = messages[index - 1]
-            let props:
-              | { name: string; args: Record<string, unknown> }
-              | { toolResponseContent: string } = null
+            let props: { name: string; args: Record<string, unknown> } | { toolResponseContent: string } = null
             if (prevMsg) {
               if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
                 props = {

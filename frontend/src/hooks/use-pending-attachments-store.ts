@@ -1,15 +1,15 @@
 import { create } from "zustand"
 
 interface PendingSource {
-  name: string;
-  path: string;
+  name: string
+  path: string
 }
 
 interface PendingAttachmentsState {
-  pendingSources: PendingSource[];
-  addPendingSource: (source: PendingSource) => void;
-  removePendingSource: (path: string) => void;
-  clearPendingSources: () => void;
+  pendingSources: PendingSource[]
+  addPendingSource: (source: PendingSource) => void
+  removePendingSource: (path: string) => void
+  clearPendingSources: () => void
 }
 
 const usePendingAttachmentsStore = create<PendingAttachmentsState>()((set, get) => ({
@@ -24,7 +24,7 @@ const usePendingAttachmentsStore = create<PendingAttachmentsState>()((set, get) 
         pendingSources: [...state.pendingSources, source],
       }))
     } else {
-        console.warn(`Attempted to add duplicate pending source path: ${source.path}`)
+      console.warn(`Attempted to add duplicate pending source path: ${source.path}`)
     }
   },
 
