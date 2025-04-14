@@ -50,7 +50,7 @@ function UserMessage({ content, attachments: attachmentFiles }: UserMessage) {
       <div className="flex flex-col">
         <div>{content}</div>
         {attachmentFiles?.length > 0 && (
-          <div className="w-full flex flex-wrap gap-2 pt-2">
+          <div className="w-full flex flex-wrap gap-2 pt-4">
             {attachmentFiles.map((file, index) => (
               <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
                 <div className="flex items-center gap-2 flex-1 min-w-0">

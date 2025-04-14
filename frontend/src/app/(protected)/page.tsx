@@ -46,13 +46,15 @@ export default async function Home() {
           {features.map((feature) => (
             <div
               className={cn(
-                "relative flex cursor-pointer flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all hover:shadow-md",
-                feature.enabled ? "bg-gradient-to-l from-white to-[#FCFCFD]" : "bg-[#f5f5f5]",
+                "relative flex flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all ",
+                feature.enabled
+                  ? "cursor-pointer bg-gradient-to-l from-white to-[#FCFCFD] hover:shadow-md"
+                  : "bg-[#f5f5f5]",
               )}
               key={feature.title}>
               {!feature.enabled && (
                 <>
-                  <div className="absolute right-0 top-0 rounded-bl-xl bg-[#e7ddff] px-3 py-1 text-xs font-semibold text-[#7746e8]">
+                  <div className="absolute right-0 top-0 rounded-bl-xl rounded-tr-lg bg-[#e7ddff] px-3 py-1 text-xs font-semibold text-[#7746e8]">
                     Coming Soon
                   </div>
                   <div className="absolute inset-0 bg-gray-200/10"></div>
@@ -69,7 +71,7 @@ export default async function Home() {
           ))}
         </div>
         <Suspense>
-          <ComposeMessage placeholder="Inquire with Tyce Anything, and use @ to reference your knowledge base or templates." />
+          <ComposeMessage placeholder="Ask Tyce a question or generate a document." />
         </Suspense>
       </div>
     </div>

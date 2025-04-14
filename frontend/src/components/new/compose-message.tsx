@@ -83,7 +83,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       chatId = chat.id
       if (pathname !== "/chat") {
         sessionStorage.setItem("message", JSON.stringify(args))
-        return router.push(`/chat?chatId=${chat.id}`)
+        return router.push(`/chat?chatId=${chat.id}&mode=chat`)
       } else {
         const params = new URLSearchParams(searchParams.toString())
         params.set("chatId", chat.id)
@@ -202,7 +202,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             e.preventDefault()
           }
         }}
-        className="border-none resize-none focus-visible:ring-0 min-h-min"
+        className="border-none resize-none focus-visible:ring-0 min-h-min mt-1"
         placeholder={props.placeholder}></Textarea>
 
       <div className="flex items-center gap-1 py-1 px-1.5">
@@ -237,6 +237,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                     type="file"
                     className="absolute inset-0 opacity-0"
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
+                    multiple
                   />
                   <IconUpload />
                   From My Computer
@@ -275,7 +276,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           variant="outline"
           className={cn(
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "search" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary border-primary",
+            mode === "search" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
           onClick={() => setMode((old) => (old === "search" ? "auto" : "search"))}>
           <IconBook />
@@ -286,7 +287,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           variant="outline"
           className={cn(
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "edit" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary border-primary",
+            mode === "edit" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
           onClick={() => setMode((old) => (old === "edit" ? "auto" : "edit"))}>
           <IconFileTextSpark />

@@ -2,6 +2,7 @@
 
 import { Fragment, useState } from "react"
 import dynamic from "next/dynamic"
+import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
@@ -24,7 +25,6 @@ import {
 } from "@tabler/icons-react"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
-import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
