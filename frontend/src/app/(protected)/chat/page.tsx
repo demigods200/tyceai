@@ -6,6 +6,7 @@ import { ImperativePanelGroupHandle } from "react-resizable-panels"
 import Editor from "@/components/editor/Editor"
 import ComposeMessage from "@/components/new/compose-message"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
+import { cn } from "@/lib/utils"
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
 

@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
+import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
+import { getDownloadUrl } from "@/services/s3Service"
 import { ChatMessage } from "@/types/chat"
 import {
   IconArrowForward,
@@ -58,6 +60,8 @@ export default withSuspense(function ComposeMessage(props: Props) {
   let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const { sendMessage, isLoading } = useChat()
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
+  const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
+  const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
 
   useEffect(() => {
     let timeout = null
@@ -70,6 +74,45 @@ export default withSuspense(function ComposeMessage(props: Props) {
     }
     return () => clearTimeout(timeout)
   }, [])
+
+  useEffect(() => {
+    if (pendingSources.length > 0) {
+      const sourcesToProcess = [...pendingSources]
+      sourcesToProcess.forEach((source) => removePendingSource(source.path))
+
+      sourcesToProcess.forEach(async (source) => {
+        try {
+          if (attachments.some((att) => att.name === source.name)) {
+            console.log(
+              `Attachment "${source.name}" already exists or is being processed. Skipping add from SourcePreview.`,
+            )
+            return
+          }
+
+          const { url: downloadUrl } = await getDownloadUrl(source.path)
+
+          if (!downloadUrl) {
+            throw new Error(`Failed to get download URL for ${source.path}`)
+          }
+
+          const response = await fetch(downloadUrl)
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status} fetching from presigned URL for ${source.path}`)
+          }
+          const blob = await response.blob()
+          const fileType = blob.type || "application/octet-stream"
+          const file = new File([blob], source.name, { type: fileType })
+
+          await addAttachments([file])
+        } catch (error) {
+          console.error(
+            `Failed to get download URL, fetch, or add source ${source.name} from key ${source.path}:`,
+            error,
+          )
+        }
+      })
+    }
+  }, [pendingSources, removePendingSource, addAttachments, attachments])
 
   async function onSend(args: {
     message: string
@@ -108,7 +151,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       })
       formData.set("file", file)
       const response = await apiClient
-        .post(`chat/upload`, { body: formData })
+        .post(`chat/upload`, { body: formData, timeout: 60000 })
         .json<{ file_name: string; original_url: string; markdown_url: string }>()
       payload.edit_file = response.original_url
       payload.edit_file_md = response.markdown_url
@@ -128,7 +171,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       const formData = new FormData()
       formData.set("file", file)
       const response = await apiClient
-        .post(`chat/upload`, { body: formData })
+        .post(`chat/upload`, { body: formData, timeout: 60000 })
         .json<{ file_name: string; original_url: string; markdown_url: string }>()
       setAttachments((old) =>
         old.map((oldFile) =>
@@ -202,7 +245,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             e.preventDefault()
           }
         }}
-        className="border-none resize-none focus-visible:ring-0 min-h-min"
+        className="border-none resize-none focus-visible:ring-0 min-h-min mt-1"
         placeholder={props.placeholder}></Textarea>
 
       <div className="flex items-center gap-1 py-1 px-1.5">
@@ -238,6 +281,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                     multiple
                     className="absolute inset-0 opacity-0"
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
+                    multiple
                   />
                   <IconUpload />
                   From My Computer
@@ -276,7 +320,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           variant="outline"
           className={cn(
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "search" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary border-primary",
+            mode === "search" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
           onClick={() => setMode((old) => (old === "search" ? "auto" : "search"))}>
           <IconBook />
@@ -287,7 +331,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           variant="outline"
           className={cn(
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "edit" && "bg-neutral-100 text-neutral-900 [&_svg]:text-primary border-primary",
+            mode === "edit" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
           onClick={() => setMode((old) => (old === "edit" ? "auto" : "edit"))}>
           <IconFileTextSpark />

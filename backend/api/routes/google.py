@@ -55,7 +55,7 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
     stmt = select(GoogleDriveCreds).where(GoogleDriveCreds.user_id == current_user.id)
     creds = await session.scalar(stmt)
     if not creds:
-        raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+        return {"access_token": None}
     service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
     if not service.credentials:
         raise HTTPException(status_code=401, detail="Google Drive not authenticated")
