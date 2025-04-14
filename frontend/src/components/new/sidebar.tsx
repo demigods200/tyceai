@@ -113,12 +113,22 @@ export default withSuspense(function Sidebar() {
     if (pathParts.length <= 1) return "/files"
     const fileName = pathParts.slice(-2).join("/")
     const params = new URLSearchParams(searchParams.toString())
+    if (!params.get("mode")) {
+      params.set("mode", "editor")
+    } else if (params.get("mode") === "chat") {
+      params.set("mode", "both")
+    }
     params.set("documentUrl", fileName)
     return `/chat?${params.toString()}`
   }
 
   const getChatLink = (chatId: string): string => {
     const params = new URLSearchParams(searchParams.toString())
+    if (!params.get("mode")) {
+      params.set("mode", "chat")
+    } else if (params.get("mode") === "editor") {
+      params.set("mode", "both")
+    }
     params.set("chatId", chatId)
     return `/chat?${params.toString()}`
   }

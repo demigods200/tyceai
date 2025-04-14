@@ -75,7 +75,7 @@ export function useChat(chatId?: string) {
         }, 1000)
       }
     } catch (err) {
-      console.error("Error sending message:", err)
+      console.log("Error sending message:", err)
     } finally {
       setLoading(false)
     }
