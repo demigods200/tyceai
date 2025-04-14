@@ -43,8 +43,7 @@ type Props = {
     name: string
     filepath: string
     filepath_md: string
-    status: "uploading" | "completed" | "error"
-    error?: string
+    status: "uploading" | "completed"
   }[]
 }
 
@@ -83,7 +82,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
       sourcesToProcess.forEach(async (source) => {
         try {
-          if (attachments.some((att) => att.name === source.name && att.status !== "error")) {
+          if (attachments.some((att) => att.name === source.name)) {
             console.log(
               `Attachment "${source.name}" already exists or is being processed. Skipping add from SourcePreview.`,
             )
@@ -110,16 +109,6 @@ export default withSuspense(function ComposeMessage(props: Props) {
             `Failed to get download URL, fetch, or add source ${source.name} from key ${source.path}:`,
             error,
           )
-          setAttachments((prev) => [
-            ...prev,
-            {
-              name: source.name,
-              filepath: "",
-              filepath_md: "",
-              status: "error",
-              error: `Failed to process source: ${error.message}`,
-            },
-          ])
         }
       })
     }

@@ -1,16 +1,30 @@
 import { create } from "zustand"
 
-const usePendingAttachmentsStore = create((set, get) => ({
+interface PendingSource {
+  name: string;
+  path: string;
+}
+
+interface PendingAttachmentsState {
+  pendingSources: PendingSource[];
+  addPendingSource: (source: PendingSource) => void;
+  removePendingSource: (path: string) => void;
+  clearPendingSources: () => void;
+}
+
+const usePendingAttachmentsStore = create<PendingAttachmentsState>()((set, get) => ({
   // This store is to pass attachments from SourcePreview to the compose message component
 
-  pendingSources: [], // Array of { name: string, path: string }
+  pendingSources: [],
 
   addPendingSource: (source) => {
-    // Check if source path already exists to prevent duplicates
+    // Check if source path already exists using the state getter 'get()'
     if (!get().pendingSources.some((s) => s.path === source.path)) {
       set((state) => ({
         pendingSources: [...state.pendingSources, source],
       }))
+    } else {
+        console.warn(`Attempted to add duplicate pending source path: ${source.path}`)
     }
   },
 
