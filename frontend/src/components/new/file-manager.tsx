@@ -24,6 +24,7 @@ import {
 } from "@tabler/icons-react"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
+import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -59,6 +60,7 @@ export default function FileManager() {
       preProcessFile: undefined,
       onDeleteFile: deleteFileFromKnowledgeBase,
     })
+  const router = useRouter()
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
@@ -248,7 +250,15 @@ export default function FileManager() {
                     setSelectedFiles([])
                     setCurrentPath(currentPath.concat([file.name]))
                   } else {
-                    // onFileSelect?.(file)
+                    const fileExtension = file.name.split(".").pop()?.toLowerCase()
+                    if (fileExtension === "tc") {
+                      const params = new URLSearchParams()
+                      params.set("documentUrl", file.path)
+                      params.set("mode", "editor")
+                      router.push(`/chat?${params.toString()}`)
+                    } else {
+                      console.log(`Cannot open file type: .${fileExtension}`)
+                    }
                   }
                 }}
                 onClick={(e) => {
