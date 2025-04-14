@@ -122,7 +122,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
     let chatId = searchParams.get("chatId")
 
     if (!chatId) {
-      const chat = await apiClient.post("chat").json<{ id: string; name: string }>()
+      const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
       chatId = chat.id
       if (pathname !== "/chat") {
         sessionStorage.setItem("message", JSON.stringify(args))

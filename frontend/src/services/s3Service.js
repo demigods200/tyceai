@@ -92,7 +92,7 @@ export async function uploadToKnowledgeBase(file, path, onProgress = null) {
   formData.append("file", file)
   formData.append("path", path)
 
-  const response = await kyClient.post("knowledge-base-document", { body: formData }).json()
+  const response = await kyClient.post("knowledge-base-document/", { body: formData }).json()
   onProgress?.(file.name, 100)
   return response
 }
