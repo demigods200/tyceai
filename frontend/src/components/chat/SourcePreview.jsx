@@ -1,12 +1,15 @@
 "use client"
 
-import { IconChevronRight, IconFileText, IconPlus, IconDownload } from "@tabler/icons-react"
 import { useMemo } from "react"
+import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
+import { IconChevronRight, IconDownload, IconFileText, IconPlus } from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
 export default function SourcePreview({ children }) {
+  const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)
+
   const getFilename = (path) => {
     if (!path || typeof path !== "string") return "Invalid source"
     return path.split("/").pop()
@@ -26,6 +29,15 @@ export default function SourcePreview({ children }) {
     }
   }, [children])
 
+  const handleAddSource = (sourcePath) => {
+    const filename = getFilename(sourcePath)
+    if (filename !== "Invalid source") {
+      addPendingSource({ name: filename, path: sourcePath })
+    } else {
+      console.error("SourcePreview: Could not add invalid source path:", sourcePath)
+    }
+  }
+
   return (
     <Dialog>
       <DialogTrigger className="cursor-pointer" asChild>
@@ -42,8 +54,7 @@ export default function SourcePreview({ children }) {
             sources.map((source, index) => (
               <div
                 key={index}
-                className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2"
-              >
+                className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2">
                 <div className="flex items-center gap-3 overflow-hidden">
                   <IconFileText className="h-5 w-5 text-gray-500 flex-shrink-0" />
                   <span className="text-sm text-gray-700 truncate" title={getFilename(source)}>
@@ -56,16 +67,15 @@ export default function SourcePreview({ children }) {
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
                     aria-label={`Add source ${getFilename(source)}`}
-                  >
+                    onClick={() => handleAddSource(source)}>
                     <IconPlus className="h-4 w-4" />
-                    <span >Add</span>
+                    <span>Add</span>
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
-                    aria-label={`Download source ${getFilename(source)}`}
-                  >
+                    aria-label={`Download source ${getFilename(source)}`}>
                     <IconDownload className="h-4 w-4" />
                     <span>Download</span>
                   </Button>

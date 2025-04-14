@@ -5,8 +5,8 @@ import { IconFile } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
 import ChatMarkdown from "./ChatMarkdown"
-import ToolMessage from "./tools"
 import SourcePreview from "./SourcePreview"
+import ToolMessage from "./tools"
 
 type AssistantMessageProps = AssistantMessage & { toolResponse: boolean; toolResponseContent: string }
 type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
@@ -36,8 +36,7 @@ function AssistantMessage({ content, toolResponseContent }: AssistantMessageProp
   }
 
   return (
-    <div
-      className={cn("flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white")}>
+    <div className={cn("flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white")}>
       <div className="flex flex-col gap-6 w-full items-start">
         <ChatMarkdown>{content}</ChatMarkdown>
         {toolResponseContent && <SourcePreview>{toolResponseContent}</SourcePreview>}

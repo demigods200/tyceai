@@ -6,6 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
+import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
+import { getDownloadUrl } from "@/services/s3Service"
 import { ChatMessage } from "@/types/chat"
 import {
   IconArrowForward,
@@ -41,7 +43,8 @@ type Props = {
     name: string
     filepath: string
     filepath_md: string
-    status: "uploading" | "completed"
+    status: "uploading" | "completed" | "error"
+    error?: string
   }[]
 }
 
@@ -58,6 +61,8 @@ export default withSuspense(function ComposeMessage(props: Props) {
   let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const { sendMessage, isLoading } = useChat()
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
+  const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
+  const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
 
   useEffect(() => {
     let timeout = null
@@ -70,6 +75,55 @@ export default withSuspense(function ComposeMessage(props: Props) {
     }
     return () => clearTimeout(timeout)
   }, [])
+
+  useEffect(() => {
+    if (pendingSources.length > 0) {
+      const sourcesToProcess = [...pendingSources]
+      sourcesToProcess.forEach((source) => removePendingSource(source.path))
+
+      sourcesToProcess.forEach(async (source) => {
+        try {
+          if (attachments.some((att) => att.name === source.name && att.status !== "error")) {
+            console.log(
+              `Attachment "${source.name}" already exists or is being processed. Skipping add from SourcePreview.`,
+            )
+            return
+          }
+
+          const { url: downloadUrl } = await getDownloadUrl(source.path)
+
+          if (!downloadUrl) {
+            throw new Error(`Failed to get download URL for ${source.path}`)
+          }
+
+          const response = await fetch(downloadUrl)
+          if (!response.ok) {
+            throw new Error(`HTTP error! status: ${response.status} fetching from presigned URL for ${source.path}`)
+          }
+          const blob = await response.blob()
+          const fileType = blob.type || "application/octet-stream"
+          const file = new File([blob], source.name, { type: fileType })
+
+          await addAttachments([file])
+        } catch (error) {
+          console.error(
+            `Failed to get download URL, fetch, or add source ${source.name} from key ${source.path}:`,
+            error,
+          )
+          setAttachments((prev) => [
+            ...prev,
+            {
+              name: source.name,
+              filepath: "",
+              filepath_md: "",
+              status: "error",
+              error: `Failed to process source: ${error.message}`,
+            },
+          ])
+        }
+      })
+    }
+  }, [pendingSources, removePendingSource, addAttachments, attachments])
 
   async function onSend(args: {
     message: string
