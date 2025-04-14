@@ -44,7 +44,7 @@ export default function EditTool({ args }: ToolMessageProps) {
     <div className="my-2 space-y-2">
       <div className={cn("flex item-center text-xs text-[#9D9EB2] gap-1")}>
         <IconArrowForward className="size-4" />
-        {documentUrl.split("/").at(-1)} {functionArguments.node_id}
+        {documentUrl.split("/").at(-1)}
       </div>
       <div className="bg-[#F7F7F7] rounded-2xl p-4 relative flex flex-col gap-2 items-end">
         <div className="w-full">
