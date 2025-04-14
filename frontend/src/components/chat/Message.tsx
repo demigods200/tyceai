@@ -8,7 +8,7 @@ import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
 import ToolMessage from "./tools"
 
-type AssistantMessageProps = AssistantMessage & { toolResponse: boolean; toolResponseContent: string }
+type AssistantMessageProps = AssistantMessage & { toolResponseContent: string }
 type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
 
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
