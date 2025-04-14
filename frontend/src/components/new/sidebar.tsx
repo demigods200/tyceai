@@ -123,7 +123,6 @@ export default withSuspense(function Sidebar() {
     return `/chat?${params.toString()}`
   }
 
-
   return (
     <SidebarComponent
       collapsible="icon"

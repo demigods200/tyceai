@@ -76,7 +76,7 @@ export default function GoogleDrivePicker({
   const googleMimes = ["application/vnd.google-apps.document"]
   const supportedMimes = S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]
     .map((ext) => mime.getType(ext))
-    .join(",")
+    .filter(Boolean)
     .concat(...googleMimes)
 
   return (

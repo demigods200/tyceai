@@ -6,6 +6,7 @@ import { ImperativePanelGroupHandle } from "react-resizable-panels"
 import Editor from "@/components/editor/Editor"
 import ComposeMessage from "@/components/new/compose-message"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
+import { cn } from "@/lib/utils"
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
 
@@ -48,7 +49,11 @@ export default function Chat({
         </ResizablePanel>
         <ResizableHandle />
         <ResizablePanel defaultSize={chat}>
-          <div className="container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full border-l border-l-gray-200 ">
+          <div
+            className={cn(
+              "container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full",
+              mode === "both" && "border-l border-l-gray-200",
+            )}>
             <ChatMessages chatId={chatId} />
             <ComposeMessage placeholder="Ask Anything, use + to add resources" />
           </div>

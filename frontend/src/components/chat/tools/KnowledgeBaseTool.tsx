@@ -9,12 +9,12 @@ export default function KnowledgeBaseTool({ name, args, content }: ToolMessagePr
     <div className="flex items-start gap-4 w-full px-4 bg-white backdrop-blur-sm">
       <Accordion type="single" collapsible>
         <AccordionItem value={name} className="border-b-0">
-          <AccordionTrigger className="flex items-center justify-between transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-xs text-[#9D9EB2]">
-            <IconChevronRight className="size-4 shrink-0 transition-transform duration-200" />
-            <IconBook className="size-4 mr-1" />
-            Search Knowledge
+          <AccordionTrigger className="flex items-center justify-between mb-4 transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
+            <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
+            <IconBook className="size-5 mr-1" />
+            Search Query
           </AccordionTrigger>
-          <AccordionContent className="text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down text-[#9D9EB2]">
+          <AccordionContent className="text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down text-gray-500">
             {String(args?.query_text)}
           </AccordionContent>
         </AccordionItem>
