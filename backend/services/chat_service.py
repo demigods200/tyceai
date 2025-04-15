@@ -36,7 +36,7 @@ class ChatService:
         ]
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant called Tyce, you help employees of companies."""
+        system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
         return system_prompt
 
     async def get_template_content(self, template_url: str) -> str:
@@ -175,6 +175,7 @@ class ChatService:
             tools=self.tools,
             tool_choice=openai_tool_choice,
             parallel_tool_calls=False,
+            timeout=300,
         )
 
         tool_calls: list[dict[str, Any]] = []

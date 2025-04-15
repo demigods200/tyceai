@@ -56,7 +56,8 @@ edit_tool: ToolDefinition = {
                         "content": {
                             "type": "string",
                             "description": "HTML content that represents the original state of the node which will be deleted or replaced."
-                            "Can only be in HTML format, no markdown format at all!"
+                            "Can only be in HTML format, no markdown format anywhere at all!"
+                            "It has to be a valid HTML content!"
                             "Do not return empty HTML tags."
                             "Return an empty string only if you are not deleting anything, i.e. only inserting.",
                         },
@@ -69,8 +70,10 @@ edit_tool: ToolDefinition = {
                     "properties": {
                         "content": {
                             "type": "string",
-                            "description": "New HTML content to be inserted. Provide an empty string if only deleting."
-                            "Can only be in HTML format, no markdown format at all!"
+                            "description": "New HTML content that will be inserted. Provide an empty string if only deleting."
+                            "Can only be in HTML format, no markdown format anywhere at all!"
+                            "It has to be a valid HTML content!"
+                            "Make use of heading <h1>, <h2>, <h3>, <h4>, <h5>, <h6> tags to structure the content as well as line break <br> tag to separate the content if it's appropriate."
                             "Return an empty string only if you are not inserting anything, i.e. only deleting.",
                         },
                     },
