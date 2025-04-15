@@ -121,7 +121,8 @@ export default function Editor({ documentUrl }) {
           // noun: ["animals", "business", "food", "place", "technology", "thing"],
         },
       })
-      const newDocumentName = `New ${slug} Document.${TyceFile.Document}`
+      // const newDocumentName = `New ${slug} Document.${TyceFile.Document}`
+      const newDocumentName = "New Document." + TyceFile.Document
       const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
       documentUrl = newDocumentKey
       const params = new URLSearchParams(searchParams.toString())
