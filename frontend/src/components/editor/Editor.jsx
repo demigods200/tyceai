@@ -113,15 +113,15 @@ export default function Editor({ documentUrl }) {
 
     if (!documentUrl) {
       // lazy initialize document
-      const slug = generateSlug(2, {
+      const slug = generateSlug(1, {
         format: "Title",
-        partsOfSpeech: ["adjective", "noun"],
+        partsOfSpeech: ["adjective"], // "noun"],
         categories: {
           adjective: ["appearance", "color", "condition", "personality", "size"],
-          noun: ["animals", "business", "food", "place", "technology", "thing"],
+          // noun: ["animals", "business", "food", "place", "technology", "thing"],
         },
       })
-      const newDocumentName = `New ${slug}.${TyceFile.Document}`
+      const newDocumentName = `New ${slug} Document.${TyceFile.Document}`
       const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
       documentUrl = newDocumentKey
       const params = new URLSearchParams(searchParams.toString())

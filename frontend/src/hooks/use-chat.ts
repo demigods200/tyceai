@@ -39,6 +39,7 @@ export function useChat(chatId?: string) {
         searchParams: {
           tool_choice: toolChoice,
         },
+        timeout: 100000,
       })
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
