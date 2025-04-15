@@ -56,7 +56,7 @@ export default withSuspense(function Sidebar() {
   const [openPopover, setOpenPopover] = useState(false)
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
-  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
+  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const router = useRouter()
 
   const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
@@ -323,14 +323,14 @@ export default withSuspense(function Sidebar() {
               <Link href="/profile">
                 <Avatar className="size-7 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />
-                  <AvatarFallback className="rounded-lg">
+                  <AvatarFallback className="rounded-lg capitalize bg-[#C8E3FF]">
                     {firstName[0]}
                     {lastName[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{user?.user_metadata?.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+                  <span className="truncate font-medium">{user?.user_metadata?.name ?? user?.email}</span>
+                  <span className="truncate text-xs text-muted-foreground">{Boolean(user?.user_metadata?.name) && user?.email}</span>
                 </div>
               </Link>
             </SidebarMenuButton>
