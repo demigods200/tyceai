@@ -237,27 +237,14 @@
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
     z-index: 10;
     transition: opacity 0.15s ease-in-out;
-    pointer-events: none;
   }
 
   .ai-edit-wrapper:hover .ai-edit-actions {
     pointer-events: auto;
   }
 
-  /* .ai-edit-actions button { */
-  /*   padding: 2px 8px; */
-  /*   font-size: 0.8rem; */
-  /*   line-height: 1.2; */
-  /*   cursor: pointer; */
-  /*   border: 1px solid #ccc; */
-  /*   border-radius: 3px; */
-  /*   background-color: #f8f8f8; */
-  /*   white-space: nowrap; */
-  /* } */
-
   .edit-accept-btn {
     font-family: Inter;
-    cursor: pointer;
     @apply rounded-lg bg-[#DFF7DF] text-[#3D663D] py-1.5 px-3 font-medium text-sm cursor-pointer hover:bg-[#DFF0DF];
   }
 
