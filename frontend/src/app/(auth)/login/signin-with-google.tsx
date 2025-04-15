@@ -13,7 +13,7 @@ export default function SigninWithGoogle({ children }: { children: React.ReactNo
   useEffect(() => {
     supabase.auth.getUser().then((response) => {
       if (response.data.user) {
-        router.push("/home")
+        router.push("/")
       }
     })
   }, [router, supabase.auth])

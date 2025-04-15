@@ -109,17 +109,18 @@ export default withSuspense(function Sidebar() {
     setDisplayedChatCount((prevCount) => prevCount + ITEMS_PER_PAGE)
   }
 
-  const getDocumentLink = (filePath: string): string => {
-    const pathParts = filePath.split("/")
-    if (pathParts.length <= 1) return "/files"
-    const fileName = pathParts.slice(-2).join("/")
+  const getDocumentLink = (filePath?: string): string => {
     const params = new URLSearchParams(searchParams.toString())
     if (!params.get("mode")) {
       params.set("mode", "editor")
     } else if (params.get("mode") === "chat") {
       params.set("mode", "both")
     }
-    params.set("documentUrl", fileName)
+    if (filePath) {
+      params.set("documentUrl", filePath)
+    } else {
+      params.delete("documentUrl")
+    }
     return `/chat?${params.toString()}`
   }
 
@@ -176,7 +177,10 @@ export default withSuspense(function Sidebar() {
                     variant="ghost"
                     asChild
                     className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
-                    onClick={() => {}}>
+                    onClick={() => {
+                      const link = getDocumentLink()
+                      router.push(link)
+                    }}>
                     <Link href="/chat?mode=editor">
                       <IconFile />
                       Draft a Document
@@ -230,17 +234,22 @@ export default withSuspense(function Sidebar() {
                 !documentsError &&
                 documentsToShow.map((doc) => (
                   <SidebarMenuItem key={doc.file_path}>
-                    <SidebarMenuButton className="text-nowrap h-8" asChild>
-                      <Link href={getDocumentLink(doc.file_path)} title={doc.file_name}>
-                        {doc.file_name.replace(".json", "")}
-                      </Link>
+                    <SidebarMenuButton
+                      className="text-nowrap h-8"
+                      onClick={() => {
+                        const link = getDocumentLink(doc.file_path)
+                        router.push(link)
+                      }}>
+                      {doc.file_name.replace(".json", "")}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
 
               {!isLoadingDocuments && !documentsError && displayedDocCount < documentsResponse.documents.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreDocuments}>
+                  <SidebarMenuButton
+                    className="h-8 text-blue-600 hover:text-blue-700 text-nowrap"
+                    onClick={showMoreDocuments}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -248,7 +257,7 @@ export default withSuspense(function Sidebar() {
 
               {!isLoadingDocuments && !documentsError && documentsResponse.documents.length === 0 && (
                 <SidebarMenuItem>
-                  <span className="text-xs text-muted-foreground px-3 py-2">No recent documents</span>
+                  <span className="text-xs text-muted-foreground px-3 py-2 text-nowrap">No recent documents</span>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
@@ -271,17 +280,22 @@ export default withSuspense(function Sidebar() {
               {!isLoadingChats &&
                 chatsToShow.map((chat) => (
                   <SidebarMenuItem key={chat.id}>
-                    <SidebarMenuButton className="text-nowrap h-8" asChild>
-                      <Link href={getChatLink(chat.id)} title={chat.name || "Untitled Chat"}>
-                        {chat.name || "Untitled Chat"}
-                      </Link>
+                    <SidebarMenuButton
+                      className="text-nowrap h-8"
+                      onClick={() => {
+                        const link = getChatLink(chat.id)
+                        router.push(link)
+                      }}>
+                      {chat.name || "Untitled Chat"}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
 
               {!isLoadingChats && displayedChatCount < allChats.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreChats}>
+                  <SidebarMenuButton
+                    className="h-8 text-blue-600 hover:text-blue-700 text-nowrap"
+                    onClick={showMoreChats}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -289,7 +303,7 @@ export default withSuspense(function Sidebar() {
 
               {!isLoadingChats && allChats.length === 0 && (
                 <SidebarMenuItem>
-                  <span className="text-xs text-muted-foreground px-3 py-2">No recent chats</span>
+                  <span className="text-xs text-muted-foreground px-3 py-2 text-nowrap">No recent chats</span>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
