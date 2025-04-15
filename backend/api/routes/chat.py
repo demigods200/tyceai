@@ -175,9 +175,6 @@ async def send_message(
                 messages.append(assistant_db_message)
 
             if tool_calls := assistant_msg.get("tool_calls"):
-                logger.warning(
-                    json.loads(tool_calls[0].get("function").get("arguments")).get("insert_operation").get("content")
-                )
                 tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
                 for idx, tool_message in enumerate(tool_messages):
                     # taking content out before sending to user and db
