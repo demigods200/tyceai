@@ -201,7 +201,7 @@ export default function FileManager() {
                   if (!checked) {
                     setSelectedFiles([])
                   } else {
-                    setSelectedFiles(files.map((file) => file.path))
+                    setSelectedFiles(files.map((file) => file.name))
                   }
                 }}
               />
@@ -294,16 +294,18 @@ export default function FileManager() {
                       }
                     }
                   }}>
-                  <div className="place-items-center w-10">
+                  <div className="place-items-center w-10" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       className="block"
                       checked={selectedFiles.includes(file.name)}
                       onCheckedChange={(checked) => {
-                        if (checked && selectedFiles.includes(file.name)) {
-                          setSelectedFiles((oldFiles) => oldFiles.concat([file.name]))
-                        } else {
-                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
-                        }
+                        setSelectedFiles((oldFiles) => {
+                          if (checked && selectedFiles.includes(file.name)) {
+                            return oldFiles.filter((fl) => fl !== file.name)
+                          } else {
+                            return oldFiles.concat([file.name])
+                          }
+                        })
                       }}
                     />
                   </div>

@@ -140,7 +140,11 @@ export default async function Profile() {
               <h3>Credits</h3>
               <p className="font-semibold text-2xl">100/100</p>
             </div>
-            <Button variant="outline" className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white">Buy More</Button>
+            <Button
+              variant="outline"
+              className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white">
+              Buy More
+            </Button>
           </div>
         </TabsContent>
         <TabsContent value="security">

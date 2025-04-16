@@ -330,7 +330,9 @@ export default withSuspense(function Sidebar() {
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-medium">{user?.user_metadata?.name ?? user?.email}</span>
-                  <span className="truncate text-xs text-muted-foreground">{Boolean(user?.user_metadata?.name) && user?.email}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {Boolean(user?.user_metadata?.name) && user?.email}
+                  </span>
                 </div>
               </Link>
             </SidebarMenuButton>

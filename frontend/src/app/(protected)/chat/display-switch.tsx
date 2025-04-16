@@ -14,7 +14,7 @@ const DisplaySwitch = React.forwardRef<
     mode: "chat" | "editor" | "both"
     setupSplits: (newMode: "chat" | "editor" | "both") => void
   }
->(({ className, mode = "chat",  setupSplits, ...props }, ref) => {
+>(({ className, mode = "chat", setupSplits, ...props }, ref) => {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()

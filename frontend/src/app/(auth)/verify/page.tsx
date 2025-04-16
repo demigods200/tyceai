@@ -28,9 +28,7 @@ export default async function Verify() {
         </Button>
 
         <h1 className="text-xl font-medium text-[#333333] mb-2">Verify your email</h1>
-        <p className="text-sm text-[#4f4f4f] mb-6">
-          Enter the verification code we sent to your email
-        </p>
+        <p className="text-sm text-[#4f4f4f] mb-6">Enter the verification code we sent to your email</p>
         <VerifyForm />
       </div>
 
