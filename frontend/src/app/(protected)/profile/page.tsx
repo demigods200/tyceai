@@ -36,7 +36,7 @@ export default async function Profile() {
   const userResponse = await supabase.auth.getUser()
   const userInfo = userResponse.data.user
   if (!userInfo) {
-    redirect("/")
+    redirect("/login")
   }
 
   const [firstName, lastName] = userInfo.user_metadata?.name?.split(" ") ?? ["", ""]

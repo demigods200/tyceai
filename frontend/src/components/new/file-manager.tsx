@@ -76,7 +76,7 @@ export default function FileManager() {
       <header className="flex items-center justify-between">
         <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
         <div className="flex items-center gap-3">
-          <Button size="icon" variant="outline" className="[&_svg]:size-6 p-3">
+          <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3">
             <IconSearch strokeWidth={1.5} />
           </Button>
           <Popover>
@@ -171,7 +171,7 @@ export default function FileManager() {
               Type
               <IconCaretDownFilled />
             </Button>
-            <Button size="icon" variant="outline" className="[&_svg]:size-6 p-3 bg-[#F6F7F8]">
+            <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3 bg-[#F6F7F8]">
               <IconSortDescending />
             </Button>
           </div>

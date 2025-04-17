@@ -55,7 +55,7 @@ export default function UploadProgress({ fileProgress }: { fileProgress: Record<
             Uploading {files.length} File{files.length > 1 && "s"}
           </DialogTitle>
         </DialogHeader>
-        <ScrollArea viewportClassName="p-4 max-h-72 w-md [&>div]:space-y-2">
+        <ScrollArea viewportClassName="p-4 max-h-72 [&>div]:flex! [&>div]:flex-col [&>div]:gap-2">
           {files.map(([fileName, progress], idx) => {
             const ext = fileName.split(".").at(-1)
             const stem = fileName.split(".").slice(0, -1).join(".")

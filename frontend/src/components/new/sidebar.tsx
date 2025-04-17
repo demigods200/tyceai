@@ -27,6 +27,7 @@ import { withSuspense } from "../shared/withSuspense"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { ScrollArea } from "../ui/scroll-area"
 import { Separator } from "../ui/separator"
 
 interface DocumentListItem {
@@ -248,7 +249,7 @@ export default withSuspense(function Sidebar() {
               {!isLoadingDocuments && !documentsError && displayedDocCount < documentsResponse.documents.length && (
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    className="h-8 text-blue-600 hover:text-blue-700 text-nowrap"
+                    className="h-8 font-medium text-primary hover:text-blue-700 text-nowrap"
                     onClick={showMoreDocuments}>
                     See More
                   </SidebarMenuButton>
@@ -286,7 +287,7 @@ export default withSuspense(function Sidebar() {
                         const link = getChatLink(chat.id)
                         router.push(link)
                       }}>
-                      {chat.name || "Untitled Chat"}
+                      <span className="truncate">{chat.name || "Untitled Chat"}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
@@ -294,7 +295,7 @@ export default withSuspense(function Sidebar() {
               {!isLoadingChats && displayedChatCount < allChats.length && (
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    className="h-8 text-blue-600 hover:text-blue-700 text-nowrap"
+                    className="h-8 font-medium text-primary hover:text-blue-700 text-nowrap"
                     onClick={showMoreChats}>
                     See More
                   </SidebarMenuButton>

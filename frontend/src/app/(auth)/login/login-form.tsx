@@ -4,15 +4,17 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
-import { useMutation } from "@tanstack/react-query"
+import { isServer, useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import Link from "next/link"
 
 export default function LoginForm() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
-  const { mutate, error, isPending, isError } = useMutation({
+  const supabaseError = new URLSearchParams(!isServer && window.location.hash)
+  let { mutate, error, isPending, isError } = useMutation({
     async mutationFn(formData: FormData) {
       const email = formData.get("email").toString()
       const password = formData.get("password").toString()
@@ -27,6 +29,11 @@ export default function LoginForm() {
       router.push("/")
     },
   })
+
+  if (supabaseError.get("error_description")) {
+    error = new Error(supabaseError.get("error_description"))
+    isError = true
+  }
 
   return (
     <form
@@ -89,11 +96,11 @@ export default function LoginForm() {
           </div>
         </div>
       </div>
-      <a href="#" className="text-sm font-bold underline text-[#4f4f4f] mt-3 inline-block">
+      <Link href="/forgot" className="text-sm font-bold underline text-[#4f4f4f] mt-3 inline-block">
         Forgot your password?
-      </a>
+      </Link>
 
-      <Button className="mt-6" disabled={isPending}>
+      <Button variant="primary" className="mt-6" disabled={isPending}>
         {isPending && <IconLoader2 className="animate-spin" />}
         Login
       </Button>
