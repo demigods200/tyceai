@@ -57,7 +57,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const searchParams = useSearchParams()
   const token = useGoogleToken()
   const router = useRouter()
-  let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
+  const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const { sendMessage, isLoading } = useChat()
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
@@ -136,7 +136,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
     // at this point chatId exists
 
-    let payload: ChatMessage = {
+    const payload: ChatMessage = {
       id: crypto.randomUUID(),
       role: "user" as const,
       content: args.message,

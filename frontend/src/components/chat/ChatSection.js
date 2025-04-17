@@ -70,7 +70,7 @@ function ChatSection({ containerClassName = "", documentUrl }) {
 
     initializeChat()
     return () => abortController.abort("unmounting")
-  }, [chatId])
+  }, [chatId, setMessages, onSendMessage, toolChoice])
 
   const uploadEditorContent = async (filename, jsonContent, flatContent) => {
     // Create JSON file from editor content
@@ -232,7 +232,7 @@ function ChatSection({ containerClassName = "", documentUrl }) {
   // Scroll on new messages or when streaming
   useEffect(() => {
     scrollToBottom()
-  }, [messages])
+  }, [messages, scrollToBottom])
   /* END - Scrolling behaviour */
 
   return (

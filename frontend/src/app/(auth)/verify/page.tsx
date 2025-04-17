@@ -8,7 +8,7 @@ import { IconArrowLeft, IconPhotoCancel } from "@tabler/icons-react"
 import { Button } from "@/components/ui/button"
 import VerifyForm from "./verify-form"
 
-export default async function Verify({ searchParams }) {
+export default async function Verify({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
   const supabase = createServerComponentClient({ cookies })
   const userResponse = await supabase.auth.getUser()
   const userInfo = userResponse.data.user
@@ -16,7 +16,7 @@ export default async function Verify({ searchParams }) {
     redirect("/")
   }
 
-  const email = searchParams?.email || ""
+  const { email = "" } = await searchParams
 
   if (!email) {
     redirect("/signup")

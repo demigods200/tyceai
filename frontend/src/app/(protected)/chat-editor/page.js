@@ -135,7 +135,7 @@ function ChatEditorPage() {
         setDisplayMode(DISPLAY_STATES.EDITOR)
       }
     }
-  }, [searchParams, createNewDocument])
+  }, [searchParams, createNewDocument, displayMode])
 
   // Handle mouse events for resizing
   const handleMouseDown = (e) => {

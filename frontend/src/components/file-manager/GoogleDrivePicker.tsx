@@ -81,22 +81,22 @@ export default function GoogleDrivePicker({
 
   return (
     token && (
-      //@ts-ignore
+      // @ts-expect-error why?
       <drive-picker
         ref={ref}
         oauth-token={token}
         client-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}
         multiselect
         title={title}>
-        {/* @ts-ignore */}
+        {/* @ts-expect-error why? */}
         <drive-picker-docs-view
           enable-drives="default"
           include-folders="true"
           mime-types={supportedMimes}
           select-folder-enabled="true"
-          // @ts-ignore
+          // @ts-expect-error why?
           view-id="DOCUMENTS"></drive-picker-docs-view>
-        {/* @ts-ignore */}
+        {/* @ts-expect-error why? */}
       </drive-picker>
     )
   )

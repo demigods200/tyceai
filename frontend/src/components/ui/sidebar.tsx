@@ -112,7 +112,7 @@ const SidebarProvider = React.forwardRef<
       <TooltipProvider delayDuration={0}>
         <div
           style={{
-            // @ts-ignore
+            // @ts-expect-error why?
             "--sidebar-width": SIDEBAR_WIDTH,
             "--sidebar-width-icon": SIDEBAR_WIDTH_ICON,
             ...style,
@@ -157,7 +157,7 @@ const Sidebar = React.forwardRef<
           data-mobile="true"
           className="w-(--sidebar-width) bg-sidebar p-0 text-sidebar-foreground [&>button]:hidden"
           style={{
-            // @ts-ignore
+            // @ts-expect-error why?
             "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
           }}
           side={side}>

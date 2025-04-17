@@ -31,7 +31,7 @@ export async function GET(request) {
 
     // Success case - we have a valid session
     return NextResponse.redirect(`${requestUrl.origin}/auth/email-verification?status=success`)
-  } catch (error) {
+  } catch {
     return NextResponse.redirect(
       `${requestUrl.origin}/auth/email-verification?status=error&message=${encodeURIComponent("Invalid or expired link")}`,
     )
