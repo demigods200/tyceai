@@ -18,15 +18,15 @@ export default async function Register() {
 
   return (
     <div className="flex h-screen">
-      <div className="w-full md:w-2/5 flex flex-col p-10 md:p-16">
+      <div className="w-full md:w-2/5 flex flex-col justify-center p-10 md:p-16 min-h-screen relative -top-30">
         <div className="mb-6">
-          <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
+          <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} className="rounded-lg" />
         </div>
 
-        <h1 className="text-2xl font-medium text-[#333333] mb-2">Let&apos;s create your Tyce account</h1>
-        <p className="text-sm text-[#4f4f4f] mb-8">
+        <h1 className="text-2xl font-semibold text-[#333333] mb-2">Let&apos;s create your Tyce account</h1>
+        <p className="text-md text-[#4f4f4f] mb-8">
           Already a member?{" "}
-          <Link href="/login" className="text-[#333333] font-medium underline">
+          <Link href="/login" className="text-[#333333] font-semibold underline">
             Login
           </Link>
         </p>
@@ -40,17 +40,6 @@ export default async function Register() {
         </div>
 
         <RegisterForm />
-
-        <p className="mt-4 text-sm text-[#828282]">
-          By clicking on “Next” or “Sign up with google” you agree to{" "}
-          <Link href="#" className="text-[#333333]">
-            Terms of use
-          </Link>{" "}
-          and acknowledge you have ready and understand our{" "}
-          <Link href="#" className="text-[#333333]">
-            Privacy Policy
-          </Link>
-        </p>
       </div>
 
       <div className="hidden md:flex md:w-3/5 bg-[#f2f2f2] flex-col items-center justify-center p-16 relative">

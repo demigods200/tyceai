@@ -37,6 +37,7 @@ class GoogleDriveCreds(Base):
 class KnowledgeBaseDocument(Base):
     __tablename__: str = "knowledge_base_documents"
 
+    # TODO: add user_id
     file_path: Mapped[str] = mapped_column(Text, primary_key=True)
     id: Mapped[int] = mapped_column(Identity(always=True), nullable=False)
     file_name: Mapped[str] = mapped_column(Text, nullable=False)

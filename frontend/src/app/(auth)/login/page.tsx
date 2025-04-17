@@ -11,21 +11,22 @@ export default async function Login() {
   const supabase = createServerComponentClient({ cookies })
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
+
   if (userInfo) {
     redirect("/")
   }
 
   return (
     <div className="flex h-screen">
-      <div className="w-full md:w-2/5 flex flex-col p-10 md:p-16">
+      <div className="w-full md:w-2/5 flex flex-col justify-center p-10 md:p-16 min-h-screen relative -top-30">
         <div className="mb-6">
-          <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
+          <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} className="rounded-lg" />
         </div>
 
-        <h1 className="text-2xl font-medium text-[#333333] mb-2">Welcome back to Tyce</h1>
-        <p className="text-sm text-[#4f4f4f] mb-8">
+        <h1 className="text-2xl font-semibold text-[#333333] mb-2">Welcome back to Tyce</h1>
+        <p className="text-md text-[#4f4f4f] mb-8">
           Don&apos;t have an account?{" "}
-          <a href="/register" className="text-[#333333] font-medium underline">
+          <a href="/register" className="text-[#333333] font-semibold underline">
             Sign Up
           </a>
         </p>
