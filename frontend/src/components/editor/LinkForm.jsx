@@ -50,9 +50,7 @@ export default function LinkForm() {
       </DialogHeader>
       <div className="flex items-center space-x-2 px-3">
         <div className="grid flex-1 gap-2">
-          <Label htmlFor="link">
-            Link
-          </Label>
+          <Label htmlFor="link">Link</Label>
           <Input id="link" type="url" name="link" placeholder="https://example.com" required />
         </div>
       </div>
@@ -63,7 +61,9 @@ export default function LinkForm() {
           </Button>
         </DialogClose>
         <DialogClose asChild>
-          <Button type="submit" variant="primary">Link</Button>
+          <Button type="submit" variant="primary">
+            Link
+          </Button>
         </DialogClose>
       </DialogFooter>
     </form>

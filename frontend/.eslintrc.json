@@ -1,5 +1,5 @@
 {
-  "extends": ["next/core-web-vitals", "plugin:@typescript-eslint/recommended"],
+  "extends": ["next/core-web-vitals", "plugin:@typescript-eslint/recommended", "prettier"],
   "plugins": ["import"],
   "rules": {
     "@typescript-eslint/no-unused-vars": "off",

@@ -8,7 +8,7 @@
 @theme {
   --font-inter: var(--font-inter), sans-serif;
 
-  --color-primary: #0140E1;
+  --color-primary: #0140e1;
   --color-secondary: #1a1d4c;
   --color-background: var(--background);
   --color-foreground: var(--foreground);

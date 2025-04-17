@@ -18,22 +18,22 @@ export default function EditorContextMenu() {
     {
       icon: <IconCut />,
       label: "Cut",
-      onClick: () => { },
+      onClick: () => {},
     },
     {
       icon: <IconCopy />,
       label: "Copy",
-      onClick: () => { },
+      onClick: () => {},
     },
     {
       icon: <IconClipboardTypography />,
       label: "Paste",
-      onClick: () => { },
+      onClick: () => {},
     },
     {
       icon: <IconClipboard />,
       label: "Paste without formatting",
-      onClick: () => { },
+      onClick: () => {},
     },
     {
       icon: <IconSelectAll />,

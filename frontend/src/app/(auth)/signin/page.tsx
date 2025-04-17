@@ -1,11 +1,11 @@
 import { cookies } from "next/headers"
 import Image from "next/image"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import SigninForm from "./signin-form"
 import SigninWithGoogle from "./signin-with-google"
-import Link from "next/link"
 
 export default async function Signin() {
   const supabase = createServerComponentClient({ cookies })
