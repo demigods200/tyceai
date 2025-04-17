@@ -48,9 +48,9 @@ export default function LinkForm() {
         <DialogTitle>Add Link</DialogTitle>
         <DialogDescription>Add your URL here</DialogDescription>
       </DialogHeader>
-      <div className="flex items-center space-x-2">
+      <div className="flex items-center space-x-2 px-3">
         <div className="grid flex-1 gap-2">
-          <Label htmlFor="link" className="sr-only">
+          <Label htmlFor="link">
             Link
           </Label>
           <Input id="link" type="url" name="link" placeholder="https://example.com" required />
@@ -63,7 +63,7 @@ export default function LinkForm() {
           </Button>
         </DialogClose>
         <DialogClose asChild>
-          <Button type="submit">Link</Button>
+          <Button type="submit" variant="primary">Link</Button>
         </DialogClose>
       </DialogFooter>
     </form>

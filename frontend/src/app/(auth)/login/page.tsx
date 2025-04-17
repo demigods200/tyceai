@@ -5,6 +5,7 @@ import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import LoginForm from "./login-form"
 import SigninWithGoogle from "./signin-with-google"
+import Link from "next/link"
 
 export default async function Login() {
   const supabase = createServerComponentClient({ cookies })
@@ -24,9 +25,9 @@ export default async function Login() {
         <h1 className="text-2xl font-medium text-[#333333] mb-2">Welcome back to Tyce</h1>
         <p className="text-sm text-[#4f4f4f] mb-8">
           Don&apos;t have an account?{" "}
-          <a href="/register" className="text-[#333333] font-medium underline">
+          <Link href="/register" className="text-[#333333] font-medium underline">
             Sign Up
-          </a>
+          </Link>
         </p>
 
         <SigninWithGoogle>Login with Google</SigninWithGoogle>

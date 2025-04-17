@@ -168,28 +168,25 @@ export default withSuspense(function Sidebar() {
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 hover:bg-neutral-900/90 hover:text-neutral-50 bg-primary text-neutral-50">
+                  <SidebarMenuButton className="justify-start h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
                 </PopoverTrigger>
-                <PopoverContent className="max-h-min w-52 p-0 rounded-lg" side="right" align="start">
+                <PopoverContent className="max-h-min w-52 p-1 rounded-lg" side="right" align="start">
                   <Button
                     variant="ghost"
-                    asChild
-                    className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
                       const link = getDocumentLink()
                       router.push(link)
                     }}>
-                    <Link href="/chat?mode=editor">
-                      <IconFile />
-                      Draft a Document
-                    </Link>
+                    <IconFile />
+                    Draft a Document
                   </Button>
                   <Button
                     variant="ghost"
-                    className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
                       const link = getChatLink()
                       router.push(link)

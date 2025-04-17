@@ -1,6 +1,5 @@
 import { IconPhoto } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { ImageIcon } from "lucide-react"
 
 import { Button } from "../ui/button"
 import {
@@ -23,7 +22,7 @@ export default function ImagePicker() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Toggle value="Link" pressed={false} aria-label="Toggle Image" size="sm">
+        <Toggle value="Image" pressed={false} aria-label="Toggle Image" size="sm">
           <IconPhoto />
         </Toggle>
       </DialogTrigger>
@@ -46,11 +45,9 @@ export default function ImagePicker() {
             <DialogTitle>Add Image</DialogTitle>
             <DialogDescription>Add your URL here</DialogDescription>
           </DialogHeader>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 px-2">
             <div className="grid flex-1 gap-2">
-              <Label htmlFor="image" className="sr-only">
-                Link
-              </Label>
+              <Label htmlFor="image">Image URL</Label>
               <Input id="image" name="image" placeholder="https://example.com/foo.jpg" />
             </div>
           </div>
@@ -61,7 +58,7 @@ export default function ImagePicker() {
               </Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button type="submit">Link</Button>
+              <Button type="submit" variant="primary">Link</Button>
             </DialogClose>
           </DialogFooter>
         </form>
