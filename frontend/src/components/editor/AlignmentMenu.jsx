@@ -36,7 +36,7 @@ export default function AlignmentMenu() {
           <Icon />
         </PopoverTrigger>
       </Toggle>
-      <PopoverContent className="w-52">
+      <PopoverContent className="w-min p-1">
         <ToggleGroup type="single" className="w-full" value={currentAlignment?.value ?? "left"}>
           {alignments.map((alignment) => (
             <ToggleGroupItem

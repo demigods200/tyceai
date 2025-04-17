@@ -101,20 +101,18 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
       validFiles = await Promise.all(validFiles.map((file) => preProcessFile(file, currentPath)))
     }
 
-    console.log({ uploadProgress })
     // Initialize progress for all files to 0
-    setUploadProgress((prev) => ({
-      ...prev,
-      ...Object.fromEntries(validFiles.map((file) => [file.path, 0])),
-    }))
+    setUploadProgress((prev) => {
+      return {
+        ...prev,
+        ...Object.fromEntries(validFiles.map((file) => [file.name, 0])),
+      }
+    })
 
     for (const file of validFiles) {
       try {
         const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
         await onUploadFile(file, filePath, (fileName, progress) => {
-          if (process.env.NODE_ENV !== "production") {
-            console.log(`File upload progress for ${fileName}: ${progress}`)
-          }
           setUploadProgress((prev) => ({ ...prev, [fileName]: progress }))
         })
       } catch (error) {

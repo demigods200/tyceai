@@ -12,9 +12,9 @@ const DisplaySwitch = React.forwardRef<
   React.ComponentRef<typeof Switch.Root>,
   React.ComponentPropsWithoutRef<typeof Switch.Root> & {
     mode: "chat" | "editor" | "both"
-    onModeChange: (sizes: number[]) => void
+    setupSplits: (newMode: "chat" | "editor" | "both") => void
   }
->(({ className, mode = "chat", onModeChange, ...props }, ref) => {
+>(({ className, mode = "chat", setupSplits, ...props }, ref) => {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -22,19 +22,15 @@ const DisplaySwitch = React.forwardRef<
 
   const setMode = (newMode: typeof mode) => {
     setModeState(newMode)
+    setupSplits(newMode)
     const params = new URLSearchParams(searchParams.toString())
     params.set("mode", newMode)
     router.replace(pathname + "?" + params.toString())
-    if (newMode === "editor") {
-      onModeChange([100, 0])
-    }
-    if (newMode === "chat") {
-      onModeChange([0, 100])
-    }
-    if (newMode === "both") {
-      onModeChange([65, 35])
-    }
   }
+
+  useEffect(() => {
+    setModeState(mode)
+  }, [mode])
 
   return (
     <div className={cn("flex gap-2 items-center max-w-min", className)}>

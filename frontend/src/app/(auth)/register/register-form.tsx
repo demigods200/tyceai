@@ -92,9 +92,9 @@ export default function RegisterForm() {
         </div>
       </div>
 
-      <Button className="mt-6" disabled={isPending}>
+      <Button variant="primary" className="mt-6" disabled={isPending}>
         {isPending && <IconLoader2 className="animate-spin" />}
-        Next
+        Register
       </Button>
     </form>
   )

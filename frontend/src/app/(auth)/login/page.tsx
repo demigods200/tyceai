@@ -2,10 +2,10 @@ import { cookies } from "next/headers"
 import Image from "next/image"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
-import { IconPhotoCancel } from "@tabler/icons-react"
 
 import LoginForm from "./login-form"
 import SigninWithGoogle from "./signin-with-google"
+import Link from "next/link"
 
 export default async function Login() {
   const supabase = createServerComponentClient({ cookies })
@@ -16,8 +16,8 @@ export default async function Login() {
   }
 
   return (
-    <div className="flex h-screen">
-      <div className="w-full md:w-2/5 flex flex-col p-10 md:p-16">
+    <div className="w-full md:w-2/5 flex flex-col p-10 md:p-16">
+      <div className="flex flex-col w-lg mx-auto">
         <div className="mb-6">
           <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
         </div>
@@ -25,9 +25,9 @@ export default async function Login() {
         <h1 className="text-2xl font-medium text-[#333333] mb-2">Welcome back to Tyce</h1>
         <p className="text-sm text-[#4f4f4f] mb-8">
           Don&apos;t have an account?{" "}
-          <a href="/register" className="text-[#333333] font-medium underline">
+          <Link href="/register" className="text-[#333333] font-medium underline">
             Sign Up
-          </a>
+          </Link>
         </p>
 
         <SigninWithGoogle>Login with Google</SigninWithGoogle>
@@ -39,23 +39,6 @@ export default async function Login() {
         </div>
 
         <LoginForm />
-      </div>
-
-      <div className="hidden md:flex md:w-3/5 bg-[#f2f2f2] flex-col items-center justify-center p-16 relative">
-        <div className="max-w-md flex flex-col items-center">
-          <div className="mb-6 relative">
-            <IconPhotoCancel />
-          </div>
-          <p className="text-center text-[#4f4f4f]">
-            Lorem ipsum dolor sit amet consectetur. Eget in dis malesuada sit sit lacus lacinia lectus elementum.
-          </p>
-        </div>
-
-        <div className="absolute bottom-10 flex space-x-2">
-          <div className="w-6 h-1.5 rounded-full bg-[#333333]"></div>
-          <div className="w-1.5 h-1.5 rounded-full bg-[#bdbdbd]"></div>
-          <div className="w-1.5 h-1.5 rounded-full bg-[#bdbdbd]"></div>
-        </div>
       </div>
     </div>
   )

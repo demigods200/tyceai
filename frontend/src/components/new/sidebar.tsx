@@ -27,6 +27,7 @@ import { withSuspense } from "../shared/withSuspense"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { ScrollArea } from "../ui/scroll-area"
 import { Separator } from "../ui/separator"
 
 interface DocumentListItem {
@@ -56,7 +57,7 @@ export default withSuspense(function Sidebar() {
   const [openPopover, setOpenPopover] = useState(false)
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
-  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
+  const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const router = useRouter()
 
   const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
@@ -109,17 +110,18 @@ export default withSuspense(function Sidebar() {
     setDisplayedChatCount((prevCount) => prevCount + ITEMS_PER_PAGE)
   }
 
-  const getDocumentLink = (filePath: string): string => {
-    const pathParts = filePath.split("/")
-    if (pathParts.length <= 1) return "/files"
-    const fileName = pathParts.slice(-2).join("/")
+  const getDocumentLink = (filePath?: string): string => {
     const params = new URLSearchParams(searchParams.toString())
     if (!params.get("mode")) {
       params.set("mode", "editor")
     } else if (params.get("mode") === "chat") {
       params.set("mode", "both")
     }
-    params.set("documentUrl", fileName)
+    if (filePath) {
+      params.set("documentUrl", filePath)
+    } else {
+      params.delete("documentUrl")
+    }
     return `/chat?${params.toString()}`
   }
 
@@ -166,25 +168,25 @@ export default withSuspense(function Sidebar() {
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 hover:bg-neutral-900/90 hover:text-neutral-50 bg-primary text-neutral-50">
+                  <SidebarMenuButton className="justify-start h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
                 </PopoverTrigger>
-                <PopoverContent className="max-h-min w-52 p-0 rounded-lg" side="right" align="start">
+                <PopoverContent className="max-h-min w-52 p-1 rounded-lg" side="right" align="start">
                   <Button
                     variant="ghost"
-                    asChild
-                    className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
-                    onClick={() => {}}>
-                    <Link href="/chat?mode=editor">
-                      <IconFile />
-                      Draft a Document
-                    </Link>
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
+                    onClick={() => {
+                      const link = getDocumentLink()
+                      router.push(link)
+                    }}>
+                    <IconFile />
+                    Draft a Document
                   </Button>
                   <Button
                     variant="ghost"
-                    className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
+                    className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
                       const link = getChatLink()
                       router.push(link)
@@ -230,17 +232,22 @@ export default withSuspense(function Sidebar() {
                 !documentsError &&
                 documentsToShow.map((doc) => (
                   <SidebarMenuItem key={doc.file_path}>
-                    <SidebarMenuButton className="text-nowrap h-8" asChild>
-                      <Link href={getDocumentLink(doc.file_path)} title={doc.file_name}>
-                        {doc.file_name.replace(".json", "")}
-                      </Link>
+                    <SidebarMenuButton
+                      className="text-nowrap h-8"
+                      onClick={() => {
+                        const link = getDocumentLink(doc.file_path)
+                        router.push(link)
+                      }}>
+                      {doc.file_name.replace(".json", "")}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
 
               {!isLoadingDocuments && !documentsError && displayedDocCount < documentsResponse.documents.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreDocuments}>
+                  <SidebarMenuButton
+                    className="h-8 font-medium text-primary hover:text-blue-700 text-nowrap"
+                    onClick={showMoreDocuments}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -248,7 +255,7 @@ export default withSuspense(function Sidebar() {
 
               {!isLoadingDocuments && !documentsError && documentsResponse.documents.length === 0 && (
                 <SidebarMenuItem>
-                  <span className="text-xs text-muted-foreground px-3 py-2">No recent documents</span>
+                  <span className="text-xs text-muted-foreground px-3 py-2 text-nowrap">No recent documents</span>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
@@ -271,17 +278,22 @@ export default withSuspense(function Sidebar() {
               {!isLoadingChats &&
                 chatsToShow.map((chat) => (
                   <SidebarMenuItem key={chat.id}>
-                    <SidebarMenuButton className="text-nowrap h-8" asChild>
-                      <Link href={getChatLink(chat.id)} title={chat.name || "Untitled Chat"}>
-                        {chat.name || "Untitled Chat"}
-                      </Link>
+                    <SidebarMenuButton
+                      className="text-nowrap h-8"
+                      onClick={() => {
+                        const link = getChatLink(chat.id)
+                        router.push(link)
+                      }}>
+                      <span className="truncate">{chat.name || "Untitled Chat"}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
 
               {!isLoadingChats && displayedChatCount < allChats.length && (
                 <SidebarMenuItem>
-                  <SidebarMenuButton className="h-8 text-blue-600 hover:text-blue-700" onClick={showMoreChats}>
+                  <SidebarMenuButton
+                    className="h-8 font-medium text-primary hover:text-blue-700 text-nowrap"
+                    onClick={showMoreChats}>
                     See More
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -289,7 +301,7 @@ export default withSuspense(function Sidebar() {
 
               {!isLoadingChats && allChats.length === 0 && (
                 <SidebarMenuItem>
-                  <span className="text-xs text-muted-foreground px-3 py-2">No recent chats</span>
+                  <span className="text-xs text-muted-foreground px-3 py-2 text-nowrap">No recent chats</span>
                 </SidebarMenuItem>
               )}
             </SidebarMenu>
@@ -309,14 +321,16 @@ export default withSuspense(function Sidebar() {
               <Link href="/profile">
                 <Avatar className="size-7 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />
-                  <AvatarFallback className="rounded-lg">
+                  <AvatarFallback className="rounded-lg capitalize bg-[#C8E3FF]">
                     {firstName[0]}
                     {lastName[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-medium">{user?.user_metadata?.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+                  <span className="truncate font-medium">{user?.user_metadata?.name ?? user?.email}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {Boolean(user?.user_metadata?.name) && user?.email}
+                  </span>
                 </div>
               </Link>
             </SidebarMenuButton>
