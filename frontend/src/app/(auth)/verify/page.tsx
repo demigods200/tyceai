@@ -24,7 +24,7 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
 
   return (
     <div className="w-full md:w-2/5 flex flex-col p-10 md:p-16">
-      <div className="flex flex-col w-lg mx-auto justify-center relative -top-20">
+      <div className="flex flex-col w-lg mx-auto justify-center min-h-screen relative -top-40">
         <div className="mb-6">
           <Link href="/">
             <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} />
