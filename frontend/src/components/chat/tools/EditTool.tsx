@@ -18,7 +18,7 @@ export default function EditTool({ args }: ToolMessageProps) {
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
-  let documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
+  const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
 
   const handleApply = () => {
     setIsApplying(true)

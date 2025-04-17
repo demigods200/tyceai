@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
@@ -9,7 +10,7 @@ import { useMutation } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-export default function RegisterForm() {
+export default function SignupForm() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const { mutate, error, isPending, isError } = useMutation({
@@ -20,14 +21,11 @@ export default function RegisterForm() {
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
       })
       if (error) {
         throw error
       }
-      router.push("/verify")
+      router.push(`/verify?email=${encodeURIComponent(email)}`)
     },
   })
 
@@ -42,7 +40,7 @@ export default function RegisterForm() {
       {isError && <p className="text-center mb-3 text-red-500 bg-red-100 py-2 rounded-xl">{error.message}</p>}
       <div className="space-y-5">
         <div className="space-y-2">
-          <label htmlFor="email" className="block text-sm text-[#4f4f4f]">
+          <label htmlFor="email" className="block text-sm font-semibold text-[#4f4f4f]">
             Email
           </label>
           <div className="relative">
@@ -53,7 +51,7 @@ export default function RegisterForm() {
               type="email"
               id="email"
               name="email"
-              placeholder="Enter email address..."
+              placeholder="Email address"
               className="pl-10 pr-3 py-3"
               required
             />
@@ -61,7 +59,7 @@ export default function RegisterForm() {
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="password" className="block text-sm text-[#4f4f4f]">
+          <label htmlFor="password" className="block text-sm font-semibold text-[#4f4f4f]">
             Create Password
           </label>
           <div className="relative">
@@ -72,7 +70,7 @@ export default function RegisterForm() {
               type={showPassword ? "text" : "password"}
               id="password"
               name="password"
-              placeholder="Enter your password..."
+              placeholder="Password"
               className="px-10"
               required
             />
@@ -92,10 +90,22 @@ export default function RegisterForm() {
         </div>
       </div>
 
-      <Button variant="primary" className="mt-6" disabled={isPending}>
+      <Button variant="primary" className="mt-6 text-md" disabled={isPending}>
         {isPending && <IconLoader2 className="animate-spin" />}
-        Register
+        Sign up
       </Button>
+
+      <p className="mt-4 text-sm text-[#4f4f4f]">
+        By clicking on Sign up or Sign up with Google you agree to{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Terms of use
+        </Link>{" "}
+        and acknowledge you have read and understood our{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </form>
   )
 }

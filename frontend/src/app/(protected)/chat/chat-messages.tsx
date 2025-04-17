@@ -70,7 +70,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
               }
             }
 
-            // @ts-ignore
+            // @ts-expect-error why?
             return <Message key={message.id} {...message} {...props} />
           })
         )}

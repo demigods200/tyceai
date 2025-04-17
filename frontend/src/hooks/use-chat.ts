@@ -51,7 +51,7 @@ export function useChat(chatId?: string) {
           break
         }
         const decodedValue = decoder.decode(value).trim()
-        for (let chunk of decodedValue.split(DELIMITER)) {
+        for (const chunk of decodedValue.split(DELIMITER)) {
           if (!chunk.trim()) {
             continue
           }

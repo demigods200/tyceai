@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
@@ -8,9 +9,8 @@ import { isServer, useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import Link from "next/link"
 
-export default function LoginForm() {
+export default function SigninForm() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const supabaseError = new URLSearchParams(!isServer && window.location.hash)
@@ -46,7 +46,7 @@ export default function LoginForm() {
       {isError && <p className="text-center mb-3 text-red-500 bg-red-100 py-2 rounded-xl">{error.message}</p>}
       <div className="space-y-5">
         <div className="space-y-2">
-          <label htmlFor="email" className="block text-sm text-[#4f4f4f]">
+          <label htmlFor="email" className="block text-sm font-semibold text-[#4f4f4f]">
             Email
           </label>
           <div className="relative">
@@ -57,7 +57,7 @@ export default function LoginForm() {
               type="email"
               id="email"
               name="email"
-              placeholder="Enter email address..."
+              placeholder="Email address"
               required
               className="pl-10 pr-3 py-3"
             />
@@ -65,7 +65,7 @@ export default function LoginForm() {
         </div>
 
         <div className="space-y-2">
-          <label htmlFor="password" className="block text-sm text-[#4f4f4f]">
+          <label htmlFor="password" className="block text-sm font-semibold text-[#4f4f4f]">
             Password
           </label>
 
@@ -78,7 +78,7 @@ export default function LoginForm() {
               id="password"
               name="password"
               required
-              placeholder="Enter your password..."
+              placeholder="Password"
               className="px-10"
             />
             <Button
@@ -100,10 +100,22 @@ export default function LoginForm() {
         Forgot your password?
       </Link>
 
-      <Button variant="primary" className="mt-6" disabled={isPending}>
+      <Button variant="primary" className="mt-6 text-md" disabled={isPending}>
         {isPending && <IconLoader2 className="animate-spin" />}
-        Login
+        Sign in
       </Button>
+
+      <p className="mt-4 text-sm text-[#4f4f4f]">
+        By clicking on Sign in or Sign in with Google you agree to{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Terms of use
+        </Link>{" "}
+        and acknowledge you have read and understood our{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </form>
   )
 }

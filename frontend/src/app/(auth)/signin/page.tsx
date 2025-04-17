@@ -1,36 +1,37 @@
 import { cookies } from "next/headers"
 import Image from "next/image"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
-import LoginForm from "./login-form"
+import SigninForm from "./signin-form"
 import SigninWithGoogle from "./signin-with-google"
-import Link from "next/link"
 
-export default async function Login() {
+export default async function Signin() {
   const supabase = createServerComponentClient({ cookies })
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
+
   if (userInfo) {
     redirect("/")
   }
 
   return (
     <div className="w-full md:w-2/5 flex flex-col p-10 md:p-16">
-      <div className="flex flex-col w-lg mx-auto">
+      <div className="flex flex-col w-lg mx-auto justify-center min-h-screen relative -top-30">
         <div className="mb-6">
-          <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
+          <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} className="rounded-lg" />
         </div>
 
-        <h1 className="text-2xl font-medium text-[#333333] mb-2">Welcome back to Tyce</h1>
-        <p className="text-sm text-[#4f4f4f] mb-8">
+        <h1 className="text-2xl font-semibold text-[#333333] mb-2">Welcome back to Tyce</h1>
+        <p className="text-md text-[#4f4f4f] mb-8">
           Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-[#333333] font-medium underline">
+          <Link href="/signup" className="text-[#333333] font-semibold underline">
             Sign Up
           </Link>
         </p>
 
-        <SigninWithGoogle>Login with Google</SigninWithGoogle>
+        <SigninWithGoogle>Sign in with Google</SigninWithGoogle>
 
         <div className="flex items-center my-6">
           <div className="flex-1 h-px bg-[#e0e0e0]"></div>
@@ -38,7 +39,7 @@ export default async function Login() {
           <div className="flex-1 h-px bg-[#e0e0e0]"></div>
         </div>
 
-        <LoginForm />
+        <SigninForm />
       </div>
     </div>
   )

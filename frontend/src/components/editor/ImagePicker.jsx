@@ -58,7 +58,9 @@ export default function ImagePicker() {
               </Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button type="submit" variant="primary">Link</Button>
+              <Button type="submit" variant="primary">
+                Link
+              </Button>
             </DialogClose>
           </DialogFooter>
         </form>
