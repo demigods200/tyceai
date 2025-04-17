@@ -1,8 +1,8 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChatMessage } from "@/types/chat"
-import { useQuery } from "@tanstack/react-query"
+import { isServer, useQuery } from "@tanstack/react-query"
 
 import Message from "@/components/chat/Message"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -19,14 +19,9 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
     isError,
   } = useQuery({
     queryKey: ["chat", chatId],
-    queryFn: async () => {
-      // do not fetch message from server when it's initial message from home page
-      if (sessionStorage.getItem("message")) {
-        return []
-      }
-      return apiClient.get(`chat/${chatId}`).json<ChatMessage[]>()
-    },
-    enabled: Boolean(chatId),
+    queryFn: () => apiClient.get(`chat/${chatId}`).json<ChatMessage[]>(),
+    // do not fetch message from server when it's initial message from home page
+    enabled: Boolean(chatId) && !isServer && !Boolean(sessionStorage.getItem("message")),
     placeholderData: [],
   })
 
@@ -36,6 +31,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
     }
     const { scrollHeight, clientHeight, scrollTop } = scrollRef.current
     const shouldScroll = Math.abs(scrollHeight - clientHeight - scrollTop) <= 100 // 100 is threshold here for when to scroll
+    // TODO: add condition to stop auto scroll when user scrolls
     if (shouldScroll || initialScroll.current) {
       scrollRef.current.lastElementChild.scrollIntoView({
         block: "end",

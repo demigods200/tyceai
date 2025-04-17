@@ -90,7 +90,7 @@ export default function SignupForm() {
         </div>
       </div>
 
-      <Button className="mt-6 bg-[#0140E1] text-white text-md" disabled={isPending}>
+      <Button variant="primary" className="mt-6 text-md" disabled={isPending}>
         {isPending && <IconLoader2 className="animate-spin" />}
         Sign up
       </Button>

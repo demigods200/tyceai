@@ -4,7 +4,6 @@ import CustomDocument from "@/tiptap/extensions/Document"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
-import PromptField from "@/tiptap/extensions/PromptField"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
@@ -36,8 +35,10 @@ import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import Signature from "@/tiptap/extensions/Signature"
 import { applyUniqueIds, UniqueID } from "@/tiptap/extensions/UniqueID"
 
+import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import { ScrollArea } from "../ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
+import EditorContextMenu from "./EditorContextMenu"
 import Ruler from "./Ruler"
 
 const handleDragAndDrop = (view, event, slice, moved) => {
@@ -79,7 +80,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return (
     <EditorProvider

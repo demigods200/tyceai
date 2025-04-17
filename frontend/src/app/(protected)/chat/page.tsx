@@ -6,7 +6,6 @@ import { ImperativePanelGroupHandle } from "react-resizable-panels"
 import Editor from "@/components/editor/Editor"
 import ComposeMessage from "@/components/new/compose-message"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
-import { cn } from "@/lib/utils"
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
 
@@ -18,22 +17,23 @@ export default function Chat({
   const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
 
-  const setupSplits = useCallback(() => {
-    if (mode === "chat") {
-      return [0, 100]
+  function getSplits(newMode: typeof mode) {
+    let splits = [65, 35]
+    if (newMode === "chat") {
+      splits = [0, 100]
     }
-    if (mode === "editor") {
-      return [100, 0]
+    if (newMode === "editor") {
+      splits = [100, 0]
     }
-    return [65, 35]
-  }, [mode])
+    return splits
+  }
 
-  const [split, setSplit] = useState(setupSplits)
+  const split = getSplits(mode)
 
   useEffect(() => {
-    setSplit(setupSplits)
-    ref.current.setLayout(setupSplits())
-  }, [mode, setupSplits])
+    const splits = getSplits(mode)
+    ref.current.setLayout(splits)
+  }, [mode])
 
   return (
     <div className="flex flex-col">
@@ -41,8 +41,9 @@ export default function Chat({
         <DisplaySwitch
           className="ml-auto p-3"
           mode={mode}
-          onModeChange={(sizes: number[]) => {
-            ref.current.setLayout(sizes)
+          setupSplits={(newMode) => {
+            const splits = getSplits(newMode)
+            ref.current.setLayout(splits)
           }}
         />
       </header>

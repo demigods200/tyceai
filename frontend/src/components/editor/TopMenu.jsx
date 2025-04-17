@@ -18,6 +18,7 @@ import {
 import { getFlatContentOnPageLevel } from "@/lib/aiEditUtils"
 import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
+import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import LinkForm from "./LinkForm"
@@ -29,6 +30,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
 
   const nameWithoutExtension = name.split(".")[0]
+  const tableControls = getTableControls(editor)
 
   return (
     <div className="flex flex-col items-start pt-2 w-full bg-gray-100">
@@ -296,6 +298,25 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     Bullet List
                     <MenubarShortcut>⌘+Shift+8</MenubarShortcut>
                   </MenubarItem>
+                </MenubarSubContent>
+              </MenubarSub>
+              <MenubarSub>
+                <MenubarSubTrigger disabled={!editor.isActive("table")}>Table</MenubarSubTrigger>
+                <MenubarSubContent>
+                  {tableControls.map((control, index) =>
+                    control ? (
+                      <MenubarItem
+                        key={control.label}
+                        onSelect={control.onClick}
+                        inset={!control.icon}
+                        className="gap-2">
+                        {control.icon}
+                        {control.label}
+                      </MenubarItem>
+                    ) : (
+                      <MenubarSeparator key={index} />
+                    ),
+                  )}
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSeparator />

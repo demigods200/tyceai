@@ -341,7 +341,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           size="icon"
           variant="primary"
           className="size-8 ml-auto rounded-lg"
-          disabled={isLoading || Boolean(attachments.find((attch) => attch.status === "uploading"))}
+          disabled={isLoading || Boolean(attachments.find((attch) => attch.status === "uploading")) || !message}
           onClick={() => onSend({ message, mode, attachments })}>
           {isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
         </Button>

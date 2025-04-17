@@ -3,7 +3,7 @@ import {
   IconArrowBackUp,
   IconArrowForwardUp,
   IconBold,
-  IconEraser,
+  IconClearFormatting,
   IconItalic,
   IconList,
   IconListNumbers,
@@ -20,13 +20,10 @@ import AlignmentMenu from "./AlignmentMenu"
 import ColorPicker from "./ColorPicker"
 import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
-// import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
 import LinkDialog from "./LinkDialog"
 import MoreMenu from "./MoreMenu"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
-
-// import PromptFieldButton from "./PromptFieldButton"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
@@ -168,7 +165,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().unsetAllMarks().run()
         }}>
-        <IconEraser />
+        <IconClearFormatting />
       </Toggle>,
       // <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
       //   <Generate />

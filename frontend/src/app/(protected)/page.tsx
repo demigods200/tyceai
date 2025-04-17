@@ -12,7 +12,7 @@ export default async function Home() {
   const userResponse = await supabase.auth.getUser()
   const userInfo = userResponse.data.user
   if (!userInfo) {
-    redirect("/")
+    redirect("/login")
   }
   let salutation = "Hello"
   const name = userInfo.user_metadata?.name?.split(" ")?.at(0) ?? ""

@@ -228,7 +228,7 @@ class KnowledgeBaseService:
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.UPDATED_AT,
         order: OrderDirection = OrderDirection.DESC,
         limit: Optional[int] = None,
-    ) -> ListDocumentsResponse:
+    ):
         """Lists documents for a user with sorting, ordering, and limiting."""
         stmt = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"))
 
@@ -247,4 +247,4 @@ class KnowledgeBaseService:
         # Convert ORM objects to Pydantic models
         documents_dto = [DocumentListItemResponse.model_validate(doc) for doc in documents_orm]
 
-        return ListDocumentsResponse(documents=documents_dto)
+        return documents_dto

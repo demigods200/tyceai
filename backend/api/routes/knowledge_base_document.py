@@ -170,18 +170,22 @@ async def list_documents_endpoint(
         description="Field to sort documents by.",
     ),
     order: OrderDirection = Query(default=OrderDirection.DESC, description="Sort direction (asc or desc)."),
-    limit: Optional[int] = Query(default=100, ge=1, le=1000, description="Maximum number of documents to return."),
+    limit: int | None = Query(default=100, ge=1, le=1000, description="Maximum number of documents to return."),
 ):
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
     try:
-        return await knowledge_base_service.list_documents(
+        documents = await knowledge_base_service.list_documents(
             user_id=current_user.id,
             session=session,
             sort_by=sort_by,
             order=order,
             limit=limit,
         )
+        for doc in documents:
+            doc.file_path = "/".join(doc.file_path.split("/")[1:])
+
+        return ListDocumentsResponse(documents=documents)
     except Exception as e:
         logger.error(f"Error listing documents: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to list documents")

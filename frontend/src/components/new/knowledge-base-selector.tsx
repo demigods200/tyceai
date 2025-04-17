@@ -172,13 +172,13 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         className="block"
                         checked={selectedFiles.includes(file.path)}
                         onCheckedChange={(checked) => {
-                          if (checked) {
-                            setSelectedFiles((oldFiles) =>
-                              oldFiles.includes(file.path) ? oldFiles : oldFiles.concat([file.path]),
-                            )
-                          } else {
-                            setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
-                          }
+                          setSelectedFiles((oldFiles) => {
+                            if (checked && oldFiles.includes(file.path)) {
+                              return oldFiles.filter((fl) => fl !== file.path)
+                            } else {
+                              return oldFiles.concat([file.path])
+                            }
+                          })
                         }}
                         // stopPropagation() to prevent the row's click handler
                         onClick={(e) => e.stopPropagation()}
