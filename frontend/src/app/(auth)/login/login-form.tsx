@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
@@ -8,7 +9,6 @@ import { useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import Link from "next/link"
 
 export default function LoginForm() {
   const router = useRouter()
@@ -102,14 +102,14 @@ export default function LoginForm() {
       <p className="mt-4 text-sm text-[#4f4f4f]">
         By clicking on Login or Login with Google you agree to{" "}
         <Link href="#" className="text-[#333333] font-semibold">
-            Terms of use
-          </Link>{" "}
-          and acknowledge you have read and understood our{" "}
-          <Link href="#" className="text-[#333333] font-semibold">
-            Privacy Policy
-          </Link>
-          .
-        </p>
+          Terms of use
+        </Link>{" "}
+        and acknowledge you have read and understood our{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </form>
   )
 }

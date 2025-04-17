@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
@@ -8,7 +9,6 @@ import { useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import Link from "next/link"
 
 export default function RegisterForm() {
   const router = useRouter()
@@ -21,14 +21,11 @@ export default function RegisterForm() {
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
       })
       if (error) {
         throw error
       }
-      router.push("/verify")
+      router.push(`/verify?email=${encodeURIComponent(email)}`)
     },
   })
 
@@ -99,16 +96,16 @@ export default function RegisterForm() {
       </Button>
 
       <p className="mt-4 text-sm text-[#4f4f4f]">
-          By clicking on Sign up or Sign up with Google you agree to{" "}
-          <Link href="#" className="text-[#333333] font-semibold">
-            Terms of use
-          </Link>{" "}
-          and acknowledge you have read and understood our{" "}
-          <Link href="#" className="text-[#333333] font-semibold">
-            Privacy Policy
-          </Link>
-          .
-        </p>
+        By clicking on Sign up or Sign up with Google you agree to{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Terms of use
+        </Link>{" "}
+        and acknowledge you have read and understood our{" "}
+        <Link href="#" className="text-[#333333] font-semibold">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </form>
   )
 }

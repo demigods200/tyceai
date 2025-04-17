@@ -1,36 +1,108 @@
+"use client"
+
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+import { IconLoader2 } from "@tabler/icons-react"
+import { useMutation } from "@tanstack/react-query"
+import { REGEXP_ONLY_DIGITS } from "input-otp"
+
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 
-export default function VerifyForm() {
+export default function VerifyForm({ email }) {
+  const router = useRouter()
+  const supabase = createClientComponentClient()
+  const [otp, setOtp] = useState("")
+  const [resendMessage, setResendMessage] = useState("")
+  const [resendError, setResendError] = useState("")
+
+  const {
+    mutate: verifyOtpMutate,
+    isPending: isVerifying,
+    isError: isVerifyError,
+    error: verifyError,
+  } = useMutation({
+    mutationFn: async (token: string) => {
+      const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "signup" })
+      if (error) {
+        console.error(error)
+        throw error
+      }
+      // sign up was successful, supabase saved session in cookies, now redirect to home page
+      router.push("/")
+    },
+  })
+
+  const { mutate: resendOtpMutate, isPending: isResending } = useMutation({
+    mutationFn: async () => {
+      setResendMessage("")
+      setResendError("")
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email,
+      })
+      if (error) {
+        throw error
+      }
+    },
+    onSuccess: () => {
+      setResendMessage("A new verification code has been sent.")
+    },
+    onError: (error) => {
+      setResendError(error.message || "Failed to resend code. Please try again.")
+    },
+  })
+
+  const handleVerifySubmit = (e) => {
+    e.preventDefault()
+    if (otp.length === 6) {
+      verifyOtpMutate(otp)
+    }
+  }
+
   return (
-    <form className="flex flex-col items-center">
-      <InputOTP maxLength={6}>
+    <form onSubmit={handleVerifySubmit} className="flex flex-col items-center w-full">
+      {isVerifyError && <p className="mb-3 text-sm text-red-600">{verifyError?.message}</p>}
+
+      <InputOTP maxLength={6} value={otp} onChange={(value) => setOtp(value)} pattern={REGEXP_ONLY_DIGITS}>
         <InputOTPGroup>
-          <InputOTPSlot index={0} />
+          <InputOTPSlot index={0} className="h-12 w-10 text-lg" />
         </InputOTPGroup>
         <InputOTPGroup>
-          <InputOTPSlot index={1} />
+          <InputOTPSlot index={1} className="h-12 w-10 text-lg" />
         </InputOTPGroup>
         <InputOTPGroup>
-          <InputOTPSlot index={2} />
+          <InputOTPSlot index={2} className="h-12 w-10 text-lg" />
         </InputOTPGroup>
         <InputOTPGroup>
-          <InputOTPSlot index={3} />
+          <InputOTPSlot index={3} className="h-12 w-10 text-lg" />
         </InputOTPGroup>
         <InputOTPGroup>
-          <InputOTPSlot index={4} />
+          <InputOTPSlot index={4} className="h-12 w-10 text-lg" />
         </InputOTPGroup>
         <InputOTPGroup>
-          <InputOTPSlot index={5} />
+          <InputOTPSlot index={5} className="h-12 w-10 text-lg" />
         </InputOTPGroup>
       </InputOTP>
 
-      <Button variant="primary" className="mt-4 w-full">
-        Continue
+      <Button type="submit" variant="primary" className="mt-6 w-full" disabled={isVerifying || otp.length !== 6}>
+        {isVerifying ? <IconLoader2 className="animate-spin" /> : "Verify and Continue"}
       </Button>
-      <Button variant="ghost" className="mt-4 max-w-min">
-        Resend Code
-      </Button>
+
+      <div className="mt-4 text-center w-full">
+        {resendMessage && <p className="text-sm text-green-600 mb-2">{resendMessage}</p>}
+        {resendError && <p className="text-sm text-red-600 mb-2">{resendError}</p>}
+
+        <Button
+          type="button"
+          variant="ghost"
+          className="max-w-min text-sm"
+          onClick={() => resendOtpMutate()}
+          disabled={isResending}>
+          {isResending ? <IconLoader2 className="animate-spin" /> : "Resend Code"}
+        </Button>
+      </div>
     </form>
   )
 }
