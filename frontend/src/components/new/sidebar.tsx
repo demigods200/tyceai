@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import useUser from "@/hooks/use-user"
 import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -57,6 +57,7 @@ export default withSuspense(function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? ["", ""]
+  const router = useRouter()
 
   const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -122,14 +123,18 @@ export default withSuspense(function Sidebar() {
     return `/chat?${params.toString()}`
   }
 
-  const getChatLink = (chatId: string): string => {
+  const getChatLink = (chatId?: string): string => {
     const params = new URLSearchParams(searchParams.toString())
     if (!params.get("mode")) {
       params.set("mode", "chat")
     } else if (params.get("mode") === "editor") {
       params.set("mode", "both")
     }
-    params.set("chatId", chatId)
+    if (chatId) {
+      params.set("chatId", chatId)
+    } else {
+      params.delete("chatId")
+    }
     return `/chat?${params.toString()}`
   }
 
@@ -177,11 +182,15 @@ export default withSuspense(function Sidebar() {
                       Draft a Document
                     </Link>
                   </Button>
-                  <Button variant="ghost" className="h-12 px-2 [&_svg]:size-5 w-full justify-start" asChild>
-                    <Link href="/chat?mode=chat">
-                      <IconMessage2Search />
-                      Chat
-                    </Link>
+                  <Button
+                    variant="ghost"
+                    className="h-12 px-2 [&_svg]:size-5 w-full justify-start"
+                    onClick={() => {
+                      const link = getChatLink()
+                      router.push(link)
+                    }}>
+                    <IconMessage2Search />
+                    Chat
                   </Button>
                 </PopoverContent>
               </Popover>
