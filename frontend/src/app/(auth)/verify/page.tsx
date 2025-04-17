@@ -19,7 +19,7 @@ export default async function Verify({ searchParams }) {
   const email = searchParams?.email || ""
 
   if (!email) {
-    redirect("/register")
+    redirect("/signup")
   }
 
   return (
@@ -32,7 +32,7 @@ export default async function Verify({ searchParams }) {
         </div>
 
         <Button variant="ghost" size="sm" className="font-semibold mb-4 pl-1 pr-2 h-8 max-w-min gap-1" asChild>
-          <Link href="/register">
+          <Link href="/signup">
             <IconArrowLeft />
             Back
           </Link>

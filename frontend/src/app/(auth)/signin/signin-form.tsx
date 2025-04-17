@@ -10,7 +10,7 @@ import { useMutation } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
-export default function RegisterForm() {
+export default function SigninForm() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const { mutate, error, isPending, isError } = useMutation({
@@ -18,14 +18,14 @@ export default function RegisterForm() {
       const email = formData.get("email").toString()
       const password = formData.get("password").toString()
       const supabase = createClientComponentClient()
-      const { error } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
       if (error) {
         throw error
       }
-      router.push(`/verify?email=${encodeURIComponent(email)}`)
+      router.push("/")
     },
   })
 
@@ -52,16 +52,17 @@ export default function RegisterForm() {
               id="email"
               name="email"
               placeholder="Email address"
-              className="pl-10 pr-3 py-3"
               required
+              className="pl-10 pr-3 py-3"
             />
           </div>
         </div>
 
         <div className="space-y-2">
           <label htmlFor="password" className="block text-sm font-semibold text-[#4f4f4f]">
-            Create Password
+            Password
           </label>
+
           <div className="relative">
             <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
               <IconLockPassword size={18} className="text-[#828282]" />
@@ -70,9 +71,9 @@ export default function RegisterForm() {
               type={showPassword ? "text" : "password"}
               id="password"
               name="password"
+              required
               placeholder="Password"
               className="px-10"
-              required
             />
             <Button
               type="button"
@@ -89,14 +90,17 @@ export default function RegisterForm() {
           </div>
         </div>
       </div>
+      <a href="#" className="text-sm font-bold underline text-[#4f4f4f] mt-3 inline-block">
+        Forgot your password?
+      </a>
 
       <Button className="mt-6 bg-[#0140E1] text-white text-md" disabled={isPending}>
         {isPending && <IconLoader2 className="animate-spin" />}
-        Sign up
+        Sign in
       </Button>
 
       <p className="mt-4 text-sm text-[#4f4f4f]">
-        By clicking on Sign up or Sign up with Google you agree to{" "}
+        By clicking on Sign in or Sign in with Google you agree to{" "}
         <Link href="#" className="text-[#333333] font-semibold">
           Terms of use
         </Link>{" "}

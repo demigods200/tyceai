@@ -1,17 +1,17 @@
 import { cookies } from "next/headers"
 import Image from "next/image"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconPhotoCancel } from "@tabler/icons-react"
 
-import LoginForm from "./login-form"
-import SigninWithGoogle from "./signin-with-google"
+import SigninWithGoogle from "../signin/signin-with-google"
+import SignupForm from "./signup-form"
 
-export default async function Login() {
+export default async function Signup() {
   const supabase = createServerComponentClient({ cookies })
-  const currentUser = await supabase.auth.getUser()
-  const userInfo = currentUser.data.user
-
+  const userResponse = await supabase.auth.getUser()
+  const userInfo = userResponse.data.user
   if (userInfo) {
     redirect("/")
   }
@@ -23,15 +23,15 @@ export default async function Login() {
           <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} className="rounded-lg" />
         </div>
 
-        <h1 className="text-2xl font-semibold text-[#333333] mb-2">Welcome back to Tyce</h1>
+        <h1 className="text-2xl font-semibold text-[#333333] mb-2">Let&apos;s create your Tyce account</h1>
         <p className="text-md text-[#4f4f4f] mb-8">
-          Don&apos;t have an account?{" "}
-          <a href="/register" className="text-[#333333] font-semibold underline">
-            Sign Up
-          </a>
+          Already a member?{" "}
+          <Link href="/signin" className="text-[#333333] font-semibold underline">
+            Sign in
+          </Link>
         </p>
 
-        <SigninWithGoogle>Login with Google</SigninWithGoogle>
+        <SigninWithGoogle>Sign up with Google</SigninWithGoogle>
 
         <div className="flex items-center my-6">
           <div className="flex-1 h-px bg-[#e0e0e0]"></div>
@@ -39,7 +39,7 @@ export default async function Login() {
           <div className="flex-1 h-px bg-[#e0e0e0]"></div>
         </div>
 
-        <LoginForm />
+        <SignupForm />
       </div>
 
       <div className="hidden md:flex md:w-3/5 bg-[#f2f2f2] flex-col items-center justify-center p-16 relative">

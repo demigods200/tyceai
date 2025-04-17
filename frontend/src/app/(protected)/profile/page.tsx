@@ -28,7 +28,7 @@ async function logout() {
 
   const supabase = createServerComponentClient({ cookies })
   await supabase.auth.signOut()
-  redirect("/login")
+  redirect("/signin")
 }
 
 export default async function Profile() {
