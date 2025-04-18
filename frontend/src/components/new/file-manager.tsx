@@ -87,7 +87,14 @@ export default function FileManager() {
               </Button>
             </PopoverTrigger>
             <PopoverContent className="max-h-min w-60 p-1 rounded-lg" align="end">
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start">
+              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
+                <input
+                  type="file"
+                  className="absolute inset-0 opacity-0"
+                  // @ts-expect-error input element doesn't have types for this
+                  webkitdirectory=""
+                  onChange={(e) => handleFileUpload(e.target.files, currentPath)}
+                />
                 <IconFolder />
                 Upload Folder
               </Button>
