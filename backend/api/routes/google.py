@@ -23,7 +23,7 @@ async def get_auth_url(
     referer: Annotated[str | None, Header()] = None,
     _next: Annotated[str | None, Query(alias="next")] = None,
 ):
-    host = request.url.scheme + "://" + (request.url.hostname or "")
+    host = request.url.hostname or ""
     if port := request.url.port:
         host += ":" + str(port)
     path = f"{host}/google/callback"
@@ -45,7 +45,7 @@ async def handle_auth_callback(
     session: Annotated[AsyncSession, Depends(get_db)],
 ):
     drive_service = GoogleDriveService()
-    host = request.url.scheme + "://" + (request.url.hostname or "")
+    host = request.url.hostname or ""
     if port := request.url.port:
         host += ":" + str(port)
     url = f"{host}/google/callback"
