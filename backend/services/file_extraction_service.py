@@ -25,7 +25,6 @@ class FileExtraction:
         artifacts_downloaded = local_artifacts_dir.is_dir() and any(
             item.is_dir() for item in local_artifacts_dir.iterdir()
         )
-        logger.info(f"Artifacts downloaded: {artifacts_downloaded}")
 
         if artifacts_downloaded:
             effective_artifacts_path = str(local_artifacts_dir.parent)
@@ -36,7 +35,6 @@ class FileExtraction:
                 f"Local artifacts not found or incomplete in {local_artifacts_dir}. "
                 f"Docling will attempt to download them."
             )
-        logger.info(f"Effective artifacts path: {effective_artifacts_path}")
 
         # assume we are only accepting "digitally-born" documents and no scanned pdfs, therefore no OCR
         do_ocr = False
@@ -65,8 +63,6 @@ class FileExtraction:
 
     async def convert_file_to_markdown(self, file: UploadFile) -> str:
         """Convert uploaded file to markdown content to be consumed by LLM as input later."""
-        print("Converting file to markdown...")
-        logger.info("Converting file to markdown...")
         file_ext = file.filename.lower().split(".")[-1]
 
         if file_ext == "txt":

@@ -34,7 +34,6 @@ def _download_s3_folder_recursive(s3_client, bucket_name: str, s3_folder: str, l
                 target_path = local_dir / relative_path
                 target_path.parent.mkdir(parents=True, exist_ok=True)
 
-                logger.debug(f"Downloading s3://{bucket_name}/{object_key} to {target_path}")
                 try:
                     s3_client.download_file(bucket_name, object_key, str(target_path))
                 except ClientError as e:
@@ -61,7 +60,6 @@ def download_model_artifacts():
     Handles initialization of S3 client and paths based on config.
     Returns True on success, False on failure.
     """
-    logger.info("Attempting to download model artifacts...")
     try:
         s3_client = boto3.client(
             "s3",
@@ -86,10 +84,8 @@ def download_model_artifacts():
         )
 
         if success:
-            logger.info("Model artifacts download process completed successfully.")
             return True
         else:
-            logger.error("Model artifacts download process failed.")
             return False
 
     except Exception as e:

@@ -86,8 +86,6 @@ async def upload_knowledge_base_file(
                 raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
         file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-
-        # Pass the shared instance to KnowledgeBaseService
         knowledge_base_service = KnowledgeBaseService(file_extraction=file_extraction_service)
 
         # if file already exists then push ingestion to background job
@@ -108,11 +106,9 @@ async def upload_knowledge_base_file(
 
         # 2. Only proceed with database ingestion if S3 upload succeeded
         try:
-            print("ingesting document...")
             await knowledge_base_service.ingest_document(session, file_copy, s3_key)
         except Exception as e:
             logger.error(e, exc_info=True)
-            print("failed to ingest document... ", e)
             # If database ingestion fails, delete the file from S3
             try:
                 s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=s3_key)

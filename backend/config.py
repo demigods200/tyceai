@@ -16,9 +16,8 @@ class Settings(BaseSettings):
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
 
-    # S3 URI prefix (folder) where models are stored, e.g., "models/docling/" w/o bucket name
     S3_MODEL_ARTIFACTS_PATH: str = "model_artifacts"
-    LOCAL_MODEL_ARTIFACTS_PATH: str = "/model_artifacts"  # Docling expects this path!
+    LOCAL_MODEL_ARTIFACTS_PATH: str = "/model_artifacts"  # Docling expects this path exactly!
 
     # Database Connection Settings
     DATABASE_URL: str | None = None

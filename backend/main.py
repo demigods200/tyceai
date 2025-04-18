@@ -18,18 +18,17 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Application startup...")
-    download_successful = download_model_artifacts()
-    if not download_successful:
+
+    if not download_model_artifacts():
         logger.warning(
             "Failed to download required model artifacts during startup. Will default to downloading models from HuggingFace."
         )
 
     try:
-        logger.info("Initializing FileExtraction service...")
         app.state.file_extraction = FileExtraction()
         logger.info("FileExtraction service initialized successfully.")
     except Exception as e:
-        logger.exception("Failed to initialize FileExtraction service during startup.", exc_info=e)
+        logger.error("Failed to initialize FileExtraction service during startup: %s", e)
         app.state.file_extraction = None
 
     scheduler.start()

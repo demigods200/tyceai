@@ -87,6 +87,5 @@ class DocumentService:
     async def convert_file_to_markdown(self, file: UploadFile) -> str:
         """Delegate to the file extraction service for conversion"""
         if not self.file_extraction:
-            print("FileExtraction service is not available.")
             raise HTTPException(status_code=503, detail="File processing service unavailable")
         return await self.file_extraction.convert_file_to_markdown(file)
