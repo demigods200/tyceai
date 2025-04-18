@@ -1,4 +1,3 @@
-import { undo } from "@tiptap/pm/history"
 import { Fragment } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
@@ -73,7 +72,24 @@ function acceptAIEdit(view, pos, id) {
  * @param {string} id - The unique ID of the edit being rejected (for validation).
  */
 function rejectAIEdit(view, pos, id) {
-  return undo(view.state, view.dispatch, view)
+  const { state } = view
+  const node = state.doc.nodeAt(pos)
+
+  if (!node || node.type.name !== "AIEdit" || node.attrs["data-ai-edit-id"] !== id) {
+    console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit ${id}. Cannot reject.`, node)
+    return // Stop if validation fails
+  }
+
+  // Find the deletion node *if it exists*
+  const deletionNode = node.content.content.find((child) => child.type.name === "aiDeletion")
+  let replacementContent = Fragment.empty // Default to empty
+  if (deletionNode) {
+    replacementContent = deletionNode.content // Use deletion content (original) if it exists
+  }
+  // Replace the entire AIEdit node with the deletion content (or empty)
+  const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, replacementContent)
+  transaction.setMeta("preventUpdate", true)
+  view.dispatch(transaction)
 }
 
 /**
