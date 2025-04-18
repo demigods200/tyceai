@@ -5,7 +5,7 @@ from collections.abc import AsyncGenerator
 from typing import Annotated, Any, Literal
 
 import boto3
-from fastapi import APIRouter, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -89,6 +89,7 @@ async def update_chat_message(
 async def upload_chat_attachment(
     file: UploadFile,
     current_user: SupabaseUser,
+    request: Request,
 ) -> ChatAttachmentResponse:
     s3_client = boto3.client(
         "s3",
@@ -100,7 +101,7 @@ async def upload_chat_attachment(
 
     assert file.filename is not None
 
-    document_service = DocumentService()
+    document_service = DocumentService(file_extraction=request.app.state.file_extraction)
     markdown_content = await document_service.convert_file_to_markdown(file)
 
     await file.seek(0)

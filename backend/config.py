@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
 
+    # S3 URI prefix (folder) where models are stored, e.g., "models/docling/" w/o bucket name
+    S3_MODEL_ARTIFACTS_PATH: str = "model_artifacts"
+    LOCAL_MODEL_ARTIFACTS_PATH: str = "/model_artifacts"  # Docling expects this path!
+
     # Database Connection Settings
     DATABASE_URL: str | None = None
     POSTGRES_USER: str
@@ -47,10 +51,7 @@ class Settings(BaseSettings):
                 "https://app.tyce.io",
             ]
         elif self.ENVIRONMENT == "dev":
-            return [
-                "https://dev.tyce.io",
-                "http://localhost:3000"
-            ]
+            return ["https://dev.tyce.io", "http://localhost:3000"]
         else:
             return [
                 "http://localhost:3000",
@@ -60,14 +61,14 @@ class Settings(BaseSettings):
     def s3_endpoint(self) -> str | None:
         if self.ENVIRONMENT == "local":
             return "http://localhost:4566"
-        return None # will default to normal aws endpoint
+        return None  # will default to normal aws endpoint
 
     @property
     def s3_endpoint_for_frontend(self) -> str | None:
-        """ Browser can only access local S3 bucket at localhost:PORT """
+        """Browser can only access local S3 bucket at localhost:PORT"""
         if self.ENVIRONMENT == "local":
             return "http://localhost:4566"
-        return None # if None, then S3 will default to normal AWS endpoint
+        return None  # if None, then S3 will default to normal AWS endpoint
 
     @property
     def s3_bucket_name(self) -> str:
