@@ -5,7 +5,7 @@ from typing import Optional
 
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from config import settings
@@ -20,6 +20,7 @@ from models.knowledge_base_document import (
 )
 from models.s3 import S3Folder
 from scheduler import scheduler
+from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
 from utils.supabase import SupabaseUser
 
@@ -32,18 +33,22 @@ logger = logging.getLogger(__name__)
 
 
 async def ingest_document_job(file_copy: UploadFile, s3_key: str):
-    session = async_sessionmaker(engine, expire_on_commit=False)()
-    knowledge_base_service = KnowledgeBaseService()
-    await knowledge_base_service.ingest_document(session, file_copy, s3_key)
-    logger.warning(
-        f"file ingested at {datetime.now()}",
-    )
+    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
+    session_maker = async_sessionmaker(engine, expire_on_commit=False)
+    async with session_maker() as session:
+        try:
+            knowledge_base_service = KnowledgeBaseService()
+            await knowledge_base_service.ingest_document(session, file_copy, s3_key)
+            logger.info(f"Background ingestion job for {s3_key} completed successfully.")
+        except Exception as e:
+            logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
 
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
     current_user: SupabaseUser,
     session: DatabaseSession,
+    request: Request,
     path: str = Form(...),
     file: UploadFile = File(...),
 ):
@@ -52,6 +57,11 @@ async def upload_knowledge_base_file(
         allowed = S3Folder.get_extensions(S3Folder.KNOWLEDGE_BASE_UPLOADS)
         raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
     try:
+        file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+        if not file_extraction_service:
+            logger.error("FileExtraction service not found in app state during upload.")
+            raise HTTPException(status_code=503, detail="File processing service is unavailable.")
+
         # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
         file_content = await file.read()
 
@@ -76,7 +86,7 @@ async def upload_knowledge_base_file(
                 raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
         file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-        knowledge_base_service = KnowledgeBaseService()
+        knowledge_base_service = KnowledgeBaseService(file_extraction=file_extraction_service)
 
         # if file already exists then push ingestion to background job
         is_old = await knowledge_base_service.get_document(session, s3_key)

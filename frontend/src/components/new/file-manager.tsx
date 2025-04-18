@@ -100,7 +100,7 @@ export default function FileManager() {
                   accept={S3FolderExtensions[currentPath.at(0)]?.map((ext) => `.${ext}`).join(",")}
                 />
                 <IconFile />
-                Upload Document
+                Upload File
               </Button>
               <Button
                 variant="ghost"
@@ -372,8 +372,10 @@ export default function FileManager() {
 }
 
 function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false)
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start">
           <IconFolder />
@@ -387,12 +389,13 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
         <form
           id="create-folder"
           className="px-4 mb-2"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault()
             const formData = new FormData(e.currentTarget)
             const folderName = formData.get("name").toString()
             if (folderName) {
-              createFolder(folderName)
+              await createFolder(folderName)
+              setOpen(false)
             }
           }}>
           <div className="grid gap-2">
@@ -416,8 +419,8 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2">
-      <Button variant="ghost" size="icon" className="size-6" onClick={() => setPath([path.at(0)])}>
-        <IconHome className="size-6" />
+      <Button variant="ghost" size="icon" className="size-9 cursor-pointer" onClick={() => setPath([path.at(0)])}>
+        <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>
       {path.slice(1).map((part, idx) => (
         <Fragment key={part}>

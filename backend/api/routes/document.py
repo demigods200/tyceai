@@ -3,11 +3,12 @@ import logging
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from models.document import GenerateDocumentRequest, GenerateDocumentResponse, ImportDocumentResponse
 from services.document_parser import DocumentParser
 from services.document_service import DocumentService
+from services.file_extraction_service import FileExtraction
 from utils.files import TyceFile
 
 router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False)
@@ -59,8 +60,15 @@ async def import_document(
 
 
 @router.post("/convert-to-markdown")
-async def convert_file_to_markdown(file: Annotated[UploadFile, File()]) -> str:
+async def convert_file_to_markdown(file: Annotated[UploadFile, File()], request: Request) -> str:
     """Convert an uploaded file (PDF, DOCX, MD) to markdown format."""
-    document_service = DocumentService()
+    # Retrieve the shared FileExtraction instance from app state
+    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+
+    if not file_extraction_service:
+        logger.error("FileExtraction service not found in app state.")
+        raise HTTPException(status_code=503, detail="File processing service is unavailable.")
+
+    document_service = DocumentService(file_extraction=file_extraction_service)
     markdown_content = await document_service.convert_file_to_markdown(file)
     return markdown_content

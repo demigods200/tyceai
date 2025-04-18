@@ -28,10 +28,10 @@ logger = logging.getLogger(__name__)
 
 
 class KnowledgeBaseService:
-    def __init__(self, k: int = 60, initial_limit: int = 20):
+    def __init__(self, file_extraction: FileExtraction = FileExtraction(), k: int = 60, initial_limit: int = 20):
+        self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.initial_limit = initial_limit  # number of results to fetch from each search method
-        self.file_extraction = FileExtraction()
 
     def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> NDArray[Any]:
         input_token_limit = {
