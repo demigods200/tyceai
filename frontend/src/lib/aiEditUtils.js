@@ -1,6 +1,6 @@
 import { toast } from "@/hooks/use-toast"
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
-import { createNodeFromContent } from "@tiptap/core"
+import { createNodeFromContent, Editor } from "@tiptap/core"
 import { DOMSerializer } from "prosemirror-model"
 
 /**
@@ -82,6 +82,7 @@ export function findNodePosById(doc, nodeId) {
 /**
  * Applies an AI edit operation (insert, delete, or replace) to the document
  * based on a target node ID.
+ * @param {Editor} editor
  */
 export function applyEditOperation(editor, operation) {
   const { state, view, schema } = editor
@@ -119,15 +120,9 @@ export function applyEditOperation(editor, operation) {
   const deleteHtml = delete_operation?.content || ""
   if (deleteHtml.trim() !== "") {
     try {
-      const deletionContent = createNodeFromContent(deleteHtml, schema, {
-        parseOptions: { preserveWhitespace: "full" },
-      })
-      if (deletionContent && (!deletionContent.isText || deletionContent.textContent.trim())) {
-        deletionNode = schema.nodes.aiDeletion.create({}, deletionContent)
-        childrenNodes.push(deletionNode)
-      } else {
-        console.warn("Parsed deletion HTML resulted in empty content, skipping deletion node.")
-      }
+      // instead of using ai generated html for deleted node, use node from the node id
+      deletionNode = schema.nodes.aiDeletion.create({}, node)
+      childrenNodes.push(deletionNode)
     } catch (error) {
       console.error("Error parsing AI deletion content:", error, "HTML:", deleteHtml)
       toast({
@@ -196,7 +191,7 @@ export function rejectAIEditsInJSON(documentJSON) {
   }
 
   // Deep clone the entire document object to avoid modifying the original editor state
-  const newDocumentJSON = JSON.parse(JSON.stringify(documentJSON))
+  const newDocumentJSON = structuredClone(documentJSON)
 
   // Find the 'page' node (assuming it's the first main content node)
   const pageNode = newDocumentJSON.content.find((node) => node.type === "page")

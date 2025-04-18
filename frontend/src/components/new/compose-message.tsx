@@ -245,7 +245,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             e.preventDefault()
           }
         }}
-        className="border-none resize-none focus-visible:ring-0 min-h-min mt-1"
+        className="border-none resize-none focus-visible:ring-transparent min-h-min mt-1"
         placeholder={props.placeholder}></Textarea>
 
       <div className="flex items-center gap-1 py-1 px-1.5">
