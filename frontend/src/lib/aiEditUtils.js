@@ -196,7 +196,7 @@ export function rejectAIEditsInJSON(documentJSON) {
   }
 
   // Deep clone the entire document object to avoid modifying the original editor state
-  const newDocumentJSON = JSON.parse(JSON.stringify(documentJSON))
+  const newDocumentJSON = structuredClone(documentJSON)
 
   // Find the 'page' node (assuming it's the first main content node)
   const pageNode = newDocumentJSON.content.find((node) => node.type === "page")

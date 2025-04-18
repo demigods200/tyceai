@@ -82,10 +82,11 @@ export default function TiptapEditor({ content, children, className, fileName, o
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) { }
+  } catch (e) {}
 
   return (
     <div
+      className="relative max-h-full overflow-y-auto"
       onContextMenu={(ev) => {
         if (!ev.isTrusted) {
           return
@@ -182,7 +183,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
           style: {
             scrollbarWidth: "thin",
           },
-          className: cn("max-h-full max-w-full overflow-y-auto", className),
+          className: cn("max-w-full overflow-y-auto", className),
         }}>
         <ContextMenu>
           <ContextMenuTrigger ref={ref}></ContextMenuTrigger>
