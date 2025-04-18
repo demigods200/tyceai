@@ -13,30 +13,25 @@ export default function Component(props) {
 
   return (
     <NodeViewWrapper>
-      <ContextMenu>
-        <ContextMenuTrigger>
-          <section
-            className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none overflow-x-hidden"
-            style={{
-              minHeight: pageHeight,
-              width: pageWidth,
-              overflowX: "clip",
-              color: "black",
-              fontFamily: "Times New Roman",
-              userSelect: "none",
-            }}>
-            <NodeViewContent
-              style={{
-                marginTop,
-                marginBottom,
-                marginLeft,
-                marginRight,
-              }}
-            />
-          </section>
-        </ContextMenuTrigger>
-        <EditorContextMenu />
-      </ContextMenu>
+      <section
+        className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none overflow-x-hidden"
+        style={{
+          minHeight: pageHeight,
+          width: pageWidth,
+          overflowX: "clip",
+          color: "black",
+          fontFamily: "Times New Roman",
+          userSelect: "none",
+        }}>
+        <NodeViewContent
+          style={{
+            marginTop,
+            marginBottom,
+            marginLeft,
+            marginRight,
+          }}
+        />
+      </section>
     </NodeViewWrapper>
   )
 }

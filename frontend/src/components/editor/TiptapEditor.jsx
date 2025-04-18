@@ -19,7 +19,7 @@ import TableRow from "@tiptap/extension-table-row"
 import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
-import { EditorProvider } from "@tiptap/react"
+import { EditorContext, EditorProvider } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 
 import { cn } from "@/lib/utils"
@@ -28,6 +28,7 @@ import TopMenu from "./TopMenu"
 
 import "./editor.css"
 
+import { useRef } from "react"
 import { AIDeletion } from "@/tiptap/extensions/AIEdit/AIDeletion"
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { AIInsertion } from "@/tiptap/extensions/AIEdit/AIInsertion"
@@ -76,90 +77,120 @@ const handleDragAndDrop = (view, event, slice, moved) => {
 }
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
+  const ref = useRef(null)
   try {
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return (
-    <EditorProvider
-      extensions={[
-        CustomDocument,
-        StarterKit.configure({
-          document: false,
-        }),
-        Underline,
-        Link.configure({
-          openOnClick: true,
-          defaultProtocol: "https",
-          protocols: ["http", "https"],
-        }),
-        Image.configure({
-          inline: true,
-          allowBase64: true,
-        }),
-        Color,
-        FontFamily,
-        FontSize,
-        Indentation.configure({
-          types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
-        }),
-        Highlight,
-        Superscript,
-        Subscript,
-        Page,
-        ExtendedList,
-        ListKeymap,
-        TextStyle,
-        TextAlign.configure({
-          defaultAlignment: "left",
-          types: ["heading", "paragraph"],
-        }),
-        Table.configure({
-          resizable: true,
-          handleWidth: 20,
-        }),
-        TableRow,
-        TableHeader,
-        TableCell,
-        // PromptField,
-        Signature,
-        AIEdit,
-        AIDeletion,
-        AIInsertion,
-        UniqueID,
-      ]}
-      immediatelyRender={false}
-      content={content}
-      onCreate={(props) => {
-        const tr = applyUniqueIds(props.editor.state.tr)
-        if (tr) {
-          tr.setMeta("preventUpdate", true)
-          props.editor.view.dispatch(tr)
+    <div
+      onContextMenu={(ev) => {
+        if (!ev.isTrusted) {
+          return
         }
-      }}
-      editorProps={{
-        attributes: {
-          class: "focus:outline-hidden max-w-full",
-        },
-        handleDrop: handleDragAndDrop,
-      }}
-      slotBefore={
-        <div className="sticky bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
-          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
-          <Toolbar />
-          <Ruler />
-        </div>
-      }
-      editorContainerProps={{
-        style: {
-          scrollbarWidth: "thin",
-        },
-        className: cn("max-h-full max-w-full overflow-y-auto", className),
+        ev.preventDefault()
+        // setImmediate will let the cursor change its position and execute the callback after that
+        setImmediate(() => {
+          const customEvent = new MouseEvent(ev.type, ev)
+          ref.current.dispatchEvent(customEvent)
+        })
       }}>
-      {children}
-      {/* <BubbleMenu /> */}
-    </EditorProvider>
+      <EditorProvider
+        extensions={[
+          CustomDocument,
+          StarterKit.configure({
+            document: false,
+          }),
+          Underline,
+          Link.configure({
+            openOnClick: true,
+            defaultProtocol: "https",
+            protocols: ["http", "https"],
+          }),
+          Image.configure({
+            inline: true,
+            allowBase64: true,
+          }),
+          Color,
+          FontFamily,
+          FontSize,
+          Indentation.configure({
+            types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+          }),
+          Highlight,
+          Superscript,
+          Subscript,
+          Page,
+          ExtendedList,
+          ListKeymap,
+          TextStyle,
+          TextAlign.configure({
+            defaultAlignment: "left",
+            types: ["heading", "paragraph"],
+          }),
+          Table.configure({
+            resizable: true,
+            handleWidth: 20,
+          }),
+          TableRow,
+          TableHeader,
+          TableCell,
+          // PromptField,
+          Signature,
+          AIEdit,
+          AIDeletion,
+          AIInsertion,
+          UniqueID,
+        ]}
+        immediatelyRender={false}
+        content={content}
+        onCreate={(props) => {
+          const tr = applyUniqueIds(props.editor.state.tr)
+          if (tr) {
+            tr.setMeta("preventUpdate", true)
+            props.editor.view.dispatch(tr)
+          }
+        }}
+        editorProps={{
+          attributes: {
+            class: "focus:outline-hidden max-w-full h-full",
+          },
+          handleDrop: handleDragAndDrop,
+          handleDOMEvents: {
+            contextmenu(_, ev) {
+              if (!ev.isTrusted) {
+                return
+              }
+              ev.preventDefault()
+              setImmediate(() => {
+                const customEvent = new MouseEvent(ev.type, ev)
+                ref.current.dispatchEvent(customEvent)
+              })
+            },
+          },
+        }}
+        slotBefore={
+          <div className="sticky bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
+            <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
+            <Toolbar />
+            <Ruler />
+          </div>
+        }
+        editorContainerProps={{
+          style: {
+            scrollbarWidth: "thin",
+          },
+          className: cn("max-h-full max-w-full overflow-y-auto", className),
+        }}>
+        <ContextMenu>
+          <ContextMenuTrigger ref={ref}></ContextMenuTrigger>
+          <EditorContextMenu />
+        </ContextMenu>
+        {children}
+        {/* <BubbleMenu /> */}
+      </EditorProvider>
+    </div>
   )
 }
