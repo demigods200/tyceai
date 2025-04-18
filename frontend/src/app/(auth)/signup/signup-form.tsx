@@ -22,6 +22,7 @@ export default function SignupForm() {
         email,
         password,
       })
+      // TODO: handle the case when user is already registered
       if (error) {
         throw error
       }
