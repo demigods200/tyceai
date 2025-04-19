@@ -19,6 +19,6 @@ export function createNewDocument() {
   const params = new URLSearchParams(window.location.search)
   params.set("documentUrl", newDocumentUrl)
   // Use window.location instead of router.replace() to ensure a clean navigation
-  window.location.href = `/chat?${params.toString()}`
+  window.location.href = `/workspace?${params.toString()}`
   return false
 }
