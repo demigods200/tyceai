@@ -3,8 +3,8 @@
 import * as React from "react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { Slot } from "@radix-ui/react-slot"
+import { IconLayoutSidebar } from "@tabler/icons-react"
 import { cva, VariantProps } from "class-variance-authority"
-import { PanelLeft } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -226,7 +226,7 @@ const SidebarTrigger = React.forwardRef<React.ComponentRef<typeof Button>, React
           toggleSidebar()
         }}
         {...props}>
-        <PanelLeft />
+        <IconLayoutSidebar />
         <span className="sr-only">Toggle Sidebar</span>
       </Button>
     )
