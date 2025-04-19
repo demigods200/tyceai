@@ -17,7 +17,7 @@ export default function Chat({
   const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
 
-  function getSplits(newMode: typeof mode) {
+  const getSplits = useCallback((newMode: typeof mode) => {
     let splits = [65, 35]
     if (newMode === "chat") {
       splits = [0, 100]
@@ -26,14 +26,14 @@ export default function Chat({
       splits = [100, 0]
     }
     return splits
-  }
+  }, [])
 
   const split = getSplits(mode)
 
   useEffect(() => {
     const splits = getSplits(mode)
     ref.current.setLayout(splits)
-  }, [mode])
+  }, [mode, getSplits])
 
   return (
     <div className="flex flex-col">
