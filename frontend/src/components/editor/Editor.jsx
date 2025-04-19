@@ -226,7 +226,7 @@ export default function Editor({ documentUrl }) {
           clearTimeout(saveTimeoutRef.current)
         }
       }
-    }, [editor, isDocumentLoading, documentLoadError, documentUrl])
+    }, [editor])
 
     return null
   }

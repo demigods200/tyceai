@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import dynamic from "next/dynamic"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
@@ -62,6 +62,31 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
+
+  const addAttachments = useCallback(async (files: File[]) => {
+    setAttachments((old) =>
+      old.concat(files.map((file) => ({ name: file.name, filepath: "", filepath_md: "", status: "uploading" }))),
+    )
+    for (const file of files) {
+      const formData = new FormData()
+      formData.set("file", file)
+      const response = await apiClient
+        .post(`chat/upload`, { body: formData, timeout: 60000 })
+        .json<{ file_name: string; original_url: string; markdown_url: string }>()
+      setAttachments((old) =>
+        old.map((oldFile) =>
+          oldFile.name == response.file_name
+            ? {
+              name: response.file_name,
+              filepath: response.original_url,
+              filepath_md: response.markdown_url,
+              status: "completed",
+            }
+            : oldFile,
+        ),
+      )
+    }
+  }, [])
 
   useEffect(() => {
     let timeout = null
@@ -162,31 +187,6 @@ export default withSuspense(function ComposeMessage(props: Props) {
     sendMessage(chatId, payload, mode)
     setMessage("")
     setAttachments([])
-  }
-
-  async function addAttachments(files: File[]) {
-    setAttachments((old) =>
-      old.concat(files.map((file) => ({ name: file.name, filepath: "", filepath_md: "", status: "uploading" }))),
-    )
-    for (const file of files) {
-      const formData = new FormData()
-      formData.set("file", file)
-      const response = await apiClient
-        .post(`chat/upload`, { body: formData, timeout: 60000 })
-        .json<{ file_name: string; original_url: string; markdown_url: string }>()
-      setAttachments((old) =>
-        old.map((oldFile) =>
-          oldFile.name == response.file_name
-            ? {
-                name: response.file_name,
-                filepath: response.original_url,
-                filepath_md: response.markdown_url,
-                status: "completed",
-              }
-            : oldFile,
-        ),
-      )
-    }
   }
 
   return (
