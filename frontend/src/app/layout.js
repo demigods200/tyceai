@@ -3,7 +3,6 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import { Toaster } from "@/components/ui/toaster"
 import QueryProvider from "@/lib/query-providers"
 
 const inter = Inter({
@@ -30,7 +29,6 @@ export default function RootLayout({ children }) {
       <body className={`${inter.className} antialiased`}>
         <QueryProvider>
           {children}
-          <Toaster />
           <SonnerToaster closeButton={true} />
         </QueryProvider>
       </body>

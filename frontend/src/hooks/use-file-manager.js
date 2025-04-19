@@ -147,7 +147,6 @@ export function useFileManager({ path, onUploadFile, preProcessFile, onDeleteFil
         dismissible: true,
       })
     } catch (error) {
-      throw error
       console.error("Error deleting file:", error)
       toast.error("Delete failed", {
         description: error.message || "Could not delete the file.",

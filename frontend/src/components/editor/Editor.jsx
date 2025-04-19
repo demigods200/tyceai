@@ -11,10 +11,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { applyEditOperation, getFlatContentOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
-import ActionBar from "./action-bar"
-import { DevTools } from "./DevTools"
 import TiptapEditor from "./TiptapEditor"
-import WorkflowSidebar from "./WorkflowSidebar"
 
 function getEmptyDocumentContent() {
   return {
@@ -229,7 +226,7 @@ export default function Editor({ documentUrl }) {
           clearTimeout(saveTimeoutRef.current)
         }
       }
-    }, [editor, isDocumentLoading, documentLoadError, documentUrl])
+    }, [editor])
 
     return null
   }
@@ -254,16 +251,8 @@ export default function Editor({ documentUrl }) {
     return null
   }
 
-  const menuActions = (
-    <div className="flex items-center">
-      {/* <ActionBar
-        showWorkflowButton={!isChatOpen}
-        isWorkflowOpen={isWorkflowOpen}
-        onWorkflowToggle={() => setIsWorkflowOpen(!isWorkflowOpen)}
-      />
-      <WorkflowSidebar isOpen={isWorkflowOpen} onClose={() => setIsWorkflowOpen(false)} /> */}
-    </div>
-  )
+  const menuActions = <div className="flex items-center"></div>
+
   const fileName = documentUrl?.split("/").pop() ?? null
 
   return (

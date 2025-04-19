@@ -1,6 +1,6 @@
 import { PopoverClose } from "@radix-ui/react-popover"
+import { IconTrash } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -48,7 +48,7 @@ export default function PromptFieldForm({ onSubmit, children, className, default
                       state.selection.replaceWith(tr, state.schema.text(defaultValues.field))
                     })
                   }}>
-                  <Trash2 strokeWidth={2} color="rgba(98, 99, 115, 1)" />
+                  <IconTrash strokeWidth={2} color="rgba(98, 99, 115, 1)" />
                   Remove
                 </Button>
               </PopoverClose>

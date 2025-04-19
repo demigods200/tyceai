@@ -25,7 +25,7 @@ async def get_auth_url(
 ):
     host = request.url.hostname or ""
     if port := request.url.port:
-        host += ":" + str(port)
+        host = "http://" + host + ":" + str(port)
     else:
         host = "https://" + host
     path = f"{host}/google/callback"
@@ -49,7 +49,7 @@ async def handle_auth_callback(
     drive_service = GoogleDriveService()
     host = request.url.hostname or ""
     if port := request.url.port:
-        host += ":" + str(port)
+        host = "http://" + host + ":" + str(port)
     else:
         host = "https://" + host
     url = f"{host}/google/callback"

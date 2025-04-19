@@ -1,6 +1,6 @@
 import { useRef } from "react"
+import { IconCaretUpFilled } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { TriangleIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Separator } from "../ui/separator"
@@ -83,7 +83,7 @@ export default function Ruler() {
               document.addEventListener("mousemove", handleMouseMove)
               document.addEventListener("mouseup", handleMouseUp)
             }}>
-            <TriangleIcon className="rotate-180 text-blue-500 fill-blue-500" size={10} />
+            <IconCaretUpFilled className="rotate-180 text-blue-500 fill-blue-500" size={10} />
           </div>
         </div>
       </div>

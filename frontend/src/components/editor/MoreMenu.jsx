@@ -1,4 +1,4 @@
-import { MoreVerticalIcon } from "lucide-react"
+import { IconDotsVertical } from "@tabler/icons-react"
 
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Toggle } from "../ui/toggle"
@@ -8,7 +8,7 @@ export default function MoreMenu({ className, children }) {
     <Popover className={className}>
       <Toggle value="more" aria-label="more menu" pressed={false} asChild>
         <PopoverTrigger asChild>
-          <MoreVerticalIcon />
+          <IconDotsVertical />
         </PopoverTrigger>
       </Toggle>
       <PopoverContent className="w-max" align="end">

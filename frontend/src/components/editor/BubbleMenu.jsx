@@ -1,5 +1,5 @@
+import { IconSparkles } from "@tabler/icons-react"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
-import { SparklesIcon } from "metal-icons/24/solid"
 
 import { Button } from "../ui/button"
 
@@ -23,7 +23,7 @@ export default function BubbleMenu() {
               editor.view.nodeDOM(from).querySelector("button").click()
             }, 0)
           }}>
-          <SparklesIcon />
+          <IconSparkles />
           Create new prompt
         </Button>
       </div>

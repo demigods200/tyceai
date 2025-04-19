@@ -1,6 +1,6 @@
 import PromptFieldForm from "@/tiptap/extensions/PromptField/PromptFieldForm"
+import { IconCursorText } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { TextCursorIcon } from "lucide-react"
 
 import { Toggle } from "../ui/toggle"
 
@@ -14,7 +14,7 @@ export default function PromptFieldButton() {
         editor.chain().focus().addPromptField(vals).run()
       }}>
       <Toggle pressed={false} value="prompt-field" aria-label="Add prompt field" size="sm" asChild>
-        <TextCursorIcon />
+        <IconCursorText />
       </Toggle>
     </PromptFieldForm>
   )

@@ -1,12 +1,11 @@
 import { mergeAttributes, Node } from "@tiptap/core"
-import { v4 as uuidv4 } from "uuid"
 
 import { AIDeletion } from "./AIDeletion"
 import { AIEditPlugin } from "./AIEditPlugin"
 import { AIInsertion } from "./AIInsertion"
 
 export function generateAIEditId() {
-  return uuidv4()
+  return crypto.randomUUID()
 }
 
 export const AIEdit = Node.create({

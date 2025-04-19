@@ -1,7 +1,7 @@
-import { toast } from "@/hooks/use-toast"
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { createNodeFromContent, Editor } from "@tiptap/core"
 import { DOMSerializer } from "prosemirror-model"
+import { toast } from "sonner"
 
 /**
  * Creates a flattened representation of the document structure in single level of a Page node
@@ -91,7 +91,7 @@ export function applyEditOperation(editor, operation) {
   // --- 1. Validate Node ID ---
   if (!node_id) {
     console.error("Missing node_id for AI edit:", operation)
-    toast({ title: "Edit Error", description: "No target node ID provided.", variant: "destructive" })
+    toast.error("Edit Error", { description: "No target node ID provided.", variant: "destructive" })
     return
   }
 
@@ -100,10 +100,8 @@ export function applyEditOperation(editor, operation) {
 
   if (!targetNodeInfo) {
     console.error(`Node with ID "${node_id}" not found in the document.`)
-    toast({
-      title: "Edit Error",
+    toast.error("Edit Error", {
       description: `Target node (ID: ${node_id}) not found. It might have been deleted.`,
-      variant: "destructive",
     })
     return
   }
@@ -125,10 +123,8 @@ export function applyEditOperation(editor, operation) {
       childrenNodes.push(deletionNode)
     } catch (error) {
       console.error("Error parsing AI deletion content:", error, "HTML:", deleteHtml)
-      toast({
-        title: "Error Parsing Deletion",
+      toast.error("Error Parsing Deletion", {
         description: "Could not process deletion content.",
-        variant: "destructive",
       })
     }
   }
@@ -149,10 +145,8 @@ export function applyEditOperation(editor, operation) {
       }
     } catch (error) {
       console.error("Error parsing AI insertion content:", error, "HTML:", insertHtml)
-      toast({
-        title: "Error Parsing Insertion",
+      toast.error("Error Parsing Insertion", {
         description: "Could not process insertion content.",
-        variant: "destructive",
       })
     }
   }
@@ -160,7 +154,7 @@ export function applyEditOperation(editor, operation) {
   // --- 5. Check if any operation produced content ---
   if (childrenNodes.length === 0) {
     console.warn("AI Edit resulted in no content for deletion or insertion. Aborting edit application.")
-    toast({ title: "Empty Edit", description: "The AI edit didn't contain any changes.", variant: "warning" })
+    toast.warning("Empty Edit", { description: "The AI edit didn't contain any changes." })
     return
   }
 

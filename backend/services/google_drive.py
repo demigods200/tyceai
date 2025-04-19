@@ -1,30 +1,30 @@
 from __future__ import annotations
-from datetime import datetime, timedelta
+
 import logging
 import os
+from datetime import datetime, timedelta
+from io import BytesIO
 from typing import TYPE_CHECKING
 
-from config import settings
-from google.oauth2.credentials import Credentials, _GOOGLE_OAUTH2_TOKEN_ENDPOINT
+from google.auth.external_account_authorized_user import Credentials as ExternalCredentials
 from google.auth.transport.requests import Request
-from google.auth.external_account_authorized_user import (
-    Credentials as ExternalCredentials,
-)
+from google.oauth2.credentials import _GOOGLE_OAUTH2_TOKEN_ENDPOINT, Credentials
 from google_auth_oauthlib.flow import Flow
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseDownload
-from io import BytesIO
 
+from config import settings
 from models.drive import ImportedFile
 
 logger = logging.getLogger(__name__)
 
 
-os.environ['OAUTHLIB_RELAX_TOKEN_SCOPE'] = '1'
+os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
+
 
 class GoogleDriveService:
     SCOPES: list[str] = [
-        "https://www.googleapis.com/auth/drive.readonly",
+        # "https://www.googleapis.com/auth/drive.readonly",
         "https://www.googleapis.com/auth/drive.file",
     ]
 
@@ -34,9 +34,7 @@ class GoogleDriveService:
         service: DriveResource | None
         credentials: Credentials | None
 
-    def __init__(
-        self, access_token: str | None = None, refresh_token: str | None = None
-    ):
+    def __init__(self, access_token: str | None = None, refresh_token: str | None = None):
         if access_token and refresh_token:
             self.credentials = Credentials(
                 client_id=settings.GOOGLE_CLIENT_ID,
@@ -63,20 +61,15 @@ class GoogleDriveService:
                     "token_uri": "https://oauth2.googleapis.com/token",
                     "redirect_uris": [redirect_uri],
                     "scopes": self.SCOPES,
-
                 }
             },
             self.SCOPES,
         )
         flow.redirect_uri = redirect_uri
-        auth_url, _ = flow.authorization_url(
-            access_type="offline", include_granted_scopes="true", prompt="consent"
-        )
+        auth_url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
         return auth_url
 
-    def get_credentials_from_code(
-        self, code: str, redirect_uri: str
-    ) -> Credentials | ExternalCredentials:
+    def get_credentials_from_code(self, code: str, redirect_uri: str) -> Credentials | ExternalCredentials:
         flow = Flow.from_client_config(
             {
                 "web": {
@@ -99,11 +92,7 @@ class GoogleDriveService:
             raise ValueError("Service not initialized")
 
         results = (
-            self.service.files()
-            .list(
-                q=query, pageSize=100, fields="files(id, name, mimeType, modifiedTime)"
-            )
-            .execute()
+            self.service.files().list(q=query, pageSize=100, fields="files(id, name, mimeType, modifiedTime)").execute()
         )
 
         return results.get("files", [])
@@ -146,9 +135,7 @@ class GoogleDriveService:
         logger.warning(f"got {len(file_list.get('files', []))} files")
         for file in file_list.get("files", []):
             if file.get("mimeType") == "application/vnd.google-apps.folder":
-                yield from self.walk_drive_folder(
-                    file.get("id", ""), "/".join([path, file.get("name", "")])
-                )
+                yield from self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")]))
             else:
                 is_google_doc = file.get("mimeType", "").startswith("application/vnd.google-apps")
                 filename = file.get("name", "")

@@ -1,12 +1,10 @@
 import { useState } from "react"
-import { useChatStore } from "@/hooks/use-chat-store"
 import { ChatMessage } from "@/types/chat"
 import { useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
 
-export function useChat(chatId?: string) {
-  const { error, clearError } = useChatStore()
+export function useChat() {
   const [isLoading, setLoading] = useState(false)
   const queryClient = useQueryClient()
 
@@ -28,7 +26,6 @@ export function useChat(chatId?: string) {
     toolChoice: "auto" | "none" | "edit" | "search" = "auto",
   ) => {
     setLoading(true)
-    clearError()
 
     // Add the user message to the conversation history
     queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
@@ -83,10 +80,7 @@ export function useChat(chatId?: string) {
   }
 
   return {
-    messages: useChatStore((state) => state.messages),
     isLoading,
-    error,
     sendMessage,
-    clearError,
   }
 }
