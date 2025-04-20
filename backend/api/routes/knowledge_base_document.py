@@ -6,14 +6,17 @@ from typing import Optional
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from config import settings
+from db.models import KnowledgeBaseDocument
 from db.session import DatabaseSession, engine
 from models.knowledge_base_document import (
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
+    RenameDocumentRequest,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
@@ -209,6 +212,90 @@ async def search_documents(request: SearchKnowledgeBaseRequest, current_user: Su
     except Exception as e:
         print(f"Error searching documents: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
+
+
+@router.post("/rename", response_model=str)
+async def rename_knowledge_base_file(
+    request: RenameDocumentRequest,
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+):
+    """Rename a file in S3 and update the database record. Both keys should be full paths."""
+    old_key_with_user = f"{current_user.id}/{request.old_key}"
+    new_key_with_user = f"{current_user.id}/{request.new_key}"
+
+    if not request.new_key.split("/")[-1].split(".")[0]:
+        raise HTTPException(status_code=400, detail="New key must include a filename.")
+
+    # Validate extensions match
+    old_ext = request.old_key.split(".")[-1] if "." in request.old_key else ""
+    new_ext = request.new_key.split(".")[-1] if "." in request.new_key else ""
+    if old_ext != new_ext:
+        raise HTTPException(status_code=400, detail="File extension cannot be changed during rename.")
+
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+
+    # 1. Check if the new key already exists in S3
+    try:
+        s3_client.head_object(Bucket=settings.s3_bucket_name, Key=new_key_with_user)
+        # If head_object succeeds, the file exists
+        raise HTTPException(status_code=409, detail="A file with the new name already exists.")
+    except ClientError as e:
+        if e.response["Error"]["Code"] != "404":
+            logger.error(f"Error checking S3 object existence: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Failed to check file existence.")
+        pass  # If error is 404, the file does not exist, which is good, continue.
+
+    try:
+        async with session.begin():
+            # 2. Check if the *old* document exists in the database for this user
+            stmt_check = select(KnowledgeBaseDocument).where(
+                KnowledgeBaseDocument.file_path == old_key_with_user,
+            )
+            result_check = await session.execute(stmt_check)
+            document = result_check.scalar_one_or_none()
+
+            if not document:
+                raise HTTPException(status_code=404, detail="Original document not found in database.")
+
+            # 3. Update the database record
+            # The 'file_name' column likely needs updating too. Derive it from the new_key.
+            new_filename = request.new_key.split("/")[-1]
+            stmt_update = (
+                update(KnowledgeBaseDocument)
+                .where(KnowledgeBaseDocument.file_path == old_key_with_user)
+                .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
+            )
+            await session.execute(stmt_update)
+
+            # 4. Copy the S3 object
+            copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
+            print("copy_source: ", copy_source)
+            print("new_key_with_user: ", new_key_with_user)
+            print("settings.s3_bucket_name: ", settings.s3_bucket_name)
+            s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
+
+            # 5. Delete the old S3 object
+            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
+
+        # Commit transaction implicitly by exiting 'async with session.begin()'
+
+        return request.new_key
+
+    except ClientError as e:
+        logger.error(f"S3 error during rename: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to rename file in S3: {str(e)}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Database or unexpected error during rename: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to rename document: {str(e)}")
 
 
 @router.post("/download")
