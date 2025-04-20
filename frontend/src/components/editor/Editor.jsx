@@ -29,7 +29,12 @@ function getEmptyDocumentContent() {
           {
             type: "paragraph",
             attrs: {},
-            content: [],
+            content: [
+              {
+                type: "text",
+                text: " ", // embedding model requires non-empty content during ingestion
+              },
+            ],
           },
         ],
       },
@@ -144,6 +149,43 @@ export default function Editor({ documentUrl }) {
     }
   }
 
+  const onRename = async (editor, newName) => {
+    const newDocumentName = newName + "." + TyceFile.Document
+    const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
+    let rawContent
+    if (!initialContent && !documentUrl) {
+      rawContent = getEmptyDocumentContent()
+    } else {
+      rawContent = editor.getJSON()
+    }
+
+    setIsSaving(true)
+    try {
+      const contentJSONWithoutEdits = rejectAIEditsInJSON(rawContent)
+      const contentString = JSON.stringify(contentJSONWithoutEdits)
+
+      if (documentUrl) {
+        await apiClient.post("knowledge-base-document/rename", {
+          old_key: documentUrl,
+          new_key: newDocumentKey,
+        })
+      } else {
+        // document doesn't exist, create it
+        const file = new File([contentString], newDocumentName, { type: "application/json" })
+        await uploadToKnowledgeBase(file, newDocumentKey)
+      }
+      setLastSaved(new Date())
+
+      const params = new URLSearchParams(searchParams.toString())
+      params.set("documentUrl", newDocumentKey)
+      router.replace(pathname + "?" + params.toString())
+    } catch (error) {
+      console.log("Error renaming document: ", error)
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   if (isDocumentLoading) {
     return (
       <div className="h-full flex items-center justify-center">
@@ -165,7 +207,7 @@ export default function Editor({ documentUrl }) {
 
     useEffect(() => {
       const processInitialContent = () => {
-        if (editor) {
+        if (editor && !isDocumentLoading) {
           const content = editor.getJSON()
           setEditorJSONContent(content)
           setFlatContent(getFlatContentOnPageLevel(editor))
@@ -183,7 +225,7 @@ export default function Editor({ documentUrl }) {
           editor.off("create", processInitialContent)
         }
       }
-    }, [editor])
+    }, [editor, isDocumentLoading])
 
     useEffect(() => {
       const handleUpdate = () => {
@@ -209,7 +251,8 @@ export default function Editor({ documentUrl }) {
               )
             }
           } catch (error) {
-            console.error("Error resolving AI edits in JSON:", error)
+            console.error("Error processing content for saving:", error)
+            toast.error("Failed to prepare document for saving.")
           }
         }, 2000)
       }
@@ -226,7 +269,7 @@ export default function Editor({ documentUrl }) {
           clearTimeout(saveTimeoutRef.current)
         }
       }
-    }, [editor])
+    }, [editor, isDocumentLoading, documentLoadError])
 
     return null
   }
@@ -253,11 +296,11 @@ export default function Editor({ documentUrl }) {
 
   const menuActions = <div className="flex items-center"></div>
 
-  const fileName = documentUrl?.split("/").pop() ?? null
+  const fileName = documentUrl?.split("/").pop().split(".")[0] ?? "New Document"
 
   return (
     <div className="flex flex-col h-full">
-      <TiptapEditor content={initialContent} fileName={fileName} menuActions={menuActions}>
+      <TiptapEditor content={initialContent} fileName={fileName} onRename={onRename} menuActions={menuActions}>
         <AutoSave />
         <EditOperationsProcessor />
         {/* <DevTools /> */}

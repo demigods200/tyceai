@@ -2,8 +2,8 @@ import { apiClient } from "@/lib/http"
 import kyClient from "@/lib/ky"
 
 export const TyceFile = {
-  Document: "tdc",
-  DocumentTemplate: "tdt",
+  Document: "tc",
+  // DocumentTemplate: "tdt",
 }
 
 export const S3Folder = {
