@@ -163,6 +163,7 @@ export default function Editor({ documentUrl }) {
           new_key: newDocumentKey,
         })
         setLastSaved(new Date())
+
       } catch (error) {
         console.log("Error renaming document: ", error)
       }
@@ -176,11 +177,10 @@ export default function Editor({ documentUrl }) {
       await uploadToKnowledgeBase(file, S3Folder.DOCUMENTS)
       setLastSaved(new Date())
       setIsSaving(false)
-
-      const params = new URLSearchParams(searchParams.toString())
-      params.set("documentUrl", newDocumentKey)
-      router.replace(pathname + "?" + params.toString())
     }
+    const params = new URLSearchParams(searchParams.toString())
+    params.set("documentUrl", newDocumentKey)
+    router.replace(pathname + "?" + params.toString())
 
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
