@@ -172,7 +172,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
           },
         }}
         slotBefore={
-          <div className="sticky bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
+          <div className="sticky top-0 bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
             <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
             <Toolbar />
             <Ruler />
