@@ -30,6 +30,11 @@ export default function Chat({
 
   const split = getSplits(mode)
 
+  const editorMin = mode === "both" ? 50 : 0
+  const editorMax = mode === "both" ? 70 : 100
+  const chatMin = mode === "both" ? 30 : 0
+  const chatMax = mode === "both" ? 50 : 100
+
   useEffect(() => {
     const splits = getSplits(mode)
     ref.current.setLayout(splits)
@@ -51,11 +56,11 @@ export default function Chat({
         direction="horizontal"
         className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
         ref={ref}>
-        <ResizablePanel defaultSize={split[0]}>
+        <ResizablePanel defaultSize={split[0]} minSize={editorMin} maxSize={editorMax}>
           <Editor key={documentUrl} documentUrl={documentUrl} />
         </ResizablePanel>
         <ResizableHandle />
-        <ResizablePanel defaultSize={split[1]} className="border-l border-l-gray-200">
+        <ResizablePanel defaultSize={split[1]} className="border-l border-l-gray-200" minSize={chatMin} maxSize={chatMax}>
           <div className="container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full">
             <ChatMessages chatId={chatId} />
             <ComposeMessage placeholder="Ask Anything, use + to add resources" />
