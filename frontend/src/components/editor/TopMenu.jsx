@@ -32,12 +32,15 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const inputRef = useRef(null)
 
   const handleRenameConfirm = () => {
-    if (inputValue !== fileName && inputValue !== "") {
-      onRename?.(editor, inputValue)
-    } else {
+    if (inputValue === fileName) {
+      return
+    }
+    if (inputValue === "") {
       setInputValue(fileName)
       toast.error("Document name cannot be empty")
+      return
     }
+    onRename?.(editor, inputValue)
   }
 
   const handleKeyDown = (e) => {

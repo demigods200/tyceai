@@ -12,6 +12,7 @@ import { applyEditOperation, getFlatContentOnPageLevel, rejectAIEditsInJSON } fr
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import TiptapEditor from "./TiptapEditor"
+import { useQueryClient } from "@tanstack/react-query"
 
 function getEmptyDocumentContent() {
   return {
@@ -55,6 +56,7 @@ export default function Editor({ documentUrl }) {
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     async function loadDocument() {
@@ -126,10 +128,10 @@ export default function Editor({ documentUrl }) {
       // const newDocumentName = `New ${slug} Document.${TyceFile.Document}`
       const newDocumentName = "New Document." + TyceFile.Document
       const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
-      documentUrl = newDocumentKey
       const params = new URLSearchParams(searchParams.toString())
-      params.set("documentUrl", documentUrl)
+      params.set("documentUrl", newDocumentKey)
       router.replace(pathname + "?" + params.toString())
+      documentUrl = newDocumentKey
     }
 
     setIsSaving(true)
@@ -140,7 +142,6 @@ export default function Editor({ documentUrl }) {
 
       await uploadToKnowledgeBase(file, documentPath.join("/"))
       setLastSaved(new Date())
-      console.log("Document saved successfully!")
     } catch (error) {
       console.log(error)
       // Error handling is already done in the onError callback
@@ -152,38 +153,42 @@ export default function Editor({ documentUrl }) {
   const onRename = async (editor, newName) => {
     const newDocumentName = newName + "." + TyceFile.Document
     const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
-    let rawContent
+    let contentJSON
     if (!initialContent && !documentUrl) {
-      rawContent = getEmptyDocumentContent()
+      contentJSON = getEmptyDocumentContent()
     } else {
-      rawContent = editor.getJSON()
+      contentJSON = editor.getJSON()
     }
 
-    setIsSaving(true)
-    try {
-      const contentJSONWithoutEdits = rejectAIEditsInJSON(rawContent)
-      const contentString = JSON.stringify(contentJSONWithoutEdits)
-
-      if (documentUrl) {
+    if (documentUrl) {
+      try {
+        console.log("Renaming document: ", documentUrl, newDocumentKey)
         await apiClient.post("knowledge-base-document/rename", {
           old_key: documentUrl,
           new_key: newDocumentKey,
         })
-      } else {
-        // document doesn't exist, create it
-        const file = new File([contentString], newDocumentName, { type: "application/json" })
-        await uploadToKnowledgeBase(file, newDocumentKey)
+        setLastSaved(new Date())
+      } catch (error) {
+        console.log("Error renaming document: ", error)
       }
+    } else {
+      // document doesn't exist, create it
+      setIsSaving(true)
+      const contentJSONWithoutEdits = rejectAIEditsInJSON(contentJSON)
+      const contentString = JSON.stringify(contentJSONWithoutEdits)
+
+      const file = new File([contentString], newDocumentName, { type: "application/json" })
+      console.log("Uploading to knowledge base: ", newDocumentKey, newName)
+      await uploadToKnowledgeBase(file, S3Folder.DOCUMENTS)
       setLastSaved(new Date())
+      setIsSaving(false)
 
       const params = new URLSearchParams(searchParams.toString())
       params.set("documentUrl", newDocumentKey)
       router.replace(pathname + "?" + params.toString())
-    } catch (error) {
-      console.log("Error renaming document: ", error)
-    } finally {
-      setIsSaving(false)
     }
+
+    queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
   if (isDocumentLoading) {
