@@ -14,11 +14,16 @@ export default function LinkForm() {
       onSubmit={(e) => {
         e.preventDefault()
         const formData = new FormData(e.target)
-        const href = formData.get("link")?.toString().trim()
+        let href = formData.get("link")?.toString().trim()
 
         if (!href) {
           console.warn("Link URL is empty.")
           return
+        }
+
+        // Prepend https:// if no protocol is present
+        if (!/^https?:\/\//i.test(href)) {
+          href = `https://${href}`
         }
 
         const { state } = editor
@@ -51,7 +56,7 @@ export default function LinkForm() {
       <div className="flex items-center space-x-2 px-3">
         <div className="grid flex-1 gap-2">
           <Label htmlFor="link">Link</Label>
-          <Input id="link" type="url" name="link" placeholder="https://example.com" required />
+          <Input id="link" type="text" name="link" placeholder="https://example.com" required />
         </div>
       </div>
       <DialogFooter>

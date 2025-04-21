@@ -3,6 +3,8 @@
 import { S3Folder } from "@/services/s3Service"
 import { generateSlug } from "random-word-slugs"
 
+import { TyceFile } from "@/lib/fileUtils"
+
 export function createNewDocument() {
   const slug = generateSlug(2, {
     format: "Title",
@@ -13,7 +15,7 @@ export function createNewDocument() {
     },
   })
 
-  const newDocumentName = `Untitled ${slug}.tyce`
+  const newDocumentName = `Untitled ${slug}.${TyceFile.Document}`
   const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
 
   const params = new URLSearchParams(window.location.search)

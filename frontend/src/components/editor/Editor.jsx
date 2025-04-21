@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
+import { useQueryClient } from "@tanstack/react-query"
 import { useCurrentEditor } from "@tiptap/react"
 import { generateSlug } from "random-word-slugs"
 
@@ -12,7 +13,7 @@ import { applyEditOperation, getFlatContentOnPageLevel, rejectAIEditsInJSON } fr
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import TiptapEditor from "./TiptapEditor"
-import { useQueryClient } from "@tanstack/react-query"
+
 // import { DevTools } from "@/components/editor/DevTools"
 
 function getEmptyDocumentContent() {
@@ -124,10 +125,10 @@ export default function Editor({ documentUrl }) {
       // const newDocumentName = `New ${slug} Document.${TyceFile.Document}`
       const newDocumentName = "New Document." + TyceFile.Document
       const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
+      documentUrl = newDocumentKey
       const params = new URLSearchParams(searchParams.toString())
       params.set("documentUrl", newDocumentKey)
       router.replace(pathname + "?" + params.toString())
-      documentUrl = newDocumentKey
     }
 
     setIsSaving(true)
@@ -163,7 +164,6 @@ export default function Editor({ documentUrl }) {
           new_key: newDocumentKey,
         })
         setLastSaved(new Date())
-
       } catch (error) {
         console.log("Error renaming document: ", error)
       }
