@@ -138,10 +138,12 @@
     margin-inline-end: 5px;
   }
 
-  ol,
+  ol {
+    list-style-type: decimal;
+  }
+
   ul {
-    list-style-type: auto;
-    /* padding-inline-start: 20px; */
+    list-style-type: disc;
   }
 
   li:has(ul:first-child, ol:first-child) {
