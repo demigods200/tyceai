@@ -33,7 +33,6 @@ export default function Chat({
 
   const sizes = getDefaultSizes(mode)
 
-
   useEffect(() => {
     const sizes = getDefaultSizes(mode)
     ref.current.setLayout(sizes)
@@ -55,11 +54,18 @@ export default function Chat({
         direction="horizontal"
         className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
         ref={ref}>
-        <ResizablePanel defaultSize={sizes[0]} minSize={mode === "both" ? MIN_EDITOR_SIZE : 0} maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
+        <ResizablePanel
+          defaultSize={sizes[0]}
+          minSize={mode === "both" ? MIN_EDITOR_SIZE : 0}
+          maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
           <Editor key={documentUrl} documentUrl={documentUrl} />
         </ResizablePanel>
         <ResizableHandle />
-        <ResizablePanel defaultSize={sizes[1]} className="border-l border-l-gray-200" minSize={mode === "both" ? 100-MAX_EDITOR_SIZE : 0} maxSize={mode === "both" ? 100-MIN_EDITOR_SIZE : 100}>
+        <ResizablePanel
+          defaultSize={sizes[1]}
+          className="border-l border-l-gray-200"
+          minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
+          maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
           <div className="container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full">
             <ChatMessages chatId={chatId} />
             <ComposeMessage placeholder="Ask Anything, use + to add resources" />
