@@ -1,8 +1,9 @@
 from functools import reduce
 from typing import Annotated, Any, Literal, Never, TypeGuard
 
-from models.tiptap.marks import Link, Marks, TextStyle
 from pydantic import ConfigDict, Field
+
+from models.tiptap.marks import Link, Marks, TextStyle
 from utils.pydantic import CustomModel
 
 
@@ -30,9 +31,7 @@ class PromptField(CustomModel):
         #       use it to properly replace the entire node instead of overriding attributes
         generation = Generation.model_validate_json(json_str)
         if isinstance(generation.content, Text):
-            generation.content.marks.append(
-                TextStyle(attrs=TextStyle.Attrs(generated=True))
-            )
+            generation.content.marks.append(TextStyle(attrs=TextStyle.Attrs(generated=True)))
         elif hasattr(generation.content, "attrs"):
             generation.content.attrs.generated = True
         for k, v in generation.content.model_dump().items():
@@ -76,9 +75,7 @@ class Text(CustomModel):
         if not self.marks:
             return self.text
         self.marks.sort(key=lambda x: x._priority)
-        return (
-            reduce(lambda x, y: y.get_markdown(x), self.marks, self.text.strip()) + " "
-        )
+        return reduce(lambda x, y: y.get_markdown(x), self.marks, self.text.strip()) + " "
 
     def get_html(self):
         if not self.marks:
@@ -91,9 +88,7 @@ class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
     attrs: TextStyle.Attrs = Field(default=TextStyle.Attrs())
 
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
-        Field(default=[])
-    )
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
@@ -118,9 +113,7 @@ class ListItem(CustomModel):
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []
         # FIXME: now that list can contain other list this can cause issues
-        return reduce(
-            lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields
-        )
+        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
 
     def get_markdown(self):
         return "\n".join(
@@ -221,9 +214,7 @@ class TableCell(CustomModel):
 
 class TableRow(CustomModel):
     type: Literal["tableRow"] = Field(default="tableRow")
-    content: list[Annotated[TableHeader | TableCell, Field(discriminator="type")]] = (
-        Field(default=[])
-    )
+    content: list[Annotated[TableHeader | TableCell, Field(discriminator="type")]] = Field(default=[])
 
     def get_markdown(self):
         return "| " + " | ".join(map(lambda x: x.get_markdown(), self.content)) + " |"
@@ -250,14 +241,7 @@ class Table(CustomModel):
         return "\n".join(markdown)
 
     def get_html(self):
-        return f"<table>{
-            ''.join(
-                map(
-                    lambda x: x.get_html(),
-                    self.content,
-                )
-            )
-        }</table>"
+        return "<table>" + "".join(map(lambda x: x.get_html(), self.content)) + "</table>"
 
 
 class Heading(CustomModel):
@@ -266,9 +250,7 @@ class Heading(CustomModel):
 
     type: Literal["heading"] = Field(default="heading")
     attrs: Attrs = Field(default=Attrs(level=1))
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = (
-        Field(default=[])
-    )
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
@@ -282,14 +264,8 @@ class Heading(CustomModel):
         )
 
     def get_html(self):
-        return f"<h{self.attrs.level}>{
-            ''.join(
-                map(
-                    lambda x: x.get_html(),
-                    self.content,
-                )
-            )
-        }</h{self.attrs.level}>"
+        inner_html = "".join(map(lambda x: x.get_html(), self.content))
+        return f"<h{self.attrs.level}>{inner_html}</h{self.attrs.level}>"
 
 
 class Blockquote(CustomModel):
@@ -305,14 +281,8 @@ class Blockquote(CustomModel):
         return "\n".join(map(lambda x: "> " + x.get_markdown(), self.content))
 
     def get_html(self):
-        return f"<blockquote>{
-            ''.join(
-                map(
-                    lambda x: x.get_html(),
-                    self.content,
-                )
-            )
-        }</blockquote>"
+        inner_html = "".join(map(lambda x: x.get_html(), self.content))
+        return f"<blockquote>{inner_html}</blockquote>"
 
 
 class Image(CustomModel):
@@ -367,12 +337,14 @@ class Document(CustomModel):
 
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []
-        return reduce(
-            lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields
-        )
+        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
 
     def get_markdown(self):
-        return "\n".join(map(lambda x: x.get_markdown(), self.content))
+        markdown = "\n".join(map(lambda x: x.get_markdown(), self.content))
+        if markdown == "":
+            # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
+            return "empty content"
+        return markdown
 
 
 class Generation(CustomModel):
@@ -381,6 +353,4 @@ class Generation(CustomModel):
 
 Inline = Text | HardBreak | Image | Signature
 
-Block = (
-    Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule
-)
+Block = Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule

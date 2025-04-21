@@ -13,6 +13,7 @@ import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import TiptapEditor from "./TiptapEditor"
 import { useQueryClient } from "@tanstack/react-query"
+// import { DevTools } from "@/components/editor/DevTools"
 
 function getEmptyDocumentContent() {
   return {
@@ -30,12 +31,7 @@ function getEmptyDocumentContent() {
           {
             type: "paragraph",
             attrs: {},
-            content: [
-              {
-                type: "text",
-                text: " ", // embedding model requires non-empty content during ingestion
-              },
-            ],
+            content: [],
           },
         ],
       },
@@ -162,7 +158,6 @@ export default function Editor({ documentUrl }) {
 
     if (documentUrl) {
       try {
-        console.log("Renaming document: ", documentUrl, newDocumentKey)
         await apiClient.post("knowledge-base-document/rename", {
           old_key: documentUrl,
           new_key: newDocumentKey,
@@ -178,7 +173,6 @@ export default function Editor({ documentUrl }) {
       const contentString = JSON.stringify(contentJSONWithoutEdits)
 
       const file = new File([contentString], newDocumentName, { type: "application/json" })
-      console.log("Uploading to knowledge base: ", newDocumentKey, newName)
       await uploadToKnowledgeBase(file, S3Folder.DOCUMENTS)
       setLastSaved(new Date())
       setIsSaving(false)
