@@ -5,9 +5,9 @@ export const TyceFile = {
   DocumentTemplate: "tct",
 }
 
-export const validateFiles = (files, folder) => {
-  const validFiles = []
-  const invalidFiles = []
+export const validateFiles = (files: File[] | FileList, folder: string) => {
+  const validFiles: File[] = []
+  const invalidFiles: File[] = []
   const allowedExtensions = S3FolderExtensions[folder] || []
 
   Array.from(files).forEach((file) => {

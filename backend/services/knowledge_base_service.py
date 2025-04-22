@@ -1,11 +1,11 @@
 import logging
 from datetime import datetime
 from io import BytesIO
-from typing import Any, Optional
+from typing import Any
 
 import boto3
 import numpy as np
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 from litellm import acompletion, embedding
 from numpy._typing import NDArray
 from sqlalchemy import asc, delete, desc, select, text, update
@@ -227,7 +227,7 @@ class KnowledgeBaseService:
         session: AsyncSession,
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.UPDATED_AT,
         order: OrderDirection = OrderDirection.DESC,
-        limit: Optional[int] = None,
+        limit: int | None = None,
     ):
         """Lists documents for a user with sorting, ordering, and limiting."""
         stmt = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"))

@@ -19,3 +19,7 @@ class GenerateDocumentResponse(BaseModel):
 
 class ImportDocumentResponse(BaseModel):
     document: Document
+
+
+class ConvertDocumentRequest(BaseModel):
+    path: str

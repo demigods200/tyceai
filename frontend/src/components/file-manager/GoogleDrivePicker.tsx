@@ -1,14 +1,9 @@
-"use client"
-
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import "@googleworkspace/drive-picker-element"
 
 import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
-import { AxiosError } from "axios"
 import mime from "mime"
-
-import { apiClient } from "@/lib/http"
 
 /**
  * Drive file information returned by Google Drive Picker

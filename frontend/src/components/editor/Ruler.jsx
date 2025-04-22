@@ -50,9 +50,8 @@ export default function Ruler() {
             className="absolute -translate-x-1/2 cursor-ew-resize select-none"
             style={{
               left: Number.isNaN(marginLeft + leftIndent) ? 0 : marginLeft + leftIndent,
-              WebkitUserSelect: "none",
             }}
-            onMouseDown={function (e) {
+            onMouseDown={function(e) {
               e.stopPropagation()
               const startX = e.clientX
               const startLeft = marginLeft + (leftIndent || 0)
@@ -83,7 +82,7 @@ export default function Ruler() {
               document.addEventListener("mousemove", handleMouseMove)
               document.addEventListener("mouseup", handleMouseUp)
             }}>
-            <IconCaretUpFilled className="rotate-180 text-blue-500 fill-blue-500" size={10} />
+            <IconCaretUpFilled className="rotate-180 text-blue-500 fill-blue-500" size={16} />
           </div>
         </div>
       </div>

@@ -1,20 +1,27 @@
-"use client"
-
 import { useState } from "react"
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@radix-ui/react-dialog"
-import { IconArrowBarUp, IconCheck, IconCircleX, IconFile, IconLoader2, IconTrash } from "@tabler/icons-react"
+import { IconCheck, IconChevronUp, IconCircleX, IconLoader2, IconTrash, IconX } from "@tabler/icons-react"
 
+import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
+import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
 import { DialogFooter, DialogHeader, DialogOverlay } from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
 
-export default function UploadProgress({ fileProgress }: { fileProgress: Record<string, number> }) {
+export default function UploadProgress({
+  fileProgress,
+  resetUploadProgress,
+  handleDelete,
+}: {
+  fileProgress: UploadProgress[]
+  resetUploadProgress: () => void
+  handleDelete: (path: string) => void
+}) {
   const [open, setOpen] = useState(false)
-  const files = Object.entries(fileProgress)
-  const pendingFiles = files.filter(([_, progress]) => progress < 100)
+  const pendingFiles = fileProgress.filter((file) => file.progress === 0)
 
-  if (!files.length) {
+  if (!fileProgress.length) {
     return null
   }
 
@@ -29,22 +36,31 @@ export default function UploadProgress({ fileProgress }: { fileProgress: Record<
         {pendingFiles.length > 0 ? (
           <>
             <IconLoader2 className={cn("animate-spin")} />
-            Uploading {pendingFiles.length} file{files.length > 1 && "s"}
-            <Button className="size-5 [&_svg] ml-4 px-0" variant="ghost">
-              <IconCircleX />
-            </Button>
+            Uploading {fileProgress.length} file{fileProgress.length > 1 && "s"}
           </>
         ) : (
           <>
             <IconCheck />
-            Uploaded {files.length} file{files.length > 1 && "s"}
+            Uploaded {fileProgress.length} file{fileProgress.length > 1 && "s"}
           </>
         )}
         <DialogTrigger asChild>
-          <Button className={cn("size-5 px-0 ml-4")} variant="ghost">
-            <IconArrowBarUp />
+          <Button className="size-8 [&_svg]:size-6 px-0 ml-6" variant="ghost" size="icon">
+            <IconChevronUp />
           </Button>
         </DialogTrigger>
+        <Button
+          className="size-8 [&_svg]:size-6 px-0"
+          variant="ghost"
+          size="icon"
+          onClick={() => {
+            for (const file of fileProgress) {
+              file.abortController?.abort("canceled")
+            }
+            resetUploadProgress()
+          }}>
+          <IconX />
+        </Button>
       </div>
       <DialogContent
         className={cn(
@@ -52,25 +68,40 @@ export default function UploadProgress({ fileProgress }: { fileProgress: Record<
         )}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            Uploading {files.length} File{files.length > 1 && "s"}
+            Uploading {fileProgress.length} File{fileProgress.length > 1 && "s"}
           </DialogTitle>
         </DialogHeader>
         <ScrollArea viewportClassName="p-4 max-h-72 [&>div]:flex! [&>div]:flex-col [&>div]:gap-2">
-          {files.map(([fileName, progress], idx) => {
-            const ext = fileName.split(".").at(-1)
-            const stem = fileName.split(".").slice(0, -1).join(".")
+          {fileProgress.map((file, idx) => {
+            const ext = file.name.split(".").at(-1)
+            const stem = file.name.split(".").slice(0, -1).join(".")
 
             return (
-              <div className="flex items-center p-3 gap-3 border border-neutral-200 rounded-xl" key={fileName + idx}>
-                <Button size="icon" variant="secondary" className="rounded-md [&_svg]:size-5 [&_svg]:text-neutral-500">
-                  {progress === 100 ? <IconFile /> : <IconLoader2 className="animate-spin" />}
+              <div className="flex items-center p-3 gap-3 border border-neutral-200 rounded-xl" key={file.name + idx}>
+                <Button
+                  size="icon"
+                  variant="secondary"
+                  className="rounded-md [&_svg]:size-5 [&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]">
+                  {file.progress === 100 ? <FileTypeIcon name={file.name} /> : <IconLoader2 className="animate-spin" />}
                 </Button>
                 <span className="flex-1 truncate" title={stem}>
                   {stem}
                 </span>
-                <span className="text-sm text-neutral-500">{ext} • 3.5mb</span>
-                <Button size="icon" variant="ghost" className="text-neutral-500 size-4">
-                  {progress === 100 ? <IconTrash className="text-red" /> : <IconCircleX />}
+                <span className="text-sm text-neutral-500">
+                  {ext} • {formatFileSize(file.size).replace(" ", "").toLowerCase()}
+                </span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="text-neutral-500 size-4"
+                  onClick={() => {
+                    if (file.progress === 100) {
+                      handleDelete(file.path)
+                    } else {
+                      file.abortController?.abort("canceled")
+                    }
+                  }}>
+                  {file.progress === 100 ? <IconTrash className="text-red" /> : <IconCircleX />}
                 </Button>
               </div>
             )

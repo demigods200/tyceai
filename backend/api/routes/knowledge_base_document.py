@@ -1,7 +1,6 @@
 import logging
 from datetime import datetime, timedelta
 from io import BytesIO
-from typing import Optional
 
 import boto3
 from botocore.exceptions import ClientError
@@ -73,15 +72,18 @@ async def upload_knowledge_base_file(
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
+
+        assert file.filename is not None
+
         s3_key = "/".join([current_user.id, path, file.filename])
         try:
             s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "Unknown")
             if error_code == "NoSuchBucket":
-                raise HTTPException(status_code=503, detail="S3 bucket not found")
+                logger.error(e, exc_info=True)
             elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+                logger.error(e, exc_info=True)
             else:
                 raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
@@ -90,38 +92,23 @@ async def upload_knowledge_base_file(
 
         # if file already exists then push ingestion to background job
         is_old = await knowledge_base_service.get_document(session, s3_key)
-        logger.warning(f"{is_old=}")
+
+        job_id = f"{s3_key}-ingestion"
+        if scheduler.get_job(job_id):
+            scheduler.remove_job(job_id)
+
+        next_run_time = datetime.now() + timedelta(seconds=5)
         if is_old:
-            job_id = f"{s3_key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.remove_job(job_id)
-            job = scheduler.add_job(
-                ingest_document_job,
-                args=(file_copy, s3_key),
-                id=job_id,
-                next_run_time=datetime.now() + timedelta(minutes=1),
-            )
-            logger.warning(f"triggered job at {datetime.now()}")
-            return {"file_path": s3_key}
+            next_run_time = datetime.now() + timedelta(minutes=1)
 
-        # 2. Only proceed with database ingestion if S3 upload succeeded
-        try:
-            await knowledge_base_service.ingest_document(session, file_copy, s3_key)
-        except Exception as e:
-            logger.error(e, exc_info=True)
-            # If database ingestion fails, delete the file from S3
-            try:
-                s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=s3_key)
-            except ClientError as s3_error:
-                # Log the cleanup failure but raise the original database error
-                print(f"Failed to cleanup S3 file after database error: {str(s3_error)}")
-
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to ingest document into database: {str(e)}",
-            )
-
-        return {"file_path": s3_key}
+        job = scheduler.add_job(
+            ingest_document_job,
+            args=(file_copy, s3_key),
+            id=job_id,
+            next_run_time=next_run_time,
+        )
+        logger.warning(f"triggered job at {datetime.now()}")
+        return {"file_path": "/".join(s3_key.split("/")[1:])}
     except Exception as e:
         # Handle any other unexpected errors
         logger.error(e, exc_info=True)
@@ -129,11 +116,13 @@ async def upload_knowledge_base_file(
 
 
 @router.delete("/{file_path:path}")
-async def delete_knowledge_base_file(current_user: SupabaseUser, file_path: str, session: DatabaseSession):
+async def delete_knowledge_base_file(
+    current_user: SupabaseUser, file_path: str, is_folder: bool, session: DatabaseSession
+):
     """Delete a file from S3 and database atomically."""
     try:
         file_path = f"{current_user.id}/{file_path}"
-        s3_client = boto3.client(
+        s3_client = boto3.resource(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
@@ -145,9 +134,20 @@ async def delete_knowledge_base_file(current_user: SupabaseUser, file_path: str,
         knowledge_base_service = KnowledgeBaseService()
         await knowledge_base_service.delete_document(session, file_path)
 
-        # 2. Delete from S3
+        # 2. Delete scheduled job if exists
+        job_id = f"{file_path}-ingestion"
+        if scheduler.get_job(job_id):
+            scheduler.pause_job(job_id)
+            scheduler.remove_job(job_id)
+
+        # 3. Delete from S3
         try:
-            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=file_path)
+            if is_folder:
+                # Delete all the files in the folder because you can't delete folder
+                bucket = s3_client.Bucket(settings.s3_bucket_name)
+                bucket.objects.filter(Prefix=file_path).delete()
+            else:
+                s3_client.Object(bucket_name=settings.s3_bucket_name, key=file_path).delete()
         except ClientError as e:
             # If S3 deletion fails, we should try to restore the database record
             try:

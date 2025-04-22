@@ -134,7 +134,7 @@
   }
 
   *:where(p, h1, h2, h3, h4, h5, h6, li) {
-    margin-inline-start: 5px;
+    margin-inline-start: calc(var(--left-indent));
     margin-inline-end: 5px;
   }
 

@@ -1,9 +1,9 @@
-import logging
 import base64
-from io import BytesIO
+import logging
 from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
+from io import BytesIO
 from typing import IO, Any, Literal, TypedDict, no_type_check
 
 from docx import Document
@@ -12,18 +12,9 @@ from docx.oxml.numbering import CT_Num
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
+
 from models.tiptap import node
-from models.tiptap.marks import (
-    Bold,
-    Italic,
-    Link,
-    Marks,
-    Strike,
-    Subscript,
-    Superscript,
-    TextStyle,
-    Underline,
-)
+from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, Subscript, Superscript, TextStyle, Underline
 
 logger = logging.getLogger()
 
@@ -337,24 +328,24 @@ class DocumentParser:
         marks: set[Marks] = set()
         if default_marks is not None:
             marks = default_marks.copy()
-        if run.bold or run.style.font.bold:
+        if run.bold or run.style and run.style.font.bold:
             marks.add(Bold())
-        if run.italic or run.style.font.italic:
+        if run.italic or run.style and run.style.font.italic:
             marks.add(Italic())
-        if run.underline or run.style.font.underline:
+        if run.underline or run.style and run.style.font.underline:
             marks.add(Underline())
-        if run.style.font.strike:
+        if run.style and run.style.font.strike:
             marks.add(Strike())
-        if run.style.font.subscript:
+        if run.style and run.style.font.subscript:
             marks.add(Subscript())
-        if run.style.font.superscript:
+        if run.style and run.style.font.superscript:
             marks.add(Superscript())
 
         if run.font.size:
             textstyle_node.attrs.fontSize = run.font.size.pt
         if run.font.name:
             textstyle_node.attrs.fontFamily = run.font.name
-        if run.style.font.color.rgb:
+        if run.style and run.style.font.color.rgb:
             textstyle_node.attrs.color = f"#{run.style.font.color.rgb}"
 
         marks.add(textstyle_node)

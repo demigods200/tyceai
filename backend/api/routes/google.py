@@ -40,12 +40,14 @@ async def get_auth_url(
 
 @router.get("/callback")
 async def handle_auth_callback(
-    code: str,
     request: Request,
     _next: Annotated[str, Cookie(alias="next")],
     user_id: Annotated[str, Cookie()],
     session: Annotated[AsyncSession, Depends(get_db)],
+    code: str | None = None,
 ):
+    if request.query_params.get("error") == "access_denied":
+        return RedirectResponse(url=_next)
     drive_service = GoogleDriveService()
     host = request.url.hostname or ""
     if port := request.url.port:

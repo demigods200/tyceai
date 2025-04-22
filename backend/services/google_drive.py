@@ -24,7 +24,7 @@ os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
 
 class GoogleDriveService:
     SCOPES: list[str] = [
-        # "https://www.googleapis.com/auth/drive.readonly",
+        "https://www.googleapis.com/auth/drive.readonly",
         "https://www.googleapis.com/auth/drive.file",
     ]
 

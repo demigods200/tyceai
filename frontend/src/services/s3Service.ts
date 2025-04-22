@@ -2,8 +2,8 @@ import { apiClient } from "@/lib/http"
 import kyClient from "@/lib/ky"
 
 export const TyceFile = {
-  Document: "tdc",
-  DocumentTemplate: "tdt",
+  Document: "tc",
+  DocumentTemplate: "tct",
 }
 
 export const S3Folder = {
@@ -24,12 +24,12 @@ export const S3FolderExtensions = {
 }
 
 // Helper function to get allowed extensions for a folder
-export const getAllowedExtensions = (folder) => {
+export const getAllowedExtensions = (folder: string) => {
   return S3FolderExtensions[folder] || []
 }
 
 // Low-level S3 operations
-export async function getPresignedUrls(file, path) {
+export async function getPresignedUrls(file: File, path: string) {
   const response = await apiClient.post("s3/get-upload-url", {
     file_path: [path, file.name].join("/"),
     content_type: file.type,
@@ -43,7 +43,7 @@ export async function getPresignedUrls(file, path) {
   return response.data
 }
 
-export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
+export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
@@ -72,10 +72,14 @@ export async function uploadToPresignedUrl(presignedUrl, file, onProgress) {
   })
 }
 
-export async function uploadFileToS3(file, path, onProgress = null) {
+export async function uploadFileToS3(
+  file: File,
+  path: string,
+  onProgress: (fileName: string, args: Omit<UploadProgress[string], "abortController">) => void,
+) {
   try {
     const { presigned_url, file_path } = await getPresignedUrls(file, path)
-    await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, progress))
+    await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, { progress }))
     return file_path
   } catch (error) {
     console.error("Upload error:", error)
@@ -83,25 +87,34 @@ export async function uploadFileToS3(file, path, onProgress = null) {
   }
 }
 
-export async function deleteFileFromS3(file) {
+export async function deleteFileFromS3(file: S3File) {
   return kyClient.delete("s3/delete", { searchParams: { key: file.path, is_folder: file.isFolder } })
 }
 
-export async function uploadToKnowledgeBase(file, path, onProgress = null) {
+export async function uploadToKnowledgeBase(
+  file: File,
+  path: string,
+  onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
+) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
-
-  const response = await kyClient.post("knowledge-base-document/", { body: formData, timeout: 30000 }).json()
-  onProgress?.(file.name, 100)
+  const abortController = new AbortController()
+  onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
+  const response = await kyClient
+    .post("knowledge-base-document/", { body: formData, timeout: 30000, signal: abortController.signal })
+    .json<{ file_path: string }>()
+  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
   return response
 }
 
-export function deleteFileFromKnowledgeBase(file) {
-  return kyClient.delete(`knowledge-base-document/${encodeURIComponent(file.path)}`)
+export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
+  return kyClient.delete(`knowledge-base-document/${encodeURIComponent(path)}`, {
+    searchParams: { is_folder: isFolder },
+  })
 }
 
-export async function getDownloadUrl(key, view = false) {
+export async function getDownloadUrl(key: string, view = false) {
   const response = await apiClient.get("/s3/get-download-url", {
     params: {
       key,

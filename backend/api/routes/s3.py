@@ -4,8 +4,11 @@ import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Body, HTTPException, status
 from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
+from sqlalchemy import select
 
 from config import settings
+from db.models import KnowledgeBaseDocument
+from db.session import DatabaseSession
 from models.s3 import CopyFileRequest, CreateFolderRequest, PresignedUrlRequest, S3Folder
 from utils.supabase import SupabaseUser
 
@@ -16,7 +19,11 @@ logger = logging.getLogger()
 
 @router.get("/list")
 async def list_s3_objects(
-    folder: str, current_user: SupabaseUser, include_folders: bool = False, recursive: bool = False
+    folder: str,
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+    include_folders: bool = False,
+    recursive: bool = False,
 ):
     """
     List objects in an S3 folder
@@ -36,9 +43,13 @@ async def list_s3_objects(
         )
 
         prefix = f"{current_user.id}/{folder}/"
+        query = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(prefix))
+        result = await session.scalars(query)
+        ingested_docs = result.all()
+        doc_map = {doc.file_path for doc in ingested_docs}
 
         # If not recursive, we need to simulate folder-like behavior
-        kwargs = {"Bucket": settings.s3_bucket_name, "Prefix": prefix}
+        kwargs: ListObjectsV2RequestRequestTypeDef = {"Bucket": settings.s3_bucket_name, "Prefix": prefix}
 
         if not recursive:
             kwargs["Delimiter"] = "/"
@@ -63,6 +74,7 @@ async def list_s3_objects(
                             "uploadDate": item["LastModified"].isoformat(),
                             "size": item["Size"],
                             "isFolder": is_folder,
+                            "isIngested": item["Key"] in doc_map,
                         }
                     )
 
@@ -73,11 +85,11 @@ async def list_s3_objects(
                 objects.append(
                     {
                         "name": folder_name,
-                        # "path": prefix["Prefix"],
                         "path": "/".join(prefix["Prefix"].split("/")[1:]),
                         "uploadDate": None,  # Folders don't have upload dates
                         "size": 0,
                         "isFolder": True,
+                        "isIngested": None,
                     }
                 )
 

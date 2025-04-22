@@ -26,6 +26,9 @@ export default function SigninWithGoogle({ children }: { children: React.ReactNo
           provider: "google",
           options: {
             redirectTo: window.location.toString(),
+            queryParams: {
+              prompt: "select_account",
+            },
           },
         })
       }}>

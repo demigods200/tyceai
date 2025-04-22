@@ -47,7 +47,7 @@ const DisplaySwitch = React.forwardRef<
           size="icon"
           variant="secondary"
           className={cn(
-            "p-2 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+            "p-2 size-10 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
             ["both", "editor"].includes(modeState) && "bg-transparent hover:bg-transparent",
           )}
           onClick={() => {
@@ -73,7 +73,7 @@ const DisplaySwitch = React.forwardRef<
           asChild
           variant="secondary"
           className={cn(
-            "p-2 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+            "p-2 size-10 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
             ["both", "chat"].includes(modeState) && "bg-transparent hover:bg-transparent",
           )}
           onClick={() => {
