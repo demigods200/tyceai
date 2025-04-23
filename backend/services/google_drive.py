@@ -24,7 +24,6 @@ os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
 
 class GoogleDriveService:
     SCOPES: list[str] = [
-        # "https://www.googleapis.com/auth/drive.readonly",
         "https://www.googleapis.com/auth/drive.file",
     ]
 
@@ -86,16 +85,6 @@ class GoogleDriveService:
         flow.redirect_uri = redirect_uri
         flow.fetch_token(code=code)
         return flow.credentials
-
-    def list_files(self, query: str = ""):
-        if not self.service:
-            raise ValueError("Service not initialized")
-
-        results = (
-            self.service.files().list(q=query, pageSize=100, fields="files(id, name, mimeType, modifiedTime)").execute()
-        )
-
-        return results.get("files", [])
 
     def get_file(self, file_id: str, export: bool = False) -> BytesIO:
         if not self.service or not self.credentials:

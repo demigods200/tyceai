@@ -36,7 +36,11 @@ function AssistantMessage({ content, toolResponseContent }: AssistantMessageProp
   }
 
   return (
-    <div className={cn("flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white")}>
+    <div
+      className={cn(
+        "flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white",
+        toolResponseContent && "pt-0",
+      )}>
       <div className="flex flex-col gap-6 w-full items-start">
         <ChatMarkdown>{content}</ChatMarkdown>
         {toolResponseContent && <SourcePreview>{toolResponseContent}</SourcePreview>}

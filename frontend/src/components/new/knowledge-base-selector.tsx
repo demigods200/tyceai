@@ -1,11 +1,12 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { DialogProps } from "@radix-ui/react-dialog"
 import {
-  IconCaretUpDownFilled,
+  IconArrowDown,
+  IconArrowUp,
+  IconChevronsRight,
   IconDots,
   IconDownload,
-  IconFile,
   IconFolder,
   IconSearch,
   IconTrash,
@@ -14,6 +15,7 @@ import {
 import dayjs from "@/lib/dayjs"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
 import { Checkbox } from "../ui/checkbox"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
@@ -29,14 +31,13 @@ type Props = {
 export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
-  const { files, handleDelete, handleDownload, isLoading } = useFileManager({
-    path: currentPath,
-    preProcessFile: undefined,
-  })
+  const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+  const { files, handleDelete, handleDownload, isLoading } = useFileManager({ path: currentPath, sort })
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFiles([])
+      setCurrentPath(["documents"])
     }
     props.onOpenChange(open)
   }
@@ -44,9 +45,9 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
   return (
     <Dialog {...props} onOpenChange={onOpenChange}>
       <DialogContent className="min-w-5/6 lg:min-w-3/5 max-h-[90vh] flex flex-col gap-0 p-0">
-        <div className="px-6 pt-6 pb-0">
+        <div className="px-6">
           <DialogHeader>
-            <DialogTitle>Knowledge Base</DialogTitle>
+            <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
           </DialogHeader>
           <div className="py-2">
             <div className="relative">
@@ -57,35 +58,25 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
         </div>
         <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
           <div className="bg-white py-4 px-6 rounded-2xl">
-            <div
-              className={cn(
-                "grid gap-6 items-center p-2 border-b border-neutral-200",
-                multiple ? "grid-cols-[auto_1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
-              )}>
-              {multiple && (
-                <div className="place-items-center w-10">
-                  <Checkbox
-                    className="block"
-                    checked={
-                      (files.length > 0 && files.length === selectedFiles.length) ||
-                      (selectedFiles.length > 0 ? "indeterminate" : false)
-                    }
-                    onCheckedChange={(checked) => {
-                      if (!checked) {
-                        setSelectedFiles([])
-                      } else {
-                        setSelectedFiles(files.map((file) => file.path))
-                      }
-                    }}
-                  />
-                </div>
-              )}
-              <div className="text-[#4f4f4f] font-medium flex items-center gap-2">
-                Name <IconCaretUpDownFilled size={16} />
-              </div>
-              <div className="text-[#4f4f4f] font-medium flex items-center gap-2">
-                Last Update <IconCaretUpDownFilled size={16} />
-              </div>
+            <div className={cn("grid gap-6 items-center p-2 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]")}>
+              <Button
+                className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+                variant="link"
+                onClick={() => {
+                  setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
+                }}>
+                Name
+                {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+              </Button>
+              <Button
+                className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+                variant="link"
+                onClick={() => {
+                  setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
+                }}>
+                Last Update
+                {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+              </Button>
               <div className="w-10"></div>
             </div>
 
@@ -94,8 +85,8 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                 <div
                   key={idx}
                   className={cn(
-                    "grid gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2]",
-                    multiple ? "grid-cols-[auto_1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
+                    "grid gap-6 items-center py-3 px-2 select-none",
+                    multiple ? "grid-cols-[1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
                   )}>
                   {multiple && (
                     <div className="place-items-center w-10">
@@ -123,21 +114,24 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                 <div
                   key={file.path + file.name}
                   className={cn(
-                    "grid gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2]",
+                    "grid gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2] select-none",
                     selectedFiles.includes(file.path) && "bg-[#f2f2f2]",
-                    multiple ? "grid-cols-[auto_1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
+                    multiple ? "grid-cols-[1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
                   )}
                   onDoubleClick={(e) => {
                     e.preventDefault()
                     if (file.isFolder) {
                       setSelectedFiles([])
-                      setCurrentPath(currentPath.concat([file.path]))
+                      setCurrentPath(currentPath.concat([file.name]))
                     } else {
                       // onFileSelect?.(file)
                     }
                   }}
                   onClick={(e) => {
                     e.preventDefault()
+                    if (file.isFolder) {
+                      return
+                    }
                     if (!e.shiftKey && !e.metaKey) {
                       if (selectedFiles.includes(file.path)) {
                         setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
@@ -166,33 +160,14 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                       }
                     }
                   }}>
-                  {multiple && (
-                    <div className="place-items-center w-10">
-                      <Checkbox
-                        className="block"
-                        checked={selectedFiles.includes(file.path)}
-                        onCheckedChange={(checked) => {
-                          setSelectedFiles((oldFiles) => {
-                            if (checked && oldFiles.includes(file.path)) {
-                              return oldFiles.filter((fl) => fl !== file.path)
-                            } else {
-                              return oldFiles.concat([file.path])
-                            }
-                          })
-                        }}
-                        // stopPropagation() to prevent the row's click handler
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    </div>
-                  )}
                   <div className="place-items-center flex align-center gap-6">
                     <Button
                       size="icon"
                       variant="secondary"
                       className="rounded-md [&_svg]:size-5 [&_svg]:text-neutral-500">
-                      {file.isFolder ? <IconFolder /> : <IconFile />}
+                      {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
                     </Button>
-                    <span className="text-[#333333]">{file.name}</span>
+                    <span className="text-[#333333] truncate">{file.name}</span>
                   </div>
                   <div className="text-[#828282]">{dayjs().to(file.uploadDate)}</div>
                   <div>
@@ -224,7 +199,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                           variant="ghost"
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleDelete(file)
+                            handleDelete(file.path)
                           }}>
                           <IconTrash />
                           Delete
@@ -246,7 +221,6 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
               onClick={async () => {
                 const files = [] as File[]
                 for (const file of selectedFiles) {
-                  console.log({ file })
                   const content = await apiClient
                     .post("knowledge-base-document/download", {
                       searchParams: { key: file },
@@ -262,5 +236,31 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
+  return (
+    <DialogTitle className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
+      <Button
+        size="sm"
+        variant="link"
+        className="font-semibold text-base w-min px-0"
+        onClick={() => setPath([path.at(0)])}>
+        Documents
+      </Button>
+      {path.slice(1).map((part, idx) => (
+        <Fragment key={part}>
+          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <Button
+            variant="link"
+            size="sm"
+            className="font-semibold text-base w-min px-0"
+            onClick={() => setPath(path.slice(0, idx + 2))}>
+            {part}
+          </Button>
+        </Fragment>
+      ))}
+    </DialogTitle>
   )
 }

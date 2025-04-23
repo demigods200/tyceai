@@ -1,14 +1,9 @@
-"use client"
-
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 
 import "@googleworkspace/drive-picker-element"
 
 import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
-import { AxiosError } from "axios"
 import mime from "mime"
-
-import { apiClient } from "@/lib/http"
 
 /**
  * Drive file information returned by Google Drive Picker
@@ -81,22 +76,24 @@ export default function GoogleDrivePicker({
 
   return (
     token && (
-      // @ts-expect-error why?
+      // @ts-expect-error webcomponent doesn't have types
       <drive-picker
         ref={ref}
         oauth-token={token}
+        // client-id format {app-id}-{identifier}.apps.googleusercontent.com
+        app-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID.split("-").at(0)}
         client-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}
         multiselect
         title={title}>
-        {/* @ts-expect-error why? */}
+        {/* @ts-expect-error webcomponent doesn't have types */}
         <drive-picker-docs-view
           enable-drives="default"
           include-folders="true"
           mime-types={supportedMimes}
-          select-folder-enabled="true"
-          // @ts-expect-error why?
+          // select-folder-enabled="true"
+          // @ts-expect-error webcomponent doesn't have types
           view-id="DOCUMENTS"></drive-picker-docs-view>
-        {/* @ts-expect-error why? */}
+        {/* @ts-expect-error webcomponent doesn't have types */}
       </drive-picker>
     )
   )

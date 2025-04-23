@@ -1,15 +1,24 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
+from io import BytesIO
 from typing import Annotated
 
+import boto3
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
-from models.document import GenerateDocumentRequest, GenerateDocumentResponse, ImportDocumentResponse
+from config import settings
+from models.document import (
+    ConvertDocumentRequest,
+    GenerateDocumentRequest,
+    GenerateDocumentResponse,
+    ImportDocumentResponse,
+)
 from services.document_parser import DocumentParser
 from services.document_service import DocumentService
 from services.file_extraction_service import FileExtraction
 from utils.files import TyceFile
+from utils.supabase import SupabaseUser
 
 router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False)
 
@@ -56,6 +65,22 @@ async def import_document(
 ) -> ImportDocumentResponse:
     logger.warning(f"file size {file.size}")
     parser = DocumentParser(file.file)
+    return ImportDocumentResponse(document=parser.parse())
+
+
+@router.post("/convert")
+async def import_document(payload: ConvertDocumentRequest, current_user: SupabaseUser) -> ImportDocumentResponse:
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+
+    file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{payload.path}")
+    content = file.get("Body").read()
+    parser = DocumentParser(BytesIO(content))
     return ImportDocumentResponse(document=parser.parse())
 
 

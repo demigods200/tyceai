@@ -1,7 +1,7 @@
 import logging
 from datetime import datetime
 from io import BytesIO
-from typing import Any, Optional
+from typing import Any
 
 import boto3
 import numpy as np
@@ -229,7 +229,7 @@ class KnowledgeBaseService:
         session: AsyncSession,
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.UPDATED_AT,
         order: OrderDirection = OrderDirection.DESC,
-        limit: Optional[int] = None,
+        limit: int | None = None,
     ):
         """Lists documents for a user with sorting, ordering, and limiting."""
         stmt = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"))

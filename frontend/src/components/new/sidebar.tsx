@@ -23,11 +23,11 @@ import {
 } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
+import TyceDiscreetIcon from "../shared/tyce-discreet"
 import { withSuspense } from "../shared/withSuspense"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { ScrollArea } from "../ui/scroll-area"
 import { Separator } from "../ui/separator"
 
 interface DocumentListItem {
@@ -151,9 +151,10 @@ export default withSuspense(function Sidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild className="h-12 group-data-[collapsible=icon]:size-12! [&>svg]:size-5">
+            <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[42px]">
               <Link href="/">
-                <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} className="cursor-pointer" />
+                <TyceDiscreetIcon />
+                Home
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -319,7 +320,7 @@ export default withSuspense(function Sidebar() {
               asChild
               className="h-10 my-1 group-data-[collapsible=icon]:size-10! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
               <Link href="/profile">
-                <Avatar className="size-7 rounded-full">
+                <Avatar className="size-10 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />
                   <AvatarFallback className="rounded-lg capitalize bg-[#C8E3FF]">
                     {firstName[0]}

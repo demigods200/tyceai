@@ -5,7 +5,7 @@ from uuid import UUID
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import TSVECTOR
-from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):

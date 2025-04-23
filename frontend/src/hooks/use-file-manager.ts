@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useState } from "react"
+import {
+  deleteFileFromKnowledgeBase,
+  getDownloadUrl,
+  S3FolderExtensions,
+  uploadToKnowledgeBase,
+} from "@/services/s3Service"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+
+import dayjs from "@/lib/dayjs"
+import { validateFiles } from "@/lib/fileUtils"
+import { apiClient } from "@/lib/http"
+
+export function useFileManager({
+  path,
+  sort = { updateDate: "desc" },
+}: {
+  path: string[]
+  sort: { [k: string]: "asc" | "desc" }
+}) {
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
+  const queryClient = useQueryClient()
+  const {
+    data: files,
+    isLoading,
+    refetch: refetchFiles,
+  } = useQuery({
+    queryKey: ["files", path],
+    queryFn: async () => {
+      try {
+        const fullPath = path ?? []
+        const response = await apiClient.get<S3File[]>("s3/list", {
+          params: {
+            folder: fullPath.join("/"),
+            include_folders: "true",
+            recursive: "false",
+          },
+        })
+
+        if (response.status !== 200) throw new Error("Failed to fetch files")
+
+        return sorter(response.data)
+      } catch (error) {
+        console.error("Error fetching files:", error)
+        toast.error("Error", {
+          description: "Failed to load files. Please try again later.",
+          dismissible: true,
+        })
+      }
+    },
+    refetchInterval: (query) => {
+      const pendingFiles = query.state.data?.filter((file) => file.isIngested === false) ?? []
+      if (pendingFiles.length) {
+        return 2000 // refetch every 2 seconds
+      }
+      return false
+    },
+  })
+
+  const sorter = useCallback(
+    function (files: S3File[] = []) {
+      return files.sort((a, b) => {
+        if (a.isFolder && !b.isFolder) {
+          return -1
+        }
+        if (sort.updateDate && sortByUpdateDate(a, b, sort.updateDate)) {
+          return -1
+        }
+        if (sort.name) {
+          return sortByName(a, b, sort.name)
+        }
+      })
+    },
+    [sort],
+  )
+
+  useEffect(() => {
+    queryClient.setQueryData(["files", path], sorter)
+  }, [sort])
+
+  function sortByName(a: S3File, b: S3File, direction: "asc" | "desc") {
+    if (direction === "asc") {
+      return a.name.localeCompare(b.name)
+    } else {
+      return a.name.localeCompare(b.name) * -1
+    }
+  }
+
+  function sortByUpdateDate(a: S3File, b: S3File, direction: "asc" | "desc") {
+    if (direction === "asc") {
+      return dayjs(a.uploadDate).isBefore(b.uploadDate)
+    } else {
+      return dayjs(a.uploadDate).isAfter(b.uploadDate)
+    }
+  }
+
+  const createFolder = async (name: string) => {
+    const fullPath = [...path, name]
+    await apiClient.post("s3", {
+      name: fullPath.join("/"),
+    })
+    refetchFiles()
+  }
+
+  const handleFileUpload = async (files: FileList | File[], path: string[], ignoreProgress = false) => {
+    if (!files.length) return
+
+    let { validFiles, hasInvalidFiles } = validateFiles(files, path.at(0))
+
+    if (hasInvalidFiles) {
+      const allowedExtensions = S3FolderExtensions[path.at(0)] || []
+      toast.error("Invalid file type", {
+        description: `Only ${allowedExtensions.map((ext) => `.${ext}`).join(", ")} files are allowed.`,
+        dismissible: true,
+      })
+    }
+
+    if (validFiles.length === 0) return
+
+    const currentPath = path.join("/")
+
+    // Initialize progress for all files to 0
+    if (!ignoreProgress) {
+      setUploadProgress((prev) => [
+        ...prev,
+        ...validFiles.map((file) => ({ name: file.name, progress: 0, size: file.size, path: currentPath })),
+      ])
+    }
+    let filesUploaded = 0
+
+    let progressHandler = undefined
+
+    if (!ignoreProgress) {
+      progressHandler = (fileName: string, attrs: Partial<UploadProgress>) => {
+        setUploadProgress((prev) =>
+          prev.map((f) =>
+            f.name === fileName
+              ? {
+                  ...f,
+                  ...attrs,
+                }
+              : f,
+          ),
+        )
+      }
+    }
+
+    for (const file of validFiles) {
+      try {
+        // @ts-expect-error sometimes path doesn't exist on file
+        const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
+        await uploadToKnowledgeBase(file, filePath, progressHandler)
+        filesUploaded += 1
+      } catch (error) {
+        setUploadProgress((prev) => prev.filter((f) => f.name !== file.name))
+
+        if (error !== "canceled") {
+          toast.error("Upload failed", {
+            description: error.message || "There was an error uploading your file.",
+            dismissible: true,
+          })
+        }
+      }
+    }
+    if (filesUploaded > 0) {
+      await refetchFiles()
+      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+    }
+  }
+
+  const handleDelete = async (path: string) => {
+    if (!confirm("Are you sure you want to delete this file?")) return
+
+    try {
+      const file = files.find((file) => file.path === path)
+      const response = await deleteFileFromKnowledgeBase(path, file.isFolder)
+
+      if (!response.ok) throw new Error("Failed to delete file")
+
+      queryClient.setQueryData(["files", path], (files: S3File[] = []) => files.filter((file) => file.path !== path))
+      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+      setUploadProgress((prev) => prev.filter((f) => f.path !== path))
+
+      toast.success("Success", {
+        description: "File deleted successfully",
+        dismissible: true,
+      })
+    } catch (error) {
+      console.error("Error deleting file:", error)
+      toast.error("Delete failed", {
+        description: error.message || "Could not delete the file.",
+        dismissible: true,
+      })
+    }
+  }
+
+  const handleDownload = async (file: S3File) => {
+    try {
+      const { url } = await getDownloadUrl(file.path)
+      window.open(url, "_blank")
+    } catch (error) {
+      toast.error("Download failed", {
+        description: "Could not download the file.",
+        dismissible: true,
+      })
+    }
+  }
+
+  const resetFileProgress = () => {
+    setUploadProgress([])
+  }
+
+  return {
+    files,
+    resetFileProgress,
+    uploadProgress,
+    isLoading: isLoading,
+    createFolder,
+    handleFileUpload,
+    handleDownload,
+    handleDelete,
+  }
+}

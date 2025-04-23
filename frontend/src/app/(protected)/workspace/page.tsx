@@ -1,6 +1,7 @@
 "use client"
 
 import { use, useCallback, useEffect, useRef, useState } from "react"
+import { useChat } from "@/hooks/use-chat"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
 import Editor from "@/components/editor/Editor"
@@ -19,6 +20,7 @@ export default function Chat({
 }) {
   const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
+  const { sendMessage, isLoading } = useChat()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
     let sizes = [65, 35]
@@ -66,9 +68,15 @@ export default function Chat({
           className="border-l border-l-gray-200"
           minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
-          <div className="container max-w-4xl mx-auto p-4 pt-0 flex flex-col h-full">
-            <ChatMessages chatId={chatId} />
-            <ComposeMessage placeholder="Ask Anything, use + to add resources" />
+          <div className="pt-0 flex flex-col h-full">
+            <ChatMessages chatId={chatId} isStreaming={isLoading} />
+            <div className="container max-w-4xl mx-auto p-4 pt-0">
+              <ComposeMessage
+                placeholder="Ask Anything, use + to add resources"
+                sendMessage={sendMessage}
+                isLoading={isLoading}
+              />
+            </div>
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>

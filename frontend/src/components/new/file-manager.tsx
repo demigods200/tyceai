@@ -5,33 +5,38 @@ import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
-import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
+import { S3FolderExtensions } from "@/services/s3Service"
 import {
+  IconArrowDown,
+  IconArrowUp,
   IconBrandGoogleDrive,
   IconCaretDownFilled,
-  IconCaretUpDownFilled,
-  IconChevronDown,
   IconChevronsRight,
+  IconCircleCheckFilled,
   IconCloud,
   IconDots,
   IconDownload,
   IconFile,
   IconFolder,
   IconHome,
+  IconLoader2,
   IconPlus,
+  IconRefresh,
   IconSearch,
-  IconSortDescending,
   IconTrash,
+  IconX,
 } from "@tabler/icons-react"
+import { useMutation } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
-import Dropzone, { useDropzone } from "react-dropzone"
+import { useDropzone } from "react-dropzone"
 
+import gettingStartedDoc from "@/components/file-manager/getting-started.json"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import FileTypeIcon from "../file-manager/FileTypeIcon"
 import {
   Dialog,
   DialogClose,
@@ -45,6 +50,7 @@ import { Input } from "../ui/input"
 import { Label } from "../ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import UploadProgress from "./upload-progress"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
@@ -54,14 +60,39 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
   const [currentPath, setCurrentPath] = useState(["documents"])
   const token = useGoogleToken()
-  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, handleDownload, isLoading } =
-    useFileManager({
-      path: currentPath,
-      onUploadFile: uploadToKnowledgeBase,
-      preProcessFile: undefined,
-      onDeleteFile: deleteFileFromKnowledgeBase,
-    })
+  const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+  const {
+    files,
+    createFolder,
+    uploadProgress,
+    handleFileUpload,
+    handleDelete,
+    handleDownload,
+    isLoading,
+    resetFileProgress,
+  } = useFileManager({
+    path: currentPath,
+    sort,
+  })
   const router = useRouter()
+  const { mutate, isPending } = useMutation({
+    mutationFn: async ({ document, fileName }: { document?: Record<string, unknown>; fileName?: string }) => {
+      let content = ""
+      if (document) {
+        content = JSON.stringify(document)
+      } else {
+        content = JSON.stringify(gettingStartedDoc)
+      }
+      if (!fileName) {
+        fileName = "New Document(1)." + TyceFile.Document
+      }
+      const file = new File([content], fileName, { type: "application/json" })
+      await handleFileUpload([file], currentPath, true)
+      const url = [...currentPath, file.name].join("/")
+      router.push(`/workspace?documentUrl=${url}&mode=editor`)
+      return
+    },
+  })
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
@@ -74,11 +105,18 @@ export default function FileManager() {
     <div className="min-h-screen flex flex-col gap-8 p-6">
       {/* Top Navigation Bar */}
       <header className="flex items-center justify-between">
-        <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
+        <Breadcrumbs
+          path={currentPath}
+          setPath={(path) => {
+            setCurrentPath(path)
+            setSelectedFiles([])
+          }}
+        />
         <div className="flex items-center gap-3">
           <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3">
             <IconSearch strokeWidth={1.5} />
           </Button>
+
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
@@ -120,7 +158,7 @@ export default function FileManager() {
                   }
                 }}>
                 <IconBrandGoogleDrive />
-                {token ? "Google Drive" : "Connect to Google Drive"}{" "}
+                {token ? "From Google Drive" : "Connect to Google Drive"}
               </Button>
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start" disabled>
                 <IconCloud />
@@ -138,9 +176,13 @@ export default function FileManager() {
             </PopoverTrigger>
             <PopoverContent className="max-h-min p-1 w-60 rounded-lg" align="end">
               <NewFolderDialog createFolder={createFolder} />
-              <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start">
-                <IconFile />
-                New Document
+              <Button
+                variant="ghost"
+                className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
+                disabled={isPending}
+                onClick={() => mutate({})}>
+                {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
+                New File
               </Button>
             </PopoverContent>
           </Popover>
@@ -165,29 +207,12 @@ export default function FileManager() {
           )}
       </header>
 
-      {/* Document List Section */}
       <main>
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-xl font-semibold text-[#333333] capitalize">{currentPath.at(-1)}</h1>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-normal">
-              Updated
-              <IconCaretDownFilled />
-            </Button>
-            <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-normal">
-              Type
-              <IconCaretDownFilled />
-            </Button>
-            <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3 bg-[#F6F7F8]">
-              <IconSortDescending />
-            </Button>
-          </div>
-        </div>
-
         {/* Document Table */}
         <div
           {...getRootProps({
-            className: "flex flex-col relative rounded-2xl bg-white py-4 px-6 border border-zinc-200 gap-3",
+            className:
+              "flex flex-col relative rounded-2xl bg-white py-2 px-6 border border-zinc-200 gap-3 focus-visible:outline-none",
           })}>
           <input {...getInputProps()} />
           {isDragActive && (
@@ -195,42 +220,42 @@ export default function FileManager() {
               Drop files here
             </div>
           )}
+
           {/* Table Header */}
-          <div className="grid grid-cols-[40px_1.5fr_1fr_20px] gap-6 items-center p-2 border-b border-neutral-200">
-            <div className="place-items-center w-10">
-              <Checkbox
-                className="block"
-                checked={
-                  (files.length > 0 && files.length === selectedFiles.length) ||
-                  (selectedFiles.length > 0 ? "indeterminate" : false)
-                }
-                onCheckedChange={(checked) => {
-                  if (!checked) {
-                    setSelectedFiles([])
-                  } else {
-                    setSelectedFiles(files.map((file) => file.name))
-                  }
-                }}
-              />
-            </div>
-            <div className="text-[#4f4f4f] font-medium flex items-center gap-2">Name</div>
-            <div className="text-[#4f4f4f] font-medium flex items-center gap-2">Last Update</div>
+          <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200">
+            <Button
+              className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+              variant="link"
+              onClick={() => {
+                setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
+              }}>
+              Name
+              {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+            </Button>
+            <Button
+              className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+              variant="link"
+              onClick={() => {
+                setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
+              }}>
+              Last Update
+              {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+            </Button>
             <div className="w-10"></div>
           </div>
 
           <div>
             {isLoading &&
               new Array(5).fill(null).map((_, idx) => (
-                <div
-                  key={idx}
-                  className={cn(
-                    "grid grid-cols-[40px_1.5fr_1fr_20px] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2]",
-                  )}>
-                  <div className="place-items-center w-10">
-                    <Checkbox className="block" checked={false} />
-                  </div>
+                <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>
                   <div className="place-items-center flex align-center gap-6">
-                    <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="rounded-lg [&_svg]:size-5 pointer-events-none"
+                      asChild>
+                      <Skeleton className="rounded-md bg-neutral-300! select-none" />
+                    </Button>
                     <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
                   </div>
                   <div className="text-[#828282]">
@@ -244,28 +269,37 @@ export default function FileManager() {
                 </div>
               ))}
 
-            {!isLoading && <Dropzone>{(state) => <div></div>}</Dropzone>}
             {/* Table Rows */}
             {!isLoading &&
               files.map((file, i) => (
                 <div
                   key={file.path + file.name}
                   className={cn(
-                    "grid grid-cols-[40px_1.5fr_1fr_20px] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2] rounded-lg",
+                    "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2] rounded-lg select-none",
                     selectedFiles.includes(file.name) && "bg-[#f2f2f2]",
                   )}
-                  onDoubleClick={(e) => {
+                  onDoubleClick={async (e) => {
                     e.preventDefault()
                     if (file.isFolder) {
                       setSelectedFiles([])
                       setCurrentPath(currentPath.concat([file.name]))
                     } else {
-                      const fileExtension = file.name.split(".").pop()?.toLowerCase()
+                      const fileParts = file.name.split(".")
+                      const fileExtension = fileParts.pop()
+                      const fileName = fileParts.join(".")
+
                       if (fileExtension === TyceFile.Document) {
                         const params = new URLSearchParams()
                         params.set("documentUrl", file.path)
                         params.set("mode", "editor")
                         router.push(`/workspace?${params.toString()}`)
+                      } else if (fileExtension === "docx") {
+                        const response = await apiClient
+                          .post("document/convert", {
+                            json: { path: file.path },
+                          })
+                          .json<{ document: Record<string, unknown> }>()
+                        mutate({ document: response.document, fileName: [fileName, TyceFile.Document].join(".") })
                       } else {
                         console.log(`Cannot open file type: .${fileExtension}`)
                       }
@@ -301,43 +335,47 @@ export default function FileManager() {
                       }
                     }
                   }}>
-                  <div className="place-items-center w-10" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      className="block"
-                      checked={selectedFiles.includes(file.name)}
-                      onCheckedChange={(checked) => {
-                        setSelectedFiles((oldFiles) => {
-                          if (checked && selectedFiles.includes(file.name)) {
-                            return oldFiles.filter((fl) => fl !== file.name)
-                          } else {
-                            return oldFiles.concat([file.name])
-                          }
-                        })
-                      }}
-                    />
-                  </div>
                   <div className="place-items-center flex align-center gap-6">
                     <Button
                       size="icon"
                       variant="secondary"
                       className={cn(
-                        "rounded-lg [&_svg]:size-5 ",
+                        "rounded-lg [&_svg]:size-5 pointer-events-none",
                         file.isFolder
-                          ? "[&_svg]:text-primary bg-[#EAF2FF] hover:bg-[#EAF2FF]"
-                          : "[&_svg]:text-[#9747FF] bg-[#E7DDFF] hover:bg-[#E7DDFF]",
+                          ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
+                          : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
                       )}>
-                      {file.isFolder ? <IconFolder /> : <IconFile />}
+                      {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
                     </Button>
-                    <span className="text-[#08091B]">{file.name}</span>
+                    <span className="text-[#08091B] truncate max-w-full" title={file.name}>
+                      {file.name}
+                    </span>
                   </div>
-                  <div className="text-[#08091B]">{dayjs().to(file.uploadDate)}</div>
-                  <div>
+
+                  <div className="text-[#08091B]">{!file.isFolder && dayjs().to(file.uploadDate)}</div>
+                  <div className="flex gap-2 items-center">
+                    {file.isIngested !== null ? (
+                      <Tooltip>
+                        <TooltipTrigger className="[&_svg]:size-5">
+                          {file.isIngested ? (
+                            <IconCircleCheckFilled />
+                          ) : (
+                            <IconRefresh className="animate-spin direction-reverse" />
+                          )}
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {file.isIngested ? "File successfully indexed" : "Currently indexing file"}
+                        </TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      <span className="size-5 px-2.5" />
+                    )}
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-[#828282] size-5"
+                          className="text-[#828282] size-5 px-2"
                           onClick={(e) => e.stopPropagation()}>
                           <IconDots className="size-5" />
                         </Button>
@@ -360,7 +398,7 @@ export default function FileManager() {
                           variant="ghost"
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleDelete(file)
+                            handleDelete(file.path)
                           }}>
                           <IconTrash />
                           Delete
@@ -372,14 +410,41 @@ export default function FileManager() {
               ))}
           </div>
         </div>
+
+        {selectedFiles.length > 0 && (
+          <div className="flex items-center gap-2 fixed bottom-0 mb-12 left-1/2 -translate-x-1/2 bg-primary text-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-8 hover:text-primary"
+              onClick={() => setSelectedFiles([])}>
+              <IconX />
+            </Button>
+            {selectedFiles.length} item{selectedFiles.length > 1 && "s"} selected
+            <Button size="icon" variant="ghost" className="size-8 hover:text-primary ml-2">
+              <IconTrash />
+            </Button>
+            <Button size="icon" variant="ghost" className="size-8 hover:text-primary">
+              <IconDownload />
+            </Button>
+          </div>
+        )}
       </main>
-      <UploadProgress fileProgress={uploadProgress} />
+      <UploadProgress
+        fileProgress={uploadProgress}
+        resetUploadProgress={resetFileProgress}
+        handleDelete={handleDelete}
+      />
     </div>
   )
 }
 
 function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Promise<void> }) {
   const [open, setOpen] = useState(false)
+  const { mutate, isPending } = useMutation({
+    mutationFn: createFolder,
+    onSuccess: () => setOpen(false),
+  })
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -389,10 +454,12 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
           New Folder
         </Button>
       </DialogTrigger>
+
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New Folder</DialogTitle>
         </DialogHeader>
+
         <form
           id="create-folder"
           className="px-4 mb-2"
@@ -401,8 +468,7 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
             const formData = new FormData(e.currentTarget)
             const folderName = formData.get("name").toString()
             if (folderName) {
-              await createFolder(folderName)
-              setOpen(false)
+              mutate(folderName)
             }
           }}>
           <div className="grid gap-2">
@@ -410,11 +476,13 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
             <Input id="name" className="rounded-lg" name="name" minLength={1} placeholder="Enter folder name" />
           </div>
         </form>
+
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="secondary">Cancel</Button>
           </DialogClose>
-          <Button variant="primary" form="create-folder">
+          <Button variant="primary" form="create-folder" disabled={isPending}>
+            {isPending && <IconLoader2 className="animate-spin" />}
             Create
           </Button>
         </DialogFooter>
@@ -425,7 +493,7 @@ function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Pro
 
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
       <Button variant="ghost" size="icon" className="size-9 cursor-pointer" onClick={() => setPath([path.at(0)])}>
         <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>

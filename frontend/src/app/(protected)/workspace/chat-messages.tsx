@@ -5,12 +5,13 @@ import { ChatMessage } from "@/types/chat"
 import { isServer, useQuery } from "@tanstack/react-query"
 
 import Message from "@/components/chat/Message"
+import TyceIcon from "@/components/shared/tyce-icon"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 
-export default function ChatMessages({ chatId }: { chatId: string }) {
+export default function ChatMessages({ chatId, isStreaming }: { chatId: string; isStreaming: boolean }) {
   const scrollRef = useRef<React.ComponentRef<"div">>(null)
   const initialScroll = useRef(true)
   const {
@@ -30,7 +31,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
       return
     }
     const { scrollHeight, clientHeight, scrollTop } = scrollRef.current
-    const shouldScroll = Math.abs(scrollHeight - clientHeight - scrollTop) <= 100 // 100 is threshold here for when to scroll
+    const shouldScroll = Math.abs(scrollHeight - clientHeight - scrollTop) <= 150 // threshold for when to scroll
     // TODO: add condition to stop auto scroll when user scrolls
     if (shouldScroll || initialScroll.current) {
       scrollRef.current.lastElementChild.scrollIntoView({
@@ -43,7 +44,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
 
   return (
     <ScrollArea className="flex-1" ref={scrollRef}>
-      <div className="py-4 [&>div]:scroll-my-4">
+      <div className="container max-w-4xl mx-auto p-4 [&>div]:scroll-my-4">
         {isLoading ? (
           <div className="space-y-4">
             {new Array(5).fill(null).map((_, idx) => (
@@ -74,6 +75,7 @@ export default function ChatMessages({ chatId }: { chatId: string }) {
             return <Message key={message.id} {...message} {...props} />
           })
         )}
+        {isStreaming && <TyceIcon className="size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />}
       </div>
     </ScrollArea>
   )
