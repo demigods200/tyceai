@@ -40,6 +40,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
+        domain=request.url.hostname,
     )
     response.set_cookie(
         "next",
@@ -48,6 +49,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
+        domain=request.url.hostname,
     )  # expire after a 30 minutes
     return response
 
@@ -60,7 +62,7 @@ async def handle_auth_callback(
     session: Annotated[AsyncSession, Depends(get_db)],
     code: str | None = None,
 ):
-    if request.query_params.get("error") == "access_denied":
+    if request.query_params.get("error") == "access_denied" or not code:
         return RedirectResponse(url=_next)
     drive_service = GoogleDriveService()
     host = request.url.hostname or ""
