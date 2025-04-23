@@ -86,7 +86,7 @@ export function findNodePosById(doc, nodeId) {
  */
 export function applyEditOperation(editor, operation) {
   const { state, view, schema } = editor
-  const { node_id, delete_operation, insert_operation } = operation
+  const { node_id, operation_type, delete_operation_content, insert_operation_content } = operation
 
   // --- 1. Validate Node ID ---
   if (!node_id) {
@@ -106,8 +106,13 @@ export function applyEditOperation(editor, operation) {
     return
   }
 
+  let range
   const { pos, node } = targetNodeInfo
-  const range = { from: pos, to: pos + node.nodeSize } // Calculate range from found node
+  if (operation_type === "delete" || operation_type === "replace") {
+    range = { from: pos, to: pos + node.nodeSize }
+  } else if (operation_type === "insert") {
+    range = { from: pos, to: pos } // Insert after the target node
+  }
 
   const tr = state.tr
   const editId = generateAIEditId()
@@ -115,39 +120,43 @@ export function applyEditOperation(editor, operation) {
 
   // --- 3. Conditionally Prepare Deletion Node ---
   let deletionNode = null
-  const deleteHtml = delete_operation?.content || ""
-  if (deleteHtml.trim() !== "") {
-    try {
-      // instead of using ai generated html for deleted node, use node from the node id
-      deletionNode = schema.nodes.aiDeletion.create({}, node)
-      childrenNodes.push(deletionNode)
-    } catch (error) {
-      console.error("Error parsing AI deletion content:", error, "HTML:", deleteHtml)
-      toast.error("Error Parsing Deletion", {
-        description: "Could not process deletion content.",
-      })
+  if (operation_type === "delete" || operation_type === "replace") {
+    const deleteHtml = delete_operation_content || ""
+    if (deleteHtml.trim() !== "") {
+      try {
+        // instead of using ai generated html for deleted node, use node from the node id
+        deletionNode = schema.nodes.aiDeletion.create({}, node)
+        childrenNodes.push(deletionNode)
+      } catch (error) {
+        console.error("Error parsing AI deletion content:", error, "HTML:", deleteHtml)
+        toast.error("Error Parsing Deletion", {
+          description: "Could not process deletion content.",
+        })
+      }
     }
   }
 
   // --- 4. Conditionally Prepare Insertion Node ---
   let insertionNode = null
-  const insertHtml = insert_operation?.content || ""
-  if (insertHtml.trim() !== "") {
-    try {
-      const insertionContent = createNodeFromContent(insertHtml, schema, {
-        parseOptions: { preserveWhitespace: "full" },
-      })
-      if (insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())) {
-        insertionNode = schema.nodes.aiInsertion.create({}, insertionContent)
-        childrenNodes.push(insertionNode)
-      } else {
-        console.warn("Parsed insertion HTML resulted in empty content, skipping insertion node.")
+  if (operation_type === "insert" || operation_type === "replace") {
+    const insertHtml = insert_operation_content || ""
+    if (insertHtml.trim() !== "") {
+      try {
+        const insertionContent = createNodeFromContent(insertHtml, schema, {
+          parseOptions: { preserveWhitespace: "full" },
+        })
+        if (insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())) {
+          insertionNode = schema.nodes.aiInsertion.create({}, insertionContent)
+          childrenNodes.push(insertionNode)
+        } else {
+          console.warn("Parsed insertion HTML resulted in empty content, skipping insertion node.")
+        }
+      } catch (error) {
+        console.error("Error parsing AI insertion content:", error, "HTML:", insertHtml)
+        toast.error("Error Parsing Insertion", {
+          description: "Could not process insertion content.",
+        })
       }
-    } catch (error) {
-      console.error("Error parsing AI insertion content:", error, "HTML:", insertHtml)
-      toast.error("Error Parsing Insertion", {
-        description: "Could not process insertion content.",
-      })
     }
   }
 

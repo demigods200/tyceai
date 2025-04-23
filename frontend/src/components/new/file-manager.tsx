@@ -265,7 +265,7 @@ export default function FileManager() {
                         const params = new URLSearchParams()
                         params.set("documentUrl", file.path)
                         params.set("mode", "editor")
-                        router.push(`/chat?${params.toString()}`)
+                        router.push(`/workspace?${params.toString()}`)
                       } else {
                         console.log(`Cannot open file type: .${fileExtension}`)
                       }

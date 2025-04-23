@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
+import { toast } from "sonner"
 
 import {
   Menubar,
@@ -26,23 +27,48 @@ import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
-  const [name, setName] = useState(fileName ?? "New Document")
+  const [inputValue, setInputValue] = useState(fileName)
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
+  const inputRef = useRef(null)
 
-  const nameWithoutExtension = name.split(".")[0]
+  const handleRenameConfirm = () => {
+    if (inputValue === fileName) {
+      return
+    }
+    if (inputValue === "") {
+      setInputValue(fileName)
+      toast.error("Document name cannot be empty")
+      return
+    }
+    onRename?.(editor, inputValue)
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault()
+      inputRef.current?.blur()
+    } else if (e.key === "Escape") {
+      setInputValue(fileName)
+      inputRef.current?.blur()
+    }
+  }
+
   const tableControls = getTableControls(editor)
 
   return (
     <div className="flex flex-col items-start pt-2 w-full bg-gray-100">
       <div className="px-2">
         <Input
+          ref={inputRef}
           className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-inherit border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-          value={nameWithoutExtension}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={(e) => onRename?.(e.target.value)}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onBlur={handleRenameConfirm}
+          onKeyDown={handleKeyDown}
+          aria-label="Document name"
         />
         <div className="px-2 h-0 invisible font-normal text-lg border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap leading-snug">
-          {nameWithoutExtension}
+          {inputValue}
         </div>
       </div>
       <div className="flex w-full justify-between pl-1">
@@ -101,7 +127,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         })
                         var link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        link.download = name + ".docx"
+                        link.download = fileName.split(".")[0] + ".docx"
                         link.click()
                       })
                     }}>
@@ -115,7 +141,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      link.download = name + `.${TyceFile.Document}`
+                      link.download = fileName
                       link.click()
                     }}>
                     Tyce Doc (.{TyceFile.Document})
@@ -127,7 +153,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         const blob = new Blob([flatDoc], { type: "text/plain" })
                         const link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        link.download = name + "_flat_structure.txt"
+                        link.download = `${fileName.split(".")[0]}_flat_structure.txt`
                         link.click()
                       }}>
                       Get Flattened Document (.txt)

@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class UploadKnowledgeBaseResponse(BaseModel):
@@ -56,3 +56,10 @@ class DocumentListItemResponse(BaseModel):
 
 class ListDocumentsResponse(BaseModel):
     documents: list[DocumentListItemResponse]
+
+
+class RenameDocumentRequest(BaseModel):
+    old_key: str = Field(..., description="The current full S3 key of the document (e.g., 'documents/report_v1.tc').")
+    new_key: str = Field(
+        ..., description="The desired new full S3 key for the document (e.g., 'documents/report_v2.tc')."
+    )

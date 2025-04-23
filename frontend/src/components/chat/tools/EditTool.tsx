@@ -25,8 +25,9 @@ export default function EditTool({ args }: ToolMessageProps) {
     try {
       const editOperation = {
         node_id: functionArguments.node_id,
-        delete_operation: functionArguments.delete_operation,
-        insert_operation: functionArguments.insert_operation,
+        operation_type: functionArguments.operation_type,
+        delete_operation_content: functionArguments.delete_operation_content,
+        insert_operation_content: functionArguments.insert_operation_content,
       }
       addEditOperation(editOperation)
       const params = new URLSearchParams(searchParams.toString())
@@ -42,6 +43,11 @@ export default function EditTool({ args }: ToolMessageProps) {
     }
   }
 
+  // Sometimes LLM outputs type=replace operation with empty paragraph <p></p>
+  // In that case, we will not show the delete operation in the UI
+  const emptyParagraphRegex = /^<p[^>]*>\s*<\/p>$/i
+  const isEmptyParagraph = (html: string) => emptyParagraphRegex.test(html)
+
   return (
     <div className="my-2 space-y-2">
       <div className={cn("flex item-center text-xs text-[#9D9EB2] gap-1")}>
@@ -50,14 +56,15 @@ export default function EditTool({ args }: ToolMessageProps) {
       </div>
       <div className="bg-[#F7F7F7] rounded-2xl p-4 relative flex flex-col gap-2 items-end">
         <div className="w-full">
-          {functionArguments.delete_operation?.content && (
-            <div className="bg-[#FFE5E5] overflow-hidden">
-              <HtmlRenderer htmlContent={functionArguments.delete_operation.content} />
-            </div>
-          )}
-          {functionArguments.insert_operation?.content && (
+          {functionArguments.delete_operation_content &&
+            !isEmptyParagraph(functionArguments.delete_operation_content) && (
+              <div className="bg-[#FFE5E5] overflow-hidden">
+                <HtmlRenderer htmlContent={functionArguments.delete_operation_content} />
+              </div>
+            )}
+          {functionArguments.insert_operation_content && (
             <div className="bg-[#ECFEEC] overflow-hidden">
-              <HtmlRenderer htmlContent={functionArguments.insert_operation.content} />
+              <HtmlRenderer htmlContent={functionArguments.insert_operation_content} />
             </div>
           )}
         </div>
