@@ -249,7 +249,7 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
         variant="link"
         className="font-semibold text-base w-min px-0"
         onClick={() => setPath([path.at(0)])}>
-        Knowledge Base
+        Documents
       </Button>
       {path.slice(1).map((part, idx) => (
         <Fragment key={part}>

@@ -52,6 +52,9 @@ async def upload_knowledge_base_file(
     file: UploadFile = File(...),
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="File must have a filename.")
+
     if not S3Folder.validate_extension(file.filename, S3Folder.KNOWLEDGE_BASE_UPLOADS):
         allowed = S3Folder.get_extensions(S3Folder.KNOWLEDGE_BASE_UPLOADS)
         raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
@@ -73,17 +76,15 @@ async def upload_knowledge_base_file(
             endpoint_url=settings.s3_endpoint,
         )
 
-        assert file.filename is not None
-
         s3_key = "/".join([current_user.id, path, file.filename])
         try:
             s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "Unknown")
             if error_code == "NoSuchBucket":
-                logger.error(e, exc_info=True)
+                raise HTTPException(status_code=503, detail="S3 bucket not found")
             elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                logger.error(e, exc_info=True)
+                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
             else:
                 raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
