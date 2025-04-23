@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from io import BytesIO
@@ -32,16 +33,16 @@ router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-docu
 logger = logging.getLogger(__name__)
 
 
-async def ingest_document_job(file_copy: UploadFile, s3_key: str):
+def ingest_document_job(file_copy: UploadFile, s3_key: str):
     """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
     session_maker = async_sessionmaker(engine, expire_on_commit=False)
-    async with session_maker() as session:
-        try:
-            knowledge_base_service = KnowledgeBaseService()
-            await knowledge_base_service.ingest_document(session, file_copy, s3_key)
-            logger.info(f"Background ingestion job for {s3_key} completed successfully.")
-        except Exception as e:
-            logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
+    session = session_maker()
+    try:
+        knowledge_base_service = KnowledgeBaseService()
+        asyncio.run(knowledge_base_service.ingest_document(session, file_copy, s3_key))
+        logger.info(f"Background ingestion job for {s3_key} completed successfully.")
+    except Exception as e:
+        logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
 
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)

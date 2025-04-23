@@ -320,7 +320,7 @@ export default withSuspense(function Sidebar() {
               asChild
               className="h-10 my-1 group-data-[collapsible=icon]:size-10! data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground">
               <Link href="/profile">
-                <Avatar className="size-7 rounded-full">
+                <Avatar className="size-10 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />
                   <AvatarFallback className="rounded-lg capitalize bg-[#C8E3FF]">
                     {firstName[0]}
