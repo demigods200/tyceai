@@ -40,7 +40,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
-        domain=request.url.hostname,
+        domain="tyce.io",
     )
     response.set_cookie(
         "next",
@@ -49,7 +49,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
-        domain=request.url.hostname,
+        domain="tyce.io",
     )  # expire after a 30 minutes
     return response
 
