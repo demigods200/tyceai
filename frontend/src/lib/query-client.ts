@@ -5,7 +5,7 @@ function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 10 * 1000, // staleTime is in milliseconds
-        refetchOnWindowFocus: false
+        refetchOnWindowFocus: false,
       },
       dehydrate: {
         // include pending queries in dehydration

@@ -1,10 +1,10 @@
 import Image from "next/image"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { IconArrowLeft } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import ResetPasswordForm from "./reset-password-form"
-import Link from "next/link"
 
 export default async function ResetPassword({ searchParams }: { searchParams: Promise<{ code: string }> }) {
   const { code } = await searchParams
@@ -21,8 +21,8 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
 
         <Button variant="ghost" size="sm" className="font-semibold mb-2 pl-1 pr-2 h-8 max-w-min gap-1" asChild>
           <Link href="/signin">
-          <IconArrowLeft />
-          Back
+            <IconArrowLeft />
+            Back
           </Link>
         </Button>
 

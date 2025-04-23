@@ -51,7 +51,7 @@ export default function Ruler() {
             style={{
               left: Number.isNaN(marginLeft + leftIndent) ? 0 : marginLeft + leftIndent,
             }}
-            onMouseDown={function(e) {
+            onMouseDown={function (e) {
               e.stopPropagation()
               const startX = e.clientX
               const startLeft = marginLeft + (leftIndent || 0)

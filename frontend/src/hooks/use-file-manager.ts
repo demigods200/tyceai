@@ -12,7 +12,13 @@ import dayjs from "@/lib/dayjs"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 
-export function useFileManager({ path, sort = { updateDate: "desc" } }: { path: string[]; sort: { [k: string]: "asc" | "desc" } }) {
+export function useFileManager({
+  path,
+  sort = { updateDate: "desc" },
+}: {
+  path: string[]
+  sort: { [k: string]: "asc" | "desc" }
+}) {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
   const queryClient = useQueryClient()
   const {
@@ -53,7 +59,7 @@ export function useFileManager({ path, sort = { updateDate: "desc" } }: { path: 
   })
 
   const sorter = useCallback(
-    function(files: S3File[] = []) {
+    function (files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -131,9 +137,9 @@ export function useFileManager({ path, sort = { updateDate: "desc" } }: { path: 
           prev.map((f) =>
             f.name === fileName
               ? {
-                ...f,
-                ...attrs,
-              }
+                  ...f,
+                  ...attrs,
+                }
               : f,
           ),
         )
@@ -166,7 +172,7 @@ export function useFileManager({ path, sort = { updateDate: "desc" } }: { path: 
     if (!confirm("Are you sure you want to delete this file?")) return
 
     try {
-      const file = files.find(file => file.path === path)
+      const file = files.find((file) => file.path === path)
       const response = await deleteFileFromKnowledgeBase(path, file.isFolder)
 
       if (!response.ok) throw new Error("Failed to delete file")
