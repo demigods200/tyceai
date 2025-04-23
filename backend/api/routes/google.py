@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from background_jobs.drive_import import import_from_drive
+from config import settings
 from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
@@ -32,9 +33,22 @@ async def get_auth_url(
     drive_service = GoogleDriveService()
     auth_url = drive_service.get_auth_url(path)
     response = RedirectResponse(url=auth_url)
-    response.set_cookie("user_id", current_user.id)
-    if _next or referer:
-        response.set_cookie("next", _next or referer or "", expires=1800)  # expire after a 30 minutes
+    response.set_cookie(
+        "user_id",
+        current_user.id,
+        expires=1800,
+        secure=settings.ENVIRONMENT != "local",
+        samesite="lax",
+        httponly=True,
+    )
+    response.set_cookie(
+        "next",
+        _next or referer or "",
+        expires=1800,
+        secure=settings.ENVIRONMENT != "local",
+        samesite="lax",
+        httponly=True,
+    )  # expire after a 30 minutes
     return response
 
 
