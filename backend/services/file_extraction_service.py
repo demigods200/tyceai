@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from docling.backend.docling_parse_v2_backend import DoclingParseV2DocumentBackend
-from docling.datamodel.base_models import InputFormat
+from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
 from docling.document_converter import DocumentConverter, PdfFormatOption, WordFormatOption
 from docling.pipeline.simple_pipeline import SimplePipeline
@@ -43,12 +43,17 @@ class FileExtraction:
         )
         pipeline_options.table_structure_options.mode = TableFormerMode.FAST  # TableFormerMode.ACCURATE
 
+        self.non_convertible_extensions = ["txt", "md", "html"]
+        self.allowed_formats = [
+            InputFormat.PDF,
+            InputFormat.DOCX,
+            InputFormat.XLSX,
+            InputFormat.PPTX,
+        ]
+        self.allowed_extensions = [FormatToExtensions[format] for format in self.allowed_formats]
+
         self.doc_converter = DocumentConverter(
-            allowed_formats=[
-                InputFormat.PDF,
-                InputFormat.DOCX,
-                InputFormat.MD,
-            ],
+            allowed_formats=self.allowed_formats,
             format_options={
                 InputFormat.PDF: PdfFormatOption(
                     pipeline_cls=StandardPdfPipeline,
@@ -65,7 +70,7 @@ class FileExtraction:
         """Convert uploaded file to markdown content to be consumed by LLM as input later."""
         file_ext = file.filename.lower().split(".")[-1]
 
-        if file_ext == "txt":
+        if file_ext in self.non_convertible_extensions:
             content = await file.read()
             return content.decode("utf-8")
 
@@ -74,7 +79,7 @@ class FileExtraction:
             document = Document.model_validate(tiptap_json)
             return document.get_markdown()
 
-        if file_ext not in ["pdf", "docx", "md"]:
+        if file_ext not in self.allowed_extensions:
             raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
 
         with NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as temp_file:

@@ -15,7 +15,19 @@ class S3Folder(str, Enum):
     @classmethod
     def get_extensions(cls, folder: str) -> list[str]:
         extensions = {
-            cls.CHAT_UPLOADS_ORIGINAL: ["doc", "docx", "txt", "md", "pdf", TyceFile.Document, TyceFile.DocumentTemplate],
+            cls.CHAT_UPLOADS_ORIGINAL: [
+                "doc",
+                "docx",
+                "xls",
+                "xlsx",
+                "ppt",
+                "pptx",
+                "txt",
+                "md",
+                "pdf",
+                TyceFile.Document,
+                TyceFile.DocumentTemplate,
+            ],
             cls.CHAT_UPLOADS_MARKDOWN: ["md"],
             cls.DOCUMENTS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
             cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
@@ -48,6 +60,7 @@ class PresignedUrlRequest(BaseModel):
 
 class CreateFolderRequest(BaseModel):
     name: str
+
 
 class CopyFileRequest(BaseModel):
     from_: str = Field(alias="from")
