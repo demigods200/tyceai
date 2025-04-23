@@ -3,6 +3,8 @@
 import { S3Folder } from "@/services/s3Service"
 import { generateSlug } from "random-word-slugs"
 
+import { TyceFile } from "@/lib/fileUtils"
+
 export function createNewDocument() {
   const slug = generateSlug(2, {
     format: "Title",
@@ -13,12 +15,12 @@ export function createNewDocument() {
     },
   })
 
-  const newDocumentName = `Untitled ${slug}.tyce`
+  const newDocumentName = `Untitled ${slug}.${TyceFile.Document}`
   const newDocumentUrl = `${S3Folder.DOCUMENTS}/${newDocumentName}`
 
   const params = new URLSearchParams(window.location.search)
   params.set("documentUrl", newDocumentUrl)
   // Use window.location instead of router.replace() to ensure a clean navigation
-  window.location.href = `/chat?${params.toString()}`
+  window.location.href = `/workspace?${params.toString()}`
   return false
 }

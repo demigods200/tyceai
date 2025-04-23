@@ -83,11 +83,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
-              name: response.file_name,
-              filepath: response.original_url,
-              filepath_md: response.markdown_url,
-              status: "completed",
-            }
+                name: response.file_name,
+                filepath: response.original_url,
+                filepath_md: response.markdown_url,
+                status: "completed",
+              }
             : oldFile,
         ),
       )
@@ -156,9 +156,9 @@ export default withSuspense(function ComposeMessage(props: Props) {
     if (!chatId) {
       const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
       chatId = chat.id
-      if (pathname !== "/chat") {
+      if (pathname !== "/workspace") {
         sessionStorage.setItem("message", JSON.stringify(args))
-        return router.push(`/chat?chatId=${chat.id}&mode=chat`)
+        return router.push(`/workspace?chatId=${chat.id}&mode=chat`)
       } else {
         const params = new URLSearchParams(searchParams.toString())
         params.set("chatId", chat.id)

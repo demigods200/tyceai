@@ -10,6 +10,9 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/componen
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
 
+const MIN_EDITOR_SIZE = 50
+const MAX_EDITOR_SIZE = 70
+
 export default function Chat({
   searchParams,
 }: {
@@ -19,23 +22,23 @@ export default function Chat({
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading } = useChat()
 
-  const getSplits = useCallback((newMode: typeof mode) => {
-    let splits = [65, 35]
+  const getDefaultSizes = useCallback((newMode: typeof mode) => {
+    let sizes = [65, 35]
     if (newMode === "chat") {
-      splits = [0, 100]
+      sizes = [0, 100]
     }
     if (newMode === "editor") {
-      splits = [100, 0]
+      sizes = [100, 0]
     }
-    return splits
+    return sizes
   }, [])
 
-  const split = getSplits(mode)
+  const sizes = getDefaultSizes(mode)
 
   useEffect(() => {
-    const splits = getSplits(mode)
-    ref.current.setLayout(splits)
-  }, [mode, getSplits])
+    const sizes = getDefaultSizes(mode)
+    ref.current.setLayout(sizes)
+  }, [mode, getDefaultSizes])
 
   return (
     <div className="flex flex-col">
@@ -43,9 +46,9 @@ export default function Chat({
         <DisplaySwitch
           className="ml-auto p-3"
           mode={mode}
-          setupSplits={(newMode) => {
-            const splits = getSplits(newMode)
-            ref.current.setLayout(splits)
+          setupSizes={(newMode) => {
+            const sizes = getDefaultSizes(newMode)
+            ref.current.setLayout(sizes)
           }}
         />
       </header>
@@ -53,11 +56,16 @@ export default function Chat({
         direction="horizontal"
         className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
         ref={ref}>
-        <ResizablePanel defaultSize={split[0]}>
+        <ResizablePanel
+          defaultSize={sizes[0]}
+          minSize={mode === "both" ? MIN_EDITOR_SIZE : 0}
+          maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
           <Editor key={documentUrl} documentUrl={documentUrl} />
         </ResizablePanel>
         <ResizableHandle />
-        <ResizablePanel defaultSize={split[1]} className="border-l border-l-gray-200">
+        <ResizablePanel defaultSize={sizes[1]} className="border-l border-l-gray-200"
+        minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
+        maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
           <div className="pt-0 flex flex-col h-full">
             <ChatMessages chatId={chatId} isStreaming={isLoading} />
             <div className="container max-w-4xl mx-auto p-4 pt-0">

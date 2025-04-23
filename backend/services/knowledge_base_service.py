@@ -5,11 +5,13 @@ from typing import Any
 
 import boto3
 import numpy as np
-from fastapi import UploadFile
+from botocore.exceptions import ClientError
+from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
 from numpy._typing import NDArray
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
@@ -248,3 +250,80 @@ class KnowledgeBaseService:
         documents_dto = [DocumentListItemResponse.model_validate(doc) for doc in documents_orm]
 
         return documents_dto
+
+    async def rename_document(
+        self,
+        session: AsyncSession,
+        user_id: str,
+        old_key: str,
+        new_key: str,
+    ):
+        """
+        Renames a document both in the database and S3 storage atomically.
+        """
+        old_key_with_user = f"{user_id}/{old_key}"
+        new_key_with_user = f"{user_id}/{new_key}"
+
+        if not new_key.split("/")[-1].split(".")[0]:
+            raise HTTPException(status_code=400, detail="New key must include a filename.")
+
+        old_ext = old_key.split(".")[-1] if "." in old_key else ""
+        new_ext = new_key.split(".")[-1] if "." in new_key else ""
+        if old_ext != new_ext:
+            raise HTTPException(status_code=400, detail="File extension cannot be changed during rename.")
+
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+
+        try:
+            s3_client.head_object(Bucket=settings.s3_bucket_name, Key=new_key_with_user)
+            # If head_object succeeds, the file exists
+            raise HTTPException(status_code=409, detail=f"A file with the name '{new_key}' already exists.")
+        except ClientError as e:
+            if e.response["Error"]["Code"] != "404":
+                logger.error(f"Error checking S3 object existence for {new_key_with_user}: {e}", exc_info=True)
+                raise HTTPException(status_code=500, detail="Failed to check file existence.")
+            # If error is 404, the file does not exist, which is good, continue.
+
+        try:
+            async with session.begin():
+                # 1. Update the database record and check if the document exists
+                new_filename = new_key.split("/")[-1]
+                stmt_update = (
+                    update(KnowledgeBaseDocument)
+                    .where(KnowledgeBaseDocument.file_path == old_key_with_user)
+                    .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
+                )
+                update_result = await session.execute(stmt_update)
+                if update_result.rowcount == 0:
+                    raise HTTPException(status_code=404, detail="Original document not found.")
+
+                # 2. Copy the S3 object
+                copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
+                s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
+
+                # 3. Delete the old S3 object
+                s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
+
+            # Transaction commits automatically if no exceptions were raised
+
+        except HTTPException:
+            raise
+        except ClientError as e:
+            # Catch S3 ClientErrors that occurred during copy/delete
+            logger.error(
+                f"S3 error during rename from {old_key_with_user} to {new_key_with_user} after DB update attempt: {e}",
+                exc_info=True,
+            )
+            # DB transaction was already rolled back by session.begin()
+            raise HTTPException(status_code=500, detail=f"Failed to rename file in S3: {str(e)}")
+        except Exception as e:
+            logger.error(
+                f"Unexpected error during rename from {old_key} to {new_key} for user {user_id}: {e}", exc_info=True
+            )
+            raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")

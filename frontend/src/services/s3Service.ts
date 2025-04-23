@@ -96,6 +96,7 @@ export async function uploadToKnowledgeBase(
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
 ) {
+  console.log("uploadToKnowledgeBase: ", file, path)
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -105,6 +106,7 @@ export async function uploadToKnowledgeBase(
     .post("knowledge-base-document/", { body: formData, timeout: 30000, signal: abortController.signal })
     .json<{ file_path: string }>()
   onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
+  console.log("uploadToKnowledgeBase DONE!: ", response)
   return response
 }
 

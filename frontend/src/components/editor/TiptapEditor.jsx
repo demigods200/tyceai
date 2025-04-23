@@ -19,7 +19,7 @@ import TableRow from "@tiptap/extension-table-row"
 import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
-import { EditorContext, EditorProvider } from "@tiptap/react"
+import { EditorProvider } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 
 import { cn } from "@/lib/utils"
@@ -37,7 +37,6 @@ import Signature from "@/tiptap/extensions/Signature"
 import { applyUniqueIds, UniqueID } from "@/tiptap/extensions/UniqueID"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
-import { ScrollArea } from "../ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 import EditorContextMenu from "./EditorContextMenu"
 import Ruler from "./Ruler"
@@ -173,7 +172,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
           },
         }}
         slotBefore={
-          <div className="sticky bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
+          <div className="sticky top-0 bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
             <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
             <Toolbar />
             <Ruler />

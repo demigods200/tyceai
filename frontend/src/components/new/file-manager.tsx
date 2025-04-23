@@ -89,7 +89,7 @@ export default function FileManager() {
       const file = new File([content], fileName, { type: "application/json" })
       await handleFileUpload([file], currentPath, true)
       const url = [...currentPath, file.name].join("/")
-      router.push(`/chat?documentUrl=${url}&mode=editor`)
+      router.push(`/workspace?documentUrl=${url}&mode=editor`)
       return
     },
   })
@@ -292,7 +292,7 @@ export default function FileManager() {
                         const params = new URLSearchParams()
                         params.set("documentUrl", file.path)
                         params.set("mode", "editor")
-                        router.push(`/chat?${params.toString()}`)
+                        router.push(`/workspace?${params.toString()}`)
                       } else if (fileExtension === "docx") {
                         const response = await apiClient
                           .post("document/convert", {

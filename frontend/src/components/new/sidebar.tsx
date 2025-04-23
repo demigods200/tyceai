@@ -122,7 +122,7 @@ export default withSuspense(function Sidebar() {
     } else {
       params.delete("documentUrl")
     }
-    return `/chat?${params.toString()}`
+    return `/workspace?${params.toString()}`
   }
 
   const getChatLink = (chatId?: string): string => {
@@ -137,7 +137,7 @@ export default withSuspense(function Sidebar() {
     } else {
       params.delete("chatId")
     }
-    return `/chat?${params.toString()}`
+    return `/workspace?${params.toString()}`
   }
 
   return (

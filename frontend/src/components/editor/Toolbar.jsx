@@ -135,10 +135,10 @@ export default function Toolbar() {
     </Toggle>, */
       <AlignmentMenu key="alignment" />,
       <Toggle
-        value="unordered_list"
-        key="unordered_list"
+        value="bullet_list"
+        key="bullet_list"
         size="sm"
-        aria-label="Toggle Unordered List"
+        aria-label="Toggle Bullet List"
         pressed={editor.isActive("bulletList")}
         onPressedChange={() => {
           editor.chain().focus().toggleBulletList().run()

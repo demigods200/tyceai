@@ -13,6 +13,7 @@ from models.knowledge_base_document import (
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
+    RenameDocumentRequest,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
@@ -210,6 +211,32 @@ async def search_documents(request: SearchKnowledgeBaseRequest, current_user: Su
     except Exception as e:
         print(f"Error searching documents: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
+
+
+@router.post("/rename", response_model=str)
+async def rename_knowledge_base_file(
+    request: RenameDocumentRequest,
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+):
+    """
+    Renames a knowledge base document file in S3 and updates the database record.
+    """
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        await knowledge_base_service.rename_document(
+            session=session,
+            user_id=current_user.id,
+            old_key=request.old_key,
+            new_key=request.new_key,
+        )
+        return request.new_key
+    except HTTPException as http_exc:
+        # Re-raise HTTPExceptions raised by the service
+        raise http_exc
+    except Exception as e:
+        logger.error(f"Unexpected error in rename endpoint: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
 
 
 @router.post("/download")

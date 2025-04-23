@@ -64,4 +64,5 @@ Follow these rules when writing code:
 
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
 - Generally I prefer readability, simplicity and extensibility over performance and efficiency, but if you think there is a performance gain, then go for it.
+- Follow the instructions carefully, do not try to make additional changes if I didn't request them, changes like refactorings or improvements that are outside of my instructions to you.
 </coding-instructions>

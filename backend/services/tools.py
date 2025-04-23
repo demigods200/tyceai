@@ -37,46 +37,38 @@ edit_tool: ToolDefinition = {
         "name": "edit",
         "description": "This tool `edit` generates an Edit Block that can be applied to a specific block in the Tiptap Editor document identified by its unique `node_id`. "
         "It generates delete and/or insert operations on the target block. The `flattened_structure` provided in the context contains the `node_id` for each available block. "
-        "If both delete and insert operations are generated, it acts as a 'replace' operation (delete first, then insert). At least one operation (delete or insert) must have non-empty content."
+        "There are 3 general types of edit operations: delete, insert, and replace. Delete only produces delete_operation_content, insert only produces insert_operation_content, replace produces both delete_operation_content and insert_operation_content. "
+        "Delete operation only: node_id of the node to be deleted, delete_operation_content is the HTML content that will be deleted, insert_operation_content is empty."
+        "Insert operation only: node_id of the node after which the content will be inserted, delete_operation_content is completely empty string, insert_operation_content is the HTML content that will be inserted."
+        "Replace operation which is both delete and insert operations together: node_id of the node to be replaced, delete_operation_content is the HTML content that will be deleted, insert_operation_content is the HTML content that will be inserted at node_id."
+        "At least one of the operations (delete or insert) must have non-empty content."
         "Assistant's response following this tool call should summarize or analyze the edit operation that you produced, you must not repeat the edit operation (i.e. the `content`) in your response!",
         "parameters": {
             "type": "object",
-            "required": ["node_id", "delete_operation", "insert_operation"],
+            "required": ["node_id", "operation_type"],
             "additionalProperties": False,
             "properties": {
                 "node_id": {
                     "type": "string",
-                    "description": "The unique identifier (`data-node-id`) of the document node block to be edited. This ID must correspond to one of the `node_id` values present in the `flattened_structure` provided in the prompt context.",
+                    "description": "The unique identifier (`data-node-id`) of the document node block to be edited. This ID must correspond to one of the `node_id` values present in the `flattened_structure` provided in the most recent user message's flattened_structure. node_id should be the most relevant block to be edited."
+                    "Delete operation: node_id of the node to be deleted, insert operation: node_id of the node after which the content will be inserted, replace operation: node_id of the node to be replaced.",
                 },
-                "delete_operation": {
-                    "type": "object",
-                    "required": ["content"],
-                    "additionalProperties": False,
-                    "properties": {
-                        "content": {
-                            "type": "string",
-                            "description": "HTML content that represents the original state of the node which will be deleted or replaced."
-                            "Can only be in HTML format, no markdown format anywhere at all!"
-                            "It has to be a valid HTML content!"
-                            "Do not return empty HTML tags."
-                            "Return an empty string only if you are not deleting anything, i.e. only inserting.",
-                        },
-                    },
+                "operation_type": {
+                    "type": "string",
+                    "enum": ["delete", "insert", "replace"],
+                    "description": "the type of operation to be performed, it can be 'delete', 'insert', or 'replace'.",
                 },
-                "insert_operation": {
-                    "type": "object",
-                    "required": ["content"],
-                    "additionalProperties": False,
-                    "properties": {
-                        "content": {
-                            "type": "string",
-                            "description": "New HTML content that will be inserted. Provide an empty string if only deleting."
-                            "Can only be in HTML format, no markdown format anywhere at all!"
-                            "It has to be a valid HTML content!"
-                            "Make use of heading <h1>, <h2>, <h3>, <h4>, <h5>, <h6> tags to structure the content as well as line break <br> tag to separate the content if it's appropriate."
-                            "Return an empty string only if you are not inserting anything, i.e. only deleting.",
-                        },
-                    },
+                "delete_operation_content": {
+                    "type": "string",
+                    "description": "either 1) HTML content that represents the original state of the node which will be deleted or replaced, or 2) not present at all if operation_type is 'insert'."
+                    "In case of 1) HTML content: Can only be in HTML format, no markdown format anywhere at all, it has to be a valid HTML content!",
+                },
+                "insert_operation_content": {
+                    "type": "string",
+                    "description": "Either 1) HTML content that represents the content to be inserted or replaced with, or 2) not present at all if operation_type is 'delete'."
+                    "Can only be in HTML format, no markdown format anywhere at all!"
+                    "It has to be a valid HTML content!"
+                    "Make use of heading <h1>, <h2>, <h3>, <h4>, <h5>, <h6> tags to structure the content as well as line break <br> tag to separate the content if it's appropriate.",
                 },
             },
         },
