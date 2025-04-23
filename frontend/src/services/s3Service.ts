@@ -44,7 +44,7 @@ export async function getPresignedUrls(file: File, path: string) {
 }
 
 export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
     xhr.upload.addEventListener("progress", (event) => {
@@ -75,7 +75,7 @@ export async function uploadToPresignedUrl(presignedUrl: string, file: File, onP
 export async function uploadFileToS3(
   file: File,
   path: string,
-  onProgress: (fileName: string, args: Omit<UploadProgress[string], "abortController">) => void,
+  onProgress: (fileName: string, args: Partial<UploadProgress>) => void,
 ) {
   try {
     const { presigned_url, file_path } = await getPresignedUrls(file, path)

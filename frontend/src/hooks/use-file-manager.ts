@@ -148,6 +148,7 @@ export function useFileManager({
 
     for (const file of validFiles) {
       try {
+        // @ts-expect-error sometimes path doesn't exist on file
         const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
         await uploadToKnowledgeBase(file, filePath, progressHandler)
         filesUploaded += 1

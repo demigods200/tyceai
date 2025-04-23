@@ -76,22 +76,24 @@ export default function GoogleDrivePicker({
 
   return (
     token && (
-      // @ts-expect-error why?
+      // @ts-expect-error webcomponent doesn't have types
       <drive-picker
         ref={ref}
         oauth-token={token}
+        // client-id format {app-id}-{identifier}.apps.googleusercontent.com
+        app-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID.split("-").at(0)}
         client-id={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID}
         multiselect
         title={title}>
-        {/* @ts-expect-error why? */}
+        {/* @ts-expect-error webcomponent doesn't have types */}
         <drive-picker-docs-view
           enable-drives="default"
           include-folders="true"
           mime-types={supportedMimes}
-          select-folder-enabled="true"
-          // @ts-expect-error why?
+          // select-folder-enabled="true"
+          // @ts-expect-error webcomponent doesn't have types
           view-id="DOCUMENTS"></drive-picker-docs-view>
-        {/* @ts-expect-error why? */}
+        {/* @ts-expect-error webcomponent doesn't have types */}
       </drive-picker>
     )
   )

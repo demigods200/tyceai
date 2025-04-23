@@ -4,12 +4,10 @@ import { DialogProps } from "@radix-ui/react-dialog"
 import {
   IconArrowDown,
   IconArrowUp,
-  IconCaretUpDownFilled,
   IconChevronsRight,
   IconDots,
   IconDownload,
   IconFolder,
-  IconHome,
   IconSearch,
   IconTrash,
 } from "@tabler/icons-react"
@@ -201,7 +199,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                           variant="ghost"
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleDelete(file)
+                            handleDelete(file.path)
                           }}>
                           <IconTrash />
                           Delete
