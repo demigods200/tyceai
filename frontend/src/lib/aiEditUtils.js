@@ -99,7 +99,7 @@ function removeAttributeFromHtml(htmlString, attributeName) {
 
     return doc.body.innerHTML
   } catch (error) {
-    console.error(`Error stripping attribute "${attributeName}" from HTML:`, error)
+    console.error(`Error removing attribute "${attributeName}" from HTML:`, error)
     return htmlString // Return original HTML as fallback on error
   }
 }
@@ -167,7 +167,8 @@ export function applyEditOperation(editor, operation) {
     const insertHtml = insert_operation_content || ""
     if (insertHtml.trim() !== "") {
       try {
-        // Strip data-node-id from HTML string so that Apply button is disabled if edit is Accepted
+        // Remove data-node-id from HTML string so that new node-id is created by UniqueID plugin and
+        // Apply button is disabled if edit is Accepted
         const insertHtmlWithoutNodeId = removeAttributeFromHtml(insertHtml, "data-node-id")
 
         const insertionContent = createNodeFromContent(insertHtmlWithoutNodeId, schema, {

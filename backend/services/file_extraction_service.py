@@ -44,27 +44,32 @@ class FileExtraction:
         pipeline_options.table_structure_options.mode = TableFormerMode.FAST  # TableFormerMode.ACCURATE
 
         self.non_convertible_extensions = ["txt", "md", "html"]
+        # some pptx files have a bug when they are not recognized as of docling=2.30.0
+        # https://github.com/docling-project/docling/issues/802
         self.allowed_formats = [
             InputFormat.PDF,
             InputFormat.DOCX,
             InputFormat.XLSX,
             InputFormat.PPTX,
         ]
-        self.allowed_extensions = [FormatToExtensions[format] for format in self.allowed_formats]
+        self.allowed_extensions = [ext for format in self.allowed_formats for ext in FormatToExtensions[format]]
+
+        format_options_config = {
+            InputFormat.PDF: PdfFormatOption(
+                pipeline_cls=StandardPdfPipeline,
+                backend=DoclingParseV2DocumentBackend,
+                pipeline_options=pipeline_options,
+            ),
+            InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
+        }
 
         self.doc_converter = DocumentConverter(
             allowed_formats=self.allowed_formats,
-            format_options={
-                InputFormat.PDF: PdfFormatOption(
-                    pipeline_cls=StandardPdfPipeline,
-                    backend=DoclingParseV2DocumentBackend,
-                    pipeline_options=pipeline_options,
-                ),
-                InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
-            },
+            format_options=format_options_config,
         )
-        self.doc_converter.initialize_pipeline(InputFormat.PDF)
-        self.doc_converter.initialize_pipeline(InputFormat.DOCX)
+        for format in self.allowed_formats:
+            logger.info(f"Initializing pipeline for format: {format}")
+            self.doc_converter.initialize_pipeline(format)
 
     async def convert_file_to_markdown(self, file: UploadFile) -> str:
         """Convert uploaded file to markdown content to be consumed by LLM as input later."""
@@ -93,5 +98,8 @@ class FileExtraction:
                     raise HTTPException(status_code=500, detail="Failed to convert document")
                 markdown_content = conv_results.document.export_to_markdown()
                 return markdown_content
+            except Exception as e:
+                logger.error(f"Docling conversion failed for {temp_file.name}: {e}", exc_info=True)
+                raise  # Re-raise the original exception after logging
             finally:
                 os.unlink(temp_file.name)
