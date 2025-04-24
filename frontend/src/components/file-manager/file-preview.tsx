@@ -23,7 +23,9 @@ export default function FilePreview({ url, setUrl }: { url: string; setUrl: (url
         <DialogHeader>
           <DialogTitle>{url.split("/").at(-1)}</DialogTitle>
         </DialogHeader>
-        <object className="flex-1 w-full min-h-[100%]" data={data?.url} />
+        <object className="flex-1 w-full min-h-[100%]" data={data?.url}>
+          Document could not be loaded
+        </object>
         <DialogFooter>
           <DialogClose asChild>
             <Button>Close</Button>
