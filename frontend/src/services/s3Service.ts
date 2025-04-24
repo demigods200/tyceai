@@ -41,7 +41,7 @@ export async function getPresignedUrls(file: File, path: string) {
     throw new Error("Failed to get presigned URLs")
   }
 
-  return response.json<{ file_path: string, presigned_url: string }>()
+  return response.json<{ file_path: string; presigned_url: string }>()
 }
 
 export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
@@ -134,4 +134,12 @@ export async function getDownloadUrl(key: string, view = false) {
   }
 
   return response.json<{ url: string }>()
+}
+
+export async function downloadFiles(keys: string[]) {
+  return apiClient
+    .post("knowledge-base-document/download", {
+      json: { keys },
+    })
+    .blob()
 }

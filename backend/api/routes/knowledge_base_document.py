@@ -1,5 +1,7 @@
 import asyncio
+import io
 import logging
+import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
 
@@ -11,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from config import settings
 from db.session import DatabaseSession, engine
 from models.knowledge_base_document import (
+    DownloadDocumentRequest,
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
@@ -254,7 +257,12 @@ async def rename_knowledge_base_file(
 
 
 @router.post("/download")
-async def download_document(key: str, current_user: SupabaseUser):
+async def download_document(request_body: DownloadDocumentRequest, current_user: SupabaseUser):
+    keys = request_body.keys
+
+    if not keys:
+        return Response()
+
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -263,7 +271,23 @@ async def download_document(key: str, current_user: SupabaseUser):
         endpoint_url=settings.s3_endpoint,
     )
 
-    file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{key}")
-    content = file.get("Body").read()
-    content_type = file.get("ContentType", "application/octet-stream")
-    return Response(content, media_type=content_type)
+    if len(keys) == 1:
+        key = keys[0]
+        file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{key}")
+        content = file.get("Body").read()
+        content_type = file.get("ContentType", "application/octet-stream")
+        return Response(content, media_type=content_type)
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, mode="w") as archive:
+        for key in keys:
+            file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{key}")
+            content = file.get("Body").read()
+            content_type = file.get("ContentType", "application/octet-stream")
+            archive.writestr(key.split("/")[-1], content)
+
+    return Response(
+        buffer.getvalue(),
+        headers={"Content-Disposition": "attachment; filename=download.zip"},
+        media_type="application/zip",
+    )

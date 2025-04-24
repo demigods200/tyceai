@@ -188,7 +188,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                             variant="ghost"
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDownload(file)
+                              handleDownload([file.path])
                             }}>
                             <IconDownload />
                             Download
@@ -199,7 +199,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                           variant="ghost"
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleDelete(file.path)
+                            handleDelete([file.path])
                           }}>
                           <IconTrash />
                           Delete
@@ -223,7 +223,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                 for (const file of selectedFiles) {
                   const content = await apiClient
                     .post("knowledge-base-document/download", {
-                      searchParams: { key: file },
+                      json: { keys: [file] },
                     })
                     .blob()
                   files.push(new File([content], file.split("/").at(-1), { type: content.type }))

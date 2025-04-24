@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react"
 import dynamic from "next/dynamic"
 import { usePathname, useRouter } from "next/navigation"
+import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import { S3FolderExtensions } from "@/services/s3Service"
@@ -55,19 +56,11 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const {
-    files,
-    createFolder,
-    uploadProgress,
-    handleFileUpload,
-    handleDelete,
-    handleDownload,
-    isLoading,
-    resetFileProgress,
-  } = useFileManager({
-    path: currentPath,
-    sort,
-  })
+  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
+    useFileManager({
+      path: currentPath,
+      sort,
+    })
   const router = useRouter()
   const { mutate, isPending } = useMutation({
     mutationFn: async ({ document, fileName }: { document?: Record<string, unknown>; fileName?: string }) => {
@@ -87,6 +80,8 @@ export default function FileManager() {
       return
     },
   })
+
+  const { download, isDownloading } = useDownloadFile()
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
@@ -382,11 +377,12 @@ export default function FileManager() {
                           <Button
                             className="justify-start gap-4 p-2 rounded-xl"
                             variant="ghost"
+                            disabled={isDownloading}
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDownload(file)
+                              download([file.path])
                             }}>
-                            <IconDownload />
+                            {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
                             Download
                           </Button>
                         )}
@@ -394,6 +390,7 @@ export default function FileManager() {
                           <Button
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
                             variant="ghost"
+                            disabled={isDownloading}
                             onClick={(e) => e.stopPropagation()}>
                             <IconTrash />
                             Delete
@@ -418,12 +415,17 @@ export default function FileManager() {
             </Button>
             {selectedFiles.length} item{selectedFiles.length > 1 && "s"} selected
             <DeleteConfirmation paths={selectedFiles} handleDelete={handleDelete}>
-              <Button size="icon" variant="ghost" className="size-8 hover:text-primary ml-2">
+              <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
                 <IconTrash />
               </Button>
             </DeleteConfirmation>
-            <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => { }}>
-              <IconDownload />
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-8 hover:text-primary"
+              disabled={isDownloading}
+              onClick={() => download(selectedFiles)}>
+              {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
             </Button>
           </div>
         )}

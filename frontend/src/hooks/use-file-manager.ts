@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
+import { usePathname } from "next/navigation"
 import {
   deleteFileFromKnowledgeBase,
-  getDownloadUrl,
+  downloadFiles,
   S3FolderExtensions,
   uploadToKnowledgeBase,
 } from "@/services/s3Service"
@@ -11,7 +12,6 @@ import { toast } from "sonner"
 import dayjs from "@/lib/dayjs"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
-import { usePathname } from "next/navigation"
 
 export function useFileManager({
   path,
@@ -200,18 +200,6 @@ export function useFileManager({
     }
   }
 
-  const handleDownload = async (file: S3File) => {
-    try {
-      const { url } = await getDownloadUrl(file.path)
-      window.open(url, "_blank")
-    } catch (error) {
-      toast.error("Download failed", {
-        description: "Could not download the file.",
-        dismissible: true,
-      })
-    }
-  }
-
   const resetFileProgress = () => {
     setUploadProgress([])
   }
@@ -223,7 +211,6 @@ export function useFileManager({
     isLoading: isLoading,
     createFolder,
     handleFileUpload,
-    handleDownload,
     handleDelete,
   }
 }
