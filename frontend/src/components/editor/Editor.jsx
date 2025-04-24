@@ -9,7 +9,12 @@ import { useCurrentEditor } from "@tiptap/react"
 import { generateSlug } from "random-word-slugs"
 
 import { Spinner } from "@/components/ui/spinner"
-import { applyEditOperation, getFlatContentOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
+import {
+  applyEditOperation,
+  getFlatContentOnPageLevel,
+  getNodeIdsOnPageLevel,
+  rejectAIEditsInJSON,
+} from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import TiptapEditor from "./TiptapEditor"
@@ -50,6 +55,7 @@ export default function Editor({ documentUrl }) {
   const setFilepath = useEditorStore((state) => state.setFilepath)
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setFlatContent = useEditorStore((state) => state.setFlatContent)
+  const setNodeIds = useEditorStore((state) => state.setNodeIds)
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -210,6 +216,7 @@ export default function Editor({ documentUrl }) {
           const content = editor.getJSON()
           setEditorJSONContent(content)
           setFlatContent(getFlatContentOnPageLevel(editor))
+          setNodeIds(getNodeIdsOnPageLevel(editor))
         }
       }
 
@@ -237,6 +244,7 @@ export default function Editor({ documentUrl }) {
         const rawContent = editor.getJSON()
         setEditorJSONContent(rawContent)
         setFlatContent(getFlatContentOnPageLevel(editor))
+        setNodeIds(getNodeIdsOnPageLevel(editor))
 
         saveTimeoutRef.current = setTimeout(() => {
           try {

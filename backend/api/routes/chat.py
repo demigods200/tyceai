@@ -91,33 +91,39 @@ async def upload_chat_attachment(
     current_user: SupabaseUser,
     request: Request,
 ) -> ChatAttachmentResponse:
-    s3_client = boto3.client(
-        "s3",
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_REGION,
-        endpoint_url=settings.s3_endpoint,
-    )
+    try:
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
 
-    assert file.filename is not None
+        assert file.filename is not None
 
-    document_service = DocumentService(file_extraction=request.app.state.file_extraction)
-    markdown_content = await document_service.convert_file_to_markdown(file)
+        document_service = DocumentService(file_extraction=request.app.state.file_extraction)
+        markdown_content = await document_service.convert_file_to_markdown(file)
 
-    await file.seek(0)
-    content = await file.read()
+        await file.seek(0)
+        content = await file.read()
 
-    s3_key = "/".join([current_user.id, "chat", "original", file.filename])
-    s3_markdown_key = "/".join([current_user.id, "chat", "markdown", file.filename.rsplit(".", 1)[0] + ".md"])
+        s3_key = "/".join([current_user.id, "chat", "original", file.filename])
+        s3_markdown_key = "/".join([current_user.id, "chat", "markdown", file.filename.rsplit(".", 1)[0] + ".md"])
 
-    s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
-    s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
+        s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
+        s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
 
-    return ChatAttachmentResponse(
-        original_url=s3_key,
-        markdown_url=s3_markdown_key,
-        file_name=file.filename,
-    )
+        return ChatAttachmentResponse(
+            original_url=s3_key,
+            markdown_url=s3_markdown_key,
+            file_name=file.filename,
+        )
+    except Exception as e:
+        logger.error(f"Error processing upload for file {file.filename}, user {current_user.id}: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {file.filename}"
+        )
 
 
 @router.post("/{chat_id}/send")
@@ -209,7 +215,6 @@ async def send_message(
 
         except Exception as e:
             logger.error(e, exc_info=True)
-            print("error: ", e, flush=True)
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

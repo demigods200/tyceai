@@ -113,6 +113,19 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     />
                     Tyce Doc (.{TyceFile.Document})
                   </MenubarItem>
+                  <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
+                    <input
+                      type="file"
+                      accept=".html,.htm"
+                      className="absolute inset-0 opacity-0"
+                      onChange={async (e) => {
+                        const file = e.target.files.item(0)
+                        const content = await file.text()
+                        editor.chain().focus().setContent(content, true).run()
+                      }}
+                    />
+                    HTML (.html)
+                  </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSub>
@@ -145,6 +158,19 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       link.click()
                     }}>
                     Tyce Doc (.{TyceFile.Document})
+                  </MenubarItem>
+                  <MenubarItem
+                    onSelect={() => {
+                      const content = editor.getHTML()
+                      var blob = new Blob([content], {
+                        type: "text/html",
+                      })
+                      var link = document.createElement("a")
+                      link.href = window.URL.createObjectURL(blob)
+                      link.download = fileName
+                      link.click()
+                    }}>
+                    HTML (.html)
                   </MenubarItem>
                   {process.env.NODE_ENV === "development" && (
                     <MenubarItem

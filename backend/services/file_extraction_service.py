@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from docling.backend.docling_parse_v2_backend import DoclingParseV2DocumentBackend
-from docling.datamodel.base_models import InputFormat
+from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
 from docling.document_converter import DocumentConverter, PdfFormatOption, WordFormatOption
 from docling.pipeline.simple_pipeline import SimplePipeline
@@ -43,29 +43,39 @@ class FileExtraction:
         )
         pipeline_options.table_structure_options.mode = TableFormerMode.FAST  # TableFormerMode.ACCURATE
 
+        self.non_convertible_extensions = ["txt", "md", "html"]
+        # some pptx files have a bug when they are not recognized as of docling=2.30.0
+        # https://github.com/docling-project/docling/issues/802
+        self.allowed_formats = [
+            InputFormat.PDF,
+            InputFormat.DOCX,
+            InputFormat.XLSX,
+            InputFormat.PPTX,
+        ]
+        self.allowed_extensions = [ext for format in self.allowed_formats for ext in FormatToExtensions[format]]
+
+        format_options_config = {
+            InputFormat.PDF: PdfFormatOption(
+                pipeline_cls=StandardPdfPipeline,
+                backend=DoclingParseV2DocumentBackend,
+                pipeline_options=pipeline_options,
+            ),
+            InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
+        }
+
         self.doc_converter = DocumentConverter(
-            allowed_formats=[
-                InputFormat.PDF,
-                InputFormat.DOCX,
-                InputFormat.MD,
-            ],
-            format_options={
-                InputFormat.PDF: PdfFormatOption(
-                    pipeline_cls=StandardPdfPipeline,
-                    backend=DoclingParseV2DocumentBackend,
-                    pipeline_options=pipeline_options,
-                ),
-                InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
-            },
+            allowed_formats=self.allowed_formats,
+            format_options=format_options_config,
         )
-        self.doc_converter.initialize_pipeline(InputFormat.PDF)
-        self.doc_converter.initialize_pipeline(InputFormat.DOCX)
+        for format in self.allowed_formats:
+            logger.info(f"Initializing pipeline for format: {format}")
+            self.doc_converter.initialize_pipeline(format)
 
     async def convert_file_to_markdown(self, file: UploadFile) -> str:
         """Convert uploaded file to markdown content to be consumed by LLM as input later."""
         file_ext = file.filename.lower().split(".")[-1]
 
-        if file_ext == "txt":
+        if file_ext in self.non_convertible_extensions:
             content = await file.read()
             return content.decode("utf-8")
 
@@ -74,7 +84,7 @@ class FileExtraction:
             document = Document.model_validate(tiptap_json)
             return document.get_markdown()
 
-        if file_ext not in ["pdf", "docx", "md"]:
+        if file_ext not in self.allowed_extensions:
             raise HTTPException(status_code=400, detail=f"Unsupported file format: {file_ext}")
 
         with NamedTemporaryFile(suffix=f".{file_ext}", delete=False) as temp_file:
@@ -88,5 +98,8 @@ class FileExtraction:
                     raise HTTPException(status_code=500, detail="Failed to convert document")
                 markdown_content = conv_results.document.export_to_markdown()
                 return markdown_content
+            except Exception as e:
+                logger.error(f"Docling conversion failed for {temp_file.name}: {e}", exc_info=True)
+                raise  # Re-raise the original exception after logging
             finally:
                 os.unlink(temp_file.name)

@@ -16,7 +16,19 @@ export const S3Folder = {
 
 // allowed extensions for <input> upload
 export const S3FolderExtensions = {
-  [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.CHAT_UPLOADS_ORIGINAL]: [
+    "doc",
+    "docx",
+    "xls",
+    "xlsx",
+    "ppt",
+    "pptx",
+    "txt",
+    "md",
+    "pdf",
+    TyceFile.Document,
+    TyceFile.DocumentTemplate,
+  ],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
   [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
   [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],

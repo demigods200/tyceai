@@ -1,5 +1,4 @@
 import logging
-import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -37,9 +36,7 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown()
 
 
-DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1")
-
-app = FastAPI(title="Tyce API", debug=DEBUG, version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Tyce API", debug=settings.DEBUG, version="0.1.0", lifespan=lifespan)
 
 # Configure CORS
 app.add_middleware(

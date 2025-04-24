@@ -15,6 +15,7 @@ export default function EditTool({ args }: ToolMessageProps) {
   const functionArguments = typeof args === "string" ? JSON.parse(args) : args
   const [isApplying, setIsApplying] = useState(false)
   const addEditOperation = useEditorStore((state) => state.addEditOperation)
+  const nodeIds = useEditorStore((state) => state.nodeIds)
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
@@ -71,7 +72,7 @@ export default function EditTool({ args }: ToolMessageProps) {
         <Button
           onClick={handleApply}
           variant="primary"
-          disabled={isApplying || !functionArguments.node_id}
+          disabled={isApplying || !functionArguments.node_id || !nodeIds.includes(functionArguments.node_id)}
           className="rounded-lg">
           {isApplying ? "Queued" : "Apply"}
         </Button>
