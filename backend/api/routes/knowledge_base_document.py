@@ -48,8 +48,8 @@ def ingest_document_job(file_copy: UploadFile, s3_key: str):
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
     current_user: SupabaseUser,
-    session: DatabaseSession,
     request: Request,
+    force: bool = False,
     path: str = Form(...),
     file: UploadFile = File(...),
 ):
@@ -91,10 +91,23 @@ async def upload_knowledge_base_file(
                 raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
         file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-        knowledge_base_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+        try:
+            _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+            is_old = True
+        except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
+            is_old = False
 
-        # if file already exists then push ingestion to background job
-        is_old = await knowledge_base_service.get_document(session, s3_key)
+        unique_key = s3_key
+        if is_old and not force:
+            file_path, ext = s3_key.rsplit(".", 1)
+            counter = 0
+            while True:
+                counter += 1
+                unique_key = f"{file_path} ({counter}).{ext}"
+                try:
+                    _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=unique_key)
+                except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
+                    break
 
         job_id = f"{s3_key}-ingestion"
         if scheduler.get_job(job_id):
@@ -179,7 +192,7 @@ async def list_documents_endpoint(
     current_user: SupabaseUser,
     session: DatabaseSession,
     sort_by: ListDocumentsSortBy = Query(
-        default=ListDocumentsSortBy.UPDATED_AT,
+        default=ListDocumentsSortBy.LAST_OPENED_AT,
         description="Field to sort documents by.",
     ),
     order: OrderDirection = Query(default=OrderDirection.DESC, description="Sort direction (asc or desc)."),

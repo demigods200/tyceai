@@ -98,7 +98,7 @@ export default withSuspense(function Sidebar() {
 
   const documentsToShow = useMemo(
     () => documentsResponse.documents.slice(0, displayedDocCount),
-    [documentsResponse.documents, displayedDocCount],
+    [documentsResponse?.documents, displayedDocCount],
   )
   const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
 

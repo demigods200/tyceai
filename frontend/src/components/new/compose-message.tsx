@@ -83,11 +83,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
-                name: response.file_name,
-                filepath: response.original_url,
-                filepath_md: response.markdown_url,
-                status: "completed",
-              }
+              name: response.file_name,
+              filepath: response.original_url,
+              filepath_md: response.markdown_url,
+              status: "completed",
+            }
             : oldFile,
         ),
       )

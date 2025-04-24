@@ -32,6 +32,7 @@ class SearchKnowledgeBaseResponse(BaseModel):
 
 
 class ListDocumentsSortBy(str, Enum):
+    LAST_OPENED_AT = "last_opened_at"
     UPDATED_AT = "updated_at"
     CREATED_AT = "created_at"
     FILE_NAME = "file_name"

@@ -14,3 +14,8 @@ type UploadProgress = {
   path: string
   abortController?: AbortController
 }
+
+type FileConflict = {
+  file: File
+  path: string[]
+}

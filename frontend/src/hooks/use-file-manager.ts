@@ -11,6 +11,7 @@ import { toast } from "sonner"
 import dayjs from "@/lib/dayjs"
 import { validateFiles } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
+import { usePathname } from "next/navigation"
 
 export function useFileManager({
   path,
@@ -20,6 +21,7 @@ export function useFileManager({
   sort: { [k: string]: "asc" | "desc" }
 }) {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
+  const pathname = usePathname()
   const queryClient = useQueryClient()
   const {
     data: files,
@@ -50,6 +52,9 @@ export function useFileManager({
       }
     },
     refetchInterval: (query) => {
+      if (!pathname.startsWith("/files")) {
+        return false
+      }
       const pendingFiles = query.state.data?.filter((file) => file.isIngested === false) ?? []
       if (pendingFiles.length) {
         return 2000 // refetch every 2 seconds
@@ -59,7 +64,7 @@ export function useFileManager({
   })
 
   const sorter = useCallback(
-    function (files: S3File[] = []) {
+    function(files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -137,9 +142,9 @@ export function useFileManager({
           prev.map((f) =>
             f.name === fileName
               ? {
-                  ...f,
-                  ...attrs,
-                }
+                ...f,
+                ...attrs,
+              }
               : f,
           ),
         )
@@ -169,21 +174,21 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (path: string) => {
-    if (!confirm("Are you sure you want to delete this file?")) return
-
+  const handleDelete = async (path: string[]) => {
     try {
-      const file = files.find((file) => file.path === path)
-      const response = await deleteFileFromKnowledgeBase(path, file.isFolder)
-
-      if (!response.ok) throw new Error("Failed to delete file")
-
-      queryClient.setQueryData(["files", path], (files: S3File[] = []) => files.filter((file) => file.path !== path))
-      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
-      setUploadProgress((prev) => prev.filter((f) => f.path !== path))
+      const filesToDelete = files.filter((file) => path.includes(file.path))
+      for (const fileToDelete of filesToDelete) {
+        const response = await deleteFileFromKnowledgeBase(fileToDelete.path, fileToDelete.isFolder)
+        if (!response.ok) throw new Error("Failed to delete file")
+        queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
+          files.filter((file) => file.path !== fileToDelete.path),
+        )
+        await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+        setUploadProgress((prev) => prev.filter((f) => !path.includes(f.path)))
+      }
 
       toast.success("Success", {
-        description: "File deleted successfully",
+        description: `File${filesToDelete.length > 0 ? "s" : ""} deleted successfully`,
         dismissible: true,
       })
     } catch (error) {
