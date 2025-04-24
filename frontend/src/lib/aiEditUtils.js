@@ -80,6 +80,31 @@ export function findNodePosById(doc, nodeId) {
 }
 
 /**
+ * Removes a specified attribute from all elements in an HTML string.
+ * @param {string} htmlString The input HTML.
+ * @param {string} attributeName The name of the attribute to remove.
+ * @returns {string} The HTML string with the specified attribute removed.
+ */
+function removeAttributeFromHtml(htmlString, attributeName) {
+  if (!htmlString || !htmlString.trim() || !attributeName) return htmlString || "" // Return original/empty if input is invalid
+
+  try {
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(htmlString, "text/html")
+
+    // Find all elements with the specified attribute and remove it
+    doc.querySelectorAll(`[${attributeName}]`).forEach((el) => {
+      el.removeAttribute(attributeName)
+    })
+
+    return doc.body.innerHTML
+  } catch (error) {
+    console.error(`Error stripping attribute "${attributeName}" from HTML:`, error)
+    return htmlString // Return original HTML as fallback on error
+  }
+}
+
+/**
  * Applies an AI edit operation (insert, delete, or replace) to the document
  * based on a target node ID.
  * @param {Editor} editor
@@ -111,7 +136,7 @@ export function applyEditOperation(editor, operation) {
   if (operation_type === "delete" || operation_type === "replace") {
     range = { from: pos, to: pos + node.nodeSize }
   } else if (operation_type === "insert") {
-    range = { from: pos, to: pos } // Insert after the target node
+    range = { from: pos + node.nodeSize, to: pos + node.nodeSize } // Insert after the target node
   }
 
   const tr = state.tr
@@ -142,17 +167,21 @@ export function applyEditOperation(editor, operation) {
     const insertHtml = insert_operation_content || ""
     if (insertHtml.trim() !== "") {
       try {
-        const insertionContent = createNodeFromContent(insertHtml, schema, {
+        // Strip data-node-id from HTML string so that Apply button is disabled if edit is Accepted
+        const insertHtmlWithoutNodeId = removeAttributeFromHtml(insertHtml, "data-node-id")
+
+        const insertionContent = createNodeFromContent(insertHtmlWithoutNodeId, schema, {
           parseOptions: { preserveWhitespace: "full" },
         })
-        if (insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())) {
+        const hasContent = insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())
+        if (hasContent) {
           insertionNode = schema.nodes.aiInsertion.create({}, insertionContent)
           childrenNodes.push(insertionNode)
         } else {
-          console.warn("Parsed insertion HTML resulted in empty content, skipping insertion node.")
+          console.warn("Parsing the HTML resulted in empty content, skipping insertion node.")
         }
       } catch (error) {
-        console.error("Error parsing AI insertion content:", error, "HTML:", insertHtml)
+        console.error("Error parsing AI insertion content:", error, "HTML:", insertHtmlWithoutNodeId)
         toast.error("Error Parsing Insertion", {
           description: "Could not process insertion content.",
         })
@@ -227,4 +256,31 @@ export function rejectAIEditsInJSON(documentJSON) {
   // Replace the original page content with the resolved content
   pageNode.content = resolvedPageContent
   return newDocumentJSON
+}
+
+/**
+ * Retrieves a list of all data-node-id attributes from the direct children
+ * of the 'page' node in the Tiptap editor.
+ *
+ * @param {Editor} editor - The Tiptap editor instance.
+ * @returns {string[]} An array of node IDs found on the page level.
+ */
+export const getNodeIdsOnPageLevel = (editor) => {
+  if (!editor?.state?.doc) return []
+
+  const pageNode = editor.state.doc.firstChild
+  if (!pageNode || pageNode.type.name !== "page") {
+    console.warn("Could not find 'page' node as the first child of the document.")
+    return []
+  }
+
+  const nodeIds = []
+  pageNode.forEach((node) => {
+    const nodeId = node.attrs["data-node-id"]
+    if (nodeId) {
+      nodeIds.push(nodeId)
+    }
+  })
+
+  return nodeIds
 }

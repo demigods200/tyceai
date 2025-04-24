@@ -7,10 +7,12 @@ export const useEditorStore = create((set) => ({
   JSONContent: null,
   flatContent: null,
   editOperations: [],
+  nodeIds: [], // on page level
 
   setFilepath: (filepath) => set({ filepath }),
   setJSONContent: (content) => set({ JSONContent: content }),
   setFlatContent: (flatContent) => set({ flatContent }),
+  setNodeIds: (ids) => set({ nodeIds: ids }),
 
   addEditOperation: (operation) =>
     set((state) => ({
@@ -24,5 +26,6 @@ export const useEditorStore = create((set) => ({
       filepath: null,
       flatContent: null,
       editOperations: [],
+      nodeIds: [],
     }),
 }))
