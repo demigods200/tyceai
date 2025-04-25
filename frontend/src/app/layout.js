@@ -1,5 +1,6 @@
 import { Inter } from "next/font/google"
 
+import "@/fonts/aptos"
 import "./globals.css"
 
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
