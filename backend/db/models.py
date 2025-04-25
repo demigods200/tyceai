@@ -76,6 +76,7 @@ class ChatMessage(Base):
     edit_file: Mapped[str] = mapped_column(nullable=True)
     edit_file_md: Mapped[str] = mapped_column(nullable=True)
     edit_file_flat_structure: Mapped[str] = mapped_column(nullable=True)
+    inline_context: Mapped[str | None] = mapped_column(nullable=True)
 
     # for role="assistant" message
     tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)

@@ -95,13 +95,13 @@ class ChatService:
             if msg.role == "user":
                 prompt_with_attachments = ""
                 if hasattr(msg, "attachments") and hasattr(msg, "attachments_md"):
-                    attachment_contents = []
+                    attachment_contents: list[str] = []
                     if msg.attachments:
                         for file_url, file_url_md in zip(msg.attachments, msg.attachments_md):
                             file_content = await self.read_markdown_content(file_url_md)
                             attachment_contents.append(
                                 f"<filename>{file_url.split('/')[-1]}</filename>\n"
-                                f"<file_content>{file_content}</file_content>"
+                                + f"<file_content>{file_content}</file_content>"
                             )
 
                         attachment_contents_str = "\n".join(attachment_contents)
@@ -117,7 +117,11 @@ class ChatService:
                         <flattened_structure>{msg.edit_file_flat_structure}</flattened_structure>
                     </document_to_edit>\n"""
 
-                msg.content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{msg.content}"
+                inline_context = ""
+                if msg.inline_context:
+                    inline_context = f"<context>{msg.inline_context}</context>"
+
+                msg.content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{inline_context}\n{msg.content}"
 
         return messages
 
@@ -283,6 +287,7 @@ class ChatService:
             edit_file=chat_request.edit_file,
             edit_file_md=chat_request.edit_file_md,
             edit_file_flat_structure=chat_request.edit_file_flat_structure,
+            inline_context=chat_request.inline_context,
             chat_id=chat_id,
         )
         self.session.add(user_message)
