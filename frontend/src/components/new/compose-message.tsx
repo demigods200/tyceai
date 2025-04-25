@@ -10,6 +10,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDownloadUrl } from "@/services/s3Service"
 import { ChatMessage } from "@/types/chat"
+import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
   IconArrowUp,
@@ -37,6 +38,7 @@ import { cn } from "@/lib/utils"
 import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
@@ -68,6 +70,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
+  const [documentContext, setDocumentContext] = useState<{ documentUrl: string; context: string }>()
+
+  function listener(e: CustomEvent<typeof documentContext>) {
+    setDocumentContext(e.detail)
+  }
 
   const addAttachments = useCallback(async (files: File[]) => {
     setAttachments((old) =>
@@ -95,6 +102,8 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }, [])
 
   useEffect(() => {
+    document.addEventListener("documentcontext", listener)
+
     let timeout = null
     const message = sessionStorage.getItem("message")
     if (message) {
@@ -103,9 +112,13 @@ export default withSuspense(function ComposeMessage(props: Props) {
         sessionStorage.removeItem("message")
       }, 100)
     }
-    return () => clearTimeout(timeout)
+
+    return () => {
+      clearTimeout(timeout)
+      document.removeEventListener("documentcontext", listener)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [listener])
 
   useEffect(() => {
     if (pendingSources.length > 0) {
@@ -197,6 +210,27 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
   return (
     <div className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+      {documentContext && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconArrowForward />
+                {documentContext.documentUrl.split("/").at(-1)}
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent>{documentContext.context}</TooltipContent>
+            </Portal>
+          </Tooltip>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setDocumentContext(undefined)}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
       {mode === "edit" && (
         <div
           className={cn(
