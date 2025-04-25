@@ -1,5 +1,4 @@
-import { apiClient } from "@/lib/http"
-import kyClient from "@/lib/ky"
+import apiClient from "@/lib/ky"
 
 export const TyceFile = {
   Document: "tc",
@@ -16,7 +15,19 @@ export const S3Folder = {
 
 // allowed extensions for <input> upload
 export const S3FolderExtensions = {
-  [S3Folder.CHAT_UPLOADS_ORIGINAL]: ["doc", "docx", "txt", "md", "pdf", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.CHAT_UPLOADS_ORIGINAL]: [
+    "doc",
+    "docx",
+    "xls",
+    "xlsx",
+    "ppt",
+    "pptx",
+    "txt",
+    "md",
+    "pdf",
+    TyceFile.Document,
+    TyceFile.DocumentTemplate,
+  ],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
   [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
   [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
@@ -31,8 +42,10 @@ export const getAllowedExtensions = (folder: string) => {
 // Low-level S3 operations
 export async function getPresignedUrls(file: File, path: string) {
   const response = await apiClient.post("s3/get-upload-url", {
-    file_path: [path, file.name].join("/"),
-    content_type: file.type,
+    json: {
+      file_path: [path, file.name].join("/"),
+      content_type: file.type,
+    },
   })
 
   if (response.status !== 200) {
@@ -40,7 +53,7 @@ export async function getPresignedUrls(file: File, path: string) {
     throw new Error("Failed to get presigned URLs")
   }
 
-  return response.data
+  return response.json<{ file_path: string; presigned_url: string }>()
 }
 
 export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
@@ -88,37 +101,41 @@ export async function uploadFileToS3(
 }
 
 export async function deleteFileFromS3(file: S3File) {
-  return kyClient.delete("s3/delete", { searchParams: { key: file.path, is_folder: file.isFolder } })
+  return apiClient.delete("s3/delete", { searchParams: { key: file.path, is_folder: file.isFolder } })
 }
 
 export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
+  force = false, // force doesn't rename files on conflicts it overwrites them
 ) {
-  console.log("uploadToKnowledgeBase: ", file, path)
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
   const abortController = new AbortController()
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
-  const response = await kyClient
-    .post("knowledge-base-document/", { body: formData, timeout: 30000, signal: abortController.signal })
+  const response = await apiClient
+    .post("knowledge-base-document/", {
+      searchParams: { force },
+      body: formData,
+      timeout: 30000,
+      signal: abortController.signal,
+    })
     .json<{ file_path: string }>()
   onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
-  console.log("uploadToKnowledgeBase DONE!: ", response)
   return response
 }
 
 export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
-  return kyClient.delete(`knowledge-base-document/${encodeURIComponent(path)}`, {
+  return apiClient.delete(`knowledge-base-document/${encodeURIComponent(path)}`, {
     searchParams: { is_folder: isFolder },
   })
 }
 
 export async function getDownloadUrl(key: string, view = false) {
-  const response = await apiClient.get("/s3/get-download-url", {
-    params: {
+  const response = await apiClient.get("s3/get-download-url", {
+    searchParams: {
       key,
       view,
     },
@@ -128,5 +145,13 @@ export async function getDownloadUrl(key: string, view = false) {
     throw new Error("Failed to get download URL")
   }
 
-  return response.data
+  return response.json<{ url: string }>()
+}
+
+export async function downloadFiles(keys: string[]) {
+  return apiClient
+    .post("knowledge-base-document/download", {
+      json: { keys },
+    })
+    .blob()
 }

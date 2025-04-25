@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react"
+import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { DialogProps } from "@radix-ui/react-dialog"
 import {
@@ -32,7 +33,8 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { files, handleDelete, handleDownload, isLoading } = useFileManager({ path: currentPath, sort })
+  const { files, handleDelete, isLoading } = useFileManager({ path: currentPath, sort })
+  const { download, isDownloading } = useDownloadFile()
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
@@ -186,9 +188,10 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                           <Button
                             className="justify-start gap-4 rounded-b-xl"
                             variant="ghost"
+                            disabled={isDownloading}
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDownload(file)
+                              download([file.path])
                             }}>
                             <IconDownload />
                             Download
@@ -197,9 +200,10 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         <Button
                           className="justify-start gap-4 rounded-t-xl text-red-600 hover:text-red-600"
                           variant="ghost"
+                          disabled={isDownloading}
                           onClick={(e) => {
                             e.stopPropagation()
-                            handleDelete(file.path)
+                            handleDelete([file.path])
                           }}>
                           <IconTrash />
                           Delete
@@ -223,7 +227,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                 for (const file of selectedFiles) {
                   const content = await apiClient
                     .post("knowledge-base-document/download", {
-                      searchParams: { key: file },
+                      json: { keys: [file] },
                     })
                     .blob()
                   files.push(new File([content], file.split("/").at(-1), { type: content.type }))

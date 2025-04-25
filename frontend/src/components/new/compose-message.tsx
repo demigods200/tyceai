@@ -90,11 +90,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
-                name: response.file_name,
-                filepath: response.original_url,
-                filepath_md: response.markdown_url,
-                status: "completed",
-              }
+              name: response.file_name,
+              filepath: response.original_url,
+              filepath_md: response.markdown_url,
+              status: "completed",
+            }
             : oldFile,
         ),
       )
@@ -253,21 +253,19 @@ export default withSuspense(function ComposeMessage(props: Props) {
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
               )}>
-              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start" asChild>
-                <Link href={attachment.filepath}>
-                  {attachment.name.endsWith(".txt") ? (
-                    <IconFileTypeTxt />
-                  ) : attachment.name.endsWith(".pdf") ? (
-                    <IconFileTypePdf />
-                  ) : attachment.name.endsWith(".docx") ? (
-                    <IconFileTypeDocx />
-                  ) : attachment.name.endsWith(".md") ? (
-                    <IconFileText />
-                  ) : (
-                    <IconFile />
-                  )}
-                  <span className="truncate">{attachment.name}</span>
-                </Link>
+              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start cursor-default">
+                {attachment.name.endsWith(".txt") ? (
+                  <IconFileTypeTxt />
+                ) : attachment.name.endsWith(".pdf") ? (
+                  <IconFileTypePdf />
+                ) : attachment.name.endsWith(".docx") ? (
+                  <IconFileTypeDocx />
+                ) : attachment.name.endsWith(".md") ? (
+                  <IconFileText />
+                ) : (
+                  <IconFile />
+                )}
+                <span className="truncate">{attachment.name}</span>
               </Button>
               <Button
                 size="icon"

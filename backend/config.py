@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
+    DEBUG: bool = ENVIRONMENT == "local"
 
     MODEL: str
     OPENAI_API_KEY: str
