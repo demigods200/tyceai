@@ -7,6 +7,7 @@ import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import { S3FolderExtensions } from "@/services/s3Service"
+import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -344,7 +345,12 @@ export default function FileManager() {
                     </span>
                   </div>
 
-                  <div className="text-[#08091B]">{!file.isFolder && dayjs().to(file.uploadDate)}</div>
+                  <div className="text-[#08091B]">
+                    <Tooltip>
+                      <TooltipTrigger>{!file.isFolder && dayjs().to(file.uploadDate)}</TooltipTrigger>
+                      <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
+                    </Tooltip>
+                  </div>
                   <div className="flex gap-2 items-center">
                     {file.isIngested !== null ? (
                       <Tooltip>

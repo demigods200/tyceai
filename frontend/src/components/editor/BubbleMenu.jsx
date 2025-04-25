@@ -1,5 +1,6 @@
 import { useSearchParams } from "next/navigation"
-import { IconSparkles } from "@tabler/icons-react"
+import { IconQuote, IconQuotes, IconSparkles } from "@tabler/icons-react"
+import { DOMSerializer } from "@tiptap/pm/model"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
 
 import { Button } from "../ui/button"
@@ -15,17 +16,21 @@ export default function BubbleMenu() {
       <div className="bg-neutral-100 rounded-lg">
         <Button
           variant="outline"
-          size="icon"
-          className="[&_svg]:text-primary [&_svg]:size-4 size-8"
+          size="sm"
+          className="[&_svg]:text-primary [&_svg]:size-4 px-3"
           onClick={() => {
-            const { from, to } = editor.state.selection
-            const context = editor.state.doc.textBetween(from, to)
+            const serializer = DOMSerializer.fromSchema(editor.schema)
+            const context = serializer.serializeFragment(editor.state.selection.content().content, { document })
             const documentUrl = searchParams.get("documentUrl")
-            const event = new CustomEvent("documentcontext", { detail: { documentUrl, context } })
+            const event = new CustomEvent("documentcontext", {
+              detail: { documentUrl, context: context.firstElementChild.getHTML() },
+            })
             document.dispatchEvent(event)
+            const { to } = editor.state.selection
             editor.chain().focus().setTextSelection(to).run()
           }}>
-          <IconSparkles />
+          <IconQuote />
+          Quote
         </Button>
       </div>
     </TiptapBubbleMenu>

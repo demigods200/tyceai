@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
@@ -27,6 +26,7 @@ import {
   IconLoader2,
   IconPaperclip,
   IconPlus,
+  IconQuote,
   IconUpload,
 } from "@tabler/icons-react"
 import { createPortal } from "react-dom"
@@ -90,11 +90,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
-              name: response.file_name,
-              filepath: response.original_url,
-              filepath_md: response.markdown_url,
-              status: "completed",
-            }
+                name: response.file_name,
+                filepath: response.original_url,
+                filepath_md: response.markdown_url,
+                status: "completed",
+              }
             : oldFile,
         ),
       )
@@ -203,6 +203,10 @@ export default withSuspense(function ComposeMessage(props: Props) {
       payload.edit_file_flat_structure = editorFlatContent
     }
 
+    if (documentContext) {
+      payload.inline_context = documentContext.context
+    }
+
     props.sendMessage(chatId, payload, mode)
     setMessage("")
     setAttachments([])
@@ -218,12 +222,14 @@ export default withSuspense(function ComposeMessage(props: Props) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" className="px-1 h-6">
-                <IconArrowForward />
-                {documentContext.documentUrl.split("/").at(-1)}
+                <IconQuote />
+                Quote
               </Button>
             </TooltipTrigger>
             <Portal>
-              <TooltipContent>{documentContext.context}</TooltipContent>
+              <TooltipContent className="max-w-xl">
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: documentContext.context }} />
+              </TooltipContent>
             </Portal>
           </Tooltip>
           <Button size="icon" variant="secondary" className="size-6" onClick={() => setDocumentContext(undefined)}>
@@ -231,6 +237,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           </Button>
         </div>
       )}
+
       {mode === "edit" && (
         <div
           className={cn(
@@ -245,6 +252,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           </Button>
         </div>
       )}
+
       {Boolean(attachments.length) && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5">
           {attachments.map((attachment) => (
@@ -284,6 +292,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           ))}
         </div>
       )}
+
       <Textarea
         rows={2}
         value={message}

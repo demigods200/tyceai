@@ -50,7 +50,7 @@ where node_id is the unique identifier for the NodeBlock, NodeBlockType is one o
       return
     }
 
-    const nodeId = node.attrs["data-node-id"] || "NO_ID" // Get the node ID, provide fallback
+    const nodeId = node.attrs.id || "NO_ID" // Get the node ID, provide fallback
 
     map += `[${nodeId}] ${node.type.name} (range: ${from}-${to}):\n${content}\n\n`
   })
@@ -60,9 +60,9 @@ where node_id is the unique identifier for the NodeBlock, NodeBlockType is one o
 }
 
 /**
- * Finds the position and node object for a given data-node-id attribute.
+ * Finds the position and node object for a given id attribute.
  * @param {import('@tiptap/pm/model').Node} doc The ProseMirror document node.
- * @param {string} nodeId The data-node-id to search for.
+ * @param {string} nodeId The id to search for.
  * @returns {{pos: number, node: import('@tiptap/pm/model').Node} | null} The position and node, or null if not found.
  */
 export function findNodePosById(doc, nodeId) {
@@ -70,7 +70,7 @@ export function findNodePosById(doc, nodeId) {
   if (!nodeId) return null
 
   doc.descendants((node, pos) => {
-    if (node.attrs["data-node-id"] === nodeId) {
+    if (node.attrs.id === nodeId) {
       found = { pos, node }
       return false // Stop searching once found
     }
@@ -167,9 +167,9 @@ export function applyEditOperation(editor, operation) {
     const insertHtml = insert_operation_content || ""
     if (insertHtml.trim() !== "") {
       try {
-        // Remove data-node-id from HTML string so that new node-id is created by UniqueID plugin and
+        // Remove id from HTML string so that new node-id is created by UniqueID plugin and
         // Apply button is disabled if edit is Accepted
-        const insertHtmlWithoutNodeId = removeAttributeFromHtml(insertHtml, "data-node-id")
+        const insertHtmlWithoutNodeId = removeAttributeFromHtml(insertHtml, "id")
 
         const insertionContent = createNodeFromContent(insertHtmlWithoutNodeId, schema, {
           parseOptions: { preserveWhitespace: "full" },
@@ -260,7 +260,7 @@ export function rejectAIEditsInJSON(documentJSON) {
 }
 
 /**
- * Retrieves a list of all data-node-id attributes from the direct children
+ * Retrieves a list of all id attributes from the direct children
  * of the 'page' node in the Tiptap editor.
  *
  * @param {Editor} editor - The Tiptap editor instance.
@@ -277,7 +277,7 @@ export const getNodeIdsOnPageLevel = (editor) => {
 
   const nodeIds = []
   pageNode.forEach((node) => {
-    const nodeId = node.attrs["data-node-id"]
+    const nodeId = node.attrs.id
     if (nodeId) {
       nodeIds.push(nodeId)
     }
