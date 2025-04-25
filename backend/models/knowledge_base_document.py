@@ -32,6 +32,7 @@ class SearchKnowledgeBaseResponse(BaseModel):
 
 
 class ListDocumentsSortBy(str, Enum):
+    LAST_OPENED_AT = "last_opened_at"
     UPDATED_AT = "updated_at"
     CREATED_AT = "created_at"
     FILE_NAME = "file_name"
@@ -63,3 +64,7 @@ class RenameDocumentRequest(BaseModel):
     new_key: str = Field(
         ..., description="The desired new full S3 key for the document (e.g., 'documents/report_v2.tc')."
     )
+
+
+class DownloadDocumentRequest(BaseModel):
+    keys: list[str]

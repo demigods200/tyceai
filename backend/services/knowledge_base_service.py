@@ -232,7 +232,9 @@ class KnowledgeBaseService:
         limit: int | None = None,
     ):
         """Lists documents for a user with sorting, ordering, and limiting."""
-        stmt = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"))
+        stmt = select(KnowledgeBaseDocument).where(
+            KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"), KnowledgeBaseDocument.last_opened_at != None
+        )
 
         sort_column = getattr(KnowledgeBaseDocument, sort_by.value)
         if order == OrderDirection.DESC:

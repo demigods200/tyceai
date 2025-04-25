@@ -143,7 +143,7 @@ export default function Editor({ documentUrl }) {
       const fileName = documentPath.pop().replace(".html", `.${TyceFile.Document}`)
       const file = new File([contentString], fileName, { type: "application/json" })
 
-      await uploadToKnowledgeBase(file, documentPath.join("/"))
+      await uploadToKnowledgeBase(file, documentPath.join("/"), null, true)
       setLastSaved(new Date())
     } catch (error) {
       console.log(error)

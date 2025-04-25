@@ -45,6 +45,7 @@ class KnowledgeBaseDocument(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
     embedding: Mapped[list[float]] = mapped_column(Vector(3072), nullable=False)
+    last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
 

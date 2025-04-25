@@ -2,7 +2,8 @@
 
 import { Fragment, useState } from "react"
 import dynamic from "next/dynamic"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import { S3FolderExtensions } from "@/services/s3Service"
@@ -36,18 +37,10 @@ import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import DeleteConfirmation from "../file-manager/delete-confirmation"
+import FilePreview from "../file-manager/file-preview"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog"
-import { Input } from "../ui/input"
-import { Label } from "../ui/label"
+import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
@@ -56,24 +49,18 @@ import UploadProgress from "./upload-progress"
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
 export default function FileManager() {
+  const pathname = usePathname()
+  const currentPath = decodeURI(pathname).split("/")
+  currentPath.splice(0, 2, "documents")
   const [selectedFiles, setSelectedFiles] = useState([])
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
-  const [currentPath, setCurrentPath] = useState(["documents"])
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const {
-    files,
-    createFolder,
-    uploadProgress,
-    handleFileUpload,
-    handleDelete,
-    handleDownload,
-    isLoading,
-    resetFileProgress,
-  } = useFileManager({
-    path: currentPath,
-    sort,
-  })
+  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
+    useFileManager({
+      path: currentPath,
+      sort,
+    })
   const router = useRouter()
   const { mutate, isPending } = useMutation({
     mutationFn: async ({ document, fileName }: { document?: Record<string, unknown>; fileName?: string }) => {
@@ -94,12 +81,16 @@ export default function FileManager() {
     },
   })
 
+  const { download, isDownloading } = useDownloadFile()
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
     onDrop(files) {
       handleFileUpload(files, currentPath)
     },
   })
+
+  const [previewUrl, setPreviewUrl] = useState<string>()
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
@@ -108,7 +99,7 @@ export default function FileManager() {
         <Breadcrumbs
           path={currentPath}
           setPath={(path) => {
-            setCurrentPath(path)
+            router.push("/files/" + path.slice(1).join("/"))
             setSelectedFiles([])
           }}
         />
@@ -150,7 +141,7 @@ export default function FileManager() {
               <Button
                 variant="ghost"
                 className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
-                onClick={() => {
+                onClick={async () => {
                   if (token) {
                     setShowGoogleDrive(true)
                   } else {
@@ -276,13 +267,13 @@ export default function FileManager() {
                   key={file.path + file.name}
                   className={cn(
                     "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2] rounded-lg select-none",
-                    selectedFiles.includes(file.name) && "bg-[#f2f2f2]",
+                    selectedFiles.includes(file.path) && "bg-[#f2f2f2]",
                   )}
                   onDoubleClick={async (e) => {
                     e.preventDefault()
                     if (file.isFolder) {
                       setSelectedFiles([])
-                      setCurrentPath(currentPath.concat([file.name]))
+                      router.push("/files/" + currentPath.slice(1).concat([file.name]).join("/"))
                     } else {
                       const fileParts = file.name.split(".")
                       const fileExtension = fileParts.pop()
@@ -301,6 +292,7 @@ export default function FileManager() {
                           .json<{ document: Record<string, unknown> }>()
                         mutate({ document: response.document, fileName: [fileName, TyceFile.Document].join(".") })
                       } else {
+                        setPreviewUrl(file.path)
                         console.log(`Cannot open file type: .${fileExtension}`)
                       }
                     }
@@ -308,30 +300,30 @@ export default function FileManager() {
                   onClick={(e) => {
                     e.preventDefault()
                     if (!e.shiftKey && !e.metaKey) {
-                      if (selectedFiles.includes(file.name)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
+                      if (selectedFiles.includes(file.path)) {
+                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
                       } else {
-                        setSelectedFiles([file.name])
+                        setSelectedFiles([file.path])
                       }
                     }
                     if (e.metaKey) {
                       if (selectedFiles.includes(file.name)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.name))
+                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
                       } else {
-                        setSelectedFiles((oldFiles) => oldFiles.concat([file.name]))
+                        setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
                       }
                     }
                     if (e.shiftKey) {
                       const lastSelectedFile = selectedFiles.at(-1)
                       if (lastSelectedFile) {
                         setSelectedFiles((oldFiles) => {
-                          const index = files.findIndex((file) => file.name === lastSelectedFile)
+                          const index = files.findIndex((file) => file.path === lastSelectedFile)
                           let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.name))
-                          return oldFiles.concat(fileSlice.map((file) => file.name))
+                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
+                          return oldFiles.concat(fileSlice.map((file) => file.path))
                         })
                       } else {
-                        setSelectedFiles([file.name])
+                        setSelectedFiles([file.path])
                       }
                     }
                   }}>
@@ -385,24 +377,25 @@ export default function FileManager() {
                           <Button
                             className="justify-start gap-4 p-2 rounded-xl"
                             variant="ghost"
+                            disabled={isDownloading}
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleDownload(file)
+                              download([file.path])
                             }}>
-                            <IconDownload />
+                            {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
                             Download
                           </Button>
                         )}
-                        <Button
-                          className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDelete(file.path)
-                          }}>
-                          <IconTrash />
-                          Delete
-                        </Button>
+                        <DeleteConfirmation paths={[file.path]} handleDelete={handleDelete}>
+                          <Button
+                            className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
+                            variant="ghost"
+                            disabled={isDownloading}
+                            onClick={(e) => e.stopPropagation()}>
+                            <IconTrash />
+                            Delete
+                          </Button>
+                        </DeleteConfirmation>
                       </PopoverContent>
                     </Popover>
                   </div>
@@ -421,11 +414,18 @@ export default function FileManager() {
               <IconX />
             </Button>
             {selectedFiles.length} item{selectedFiles.length > 1 && "s"} selected
-            <Button size="icon" variant="ghost" className="size-8 hover:text-primary ml-2">
-              <IconTrash />
-            </Button>
-            <Button size="icon" variant="ghost" className="size-8 hover:text-primary">
-              <IconDownload />
+            <DeleteConfirmation paths={selectedFiles} handleDelete={handleDelete}>
+              <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
+                <IconTrash />
+              </Button>
+            </DeleteConfirmation>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-8 hover:text-primary"
+              disabled={isDownloading}
+              onClick={() => download(selectedFiles)}>
+              {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
             </Button>
           </div>
         )}
@@ -435,59 +435,8 @@ export default function FileManager() {
         resetUploadProgress={resetFileProgress}
         handleDelete={handleDelete}
       />
+      <FilePreview url={previewUrl} setUrl={setPreviewUrl} />
     </div>
-  )
-}
-
-function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Promise<void> }) {
-  const [open, setOpen] = useState(false)
-  const { mutate, isPending } = useMutation({
-    mutationFn: createFolder,
-    onSuccess: () => setOpen(false),
-  })
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start">
-          <IconFolder />
-          New Folder
-        </Button>
-      </DialogTrigger>
-
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>New Folder</DialogTitle>
-        </DialogHeader>
-
-        <form
-          id="create-folder"
-          className="px-4 mb-2"
-          onSubmit={async (e) => {
-            e.preventDefault()
-            const formData = new FormData(e.currentTarget)
-            const folderName = formData.get("name").toString()
-            if (folderName) {
-              mutate(folderName)
-            }
-          }}>
-          <div className="grid gap-2">
-            <Label htmlFor="name">Name</Label>
-            <Input id="name" className="rounded-lg" name="name" minLength={1} placeholder="Enter folder name" />
-          </div>
-        </form>
-
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
-          </DialogClose>
-          <Button variant="primary" form="create-folder" disabled={isPending}>
-            {isPending && <IconLoader2 className="animate-spin" />}
-            Create
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
 
