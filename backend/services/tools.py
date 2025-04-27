@@ -50,7 +50,7 @@ edit_tool: ToolDefinition = {
             "properties": {
                 "node_id": {
                     "type": "string",
-                    "description": "The unique identifier (`data-node-id`) of the document node block to be edited. This ID must correspond to one of the `node_id` values present in the `flattened_structure` provided in the most recent user message's flattened_structure. node_id should be the most relevant block to be edited."
+                    "description": "The unique identifier (`id`) of the document node block to be edited. This ID must correspond to one of the `node_id` values present in the `flattened_structure` provided in the most recent user message's flattened_structure. node_id should be the most relevant block to be edited."
                     "Delete operation: node_id of the node to be deleted, insert operation: node_id of the node after which the content will be inserted, replace operation: node_id of the node to be replaced.",
                 },
                 "operation_type": {

@@ -4,7 +4,16 @@ import { nanoid } from "nanoid"
 
 export const UniqueIDKey = new PluginKey("uniqueID")
 
-const ID_TARGET_NODES = new Set(["paragraph", "heading", "table", "blockquote", "bulletList", "orderedList"])
+const ID_TARGET_NODES = new Set([
+  "paragraph",
+  "heading",
+  "table",
+  "blockquote",
+  "bulletList",
+  "orderedList",
+  "tableRow",
+  "listItem",
+])
 
 const NODE_ID_LENGTH = 8
 
@@ -16,11 +25,11 @@ export function applyUniqueIds(tr) {
   // Iterate through the changes in the new document state
   tr.doc.descendants((node, pos) => {
     // Check if it's a target node type and doesn't already have an ID
-    if (ID_TARGET_NODES.has(node.type.name) && !node.attrs["data-node-id"]) {
+    if (ID_TARGET_NODES.has(node.type.name) && !node.attrs.id) {
       // Double-check the node still exists at this position in the current transaction
       // This avoids errors if the node was created and deleted within the same chain of transactions
       const nodeInTr = tr.doc.nodeAt(pos)
-      if (nodeInTr && nodeInTr.eq(node) && !nodeInTr.attrs["data-node-id"]) {
+      if (nodeInTr && nodeInTr.eq(node) && !nodeInTr.attrs.id) {
         let newId = nanoid(NODE_ID_LENGTH)
 
         // Simple collision check within this transaction (extremely unlikely but safe)
@@ -31,16 +40,13 @@ export function applyUniqueIds(tr) {
 
         // TODO: figure out what's really wrong with setNodeAttribute call here
         try {
-          tr.setNodeAttribute(pos, "data-node-id", newId)
+          tr.setNodeAttribute(pos, "id", newId)
           generatedIdsThisTransaction.add(newId)
           modified = true
         } catch (e) {
           console.warn(e)
         }
       }
-      // Stop descending into children of this node once an ID is assigned (or it's confirmed not needed)
-      // This assumes IDs are only needed on the top-level block nodes in ID_TARGET_NODES
-      return false
     }
     // Continue descent for other nodes (e.g., document, lists containing listItems)
     return true
@@ -53,18 +59,18 @@ export function applyUniqueIds(tr) {
 export const UniqueID = Extension.create({
   name: "uniqueID",
 
-  // Define the 'data-node-id' attribute globally for target nodes
+  // Define the 'id' attribute globally for target nodes
   addGlobalAttributes() {
     return [
       {
         types: Array.from(ID_TARGET_NODES),
         attributes: {
-          "data-node-id": {
+          id: {
             default: null, // Start with null, ID assigned by plugin
-            parseHTML: (element) => element.getAttribute("data-node-id"),
+            parseHTML: (element) => element.id,
             renderHTML: (attributes) => {
               // Only render the attribute if it has a value
-              return attributes["data-node-id"] ? { "data-node-id": attributes["data-node-id"] } : {}
+              return attributes.id ? { id: attributes.id } : {}
             },
             // Don't copy ID on split; the new node will get its own ID via the plugin
             keepOnSplit: false,

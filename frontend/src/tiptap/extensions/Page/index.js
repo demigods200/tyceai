@@ -82,8 +82,7 @@ const Page = Node.create({
     }
   },
   addProseMirrorPlugins() {
-    return []
-    // return [pageBreakPlugin(this.editor)]
+    return [] //[pageBreakPlugin(this.editor)]
   },
 })
 

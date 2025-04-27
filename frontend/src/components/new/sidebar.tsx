@@ -154,7 +154,6 @@ export default withSuspense(function Sidebar() {
             <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[42px]">
               <Link href="/">
                 <TyceDiscreetIcon />
-                Home
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

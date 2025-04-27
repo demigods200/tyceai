@@ -1,6 +1,8 @@
 import { Inter } from "next/font/google"
 
+import "@/fonts/aptos"
 import "./globals.css"
+import "abortcontroller-polyfill"
 
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import QueryProvider from "@/lib/query-providers"

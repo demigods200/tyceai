@@ -6,6 +6,7 @@ import { ToggleGroupItem } from "../ui/toggle-group"
 const fontFamilies = [
   "Andale Mono",
   "Apple Chancery",
+  "Aptos",
   "Arial Black",
   "Arial Narrow",
   "Arial Rounded MT Bold",

@@ -24,7 +24,7 @@ function findBreaks(editor, doc) {
     //   height = 0
     // }
     if (["tableRow", "paragraph", "heading", "image"].includes(node.type.name)) {
-      const domNode = editor.view.nodeDOM(pos)
+      const domNode = document.getElementById(node.attrs.id)
       const nodeHeight = domNode?.clientHeight ?? 21
       height += nodeHeight
       if (height >= maxHeight) {
@@ -54,7 +54,7 @@ function createPageBreak(breakPoint, { pageWidth, marginTop, marginBottom }) {
   return () => {
     const pageBreak = document.createElement("span")
     pageBreak.id = `pageBreak-${breakPoint.pageNo}`
-    pageBreak.style.display = "block"
+    pageBreak.style.display = "inline-block"
     pageBreak.style.backgroundColor = "white"
     pageBreak.style.height = "12px"
     pageBreak.style.width = `${pageWidth * 3}px`

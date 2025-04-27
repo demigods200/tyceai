@@ -189,7 +189,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
           <EditorContextMenu />
         </ContextMenu>
         {children}
-        {/* <BubbleMenu /> */}
+        <BubbleMenu />
       </EditorProvider>
     </div>
   )
