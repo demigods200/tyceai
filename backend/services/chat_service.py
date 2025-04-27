@@ -119,7 +119,7 @@ class ChatService:
 
                 inline_context = ""
                 if msg.inline_context:
-                    inline_context = f"<context>{msg.inline_context}</context>"
+                    inline_context = f"<selection_from_document>{msg.inline_context}</selection_from_document>"
 
                 msg.content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{inline_context}\n{msg.content}"
 
