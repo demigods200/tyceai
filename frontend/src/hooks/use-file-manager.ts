@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
+import { usePathname } from "next/navigation"
 import {
   deleteFileFromKnowledgeBase,
-  getDownloadUrl,
+  downloadFiles,
   S3FolderExtensions,
   uploadToKnowledgeBase,
 } from "@/services/s3Service"
@@ -20,6 +21,7 @@ export function useFileManager({
   sort: { [k: string]: "asc" | "desc" }
 }) {
   const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
+  const pathname = usePathname()
   const queryClient = useQueryClient()
   const {
     data: files,
@@ -50,6 +52,9 @@ export function useFileManager({
       }
     },
     refetchInterval: (query) => {
+      if (!pathname.startsWith("/files")) {
+        return false
+      }
       const pendingFiles = query.state.data?.filter((file) => file.isIngested === false) ?? []
       if (pendingFiles.length) {
         return 2000 // refetch every 2 seconds
@@ -169,39 +174,27 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (path: string) => {
-    if (!confirm("Are you sure you want to delete this file?")) return
-
+  const handleDelete = async (path: string[]) => {
     try {
-      const file = files.find((file) => file.path === path)
-      const response = await deleteFileFromKnowledgeBase(path, file.isFolder)
-
-      if (!response.ok) throw new Error("Failed to delete file")
-
-      queryClient.setQueryData(["files", path], (files: S3File[] = []) => files.filter((file) => file.path !== path))
-      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
-      setUploadProgress((prev) => prev.filter((f) => f.path !== path))
+      const filesToDelete = files.filter((file) => path.includes(file.path))
+      for (const fileToDelete of filesToDelete) {
+        const response = await deleteFileFromKnowledgeBase(fileToDelete.path, fileToDelete.isFolder)
+        if (!response.ok) throw new Error("Failed to delete file")
+        queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
+          files.filter((file) => file.path !== fileToDelete.path),
+        )
+        await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+        setUploadProgress((prev) => prev.filter((f) => !path.includes(f.path)))
+      }
 
       toast.success("Success", {
-        description: "File deleted successfully",
+        description: `File${filesToDelete.length > 0 ? "s" : ""} deleted successfully`,
         dismissible: true,
       })
     } catch (error) {
       console.error("Error deleting file:", error)
       toast.error("Delete failed", {
         description: error.message || "Could not delete the file.",
-        dismissible: true,
-      })
-    }
-  }
-
-  const handleDownload = async (file: S3File) => {
-    try {
-      const { url } = await getDownloadUrl(file.path)
-      window.open(url, "_blank")
-    } catch (error) {
-      toast.error("Download failed", {
-        description: "Could not download the file.",
         dismissible: true,
       })
     }
@@ -218,7 +211,6 @@ export function useFileManager({
     isLoading: isLoading,
     createFolder,
     handleFileUpload,
-    handleDownload,
     handleDelete,
   }
 }

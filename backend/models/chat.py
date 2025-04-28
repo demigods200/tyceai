@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, Optional, Union
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -84,17 +84,18 @@ class ToolCall(BaseModel):
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
-    attachments: Optional[list[str]] = None  # list of paths in S3
-    attachments_md: Optional[list[str]] = None  # list of paths in S3 of markdowns of attachments
-    edit_file: Optional[str] = None  # path in S3
-    edit_file_md: Optional[str] = None  # path to markdown content of the file that is being edited
-    edit_file_flat_structure: Optional[str] = None  # path toflat structure of the file to edit
+    attachments: list[str] | None = None  # list of paths in S3
+    attachments_md: list[str] | None = None  # list of paths in S3 of markdowns of attachments
+    edit_file: str | None = None  # path in S3
+    edit_file_md: str | None = None  # path to markdown content of the file that is being edited
+    edit_file_flat_structure: str | None = None  # path toflat structure of the file to edit
+    inline_context: str | None = None
 
 
 class AssistantMessage(BaseModel):
     role: Literal["assistant"] = "assistant"
-    content: Optional[str] = None
-    tool_calls: Optional[list[ToolCall]] = None
+    content: str | None = None
+    tool_calls: list[ToolCall] | None = None
 
 
 class ToolMessage(BaseModel):
@@ -105,9 +106,9 @@ class ToolMessage(BaseModel):
 
 
 # SystemMessage of role="system" is added by the backend as first message in the chat history
-Message = Annotated[Union[UserMessage, AssistantMessage, ToolMessage], Field(discriminator="role")]
+Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
-ChatRequest = Annotated[Union[UserMessage, ToolMessage], Field(discriminator="role")]
+ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
 
 
 class UpdateChatMessageRequest(BaseModel):

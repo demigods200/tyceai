@@ -16,7 +16,7 @@ export default function UploadProgress({
 }: {
   fileProgress: UploadProgress[]
   resetUploadProgress: () => void
-  handleDelete: (path: string) => void
+  handleDelete: (path: string[]) => void
 }) {
   const [open, setOpen] = useState(false)
   const pendingFiles = fileProgress.filter((file) => file.progress === 0)
@@ -96,7 +96,7 @@ export default function UploadProgress({
                   className="text-neutral-500 size-4"
                   onClick={() => {
                     if (file.progress === 100) {
-                      handleDelete(file.path)
+                      handleDelete([file.path])
                     } else {
                       file.abortController?.abort("canceled")
                     }

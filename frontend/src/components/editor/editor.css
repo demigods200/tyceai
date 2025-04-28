@@ -6,6 +6,8 @@
  */
 
 .ProseMirror {
+  font-family: "Times New Roman", Times, serif;
+
   *:where(h1, h2, h3, h4, h5, h6) {
     line-height: 1.15;
     /* HACK: This will prevent the selection from overflowing out of paragraph in Safari */

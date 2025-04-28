@@ -1,15 +1,18 @@
 import logging
+import mimetypes
+from datetime import datetime
 
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, Body, HTTPException, status
 from mypy_boto3_s3.type_defs import ListObjectsV2RequestRequestTypeDef
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from config import settings
 from db.models import KnowledgeBaseDocument
 from db.session import DatabaseSession
 from models.s3 import CopyFileRequest, CreateFolderRequest, PresignedUrlRequest, S3Folder
+from utils.files import TyceFile
 from utils.supabase import SupabaseUser
 
 router = APIRouter(prefix="/s3", tags=["s3"], redirect_slashes=False)
@@ -205,9 +208,10 @@ async def get_upload_url(request: PresignedUrlRequest, current_user: SupabaseUse
 
 
 @router.get("/get-download-url")
-async def get_download_url(key: str, current_user: SupabaseUser, view: bool = False):
+async def get_download_url(key: str, current_user: SupabaseUser, session: DatabaseSession, view: bool = False):
     """Generate presigned URL for downloading or viewing a file from S3"""
     try:
+        key = f"{current_user.id}/{key}"
         s3_client = boto3.client(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -218,12 +222,24 @@ async def get_download_url(key: str, current_user: SupabaseUser, view: bool = Fa
 
         params = {
             "Bucket": settings.s3_bucket_name,
-            "Key": f"{current_user.id}/{key}",
+            "Key": key,
         }
+
+        if key.endswith(TyceFile.Document):
+            stmt = (
+                update(KnowledgeBaseDocument)
+                .values(last_opened_at=datetime.now())
+                .where(KnowledgeBaseDocument.file_path == key)
+            )
+            await session.execute(stmt)
 
         # Only add Content-Disposition for downloads, not for viewing
         if not view:
             params["ResponseContentDisposition"] = f'attachment; filename="{key.split("/")[-1]}"'
+
+        content_type, _ = mimetypes.guess_type(key)
+        if content_type:
+            params["ResponseContentType"] = content_type
 
         url = s3_client.generate_presigned_url(
             "get_object",

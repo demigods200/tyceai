@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react"
 import dynamic from "next/dynamic"
-import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
@@ -10,6 +9,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDownloadUrl } from "@/services/s3Service"
 import { ChatMessage } from "@/types/chat"
+import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
   IconArrowUp,
@@ -26,6 +26,7 @@ import {
   IconLoader2,
   IconPaperclip,
   IconPlus,
+  IconQuote,
   IconUpload,
 } from "@tabler/icons-react"
 import { createPortal } from "react-dom"
@@ -37,6 +38,7 @@ import { cn } from "@/lib/utils"
 import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
@@ -68,6 +70,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
+  const [documentContext, setDocumentContext] = useState<{ documentUrl: string; context: string }>()
+
+  function listener(e: CustomEvent<typeof documentContext>) {
+    setDocumentContext(e.detail)
+  }
 
   const addAttachments = useCallback(async (files: File[]) => {
     setAttachments((old) =>
@@ -95,6 +102,8 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }, [])
 
   useEffect(() => {
+    document.addEventListener("documentcontext", listener)
+
     let timeout = null
     const message = sessionStorage.getItem("message")
     if (message) {
@@ -103,9 +112,13 @@ export default withSuspense(function ComposeMessage(props: Props) {
         sessionStorage.removeItem("message")
       }, 100)
     }
-    return () => clearTimeout(timeout)
+
+    return () => {
+      clearTimeout(timeout)
+      document.removeEventListener("documentcontext", listener)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [listener])
 
   useEffect(() => {
     if (pendingSources.length > 0) {
@@ -190,6 +203,10 @@ export default withSuspense(function ComposeMessage(props: Props) {
       payload.edit_file_flat_structure = editorFlatContent
     }
 
+    if (documentContext) {
+      payload.inline_context = documentContext.context
+    }
+
     props.sendMessage(chatId, payload, mode)
     setMessage("")
     setAttachments([])
@@ -197,6 +214,30 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
   return (
     <div className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+      {documentContext && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconQuote />
+                Quote
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xl">
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: documentContext.context }} />
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setDocumentContext(undefined)}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
       {mode === "edit" && (
         <div
           className={cn(
@@ -211,6 +252,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           </Button>
         </div>
       )}
+
       {Boolean(attachments.length) && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5">
           {attachments.map((attachment) => (
@@ -219,21 +261,19 @@ export default withSuspense(function ComposeMessage(props: Props) {
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
               )}>
-              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start" asChild>
-                <Link href={attachment.filepath}>
-                  {attachment.name.endsWith(".txt") ? (
-                    <IconFileTypeTxt />
-                  ) : attachment.name.endsWith(".pdf") ? (
-                    <IconFileTypePdf />
-                  ) : attachment.name.endsWith(".docx") ? (
-                    <IconFileTypeDocx />
-                  ) : attachment.name.endsWith(".md") ? (
-                    <IconFileText />
-                  ) : (
-                    <IconFile />
-                  )}
-                  <span className="truncate">{attachment.name}</span>
-                </Link>
+              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start cursor-default">
+                {attachment.name.endsWith(".txt") ? (
+                  <IconFileTypeTxt />
+                ) : attachment.name.endsWith(".pdf") ? (
+                  <IconFileTypePdf />
+                ) : attachment.name.endsWith(".docx") ? (
+                  <IconFileTypeDocx />
+                ) : attachment.name.endsWith(".md") ? (
+                  <IconFileText />
+                ) : (
+                  <IconFile />
+                )}
+                <span className="truncate">{attachment.name}</span>
               </Button>
               <Button
                 size="icon"
@@ -252,6 +292,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           ))}
         </div>
       )}
+
       <Textarea
         rows={2}
         value={message}

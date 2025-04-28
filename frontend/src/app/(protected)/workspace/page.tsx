@@ -1,6 +1,6 @@
 "use client"
 
-import { use, useCallback, useEffect, useRef, useState } from "react"
+import { use, useCallback, useEffect, useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 

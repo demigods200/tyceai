@@ -98,7 +98,7 @@ export default withSuspense(function Sidebar() {
 
   const documentsToShow = useMemo(
     () => documentsResponse.documents.slice(0, displayedDocCount),
-    [documentsResponse.documents, displayedDocCount],
+    [documentsResponse?.documents, displayedDocCount],
   )
   const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
 
@@ -154,7 +154,6 @@ export default withSuspense(function Sidebar() {
             <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[42px]">
               <Link href="/">
                 <TyceDiscreetIcon />
-                Home
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
