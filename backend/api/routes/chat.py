@@ -12,7 +12,7 @@ from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage
-from db.session import DatabaseSession
+from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.document_service import DocumentService
@@ -130,7 +130,6 @@ async def upload_chat_attachment(
 async def send_message(
     chat_id: str,
     chat_request: UserMessage,
-    session: DatabaseSession,
     current_user: SupabaseUser,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
 ) -> StreamingResponse:
@@ -145,14 +144,16 @@ async def send_message(
     tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
     This is because the frontend could render tool_calls and tool_messages as components.
     """
-    chat_service = ChatService(current_user, session)
-    chat = await session.get(Chat, chat_id)
-    if not chat:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
-    if chat.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+    chat_service = ChatService(current_user, AsyncSessionLocal)
 
-    chat_messages = await chat_service.create_user_message(chat_id, chat_request)
+    try:
+        chat_messages = await chat_service.create_user_message(chat_id, chat_request)
+    except HTTPException as e:
+        raise e
+    except Exception as e:
+        logger.error(f"Error creating user message for chat {chat_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to process message")
+
     DELIMITER = "#$%TYCE%$#"
 
     async def event_generator() -> AsyncGenerator[str, None]:
@@ -168,7 +169,11 @@ async def send_message(
                 assistant_msg = chunk
                 yield json.dumps([chunk]) + DELIMITER
 
-            if not chat.name and assistant_msg and (assistant_msg.get("content") or assistant_msg.get("tool_calls")):
+            if (
+                not chat_messages[0].chat.name
+                and assistant_msg
+                and (assistant_msg.get("content") or assistant_msg.get("tool_calls"))
+            ):
                 await chat_service.generate_and_save_chat_title(
                     chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
                 )

@@ -9,11 +9,11 @@ from fastapi import HTTPException, status
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage
-from db.session import AsyncSession
 from models.chat import ChatRequest, ToolMessage
 from services.tools import ToolDefinition, edit_tool, edit_tool_fn
 from tools.knowledge_base import knowledge_base_tool
@@ -24,9 +24,9 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    def __init__(self, current_user: SupabaseUser, session: AsyncSession):
+    def __init__(self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession]):
         self.current_user = current_user
-        self.session = session
+        self.session_maker = session_maker
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool, "edit": edit_tool_fn}
@@ -237,7 +237,8 @@ class ChatService:
             if name == "edit":
                 result = fn()
             elif name == "knowledge_base_tool":
-                result = await fn(**json.loads(arguments), user_id=self.current_user.id, session=self.session)
+                async with self.session_maker() as session:
+                    result = await fn(**json.loads(arguments), user_id=self.current_user.id, session=session)
             else:
                 raise Exception(f"Tool {name} not found")
 
@@ -265,44 +266,48 @@ class ChatService:
             chat_request: The chat request containing message data
 
         Returns:
-            Chat: The chat object
+            List[ChatMessage]: The list of all chat messages including the newly added one.
 
         Raises:
             HTTPException: If chat not found or user doesn't have access
         """
-        # Get chat with messages
-        chat = await self.session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
-        if not chat:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
+        async with self.session_maker() as session:
+            # Get chat with messages
+            chat = await session.get(Chat, chat_id, options=[joinedload(Chat.messages)])
+            if not chat:
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
 
-        if chat.user_id != self.current_user.id:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You don't have access to this chat")
+            if chat.user_id != self.current_user.id:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You don't have access to this chat")
 
-        # Create user message
-        user_message = ChatMessage(
-            role=chat_request.role,
-            content=chat_request.content,
-            attachments=chat_request.attachments,
-            attachments_md=chat_request.attachments_md,
-            edit_file=chat_request.edit_file,
-            edit_file_md=chat_request.edit_file_md,
-            edit_file_flat_structure=chat_request.edit_file_flat_structure,
-            inline_context=chat_request.inline_context,
-            chat_id=chat_id,
-        )
-        self.session.add(user_message)
-        chat.messages.append(user_message)
-        await self.session.commit()
-        stmt = (
-            select(ChatMessage)
-            .where(ChatMessage.chat_id == chat_id)
-            .order_by(ChatMessage.created_at)
-            .options(joinedload(ChatMessage.chat))
-        )
-        result = await self.session.scalars(stmt)
-        chat_messages = result.all()
+            # Create user message
+            user_message = ChatMessage(
+                role=chat_request.role,
+                content=chat_request.content,
+                attachments=chat_request.attachments,
+                attachments_md=chat_request.attachments_md,
+                edit_file=chat_request.edit_file,
+                edit_file_md=chat_request.edit_file_md,
+                edit_file_flat_structure=chat_request.edit_file_flat_structure,
+                inline_context=chat_request.inline_context,
+                chat_id=chat_id,
+            )
+            session.add(user_message)
+            chat.messages.append(user_message)
+            await session.commit()
 
-        return list(chat_messages)
+            stmt = (
+                select(ChatMessage)
+                .where(ChatMessage.chat_id == chat_id)
+                .order_by(ChatMessage.created_at)
+                .options(
+                    joinedload(ChatMessage.chat)
+                )  # Re-join chat to get potentially updated chat attributes like name
+            )
+            result = await session.scalars(stmt)
+            chat_messages = result.all()
+
+            return list(chat_messages)
 
     async def save_assistant_message(self, chat_id: str, message: dict[str, Any]) -> ChatMessage:
         assistant_message = ChatMessage(
@@ -311,9 +316,10 @@ class ChatService:
             tool_calls=message.get("tool_calls", []),
             chat_id=chat_id,
         )
-        self.session.add(assistant_message)
-        await self.session.commit()
-        await self.session.refresh(assistant_message)  # Refresh to get the generated ID
+        async with self.session_maker() as session:
+            session.add(assistant_message)
+            await session.commit()
+            await session.refresh(assistant_message)  # Refresh to get the generated ID
         return assistant_message
 
     async def save_tool_message(self, chat_id: str, message: dict[str, Any]):
@@ -326,8 +332,9 @@ class ChatService:
             tool_call_id=message.get("tool_call_id", ""),
             chat_id=chat_id,
         )
-        self.session.add(tool_message)
-        await self.session.commit()
+        async with self.session_maker() as session:
+            session.add(tool_message)
+            await session.commit()
         return ToolMessage(
             id=message.get("id"),
             role="tool",
@@ -373,15 +380,16 @@ Title:"""
                 return
 
             # Save the title to the database
-            chat = await self.session.get(Chat, chat_id)
-            if chat and not chat.name:
-                chat.name = generated_title
-                await self.session.commit()
-                logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {generated_title}")
-            elif chat and chat.name:
-                logger.warning(f"Chat {chat_id} already has a title, skipping update.")
-            else:
-                logger.warning(f"Chat {chat_id} not found during title saving.")
+            async with self.session_maker() as session:
+                chat = await session.get(Chat, chat_id)
+                if chat and not chat.name:
+                    chat.name = generated_title
+                    await session.commit()
+                    logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {generated_title}")
+                elif chat and chat.name:
+                    logger.warning(f"Chat {chat_id} already has a title, skipping update.")
+                else:
+                    logger.warning(f"Chat {chat_id} not found during title saving.")
 
         except Exception as e:
             # Don't raise an error here, failure here shouldn't break the chat flow
