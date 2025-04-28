@@ -24,6 +24,7 @@ import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
+import apiClient from "@/lib/ky"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
@@ -89,11 +90,9 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       onChange={async (e) => {
                         const formData = new FormData()
                         formData.set("file", e.target.files.item(0))
-                        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/import`, {
-                          method: "POST",
+                        const data = await apiClient.post("document/import", {
                           body: formData,
-                        })
-                        const data = await response.json()
+                        }).json()
                         editor.chain().focus().setContent(data.document, true).run()
                         editor.state.doc.check()
                       }}

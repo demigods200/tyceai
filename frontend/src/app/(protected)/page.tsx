@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { cookies } from "next/headers"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
@@ -25,12 +26,14 @@ export default async function Home() {
       title: "Draft a document",
       description: "Create a document from scratch",
       icon: IconFileDescriptionFilled,
+      link: "/workspace?mode=editor",
       enabled: true,
     },
     {
       title: "Generate from template",
       description: "Begin with a ready-made template.",
       icon: IconTemplate,
+      link: "/",
       enabled: false,
     },
   ]
@@ -44,14 +47,16 @@ export default async function Home() {
 
         <div className="mb-32 grid grid-cols-1 gap-6 md:grid-cols-2 w-4/5 mx-auto">
           {features.map((feature) => (
-            <div
+            <Link
+              prefetch
+              href={feature.link}
+              key={feature.title}
               className={cn(
                 "relative flex flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all ",
                 feature.enabled
                   ? "cursor-pointer bg-gradient-to-l from-white to-[#FCFCFD] hover:shadow-md"
                   : "bg-[#f5f5f5]",
-              )}
-              key={feature.title}>
+              )}>
               {!feature.enabled && (
                 <>
                   <div className="absolute right-0 top-0 rounded-bl-xl rounded-tr-lg bg-[#e7ddff] px-3 py-1 text-xs font-semibold text-[#7746e8]">
@@ -67,7 +72,7 @@ export default async function Home() {
                 {feature.title}
               </h2>
               <p className="text-center text-sm text-[#9d9eb2]">{feature.description}</p>
-            </div>
+            </Link>
           ))}
         </div>
         <Suspense>

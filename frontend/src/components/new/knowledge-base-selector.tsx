@@ -6,9 +6,12 @@ import {
   IconArrowDown,
   IconArrowUp,
   IconChevronsRight,
+  IconCircleCheckFilled,
   IconDots,
   IconDownload,
   IconFolder,
+  IconLoader2,
+  IconRefresh,
   IconSearch,
   IconTrash,
 } from "@tabler/icons-react"
@@ -16,6 +19,7 @@ import {
 import dayjs from "@/lib/dayjs"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import DeleteConfirmation from "../file-manager/delete-confirmation"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
 import { Checkbox } from "../ui/checkbox"
@@ -23,6 +27,7 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
   multiple?: boolean
@@ -59,7 +64,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
-          <div className="bg-white py-4 px-6 rounded-2xl">
+          <div className="flex flex-col gap-3 bg-white py-4 px-6 rounded-2xl">
             <div className={cn("grid gap-6 items-center p-2 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]")}>
               <Button
                 className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
@@ -82,137 +87,158 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
               <div className="w-10"></div>
             </div>
 
-            {isLoading &&
-              new Array(5).fill(null).map((_, idx) => (
-                <div
-                  key={idx}
-                  className={cn(
-                    "grid gap-6 items-center py-3 px-2 select-none",
-                    multiple ? "grid-cols-[1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
-                  )}>
-                  {multiple && (
-                    <div className="place-items-center w-10">
-                      <Checkbox className="block" checked={false} />
+            <div>
+              {isLoading &&
+                new Array(5).fill(null).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[1.5fr_1fr_auto]")}>
+                    <div className="place-items-center flex align-center gap-6">
+                      <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
+                      <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
                     </div>
-                  )}
-                  <div className="place-items-center flex align-center gap-6">
-                    <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
-                    <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                    <div className="text-[#828282]">
+                      <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
+                    </div>
+                    <div>
+                      <Button variant="ghost" size="icon" className="text-[#828282]">
+                        <IconDots className="h-5 w-5" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="text-[#828282]">
-                    <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
-                  </div>
-                  <div>
-                    <Button variant="ghost" size="icon" className="text-[#828282]">
-                      <IconDots className="h-5 w-5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                ))}
 
-            {/* Table Rows */}
-            {!isLoading &&
-              files.map((file, i) => (
-                <div
-                  key={file.path + file.name}
-                  className={cn(
-                    "grid gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2] select-none",
-                    selectedFiles.includes(file.path) && "bg-[#f2f2f2]",
-                    multiple ? "grid-cols-[1.5fr_1fr_auto]" : "grid-cols-[1.5fr_1fr_auto]",
-                  )}
-                  onDoubleClick={(e) => {
-                    e.preventDefault()
-                    if (file.isFolder) {
-                      setSelectedFiles([])
-                      setCurrentPath(currentPath.concat([file.name]))
-                    } else {
-                      // onFileSelect?.(file)
-                    }
-                  }}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    if (file.isFolder) {
-                      return
-                    }
-                    if (!e.shiftKey && !e.metaKey) {
-                      if (selectedFiles.includes(file.path)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+              {/* Table Rows */}
+              {!isLoading &&
+                files.map((file, i) => (
+                  <div
+                    key={file.path + file.name}
+                    className={cn(
+                      "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none",
+                      selectedFiles.includes(file.path) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                    )}
+                    onDoubleClick={(e) => {
+                      e.preventDefault()
+                      if (file.isFolder) {
+                        setSelectedFiles([])
+                        setCurrentPath(currentPath.concat([file.name]))
                       } else {
-                        setSelectedFiles([file.path])
+                        // onFileSelect?.(file)
                       }
-                    }
-                    if (e.metaKey) {
-                      if (selectedFiles.includes(file.path)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
-                      } else {
-                        setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
+                    }}
+                    onClick={(e) => {
+                      e.preventDefault()
+                      if (file.isFolder) {
+                        return
                       }
-                    }
-                    if (e.shiftKey) {
-                      const lastSelectedFile = selectedFiles.at(-1)
-                      if (lastSelectedFile) {
-                        setSelectedFiles((oldFiles) => {
-                          const index = files.findIndex((file) => file.path === lastSelectedFile)
-                          let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
-                          return oldFiles.concat(fileSlice.map((file) => file.path))
-                        })
-                      } else {
-                        setSelectedFiles([file.path])
+                      if (!e.shiftKey && !e.metaKey) {
+                        if (selectedFiles.includes(file.path)) {
+                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+                        } else {
+                          setSelectedFiles([file.path])
+                        }
                       }
-                    }
-                  }}>
-                  <div className="place-items-center flex align-center gap-6">
-                    <Button
-                      size="icon"
-                      variant="secondary"
-                      className="rounded-md [&_svg]:size-5 [&_svg]:text-neutral-500">
-                      {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
-                    </Button>
-                    <span className="text-[#333333] truncate">{file.name}</span>
-                  </div>
-                  <div className="text-[#828282]">{dayjs().to(file.uploadDate)}</div>
-                  <div>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-[#828282]"
-                          onClick={(e) => e.stopPropagation()}>
-                          <IconDots className="h-5 w-5" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent align="end" className="flex flex-col w-40 p-0 rounded-xl">
-                        {!file.isFolder && (
+                      if (e.metaKey) {
+                        if (selectedFiles.includes(file.path)) {
+                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+                        } else {
+                          setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
+                        }
+                      }
+                      if (e.shiftKey) {
+                        const lastSelectedFile = selectedFiles.at(-1)
+                        if (lastSelectedFile) {
+                          setSelectedFiles((oldFiles) => {
+                            const index = files.findIndex((file) => file.path === lastSelectedFile)
+                            let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                            fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
+                            return oldFiles.concat(fileSlice.map((file) => file.path))
+                          })
+                        } else {
+                          setSelectedFiles([file.path])
+                        }
+                      }
+                    }}>
+                    <div className="place-items-center flex align-center gap-6">
+                      <Button
+                        size="icon"
+                        variant="secondary"
+                        className={cn(
+                          "rounded-lg [&_svg]:size-5 pointer-events-none",
+                          file.isFolder
+                            ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
+                            : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
+                        )}>
+                        {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
+                      </Button>
+                      <span className="text-[#333333] truncate">{file.name}</span>
+                    </div>
+
+                    <div className="text-[#08091B]">
+                      <Tooltip>
+                        <TooltipTrigger>{!file.isFolder && dayjs().to(file.uploadDate)}</TooltipTrigger>
+                        <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
+                      </Tooltip>
+                    </div>
+
+                    <div className="flex gap-2 items-center">
+                      {file.isIngested !== null ? (
+                        <Tooltip>
+                          <TooltipTrigger className="[&_svg]:size-5">
+                            {file.isIngested ? (
+                              <IconCircleCheckFilled />
+                            ) : (
+                              <IconRefresh className="animate-spin direction-reverse" />
+                            )}
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {file.isIngested ? "File successfully indexed" : "Currently indexing file"}
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span className="size-5 px-2.5" />
+                      )}
+
+                      <Popover>
+                        <PopoverTrigger asChild>
                           <Button
-                            className="justify-start gap-4 rounded-b-xl"
                             variant="ghost"
-                            disabled={isDownloading}
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              download([file.path])
-                            }}>
-                            <IconDownload />
-                            Download
+                            size="icon"
+                            className="text-[#828282] size-5 px-2"
+                            onClick={(e) => e.stopPropagation()}>
+                            <IconDots className="size-5" />
                           </Button>
-                        )}
-                        <Button
-                          className="justify-start gap-4 rounded-t-xl text-red-600 hover:text-red-600"
-                          variant="ghost"
-                          disabled={isDownloading}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleDelete([file.path])
-                          }}>
-                          <IconTrash />
-                          Delete
-                        </Button>
-                      </PopoverContent>
-                    </Popover>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="flex flex-col w-40 p-1 rounded-xl">
+                          {!file.isFolder && (
+                            <Button
+                              className="justify-start gap-4 p-2 rounded-xl"
+                              variant="ghost"
+                              disabled={isDownloading}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                download([file.path])
+                              }}>
+                              {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
+                              Download
+                            </Button>
+                          )}
+                          <DeleteConfirmation paths={[file.path]} handleDelete={handleDelete}>
+                            <Button
+                              className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
+                              variant="ghost"
+                              disabled={isDownloading}
+                              onClick={(e) => e.stopPropagation()}>
+                              <IconTrash />
+                              Delete
+                            </Button>
+                          </DeleteConfirmation>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))}
+            </div>
           </div>
         </div>
         <DialogFooter className="p-4 border-t">

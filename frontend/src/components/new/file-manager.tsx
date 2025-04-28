@@ -7,7 +7,6 @@ import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import { S3FolderExtensions } from "@/services/s3Service"
-import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -63,22 +62,27 @@ export default function FileManager() {
       sort,
     })
   const router = useRouter()
-  const { mutate, isPending } = useMutation({
-    mutationFn: async ({ document, fileName }: { document?: Record<string, unknown>; fileName?: string }) => {
+  const { mutate, isPending, variables } = useMutation({
+    mutationFn: async ({ fileName }: { fileName?: string }) => {
       let content = ""
-      if (document) {
-        content = JSON.stringify(document)
-      } else {
-        content = JSON.stringify(gettingStartedDoc)
-      }
       if (!fileName) {
+        content = JSON.stringify(gettingStartedDoc)
         fileName = "New Document(1)." + TyceFile.Document
+      } else {
+        const response = await apiClient
+          .post("document/convert", {
+            json: { path: [...currentPath, fileName].join("/") },
+          })
+          .json<{ document: Record<string, unknown> }>()
+        content = JSON.stringify(response.document)
       }
-      const file = new File([content], fileName, { type: "application/json" })
+      const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
       await handleFileUpload([file], currentPath, true)
+      if (fileName.endsWith("docx")) {
+        await handleDelete([currentPath.concat([fileName]).join("/")], true)
+      }
       const url = [...currentPath, file.name].join("/")
       router.push(`/workspace?documentUrl=${url}&mode=editor`)
-      return
     },
   })
 
@@ -267,8 +271,8 @@ export default function FileManager() {
                 <div
                   key={file.path + file.name}
                   className={cn(
-                    "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 hover:bg-[#f2f2f2] rounded-lg select-none",
-                    selectedFiles.includes(file.path) && "bg-[#f2f2f2]",
+                    "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none",
+                    selectedFiles.includes(file.path) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                   )}
                   onDoubleClick={async (e) => {
                     e.preventDefault()
@@ -278,7 +282,6 @@ export default function FileManager() {
                     } else {
                       const fileParts = file.name.split(".")
                       const fileExtension = fileParts.pop()
-                      const fileName = fileParts.join(".")
 
                       if (fileExtension === TyceFile.Document) {
                         const params = new URLSearchParams()
@@ -286,12 +289,7 @@ export default function FileManager() {
                         params.set("mode", "editor")
                         router.push(`/workspace?${params.toString()}`)
                       } else if (fileExtension === "docx") {
-                        const response = await apiClient
-                          .post("document/convert", {
-                            json: { path: file.path },
-                          })
-                          .json<{ document: Record<string, unknown> }>()
-                        mutate({ document: response.document, fileName: [fileName, TyceFile.Document].join(".") })
+                        mutate({ fileName: file.name })
                       } else {
                         setPreviewUrl(file.path)
                         console.log(`Cannot open file type: .${fileExtension}`)
@@ -338,7 +336,13 @@ export default function FileManager() {
                           ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                           : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
                       )}>
-                      {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
+                      {file.name === variables?.fileName ? (
+                        <IconLoader2 className="animate-spin" />
+                      ) : file.isFolder ? (
+                        <IconFolder />
+                      ) : (
+                        <FileTypeIcon name={file.name} />
+                      )}
                     </Button>
                     <span className="text-[#08091B] truncate max-w-full" title={file.name}>
                       {file.name}
@@ -351,6 +355,7 @@ export default function FileManager() {
                       <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
                     </Tooltip>
                   </div>
+
                   <div className="flex gap-2 items-center">
                     {file.isIngested !== null ? (
                       <Tooltip>
@@ -368,6 +373,7 @@ export default function FileManager() {
                     ) : (
                       <span className="size-5 px-2.5" />
                     )}
+
                     <Popover>
                       <PopoverTrigger asChild>
                         <Button

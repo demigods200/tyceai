@@ -64,7 +64,7 @@ export function useFileManager({
   })
 
   const sorter = useCallback(
-    function (files: S3File[] = []) {
+    function(files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -102,13 +102,13 @@ export function useFileManager({
 
   const createFolder = async (name: string) => {
     const fullPath = [...path, name]
-    await apiClient.post("s3", {
+    await apiClient.post("s3/", {
       name: fullPath.join("/"),
     })
     refetchFiles()
   }
 
-  const handleFileUpload = async (files: FileList | File[], path: string[], ignoreProgress = false) => {
+  const handleFileUpload = async (files: FileList | File[], path: string[], silent = false) => {
     if (!files.length) return
 
     let { validFiles, hasInvalidFiles } = validateFiles(files, path.at(0))
@@ -126,7 +126,7 @@ export function useFileManager({
     const currentPath = path.join("/")
 
     // Initialize progress for all files to 0
-    if (!ignoreProgress) {
+    if (!silent) {
       setUploadProgress((prev) => [
         ...prev,
         ...validFiles.map((file) => ({ name: file.name, progress: 0, size: file.size, path: currentPath })),
@@ -136,15 +136,15 @@ export function useFileManager({
 
     let progressHandler = undefined
 
-    if (!ignoreProgress) {
+    if (!silent) {
       progressHandler = (fileName: string, attrs: Partial<UploadProgress>) => {
         setUploadProgress((prev) =>
           prev.map((f) =>
             f.name === fileName
               ? {
-                  ...f,
-                  ...attrs,
-                }
+                ...f,
+                ...attrs,
+              }
               : f,
           ),
         )
@@ -174,7 +174,7 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (path: string[]) => {
+  const handleDelete = async (path: string[], silent = false) => {
     try {
       const filesToDelete = files.filter((file) => path.includes(file.path))
       for (const fileToDelete of filesToDelete) {
@@ -187,16 +187,20 @@ export function useFileManager({
         setUploadProgress((prev) => prev.filter((f) => !path.includes(f.path)))
       }
 
-      toast.success("Success", {
-        description: `File${filesToDelete.length > 0 ? "s" : ""} deleted successfully`,
-        dismissible: true,
-      })
+      if (!silent) {
+        toast.success("Success", {
+          description: `File${filesToDelete.length > 0 ? "s" : ""} deleted successfully`,
+          dismissible: true,
+        })
+      }
     } catch (error) {
       console.error("Error deleting file:", error)
-      toast.error("Delete failed", {
-        description: error.message || "Could not delete the file.",
-        dismissible: true,
-      })
+      if (!silent) {
+        toast.error("Delete failed", {
+          description: error.message || "Could not delete the file.",
+          dismissible: true,
+        })
+      }
     }
   }
 
