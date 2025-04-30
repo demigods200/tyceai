@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
 import ToolMessage from "./tools"
+import EditToolV2 from "./tools/edit-tool-v2"
 
 type AssistantMessageProps = AssistantMessage & { toolResponseContent: string }
 type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
@@ -17,7 +18,13 @@ type Props<T extends ChatMessage["role"]> = T extends "assistant"
     ? UserMessage
     : ToolMessageProps
 
-export default function Message<T extends ChatMessage["role"]>(props: Props<T>) {
+export default function Message<T extends ChatMessage["role"]>(
+  props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },
+) {
+  if (props.messageType === "edit") {
+    const edits = JSON.parse(props.content)
+    return <EditToolV2 {...edits} {...props} />
+  }
   if (props.role === "user") {
     return <UserMessage {...props} />
   }
@@ -30,7 +37,7 @@ export default function Message<T extends ChatMessage["role"]>(props: Props<T>) 
   throw new Error(`Unsupported message role`)
 }
 
-function AssistantMessage({ content, toolResponseContent }: AssistantMessageProps) {
+function AssistantMessage({ content, toolResponseContent, isStreaming }: AssistantMessageProps) {
   if (!content) {
     return null
   }
@@ -43,7 +50,7 @@ function AssistantMessage({ content, toolResponseContent }: AssistantMessageProp
       )}>
       <div className="flex flex-col gap-6 w-full items-start">
         <ChatMarkdown>{content}</ChatMarkdown>
-        {toolResponseContent && <SourcePreview>{toolResponseContent}</SourcePreview>}
+        {toolResponseContent && !isStreaming && <SourcePreview>{toolResponseContent}</SourcePreview>}
       </div>
     </div>
   )

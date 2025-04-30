@@ -121,3 +121,18 @@ class ChatAttachmentResponse(BaseModel):
     original_url: str
     markdown_url: str
     file_name: str
+
+
+class Edit(BaseModel):
+    node_id: str
+    operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
+    content: str = Field(
+        description="HTML markup, DO NOT respond in markdown. if you responded in HTML everytime I will give you $200 bonus else You will be fired"
+    )
+
+
+class Edits(BaseModel):
+    edits: list[Edit] = Field(
+        description="Always create multiple edits if document needs to update more than one node. DO NOT create multiple nodes in one edit"
+    )
+    explaination: str = Field(description="Explanation about the edits")

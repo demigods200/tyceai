@@ -4,6 +4,7 @@ interface BaseMessage {
   id: string
   role: MessageRole
   content: string | null
+  isStreaming: boolean
 }
 
 export interface ToolCall {

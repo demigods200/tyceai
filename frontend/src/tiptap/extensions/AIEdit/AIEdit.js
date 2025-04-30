@@ -1,8 +1,9 @@
 import { mergeAttributes, Node } from "@tiptap/core"
+import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import { AIDeletion } from "./AIDeletion"
-import { AIEditPlugin } from "./AIEditPlugin"
 import { AIInsertion } from "./AIInsertion"
+import Component from "./Component"
 
 export function generateAIEditId() {
   return crypto.randomUUID()
@@ -15,7 +16,11 @@ export const AIEdit = Node.create({
   content: `${AIDeletion.name}? ${AIInsertion.name}?`,
   defining: true, // This node defines a specific edit unit
   isolating: true, // Isolate the edit content from surroundings
-
+  addNodeView() {
+    return ReactNodeViewRenderer(Component, {
+      className: "contents",
+    })
+  },
   addAttributes() {
     return {
       "data-ai-edit-id": {
@@ -49,6 +54,7 @@ export const AIEdit = Node.create({
   },
 
   addProseMirrorPlugins() {
-    return [AIEditPlugin({ editor: this.editor })]
+    return []
+    // return [AIEditPlugin({ editor: this.editor })]
   },
 })

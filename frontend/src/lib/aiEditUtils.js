@@ -111,7 +111,7 @@ function removeAttributeFromHtml(htmlString, attributeName) {
  */
 export function applyEditOperation(editor, operation) {
   const { state, view, schema } = editor
-  const { node_id, operation_type, delete_operation_content, insert_operation_content } = operation
+  const { node_id, operation_type, content } = operation
 
   // --- 1. Validate Node ID ---
   if (!node_id) {
@@ -146,7 +146,7 @@ export function applyEditOperation(editor, operation) {
   // --- 3. Conditionally Prepare Deletion Node ---
   let deletionNode = null
   if (operation_type === "delete" || operation_type === "replace") {
-    const deleteHtml = delete_operation_content || ""
+    const deleteHtml = document.getElementById(node_id).outerHTML
     if (deleteHtml.trim() !== "") {
       try {
         // instead of using ai generated html for deleted node, use node from the node id
@@ -164,7 +164,7 @@ export function applyEditOperation(editor, operation) {
   // --- 4. Conditionally Prepare Insertion Node ---
   let insertionNode = null
   if (operation_type === "insert" || operation_type === "replace") {
-    const insertHtml = insert_operation_content || ""
+    const insertHtml = content || ""
     if (insertHtml.trim() !== "") {
       try {
         // Remove id from HTML string so that new node-id is created by UniqueID plugin and
@@ -201,7 +201,7 @@ export function applyEditOperation(editor, operation) {
   const aiEditNode = schema.nodes.AIEdit.create({ "data-ai-edit-id": editId }, childrenNodes)
 
   // --- 7. Replace Content in Range (using the range derived from node_id) ---
-  tr.setMeta("preventUpdate", true)
+  tr.setMeta("preventSave", true)
   tr.replaceWith(range.from, range.to, aiEditNode)
   view.dispatch(tr)
   console.log(

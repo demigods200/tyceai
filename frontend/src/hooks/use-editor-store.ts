@@ -1,31 +1,38 @@
+import { Editor } from "@tiptap/core"
 import { create } from "zustand"
 
 // This store's purpose is to pass the current document's editor state variables to the Chat
 // Note, we are only storing fields like `content` or `schema` as `editor` instance is very nested
-export const useEditorStore = create((set) => ({
+export const useEditorStore = create<{
+  filepath: string
+  editor: Editor
+  JSONContent: object
+  flatContent: string
+  nodeIds: string[]
+
+  setEditor: (editor: Editor) => void
+  setFilepath: (filepath: string) => void
+  setJSONContent: (content: object) => void
+  setFlatContent: (flatContent: string) => void
+  setNodeIds: (ids: string[]) => void
+}>((set) => ({
   filepath: null,
   JSONContent: null,
   flatContent: null,
-  editOperations: [],
   nodeIds: [], // on page level
+  editor: null,
 
+  setEditor: (editor) => set({ editor }),
   setFilepath: (filepath) => set({ filepath }),
   setJSONContent: (content) => set({ JSONContent: content }),
   setFlatContent: (flatContent) => set({ flatContent }),
   setNodeIds: (ids) => set({ nodeIds: ids }),
-
-  addEditOperation: (operation) =>
-    set((state) => ({
-      editOperations: [...state.editOperations, operation],
-    })),
-  clearEditOperations: () => set({ editOperations: [] }),
 
   clearState: () =>
     set({
       JSONContent: null,
       filepath: null,
       flatContent: null,
-      editOperations: [],
       nodeIds: [],
     }),
 }))

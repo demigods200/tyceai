@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from io import BytesIO, IOBase
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -14,6 +15,7 @@ from fastapi import HTTPException, UploadFile
 
 from config import settings
 from models.tiptap.node import Document
+from services.document_parser import DocumentParser
 from utils.files import TyceFile
 
 logger = logging.getLogger(__name__)

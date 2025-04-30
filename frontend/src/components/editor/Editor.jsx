@@ -17,6 +17,7 @@ import {
 } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
+import AIEditNavigation from "./AIEditNavigation"
 import TiptapEditor from "./TiptapEditor"
 
 // import { DevTools } from "@/components/editor/DevTools"
@@ -56,6 +57,7 @@ export default function Editor({ documentUrl }) {
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setFlatContent = useEditorStore((state) => state.setFlatContent)
   const setNodeIds = useEditorStore((state) => state.setNodeIds)
+  const setEditor = useEditorStore((state) => state.setEditor)
   const pathname = usePathname()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -214,6 +216,7 @@ export default function Editor({ documentUrl }) {
       const processInitialContent = () => {
         if (editor && !isDocumentLoading) {
           const content = editor.getJSON()
+          setEditor(editor)
           setEditorJSONContent(content)
           setFlatContent(getFlatContentOnPageLevel(editor))
           setNodeIds(getNodeIdsOnPageLevel(editor))
@@ -234,17 +237,22 @@ export default function Editor({ documentUrl }) {
     }, [editor, isDocumentLoading])
 
     useEffect(() => {
-      const handleUpdate = () => {
+      const handleUpdate = ({ transaction }) => {
         if (!editor || isDocumentLoading || documentLoadError) return
 
         if (saveTimeoutRef.current) {
           clearTimeout(saveTimeoutRef.current)
         }
 
+        setEditor(editor)
         const rawContent = editor.getJSON()
         setEditorJSONContent(rawContent)
         setFlatContent(getFlatContentOnPageLevel(editor))
         setNodeIds(getNodeIdsOnPageLevel(editor))
+
+        if (transaction.getMeta("preventSave")) {
+          return
+        }
 
         saveTimeoutRef.current = setTimeout(() => {
           try {
@@ -306,12 +314,13 @@ export default function Editor({ documentUrl }) {
   const fileName = documentUrl?.split("/").pop().split(".")[0] ?? "New Document"
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full relative">
       <TiptapEditor content={initialContent} fileName={fileName} onRename={onRename} menuActions={menuActions}>
         <AutoSave />
-        <EditOperationsProcessor />
+        {/* <EditOperationsProcessor /> */}
         {/* <DevTools /> */}
       </TiptapEditor>
+      <AIEditNavigation />
     </div>
   )
 }

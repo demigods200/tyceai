@@ -1,5 +1,5 @@
 import { Fragment } from "@tiptap/pm/model"
-import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { Plugin, PluginKey, Transaction } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
 export const AIEditPluginKey = new PluginKey("AIEditPlugin")
@@ -41,14 +41,14 @@ function findAIEdits(doc) {
  *
  * @param {import("@tiptap/pm/view").EditorView} view - The editor view instance, needed to dispatch transactions.
  * @param {number} pos - The starting position of the edit node to accept.
- * @param {string} id - The unique ID of the edit being accepted (for validation).
+ * @param {Transaction=} tr - Transaction to append operations
  */
-function acceptAIEdit(view, pos, id) {
+export function acceptAIEdit(view, pos, tr = undefined) {
   const { state } = view
   const node = state.doc.nodeAt(pos)
 
-  if (!node || node.type.name !== "AIEdit" || node.attrs["data-ai-edit-id"] !== id) {
-    console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit ${id}. Cannot accept.`, node)
+  if (!node || node.type.name !== "AIEdit") {
+    console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit. Cannot accept.`, node)
     return // Stop if validation fails
   }
 
@@ -58,25 +58,34 @@ function acceptAIEdit(view, pos, id) {
   if (insertionNode) {
     replacementContent = insertionNode.content // Use insertion content if it exists
   }
+  let transaction = state.tr
+  if (tr) {
+    transaction = tr
+  }
   // Replace the entire AIEdit node with the insertion content (or empty)
-  const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, replacementContent)
-  view.dispatch(transaction)
+  transaction = transaction.replaceWith(pos, pos + node.nodeSize, replacementContent)
+  // If tr is passed do not dispatch it. Used for bulk operations
+  if (!tr) {
+    view.dispatch(transaction)
+  }
+  return transaction
 }
 
 /**
  * Dispatches a ProseMirror transaction to reject a specific edit.
  * It deletes the entire 'AIEdit' wrapper node and its content.
  *
- * @param {import("@tiptap/pm/view").EditorView} view - The editor view instance.
- * @param {number} pos - The starting position of the edit node to reject.
- * @param {string} id - The unique ID of the edit being rejected (for validation).
+ * @param {import("@tiptap/pm/view").EditorView} view - The editor view instance, needed to dispatch transactions.
+ * @param {number} pos - The starting position of the edit node to accept.
+ * @param {Transaction=} tr - Transaction to append operations
  */
-function rejectAIEdit(view, pos, id) {
+export function rejectAIEdit(view, pos, tr = undefined) {
   const { state } = view
   const node = state.doc.nodeAt(pos)
 
-  if (!node || node.type.name !== "AIEdit" || node.attrs["data-ai-edit-id"] !== id) {
-    console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit ${id}. Cannot reject.`, node)
+  console.log({ nodeType: node.type.name })
+  if (!node || node.type.name !== "AIEdit") {
+    console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit. Cannot reject.`, node)
     return // Stop if validation fails
   }
 
@@ -86,10 +95,48 @@ function rejectAIEdit(view, pos, id) {
   if (deletionNode) {
     replacementContent = deletionNode.content // Use deletion content (original) if it exists
   }
+  let transaction = state.tr
+  if (tr) {
+    transaction = tr
+  }
   // Replace the entire AIEdit node with the deletion content (or empty)
-  const transaction = state.tr.replaceWith(pos, pos + node.nodeSize, replacementContent)
-  transaction.setMeta("preventUpdate", true)
-  view.dispatch(transaction)
+  transaction = transaction.replaceWith(pos, pos + node.nodeSize, replacementContent)
+  transaction.setMeta("preventSave", true)
+  // If tr is passed do not dispatch it. Used for bulk operations
+  if (!tr) {
+    view.dispatch(transaction)
+  }
+  return transaction
+}
+
+/**
+ * Dispatches a ProseMirror transaction to reject all the edits.
+ * It deletes the entire 'AIEdit' wrapper node and its content.
+ *
+ * @param {import("@tiptap/core").Editor} editor - The editor instance, needed to dispatch transactions.
+ */
+export function rejectAllAIEdit(editor) {
+  const edits = editor.$doc.querySelectorAll("AIEdit")
+  let tr = editor.state.tr
+  for (const edit of edits.toReversed()) {
+    tr = rejectAIEdit(editor.view, edit.pos - 1, tr)
+  }
+  editor.view.dispatch(tr)
+}
+
+/**
+ * Dispatches a ProseMirror transaction to accept a specific edit.
+ * It replaces the 'AIEdit' wrapper node with its inner content.
+ *
+ * @param {import("@tiptap/core").Editor} editor - The editor instance, needed to dispatch transactions.
+ */
+export function acceptAllAIEdit(editor) {
+  const edits = editor.$doc.querySelectorAll("AIEdit")
+  let tr = editor.state.tr
+  for (const edit of edits.toReversed()) {
+    tr = acceptAIEdit(editor.view, edit.pos - 1, tr)
+  }
+  editor.view.dispatch(tr)
 }
 
 /**
