@@ -50,6 +50,7 @@ class DocumentListItemResponse(BaseModel):
     file_name: str
     updated_at: datetime
     created_at: datetime
+    last_opened_at: datetime
 
     class Config:
         from_attributes = True  # Allow creating model from ORM object

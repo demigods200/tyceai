@@ -97,6 +97,7 @@ export default function Editor({ documentUrl }) {
         // Always set content (either loaded or empty) and finish loading
         setInitialContent(documentContent)
         setIsDocumentLoading(false)
+        queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
       }
     }
 

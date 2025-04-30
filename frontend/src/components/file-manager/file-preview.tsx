@@ -23,9 +23,13 @@ export default function FilePreview({ url, setUrl }: { url: string; setUrl: (url
         <DialogHeader>
           <DialogTitle>{url.split("/").at(-1)}</DialogTitle>
         </DialogHeader>
-        <object className="flex-1 w-full min-h-[100%]" data={data?.url}>
+        <iframe
+          className="w-full min-h-[100%]"
+          src={data?.url}
+          title={`Preview: ${url.split("/").at(-1)}`}
+          aria-label={`File preview of ${url}`}>
           Document could not be loaded
-        </object>
+        </iframe>
         <DialogFooter>
           <DialogClose asChild>
             <Button>Close</Button>
