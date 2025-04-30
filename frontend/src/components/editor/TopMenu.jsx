@@ -19,12 +19,12 @@ import {
 import { getFlatContentOnPageLevel } from "@/lib/aiEditUtils"
 import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
+import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
-import apiClient from "@/lib/ky"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
@@ -90,9 +90,11 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       onChange={async (e) => {
                         const formData = new FormData()
                         formData.set("file", e.target.files.item(0))
-                        const data = await apiClient.post("document/import", {
-                          body: formData,
-                        }).json()
+                        const data = await apiClient
+                          .post("document/import", {
+                            body: formData,
+                          })
+                          .json()
                         editor.chain().focus().setContent(data.document, true).run()
                         editor.state.doc.check()
                       }}

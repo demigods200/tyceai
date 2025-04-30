@@ -182,18 +182,12 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                     </div>
 
                     <div className="flex gap-2 items-center">
-                      {file.isIngested !== null ? (
+                      {file.isIngested === false ? (
                         <Tooltip>
                           <TooltipTrigger className="[&_svg]:size-5">
-                            {file.isIngested ? (
-                              <IconCircleCheckFilled />
-                            ) : (
-                              <IconRefresh className="animate-spin direction-reverse" />
-                            )}
+                            <IconRefresh className="animate-spin direction-reverse" />
                           </TooltipTrigger>
-                          <TooltipContent>
-                            {file.isIngested ? "File successfully indexed" : "Currently indexing file"}
-                          </TooltipContent>
+                          <TooltipContent>Indexing file for search...</TooltipContent>
                         </Tooltip>
                       ) : (
                         <span className="size-5 px-2.5" />

@@ -35,6 +35,7 @@ interface DocumentListItem {
   file_name: string
   updated_at: string
   created_at: string
+  last_opened_at: string
 }
 
 interface ListDocumentsResponse {
@@ -81,12 +82,12 @@ export default withSuspense(function Sidebar() {
     isLoading: isLoadingDocuments,
     error: documentsError,
   } = useQuery<ListDocumentsResponse>({
-    queryKey: ["documents", "list", { sortBy: "updated_at", order: "desc", limit: 100 }],
+    queryKey: ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
     queryFn: () =>
       apiClient
         .get("knowledge-base-document/list", {
           searchParams: {
-            sortBy: "updated_at", // TODO: sort by `last_opened_at`
+            sortBy: "last_opened_at",
             order: "desc",
             limit: 100,
           },
