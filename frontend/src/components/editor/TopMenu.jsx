@@ -19,6 +19,7 @@ import {
 import { getFlatContentOnPageLevel } from "@/lib/aiEditUtils"
 import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
+import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
@@ -89,11 +90,11 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       onChange={async (e) => {
                         const formData = new FormData()
                         formData.set("file", e.target.files.item(0))
-                        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/import`, {
-                          method: "POST",
-                          body: formData,
-                        })
-                        const data = await response.json()
+                        const data = await apiClient
+                          .post("document/import", {
+                            body: formData,
+                          })
+                          .json()
                         editor.chain().focus().setContent(data.document, true).run()
                         editor.state.doc.check()
                       }}
