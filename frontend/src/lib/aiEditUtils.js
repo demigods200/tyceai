@@ -4,6 +4,35 @@ import { DOMSerializer } from "prosemirror-model"
 import { toast } from "sonner"
 
 /**
+ * Format HTML and add nodeId as html comments on top of nodes
+ * @param {Element} element
+ * @param {number} [level=0]
+ * @returns {string}
+ */
+function formatHTML(element, level = 0) {
+  let space = " ".repeat(level * 4)
+  let html = ""
+
+  if (element.nodeType === element.TEXT_NODE) {
+    return space + element.textContent + "\n"
+  }
+
+  const tag = element.tagName
+  const closingTag = `</${tag}>`.toLowerCase()
+
+  if (element.id) {
+    html += space + "<!-- NodeId: " + element.id + " -->\n"
+  }
+
+  html += space + element.outerHTML.replace(element.innerHTML + closingTag, "") + "\n"
+  for (const elem of Array.from(element.childNodes)) {
+    html += formatHTML(elem, level + 1)
+  }
+  html += space + closingTag + "\n"
+  return html
+}
+
+/**
  * Creates a flattened representation of the document structure in single level of a Page node
  * showing node types, IDs, positions, and content
  *
@@ -15,47 +44,28 @@ export const getFlatContentOnPageLevel = (editor) => {
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
 
-  let map = `<flattened-document-description>
-Flattened Document Structure below in the following format:
-[node_id] NodeBlockType (range: a-b)
-where node_id is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types, and a and b in range is starting and end positions of the Range of ProseMirror's NodeBlock.
-</flattened-document-description>
-<flattened-document-content>
+  let map = `<html-document-description>
+HTML Document Structure below in the following format:
+
+<!-- NodeId: nodeId -->
+<tag id=nodeId />
+
+where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
+</html-document-description>
+<html-document-content>
 `
 
   // Get the page node which is the first child of doc
   const pageNode = editor.state.doc.firstChild
 
-  if (!pageNode) return map
+  /** @type{HTMLElement} */
+  const pageDom = serializer.serializeNode(pageNode)
+  const html = formatHTML(pageDom)
+  // console.log(html)
 
-  // Iterate through direct children of the page node
-  pageNode.forEach((node, offset) => {
-    const absolutePos = 1 + offset
-    const from = offset
-    const to = from + node.nodeSize
+  map += html
 
-    let content = ""
-
-    if (node.type.name === "image") {
-      content = "[Image Node]"
-    } else {
-      const temp = document.createElement("div")
-      const domFragment = serializer.serializeNode(node)
-      temp.appendChild(domFragment)
-      content = temp.innerHTML
-    }
-
-    // Skip if content is empty or just whitespace
-    if (!content.trim()) {
-      return
-    }
-
-    const nodeId = node.attrs.id || "NO_ID" // Get the node ID, provide fallback
-
-    map += `[${nodeId}] ${node.type.name} (range: ${from}-${to}):\n${content}\n\n`
-  })
-
-  map += `</flattened-document-content>`
+  map += `</html-document-content>`
   return map
 }
 
@@ -109,7 +119,7 @@ function removeAttributeFromHtml(htmlString, attributeName) {
  * based on a target node ID.
  * @param {Editor} editor
  */
-export function applyEditOperation(editor, operation) {
+export function applyEditOperation(editor, operation, tr = undefined) {
   const { state, view, schema } = editor
   const { node_id, operation_type, content } = operation
 
@@ -139,7 +149,7 @@ export function applyEditOperation(editor, operation) {
     range = { from: pos + node.nodeSize, to: pos + node.nodeSize } // Insert after the target node
   }
 
-  const tr = state.tr
+  const transaction = tr || state.tr
   const editId = generateAIEditId()
   const childrenNodes = []
 
@@ -171,9 +181,7 @@ export function applyEditOperation(editor, operation) {
         // Apply button is disabled if edit is Accepted
         const insertHtmlWithoutNodeId = removeAttributeFromHtml(insertHtml, "id")
 
-        const insertionContent = createNodeFromContent(insertHtmlWithoutNodeId, schema, {
-          parseOptions: { preserveWhitespace: "full" },
-        })
+        const insertionContent = createNodeFromContent(insertHtmlWithoutNodeId, schema)
         const hasContent = insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())
         if (hasContent) {
           insertionNode = schema.nodes.aiInsertion.create({}, insertionContent)
@@ -201,12 +209,15 @@ export function applyEditOperation(editor, operation) {
   const aiEditNode = schema.nodes.AIEdit.create({ "data-ai-edit-id": editId }, childrenNodes)
 
   // --- 7. Replace Content in Range (using the range derived from node_id) ---
-  tr.setMeta("preventSave", true)
-  tr.replaceWith(range.from, range.to, aiEditNode)
-  view.dispatch(tr)
+  transaction.setMeta("preventSave", true)
+  transaction.replaceWith(range.from, range.to, aiEditNode)
+  if (!tr) {
+    view.dispatch(transaction)
+  }
   console.log(
     `Applied AI Edit (ID: ${editId}) for Node ID: ${node_id} with children: ${childrenNodes.map((n) => n.type.name).join(", ")} at range [${range.from}, ${range.to}]`,
   )
+  return transaction
 }
 
 /**
