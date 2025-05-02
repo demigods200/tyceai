@@ -2,6 +2,7 @@ import io
 import json
 import logging
 import os
+from io import BytesIO, StringIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import List
@@ -12,6 +13,7 @@ from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
+from pdfminer.high_level import extract_text_to_fp
 from PIL import Image
 
 from models.tiptap.node import Document
@@ -68,56 +70,86 @@ class FileExtraction:
             logger.error(f"An unexpected error occurred during PDF conversion: {e}", exc_info=True)
             raise
 
-    async def extract_file_content(self, file: UploadFile) -> tuple[list[bytes | str], str]:
+    async def extract_text_from_pdf(self, pdf_file: UploadFile) -> str:
+        """Extracts text content from PDF bytes using pdfminer."""
+        try:
+            pdf_content = await pdf_file.read()
+            output_string = StringIO()
+            extract_text_to_fp(BytesIO(pdf_content), output_string)
+            return output_string.getvalue().strip()
+        except Exception as e:
+            logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)
+            return ""
+
+    async def extract_images(self, file: UploadFile) -> list[bytes]:
         """
-        Processes an uploaded file based on its type and returns the processed content.
+        Extracts images from a PDF file.
 
         Args:
             file: The uploaded file object.
 
         Returns:
-            A tuple of:
-            (processed_content: list[bytes | str], suggested_file_extension: str)
-            Examples:
-            - PDF: ([b'...img1_bytes...', b'...img2_bytes...'], '.jpg')
-            - DOCX: (['markdown_content_str', ...], '.md')
-            - TXT: (['markdown_content_str', ...], '.md')
+            A list of image bytes (e.g., JPEGs from PDF pages).
         """
         if not file.filename:
-            logger.error("File provided to process_uploaded_file has no filename.")
+            logger.error("File provided to extract_images has no filename.")
             return []
 
         file_ext = Path(file.filename).suffix.lower()
-        processed_content_list: list[bytes | str] = []
-        processed_extension: str | None = None
         await file.seek(0)
         file_content = await file.read()
         await file.seek(0)
 
-        try:
-            if file_ext == ".pdf":
-                logger.info(f"Converting PDF to images: {file.filename}")
-                processed_extension = ".jpg"
-                image_bytes_list = self._convert_pdf_to_images_bytes(file_content, format="JPEG", quality=85)
-                processed_content_list.extend(image_bytes_list)
-                logger.info(f"Extracted {len(processed_content_list)} images from PDF {file.filename}")
+        image_bytes_list: list[bytes] = []
 
-            elif file_ext in self.non_convertible_extensions:
-                logger.info(f"Passing through text-based file content: {file.filename}")
-                processed_extension = ".md"
-                processed_content_list.append(file_content)
+        if file_ext == ".pdf":
+            logger.info(f"Converting PDF to images for image extraction: {file.filename}")
+            try:
+                image_bytes_list = self._convert_pdf_to_images_bytes(file_content, format="JPEG", quality=85)
+            except Exception as e:
+                logger.error(f"Unexpected error during PDF to image conversion {file.filename}: {e}", exc_info=True)
+                raise HTTPException(status_code=500, detail="Internal server error during PDF conversion")
+        else:
+            logger.debug(f"File type {file_ext} does not support image extraction.")
+
+        return image_bytes_list
+
+    async def extract_markdown(self, file: UploadFile) -> list[str]:
+        """
+        Extracts Markdown from various file types.
+
+        Args:
+            file: The uploaded file object.
+
+        Returns:
+            A list containing the extracted text/Markdown string(s).
+            Usually a list with a single element, but future-proofed.
+        """
+        if not file.filename:
+            logger.error("File provided to extract_markdown has no filename.")
+            return []
+
+        file_ext = Path(file.filename).suffix.lower()
+        await file.seek(0)
+        file_content = await file.read()
+
+        extracted_markdown_list: list[str] = []
+        try:
+            if file_ext in self.non_convertible_extensions:
+                extracted_markdown_list.append(file_content.decode("utf-8"))
 
             elif file_ext == f".{TyceFile.Document}" or file_ext == f".{TyceFile.DocumentTemplate}":
-                logger.info(f"Converting Tiptap file to Markdown: {file.filename}")
-                processed_extension = ".md"
-                tiptap_json = json.loads(file_content.decode("utf-8"))
-                document = Document.model_validate(tiptap_json)
-                markdown_content_str = document.get_markdown()
-                processed_content_list.append(markdown_content_str)
+                try:
+                    tiptap_json = json.loads(file_content.decode("utf-8"))
+                    document = Document.model_validate(tiptap_json)
+                    markdown_content_str = document.get_markdown()
+                    extracted_markdown_list.append(markdown_content_str)
+                except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
+                    logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
+                    raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
 
             elif file_ext.lstrip(".") in self.allowed_extensions:
-                logger.info(f"Converting file with Docling to Markdown: {file.filename}")
-                processed_extension = ".md"
+                # Use a temporary file as Docling works with paths
                 with NamedTemporaryFile(suffix=file_ext, delete=False) as temp_file:
                     temp_file.write(file_content)
                     temp_file_path = temp_file.name
@@ -128,20 +160,19 @@ class FileExtraction:
                         logger.error(f"Docling conversion returned empty result for {file.filename}")
                         raise HTTPException(status_code=500, detail="Document conversion failed (empty result)")
                     markdown_content_str = conv_results.document.export_to_markdown()
-                    processed_content_list.append(markdown_content_str)
+                    extracted_markdown_list.append(markdown_content_str)
                 finally:
                     os.unlink(temp_file_path)
 
             else:
                 logger.warning(f"Unsupported file type for processing: {file.filename} (ext: {file_ext})")
 
-        except ValueError as e:
-            logger.error(f"Conversion error processing {file.filename}: {e}", exc_info=True)
-            raise HTTPException(status_code=400, detail=f"Failed to process file: {e}")
         except HTTPException:
+            # Re-raise HTTP exceptions directly
             raise
         except Exception as e:
-            logger.error(f"Unexpected error processing {file.filename}: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail="Internal server error during file processing")
+            # Catch any other unexpected errors
+            logger.error(f"Unexpected error extracting markdown from {file.filename}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Internal server error during file extraction")
 
-        return processed_content_list, processed_extension
+        return extracted_markdown_list

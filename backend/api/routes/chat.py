@@ -99,6 +99,7 @@ async def upload_chat_attachment(
     original_s3_key = ""
     processed_s3_keys: list[str] = []
     base_processed_path = f"{current_user.id}/chat/processed"
+    file_ext = Path(file.filename).suffix.lower()
 
     file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
 
@@ -127,7 +128,15 @@ async def upload_chat_attachment(
             Bucket=settings.s3_bucket_name, Key=original_s3_key, Body=file_content, ContentType=original_content_type
         )
 
-        processed_contents, processed_extension = await file_extraction_service.extract_file_content(file=file)
+        processed_contents: list[bytes | str] = []
+        processed_extension: str = ""
+
+        if file_ext == ".pdf":
+            processed_contents = await file_extraction_service.extract_images(file=file)
+            processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
+        else:
+            processed_contents = await file_extraction_service.extract_markdown(file=file)
+            processed_extension = ".md"
 
         for content in processed_contents:
             processed_s3_key = f"{base_processed_path}/{uuid.uuid4()}{processed_extension}"

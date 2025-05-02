@@ -144,7 +144,6 @@ class ChatService:
                 selection_from_document=selection_from_document,
                 user_content=msg.content,
             )
-            logger.info(f"text_content: {text_content.strip()}")
 
             content_list = []
             if images_content:

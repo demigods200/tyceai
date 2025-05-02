@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime
-from io import BytesIO, StringIO
+from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import boto3
@@ -10,7 +11,6 @@ from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from litellm import acompletion, embedding
 from numpy._typing import NDArray
-from pdfminer.high_level import extract_text_to_fp
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -105,24 +105,21 @@ class KnowledgeBaseService:
 
     async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> None:
         """Process and ingest a document into the knowledge base."""
-        extracted_contents, file_ext = await self.file_extraction.extract_file_content(file)
+        file_ext = Path(file.filename).suffix.lower()
         # TODO: extrapolate to all contents with chunking
         first_chunk = 0
-        contents = [extracted_contents[first_chunk]]  # right now just pick the first image (full markdown tho)
-        if file_ext == ".jpg" or file_ext == ".jpeg" or file_ext == ".png":
-            base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in contents]
+
+        if file_ext == ".pdf":  # as images
+            extracted_contents = await self.file_extraction.extract_images(file)
+            base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
             embeddings = self.embed_images(base64_urls)
 
-            pdf_bytes = await file.read()
-            output_string = StringIO()
-            extract_text_to_fp(BytesIO(pdf_bytes), output_string)
-            contents = [output_string.getvalue().strip()]
-        elif file_ext == ".md":
-            embeddings = self.embed_texts(contents)
-        else:
-            raise HTTPException(
-                status_code=400, detail=f"Unsupported file type for embedding. Got file extension: {file_ext}"
-            )
+            text_content = await self.file_extraction.extract_text_from_pdf(file)
+            contents = [text_content]
+        else:  # as markdown
+            extracted_contents = await self.file_extraction.extract_markdown(file)
+            embeddings = self.embed_texts(extracted_contents)
+            contents = extracted_contents
 
         title = await self.generate_title(contents[first_chunk])
 
