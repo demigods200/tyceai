@@ -4,7 +4,6 @@ interface BaseMessage {
   id: string
   role: MessageRole
   content: string | null
-  isStreaming: boolean
 }
 
 export interface ToolCall {
@@ -29,6 +28,7 @@ export interface UserMessage extends BaseMessage {
 export interface AssistantMessage extends BaseMessage {
   role: "assistant"
   tool_calls?: ToolCall[] | null
+  isStreaming: boolean
 }
 
 export interface ToolMessage extends BaseMessage {

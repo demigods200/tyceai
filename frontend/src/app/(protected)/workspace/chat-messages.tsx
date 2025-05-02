@@ -70,15 +70,15 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                 }
               }
             }
-            let messageType = "chat"
+            let messageType: "chat" | "edit" = "chat"
 
             try {
               JSON.parse(message.content)
               messageType = "edit"
-            } catch {}
+            } catch { }
 
-            // @ts-expect-error why?
             return (
+              // @ts-expect-error why?
               <Message key={message.id} {...message} {...props} messageType={messageType} isStreaming={isStreaming} />
             )
           })
