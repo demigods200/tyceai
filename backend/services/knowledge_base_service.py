@@ -272,7 +272,7 @@ class KnowledgeBaseService:
         self,
         user_id: str,
         session: AsyncSession,
-        sort_by: ListDocumentsSortBy = ListDocumentsSortBy.UPDATED_AT,
+        sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
         order: OrderDirection = OrderDirection.DESC,
         limit: int | None = None,
     ):

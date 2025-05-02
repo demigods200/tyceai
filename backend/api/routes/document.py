@@ -60,16 +60,14 @@ async def generate_document(
 
 
 @router.post("/import")
-async def import_document(
-    file: Annotated[UploadFile, File()],
-) -> ImportDocumentResponse:
+async def import_document(file: Annotated[UploadFile, File()]) -> ImportDocumentResponse:
     logger.warning(f"file size {file.size}")
     parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
 
 
 @router.post("/convert")
-async def import_document(payload: ConvertDocumentRequest, current_user: SupabaseUser) -> ImportDocumentResponse:
+async def convert_document(payload: ConvertDocumentRequest, current_user: SupabaseUser) -> ImportDocumentResponse:
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
