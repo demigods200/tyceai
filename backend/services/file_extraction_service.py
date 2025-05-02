@@ -45,7 +45,7 @@ class FileExtraction:
             self.doc_converter.initialize_pipeline(format)
 
     def _convert_pdf_to_images_bytes(
-        self, pdf_content: bytes, format: str = "JPEG", quality: int = 85, max_size: tuple[int, int] = (480, 480)
+        self, pdf_content: bytes, format: str = "JPEG", quality: int = 85, max_size: tuple[int, int] = (544, 544)
     ) -> List[bytes]:
         """Converts PDF content (bytes) into a list of image bytes."""
         images_bytes: List[bytes] = []

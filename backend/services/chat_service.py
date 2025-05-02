@@ -1,4 +1,3 @@
-import base64
 import io
 import json
 import logging
@@ -21,6 +20,7 @@ from models.chat import ChatRequest, ToolMessage
 from services.tools import ToolDefinition, edit_tool, edit_tool_fn
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
+from utils.documents import image_bytes_to_base64_uri
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -76,15 +76,6 @@ class ChatService:
             print(f"Error processing file content: {str(e)}")
             raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
-    def image_to_base64_uri(self, image: Image.Image, max_size: tuple[int, int] = (480, 480)) -> str:
-        """Converts a PIL Image object to a base64 data URI using JPEG."""
-        buffered = io.BytesIO()
-        image.thumbnail(max_size, Image.Resampling.LANCZOS)  # lanczos for best image quality
-        image.save(buffered, format="JPEG", quality=90)  # 'quality' doesn't affect # of tokens
-        img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
-        logger.info(f"length of img_str: {len(img_str)}")
-        return f"data:image/jpeg;base64,{img_str}"
-
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
         """Process messages and enhance their content with file attachments and edit file information"""
         for msg in messages:
@@ -107,9 +98,7 @@ class ChatService:
                                         s3_key = image_url.lstrip("/")
                                         response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
                                         image_bytes = response["Body"].read()
-
-                                        image = Image.open(io.BytesIO(image_bytes))
-                                        base64_url = self.image_to_base64_uri(image)
+                                        base64_url = image_bytes_to_base64_uri(image_bytes)
                                         content_with_images.append(
                                             {
                                                 "type": "image_url",
