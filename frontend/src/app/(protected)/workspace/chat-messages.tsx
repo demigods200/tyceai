@@ -70,9 +70,17 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                 }
               }
             }
+            let messageType: "chat" | "edit" = "chat"
 
-            // @ts-expect-error why?
-            return <Message key={message.id} {...message} {...props} />
+            try {
+              JSON.parse(message.content)
+              messageType = "edit"
+            } catch { }
+
+            return (
+              // @ts-expect-error why?
+              <Message key={message.id} {...message} {...props} messageType={messageType} isStreaming={isStreaming} />
+            )
           })
         )}
         {isStreaming && <TyceIcon className="size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />}

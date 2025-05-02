@@ -310,7 +310,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         value={message}
         onChange={(e) => setMessage(e.currentTarget.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (!props.isLoading && e.key === "Enter" && !e.shiftKey) {
             onSend({ message, mode, attachments })
             e.preventDefault()
           }

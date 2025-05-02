@@ -330,6 +330,10 @@ class Page(CustomModel):
     def get_markdown(self):
         return "\n".join(map(lambda x: x.get_markdown(), self.content))
 
+    def get_html(self):
+        html = "\n".join(map(lambda x: x.get_html(), self.content))
+        return html
+
 
 class Document(CustomModel):
     type: Literal["doc"] = Field(default="doc")
@@ -345,6 +349,13 @@ class Document(CustomModel):
             # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
             return "empty content"
         return markdown
+
+    def get_html(self):
+        html = "\n".join(map(lambda x: x.get_html(), self.content))
+        if html == "":
+            # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
+            return "<section></section"
+        return html
 
 
 class Generation(CustomModel):

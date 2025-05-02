@@ -6,9 +6,11 @@ from typing import Any, Callable, Literal
 from uuid import uuid4
 
 import boto3
+import instructor
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
+from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 from PIL import Image
 from sqlalchemy import select
@@ -17,7 +19,7 @@ from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage
-from models.chat import ChatRequest, ToolMessage
+from models.chat import ChatRequest, Edits, ToolMessage
 from services.tools import ToolDefinition, edit_tool, edit_tool_fn
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
@@ -225,6 +227,21 @@ class ChatService:
         elif tool_choice == "edit":
             openai_tool_choice = {"type": "function", "function": {"name": "edit"}}
 
+        message = {"id": str(uuid4()), "role": "assistant", "content": ""}
+
+        if tool_choice == "edit":
+            client = instructor.from_openai(AsyncOpenAI())
+            response = client.create_partial(
+                model=settings.MODEL,
+                messages=formatted_messages,
+                timeout=300,
+                response_model=Edits,
+            )
+            async for w in response:
+                message["content"] = w.model_dump_json()
+                yield message
+            return
+
         response = await acompletion(
             model=settings.MODEL,
             messages=formatted_messages,
@@ -241,7 +258,6 @@ class ChatService:
         current_tool_call = None
         tool_call_id = None
         accumulated_arguments = ""
-        message = {"id": str(uuid4()), "role": "assistant", "content": ""}
 
         async for chunk in response:
             # Handle regular content

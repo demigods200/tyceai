@@ -121,3 +121,21 @@ class ChatAttachmentUploadResponse(BaseModel):
     original_url: str  # S3 key for the original uploaded file
     processed_urls: list[str]  # list of processed S3 keys to images or markdown files
     file_name: str
+
+
+class Edit(BaseModel):
+    node_id: str
+    operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
+    content: str = Field(
+        description="Based on operation_type create HTML markup. DO NOT response with same HTML. DO NOT respond in markdown. if you responded in HTML everytime I will give you $200 bonus else You will be fired and it should not contain same content as before."
+    )
+
+
+class Edits(BaseModel):
+    plan: str = Field(
+        description="You are a document editor. Plan about how you are going to perform the edits. Plan carefully to get best output. Explain your plan"
+    )
+    edits: list[Edit] = Field(
+        description="Follow the plan carefully. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. DO NOT change HTML attributes unless you are asked to edit style the node. Try to match attrs with previous HTML. If user is asking to add something after a node repeat the node before new content"
+    )
+    explanation: str = Field(description="Reflect on the plan based on edits in first person view")

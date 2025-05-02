@@ -17,6 +17,7 @@ from pdfminer.high_level import extract_text_to_fp
 from PIL import Image
 
 from models.tiptap.node import Document
+from services.document_parser import DocumentParser
 from utils.files import TyceFile
 
 logger = logging.getLogger(__name__)

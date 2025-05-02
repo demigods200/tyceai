@@ -65,7 +65,6 @@ const Indentation = Extension.create({
           rightIndent: {
             default: 10,
             parseHTML: (element) => {
-              // throw new Error(element.style)
               return (
                 parseInt(element.style.paddingInlineEnd) || // when you copy paste the content from google docs it's in px. 1px = 15twips
                 parseInt(element.style.getPropertyValue("--right-indent")) // when you parse it from css variable it's in inches. 1in = 1440 twips

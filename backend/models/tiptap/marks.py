@@ -1,6 +1,7 @@
 from typing import Annotated, Final, Literal, override
 
 from pydantic import BeforeValidator, Field
+
 from utils.pydantic import CustomModel, empty_to_none
 
 
@@ -163,18 +164,14 @@ class TextStyle(CustomModel):
     class Attrs(CustomModel):
         color: str | None = Field(default=None, description="hex code of color")
         fontFamily: str | None = Field(default=None)
-        fontSize: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(
-            default=None
-        )
+        fontSize: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
         leftIndent: float | int | None = Field(default=0)
         rightIndent: float | int | None = Field(default=0)
         computedLeftIndent: float | int | None = Field(default=0)
         computedRightIndent: float | int | None = Field(default=0)
         firstLineIndent: float | int | None = Field(default=0)
         generated: bool = Field(default=False)
-        textAlign: Literal["left", "right", "center", "justify"] | None = Field(
-            default=None
-        )
+        textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
 
     type: Literal["textStyle"] = Field(default="textStyle")
     attrs: Attrs
@@ -194,15 +191,4 @@ class TextStyle(CustomModel):
         return hash(self.type)
 
 
-Marks = (
-    Bold
-    | Italic
-    | Underline
-    | Strike
-    | Subscript
-    | Superscript
-    | Highlight
-    | Link
-    | TextStyle
-    | Code
-)
+Marks = Bold | Italic | Underline | Strike | Subscript | Superscript | Highlight | Link | TextStyle | Code
