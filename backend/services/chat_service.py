@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import boto3
 from fastapi import HTTPException, status
+from jinja2 import Template
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
 from PIL import Image
@@ -77,72 +78,107 @@ class ChatService:
             raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
-        """Process messages and enhance their content with file attachments and edit file information"""
+        prompt_template = Template(
+            """
+{%- if attachments %}
+<context_documents>
+{%- for att in attachments %}
+    <attachment_filename>{{ att.filename }}</attachment_filename>
+    <attachment_content>{{ att.content }}</attachment_content>
+{%- endfor %}
+</context_documents>
+{%- endif %}
+{%- if document_to_edit %}
+<document_to_edit>
+    <filepath>{{ document_to_edit.filepath }}</filepath>
+    <file_content>{{ document_to_edit.file_content }}</file_content>
+    <flattened_structure>{{ document_to_edit.flattened_structure }}</flattened_structure>
+</document_to_edit>
+{%- endif %}
+{%- if selection_from_document %}
+<selection_from_document>
+{{ selection_from_document }}
+</selection_from_document>
+{%- endif %}
+<user_instructions>
+{{ user_content }}
+</user_instructions>
+"""
+        )
+
         for msg in messages:
-            if msg.role == "user":
-                prompt_with_attachments = ""
-                if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed"):
-                    attachment_contents: list[str] = []
-                    content_with_images = []
-                    if msg.attachments:
-                        for file_url in msg.attachments:
-                            if file_url not in msg.attachments_processed:
-                                logger.error(f"File URL not found in attachments_processed: {file_url}")
-                                continue
-                            attachment_processed: list[str] = msg.attachments_processed.get(file_url)
-                            if file_url.endswith(".pdf"):
-                                image_urls = attachment_processed
-                                logger.info(f"Processing PDF file: {file_url} with {len(image_urls)} images")
-                                for image_url in image_urls:
-                                    try:
-                                        s3_key = image_url.lstrip("/")
-                                        response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
-                                        image_bytes = response["Body"].read()
-                                        base64_url = image_bytes_to_base64_uri(image_bytes)
-                                        content_with_images.append(
-                                            {
-                                                "type": "image_url",
-                                                "image_url": {"url": base64_url, "detail": self.image_detail},
-                                            }
-                                        )
-                                    except Exception as e:
-                                        logger.error(f"Failed to process image from S3 ({image_url}): {e}")
-                                        continue
-                            else:
-                                logger.info(f"Processing markdown file: {file_url}")
-                                file_content = await self.read_markdown_content(attachment_processed[0])
-                                attachment_contents.append(
-                                    f"<filename>{file_url.split('/')[-1]}</filename>\n"
-                                    + f"<file_content>{file_content}</file_content>"
-                                )
+            if msg.role != "user":
+                continue
 
-                        attachment_contents_str = "\n".join(attachment_contents)
-                        prompt_with_attachments = (
-                            f"<context_documents>\n{attachment_contents_str}\n</context_documents>\n"
-                        )
+            images_content = []
+            attachments = []  # doesn't include PDFs which are processed as images
+            document_to_edit = None
+            selection_from_document = ""
 
-                prompt_with_edit_file = ""
-                if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
-                    prompt_with_edit_file = f"""<document_to_edit>
-                        <filepath>{msg.edit_file}</filepath>
-                        <file_content>{msg.edit_file_md}</file_content>
-                        <flattened_structure>{msg.edit_file_flat_structure}</flattened_structure>
-                    </document_to_edit>\n"""
+            if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed") and msg.attachments:
+                for file_url in msg.attachments:
+                    if file_url not in msg.attachments_processed:
+                        logger.error(f"File URL not found in attachments_processed: {file_url}")
+                        continue
+                    attachment_processed: list[str] = msg.attachments_processed.get(file_url)
+                    if file_url.endswith(".pdf"):
+                        images = await self._process_pdf_attachment(attachment_processed)
+                        images_content.extend(images)
+                    else:
+                        att = await self._get_markdown_attachment_data(file_url, attachment_processed)
+                        attachments.append(att)
 
-                inline_context = ""
-                if msg.inline_context:
-                    inline_context = f"<selection_from_document>{msg.inline_context}</selection_from_document>"
+            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
+                document_to_edit = {
+                    "filepath": msg.edit_file,
+                    "file_content": msg.edit_file_md,
+                    "flattened_structure": msg.edit_file_flat_structure,
+                }
 
-                content_list = []
-                if content_with_images:
-                    content_list.extend(content_with_images)
+            if msg.inline_context:
+                selection_from_document = msg.inline_context
 
-                text_content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{inline_context}\n{msg.content}"
-                content_list.append({"type": "text", "text": text_content})
-                msg.content = content_list
-                logger.info(f"content_list: {len(content_list)}")
+            text_content = prompt_template.render(
+                attachments=attachments,
+                document_to_edit=document_to_edit,
+                selection_from_document=selection_from_document,
+                user_content=msg.content,
+            )
+            logger.info(f"text_content: {text_content.strip()}")
+
+            content_list = []
+            if images_content:
+                content_list.extend(images_content)
+            content_list.append({"type": "text", "text": text_content.strip()})
+            msg.content = content_list
 
         return messages
+
+    async def _process_pdf_attachment(self, image_urls: list[str]) -> list[dict]:
+        images = []
+        for image_url in image_urls:
+            try:
+                s3_key = image_url.lstrip("/")
+                response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+                image_bytes = response["Body"].read()
+                base64_url = image_bytes_to_base64_uri(image_bytes)
+                images.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": base64_url, "detail": self.image_detail},
+                    }
+                )
+            except Exception as e:
+                logger.error(f"Failed to process image from S3 ({image_url}): {e}")
+                continue
+        return images
+
+    async def _get_markdown_attachment_data(self, file_url: str, attachment_processed: list[str]) -> dict:
+        file_content = await self.read_markdown_content(attachment_processed[0])
+        return {
+            "filename": file_url.split("/")[-1],
+            "content": file_content,
+        }
 
     def format_messages_for_completion_api(self, messages: list[ChatMessage]) -> list[ChatCompletionMessageParam]:
         """Format chat messages into the structure required by the LLM Completion API"""
