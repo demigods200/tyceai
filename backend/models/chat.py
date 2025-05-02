@@ -84,8 +84,8 @@ class ToolCall(BaseModel):
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
-    attachments: list[str] | None = None  # list of paths in S3
-    attachments_md: list[str] | None = None  # list of paths in S3 of markdowns of attachments
+    attachments: list[str] | None = None  # list of original paths in S3
+    attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
     edit_file: str | None = None  # path in S3
     edit_file_md: str | None = None  # path to markdown content of the file that is being edited
     edit_file_flat_structure: str | None = None  # path toflat structure of the file to edit
@@ -115,11 +115,11 @@ class UpdateChatMessageRequest(BaseModel):
     content: str
 
 
-class ChatAttachmentResponse(BaseModel):
+class ChatAttachmentUploadResponse(BaseModel):
     """Response model for chat attachment upload and processing"""
 
-    original_url: str
-    markdown_url: str
+    original_url: str  # S3 key for the original uploaded file
+    processed_urls: list[str]  # list of processed S3 keys to images or markdown files
     file_name: str
 
 

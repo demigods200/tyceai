@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 from collections.abc import AsyncGenerator
@@ -7,9 +8,11 @@ from uuid import uuid4
 import boto3
 import instructor
 from fastapi import HTTPException, status
+from jinja2 import Template
 from litellm import acompletion
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -20,6 +23,7 @@ from models.chat import ChatRequest, Edits, ToolMessage
 from services.tools import ToolDefinition, edit_tool, edit_tool_fn
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
+from utils.documents import image_bytes_to_base64_uri
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -37,26 +41,18 @@ class ChatService:
             edit_tool,
         ]
 
+        self.s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+        self.image_detail = "high"
+
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
         return system_prompt
-
-    async def get_template_content(self, template_url: str) -> str:
-        """Fetch template content from S3"""
-        try:
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
-
-            response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
-            return response["Body"].read().decode("utf-8")
-        except Exception as e:
-            print(f"Error reading template from S3: {str(e)}")
-            raise
 
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
@@ -66,23 +62,15 @@ class ChatService:
                 extension = key.split(".")[-1]
                 raise ValueError(f"Unsupported file type: {extension}")
 
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
-
             try:
-                response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
+                response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
                 content = response["Body"].read()
 
                 return content.decode("utf-8")
 
-            except s3_client.exceptions.NoSuchKey:
+            except self.s3_client.exceptions.NoSuchKey:
                 raise HTTPException(status_code=404, detail=f"File not found: {key}")
-            except s3_client.exceptions.NoSuchBucket:
+            except self.s3_client.exceptions.NoSuchBucket:
                 raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.s3_bucket_name}")
 
         except ValueError as e:
@@ -92,40 +80,106 @@ class ChatService:
             raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
-        """Process messages and enhance their content with file attachments and edit file information"""
+        prompt_template = Template(
+            """
+{%- if attachments %}
+<context_documents>
+{%- for att in attachments %}
+    <attachment_filename>{{ att.filename }}</attachment_filename>
+    <attachment_content>{{ att.content }}</attachment_content>
+{%- endfor %}
+</context_documents>
+{%- endif %}
+{%- if document_to_edit %}
+<document_to_edit>
+    <filepath>{{ document_to_edit.filepath }}</filepath>
+    <file_content>{{ document_to_edit.file_content }}</file_content>
+    <flattened_structure>{{ document_to_edit.flattened_structure }}</flattened_structure>
+</document_to_edit>
+{%- endif %}
+{%- if selection_from_document %}
+<selection_from_document>
+{{ selection_from_document }}
+</selection_from_document>
+{%- endif %}
+<user_instructions>
+{{ user_content }}
+</user_instructions>
+"""
+        )
+
         for msg in messages:
-            if msg.role == "user":
-                prompt_with_attachments = ""
-                if hasattr(msg, "attachments") and hasattr(msg, "attachments_md"):
-                    attachment_contents: list[str] = []
-                    if msg.attachments:
-                        for file_url, file_url_md in zip(msg.attachments, msg.attachments_md):
-                            file_content = await self.read_markdown_content(file_url_md)
-                            attachment_contents.append(
-                                f"<filename>{file_url.split('/')[-1]}</filename>\n"
-                                + f"<file_content>{file_content}</file_content>"
-                            )
+            if msg.role != "user":
+                continue
 
-                        attachment_contents_str = "\n".join(attachment_contents)
-                        prompt_with_attachments = (
-                            f"<context_documents>\n{attachment_contents_str}\n</context_documents>\n"
-                        )
+            images_content = []
+            attachments = []  # doesn't include PDFs which are processed as images
+            document_to_edit = None
+            selection_from_document = ""
 
-                prompt_with_edit_file = ""
-                if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
-                    prompt_with_edit_file = f"""<document_to_edit>
-                        <filepath>{msg.edit_file}</filepath>
-                        <file_content>{msg.edit_file_md}</file_content>
-                        <flattened_structure>{msg.edit_file_flat_structure}</flattened_structure>
-                    </document_to_edit>\n"""
+            if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed") and msg.attachments:
+                for file_url in msg.attachments:
+                    if file_url not in msg.attachments_processed:
+                        logger.error(f"File URL not found in attachments_processed: {file_url}")
+                        continue
+                    attachment_processed: list[str] = msg.attachments_processed.get(file_url)
+                    if file_url.endswith(".pdf"):
+                        images = await self._process_pdf_attachment(attachment_processed)
+                        images_content.extend(images)
+                    else:
+                        att = await self._get_markdown_attachment_data(file_url, attachment_processed)
+                        attachments.append(att)
 
-                inline_context = ""
-                if msg.inline_context:
-                    inline_context = f"<selection_from_document>{msg.inline_context}</selection_from_document>"
+            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
+                document_to_edit = {
+                    "filepath": msg.edit_file,
+                    "file_content": msg.edit_file_md,
+                    "flattened_structure": msg.edit_file_flat_structure,
+                }
 
-                msg.content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{inline_context}\n{msg.content}"
+            if msg.inline_context:
+                selection_from_document = msg.inline_context
+
+            text_content = prompt_template.render(
+                attachments=attachments,
+                document_to_edit=document_to_edit,
+                selection_from_document=selection_from_document,
+                user_content=msg.content,
+            )
+
+            content_list = []
+            if images_content:
+                content_list.extend(images_content)
+            content_list.append({"type": "text", "text": text_content.strip()})
+            msg.content = content_list
 
         return messages
+
+    async def _process_pdf_attachment(self, image_urls: list[str]) -> list[dict]:
+        images = []
+        for image_url in image_urls:
+            try:
+                s3_key = image_url.lstrip("/")
+                response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+                image_bytes = response["Body"].read()
+                base64_url = image_bytes_to_base64_uri(image_bytes)
+                images.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": base64_url, "detail": self.image_detail},
+                    }
+                )
+            except Exception as e:
+                logger.error(f"Failed to process image from S3 ({image_url}): {e}")
+                continue
+        return images
+
+    async def _get_markdown_attachment_data(self, file_url: str, attachment_processed: list[str]) -> dict:
+        file_content = await self.read_markdown_content(attachment_processed[0])
+        return {
+            "filename": file_url.split("/")[-1],
+            "content": file_content,
+        }
 
     def format_messages_for_completion_api(self, messages: list[ChatMessage]) -> list[ChatCompletionMessageParam]:
         """Format chat messages into the structure required by the LLM Completion API"""
@@ -197,6 +251,7 @@ class ChatService:
             tool_choice=openai_tool_choice,
             parallel_tool_calls=False,
             timeout=300,
+            stream_options={"include_usage": True},
         )
 
         tool_calls: list[dict[str, Any]] = []
@@ -240,6 +295,11 @@ class ChatService:
                             accumulated_arguments = ""
                     except json.JSONDecodeError:
                         pass
+
+            if hasattr(chunk, "usage") and chunk.usage:
+                logger.info(
+                    f"usage: prompt_tokens: {chunk.usage.prompt_tokens}, completion_tokens: {chunk.usage.completion_tokens}"
+                )
 
     async def generate_tool_messages(self, tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Execute tool calls and yield all results at once
@@ -301,7 +361,7 @@ class ChatService:
                 role=chat_request.role,
                 content=chat_request.content,
                 attachments=chat_request.attachments,
-                attachments_md=chat_request.attachments_md,
+                attachments_processed=chat_request.attachments_processed,
                 edit_file=chat_request.edit_file,
                 edit_file_md=chat_request.edit_file_md,
                 edit_file_flat_structure=chat_request.edit_file_flat_structure,

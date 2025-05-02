@@ -9,11 +9,11 @@ This is the backend API for the Tyce project built with FastAPI.
 - Docker and Docker Compose
 
 ## Installation
-
-1. Install Poetry (if not already installed), by following the instructions [here](https://python-poetry.org/docs/#installation).
+0. (ON MACOS ONLY!) install poppler for `pdf2image` package: `brew install poppler`
+1. Install uv (if not already installed) by following the instructions [here](https://github.com/astral-sh/uv#installation).
 2. Install the dependencies:
-   `poetry install`
-3. Create `.env` file by copying `.env.example` and filling in the values.
+   `uv venv` (and activate the environment)
+3. Create a `.env` file by copying `.env.example` and filling in the values.
 
 ## Running locally
 

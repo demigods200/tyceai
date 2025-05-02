@@ -8,14 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from config import settings
 
-POOL_RECYCLE_SECONDS = 300  # not sure if this helps with /chat/send connection issues
-
 engine = create_async_engine(
     settings.database_url,
     pool_size=settings.DB_POOL_SIZE,
     max_overflow=settings.DB_POOL_SIZE * 2,
     pool_pre_ping=True,
-    pool_recycle=POOL_RECYCLE_SECONDS,
     echo=False,
 )
 

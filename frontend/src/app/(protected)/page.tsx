@@ -42,7 +42,7 @@ export default async function Home() {
     <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4 py-12">
       <div className="w-full max-w-4xl">
         <h1 className="mb-16 text-center text-3xl font-semibold text-[#08091b]">
-          {salutation}, How can I help you today?
+          {salutation}, how can I help you today?
         </h1>
 
         <div className="mb-32 grid grid-cols-1 gap-6 md:grid-cols-2 w-4/5 mx-auto">
