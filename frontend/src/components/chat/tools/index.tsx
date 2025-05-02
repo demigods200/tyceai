@@ -1,11 +1,9 @@
 import type { ToolMessage as ToolMessageType } from "@/types/chat"
 
-import EditTool from "./EditTool"
 import KnowledgeBaseTool from "./KnowledgeBaseTool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,
-  edit: EditTool,
 }
 
 export type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }

@@ -138,4 +138,4 @@ class Edits(BaseModel):
     edits: list[Edit] = Field(
         description="Follow the plan carefully. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. DO NOT change HTML attributes unless you are asked to edit style the node. Try to match attrs with previous HTML. If user is asking to add something after a node repeat the node before new content"
     )
-    explaination: str = Field(description="Reflect on the plan based on edits in first person view")
+    explanation: str = Field(description="Reflect on the plan based on edits in first person view")

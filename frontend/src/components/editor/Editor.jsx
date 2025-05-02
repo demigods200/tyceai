@@ -9,12 +9,7 @@ import { useCurrentEditor } from "@tiptap/react"
 import { generateSlug } from "random-word-slugs"
 
 import { Spinner } from "@/components/ui/spinner"
-import {
-  applyEditOperation,
-  getFlatContentOnPageLevel,
-  getNodeIdsOnPageLevel,
-  rejectAIEditsInJSON,
-} from "@/lib/aiEditUtils"
+import { getFlatContentOnPageLevel, getNodeIdsOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import AIEditNavigation from "./AIEditNavigation"
@@ -290,26 +285,6 @@ export default function Editor({ documentUrl }) {
     return null
   }
 
-  function EditOperationsProcessor() {
-    const { editor } = useCurrentEditor()
-    const editOperations = useEditorStore((state) => state.editOperations)
-    const clearEditOperations = useEditorStore((state) => state.clearEditOperations)
-
-    useEffect(() => {
-      if (!editor || !editOperations.length) return
-
-      // Process all pending edit operations
-      editOperations.forEach((operation) => {
-        applyEditOperation(editor, operation)
-      })
-
-      // Clear the operations after processing
-      clearEditOperations()
-    }, [editor, editOperations, clearEditOperations])
-
-    return null
-  }
-
   const menuActions = <div className="flex items-center"></div>
 
   const fileName = documentUrl?.split("/").pop().split(".")[0] ?? "New Document"
@@ -318,7 +293,6 @@ export default function Editor({ documentUrl }) {
     <div className="flex flex-col h-full relative">
       <TiptapEditor content={initialContent} fileName={fileName} onRename={onRename} menuActions={menuActions}>
         <AutoSave />
-        {/* <EditOperationsProcessor /> */}
         {/* <DevTools /> */}
       </TiptapEditor>
       <AIEditNavigation />

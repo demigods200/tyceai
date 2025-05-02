@@ -55,6 +55,5 @@ export const AIEdit = Node.create({
 
   addProseMirrorPlugins() {
     return []
-    // return [AIEditPlugin({ editor: this.editor })]
   },
 })

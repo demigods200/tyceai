@@ -1,3 +1,4 @@
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import DOMPurify from "dompurify"
 
@@ -9,16 +10,19 @@ type Edit = { node_id: string; operation_type: "add" | "delete" | "replace"; con
 
 export default function EditToolV2({
   edits,
-  explaination,
+  explanation,
   plan,
   isStreaming,
 }: {
   edits: Edit[]
   plan: string
-  explaination: string
+  explanation: string
   isStreaming: boolean
 }) {
   const editor = useEditorStore((state) => state.editor)
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const router = useRouter()
 
   return (
     <div className="flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-lg">
@@ -67,13 +71,19 @@ export default function EditToolV2({
                 tr = applyEditOperation(editor, edit, tr)
               }
               editor.view.dispatch(tr)
+
+              const params = new URLSearchParams(searchParams.toString())
+              if (params.get("mode") === "chat") {
+                params.set("mode", "both")
+                router.replace(pathname + "?" + params.toString())
+              }
             }}>
             Apply All
           </Button>
         </div>
       )}
 
-      {explaination}
+      {explanation}
     </div>
   )
 }

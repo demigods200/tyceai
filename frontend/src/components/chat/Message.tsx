@@ -1,7 +1,7 @@
 "use client"
 
 import type { AssistantMessage, ChatMessage, ToolMessage as ToolMessageType, UserMessage } from "@/types/chat"
-import { IconFile } from "@tabler/icons-react"
+import { IconArrowForward, IconFile } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
 import ChatMarkdown from "./ChatMarkdown"
@@ -56,11 +56,18 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   )
 }
 
-function UserMessage({ content, attachments: attachmentFiles }: UserMessage) {
+function UserMessage({ content, attachments: attachmentFiles, edit_file }: UserMessage) {
   return (
     <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
       <div className="flex flex-col">
         <div>{content}</div>
+        {edit_file && (
+          <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+            <IconArrowForward className="size-4" />
+            <span className="text-xs text-gray-700 truncate">{edit_file.split("/").at(-1)}</span>
+          </div>
+        )}
+
         {attachmentFiles?.length > 0 && (
           <div className="w-full flex flex-wrap gap-2 pt-4">
             {attachmentFiles.map((file, index) => (
