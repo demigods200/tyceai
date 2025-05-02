@@ -1,7 +1,9 @@
-import asyncio
 import json
 import logging
+import mimetypes
+import uuid
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import boto3
@@ -13,9 +15,9 @@ from sqlalchemy.orm import joinedload
 from config import settings
 from db.models import Chat, ChatMessage
 from db.session import AsyncSessionLocal, DatabaseSession
-from models.chat import ChatAttachmentResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
-from services.document_service import DocumentService
+from services.file_extraction_service import FileExtraction
 from tools.knowledge_base import knowledge_base_tool
 from utils.supabase import SupabaseUser
 
@@ -90,7 +92,17 @@ async def upload_chat_attachment(
     file: UploadFile,
     current_user: SupabaseUser,
     request: Request,
-) -> ChatAttachmentResponse:
+) -> ChatAttachmentUploadResponse:
+    if not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Filename cannot be empty")
+
+    original_s3_key = ""
+    processed_s3_keys: list[str] = []
+    base_processed_path = f"{current_user.id}/chat/processed"
+    file_ext = Path(file.filename).suffix.lower()
+
+    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+
     try:
         s3_client = boto3.client(
             "s3",
@@ -99,28 +111,67 @@ async def upload_chat_attachment(
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
+    except Exception as e:
+        logger.error(f"Failed to initialize S3 client: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Internal server error initializing storage connection")
 
-        assert file.filename is not None
-
-        document_service = DocumentService(file_extraction=request.app.state.file_extraction)
-        markdown_content = await document_service.convert_file_to_markdown(file)
-
+    try:
+        file_content = await file.read()
         await file.seek(0)
-        content = await file.read()
 
-        s3_key = "/".join([current_user.id, "chat", "original", file.filename])
-        s3_markdown_key = "/".join([current_user.id, "chat", "markdown", file.filename.rsplit(".", 1)[0] + ".md"])
+        original_s3_key = f"{current_user.id}/chat/original/{file.filename}"
+        original_content_type = (
+            file.content_type or mimetypes.guess_type(file.filename)[0] or "application/octet-stream"
+        )
 
-        s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_key, Body=content)
-        s3_client.put_object(Bucket=settings.s3_bucket_name, Key=s3_markdown_key, Body=markdown_content)
+        s3_client.put_object(
+            Bucket=settings.s3_bucket_name, Key=original_s3_key, Body=file_content, ContentType=original_content_type
+        )
 
-        return ChatAttachmentResponse(
-            original_url=s3_key,
-            markdown_url=s3_markdown_key,
+        processed_contents: list[bytes | str] = []
+        processed_extension: str = ""
+
+        if file_ext == ".pdf":
+            processed_contents = await file_extraction_service.extract_images(file=file)
+            processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
+        else:
+            processed_contents = await file_extraction_service.extract_markdown(file=file)
+            processed_extension = ".md"
+
+        for content in processed_contents:
+            processed_s3_key = f"{base_processed_path}/{uuid.uuid4()}{processed_extension}"
+            processed_content_type = mimetypes.guess_type(f"file{processed_extension}")[0]
+            if not processed_content_type:
+                processed_content_type = "application/octet-stream" if isinstance(content, bytes) else "text/plain"
+
+            try:
+                s3_client.put_object(
+                    Bucket=settings.s3_bucket_name,
+                    Key=processed_s3_key,
+                    Body=content,
+                    ContentType=processed_content_type,
+                )
+                processed_s3_keys.append(processed_s3_key)
+            except Exception as upload_err:
+                logger.error(f"Failed to upload processed content to {processed_s3_key}: {upload_err}", exc_info=True)
+                raise HTTPException(status_code=500, detail="Failed to upload processed file content")
+
+        logger.info(f"Successfully uploaded {len(processed_s3_keys)} processed file(s) for {file.filename}.")
+
+        return ChatAttachmentUploadResponse(
+            original_url=original_s3_key,
+            processed_urls=processed_s3_keys,
             file_name=file.filename,
         )
+
+    except HTTPException as http_exc:
+        logger.error(f"HTTP error during upload/processing for {file.filename}: {http_exc.detail}")
+        raise http_exc
     except Exception as e:
-        logger.error(f"Error processing upload for file {file.filename}, user {current_user.id}: {e}", exc_info=True)
+        logger.error(
+            f"Unexpected error during upload/processing for file {file.filename}, user {current_user.id}: {e}",
+            exc_info=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {file.filename}"
         )

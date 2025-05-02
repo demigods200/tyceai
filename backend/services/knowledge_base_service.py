@@ -1,9 +1,11 @@
 import logging
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 import boto3
+import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
@@ -11,7 +13,6 @@ from litellm import acompletion, embedding
 from numpy._typing import NDArray
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import NoResultFound
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
@@ -25,6 +26,8 @@ from models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from services.file_extraction_service import FileExtraction
+from utils.constants import EMBEDDING_DIMENSION
+from utils.documents import image_bytes_to_base64_uri
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +37,7 @@ class KnowledgeBaseService:
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.initial_limit = initial_limit  # number of results to fetch from each search method
+        self.co_client = cohere.ClientV2(api_key=settings.COHERE_API_KEY)
 
     def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> NDArray[Any]:
         input_token_limit = {
@@ -47,6 +51,34 @@ class KnowledgeBaseService:
 
         response = embedding(model=model_name, input=[text])
         return np.array(response["data"][0]["embedding"])
+
+    def embed_texts(self, texts: list[str], model_name: str = "embed-v4.0") -> list[list[float]] | None:
+        try:
+            response = self.co_client.embed(
+                model=model_name,
+                texts=texts,
+                input_type="search_document",
+                embedding_types=["float"],
+                output_dimension=EMBEDDING_DIMENSION,
+            )
+            return response.embeddings.float
+        except Exception as e:
+            logger.error(f"Error embedding texts: {e}", exc_info=True)
+            return None
+
+    def embed_images(self, image_uris: list[str], model_name: str = "embed-v4.0") -> list[list[float]] | None:
+        try:
+            response = self.co_client.embed(
+                model=model_name,
+                images=image_uris,
+                input_type="image",
+                embedding_types=["float"],
+                output_dimension=EMBEDDING_DIMENSION,
+            )
+            return response.embeddings.float
+        except Exception as e:
+            logger.error(f"Error embedding images: {e}", exc_info=True)
+            return None
 
     async def generate_title(self, content: str, max_chars: int = 80) -> str:
         """Generate a title for the document using AI."""
@@ -73,17 +105,30 @@ class KnowledgeBaseService:
 
     async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> None:
         """Process and ingest a document into the knowledge base."""
-        content = await self.file_extraction.convert_file_to_markdown(file)
-        embedding = self.generate_embedding(content)
+        file_ext = Path(file.filename).suffix.lower()
+        # TODO: extrapolate to all contents with chunking
+        first_chunk = 0
 
-        title = await self.generate_title(content)
+        if file_ext == ".pdf":  # as images
+            extracted_contents = await self.file_extraction.extract_images(file)
+            base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
+            embeddings = self.embed_images(base64_urls)
+
+            text_content = await self.file_extraction.extract_text_from_pdf(file)
+            contents = [text_content]
+        else:  # as markdown
+            extracted_contents = await self.file_extraction.extract_markdown(file)
+            embeddings = self.embed_texts(extracted_contents)
+            contents = extracted_contents
+
+        title = await self.generate_title(contents[first_chunk])
 
         stmt = insert(KnowledgeBaseDocument).values(
             file_path=s3_key,
             file_name=file.filename,
             title=title,
-            content=content,
-            embedding=embedding,
+            content=contents[first_chunk],  # this column will be used to keyword search extraction
+            embedding=embeddings[first_chunk],
         )
         stmt = stmt.on_conflict_do_update(
             index_elements=[KnowledgeBaseDocument.file_path],

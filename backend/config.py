@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     MODEL: str
     OPENAI_API_KEY: str
     ANTHROPIC_API_KEY: str
+    COHERE_API_KEY: str
     LITELLM_LOG: str
 
     AWS_ACCESS_KEY_ID: str

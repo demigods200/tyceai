@@ -1,11 +1,13 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from utils.constants import EMBEDDING_DIMENSION
 
 
 class Base(DeclarativeBase):
@@ -44,7 +46,7 @@ class KnowledgeBaseDocument(Base):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
-    embedding: Mapped[list[float]] = mapped_column(Vector(3072), nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
@@ -72,10 +74,13 @@ class ChatMessage(Base):
 
     # for role="user" message, our custom added fields, i.e. not native to OpenAI API
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
-    attachments_md: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
-    edit_file: Mapped[str] = mapped_column(nullable=True)
-    edit_file_md: Mapped[str] = mapped_column(nullable=True)
-    edit_file_flat_structure: Mapped[str] = mapped_column(nullable=True)
+    # Stores processed outputs linked to the original S3 key
+    # Example: {"s3://.../original/file.docx": ["s3://.../processed/abc123-abc123.md"],
+    #           "s3://.../original/file.pdf": ["s3://.../processed/qwe123-qwe123.jpg", ...]}
+    attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
+    edit_file: Mapped[str | None] = mapped_column(nullable=True)
+    edit_file_md: Mapped[str | None] = mapped_column(nullable=True)
+    edit_file_flat_structure: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)
 
     # for role="assistant" message

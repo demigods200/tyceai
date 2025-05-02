@@ -8,7 +8,6 @@ from api.routes import ai, chat, document, google, hello, knowledge_base_documen
 from config import settings
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
-from utils.model_artifacts import download_model_artifacts
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -17,11 +16,6 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Application startup...")
-
-    if not download_model_artifacts():
-        logger.warning(
-            "Failed to download required model artifacts during startup. Will default to downloading models from HuggingFace."
-        )
 
     try:
         app.state.file_extraction = FileExtraction()
