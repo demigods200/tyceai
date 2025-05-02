@@ -8,6 +8,9 @@ LABEL version="0.1.0"
 
 WORKDIR /app
 
+# Install poppler-utils which is required by pdf2image package
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils
+
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen
 

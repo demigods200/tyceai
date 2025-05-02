@@ -1,10 +1,10 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -72,10 +72,13 @@ class ChatMessage(Base):
 
     # for role="user" message, our custom added fields, i.e. not native to OpenAI API
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
-    attachments_md: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
-    edit_file: Mapped[str] = mapped_column(nullable=True)
-    edit_file_md: Mapped[str] = mapped_column(nullable=True)
-    edit_file_flat_structure: Mapped[str] = mapped_column(nullable=True)
+    # Stores processed outputs linked to the original S3 key
+    # Example: {"s3://.../original/file.docx": ["s3://.../markdown/file.md"],
+    #           "s3://.../original/file.pdf": ["s3://.../pdf_images/file/page_1.jpg", ...]}
+    attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
+    edit_file: Mapped[str | None] = mapped_column(nullable=True)
+    edit_file_md: Mapped[str | None] = mapped_column(nullable=True)
+    edit_file_flat_structure: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)
 
     # for role="assistant" message

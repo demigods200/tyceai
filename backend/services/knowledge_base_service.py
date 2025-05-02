@@ -73,16 +73,16 @@ class KnowledgeBaseService:
 
     async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> None:
         """Process and ingest a document into the knowledge base."""
-        content = await self.file_extraction.convert_file_to_markdown(file)
-        embedding = self.generate_embedding(content)
+        content, file_ext = await self.file_extraction.extract_file_content(file)
+        embedding = self.generate_embedding(content[0])
 
-        title = await self.generate_title(content)
+        title = await self.generate_title(content[0])
 
         stmt = insert(KnowledgeBaseDocument).values(
             file_path=s3_key,
             file_name=file.filename,
             title=title,
-            content=content,
+            content=content[0],
             embedding=embedding,
         )
         stmt = stmt.on_conflict_do_update(

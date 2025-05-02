@@ -8,7 +8,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDownloadUrl } from "@/services/s3Service"
-import { ChatMessage } from "@/types/chat"
+import { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
@@ -43,17 +43,18 @@ import KnowledgeBaseSelector from "./knowledge-base-selector"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
+type Attachment = {
+  name: string
+  status: "uploading" | "completed" | "error"
+  original_url: string | null
+  processed_urls: string[] | null
+}
+
 type Props = {
   message?: string
   placeholder?: string
   isLoading: boolean
   sendMessage: ReturnType<typeof useChat>["sendMessage"]
-  attachments?: {
-    name: string
-    filepath: string
-    filepath_md: string
-    status: "uploading" | "completed"
-  }[]
 }
 
 export default withSuspense(function ComposeMessage(props: Props) {
@@ -61,7 +62,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState(props.message ?? "")
   const [picker, setPicker] = useState<"drive" | "knowledge-base">()
-  const [attachments, setAttachments] = useState(props.attachments ?? [])
+  const [attachments, setAttachments] = useState<Attachment[]>([])
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const token = useGoogleToken()
@@ -77,22 +78,27 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }
 
   const addAttachments = useCallback(async (files: File[]) => {
-    setAttachments((old) =>
-      old.concat(files.map((file) => ({ name: file.name, filepath: "", filepath_md: "", status: "uploading" }))),
-    )
+    const newUploadingAttachments = files.map((file) => ({
+      name: file.name,
+      status: "uploading" as const,
+      original_url: null,
+      processed_urls: null,
+    }))
+    setAttachments((old) => old.concat(newUploadingAttachments))
+
     for (const file of files) {
       const formData = new FormData()
       formData.set("file", file)
       const response = await apiClient
         .post(`chat/upload`, { body: formData, timeout: 60000 })
-        .json<{ file_name: string; original_url: string; markdown_url: string }>()
+        .json<{ file_name: string; original_url: string; processed_urls: string[] }>()
       setAttachments((old) =>
         old.map((oldFile) =>
           oldFile.name == response.file_name
             ? {
                 name: response.file_name,
-                filepath: response.original_url,
-                filepath_md: response.markdown_url,
+                original_url: response.original_url,
+                processed_urls: response.processed_urls,
                 status: "completed",
               }
             : oldFile,
@@ -159,11 +165,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  async function onSend(args: {
-    message: string
-    mode: string
-    attachments: Array<{ name: string; filepath: string; filepath_md: string }>
-  }) {
+  async function onSend(args: { message: string; mode: string; attachments: Attachment[] }) {
     let chatId = searchParams.get("chatId")
 
     if (!chatId) {
@@ -181,12 +183,12 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
     // at this point chatId exists
 
-    const payload: ChatMessage = {
+    const payload: UserMessage = {
       id: crypto.randomUUID(),
       role: "user" as const,
       content: args.message,
-      attachments: args.attachments.map(({ filepath }) => filepath),
-      attachments_md: args.attachments.map(({ filepath_md }) => filepath_md),
+      attachments: args.attachments.map(({ original_url }) => original_url),
+      attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
     if (mode === "edit") {
@@ -195,21 +197,31 @@ export default withSuspense(function ComposeMessage(props: Props) {
         type: "application/json",
       })
       formData.set("file", file)
-      const response = await apiClient
-        .post(`chat/upload`, { body: formData, timeout: 60000 })
-        .json<{ file_name: string; original_url: string; markdown_url: string }>()
-      payload.edit_file = response.original_url
-      payload.edit_file_md = response.markdown_url
-      payload.edit_file_flat_structure = editorFlatContent
-    }
+      try {
+        const response = await apiClient
+          .post(`chat/upload`, { body: formData, timeout: 60000 })
+          .json<{ file_name: string; original_url: string; processed_urls: Record<string, string[]> }>()
 
-    if (documentContext) {
-      payload.inline_context = documentContext.context
+        payload.edit_file = response.original_url
+        const mdUrl = Object.values(response.processed_urls)
+          .flat()
+          .find((url) => url.endsWith(".md"))
+        payload.edit_file_md = mdUrl
+        payload.edit_file_flat_structure = editorFlatContent
+
+        if (documentContext) {
+          payload.inline_context = documentContext.context
+        }
+      } catch (error) {
+        console.error("Failed to upload document context for edit mode:", error)
+        return
+      }
     }
 
     props.sendMessage(chatId, payload, mode)
     setMessage("")
     setAttachments([])
+    setDocumentContext(null)
   }
 
   return (
@@ -280,7 +292,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 variant="secondary"
                 className="size-6"
                 onClick={() => {
-                  setAttachments((oldAttch) => oldAttch.filter((attch) => attch.filepath !== attachment.filepath))
+                  setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
                 }}>
                 {attachment.status === "uploading" ? (
                   <IconLoader2 className="animate-spin" />
@@ -399,7 +411,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           size="icon"
           variant="primary"
           className="size-8 ml-auto rounded-lg"
-          disabled={props.isLoading || Boolean(attachments.find((attch) => attch.status === "uploading")) || !message}
+          disabled={props.isLoading || attachments.some((att) => att.status === "uploading") || !message}
           onClick={() => onSend({ message, mode, attachments })}>
           {props.isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
         </Button>

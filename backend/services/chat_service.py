@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 import logging
 from collections.abc import AsyncGenerator
@@ -8,6 +10,7 @@ import boto3
 from fastapi import HTTPException, status
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -35,26 +38,18 @@ class ChatService:
             edit_tool,
         ]
 
+        self.s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+        self.image_detail = "high"
+
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
         return system_prompt
-
-    async def get_template_content(self, template_url: str) -> str:
-        """Fetch template content from S3"""
-        try:
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
-
-            response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=template_url)
-            return response["Body"].read().decode("utf-8")
-        except Exception as e:
-            print(f"Error reading template from S3: {str(e)}")
-            raise
 
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
@@ -64,23 +59,15 @@ class ChatService:
                 extension = key.split(".")[-1]
                 raise ValueError(f"Unsupported file type: {extension}")
 
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
-
             try:
-                response = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
+                response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
                 content = response["Body"].read()
 
                 return content.decode("utf-8")
 
-            except s3_client.exceptions.NoSuchKey:
+            except self.s3_client.exceptions.NoSuchKey:
                 raise HTTPException(status_code=404, detail=f"File not found: {key}")
-            except s3_client.exceptions.NoSuchBucket:
+            except self.s3_client.exceptions.NoSuchBucket:
                 raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.s3_bucket_name}")
 
         except ValueError as e:
@@ -89,20 +76,56 @@ class ChatService:
             print(f"Error processing file content: {str(e)}")
             raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
+    def image_to_base64_uri(self, image: Image.Image, max_size: tuple[int, int] = (480, 480)) -> str:
+        """Converts a PIL Image object to a base64 data URI using JPEG."""
+        buffered = io.BytesIO()
+        image.thumbnail(max_size, Image.Resampling.LANCZOS)  # lanczos for best image quality
+        image.save(buffered, format="JPEG", quality=90)  # 'quality' doesn't affect # of tokens
+        img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
+        logger.info(f"length of img_str: {len(img_str)}")
+        return f"data:image/jpeg;base64,{img_str}"
+
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
         """Process messages and enhance their content with file attachments and edit file information"""
         for msg in messages:
             if msg.role == "user":
                 prompt_with_attachments = ""
-                if hasattr(msg, "attachments") and hasattr(msg, "attachments_md"):
+                if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed"):
                     attachment_contents: list[str] = []
+                    content_with_images = []
                     if msg.attachments:
-                        for file_url, file_url_md in zip(msg.attachments, msg.attachments_md):
-                            file_content = await self.read_markdown_content(file_url_md)
-                            attachment_contents.append(
-                                f"<filename>{file_url.split('/')[-1]}</filename>\n"
-                                + f"<file_content>{file_content}</file_content>"
-                            )
+                        for file_url in msg.attachments:
+                            if file_url not in msg.attachments_processed:
+                                logger.error(f"File URL not found in attachments_processed: {file_url}")
+                                continue
+                            attachment_processed: list[str] = msg.attachments_processed.get(file_url)
+                            if file_url.endswith(".pdf"):
+                                image_urls = attachment_processed
+                                logger.info(f"Processing PDF file: {file_url} with {len(image_urls)} images")
+                                for image_url in image_urls:
+                                    try:
+                                        s3_key = image_url.lstrip("/")
+                                        response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+                                        image_bytes = response["Body"].read()
+
+                                        image = Image.open(io.BytesIO(image_bytes))
+                                        base64_url = self.image_to_base64_uri(image)
+                                        content_with_images.append(
+                                            {
+                                                "type": "image_url",
+                                                "image_url": {"url": base64_url, "detail": self.image_detail},
+                                            }
+                                        )
+                                    except Exception as e:
+                                        logger.error(f"Failed to process image from S3 ({image_url}): {e}")
+                                        continue
+                            else:
+                                logger.info(f"Processing markdown file: {file_url}")
+                                file_content = await self.read_markdown_content(attachment_processed[0])
+                                attachment_contents.append(
+                                    f"<filename>{file_url.split('/')[-1]}</filename>\n"
+                                    + f"<file_content>{file_content}</file_content>"
+                                )
 
                         attachment_contents_str = "\n".join(attachment_contents)
                         prompt_with_attachments = (
@@ -121,7 +144,14 @@ class ChatService:
                 if msg.inline_context:
                     inline_context = f"<selection_from_document>{msg.inline_context}</selection_from_document>"
 
-                msg.content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{inline_context}\n{msg.content}"
+                content_list = []
+                if content_with_images:
+                    content_list.extend(content_with_images)
+
+                text_content = f"{prompt_with_attachments}{prompt_with_edit_file}\n\n{inline_context}\n{msg.content}"
+                content_list.append({"type": "text", "text": text_content})
+                msg.content = content_list
+                logger.info(f"content_list: {len(content_list)}")
 
         return messages
 
@@ -180,6 +210,7 @@ class ChatService:
             tool_choice=openai_tool_choice,
             parallel_tool_calls=False,
             timeout=300,
+            stream_options={"include_usage": True},
         )
 
         tool_calls: list[dict[str, Any]] = []
@@ -224,6 +255,11 @@ class ChatService:
                             accumulated_arguments = ""
                     except json.JSONDecodeError:
                         pass
+
+            if hasattr(chunk, "usage") and chunk.usage:
+                logger.info(
+                    f"usage: prompt_tokens: {chunk.usage.prompt_tokens}, completion_tokens: {chunk.usage.completion_tokens}"
+                )
 
     async def generate_tool_messages(self, tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Execute tool calls and yield all results at once
@@ -285,7 +321,7 @@ class ChatService:
                 role=chat_request.role,
                 content=chat_request.content,
                 attachments=chat_request.attachments,
-                attachments_md=chat_request.attachments_md,
+                attachments_processed=chat_request.attachments_processed,
                 edit_file=chat_request.edit_file,
                 edit_file_md=chat_request.edit_file_md,
                 edit_file_flat_structure=chat_request.edit_file_flat_structure,
