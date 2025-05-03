@@ -234,7 +234,7 @@ export default function FileManager() {
               onClick={() => {
                 setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
               }}>
-              Last Update
+              Last Updated
               {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
             </Button>
             <div className="w-10"></div>

@@ -39,19 +39,6 @@ class KnowledgeBaseService:
         self.initial_limit = initial_limit  # number of results to fetch from each search method
         self.co_client = cohere.ClientV2(api_key=settings.COHERE_API_KEY)
 
-    def generate_embedding(self, text: str, model_name: str = "text-embedding-3-large") -> NDArray[Any]:
-        input_token_limit = {
-            "text-embedding-3-large": 8191,
-            "text-embedding-3-small": 8191,
-        }
-        max_chars = input_token_limit[model_name] * 3  # TODO: assume 3 tokens per char for now
-        if len(text) > max_chars:
-            logger.info(f"Truncating input text for embedding generation from {len(text)} to {max_chars} characters.")
-            text = text[:max_chars]
-
-        response = embedding(model=model_name, input=[text])
-        return np.array(response["data"][0]["embedding"])
-
     def embed_texts(self, texts: list[str], model_name: str = "embed-v4.0") -> list[list[float]] | None:
         try:
             response = self.co_client.embed(
@@ -61,7 +48,7 @@ class KnowledgeBaseService:
                 embedding_types=["float"],
                 output_dimension=EMBEDDING_DIMENSION,
             )
-            return response.embeddings.float
+            return np.array(response.embeddings.float)
         except Exception as e:
             logger.error(f"Error embedding texts: {e}", exc_info=True)
             return None
@@ -75,7 +62,7 @@ class KnowledgeBaseService:
                 embedding_types=["float"],
                 output_dimension=EMBEDDING_DIMENSION,
             )
-            return response.embeddings.float
+            return np.array(response.embeddings.float)
         except Exception as e:
             logger.error(f"Error embedding images: {e}", exc_info=True)
             return None
@@ -210,16 +197,16 @@ class KnowledgeBaseService:
     async def search_documents(
         self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> SearchKnowledgeBaseResponse:
-        query_embedding = self.generate_embedding(query.query_text)
+        query_embedding = self.embed_texts([query.query_text])[0]
 
         hybrid_query = text(
             """
             WITH semantic_search AS (
                 SELECT file_path,
-                    RANK() OVER (ORDER BY embedding <=> :embedding) AS rank
+                    RANK() OVER (ORDER BY embedding <=> :query_embedding) AS rank
                 FROM knowledge_base_documents
                 WHERE file_path LIKE :user_id
-                ORDER BY embedding <=> :embedding
+                ORDER BY embedding <=> :query_embedding
                 LIMIT :initial_limit
             ),
             keyword_search AS (
@@ -257,7 +244,7 @@ class KnowledgeBaseService:
             hybrid_query,
             {
                 "query": query.query_text,
-                "embedding": query_embedding,
+                "query_embedding": query_embedding,
                 "k": self.k,
                 "user_id": user_id + "/%",
                 "initial_limit": self.initial_limit,
