@@ -73,8 +73,11 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
             let messageType: "chat" | "edit" = "chat"
 
             try {
-              JSON.parse(message.content)
-              messageType = "edit"
+              // TODO: return the messageType or tool type from the /chat/send endpoint!
+              const edits = JSON.parse(message.content)
+              if (edits.plan) {
+                messageType = "edit"
+              }
             } catch { }
 
             return (

@@ -78,7 +78,7 @@ export default function EditToolV2({
                 router.replace(pathname + "?" + params.toString())
               }
             }}>
-            Apply All
+            Apply
           </Button>
         </div>
       )}
