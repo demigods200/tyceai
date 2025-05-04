@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
-import { S3FolderExtensions } from "@/services/s3Service"
+import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -138,7 +138,7 @@ export default function FileManager() {
                   className="absolute inset-0 opacity-0"
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                   multiple
-                  accept={S3FolderExtensions[currentPath.at(0)]?.map((ext) => `.${ext}`).join(",")}
+                  accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
                 />
                 <IconFile />
                 Upload File

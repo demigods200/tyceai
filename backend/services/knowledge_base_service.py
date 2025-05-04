@@ -2,15 +2,13 @@ import logging
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Any
 
 import boto3
 import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
-from litellm import acompletion, embedding
-from numpy._typing import NDArray
+from litellm import acompletion
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
