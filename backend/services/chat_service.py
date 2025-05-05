@@ -484,6 +484,8 @@ Title:"""
             file_name = doc.get("file_name") or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
                 pdf_attachments.append(file_path)
+
+                # TODO: refactor image extraction to be done during Ingestion to KB instead
                 # Download PDF from S3
                 s3_key = f"{self.current_user.id}/{file_path.lstrip(" / ")}"
                 s3_obj = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)

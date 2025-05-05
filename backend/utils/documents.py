@@ -82,7 +82,6 @@ def convert_pdf_to_images_bytes(
     images_bytes: list[bytes] = []
     try:
         images = convert_from_bytes(pdf_content)
-        logger.info(f"Successfully converted PDF to {len(images)} images.")
 
         for idx, img in enumerate(images):
             img.thumbnail(max_size, Image.Resampling.LANCZOS)
