@@ -40,7 +40,6 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
-import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import { toast } from "sonner"
 
 
