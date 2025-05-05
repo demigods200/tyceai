@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 import boto3
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
+from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
@@ -19,6 +20,8 @@ from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMe
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
 from tools.knowledge_base import knowledge_base_tool
+from utils.constants import MAX_PDF_ATTACHMENT_PAGES
+from utils.documents import extract_images
 from utils.supabase import SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -96,6 +99,13 @@ async def upload_chat_attachment(
     if not file.filename:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Filename cannot be empty")
 
+    if file.filename.endswith(".pdf"):
+        reader = PdfReader(file.file)
+        num_pages = len(reader.pages)
+        if num_pages > MAX_PDF_ATTACHMENT_PAGES:
+            raise HTTPException(status_code=400, detail=f"PDFs are supported up to {MAX_PDF_ATTACHMENT_PAGES} pages.")
+        file.file.seek(0)
+
     original_s3_key = ""
     processed_s3_keys: list[str] = []
     base_processed_path = f"{current_user.id}/chat/processed"
@@ -132,7 +142,7 @@ async def upload_chat_attachment(
         processed_extension: str = ""
 
         if file_ext == ".pdf":
-            processed_contents = await file_extraction_service.extract_images(file=file)
+            processed_contents = await extract_images(file=file)
             processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
         else:
             processed_contents = await file_extraction_service.extract_markdown(file=file)
@@ -239,12 +249,13 @@ async def send_message(
 
             if tool_calls := assistant_msg.get("tool_calls"):
                 tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-                for idx, tool_message in enumerate(tool_messages):
+                for tool_message in tool_messages:
                     # taking content out before sending to user and db
                     content: str = tool_message.pop("content")
 
-                    # modify tool content based on requirements
-                    if tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__:
+                    # modify tool content to only contain file_paths to reduce context length of conversation
+                    is_search_tool = tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__
+                    if is_search_tool:
                         tool_message["content"] = json.dumps(
                             list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
                         )
@@ -255,10 +266,13 @@ async def send_message(
                     yield json.dumps(generated_messages) + DELIMITER
 
                     tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
-
-                    # putting content back for assistant message context
-                    tool_db_message.content = content
                     messages.append(tool_db_message)
+
+                    if is_search_tool:
+                        user_message = await chat_service.build_user_message_from_kb_docs(
+                            kb_docs=json.loads(content)["documents"],
+                        )
+                        messages.append(user_message)
 
                     # separate assistant message for each tool_call
                     generated_messages.append(None)

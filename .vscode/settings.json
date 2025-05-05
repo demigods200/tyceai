@@ -25,5 +25,8 @@
 
     "tailwindCSS.experimental.classRegex": [
         "class:\\s*?[\"'`]([^\"'`]*).*?,"
-    ]
+    ],
+    "python.analysis.diagnosticSeverityOverrides": {
+        "reportInvalidTypeForm": "none"
+    }
 }
