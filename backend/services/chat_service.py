@@ -49,7 +49,7 @@ class ChatService:
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
-        self.image_detail = "high"  # Note: I think only works with OpenAI
+        self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
@@ -127,7 +127,6 @@ class ChatService:
                     if file_url.endswith(".pdf"):
                         images = await self._process_pdf_attachment(attachment_processed)
                         images_content.extend(images)
-                        logger.info(f"\n\nimages_content of {file_url}: {len(images_content)}\n\n")
                     else:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
@@ -154,8 +153,6 @@ class ChatService:
                 content_list.extend(images_content)
             content_list.append({"type": "text", "text": text_content.strip()})
             msg.content = content_list
-
-        # logger.info(f"\n\nMESSAGES!:\n{messages}\n\n")
 
         return messages
 

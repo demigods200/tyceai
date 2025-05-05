@@ -27,6 +27,7 @@ from models.s3 import S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
+from utils.constants import MAX_PDF_KB_PAGES
 from utils.supabase import SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
@@ -68,8 +69,8 @@ async def upload_knowledge_base_file(
     if file.filename.endswith(".pdf"):
         reader = PdfReader(file.file)
         num_pages = len(reader.pages)
-        if num_pages > 96:
-            raise HTTPException(status_code=400, detail="We only support PDFs up to 96 pages.")
+        if num_pages > MAX_PDF_KB_PAGES:
+            raise HTTPException(status_code=400, detail=f"We only support PDFs up to {MAX_PDF_KB_PAGES} pages.")
         file.file.seek(0)
 
     try:
