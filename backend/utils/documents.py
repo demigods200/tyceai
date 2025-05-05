@@ -58,9 +58,6 @@ def image_bytes_to_base64_uri(
     draw_file_path: str | None = None,
     page_number: int | None = None,
     max_size: tuple[int, int] = (544, 544),
-    user_id: str | None = None,
-    s3_client=None,
-    s3_bucket: str | None = None,
 ) -> str:
     """Converts a PIL Image object to a base64 data URI using JPEG, and saves to S3 for inspection if requested."""
     image = Image.open(io.BytesIO(image_bytes))
@@ -71,16 +68,6 @@ def image_bytes_to_base64_uri(
         image = draw_file_path_on_image(image, draw_file_path, page_number)
 
     image.save(buffered, format="JPEG", quality=90)  # 'quality' doesn't affect # of tokens
-
-    # Save to S3 for inspection if user_id and s3_client are provided
-    if user_id and s3_client and s3_bucket:
-        temp_key = f"{user_id}/temp_overlay_inspect/{uuid.uuid4()}.jpg"
-        try:
-            s3_client.put_object(Bucket=s3_bucket, Key=temp_key, Body=buffered.getvalue(), ContentType="image/jpeg")
-            logger.info(f"Saved overlay-inspected image to s3://{s3_bucket}/{temp_key}")
-        except Exception as e:
-            logger.error(f"Failed to save overlay-inspected image to S3: {e}")
-
     img_str = base64.b64encode(buffered.getvalue()).decode("utf-8")
     return f"data:image/jpeg;base64,{img_str}"
 

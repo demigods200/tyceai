@@ -1,4 +1,3 @@
-import io
 import json
 import logging
 from collections.abc import AsyncGenerator
@@ -12,7 +11,6 @@ from jinja2 import Template
 from litellm import acompletion
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
-from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -164,14 +162,7 @@ class ChatService:
                 s3_key = image_url.lstrip("/")
                 response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
                 image_bytes = response["Body"].read()
-                base64_url = image_bytes_to_base64_uri(
-                    image_bytes,
-                    draw_file_path=file_path,
-                    page_number=idx + 1,
-                    user_id=self.current_user.id,
-                    s3_client=self.s3_client,
-                    s3_bucket=settings.s3_bucket_name,
-                )
+                base64_url = image_bytes_to_base64_uri(image_bytes, draw_file_path=file_path, page_number=idx + 1)
                 images.append(
                     {
                         "type": "image_url",
