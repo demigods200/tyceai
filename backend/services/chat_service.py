@@ -12,7 +12,7 @@ from jinja2 import Template
 from litellm import acompletion
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -125,7 +125,8 @@ class ChatService:
                         continue
                     attachment_processed: list[str] = msg.attachments_processed.get(file_url)
                     if file_url.endswith(".pdf"):
-                        images = await self._process_pdf_attachment(attachment_processed)
+                        filename = file_url.split("/")[-1]
+                        images = await self._process_pdf_attachment(attachment_processed, filename)
                         images_content.extend(images)
                     else:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
@@ -156,14 +157,21 @@ class ChatService:
 
         return messages
 
-    async def _process_pdf_attachment(self, image_urls: list[str]) -> list[dict]:
+    async def _process_pdf_attachment(self, image_urls: list[str], file_path: str) -> list[dict]:
         images = []
-        for image_url in image_urls:
+        for idx, image_url in enumerate(image_urls):
             try:
                 s3_key = image_url.lstrip("/")
                 response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
                 image_bytes = response["Body"].read()
-                base64_url = image_bytes_to_base64_uri(image_bytes)
+                base64_url = image_bytes_to_base64_uri(
+                    image_bytes,
+                    draw_file_path=file_path,
+                    page_number=idx + 1,
+                    user_id=self.current_user.id,
+                    s3_client=self.s3_client,
+                    s3_bucket=settings.s3_bucket_name,
+                )
                 images.append(
                     {
                         "type": "image_url",
@@ -490,7 +498,9 @@ Title:"""
                 s3_obj = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
 
                 pdf_bytes = s3_obj["Body"].read()
-                images = await extract_images_from_pdf_bytes(pdf_bytes)
+                logger.info(f"Extracting images from PDF: {file_path}")
+                filename = file_path.split("/")[-1]
+                images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
                 # Save each image to a temp S3 folder under the user id and populate pdf_images
                 temp_folder = f"{self.current_user.id}/temp/{file_name}/"
                 image_paths = []
