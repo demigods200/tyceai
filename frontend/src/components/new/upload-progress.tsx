@@ -64,14 +64,14 @@ export default function UploadProgress({
       </div>
       <DialogContent
         className={cn(
-          "fixed z-50 rounded-xl m-4 w-md bg-white overflow-clip right-[50%] top-[20%] translate-x-1/2 -translate-y-[20%] animate-[grow_.2s_ease-out]",
+          "fixed z-50 rounded-xl m-4 w-xl bg-white overflow-clip right-[50%] top-[20%] translate-x-1/2 -translate-y-[20%] animate-[grow_.2s_ease-out]",
         )}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             Uploading {fileProgress.length} File{fileProgress.length > 1 && "s"}
           </DialogTitle>
         </DialogHeader>
-        <ScrollArea viewportClassName="p-4 max-h-72 [&>div]:flex! [&>div]:flex-col [&>div]:gap-2">
+        <ScrollArea viewportClassName="p-4 max-h-[80vh] [&>div]:flex! [&>div]:flex-col [&>div]:gap-2">
           {fileProgress.map((file, idx) => {
             const ext = file.name.split(".").at(-1)
             const stem = file.name.split(".").slice(0, -1).join(".")

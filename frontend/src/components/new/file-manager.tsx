@@ -109,9 +109,9 @@ export default function FileManager() {
           }}
         />
         <div className="flex items-center gap-3">
-          <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3">
+          {/* <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3">
             <IconSearch strokeWidth={1.5} />
-          </Button>
+          </Button> */}
 
           <Popover>
             <PopoverTrigger asChild>
