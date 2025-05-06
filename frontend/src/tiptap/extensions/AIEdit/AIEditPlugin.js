@@ -16,7 +16,7 @@ export function acceptAIEdit(view, pos, tr = undefined) {
 
   if (!node || node.type.name !== "AIEdit") {
     console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit. Cannot accept.`, node)
-    return // Stop if validation fails
+    return tr // Stop if validation fails
   }
 
   const changesNode = document.createElement("div")
@@ -63,7 +63,7 @@ export function rejectAIEdit(view, pos, tr = undefined) {
 
   if (!node || node.type.name !== "AIEdit") {
     console.warn(`AIEditPlugin: Node at pos ${pos} is not the expected edit. Cannot reject.`, node)
-    return // Stop if validation fails
+    return tr // Stop if validation fails
   }
 
   const changesNode = document.createElement("div")
