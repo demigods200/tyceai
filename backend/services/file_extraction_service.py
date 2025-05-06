@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -10,6 +11,7 @@ from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
 
 from models.tiptap.node import Document
+from services.document_parser import DocumentParser
 from utils.files import TyceFile
 
 logger = logging.getLogger(__name__)
@@ -101,3 +103,77 @@ class FileExtraction:
             raise HTTPException(status_code=500, detail="Internal server error during file extraction")
 
         return extracted_markdown_list
+
+    async def extract_html(self, file: UploadFile) -> list[str]:
+        """
+        Extracts HTML from various file types.
+
+        Args:
+            file: The uploaded file object.
+
+        Returns:
+            A list containing the extracted text/HTML string(s).
+            Usually a list with a single element, but future-proofed.
+        """
+        if not file.filename:
+            logger.error("File provided to extract_markdown has no filename.")
+            return []
+
+        file_ext = Path(file.filename).suffix.lower()
+        await file.seek(0)
+        file_content = await file.read()
+
+        extracted_html_list: list[str] = []
+        try:
+            if file_ext in self.non_convertible_extensions:
+                extracted_html_list.append(file_content.decode("utf-8"))
+
+            elif file_ext == f".{TyceFile.Document}" or file_ext == f".{TyceFile.DocumentTemplate}":
+                try:
+                    tiptap_json = json.loads(file_content.decode("utf-8"))
+                    document = Document.model_validate(tiptap_json)
+                    html_content_str = document.get_html()
+                    extracted_html_list.append(html_content_str)
+                except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
+                    logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
+                    raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
+
+            # Using document parser and tiptap to html conversion to speed up extraction
+            elif file_ext == ".docx":
+                try:
+                    parser = DocumentParser(BytesIO(file_content))
+                    document = parser.parse()
+                    html_content_str = document.get_html()
+                    extracted_html_list.append(html_content_str)
+                except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
+                    logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
+                    raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
+
+            elif file_ext.lstrip(".") in self.allowed_extensions:
+                # Use a temporary file as Docling works with paths
+                with NamedTemporaryFile(suffix=file_ext, delete=False) as temp_file:
+                    temp_file.write(file_content)
+                    temp_file_path = temp_file.name
+
+                try:
+                    conv_results = self.doc_converter.convert(Path(temp_file_path))
+                    if not conv_results:
+                        logger.error(f"Docling conversion returned empty result for {file.filename}")
+                        raise HTTPException(status_code=500, detail="Document conversion failed (empty result)")
+                    html_content_str = conv_results.document.export_to_html()
+                    extracted_html_list.append(html_content_str)
+                finally:
+                    os.unlink(temp_file_path)
+
+            else:
+                logger.warning(f"Unsupported file type for processing: {file.filename} (ext: {file_ext})")
+
+        except HTTPException:
+            # Re-raise HTTP exceptions directly
+            raise
+        except Exception as e:
+            # Catch any other unexpected errors
+            logger.error(f"Unexpected error extracting markdown from {file.filename}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail="Internal server error during file extraction")
+
+        return extracted_html_list

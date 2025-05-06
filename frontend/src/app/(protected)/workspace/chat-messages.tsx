@@ -23,7 +23,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     queryKey: ["chat", chatId],
     queryFn: () => apiClient.get(`chat/${chatId}`).json<ChatMessage[]>(),
     // do not fetch message from server when it's initial message from home page
-    enabled: Boolean(chatId) && !isServer && !Boolean(sessionStorage.getItem("message")),
+    enabled: Boolean(chatId) && !isServer && !Boolean(sessionStorage.getItem("message")) && !isStreaming,
     placeholderData: [],
   })
 

@@ -22,6 +22,10 @@ export function acceptAIEdit(view, pos, tr = undefined) {
   const changesNode = document.createElement("div")
   changesNode.innerHTML = node.attrs.changes
 
+  changesNode.querySelectorAll(`[id]`).forEach((el) => {
+    el.removeAttribute("id")
+  })
+
   changesNode.querySelectorAll("del").forEach((del) => {
     del.outerHTML = ""
   })

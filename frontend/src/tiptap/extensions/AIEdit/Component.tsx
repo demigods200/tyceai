@@ -20,7 +20,7 @@ export default function Component(props: NodeViewProps) {
     <NodeViewWrapper
       tabIndex={0}
       id={node.attrs["data-ai-edit-id"]}
-      className="group relative border border-black/10 p-2 focus-visible:outline-none scroll-mb-40 scroll-mt-48 focus-visible:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] hover:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] rounded-2xl my-2 hover:rounded-br-none focus-visible:rounded-br-none transition-all z-0 hover:z-1 focus-visible:z-1">
+      className="group relative border border-black/10 p-2 focus-visible:ring-transparent scroll-mb-40 scroll-mt-48 focus-visible:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] hover:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] rounded-2xl my-2 hover:rounded-br-none focus-visible:rounded-br-none transition-all z-0 hover:z-1 focus-visible:z-1">
       <div
         ref={ref}
         className={cn(

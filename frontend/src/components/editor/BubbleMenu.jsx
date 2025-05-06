@@ -8,11 +8,21 @@ import { Button } from "../ui/button"
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()
   const searchParams = useSearchParams()
+  const edits = editor.$doc.querySelectorAll("AIEdit")
+  console.log(edits)
 
   return (
     <TiptapBubbleMenu
       tippyOptions={{ appendTo: "parent", placement: "bottom", zIndex: 0 }}
-      shouldShow={(props) => props.from !== 0 && props.from !== props.to && !props.editor.isActive("promptField")}>
+      shouldShow={(props) => {
+        if (props.from === 0 || props.from === props.to) {
+          return false
+        }
+        if (edits.length) {
+          return false
+        }
+        return true
+      }}>
       <div className="bg-neutral-100 rounded-lg">
         <Button
           variant="outline"
