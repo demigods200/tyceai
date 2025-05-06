@@ -8,8 +8,6 @@ import { Button } from "../ui/button"
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()
   const searchParams = useSearchParams()
-  const edits = editor.$doc.querySelectorAll("AIEdit")
-  console.log(edits)
 
   return (
     <TiptapBubbleMenu
@@ -18,7 +16,7 @@ export default function BubbleMenu() {
         if (props.from === 0 || props.from === props.to) {
           return false
         }
-        if (edits.length) {
+        if (props.editor.$doc.querySelector("AIEdit")) {
           return false
         }
         return true

@@ -146,7 +146,7 @@ async def upload_chat_attachment(
             processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
         else:
             processed_contents = await file_extraction_service.extract_html(file=file)
-            processed_extension = ".md"
+            processed_extension = ".html"
 
         for content in processed_contents:
             processed_s3_key = f"{base_processed_path}/{str(uuid.uuid4())}{processed_extension}"

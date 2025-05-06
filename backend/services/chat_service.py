@@ -56,7 +56,7 @@ class ChatService:
         # TODO: refactor this to s3_service.py instead
         try:
             key = f"{file_path.lstrip('/')}"
-            if not key.endswith(".md"):
+            if not key.endswith(".md") and not key.endswith(".html"):
                 extension = key.split(".")[-1]
                 raise ValueError(f"Unsupported file type: {extension}")
 
