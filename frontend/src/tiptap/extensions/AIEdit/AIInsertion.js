@@ -4,19 +4,19 @@ import { mergeAttributes, Node } from "@tiptap/core"
 export const AIInsertion = Node.create({
   name: "aiInsertion",
   group: "block", // Treat as a block-level element within AIEdit
-  content: "block+", // Can contain one or more blocks
+  content: "inline+", // Can contain one or more blocks
   defining: false,
   isolating: false,
 
   parseHTML() {
     return [
       {
-        tag: "div.ai-insertion",
+        tag: "ins",
       },
     ]
   },
 
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { class: "ai-insertion" }), 0] // 0 renders content
+    return ["ins", mergeAttributes(HTMLAttributes), 0] // 0 renders content
   },
 })

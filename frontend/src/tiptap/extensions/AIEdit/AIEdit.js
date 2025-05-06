@@ -1,8 +1,6 @@
 import { mergeAttributes, Node } from "@tiptap/core"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
-import { AIDeletion } from "./AIDeletion"
-import { AIInsertion } from "./AIInsertion"
 import Component from "./Component"
 
 export function generateAIEditId() {
@@ -11,10 +9,7 @@ export function generateAIEditId() {
 
 export const AIEdit = Node.create({
   name: "AIEdit",
-
   group: "block",
-  content: `${AIDeletion.name}? ${AIInsertion.name}?`,
-  defining: true, // This node defines a specific edit unit
   isolating: true, // Isolate the edit content from surroundings
   addNodeView() {
     return ReactNodeViewRenderer(Component, {
@@ -31,16 +26,16 @@ export const AIEdit = Node.create({
         },
         keepOnSplit: false,
       },
-      class: {
-        default: "ai-edit-wrapper",
-        parseHTML: (element) => element.getAttribute("class"),
-        renderHTML: (attributes) => {
-          return { class: attributes.class }
-        },
+      changes: {
+        default: "",
       },
     }
   },
-
+  addNodeView() {
+    return ReactNodeViewRenderer(Component, {
+      className: "contents",
+    })
+  },
   parseHTML() {
     return [
       {
@@ -48,12 +43,7 @@ export const AIEdit = Node.create({
       },
     ]
   },
-
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0] // 0 renders child content
-  },
-
-  addProseMirrorPlugins() {
-    return []
+    return ["div", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)]
   },
 })

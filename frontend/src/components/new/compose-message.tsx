@@ -208,14 +208,14 @@ export default withSuspense(function ComposeMessage(props: Props) {
           .find((url) => url.endsWith(".md"))
         payload.edit_file_md = mdUrl
         payload.edit_file_flat_structure = editorFlatContent
-
-        if (documentContext) {
-          payload.inline_context = documentContext.context
-        }
       } catch (error) {
         console.error("Failed to upload document context for edit mode:", error)
         return
       }
+    }
+
+    if (documentContext) {
+      payload.inline_context = documentContext.context
     }
 
     props.sendMessage(chatId, payload, mode)
