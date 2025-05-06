@@ -93,7 +93,9 @@ async def upload_knowledge_base_file(
 
         s3_key = "/".join([current_user.id, path, file.filename])
         try:
-            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
+            s3_client.upload_fileobj(
+                BytesIO(file_content), settings.s3_bucket_name, s3_key, ExtraArgs={"ContentType": file.content_type}
+            )
         except ClientError as e:
             error_code = e.response.get("Error", {}).get("Code", "Unknown")
             if error_code == "NoSuchBucket":
