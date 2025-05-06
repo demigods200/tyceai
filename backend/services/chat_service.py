@@ -19,7 +19,7 @@ from config import settings
 from db.models import Chat, ChatMessage
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
-from services.tools import ToolDefinition, edit_tool, edit_tool_fn
+from services.tools import ToolDefinition
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
@@ -34,10 +34,9 @@ class ChatService:
         self.session_maker = session_maker
         self.system_prompt = self.get_system_prompt()
 
-        self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool, "edit": edit_tool_fn}
+        self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
         self.tools: list[ToolDefinition] = [
             function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"]),
-            edit_tool,
         ]
 
         self.s3_client = boto3.client(
@@ -57,7 +56,7 @@ class ChatService:
         # TODO: refactor this to s3_service.py instead
         try:
             key = f"{file_path.lstrip('/')}"
-            if not key.endswith(".md"):
+            if not key.endswith(".md") and not key.endswith(".html"):
                 extension = key.split(".")[-1]
                 raise ValueError(f"Unsupported file type: {extension}")
 
@@ -224,8 +223,6 @@ class ChatService:
             openai_tool_choice = "auto"
         elif tool_choice == "search":
             openai_tool_choice = {"type": "function", "function": {"name": knowledge_base_tool.__name__}}
-        elif tool_choice == "edit":
-            openai_tool_choice = {"type": "function", "function": {"name": "edit"}}
 
         message = {"id": str(uuid4()), "role": "assistant", "content": ""}
 

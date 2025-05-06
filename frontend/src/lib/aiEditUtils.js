@@ -1,5 +1,7 @@
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { createNodeFromContent, Editor } from "@tiptap/core"
+import DOMPurify from "dompurify"
+import diff from "html-diff-ts"
 import { DOMSerializer } from "prosemirror-model"
 import { toast } from "sonner"
 
@@ -138,7 +140,7 @@ export function applyEditOperation(editor, operation, tr = undefined) {
     toast.error("Edit Error", {
       description: `Target node (ID: ${node_id}) not found. It might have been deleted.`,
     })
-    return
+    return tr
   }
 
   let range
@@ -151,62 +153,19 @@ export function applyEditOperation(editor, operation, tr = undefined) {
 
   const transaction = tr || state.tr
   const editId = generateAIEditId()
-  const childrenNodes = []
 
-  // --- 3. Conditionally Prepare Deletion Node ---
-  let deletionNode = null
-  if (operation_type === "delete" || operation_type === "replace") {
-    const deleteHtml = document.getElementById(node_id).outerHTML
-    if (deleteHtml.trim() !== "") {
-      try {
-        // instead of using ai generated html for deleted node, use node from the node id
-        deletionNode = schema.nodes.aiDeletion.create({}, node)
-        childrenNodes.push(deletionNode)
-      } catch (error) {
-        console.error("Error parsing AI deletion content:", error, "HTML:", deleteHtml)
-        toast.error("Error Parsing Deletion", {
-          description: "Could not process deletion content.",
-        })
-      }
-    }
+  let changes = ""
+  const oldContent = document.getElementById(node_id).outerHTML
+  if (operation_type === "replace" || operation_type === "delete") {
+    changes = DOMPurify.sanitize(diff(oldContent, content))
+  } else {
+    changes = DOMPurify.sanitize(diff("", content))
   }
 
-  // --- 4. Conditionally Prepare Insertion Node ---
-  let insertionNode = null
-  if (operation_type === "insert" || operation_type === "replace") {
-    const insertHtml = content || ""
-    if (insertHtml.trim() !== "") {
-      try {
-        // Remove id from HTML string so that new node-id is created by UniqueID plugin and
-        // Apply button is disabled if edit is Accepted
-        const insertHtmlWithoutNodeId = removeAttributeFromHtml(insertHtml, "id")
-
-        const insertionContent = createNodeFromContent(insertHtmlWithoutNodeId, schema)
-        const hasContent = insertionContent && (!insertionContent.isText || insertionContent.textContent.trim())
-        if (hasContent) {
-          insertionNode = schema.nodes.aiInsertion.create({}, insertionContent)
-          childrenNodes.push(insertionNode)
-        } else {
-          console.warn("Parsing the HTML resulted in empty content, skipping insertion node.")
-        }
-      } catch (error) {
-        console.error("Error parsing AI insertion content:", error, "HTML:", insertHtmlWithoutNodeId)
-        toast.error("Error Parsing Insertion", {
-          description: "Could not process insertion content.",
-        })
-      }
-    }
-  }
-
-  // --- 5. Check if any operation produced content ---
-  if (childrenNodes.length === 0) {
-    console.warn("AI Edit resulted in no content for deletion or insertion. Aborting edit application.")
-    toast.warning("Empty Edit", { description: "The AI edit didn't contain any changes." })
-    return
-  }
-
-  // --- 6. Create the Main AIEdit Node ---
-  const aiEditNode = schema.nodes.AIEdit.create({ "data-ai-edit-id": editId }, childrenNodes)
+  const aiEditNode = schema.nodes.AIEdit.create({
+    "data-ai-edit-id": editId,
+    changes,
+  })
 
   // --- 7. Replace Content in Range (using the range derived from node_id) ---
   transaction.setMeta("preventSave", true)
@@ -214,9 +173,7 @@ export function applyEditOperation(editor, operation, tr = undefined) {
   if (!tr) {
     view.dispatch(transaction)
   }
-  console.log(
-    `Applied AI Edit (ID: ${editId}) for Node ID: ${node_id} with children: ${childrenNodes.map((n) => n.type.name).join(", ")} at range [${range.from}, ${range.to}]`,
-  )
+  console.log(`Applied AI Edit (ID: ${editId}) for Node ID: ${node_id} at range [${range.from}, ${range.to}]`)
   return transaction
 }
 

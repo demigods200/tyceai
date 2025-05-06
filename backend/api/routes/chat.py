@@ -111,7 +111,7 @@ async def upload_chat_attachment(
     base_processed_path = f"{current_user.id}/chat/processed"
     file_ext = Path(file.filename).suffix.lower()
 
-    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+    file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
 
     try:
         s3_client = boto3.client(
@@ -138,18 +138,18 @@ async def upload_chat_attachment(
             Bucket=settings.s3_bucket_name, Key=original_s3_key, Body=file_content, ContentType=original_content_type
         )
 
-        processed_contents: list[bytes | str] = []
+        processed_contents: list[bytes] | list[str] = []
         processed_extension: str = ""
 
         if file_ext == ".pdf":
             processed_contents = await extract_images(file=file)
             processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
         else:
-            processed_contents = await file_extraction_service.extract_markdown(file=file)
-            processed_extension = ".md"
+            processed_contents = await file_extraction_service.extract_html(file=file)
+            processed_extension = ".html"
 
         for content in processed_contents:
-            processed_s3_key = f"{base_processed_path}/{uuid.uuid4()}{processed_extension}"
+            processed_s3_key = f"{base_processed_path}/{str(uuid.uuid4())}{processed_extension}"
             processed_content_type = mimetypes.guess_type(f"file{processed_extension}")[0]
             if not processed_content_type:
                 processed_content_type = "application/octet-stream" if isinstance(content, bytes) else "text/plain"

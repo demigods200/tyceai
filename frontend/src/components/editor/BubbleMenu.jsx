@@ -12,7 +12,15 @@ export default function BubbleMenu() {
   return (
     <TiptapBubbleMenu
       tippyOptions={{ appendTo: "parent", placement: "bottom", zIndex: 0 }}
-      shouldShow={(props) => props.from !== 0 && props.from !== props.to && !props.editor.isActive("promptField")}>
+      shouldShow={(props) => {
+        if (props.from === 0 || props.from === props.to) {
+          return false
+        }
+        if (props.editor.$doc.querySelector("AIEdit")) {
+          return false
+        }
+        return true
+      }}>
       <div className="bg-neutral-100 rounded-lg">
         <Button
           variant="outline"
