@@ -1,4 +1,3 @@
-import io
 import json
 import logging
 from collections.abc import AsyncGenerator
@@ -12,18 +11,18 @@ from jinja2 import Template
 from litellm import acompletion
 from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
-from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage
-from models.chat import ChatRequest, Edits, ToolMessage
+from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
+from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from services.tools import ToolDefinition
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
-from utils.documents import image_bytes_to_base64_uri
+from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -47,7 +46,7 @@ class ChatService:
             region_name=settings.AWS_REGION,
             endpoint_url=settings.s3_endpoint,
         )
-        self.image_detail = "high"
+        self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
@@ -123,7 +122,8 @@ class ChatService:
                         continue
                     attachment_processed: list[str] = msg.attachments_processed.get(file_url)
                     if file_url.endswith(".pdf"):
-                        images = await self._process_pdf_attachment(attachment_processed)
+                        filename = file_url.split("/")[-1]
+                        images = await self._process_pdf_attachment(attachment_processed, filename)
                         images_content.extend(images)
                     else:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
@@ -154,14 +154,14 @@ class ChatService:
 
         return messages
 
-    async def _process_pdf_attachment(self, image_urls: list[str]) -> list[dict]:
+    async def _process_pdf_attachment(self, image_urls: list[str], file_path: str) -> list[dict]:
         images = []
-        for image_url in image_urls:
+        for idx, image_url in enumerate(image_urls):
             try:
                 s3_key = image_url.lstrip("/")
                 response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
                 image_bytes = response["Body"].read()
-                base64_url = image_bytes_to_base64_uri(image_bytes)
+                base64_url = image_bytes_to_base64_uri(image_bytes, draw_file_path=file_path, page_number=idx + 1)
                 images.append(
                     {
                         "type": "image_url",
@@ -395,9 +395,7 @@ class ChatService:
             await session.refresh(assistant_message)  # Refresh to get the generated ID
         return assistant_message
 
-    async def save_tool_message(self, chat_id: str, message: dict[str, Any]):
-        logger.warning("")
-        logger.warning("saving tool message")
+    async def save_tool_message(self, chat_id: str, message: dict[str, Any]) -> ToolMessage:
         tool_message = ChatMessage(
             role="tool",
             id=message.get("id"),
@@ -411,6 +409,7 @@ class ChatService:
         return ToolMessage(
             id=message.get("id"),
             role="tool",
+            content=message.get("content", ""),
             tool_call_id=message.get("tool_call_id", ""),
         )
 
@@ -467,3 +466,54 @@ Title:"""
         except Exception as e:
             # Don't raise an error here, failure here shouldn't break the chat flow
             logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
+
+    async def build_user_message_from_kb_docs(
+        self,
+        kb_docs: SearchKnowledgeBaseResponse,
+    ) -> UserMessage:
+        """Build a user message from a list of knowledge base documents, including images of PDFs."""
+        pdf_attachments: list[str] = []
+        pdf_images: dict[str, list[str]] = {}  # { "pdf_path": ["image_path_1", "image_path_2", ...] }
+        text_documents: list[str] = []
+
+        for doc in kb_docs:
+            file_path = doc["file_path"]
+            file_name = doc.get("file_name") or file_path.split("/")[-1]
+            if file_name.lower().endswith(".pdf"):
+                pdf_attachments.append(file_path)
+
+                # TODO: refactor image extraction to be done during Ingestion to KB instead
+                # Download PDF from S3
+                s3_key = f"{self.current_user.id}/{file_path.lstrip(" / ")}"
+                s3_obj = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+
+                pdf_bytes = s3_obj["Body"].read()
+                logger.info(f"Extracting images from PDF: {file_path}")
+                filename = file_path.split("/")[-1]
+                images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
+                # Save each image to a temp S3 folder under the user id and populate pdf_images
+                temp_folder = f"{self.current_user.id}/temp/{file_name}/"
+                image_paths = []
+                for idx, img_bytes in enumerate(images):
+                    image_s3_key = f"{temp_folder}page_{idx+1}.jpg"
+                    self.s3_client.put_object(
+                        Bucket=settings.s3_bucket_name, Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg"
+                    )
+                    image_paths.append(image_s3_key)
+
+                pdf_images[file_path] = image_paths
+
+            else:
+                document_content = doc.get("content")
+                if document_content:
+                    doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
+                    text_documents.append(doc_str)
+
+        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's question."
+
+        return UserMessage(
+            role="user",
+            content=text_content_str,
+            attachments=pdf_attachments,
+            attachments_processed=pdf_images,
+        )

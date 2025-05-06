@@ -75,16 +75,16 @@ class ChatMessage(Base):
     # for role="user" message, our custom added fields, i.e. not native to OpenAI API
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
     # Stores processed outputs linked to the original S3 key
-    # Example: {"s3://.../original/file.docx": ["s3://.../processed/abc123-abc123.md"],
-    #           "s3://.../original/file.pdf": ["s3://.../processed/qwe123-qwe123.jpg", ...]}
+    # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
+    #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
     attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
-    edit_file: Mapped[str | None] = mapped_column(nullable=True)
+    edit_file: Mapped[str | None] = mapped_column(nullable=True)  # S3 Key
     edit_file_md: Mapped[str | None] = mapped_column(nullable=True)
     edit_file_flat_structure: Mapped[str | None] = mapped_column(nullable=True)
-    inline_context: Mapped[str | None] = mapped_column(nullable=True)
+    inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
 
     # for role="assistant" message
     tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)
 
     # for role="tool" message
-    tool_call_id: Mapped[str] = mapped_column(nullable=True)
+    tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call

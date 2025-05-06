@@ -2,15 +2,13 @@ import logging
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from typing import Any
 
 import boto3
 import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
-from litellm import acompletion, embedding
-from numpy._typing import NDArray
+from litellm import acompletion
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +25,7 @@ from models.knowledge_base_document import (
 )
 from services.file_extraction_service import FileExtraction
 from utils.constants import EMBEDDING_DIMENSION
-from utils.documents import image_bytes_to_base64_uri
+from utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 
 logger = logging.getLogger(__name__)
 
@@ -97,11 +95,11 @@ class KnowledgeBaseService:
         first_chunk = 0
 
         if file_ext == ".pdf":  # as images
-            extracted_contents = await self.file_extraction.extract_images(file)
+            extracted_contents = await extract_images(file)
             base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
             embeddings = self.embed_images(base64_urls)
 
-            text_content = await self.file_extraction.extract_text_from_pdf(file)
+            text_content = await extract_text_from_pdf(file)
             contents = [text_content]
         else:  # as markdown
             extracted_contents = await self.file_extraction.extract_markdown(file)

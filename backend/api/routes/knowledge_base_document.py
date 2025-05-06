@@ -8,6 +8,7 @@ from io import BytesIO
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
+from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from config import settings
@@ -26,6 +27,7 @@ from models.s3 import S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
+from utils.constants import MAX_PDF_KB_PAGES
 from utils.supabase import SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
@@ -63,6 +65,14 @@ async def upload_knowledge_base_file(
     if not S3Folder.validate_extension(file.filename, S3Folder.KNOWLEDGE_BASE_UPLOADS):
         allowed = S3Folder.get_extensions(S3Folder.KNOWLEDGE_BASE_UPLOADS)
         raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
+
+    if file.filename.endswith(".pdf"):
+        reader = PdfReader(file.file)
+        num_pages = len(reader.pages)
+        if num_pages > MAX_PDF_KB_PAGES:
+            raise HTTPException(status_code=400, detail=f"We only support PDFs up to {MAX_PDF_KB_PAGES} pages.")
+        file.file.seek(0)
+
     try:
         file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
         if not file_extraction_service:

@@ -160,12 +160,17 @@ export function useFileManager({
       } catch (error) {
         setUploadProgress((prev) => prev.filter((f) => f.name !== file.name))
 
-        if (error !== "canceled") {
-          toast.error("Upload failed", {
-            description: error.message || "There was an error uploading your file.",
-            dismissible: true,
-          })
+        let description = error.message
+        if (error.response) {
+          try {
+            const data = await error.response.json()
+            description = data.detail || description
+          } catch (e) {}
         }
+        toast.error("Upload failed", {
+          description: description || "There was an error uploading your file.",
+          dismissible: true,
+        })
       }
     }
     if (filesUploaded > 0) {
