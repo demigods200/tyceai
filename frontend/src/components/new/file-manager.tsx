@@ -241,7 +241,7 @@ export default function FileManager() {
             <div className="w-10"></div>
           </div>
 
-          <ScrollArea className="h-[85dvh] px-6 ">
+          <ScrollArea className="h-[calc(100dvh_-_200px)] px-6 ">
             {isLoading &&
               new Array(5).fill(null).map((_, idx) => (
                 <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>

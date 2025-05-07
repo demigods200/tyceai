@@ -93,18 +93,6 @@ async def upload_knowledge_base_file(
 
         s3_key = "/".join([current_user.id, path, file.filename])
         try:
-            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
-        except ClientError as e:
-            error_code = e.response.get("Error", {}).get("Code", "Unknown")
-            if error_code == "NoSuchBucket":
-                raise HTTPException(status_code=503, detail="S3 bucket not found")
-            elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-            else:
-                raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
-
-        file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-        try:
             _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
             is_old = True
         except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
@@ -122,7 +110,20 @@ async def upload_knowledge_base_file(
                 except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
                     break
 
-        job_id = f"{s3_key}-ingestion"
+        try:
+            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, unique_key)
+        except ClientError as e:
+            error_code = e.response.get("Error", {}).get("Code", "Unknown")
+            if error_code == "NoSuchBucket":
+                raise HTTPException(status_code=503, detail="S3 bucket not found")
+            elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+            else:
+                raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+
+        file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
+
+        job_id = f"{unique_key}-ingestion"
         if scheduler.get_job(job_id):
             scheduler.remove_job(job_id)
 
@@ -132,7 +133,7 @@ async def upload_knowledge_base_file(
 
         job = scheduler.add_job(
             ingest_document_job,
-            args=(file_copy, s3_key),
+            args=(file_copy, unique_key),
             id=job_id,
             next_run_time=next_run_time,
         )
