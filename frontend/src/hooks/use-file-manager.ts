@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import {
-  deleteFileFromKnowledgeBase,
-  downloadFiles,
-  S3FolderExtensions,
-  uploadToKnowledgeBase,
-} from "@/services/s3Service"
+import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -25,7 +20,7 @@ export function useFileManager({
   const queryClient = useQueryClient()
   const {
     data: files,
-    isLoading,
+    isFetching,
     refetch: refetchFiles,
   } = useQuery({
     queryKey: ["files", path],
@@ -64,7 +59,7 @@ export function useFileManager({
   })
 
   const sorter = useCallback(
-    function (files: S3File[] = []) {
+    function(files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -142,9 +137,9 @@ export function useFileManager({
           prev.map((f) =>
             f.name === fileName
               ? {
-                  ...f,
-                  ...attrs,
-                }
+                ...f,
+                ...attrs,
+              }
               : f,
           ),
         )
@@ -153,8 +148,12 @@ export function useFileManager({
 
     for (const file of validFiles) {
       try {
-        // @ts-expect-error sometimes path doesn't exist on file
-        const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
+        // @ts-expect-error path only exist when using drag and drop
+        let extraPath: string = file.path?.split("/").slice(0, -1).join("/") ?? ""
+        if (extraPath.startsWith(".")) {
+          extraPath = extraPath.slice(1)
+        }
+        const filePath = currentPath + extraPath
         await uploadToKnowledgeBase(file, filePath, progressHandler)
         filesUploaded += 1
       } catch (error) {
@@ -165,7 +164,7 @@ export function useFileManager({
           try {
             const data = await error.response.json()
             description = data.detail || description
-          } catch (e) {}
+          } catch (e) { }
         }
         toast.error("Upload failed", {
           description: description || "There was an error uploading your file.",
@@ -217,7 +216,7 @@ export function useFileManager({
     files,
     resetFileProgress,
     uploadProgress,
-    isLoading: isLoading,
+    isLoading: isFetching && !files?.length,
     createFolder,
     handleFileUpload,
     handleDelete,

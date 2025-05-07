@@ -1,4 +1,4 @@
-import { defaultShouldDehydrateQuery, isServer, QueryClient } from "@tanstack/react-query"
+import { defaultShouldDehydrateQuery, isServer, keepPreviousData, QueryClient } from "@tanstack/react-query"
 
 function makeQueryClient() {
   return new QueryClient({
@@ -6,6 +6,7 @@ function makeQueryClient() {
       queries: {
         staleTime: 10 * 1000, // staleTime is in milliseconds
         refetchOnWindowFocus: false,
+        placeholderData: keepPreviousData,
       },
       dehydrate: {
         // include pending queries in dehydration
