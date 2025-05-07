@@ -178,9 +178,9 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (path: string[], silent = false) => {
+  const handleDelete = async (paths: string[], silent = false) => {
     try {
-      const filesToDelete = files.filter((file) => path.includes(file.path))
+      const filesToDelete = files.filter((file) => paths.includes(file.path))
       for (const fileToDelete of filesToDelete) {
         const response = await deleteFileFromKnowledgeBase(fileToDelete.path, fileToDelete.isFolder)
         if (!response.ok) throw new Error("Failed to delete file")
@@ -188,7 +188,7 @@ export function useFileManager({
           files.filter((file) => file.path !== fileToDelete.path),
         )
         await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
-        setUploadProgress((prev) => prev.filter((f) => !path.includes(f.path)))
+        setUploadProgress((prev) => prev.filter((f) => !paths.includes(f.path)))
       }
 
       if (!silent) {
