@@ -42,6 +42,7 @@ import FilePreview from "../file-manager/file-preview"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import UploadProgress from "./upload-progress"
@@ -208,7 +209,7 @@ export default function FileManager() {
         <div
           {...getRootProps({
             className:
-              "flex flex-col relative rounded-2xl bg-white py-2 px-6 border border-zinc-200 gap-3 focus-visible:outline-none",
+              "flex flex-col relative rounded-2xl bg-white py-2 border border-zinc-200 gap-3 focus-visible:outline-none",
           })}>
           <input {...getInputProps()} />
           {isDragActive && (
@@ -218,7 +219,7 @@ export default function FileManager() {
           )}
 
           {/* Table Header */}
-          <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200">
+          <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
             <Button
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
@@ -240,7 +241,7 @@ export default function FileManager() {
             <div className="w-10"></div>
           </div>
 
-          <div>
+          <ScrollArea className="h-[85dvh] px-6 ">
             {isLoading &&
               new Array(5).fill(null).map((_, idx) => (
                 <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>
@@ -407,7 +408,7 @@ export default function FileManager() {
                   </div>
                 </div>
               ))}
-          </div>
+          </ScrollArea>
         </div>
 
         {selectedFiles.length > 0 && (

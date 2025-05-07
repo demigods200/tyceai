@@ -99,11 +99,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
             old.map((oldFile) =>
               oldFile.name == response.file_name
                 ? {
-                    name: response.file_name,
-                    original_url: response.original_url,
-                    processed_urls: response.processed_urls,
-                    status: "completed",
-                  }
+                  name: response.file_name,
+                  original_url: response.original_url,
+                  processed_urls: response.processed_urls,
+                  status: "completed",
+                }
                 : oldFile,
             ),
           )
@@ -113,7 +113,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             try {
               const data = await error.response.json()
               if (data.detail) errorMessage = data.detail
-            } catch {}
+            } catch { }
           }
           toast.error(errorMessage)
           setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -306,15 +306,13 @@ export default withSuspense(function ComposeMessage(props: Props) {
               <Button
                 size="icon"
                 variant="secondary"
-                className="size-6"
+                className="size-6 group"
+                data-status={attachment.status}
                 onClick={() => {
                   setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
                 }}>
-                {attachment.status === "uploading" ? (
-                  <IconLoader2 className="animate-spin" />
-                ) : (
-                  <IconCircleXFilled className="text-[#9D9EB2]" />
-                )}
+                <IconLoader2 className="hidden group-[[data-status=uploading]]:inline group-hover:hidden! animate-spin" />
+                <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline group-hover:inline text-[#9D9EB2]" />
               </Button>
             </div>
           ))}

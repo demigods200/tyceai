@@ -3,6 +3,7 @@ import { ChatMessage } from "@/types/chat"
 import { useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
+import { throttle } from "@/lib/utils"
 
 export function useChat() {
   const [isLoading, setLoading] = useState(false)
@@ -30,6 +31,10 @@ export function useChat() {
     // Add the user message to the conversation history
     queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
 
+    const throttledFn = throttle((message: ChatMessage) => {
+      queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
+    })
+
     try {
       const response = await apiClient.post(`chat/${chatId}/send`, {
         json: message,
@@ -41,25 +46,28 @@ export function useChat() {
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
       const DELIMITER = "#$%TYCE%$#"
+      let failedChunk = ""
 
       while (true) {
         const { done, value } = await reader.read()
         if (done || !value) {
           break
         }
-        const decodedValue = decoder.decode(value).trim()
-        for (const chunk of decodedValue.split(DELIMITER)) {
+        const decodedValue = failedChunk + decoder.decode(value).trim()
+        for (let chunk of decodedValue.split(DELIMITER)) {
           if (!chunk.trim()) {
             continue
           }
 
           try {
             const parsedMessage = JSON.parse(chunk)
+            failedChunk = ""
             for (const message of parsedMessage) {
-              queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
+              throttledFn(message)
             }
           } catch (e) {
-            console.log("Error parsing message chunk: ", e)
+            failedChunk += chunk
+            // console.log("Error parsing message chunk: ", chunk)
           }
         }
       }

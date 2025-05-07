@@ -38,14 +38,17 @@ export default function EditToolV2({
                 <div
                   className={cn(
                     "ProseMirror [&>*]:mx-0! [&>*]:my-0!",
-                    ["replace", "delete"].includes(edit.operation_type) && "bg-[#FFE5E5]",
+                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
                   )}
                   dangerouslySetInnerHTML={{ __html: oldContent }}
                 />
               )}
               {newContent && (
                 <div
-                  className="bg-[#ECFEEC] ProseMirror [&>*]:mx-0! [&>*]:my-0!"
+                  className={cn(
+                    "bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip",
+                    "[&>*]:last:after:content-['h'] [&>*]:last:after:rounded-full [&>*]:last:after:bg-green-500 [&>*]:last:after:w-2xs [&>*]:last:after:inline-block [&>*]:last:after:-translate-x-3/4 [&>*]:last:after:blur-xs [&>*]:last:after:animate-pulse",
+                  )}
                   dangerouslySetInnerHTML={{ __html: newContent }}
                 />
               )}
