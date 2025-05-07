@@ -63,7 +63,11 @@ export function useChat() {
             const parsedMessage = JSON.parse(chunk)
             failedChunk = ""
             for (const message of parsedMessage) {
-              throttledFn(message)
+              if (toolChoice === "edit") {
+                throttledFn(message)
+              } else {
+                queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
+              }
             }
           } catch (e) {
             failedChunk += chunk
