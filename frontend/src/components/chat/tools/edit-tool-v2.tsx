@@ -45,10 +45,7 @@ export default function EditToolV2({
               )}
               {newContent && (
                 <div
-                  className={cn(
-                    "bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip",
-                    "[&>*]:last:after:content-['h'] [&>*]:last:after:rounded-full [&>*]:last:after:bg-green-500 [&>*]:last:after:w-2xs [&>*]:last:after:inline-block [&>*]:last:after:-translate-x-3/4 [&>*]:last:after:blur-xs [&>*]:last:after:animate-pulse",
-                  )}
+                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip")}
                   dangerouslySetInnerHTML={{ __html: newContent }}
                 />
               )}
