@@ -38,14 +38,14 @@ export default function EditToolV2({
                 <div
                   className={cn(
                     "ProseMirror [&>*]:mx-0! [&>*]:my-0!",
-                    ["replace", "delete"].includes(edit.operation_type) && "bg-[#FFE5E5]",
+                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
                   )}
                   dangerouslySetInnerHTML={{ __html: oldContent }}
                 />
               )}
               {newContent && (
                 <div
-                  className="bg-[#ECFEEC] ProseMirror [&>*]:mx-0! [&>*]:my-0!"
+                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip")}
                   dangerouslySetInnerHTML={{ __html: newContent }}
                 />
               )}
