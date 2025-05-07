@@ -3,6 +3,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -22,9 +23,10 @@ export default function DeleteConfirmation({
     <Dialog>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent aria-describedby="Confirm Delete Operations" onClick={(e) => e.stopPropagation()}>
-        <DialogHeader>
+      <DialogContent aria-describedby="" onClick={(e) => e.stopPropagation()}>
+        <DialogHeader className="space-y-0">
           <DialogTitle>Delete Confirmation</DialogTitle>
+          <DialogDescription className="sr-only">Confirm Delete Operations</DialogDescription>
         </DialogHeader>
 
         {paths.length === 1 ? (

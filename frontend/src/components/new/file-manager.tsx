@@ -121,7 +121,7 @@ export default function FileManager() {
                 <IconCaretDownFilled />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="max-h-min w-60 p-1 rounded-lg" align="end">
+            <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
@@ -173,7 +173,7 @@ export default function FileManager() {
                 New
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="max-h-min p-1 w-60 rounded-lg" align="end">
+            <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
               <NewFolderDialog createFolder={createFolder} />
               <Button
                 variant="ghost"
