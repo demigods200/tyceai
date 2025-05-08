@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useChat } from "@/hooks/use-chat"
@@ -52,7 +52,6 @@ type Attachment = {
 }
 
 type Props = {
-  message?: string
   placeholder?: string
   isLoading: boolean
   sendMessage: ReturnType<typeof useChat>["sendMessage"]
@@ -61,7 +60,7 @@ type Props = {
 export default withSuspense(function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
-  const [message, setMessage] = useState(props.message ?? "")
+  const [message, setMessage] = useState("")
   const [picker, setPicker] = useState<"drive" | "knowledge-base">()
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const pathname = usePathname()
@@ -69,14 +68,21 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const token = useGoogleToken()
   const router = useRouter()
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
+  const pageMode = searchParams.get("mode") ?? "both"
   const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
-  const [documentContext, setDocumentContext] = useState<{ documentUrl: string; context: string }>()
+  const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
+  const [documentContext, setDocumentContext] = useState(pageMode === "both")
+  const textareaRef = useRef<React.ComponentRef<"textarea">>(null)
 
-  function listener(e: CustomEvent<typeof documentContext>) {
-    setDocumentContext(e.detail)
+  function listener(e: CustomEvent<typeof inlineContext>) {
+    setInlineContext(e.detail)
   }
+
+  useEffect(() => {
+    setDocumentContext(pageMode === "both")
+  }, [pageMode])
 
   const addAttachments = useCallback(
     async (files: File[]) => {
@@ -182,6 +188,10 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
   async function onSend(args: { message: string; mode: string; attachments: Attachment[] }) {
+    if (props.isLoading) {
+      return
+    }
+
     let chatId = searchParams.get("chatId")
 
     if (!chatId) {
@@ -228,21 +238,23 @@ export default withSuspense(function ComposeMessage(props: Props) {
         console.error("Failed to upload document context for edit mode:", error)
         return
       }
+    } else if (documentContext) {
+      payload.document_context = editorFlatContent
     }
 
-    if (documentContext) {
-      payload.inline_context = documentContext.context
+    if (inlineContext) {
+      payload.inline_context = inlineContext.context
     }
 
     props.sendMessage(chatId, payload, mode)
     setMessage("")
     setAttachments([])
-    setDocumentContext(null)
+    setInlineContext(null)
   }
 
   return (
     <div className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
-      {documentContext && (
+      {inlineContext && (
         <div
           className={cn(
             "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
@@ -256,11 +268,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
             </TooltipTrigger>
             <Portal>
               <TooltipContent className="max-w-xl">
-                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: documentContext.context }} />
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
               </TooltipContent>
             </Portal>
           </Tooltip>
-          <Button size="icon" variant="secondary" className="size-6" onClick={() => setDocumentContext(undefined)}>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setInlineContext(undefined)}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
         </div>
@@ -281,8 +293,26 @@ export default withSuspense(function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {Boolean(attachments.length) && (
+      {(Boolean(attachments.length) || documentContext) && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5">
+          {documentContext && (
+            <div
+              className={cn(
+                "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
+              )}>
+              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start cursor-default hover:no-underline">
+                <IconFile />
+                <span className="truncate">{documentUrl.split("/").at(-1)}</span>
+              </Button>
+              <Button
+                size="icon"
+                variant="secondary"
+                className="size-6 group"
+                onClick={() => setDocumentContext(false)}>
+                <IconCircleXFilled className="inline text-[#9D9EB2]" />
+              </Button>
+            </div>
+          )}
           {attachments.map((attachment) => (
             <div
               key={attachment.name}
@@ -321,11 +351,12 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
       <Textarea
         rows={2}
+        ref={textareaRef}
         value={message}
         onChange={(e) => setMessage(e.currentTarget.value)}
         onKeyDown={(e) => {
-          if (!props.isLoading && e.key === "Enter" && !e.shiftKey) {
-            onSend({ message, mode, attachments })
+          if (!props.isLoading && !e.shiftKey && e.key === "Enter" && message.trim()) {
+            onSend({ message: message.trim(), mode, attachments })
             e.preventDefault()
           }
         }}
@@ -363,7 +394,8 @@ export default withSuspense(function ComposeMessage(props: Props) {
                   <input
                     type="file"
                     multiple
-                    className="absolute inset-0 opacity-0"
+                    title=""
+                    className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
                   />
                   <IconUpload />
@@ -405,7 +437,10 @@ export default withSuspense(function ComposeMessage(props: Props) {
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
             mode === "search" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
-          onClick={() => setMode((old) => (old === "search" ? "auto" : "search"))}>
+          onClick={() => {
+            setMode((old) => (old === "search" ? "auto" : "search"))
+            textareaRef.current.focus()
+          }}>
           <IconBook />
           <span>Search</span>
         </Button>
@@ -417,7 +452,10 @@ export default withSuspense(function ComposeMessage(props: Props) {
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
             mode === "edit" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
-          onClick={() => setMode((old) => (old === "edit" ? "auto" : "edit"))}>
+          onClick={() => {
+            setMode((old) => (old === "edit" ? "auto" : "edit"))
+            textareaRef.current.focus()
+          }}>
           <IconFileTextSpark />
           <span>Generate</span>
         </Button>
@@ -426,7 +464,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           size="icon"
           variant="primary"
           className="size-8 ml-auto rounded-lg"
-          disabled={props.isLoading || attachments.some((att) => att.status === "uploading") || !message}
+          disabled={props.isLoading || attachments.some((att) => att.status === "uploading") || !message.trim()}
           onClick={() => onSend({ message, mode, attachments })}>
           {props.isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
         </Button>

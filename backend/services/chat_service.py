@@ -49,7 +49,7 @@ class ChatService:
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
+        system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely. Use all the markdown formatting capabilities to make the response joy to read. If the response is too big try to make it readable by using lists, bullet points and paragraphs"""
         return system_prompt
 
     async def read_markdown_content(self, file_path: str) -> str:
@@ -207,13 +207,12 @@ class ChatService:
         messages: list[ChatMessage],
         tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
     ) -> AsyncGenerator[dict[str, Any], None]:
-        """Generate streaming response
-                can return either or both:
-                1) markdown content of assistant message
-                2) tool_calls of assistant message
+        """Generate streaming response can return either or both:
+            1) markdown content of assistant message
+            2) tool_calls of assistant message
         :param messages: List of chat messages
-                :param tool_choice: Which tool to use: none, auto, search, or edit
-                :return: Generator yielding response chunks
+        :param tool_choice: Which tool to use: none, auto, search, or edit
+        :return: Generator yielding response chunks
         """
         messages = await self.enhance_messages_content_with_attachments(messages)
         formatted_messages = self.format_messages_for_completion_api(messages)

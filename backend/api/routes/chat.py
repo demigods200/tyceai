@@ -209,6 +209,13 @@ async def send_message(
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)
+        if chat_request.document_context:
+            chat_messages[-1].content = (
+                "I have this current document:\n"
+                + chat_request.document_context
+                + "\n\nQuery:\n"
+                + chat_messages[-1].content
+            )
     except HTTPException as e:
         raise e
     except Exception as e:
