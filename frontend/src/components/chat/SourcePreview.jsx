@@ -5,7 +5,7 @@ import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { IconChevronRight, IconDownload, IconFileText, IconPlus } from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
 export default function SourcePreview({ children }) {
   const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)
@@ -45,11 +45,11 @@ export default function SourcePreview({ children }) {
           Sources <IconChevronRight />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl gap-0" aria-describedby="Sources">
+      <DialogContent className="max-w-2xl gap-0" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Sources</DialogTitle>
         </DialogHeader>
-        <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-2 bg-gray-100 py-4">
+        <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-2 bg-gray-100 py-4 rounded-xl">
           {sources.length > 0 ? (
             sources.map((source, index) => (
               <div

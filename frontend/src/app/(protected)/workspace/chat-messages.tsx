@@ -22,8 +22,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
   } = useQuery({
     queryKey: ["chat", chatId],
     queryFn: () => apiClient.get(`chat/${chatId}`).json<ChatMessage[]>(),
-    // do not fetch message from server when it's initial message from home page
-    enabled: Boolean(chatId) && !isServer && !Boolean(sessionStorage.getItem("message")) && !isStreaming,
+    enabled: Boolean(chatId),
     placeholderData: [],
   })
 
@@ -84,7 +83,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                 message.content = repaired
                 messageType = "edit"
               }
-            } catch {}
+            } catch { }
 
             return (
               // @ts-expect-error why?
