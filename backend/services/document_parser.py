@@ -247,10 +247,12 @@ class DocumentParser:
     ):
         node_type = node.Paragraph
         paragraph_style = TextStyle.Attrs()
-        marks = self.get_style_marks(paragraph.style.style_id, paragraph.style.type)
+        marks = set()
+        if paragraph.style:
+            marks = self.get_style_marks(paragraph.style.style_id, paragraph.style.type)
 
         # tiptap doesn't support heading inside listItem
-        if paragraph.style.name.startswith("Heading") and self._current_node.type != "listItem":
+        if paragraph.style and paragraph.style.name.startswith("Heading") and self._current_node.type != "listItem":
             level = min(int(paragraph.style.name.split(" ")[1]), 6)
             node_type = node.Heading
             paragraph_style = node.Heading.Attrs(level=level)
@@ -320,14 +322,16 @@ class DocumentParser:
 
         return found_images
 
-    def parse_run(self, run: Run, default_marks: set[Marks] | None = None):
+    def parse_run(self, run: Run, default_marks: set[Marks]):
         if not run.text:
             return
         text_node = node.Text(text=run.text, marks=[], _parent=self._current_node)
-        (textstyle_node,) = filter(lambda x: x.type == "textStyle", default_marks)
-        marks: set[Marks] = set()
-        if default_marks is not None:
-            marks = default_marks.copy()
+        found_marks: list[TextStyle] = list(filter(lambda x: x.type == "textStyle", default_marks))
+        textstyle_node = TextStyle(attrs=TextStyle.Attrs())
+        if found_marks:
+            logger.warning(found_marks)
+            (textstyle_node,) = found_marks
+        marks = default_marks.copy()
         if run.bold or run.style and run.style.font.bold:
             marks.add(Bold())
         if run.italic or run.style and run.style.font.italic:
@@ -358,7 +362,7 @@ class DocumentParser:
                 if isinstance(content, Table):
                     self.parse_table(content)
                 else:
-                    if content._p.pPr.numPr is not None:
+                    if content._p.pPr and content._p.pPr.numPr is not None:
                         self.parse_list(content)
                     else:
                         while isinstance(self._current_node, (node.BulletList, node.OrderedList)):

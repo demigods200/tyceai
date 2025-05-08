@@ -192,7 +192,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                 <DialogTrigger asChild>
                   <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent aria-describedby={undefined}>
                   <PageSetup />
                 </DialogContent>
               </Dialog>

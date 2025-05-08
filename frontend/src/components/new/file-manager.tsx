@@ -13,8 +13,8 @@ import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
   IconChevronsRight,
-  IconCircleCheckFilled,
   IconCloud,
+  IconCloudUpload,
   IconDots,
   IconDownload,
   IconFile,
@@ -121,11 +121,12 @@ export default function FileManager() {
                 <IconCaretDownFilled />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="max-h-min w-60 p-1 rounded-lg" align="end">
+            <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
-                  className="absolute inset-0 opacity-0"
+                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                  title=""
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
@@ -136,7 +137,8 @@ export default function FileManager() {
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
-                  className="absolute inset-0 opacity-0"
+                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                  title=""
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                   multiple
                   accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
@@ -171,7 +173,7 @@ export default function FileManager() {
                 New
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="max-h-min p-1 w-60 rounded-lg" align="end">
+            <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
               <NewFolderDialog createFolder={createFolder} />
               <Button
                 variant="ghost"
@@ -213,8 +215,9 @@ export default function FileManager() {
           })}>
           <input {...getInputProps()} />
           {isDragActive && (
-            <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD] rounded-lg">
-              Drop files here
+            <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex flex-col gap-2 items-center justify-center text-[#0061FD] rounded-lg">
+              <IconCloudUpload />
+              <p className="text-sm">Drop your files here</p>
             </div>
           )}
 
@@ -241,7 +244,7 @@ export default function FileManager() {
             <div className="w-10"></div>
           </div>
 
-          <ScrollArea className="h-[calc(100dvh_-_200px)] px-6 ">
+          <ScrollArea className="h-[calc(100dvh_-_200px)] px-6" viewportClassName="[&>div]:h-full">
             {isLoading &&
               new Array(5).fill(null).map((_, idx) => (
                 <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>
@@ -265,6 +268,24 @@ export default function FileManager() {
                   </div>
                 </div>
               ))}
+            {!isLoading && files.length === 0 && !isDragActive && (
+              <div className="flex flex-col gap-2 items-center justify-center min-h-full">
+                <IconCloudUpload />
+                <p className="text-sm">Drag & Drop your files here</p>
+                <p className="text-sm">or</p>
+                <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
+                  <input
+                    type="file"
+                    className="absolute inset-0 opacity-0 file:cursor-pointer"
+                    title=""
+                    onChange={(e) => handleFileUpload(e.target.files, currentPath)}
+                    multiple
+                    accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
+                  />
+                  Upload File
+                </Button>
+              </div>
+            )}
 
             {/* Table Rows */}
             {!isLoading &&
