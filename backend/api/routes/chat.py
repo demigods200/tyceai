@@ -15,7 +15,7 @@ from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage
-from db.session import AsyncSessionLocal, DatabaseSession
+from db.session import AsyncSessionLocal, ChatRequestLogger, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
@@ -192,6 +192,7 @@ async def send_message(
     chat_id: str,
     chat_request: UserMessage,
     current_user: SupabaseUser,
+    chat_request_id: ChatRequestLogger,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
 ) -> StreamingResponse:
     """
@@ -205,7 +206,7 @@ async def send_message(
     tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
     This is because the frontend could render tool_calls and tool_messages as components.
     """
-    chat_service = ChatService(current_user, AsyncSessionLocal)
+    chat_service = ChatService(current_user, AsyncSessionLocal, chat_request_id)
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)

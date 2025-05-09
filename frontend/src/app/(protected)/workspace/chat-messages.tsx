@@ -78,7 +78,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
               if (edits.plan) {
                 messageType = "edit"
               }
-            } catch { }
+            } catch {}
 
             return (
               // @ts-expect-error why?

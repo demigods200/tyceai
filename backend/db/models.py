@@ -1,9 +1,10 @@
+import enum
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import ARRAY, JSON, Computed, Enum, ForeignKey, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -88,3 +89,42 @@ class ChatMessage(Base):
 
     # for role="tool" message
     tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call
+
+
+class RequestStatus(enum.Enum):
+    pending = "pending"
+    completed = "completed"
+    error = "error"
+
+
+class UsagePurpose(enum.Enum):
+    assistant = "assistant"
+    title = "title"
+
+
+class ChatRequest(Base):
+    """Row in the table corresponds to a single /chat/{chat_id}/send backend request.
+    Number of ChatRequests is used in our product pricing (e.g. user pays X for Y ChatRequests) and analytics."""
+
+    __tablename__ = "chat_request"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[str] = mapped_column(nullable=False)
+    chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id"), nullable=False)
+    status: Mapped[RequestStatus] = mapped_column(Enum(RequestStatus), nullable=False, default=RequestStatus.pending)
+    error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+class TokenUsage(Base):
+    """Row in the table corresponds to a single Completion API request.
+    Number of TokenUsages is used in our cost calculations and product analytics."""
+
+    __tablename__ = "token_usage"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    chat_request_id: Mapped[UUID] = mapped_column(ForeignKey("chat_request.id"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(nullable=False, index=True)
+    purpose: Mapped[UsagePurpose] = mapped_column(Enum(UsagePurpose), nullable=False)
+    completion_api_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    prompt_tokens: Mapped[int] = mapped_column(nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(nullable=False)
+    total_tokens: Mapped[int] = mapped_column(nullable=False)
+    cached_tokens: Mapped[int] = mapped_column(nullable=False)

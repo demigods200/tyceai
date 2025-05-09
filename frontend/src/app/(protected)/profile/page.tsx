@@ -4,6 +4,7 @@ import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconLock, IconLogout, IconPhotoEdit, IconUserCircle } from "@tabler/icons-react"
 
+import CreditsDisplay from "@/components/profile/CreditsDisplay"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -135,17 +136,7 @@ export default async function Profile() {
               </Button>
             </div>
           </form>
-          <div className="flex items-center justify-between flex-1 bg-[#EDF1FD] rounded-2xl p-4">
-            <div>
-              <h3>Credits</h3>
-              <p className="font-semibold text-2xl">100/100</p>
-            </div>
-            <Button
-              variant="outline"
-              className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white">
-              Buy More
-            </Button>
-          </div>
+          <CreditsDisplay userId={userInfo.id} />
         </TabsContent>
         <TabsContent value="security">
           <form className="md:w-3/4 space-y-6">

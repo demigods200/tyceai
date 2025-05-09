@@ -6,18 +6,20 @@ from uuid import uuid4
 
 import boto3
 import instructor
+import litellm
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
-from openai import AsyncOpenAI
+from litellm.integrations.custom_logger import CustomLogger
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage
-from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
+from db.models import Chat, ChatMessage, ChatRequest, RequestStatus, TokenUsage, UsagePurpose
+from models.chat import ChatRequest as ChatRequestModel
+from models.chat import Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from services.tools import ToolDefinition, edit_tool, edit_tool_fn
 from tools.knowledge_base import knowledge_base_tool
@@ -28,10 +30,63 @@ from utils.supabase import SupabaseUser
 logger = logging.getLogger(__name__)
 
 
+class MyCustomHandler(CustomLogger):
+    def __init__(self, session_maker: async_sessionmaker[AsyncSession]):
+        super().__init__()
+        self.session_maker = session_maker
+
+    # Async version `async_log_pre_api_call()` did NOT work! so we're using sync version for now
+    def log_pre_api_call(self, model, messages, kwargs):
+        logger.info(f"Pre API Call for model!")
+
+    async def async_log_success_event(self, kwargs, response_obj, start_time, end_time):
+        logger.info(f"Async Success: start_time: {start_time}, end_time: {end_time}")
+        # logger.info(f"kwargs: {kwargs}")
+        # logger.info(f"response_obj: {response_obj}")
+        metadata = kwargs.get("litellm_params").get("metadata", {})
+        chat_request_id = metadata.get("chat_request_id")
+        user_id = metadata.get("user_id")
+        purpose = metadata.get("purpose", UsagePurpose.assistant)
+
+        if not chat_request_id or not user_id:
+            logger.error(
+                "chat_request_id or user_id not found in metadata for token usage logging. " f"Metadata: {metadata}"
+            )
+            return
+
+        try:
+            usage = response_obj.usage
+            if usage:
+                token_usage = TokenUsage(
+                    chat_request_id=chat_request_id,
+                    user_id=user_id,
+                    purpose=purpose,
+                    completion_api_id=response_obj.id,
+                    prompt_tokens=usage.prompt_tokens,
+                    completion_tokens=usage.completion_tokens,
+                    total_tokens=usage.total_tokens,
+                    cached_tokens=getattr(usage, "cached_tokens", 0),  # cached_tokens might not always be present
+                )
+                async with self.session_maker() as session:
+                    session.add(token_usage)
+                    await session.commit()
+                logger.info(f"TokenUsage logged for chat_request_id: {chat_request_id}, purpose: {purpose}")
+            else:
+                logger.warning(f"No usage information in response_obj for chat_request_id: {chat_request_id}")
+        except Exception as e:
+            logger.error(f"Failed to log TokenUsage for chat_request_id: {chat_request_id}. Error: {e}", exc_info=True)
+
+    # async def async_log_failure_event(self, kwargs, response_obj, start_time, end_time):
+    #     logger.info(f"On Async Failure: start_time: {start_time}, end_time: {end_time}")
+
+
 class ChatService:
-    def __init__(self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession]):
+    def __init__(
+        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], chat_request_id: str
+    ):
         self.current_user = current_user
         self.session_maker = session_maker
+        self.chat_request_id = chat_request_id
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool, "edit": edit_tool_fn}
@@ -48,6 +103,14 @@ class ChatService:
             endpoint_url=settings.s3_endpoint,
         )
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
+
+        custom_callback = MyCustomHandler(session_maker=self.session_maker)
+        if custom_callback not in litellm.callbacks:  # Avoid adding multiple times if ChatService is instantiated often
+            litellm.callbacks.append(custom_callback)
+
+        self.instructor_client = instructor.from_litellm(
+            acompletion, mode=instructor.Mode.TOOLS
+        )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
         system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
@@ -229,13 +292,19 @@ class ChatService:
 
         message = {"id": str(uuid4()), "role": "assistant", "content": ""}
 
+        completion_metadata = {
+            "chat_request_id": str(self.chat_request_id) if self.chat_request_id else None,
+            "user_id": self.current_user.id,
+            "purpose": UsagePurpose.assistant,
+        }
+
         if tool_choice == "edit":
-            client = instructor.from_openai(AsyncOpenAI())
-            response = client.create_partial(
+            response = self.instructor_client.create_partial(
                 model=settings.MODEL,
                 messages=formatted_messages,
                 timeout=300,
                 response_model=Edits,
+                metadata=completion_metadata,  # Pass metadata for instructor
             )
             async for w in response:
                 message["content"] = w.model_dump_json()
@@ -252,6 +321,7 @@ class ChatService:
             parallel_tool_calls=False,
             timeout=300,
             stream_options={"include_usage": True},
+            metadata=completion_metadata,  # Pass metadata for acompletion
         )
 
         tool_calls: list[dict[str, Any]] = []
@@ -442,11 +512,18 @@ Assistant message: {assistant_content_summary}
 
 Title:"""
 
+            title_completion_metadata = {
+                "chat_request_id": str(self.chat_request_id) if self.chat_request_id else None,
+                "user_id": self.current_user.id,
+                "purpose": UsagePurpose.title,
+            }
+
             title_response = await acompletion(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
                 stream=False,
+                metadata=title_completion_metadata,  # Pass metadata for title generation
             )
             generated_title = title_response.choices[0].message.content.strip()
 

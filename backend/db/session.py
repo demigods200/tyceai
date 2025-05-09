@@ -1,3 +1,4 @@
+import uuid
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -7,6 +8,8 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from config import settings
+from db.models import ChatRequest, RequestStatus
+from utils.supabase import SupabaseUser
 
 engine = create_async_engine(
     settings.database_url,
@@ -53,3 +56,37 @@ async def get_db():
 
 
 DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
+
+
+async def chat_request_logger(
+    chat_id: str,
+    current_user: SupabaseUser,
+):
+    # Before request: create ChatRequest
+    async with AsyncSessionLocal() as session:
+        chat_request = ChatRequest(user_id=current_user.id, chat_id=uuid.UUID(chat_id), status=RequestStatus.pending)
+        session.add(chat_request)
+        await session.commit()
+        await session.refresh(chat_request)
+        chat_request_id = chat_request.id
+
+    try:
+        yield chat_request_id
+        # After request: mark as completed
+        async with AsyncSessionLocal() as session:
+            db_chat_request = await session.get(ChatRequest, chat_request_id)
+            if db_chat_request:
+                db_chat_request.status = RequestStatus.completed
+                await session.commit()
+    except Exception as e:
+        # After request: mark as error
+        async with AsyncSessionLocal() as session:
+            db_chat_request = await session.get(ChatRequest, chat_request_id)
+            if db_chat_request:
+                db_chat_request.status = RequestStatus.error
+                db_chat_request.error_message = str(e)
+                await session.commit()
+        raise  # re-raise so FastAPI handles the error as usual
+
+
+ChatRequestLogger = Annotated[ChatRequest, Depends(chat_request_logger)]
