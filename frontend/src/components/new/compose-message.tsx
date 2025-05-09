@@ -224,14 +224,14 @@ export default withSuspense(function ComposeMessage(props: Props) {
           .find((url) => url.endsWith(".md"))
         payload.edit_file_md = mdUrl
         payload.edit_file_flat_structure = editorFlatContent
-
-        if (documentContext) {
-          payload.inline_context = documentContext.context
-        }
       } catch (error) {
         console.error("Failed to upload document context for edit mode:", error)
         return
       }
+    }
+
+    if (documentContext) {
+      payload.inline_context = documentContext.context
     }
 
     props.sendMessage(chatId, payload, mode)
@@ -306,15 +306,13 @@ export default withSuspense(function ComposeMessage(props: Props) {
               <Button
                 size="icon"
                 variant="secondary"
-                className="size-6"
+                className="size-6 group"
+                data-status={attachment.status}
                 onClick={() => {
                   setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
                 }}>
-                {attachment.status === "uploading" ? (
-                  <IconLoader2 className="animate-spin" />
-                ) : (
-                  <IconCircleXFilled className="text-[#9D9EB2]" />
-                )}
+                <IconLoader2 className="hidden group-[[data-status=uploading]]:inline group-hover:hidden! animate-spin" />
+                <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline group-hover:inline text-[#9D9EB2]" />
               </Button>
             </div>
           ))}

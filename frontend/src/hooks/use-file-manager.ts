@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import {
-  deleteFileFromKnowledgeBase,
-  downloadFiles,
-  S3FolderExtensions,
-  uploadToKnowledgeBase,
-} from "@/services/s3Service"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
 import dayjs from "@/lib/dayjs"
@@ -25,7 +20,7 @@ export function useFileManager({
   const queryClient = useQueryClient()
   const {
     data: files,
-    isLoading,
+    isFetching,
     refetch: refetchFiles,
   } = useQuery({
     queryKey: ["files", path],
@@ -61,10 +56,11 @@ export function useFileManager({
       }
       return false
     },
+    placeholderData: keepPreviousData,
   })
 
   const sorter = useCallback(
-    function (files: S3File[] = []) {
+    function(files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -142,9 +138,9 @@ export function useFileManager({
           prev.map((f) =>
             f.name === fileName
               ? {
-                  ...f,
-                  ...attrs,
-                }
+                ...f,
+                ...attrs,
+              }
               : f,
           ),
         )
@@ -153,8 +149,12 @@ export function useFileManager({
 
     for (const file of validFiles) {
       try {
-        // @ts-expect-error sometimes path doesn't exist on file
-        const filePath = currentPath + (file.path?.split("/").slice(0, -1).join("/") ?? "")
+        // @ts-expect-error path only exist when using drag and drop
+        let extraPath: string = file.path?.split("/").slice(0, -1).join("/") ?? ""
+        if (extraPath.startsWith(".")) {
+          extraPath = extraPath.slice(1)
+        }
+        const filePath = currentPath + extraPath
         await uploadToKnowledgeBase(file, filePath, progressHandler)
         filesUploaded += 1
       } catch (error) {
@@ -165,7 +165,7 @@ export function useFileManager({
           try {
             const data = await error.response.json()
             description = data.detail || description
-          } catch (e) {}
+          } catch (e) { }
         }
         toast.error("Upload failed", {
           description: description || "There was an error uploading your file.",
@@ -179,9 +179,9 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (path: string[], silent = false) => {
+  const handleDelete = async (paths: string[], silent = false) => {
     try {
-      const filesToDelete = files.filter((file) => path.includes(file.path))
+      const filesToDelete = files.filter((file) => paths.includes(file.path))
       for (const fileToDelete of filesToDelete) {
         const response = await deleteFileFromKnowledgeBase(fileToDelete.path, fileToDelete.isFolder)
         if (!response.ok) throw new Error("Failed to delete file")
@@ -189,7 +189,7 @@ export function useFileManager({
           files.filter((file) => file.path !== fileToDelete.path),
         )
         await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
-        setUploadProgress((prev) => prev.filter((f) => !path.includes(f.path)))
+        setUploadProgress((prev) => prev.filter((f) => !paths.includes(f.path)))
       }
 
       if (!silent) {
@@ -217,7 +217,7 @@ export function useFileManager({
     files,
     resetFileProgress,
     uploadProgress,
-    isLoading: isLoading,
+    isLoading: isFetching && !files?.length,
     createFolder,
     handleFileUpload,
     handleDelete,

@@ -7,6 +7,7 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -32,8 +33,9 @@ export default function NewFolderDialog({ createFolder }: { createFolder: (name:
       </DialogTrigger>
 
       <DialogContent>
-        <DialogHeader>
+        <DialogHeader className="space-y-0">
           <DialogTitle>New Folder</DialogTitle>
+          <DialogDescription className="sr-only">Create new folder</DialogDescription>
         </DialogHeader>
 
         <form

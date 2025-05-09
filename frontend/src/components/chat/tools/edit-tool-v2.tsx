@@ -11,11 +11,11 @@ type Edit = { node_id: string; operation_type: "add" | "delete" | "replace"; con
 export default function EditToolV2({
   edits,
   explanation,
-  plan,
+  plan_explanation,
   isStreaming,
 }: {
   edits: Edit[]
-  plan: string
+  plan_explanation: string
   explanation: string
   isStreaming: boolean
 }) {
@@ -25,62 +25,54 @@ export default function EditToolV2({
   const router = useRouter()
 
   return (
-    <div className="flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-lg">
-      {plan}
+    <div className="flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]">
+      {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
-          const oldContent = document.getElementById(edit.node_id)?.outerHTML
-          const newContent = edit.content
+          const oldContent = document.getElementById(edit.node_id)?.outerHTML ?? ""
+          const newContent = DOMPurify.sanitize(edit.content ?? "")
 
           return (
-            <div key={edit.node_id} className="w-full group relative">
-              {/* <div className="hidden group-hover:flex group-focus-visible:flex items-center gap-2 absolute top-0 mb-12 right-0 animate-in slide-in-from-right-2 fade-in transition-all z-1">
-                <Button
-                  variant="ghost"
-                  className="bg-primary text-white! text-xs hover:bg-primary/90 px-2 h-6"
-                  onClick={() => {
-                    applyEditOperation(editor, edit)
-                    setApplied((old) => old.concat([edit.node_id]))
-                  }}>
-                  Apply
-                </Button>
-              </div> */}
-              <div
-                className={cn(
-                  "w-full ProseMirror [&>*]:my-0!",
-                  ["delete", "replace"].includes(edit.operation_type) && "bg-red-300",
-                )}
-                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(oldContent) }}
-              />
-              <div
-                className="w-full ProseMirror bg-green-300 [&>*]:my-0!"
-                dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(newContent) }}
-              />
+            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
+              {oldContent && (
+                <div
+                  className={cn(
+                    "ProseMirror [&>*]:mx-0! [&>*]:my-0!",
+                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
+                  )}
+                  dangerouslySetInnerHTML={{ __html: oldContent }}
+                />
+              )}
+              {newContent && (
+                <div
+                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip")}
+                  dangerouslySetInnerHTML={{ __html: newContent }}
+                />
+              )}
             </div>
           )
         })}
       </div>
 
       {!isStreaming && (
-        <div className="flex flex-col gap-6 w-full items-start">
-          <Button
-            variant="primary"
-            onClick={() => {
-              let tr = editor.state.tr
-              for (const edit of edits.toReversed()) {
-                tr = applyEditOperation(editor, edit, tr)
-              }
-              editor.view.dispatch(tr)
+        <Button
+          className="ml-auto"
+          variant="primary"
+          onClick={() => {
+            let tr = editor.state.tr
+            for (const edit of edits.toReversed()) {
+              tr = applyEditOperation(editor, edit, tr)
+            }
+            editor.view.dispatch(tr)
 
-              const params = new URLSearchParams(searchParams.toString())
-              if (params.get("mode") === "chat") {
-                params.set("mode", "both")
-                router.replace(pathname + "?" + params.toString())
-              }
-            }}>
-            Apply
-          </Button>
-        </div>
+            const params = new URLSearchParams(searchParams.toString())
+            if (params.get("mode") === "chat") {
+              params.set("mode", "both")
+              router.replace(pathname + "?" + params.toString())
+            }
+          }}>
+          Apply
+        </Button>
       )}
 
       {explanation}

@@ -14,7 +14,7 @@ export default function KnowledgeBaseTool({ name, args }: ToolMessageProps) {
             <IconBook className="size-5 mr-1" />
             Search Query
           </AccordionTrigger>
-          <AccordionContent className="text-sm transition-all data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down text-gray-500">
+          <AccordionContent className="text-sm transition-opacity data-[state=closed]:animate-accordion-up data-[state=closed]:opacity-0 data-[state=open]:animate-accordion-down data-[state=open]:opacity-100 text-gray-500">
             {String(args?.query_text)}
           </AccordionContent>
         </AccordionItem>

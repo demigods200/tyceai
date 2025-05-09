@@ -6,7 +6,7 @@ import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
-import { DialogFooter, DialogHeader, DialogOverlay } from "../ui/dialog"
+import { DialogDescription, DialogFooter, DialogHeader, DialogOverlay } from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
 
 export default function UploadProgress({
@@ -66,10 +66,13 @@ export default function UploadProgress({
         className={cn(
           "fixed z-50 rounded-xl m-4 w-xl bg-white overflow-clip right-[50%] top-[20%] translate-x-1/2 -translate-y-[20%] animate-[grow_.2s_ease-out]",
         )}>
-        <DialogHeader>
+        <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
             Uploading {fileProgress.length} File{fileProgress.length > 1 && "s"}
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Uploading {fileProgress.length} File{fileProgress.length > 1 && "s"}
+          </DialogDescription>
         </DialogHeader>
         <ScrollArea viewportClassName="p-4 max-h-[80vh] [&>div]:flex! [&>div]:flex-col [&>div]:gap-2">
           {fileProgress.map((file, idx) => {

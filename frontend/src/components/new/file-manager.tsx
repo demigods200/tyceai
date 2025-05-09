@@ -13,8 +13,8 @@ import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
   IconChevronsRight,
-  IconCircleCheckFilled,
   IconCloud,
+  IconCloudUpload,
   IconDots,
   IconDownload,
   IconFile,
@@ -42,6 +42,7 @@ import FilePreview from "../file-manager/file-preview"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import UploadProgress from "./upload-progress"
@@ -120,11 +121,12 @@ export default function FileManager() {
                 <IconCaretDownFilled />
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="max-h-min w-60 p-1 rounded-lg" align="end">
+            <PopoverContent className="max-h-min w-60 p-1 rounded-xl" align="end">
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
-                  className="absolute inset-0 opacity-0"
+                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                  title=""
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
@@ -135,7 +137,8 @@ export default function FileManager() {
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
-                  className="absolute inset-0 opacity-0"
+                  className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                  title=""
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                   multiple
                   accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
@@ -170,7 +173,7 @@ export default function FileManager() {
                 New
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="max-h-min p-1 w-60 rounded-lg" align="end">
+            <PopoverContent className="max-h-min p-1 w-60 rounded-xl" align="end">
               <NewFolderDialog createFolder={createFolder} />
               <Button
                 variant="ghost"
@@ -208,17 +211,18 @@ export default function FileManager() {
         <div
           {...getRootProps({
             className:
-              "flex flex-col relative rounded-2xl bg-white py-2 px-6 border border-zinc-200 gap-3 focus-visible:outline-none",
+              "flex flex-col relative rounded-2xl bg-white py-2 border border-zinc-200 gap-3 focus-visible:outline-none",
           })}>
           <input {...getInputProps()} />
           {isDragActive && (
-            <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex items-center justify-center text-[#0061FD] rounded-lg">
-              Drop files here
+            <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex flex-col gap-2 items-center justify-center text-[#0061FD] rounded-lg">
+              <IconCloudUpload />
+              <p className="text-sm">Drop your files here</p>
             </div>
           )}
 
           {/* Table Header */}
-          <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200">
+          <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
             <Button
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
@@ -240,7 +244,7 @@ export default function FileManager() {
             <div className="w-10"></div>
           </div>
 
-          <div>
+          <ScrollArea className="h-[calc(100dvh_-_200px)] px-6" viewportClassName="[&>div]:h-full">
             {isLoading &&
               new Array(5).fill(null).map((_, idx) => (
                 <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>
@@ -264,6 +268,24 @@ export default function FileManager() {
                   </div>
                 </div>
               ))}
+            {!isLoading && files.length === 0 && !isDragActive && (
+              <div className="flex flex-col gap-2 items-center justify-center min-h-full">
+                <IconCloudUpload />
+                <p className="text-sm">Drag & Drop your files here</p>
+                <p className="text-sm">or</p>
+                <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
+                  <input
+                    type="file"
+                    className="absolute inset-0 opacity-0 file:cursor-pointer"
+                    title=""
+                    onChange={(e) => handleFileUpload(e.target.files, currentPath)}
+                    multiple
+                    accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
+                  />
+                  Upload File
+                </Button>
+              </div>
+            )}
 
             {/* Table Rows */}
             {!isLoading &&
@@ -407,7 +429,7 @@ export default function FileManager() {
                   </div>
                 </div>
               ))}
-          </div>
+          </ScrollArea>
         </div>
 
         {selectedFiles.length > 0 && (

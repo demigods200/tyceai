@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { ChatMessage } from "@/types/chat"
 import { isServer, useQuery } from "@tanstack/react-query"
+import { jsonrepair } from "jsonrepair"
 
 import Message from "@/components/chat/Message"
 import TyceIcon from "@/components/shared/tyce-icon"
@@ -21,8 +22,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
   } = useQuery({
     queryKey: ["chat", chatId],
     queryFn: () => apiClient.get(`chat/${chatId}`).json<ChatMessage[]>(),
-    // do not fetch message from server when it's initial message from home page
-    enabled: Boolean(chatId) && !isServer && !Boolean(sessionStorage.getItem("message")),
+    enabled: Boolean(chatId),
     placeholderData: [],
   })
 
@@ -74,8 +74,13 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
 
             try {
               // TODO: return the messageType or tool type from the /chat/send endpoint!
-              const edits = JSON.parse(message.content)
+              // Sometimes assistant can generate the edit json (without selecting the generate)
+              // In that case try to fix partial json and render it.
+              const repaired = jsonrepair(message.content)
+              const edits = JSON.parse(repaired)
+
               if (edits.plan) {
+                message.content = repaired
                 messageType = "edit"
               }
             } catch {}
