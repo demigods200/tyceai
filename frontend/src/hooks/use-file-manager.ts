@@ -60,7 +60,7 @@ export function useFileManager({
   })
 
   const sorter = useCallback(
-    function(files: S3File[] = []) {
+    function (files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -138,9 +138,9 @@ export function useFileManager({
           prev.map((f) =>
             f.name === fileName
               ? {
-                ...f,
-                ...attrs,
-              }
+                  ...f,
+                  ...attrs,
+                }
               : f,
           ),
         )
@@ -165,7 +165,7 @@ export function useFileManager({
           try {
             const data = await error.response.json()
             description = data.detail || description
-          } catch (e) { }
+          } catch (e) {}
         }
         toast.error("Upload failed", {
           description: description || "There was an error uploading your file.",

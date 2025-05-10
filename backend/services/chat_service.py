@@ -17,9 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage, ChatRequest, RequestStatus, TokenUsage, UsagePurpose
-from models.chat import ChatRequest as ChatRequestModel
-from models.chat import Edits, ToolMessage, UserMessage
+from db.models import Chat, ChatMessage, TokenUsage, UsagePurpose
+from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from services.tools import ToolDefinition
 from tools.knowledge_base import knowledge_base_tool
@@ -44,13 +43,13 @@ class MyCustomHandler(CustomLogger):
         # logger.info(f"kwargs: {kwargs}")
         # logger.info(f"response_obj: {response_obj}")
         metadata = kwargs.get("litellm_params").get("metadata", {})
-        chat_request_id = metadata.get("chat_request_id")
+        credit_used_id = metadata.get("credit_used_id")
         user_id = metadata.get("user_id")
         purpose = metadata.get("purpose", UsagePurpose.assistant)
 
-        if not chat_request_id or not user_id:
+        if not credit_used_id or not user_id:
             logger.error(
-                "chat_request_id or user_id not found in metadata for token usage logging. " f"Metadata: {metadata}"
+                "credit_used_id or user_id not found in metadata for token usage logging. " f"Metadata: {metadata}"
             )
             return
 
@@ -58,7 +57,7 @@ class MyCustomHandler(CustomLogger):
             usage = response_obj.usage
             if usage:
                 token_usage = TokenUsage(
-                    chat_request_id=chat_request_id,
+                    credit_used_id=credit_used_id,
                     user_id=user_id,
                     purpose=purpose,
                     completion_api_id=response_obj.id,
@@ -70,11 +69,11 @@ class MyCustomHandler(CustomLogger):
                 async with self.session_maker() as session:
                     session.add(token_usage)
                     await session.commit()
-                logger.info(f"TokenUsage logged for chat_request_id: {chat_request_id}, purpose: {purpose}")
+                logger.info(f"TokenUsage logged for credit_used_id: {credit_used_id}, purpose: {purpose}")
             else:
-                logger.warning(f"No usage information in response_obj for chat_request_id: {chat_request_id}")
+                logger.warning(f"No usage information in response_obj for credit_used_id: {credit_used_id}")
         except Exception as e:
-            logger.error(f"Failed to log TokenUsage for chat_request_id: {chat_request_id}. Error: {e}", exc_info=True)
+            logger.error(f"Failed to log TokenUsage for credit_used_id: {credit_used_id}. Error: {e}", exc_info=True)
 
     # async def async_log_failure_event(self, kwargs, response_obj, start_time, end_time):
     #     logger.info(f"On Async Failure: start_time: {start_time}, end_time: {end_time}")
@@ -82,11 +81,11 @@ class MyCustomHandler(CustomLogger):
 
 class ChatService:
     def __init__(
-        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], chat_request_id: str
+        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
     ):
         self.current_user = current_user
         self.session_maker = session_maker
-        self.chat_request_id = chat_request_id
+        self.credit_used_id = credit_used_id
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
@@ -290,7 +289,7 @@ class ChatService:
         message = {"id": str(uuid4()), "role": "assistant", "content": ""}
 
         completion_metadata = {
-            "chat_request_id": str(self.chat_request_id) if self.chat_request_id else None,
+            "credit_used_id": str(self.credit_used_id) if self.credit_used_id else None,
             "user_id": self.current_user.id,
             "purpose": UsagePurpose.assistant,
         }
@@ -510,7 +509,7 @@ Assistant message: {assistant_content_summary}
 Title:"""
 
             title_completion_metadata = {
-                "chat_request_id": str(self.chat_request_id) if self.chat_request_id else None,
+                "credit_used_id": str(self.credit_used_id) if self.credit_used_id else None,
                 "user_id": self.current_user.id,
                 "purpose": UsagePurpose.title,
             }

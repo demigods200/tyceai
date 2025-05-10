@@ -17,8 +17,8 @@ type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, u
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
   ? AssistantMessageProps
   : T extends "user"
-  ? UserMessage
-  : ToolMessageProps
+    ? UserMessage
+    : ToolMessageProps
 
 export default function Message<T extends ChatMessage["role"]>(
   props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },

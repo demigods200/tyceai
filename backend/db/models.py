@@ -91,27 +91,47 @@ class ChatMessage(Base):
     tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call
 
 
-class RequestStatus(enum.Enum):
+class CreditType(enum.Enum):
+    chat = "chat"
+    knowledge_base = "knowledge_base"
+
+
+class GrantType(enum.Enum):
+    free = "free"
+    paid = "paid"
+
+
+class CreditGranted(Base):
+    __tablename__ = "credit_granted"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[str] = mapped_column(nullable=False)
+    amount: Mapped[int] = mapped_column(nullable=False)
+    grant_type: Mapped[GrantType] = mapped_column(Enum(GrantType), nullable=False)
+    credit_type: Mapped[CreditType] = mapped_column(Enum(CreditType), nullable=False)
+
+
+class CreditStatus(enum.Enum):
     pending = "pending"
     completed = "completed"
     error = "error"
 
 
-class UsagePurpose(enum.Enum):
-    assistant = "assistant"
-    title = "title"
-
-
-class ChatRequest(Base):
+class CreditUsed(Base):
     """Row in the table corresponds to a single /chat/{chat_id}/send backend request.
-    Number of ChatRequests is used in our product pricing (e.g. user pays X for Y ChatRequests) and analytics."""
+    Number of Credits is used in our product pricing (e.g. user pays X for Y Credits) and analytics."""
 
-    __tablename__ = "chat_request"
+    __tablename__ = "credit_used"
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[str] = mapped_column(nullable=False)
     chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id"), nullable=False)
-    status: Mapped[RequestStatus] = mapped_column(Enum(RequestStatus), nullable=False, default=RequestStatus.pending)
+    status: Mapped[CreditStatus] = mapped_column(Enum(CreditStatus), nullable=False, default=CreditStatus.pending)
     error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+    credit_type: Mapped[CreditType] = mapped_column(Enum(CreditType), nullable=False)
+
+
+class UsagePurpose(enum.Enum):
+    assistant = "assistant"
+    title = "title"
 
 
 class TokenUsage(Base):
@@ -120,7 +140,7 @@ class TokenUsage(Base):
 
     __tablename__ = "token_usage"
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
-    chat_request_id: Mapped[UUID] = mapped_column(ForeignKey("chat_request.id"), nullable=False, index=True)
+    credit_used_id: Mapped[UUID] = mapped_column(ForeignKey("credit_used.id"), nullable=False, index=True)
     user_id: Mapped[str] = mapped_column(nullable=False, index=True)
     purpose: Mapped[UsagePurpose] = mapped_column(Enum(UsagePurpose), nullable=False)
     completion_api_id: Mapped[str | None] = mapped_column(String, nullable=True)
