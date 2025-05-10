@@ -10,73 +10,23 @@ import litellm
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
-from litellm.integrations.custom_logger import CustomLogger
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage, TokenUsage, UsagePurpose
+from db.models import Chat, ChatMessage, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from services.tools import ToolDefinition
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from utils.logger import TokenUsageLogger
 from utils.supabase import SupabaseUser
 
 logger = logging.getLogger(__name__)
-
-
-class MyCustomHandler(CustomLogger):
-    def __init__(self, session_maker: async_sessionmaker[AsyncSession]):
-        super().__init__()
-        self.session_maker = session_maker
-
-    # Async version `async_log_pre_api_call()` did NOT work! so we're using sync version for now
-    def log_pre_api_call(self, model, messages, kwargs):
-        logger.info(f"Pre API Call for model!")
-
-    async def async_log_success_event(self, kwargs, response_obj, start_time, end_time):
-        logger.info(f"Async Success: start_time: {start_time}, end_time: {end_time}")
-        # logger.info(f"kwargs: {kwargs}")
-        # logger.info(f"response_obj: {response_obj}")
-        metadata = kwargs.get("litellm_params").get("metadata", {})
-        credit_used_id = metadata.get("credit_used_id")
-        user_id = metadata.get("user_id")
-        purpose = metadata.get("purpose", UsagePurpose.assistant)
-
-        if not credit_used_id or not user_id:
-            logger.error(
-                "credit_used_id or user_id not found in metadata for token usage logging. " f"Metadata: {metadata}"
-            )
-            return
-
-        try:
-            usage = response_obj.usage
-            if usage:
-                token_usage = TokenUsage(
-                    credit_used_id=credit_used_id,
-                    user_id=user_id,
-                    purpose=purpose,
-                    completion_api_id=response_obj.id,
-                    prompt_tokens=usage.prompt_tokens,
-                    completion_tokens=usage.completion_tokens,
-                    total_tokens=usage.total_tokens,
-                    cached_tokens=getattr(usage, "cached_tokens", 0),  # cached_tokens might not always be present
-                )
-                async with self.session_maker() as session:
-                    session.add(token_usage)
-                    await session.commit()
-                logger.info(f"TokenUsage logged for credit_used_id: {credit_used_id}, purpose: {purpose}")
-            else:
-                logger.warning(f"No usage information in response_obj for credit_used_id: {credit_used_id}")
-        except Exception as e:
-            logger.error(f"Failed to log TokenUsage for credit_used_id: {credit_used_id}. Error: {e}", exc_info=True)
-
-    # async def async_log_failure_event(self, kwargs, response_obj, start_time, end_time):
-    #     logger.info(f"On Async Failure: start_time: {start_time}, end_time: {end_time}")
 
 
 class ChatService:
@@ -102,7 +52,7 @@ class ChatService:
         )
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
-        custom_callback = MyCustomHandler(session_maker=self.session_maker)
+        custom_callback = TokenUsageLogger(session_maker=self.session_maker)
         if custom_callback not in litellm.callbacks:  # Avoid adding multiple times if ChatService is instantiated often
             litellm.callbacks.append(custom_callback)
 
