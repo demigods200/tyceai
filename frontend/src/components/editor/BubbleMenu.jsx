@@ -30,12 +30,12 @@ export default function BubbleMenu() {
             const serializer = DOMSerializer.fromSchema(editor.schema)
             const context = serializer.serializeFragment(editor.state.selection.content().content, { document })
             const documentUrl = searchParams.get("documentUrl")
-            const event = new CustomEvent("documentcontext", {
+            const event = new CustomEvent("inlinecontext", {
               detail: { documentUrl, context: context.firstElementChild.getHTML() },
             })
-            document.dispatchEvent(event)
             const { to } = editor.state.selection
             editor.chain().focus().setTextSelection(to).run()
+            document.dispatchEvent(event)
           }}>
           <IconQuote />
           Quote

@@ -209,13 +209,6 @@ async def send_message(
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)
-        if chat_request.document_context:
-            chat_messages[-1].content = (
-                "I have this current document:\n"
-                + chat_request.document_context
-                + "\n\nQuery:\n"
-                + chat_messages[-1].content
-            )
     except HTTPException as e:
         raise e
     except Exception as e:
@@ -230,6 +223,9 @@ async def send_message(
 
         try:
             messages = chat_messages.copy()
+            if chat_request.document_context:
+                messages[-1].edit_file = ""
+                messages[-1].edit_file_flat_structure = chat_request.document_context
             async for chunk in chat_service.generate_assistant_response(
                 messages=messages,
                 tool_choice=tool_choice,

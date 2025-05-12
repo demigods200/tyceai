@@ -68,12 +68,12 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const token = useGoogleToken()
   const router = useRouter()
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
-  const pageMode = searchParams.get("mode") ?? "both"
-  const { JSONContent: editorJSONContent, flatContent: editorFlatContent } = useEditorStore((state) => state)
+  const pageMode = searchParams.get("mode")
+  const { flatContent: editorFlatContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
-  const [documentContext, setDocumentContext] = useState(pageMode === "both")
+  const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
   const textareaRef = useRef<React.ComponentRef<"textarea">>(null)
 
   function listener(e: CustomEvent<typeof inlineContext>) {
@@ -81,7 +81,9 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }
 
   useEffect(() => {
-    setDocumentContext(pageMode === "both")
+    if (pageMode) {
+      setAddDocumentContext(pageMode === "both")
+    }
   }, [pageMode])
 
   const addAttachments = useCallback(
@@ -130,7 +132,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   )
 
   useEffect(() => {
-    document.addEventListener("documentcontext", listener)
+    document.addEventListener("inlinecontext", listener)
 
     let timeout = null
     const message = sessionStorage.getItem("message")
@@ -217,28 +219,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
-    if (mode === "edit") {
-      const formData = new FormData()
-      const file = new File([JSON.stringify(editorJSONContent)], documentUrl.split("/").at(-1), {
-        type: "application/json",
-      })
-      formData.set("file", file)
-      try {
-        const response = await apiClient
-          .post(`chat/upload`, { body: formData, timeout: 60000 })
-          .json<{ file_name: string; original_url: string; processed_urls: Record<string, string[]> }>()
-
-        payload.edit_file = response.original_url
-        const mdUrl = Object.values(response.processed_urls)
-          .flat()
-          .find((url) => url.endsWith(".md"))
-        payload.edit_file_md = mdUrl
-        payload.edit_file_flat_structure = editorFlatContent
-      } catch (error) {
-        console.error("Failed to upload document context for edit mode:", error)
-        return
-      }
-    } else if (documentContext) {
+    if (addDocumentContext || mode === "edit") {
       payload.document_context = editorFlatContent
     }
 
@@ -293,9 +274,9 @@ export default withSuspense(function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {(Boolean(attachments.length) || documentContext) && (
+      {(Boolean(attachments.length) || addDocumentContext) && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5">
-          {documentContext && (
+          {addDocumentContext && (
             <div
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
@@ -308,7 +289,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 size="icon"
                 variant="secondary"
                 className="size-6 group"
-                onClick={() => setDocumentContext(false)}>
+                onClick={() => setAddDocumentContext(false)}>
                 <IconCircleXFilled className="inline text-[#9D9EB2]" />
               </Button>
             </div>

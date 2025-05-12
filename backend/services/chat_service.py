@@ -88,12 +88,11 @@ class ChatService:
 {%- endfor %}
 </context_documents>
 {%- endif %}
-{%- if document_to_edit %}
-<document_to_edit>
-    <filepath>{{ document_to_edit.filepath }}</filepath>
-    <file_content>{{ document_to_edit.file_content }}</file_content>
-    <flattened_structure>{{ document_to_edit.flattened_structure }}</flattened_structure>
-</document_to_edit>
+{%- if document_context %}
+<document_context>
+    <filepath>{{ document_context.filepath }}</filepath>
+    <html_content>{{ document_context.html_content }}</html_content>
+</document_context>
 {%- endif %}
 {%- if selection_from_document %}
 <selection_from_document>
@@ -112,7 +111,7 @@ class ChatService:
 
             images_content = []
             attachments = []  # doesn't include PDFs which are processed as images
-            document_to_edit = None
+            document_context = None
             selection_from_document = ""
 
             if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed") and msg.attachments:
@@ -129,11 +128,10 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
-                document_to_edit = {
+            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure"):
+                document_context = {
                     "filepath": msg.edit_file,
-                    "file_content": msg.edit_file_md,
-                    "flattened_structure": msg.edit_file_flat_structure,
+                    "html_content": msg.edit_file_flat_structure,
                 }
 
             if msg.inline_context:
@@ -141,7 +139,7 @@ class ChatService:
 
             text_content = prompt_template.render(
                 attachments=attachments,
-                document_to_edit=document_to_edit,
+                document_context=document_context,
                 selection_from_document=selection_from_document,
                 user_content=msg.content,
             )
@@ -216,6 +214,8 @@ class ChatService:
         """
         messages = await self.enhance_messages_content_with_attachments(messages)
         formatted_messages = self.format_messages_for_completion_api(messages)
+
+        logger.warning(messages[-1].content)
 
         openai_tool_choice = "none"
         if tool_choice == "auto":
@@ -358,9 +358,9 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                edit_file=chat_request.edit_file,
-                edit_file_md=chat_request.edit_file_md,
-                edit_file_flat_structure=chat_request.edit_file_flat_structure,
+                # edit_file=chat_request.edit_file,
+                # edit_file_md=chat_request.edit_file_md,
+                # edit_file_flat_structure=chat_request.edit_file_flat_structure,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
             )
