@@ -223,9 +223,6 @@ async def send_message(
 
         try:
             messages = chat_messages.copy()
-            if chat_request.document_context:
-                messages[-1].edit_file = ""
-                messages[-1].edit_file_flat_structure = chat_request.document_context
             async for chunk in chat_service.generate_assistant_response(
                 messages=messages,
                 tool_choice=tool_choice,

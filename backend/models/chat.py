@@ -89,6 +89,7 @@ class UserMessage(BaseModel):
     edit_file: str | None = None  # path in S3
     edit_file_md: str | None = None  # path to markdown content of the file that is being edited
     edit_file_flat_structure: str | None = None  # path toflat structure of the file to edit
+    document_name: str | None = None
     document_context: str | None = None
     inline_context: str | None = None
 

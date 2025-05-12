@@ -41,7 +41,7 @@ function formatHTML(element, level = 0) {
  * @param {Editor} editor - The Tiptap editor instance
  * @returns {string} - Formatted string representation of document structure
  */
-export const getFlatContentOnPageLevel = (editor) => {
+export const getFormattedHTML = (editor) => {
   if (!editor) return ""
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
@@ -206,12 +206,25 @@ export function rejectAIEditsInJSON(documentJSON) {
   const resolvedPageContent = []
   for (const node of pageNode.content) {
     if (node.type === "AIEdit") {
-      // Found an AIEdit node, check for aiDeletion inside it
-      const deletionNode = node.content?.find((child) => child.type === "aiDeletion")
+      const changesNode = document.createElement("div")
+      changesNode.innerHTML = node.attrs.changes
 
-      if (deletionNode && Array.isArray(deletionNode.content)) {
+      changesNode.querySelectorAll("del").forEach((del) => {
+        del.outerHTML = del.innerHTML
+      })
+      changesNode.querySelectorAll("ins").forEach((ins) => {
+        ins.outerHTML = ""
+      })
+
+      let content
+      if (changesNode.innerHTML) {
+        content = createNodeFromContent(changesNode.innerHTML, view.state.schema)
+      } else {
+        content = Fragment.empty
+      }
+      if (content) {
         // If aiDeletion exists and has content, add its content to the resolved list
-        resolvedPageContent.push(...deletionNode.content)
+        resolvedPageContent.push(...content)
       } else {
         // If aiDeletion doesn't exist or has no content,
         // simply skip adding anything, effectively removing the AIEdit node.

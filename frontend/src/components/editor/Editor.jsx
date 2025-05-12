@@ -9,7 +9,7 @@ import { useCurrentEditor } from "@tiptap/react"
 import { generateSlug } from "random-word-slugs"
 
 import { Spinner } from "@/components/ui/spinner"
-import { getFlatContentOnPageLevel, getNodeIdsOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
+import { getFormattedHTML, getNodeIdsOnPageLevel, rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import { apiClient } from "@/lib/http"
 import AIEditNavigation from "./AIEditNavigation"
@@ -50,7 +50,7 @@ export default function Editor({ documentUrl }) {
   const [documentLoadError, setDocumentLoadError] = useState(null)
   const setFilepath = useEditorStore((state) => state.setFilepath)
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
-  const setFlatContent = useEditorStore((state) => state.setFlatContent)
+  const setHtmlContent = useEditorStore((state) => state.setHtmlContent)
   const setNodeIds = useEditorStore((state) => state.setNodeIds)
   const setEditor = useEditorStore((state) => state.setEditor)
   const pathname = usePathname()
@@ -214,7 +214,7 @@ export default function Editor({ documentUrl }) {
           const content = editor.getJSON()
           setEditor(editor)
           setEditorJSONContent(content)
-          setFlatContent(getFlatContentOnPageLevel(editor))
+          setHtmlContent(getFormattedHTML(editor))
           setNodeIds(getNodeIdsOnPageLevel(editor))
         }
       }
@@ -243,7 +243,7 @@ export default function Editor({ documentUrl }) {
         setEditor(editor)
         const rawContent = editor.getJSON()
         setEditorJSONContent(rawContent)
-        setFlatContent(getFlatContentOnPageLevel(editor))
+        setHtmlContent(getFormattedHTML(editor))
         setNodeIds(getNodeIdsOnPageLevel(editor))
 
         if (transaction.getMeta("preventSave")) {

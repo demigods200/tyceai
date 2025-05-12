@@ -78,9 +78,8 @@ class ChatMessage(Base):
     # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
     #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
     attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
-    edit_file: Mapped[str | None] = mapped_column(nullable=True)  # S3 Key
-    edit_file_md: Mapped[str | None] = mapped_column(nullable=True)
-    edit_file_flat_structure: Mapped[str | None] = mapped_column(nullable=True)
+    document_name: Mapped[str | None] = mapped_column(nullable=True)  # S3 Key
+    document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
 
     # for role="assistant" message

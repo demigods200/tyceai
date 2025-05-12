@@ -128,10 +128,10 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure"):
+            if hasattr(msg, "document_name") and hasattr(msg, "document_context"):
                 document_context = {
-                    "filepath": msg.edit_file,
-                    "html_content": msg.edit_file_flat_structure,
+                    "filepath": msg.document_name,
+                    "html_content": msg.document_context,
                 }
 
             if msg.inline_context:
@@ -358,9 +358,8 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                # edit_file=chat_request.edit_file,
-                # edit_file_md=chat_request.edit_file_md,
-                # edit_file_flat_structure=chat_request.edit_file_flat_structure,
+                document_name=chat_request.document_name,
+                document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
             )

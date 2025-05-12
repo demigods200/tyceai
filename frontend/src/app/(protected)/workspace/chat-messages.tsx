@@ -83,7 +83,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                 message.content = repaired
                 messageType = "edit"
               }
-            } catch { }
+            } catch {}
 
             return (
               // @ts-expect-error why?

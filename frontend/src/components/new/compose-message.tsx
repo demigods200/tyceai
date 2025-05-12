@@ -69,7 +69,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const router = useRouter()
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
-  const { flatContent: editorFlatContent } = useEditorStore((state) => state)
+  const { htmlContent } = useEditorStore((state) => state)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
@@ -107,11 +107,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
             old.map((oldFile) =>
               oldFile.name == response.file_name
                 ? {
-                  name: response.file_name,
-                  original_url: response.original_url,
-                  processed_urls: response.processed_urls,
-                  status: "completed",
-                }
+                    name: response.file_name,
+                    original_url: response.original_url,
+                    processed_urls: response.processed_urls,
+                    status: "completed",
+                  }
                 : oldFile,
             ),
           )
@@ -121,7 +121,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             try {
               const data = await error.response.json()
               if (data.detail) errorMessage = data.detail
-            } catch { }
+            } catch {}
           }
           toast.error(errorMessage)
           setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -220,7 +220,8 @@ export default withSuspense(function ComposeMessage(props: Props) {
     }
 
     if (addDocumentContext || mode === "edit") {
-      payload.document_context = editorFlatContent
+      payload.document_name = documentUrl.split("/").at(-1)
+      payload.document_context = htmlContent
     }
 
     if (inlineContext) {
@@ -259,7 +260,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {mode === "edit" && (
+      {addDocumentContext && (
         <div
           className={cn(
             "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
@@ -268,32 +269,14 @@ export default withSuspense(function ComposeMessage(props: Props) {
             <IconArrowForward />
             {documentUrl.split("/").at(-1)}
           </Button>
-          <Button size="icon" variant="secondary" className="size-6" onClick={() => setMode("auto")}>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setAddDocumentContext(false)}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
         </div>
       )}
 
-      {(Boolean(attachments.length) || addDocumentContext) && (
+      {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5">
-          {addDocumentContext && (
-            <div
-              className={cn(
-                "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
-              )}>
-              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start cursor-default hover:no-underline">
-                <IconFile />
-                <span className="truncate">{documentUrl.split("/").at(-1)}</span>
-              </Button>
-              <Button
-                size="icon"
-                variant="secondary"
-                className="size-6 group"
-                onClick={() => setAddDocumentContext(false)}>
-                <IconCircleXFilled className="inline text-[#9D9EB2]" />
-              </Button>
-            </div>
-          )}
           {attachments.map((attachment) => (
             <div
               key={attachment.name}
