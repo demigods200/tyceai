@@ -418,6 +418,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           )}
           onClick={() => {
             setMode((old) => (old === "edit" ? "auto" : "edit"))
+            setAddDocumentContext(old => !old)
             textareaRef.current.focus()
           }}>
           <IconFileTextSpark />
