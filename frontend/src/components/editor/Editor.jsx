@@ -174,7 +174,7 @@ export default function Editor({ documentUrl }) {
     } else {
       // document doesn't exist, create it
       setIsSaving(true)
-      const contentJSONWithoutEdits = rejectAIEditsInJSON(contentJSON)
+      const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
       const contentString = JSON.stringify(contentJSONWithoutEdits)
 
       const file = new File([contentString], newDocumentName, { type: "application/json" })
@@ -252,7 +252,7 @@ export default function Editor({ documentUrl }) {
 
         saveTimeoutRef.current = setTimeout(() => {
           try {
-            const contentJSONWithoutEdits = rejectAIEditsInJSON(rawContent)
+            const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
             if (contentJSONWithoutEdits) {
               const contentString = JSON.stringify(contentJSONWithoutEdits)
               saveDocument(contentString)

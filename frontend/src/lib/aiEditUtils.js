@@ -2,7 +2,7 @@ import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { createNodeFromContent, Editor } from "@tiptap/core"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
-import { DOMSerializer } from "prosemirror-model"
+import { DOMSerializer, Fragment } from "prosemirror-model"
 import { toast } from "sonner"
 
 /**
@@ -182,17 +182,12 @@ export function applyEditOperation(editor, operation, tr = undefined) {
  * where all AIEdit nodes have been resolved by "rejecting" the edit.
  * - If AIEdit contains aiDeletion, AIEdit is replaced by aiDeletion's content.
  * - If AIEdit does not contain aiDeletion, AIEdit is removed.
- * @param {object} documentJSON The Tiptap document root object (from editor.getJSON()).
+ * @param {Editor} editor The Tiptap document root object (from editor.getJSON()).
  * @returns {object | null} A new document object with edits rejected, or null if input is invalid.
  */
-export function rejectAIEditsInJSON(documentJSON) {
-  if (!documentJSON || typeof documentJSON !== "object" || !Array.isArray(documentJSON.content)) {
-    console.error("Invalid documentJSON structure provided to resolveAIEditsInJSON")
-    return null
-  }
-
+export function rejectAIEditsInJSON(editor) {
   // Deep clone the entire document object to avoid modifying the original editor state
-  const newDocumentJSON = structuredClone(documentJSON)
+  const newDocumentJSON = structuredClone(editor.getJSON())
 
   // Find the 'page' node (assuming it's the first main content node)
   const pageNode = newDocumentJSON.content.find((node) => node.type === "page")
@@ -216,15 +211,16 @@ export function rejectAIEditsInJSON(documentJSON) {
         ins.outerHTML = ""
       })
 
-      let content
+      /** @type{Node | Fragment} */
+      let contentNode
       if (changesNode.innerHTML) {
-        content = createNodeFromContent(changesNode.innerHTML, view.state.schema)
+        contentNode = createNodeFromContent(changesNode.innerHTML, editor.view.state.schema)
       } else {
-        content = Fragment.empty
+        contentNode = Fragment.empty
       }
-      if (content) {
+      if (contentNode) {
         // If aiDeletion exists and has content, add its content to the resolved list
-        resolvedPageContent.push(...content)
+        resolvedPageContent.push(...contentNode.content)
       } else {
         // If aiDeletion doesn't exist or has no content,
         // simply skip adding anything, effectively removing the AIEdit node.
