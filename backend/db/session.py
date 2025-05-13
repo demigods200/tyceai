@@ -1,13 +1,19 @@
 from contextlib import asynccontextmanager
+from typing import Annotated
 
+from fastapi import Depends
 from pgvector.psycopg import register_vector_async
 from sqlalchemy import event
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from config import settings
 
 engine = create_async_engine(
-    settings.database_url, pool_size=settings.DB_POOL_SIZE, max_overflow=settings.DB_POOL_SIZE * 2, pool_pre_ping=True
+    settings.database_url,
+    pool_size=settings.DB_POOL_SIZE,
+    max_overflow=settings.DB_POOL_SIZE * 2,
+    pool_pre_ping=True,
+    echo=False,
 )
 
 
@@ -44,3 +50,6 @@ async def get_db():
     """
     async with get_db_session() as session:
         yield session
+
+
+DatabaseSession = Annotated[AsyncSession, Depends(get_db)]

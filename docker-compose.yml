@@ -7,14 +7,14 @@ services:
       - backend
     env_file:
       - ./frontend/.env.local
-    ports:
-      - 3000:3000
     volumes:
       - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
     develop:
       watch:
         - path: ./frontend/package-lock.json
           action: rebuild
+    network_mode: host
 
   backend:
     build:
@@ -27,14 +27,13 @@ services:
         condition: service_healthy
     env_file:
       - ./backend/.env
-    ports:
-      - 8000:8000
     volumes:
       - ./backend:/app
     develop:
       watch:
         - path: ./backend/pyproject.toml
           action: rebuild
+    network_mode: host
 
   db:
     build: db
@@ -44,7 +43,6 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data # link pg's actual data
-      - ./db/init:/docker-entrypoint-initdb.d # bind mount pg's init scripts
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -68,5 +66,8 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock"
       - ./s3/init:/etc/localstack/init/ready.d
       - ./s3/local-tyce-documents:/home/local-tyce-documents
+    network_mode: host
+
 volumes:
   postgres_data:
+  frontend_node_modules:

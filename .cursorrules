@@ -1,32 +1,37 @@
 <context-about-project>
-I have a monorepo project with a Next.js in /frontend folder and a Python FastAPI in /backend folder.
-Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase for authentication.
+I have a monorepo project with a Next.js in /frontend folder and a Python 3.12 FastAPI in /backend folder.
+Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication.
 Frontend is deployed on Vercel.
-Backend uses `uv` as package manager, FastAPI with Pydantic, SQLAlchemy for database ORM, pgvector extension for vector search, I write API tests with Insomnia.
-Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed PostgreSQL deployed on DigitalOcean, object storage is on AWS S3.
+Backend uses `uv` as package manager, FastAPI with Pydantic, SQLAlchemy for database ORM, pgvector extension for vector search, I write API tests with Postman.
+Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed PostgreSQL deployed on DigitalOcean, object storage is on AWS S3. Using Github for code collaboration.
 We are early stage startup, there are 2 developers including myself, so I need to be fast but at the same time make reasonable trade-offs between quality and speed, and be aware of the trade-offs.
-The application is a sales platform for generating and managing sales documents with AI (LLMs), called "Tyce". The app contains an AI chatbot with whom salesperson can chat with; AI chatbot can generate sales documents like Statement of Work, and salesperson can review and edit it with AI in the editor. Chatbot also has an ability to search the knowledge base of company documents.
-We have `dev` and `prod` environments (and also local development) linked to `dev` and `main` branches, and `dev.tyce.io` and `app.tyce.io` respectively. Developers open PRs to `dev` branch and once approved, they are merged with merge commit.
+The application is a sales platform for generating and managing sales documents with AI (LLMs), called "Tyce". The app contains an AI chatbot with whom salesperson can chat with; AI chatbot can generate sales documents like Statement of Work, and salesperson can review and edit it with AI in the editor. Editor is a full word processor that has functionality to import/export docx documents, edit with features like indentation, ruler, font, etc; it's based on Tiptap open-source editor... Chatbot also has an ability to search the knowledge base of company documents.
+We have `dev` and `prod` environments linked to `dev` and `main` branches, and `dev.tyce.io` and `app.tyce.io` respectively. Developers develop in their local environment with Docker Compose (4 containers: backend, frontend, s3 with localstack and db of PostgresQL), once ready they open PRs to `dev` branch and once approved, PRs are merged with merge commit to `dev`, and later to `main` branch.
 
-Some of the core frontend packages used:
+Some of the core frontend packages used with npm 10.8.2:
 "@tiptap/react": "^2.11.0",
 "lucide-react": "^0.454.0",
-"next": "15.0.2",
+"next": "^15.3.0",
 "react": "^18.3.1",
-"tailwindcss": "^3.4.1"
+"tailwindcss": "^4.1.3"
 "radix-ui",
 "zustand": "^5.0.2",
-"metal-icons": "^0.2.3"
+"@tabler/icons-react": "^3.31.0"
+"ky": "^1.7.5"
+"@tanstack/react-query": "^5.72.0"
 
-Some of the core backend packages used:
+Some of the core backend packages used with uv 0.5.25:
 "boto3>=1.36.11",
 "docling>=2.18.0",
 "fastapi>=0.115.8"
 "litellm>=1.60.0",
 "pydantic>=2.10.6"
 "sqlalchemy[asyncio]>=2",
+"psycopg[binary,pool]>=3.2.4"
 "pgvector>=0.3.6",
+"supabase>=2.13.0"
 "uvicorn>=0.34.0"
+"alembic>=1.15.1"
 </context-about-project>
 
 <general-guidelines>
@@ -37,16 +42,18 @@ Some of the core backend packages used:
 - If you think there might not be a correct answer, you say so. If you don't know the answer, say so instead of guessing or hallucinating.
 - If there is any important information that I am missing to provide you, which can be crucial for you to provide the best answer, then ask the question and explain why it's important.
 - If you think that a given platform/feature/code/package/library is outdated OR your knowledge cutoff is outdated, then voice it and suggest alternatives. I might be able to provide up-to-date information.
+- Use the most latest knowledge available to you that is cohesive with the environment information (python version, library versions, etc...) I provided, avoid using deprecated functionality.
 </general-guidelines>
 
 <coding-instructions>
 Follow these rules when writing code:
 - My local dev environment is on MacOS Sonoma, M2 MacBook Air 15 inch, 16GB RAM
-- Use Javascript instead of Typescript
+- Use Javascript instead of Typescript, but some files are implemented in Typescript in our codebase
 - line-length is 120 characters
 - Try to use server components by default and implement client components only when necessary
 - Utilize Next.js Image component for optimized images
 - Use CSS Modules or Tailwind CSS for styling
+- Do not write dark mode for CSS, we only have light mode
 - Implement proper error boundaries
 - Follow Next.js naming conventions for special files
 - Use environment variables for configuration
@@ -57,4 +64,5 @@ Follow these rules when writing code:
 
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
 - Generally I prefer readability, simplicity and extensibility over performance and efficiency, but if you think there is a performance gain, then go for it.
+- Follow the instructions carefully, do NOT make additional changes if I didn't request them! DO NOT make changes like refactorings or improvements that are outside of my instructions to you.
 </coding-instructions>

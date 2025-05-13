@@ -1,10 +1,12 @@
-from typing import List
+from datetime import datetime
+from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class UploadKnowledgeBaseResponse(BaseModel):
     file_path: str
+
 
 class DeleteKnowledgeBaseRequest(BaseModel):
     file_path: str
@@ -22,10 +24,48 @@ class KnowledgeBaseDocumentResponse(BaseModel):
     score: float
     file_name: str
     title: str
-    client_name: str
-    project_name: str
     content: str
 
 
 class SearchKnowledgeBaseResponse(BaseModel):
-    documents: List[KnowledgeBaseDocumentResponse]
+    documents: list[KnowledgeBaseDocumentResponse]
+
+
+class ListDocumentsSortBy(str, Enum):
+    LAST_OPENED_AT = "last_opened_at"
+    UPDATED_AT = "updated_at"
+    CREATED_AT = "created_at"
+    FILE_NAME = "file_name"
+
+
+class OrderDirection(str, Enum):
+    ASC = "asc"
+    DESC = "desc"
+
+
+class DocumentListItemResponse(BaseModel):
+    """Represents a single document in a list response."""
+
+    file_path: str
+    file_name: str
+    updated_at: datetime
+    created_at: datetime
+    last_opened_at: datetime
+
+    class Config:
+        from_attributes = True  # Allow creating model from ORM object
+
+
+class ListDocumentsResponse(BaseModel):
+    documents: list[DocumentListItemResponse]
+
+
+class RenameDocumentRequest(BaseModel):
+    old_key: str = Field(..., description="The current full S3 key of the document (e.g., 'documents/report_v1.tc').")
+    new_key: str = Field(
+        ..., description="The desired new full S3 key for the document (e.g., 'documents/report_v2.tc')."
+    )
+
+
+class DownloadDocumentRequest(BaseModel):
+    keys: list[str]

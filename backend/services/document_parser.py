@@ -1,7 +1,9 @@
+import base64
 import logging
 from collections import defaultdict
 from collections.abc import Generator
 from contextlib import contextmanager
+from io import BytesIO
 from typing import IO, Any, Literal, TypedDict, no_type_check
 
 from docx import Document
@@ -10,9 +12,9 @@ from docx.oxml.numbering import CT_Num
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
+
 from models.tiptap import node
-from models.tiptap.marks import (Bold, Italic, Link, Marks, Strike, Subscript,
-                                 Superscript, TextStyle, Underline)
+from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, Subscript, Superscript, TextStyle, Underline
 
 logger = logging.getLogger()
 
@@ -20,9 +22,7 @@ logger = logging.getLogger()
 class BulletStyle(TypedDict):
     start: int
     type: str
-    format: Literal[
-        "bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"
-    ]
+    format: Literal["bullet", "decimal", "lowerLetter", "lowerRoman", "upperLetter", "upperRoman"]
     lvlText: str
     justify: Literal["left"]
     indent: dict[Literal["left", "right", "hanging"], int]
@@ -74,15 +74,11 @@ class DocumentParser:
         try:
             num: dict[int, dict[int, BulletStyle]] = {}
             abstract_num: dict[int, dict[int, BulletStyle]] = {}
-            numbering = (
-                self._document.part.numbering_part.numbering_definitions._numbering
-            )
+            numbering = self._document.part.numbering_part.numbering_definitions._numbering
             # TODO: look into binding this xml to actual class using register_element_cls
             for numbering_type in numbering.iterchildren():
                 if isinstance(numbering_type, CT_Num):
-                    num[numbering_type.numId] = abstract_num.pop(
-                        numbering_type.abstractNumId.val
-                    )
+                    num[numbering_type.numId] = abstract_num.pop(numbering_type.abstractNumId.val)
                     continue
                 abstract_num_id = get_val(numbering_type, "@w:abstractNumId")
                 levels = {}
@@ -96,9 +92,9 @@ class DocumentParser:
                         "lvlText": get_val(level, ".//w:lvlText/@w:val"),
                         "justify": get_val(level, ".//w:lvlJc/@w:val"),
                         "indent": {
-                            "left": int(get_val(level, ".//w:ind/@w:left")),
-                            "right": int(get_val(level, ".//w:ind/@w:right")),
-                            "hanging": int(get_val(level, ".//w:ind/@w:hanging")),
+                            "left": int(get_val(level, ".//w:ind/@w:left")) / 15,
+                            "right": int(get_val(level, ".//w:ind/@w:right")) / 15,
+                            "hanging": int(get_val(level, ".//w:ind/@w:hanging")) / 15,
                         },
                     }
                 abstract_num[int(abstract_num_id)] = levels
@@ -106,6 +102,32 @@ class DocumentParser:
         except Exception as e:
             print("Failed to parse numbering definitions:", e)
             raise e
+
+    def extract_image(self, image_rel) -> node.Image | None:
+        """Extract image from document and convert to base64"""
+        try:
+            # Get the image part directly from the relationship
+            # The image_rel is already the relationship object, not just a reference
+            image_part = image_rel.target_part
+
+            # Get image data and content type
+            image_bytes = BytesIO(image_part.blob)
+            content_type = image_part.content_type
+
+            # Convert to base64
+            base64_data = base64.b64encode(image_bytes.getvalue()).decode("utf-8")
+            src = f"data:{content_type};base64,{base64_data}"
+
+            # Create image node
+            image_node = node.Image(
+                attrs=node.Image.Attrs(src=src, alt=image_rel.target_ref, title=image_rel.target_ref)
+            )
+
+            return image_node
+        except Exception as e:
+            print(f"Failed to extract image: {e}")
+            logger.error(f"Failed to extract image: {e}")
+            return None
 
     def parse_table(self, table: Table):
         while not isinstance(self._current_node, node.Page):
@@ -139,9 +161,9 @@ class DocumentParser:
             b_type = bullet_type.get(numbering["format"], "")
         list_attrs = node.ListAttrs(
             level=level,
-            leftIndent=numbering["indent"]["left"],
-            rightIndent=numbering["indent"]["right"],
-            # firstLineIndent=numbering["indent"]["hanging"],
+            # leftIndent=numbering["indent"]["left"],
+            # rightIndent=numbering["indent"]["right"],
+            # leftIndent=numbering["indent"]["hanging"],
             start=self._numbering_context[f"{num_id}_{level}"] + 1,
             type=b_type,
             num_id=num_id,
@@ -151,14 +173,13 @@ class DocumentParser:
             self._current_node.content.append(bullet_list)
             self._current_node = bullet_list
         else:
-            ordered_list = node.OrderedList(
-                _parent=self._current_node, attrs=list_attrs
-            )
+            ordered_list = node.OrderedList(_parent=self._current_node, attrs=list_attrs)
             self._current_node.content.append(ordered_list)
             self._current_node = ordered_list
 
     @no_type_check
     def parse_list(self, paragraph: Paragraph):
+        # FIXME: nested list start number
         numId = paragraph._p.pPr.numPr.numId.val
         level = paragraph._p.pPr.numPr.ilvl.val
         current_numbering = self._numbering.get(numId).get(level)
@@ -168,14 +189,22 @@ class DocumentParser:
             self._current_node = self._current_node._parent
             self.create_list_node(current_numbering, level, numId)
         if self._current_node.attrs.level < level:
-            list_item = node.ListItem(_parent=self._current_node)
-            self._current_node.content.append(list_item)
-            self._current_node = list_item
+            # add nested lists to previous list item
+            self._current_node = self._current_node.content[-1]
             self.create_list_node(current_numbering, level, numId)
         while self._current_node.attrs.level > level:
+            self._numbering_context[f"{self._current_node.attrs.num_id}_{self._current_node.attrs.level}"] = 0
             self._current_node = self._current_node._parent
             self._current_node = self._current_node._parent
-        with self.create_node(node.ListItem):
+        with self.create_node(
+            node.ListItem,
+            attrs=TextStyle.Attrs(
+                rightIndent=current_numbering["indent"]["right"],
+                computedRightIndent=current_numbering["indent"]["right"],
+                leftIndent=current_numbering["indent"]["hanging"],
+                computedLeftIndent=current_numbering["indent"]["hanging"],
+            ),
+        ):
             self.parse_paragraph(paragraph)
             self._numbering_context[f"{numId}_{level}"] += 1
 
@@ -205,72 +234,122 @@ class DocumentParser:
         marks.add(textstyle_node)
         return marks
 
+    def process_run(self, run: Run, marks: set[Marks]) -> None:
+        """Process a run, handling both images and text"""
+        has_images = self.process_run_images(run)
+        if not has_images or run.text:
+            self.parse_run(run, marks)
+
+    @no_type_check
     def parse_paragraph(
         self,
         paragraph: Paragraph,
     ):
         node_type = node.Paragraph
         paragraph_style = TextStyle.Attrs()
-        marks = self.get_style_marks(paragraph.style.style_id, paragraph.style.type)
+        marks = set()
+        if paragraph.style:
+            marks = self.get_style_marks(paragraph.style.style_id, paragraph.style.type)
 
-        if paragraph.style.name.startswith("Heading"):
+        # tiptap doesn't support heading inside listItem
+        if paragraph.style and paragraph.style.name.startswith("Heading") and self._current_node.type != "listItem":
             level = min(int(paragraph.style.name.split(" ")[1]), 6)
             node_type = node.Heading
             paragraph_style = node.Heading.Attrs(level=level)
 
         if paragraph.paragraph_format.left_indent:
-            paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips
+            paragraph_style.leftIndent = paragraph.paragraph_format.left_indent.twips / 15
+            p_node = self._current_node._parent
+            paragraph_style.computedLeftIndent = paragraph.paragraph_format.left_indent.twips / 15
+            while not isinstance(p_node, (node.Page, node.Document)):
+                if hasattr(p_node, "attrs") and hasattr(p_node.attrs, "leftIndent"):
+                    paragraph_style.leftIndent -= p_node.attrs.leftIndent
+                p_node = p_node._parent
+            if isinstance(self._current_node, node.ListItem):
+                self._current_node.attrs.leftIndent = paragraph_style.leftIndent
+                self._current_node.attrs.computedLeftIndent = paragraph_style.leftIndent
         if paragraph.paragraph_format.right_indent:
-            paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips
+            paragraph_style.rightIndent = paragraph.paragraph_format.right_indent.twips / 15
         if paragraph.paragraph_format.alignment:
-            paragraph_style.textAlign = (
-                paragraph.paragraph_format.alignment.name.lower()
-            )
-        # try:
-        #     if paragraph.paragraph_format.first_line_indent:
-        #         paragraph_style.firstLineIndent = (
-        #             paragraph.paragraph_format.first_line_indent.twips
-        #         )
-        # except ValueError as e:
-        #     # fix the failed parsing
-        #     logger.warning(e.args[0])
+            paragraph_style.textAlign = paragraph.paragraph_format.alignment.name.lower()
+        try:
+            if paragraph.paragraph_format.first_line_indent:
+                paragraph_style.leftIndent += paragraph.paragraph_format.first_line_indent.twips / 15
+                p_node = self._current_node._parent
+                paragraph_style.computedLeftIndent += paragraph.paragraph_format.first_line_indent.twips / 15
+                while not isinstance(p_node, (node.Page, node.Document)):
+                    if hasattr(p_node, "attrs") and hasattr(p_node.attrs, "leftIndent"):
+                        paragraph_style.leftIndent -= p_node.attrs.leftIndent
+                    p_node = p_node._parent
+                if isinstance(self._current_node, node.ListItem):
+                    self._current_node.attrs.firstLineIndent = paragraph_style.leftIndent
+        except ValueError as e:
+            # fix the failed parsing
+            logger.warning(e.args[0])
 
         with self.create_node(node_type, attrs=paragraph_style):
             for inner in paragraph.iter_inner_content():
                 if isinstance(inner, Run):
-                    self.parse_run(inner, marks)
+                    self.process_run(inner, marks)
                     continue
                 link_mark = Link(attrs=Link.Attrs(href=inner.url))
                 marks.add(link_mark)
                 for run in inner.runs:
-                    self.parse_run(run, marks)
+                    self.process_run(run, marks)
 
-    def parse_run(self, run: Run, default_marks: set[Marks] | None = None):
+    def process_run_images(self, run: Run) -> bool:
+        """Process images in a run and return True if images were found"""
+        found_images = False
+
+        # Look for drawings in the run's XML
+        for element in run._element.findall(".//w:drawing", run._element.nsmap):
+            blip = element.find(".//a:blip", {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"})
+            if blip is not None:
+                # Get the relationship ID
+                embed_id = blip.get("{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed")
+                if embed_id:
+                    # Get the relationship
+                    try:
+                        image_rel = run.part.rels[embed_id]
+                        # Extract the image and create an Image node
+                        image_node = self.extract_image(image_rel)
+                        if image_node:
+                            # Add the image node to the current node's content
+                            self._current_node.content.append(image_node)
+                            found_images = True
+                    except KeyError:
+                        logger.warning(f"Could not find relationship with ID {embed_id}")
+
+        return found_images
+
+    def parse_run(self, run: Run, default_marks: set[Marks]):
         if not run.text:
             return
         text_node = node.Text(text=run.text, marks=[], _parent=self._current_node)
-        (textstyle_node,) = filter(lambda x: x.type == "textStyle", default_marks)
-        marks: set[Marks] = set()
-        if default_marks is not None:
-            marks = default_marks.copy()
-        if run.bold or run.style.font.bold:
+        found_marks: list[TextStyle] = list(filter(lambda x: x.type == "textStyle", default_marks))
+        textstyle_node = TextStyle(attrs=TextStyle.Attrs())
+        if found_marks:
+            logger.warning(found_marks)
+            (textstyle_node,) = found_marks
+        marks = default_marks.copy()
+        if run.bold or run.style and run.style.font.bold:
             marks.add(Bold())
-        if run.italic or run.style.font.italic:
+        if run.italic or run.style and run.style.font.italic:
             marks.add(Italic())
-        if run.underline or run.style.font.underline:
+        if run.underline or run.style and run.style.font.underline:
             marks.add(Underline())
-        if run.style.font.strike:
+        if run.style and run.style.font.strike:
             marks.add(Strike())
-        if run.style.font.subscript:
+        if run.style and run.style.font.subscript:
             marks.add(Subscript())
-        if run.style.font.superscript:
+        if run.style and run.style.font.superscript:
             marks.add(Superscript())
 
         if run.font.size:
             textstyle_node.attrs.fontSize = run.font.size.pt
         if run.font.name:
             textstyle_node.attrs.fontFamily = run.font.name
-        if run.style.font.color.rgb:
+        if run.style and run.style.font.color.rgb:
             textstyle_node.attrs.color = f"#{run.style.font.color.rgb}"
 
         marks.add(textstyle_node)
@@ -283,12 +362,10 @@ class DocumentParser:
                 if isinstance(content, Table):
                     self.parse_table(content)
                 else:
-                    if content._p.pPr.numPr is not None:
+                    if content._p.pPr and content._p.pPr.numPr is not None:
                         self.parse_list(content)
                     else:
-                        while isinstance(
-                            self._current_node, (node.BulletList, node.OrderedList)
-                        ):
+                        while isinstance(self._current_node, (node.BulletList, node.OrderedList)):
                             self._current_node = self._current_node._parent
                         self.parse_paragraph(content)
         return self._current_node

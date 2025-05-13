@@ -1,31 +1,29 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { useCurrentEditor } from "@tiptap/react"
 import {
-  Bold,
-  Italic,
-  ListIcon,
-  ListOrderedIcon,
-  Redo2Icon,
-  Strikethrough,
-  TableIcon,
-  UnderlineIcon,
-  Undo2Icon,
-} from "lucide-react"
+  IconArrowBackUp,
+  IconArrowForwardUp,
+  IconBold,
+  IconClearFormatting,
+  IconItalic,
+  IconList,
+  IconListNumbers,
+  IconStrikethrough,
+  IconTable,
+  IconUnderline,
+} from "@tabler/icons-react"
+import { useCurrentEditor } from "@tiptap/react"
 
-import { CheckFeatureFlag } from "../demo/CheckFeatureFlag"
 import { Separator } from "../ui/separator"
 import { Toggle } from "../ui/toggle"
 import { ToggleGroup } from "../ui/toggle-group"
 import AlignmentMenu from "./AlignmentMenu"
-import AnchorLink from "./AnchorLink"
 import ColorPicker from "./ColorPicker"
 import FontFamilySelector from "./FontFamilySelector"
 import FontSizeSelector from "./FontSizeSelector"
-import Generate from "./Generate"
 import ImagePicker from "./ImagePicker"
+import LinkDialog from "./LinkDialog"
 import MoreMenu from "./MoreMenu"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
-import PromptFieldButton from "./PromptFieldButton"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
@@ -42,7 +40,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().undo().run()
         }}>
-        <Undo2Icon />
+        <IconArrowBackUp />
       </Toggle>,
       <Toggle
         value="redo"
@@ -54,7 +52,7 @@ export default function Toolbar() {
         onClick={() => {
           editor.chain().focus().redo().run()
         }}>
-        <Redo2Icon />
+        <IconArrowForwardUp />
       </Toggle>,
     ],
     [
@@ -72,7 +70,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleBold().run()
         }}>
-        <Bold />
+        <IconBold />
       </Toggle>,
       <Toggle
         value="italic"
@@ -83,7 +81,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleItalic().run()
         }}>
-        <Italic />
+        <IconItalic />
       </Toggle>,
       <Toggle
         value="underline"
@@ -94,7 +92,7 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleUnderline().run()
         }}>
-        <UnderlineIcon />
+        <IconUnderline />
       </Toggle>,
       <Toggle
         value="strikethrough"
@@ -105,11 +103,25 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleStrike().run()
         }}>
-        <Strikethrough />
+        <IconStrikethrough />
       </Toggle>,
       <ColorPicker key="fontColor" />,
     ],
-    [<ImagePicker key="image" />],
+    [
+      <LinkDialog key="link" />,
+      <ImagePicker key="image" />,
+      <Toggle
+        value="table"
+        key="table"
+        size="sm"
+        pressed={false}
+        aria-label="Add Table"
+        onClick={() => {
+          editor.chain().focus().insertTable().run()
+        }}>
+        <IconTable />
+      </Toggle>,
+    ],
     [
       /* <Toggle
       value="code"
@@ -122,26 +134,16 @@ export default function Toolbar() {
       <CodeIcon />
     </Toggle>, */
       <AlignmentMenu key="alignment" />,
-      /* <Toggle
-      value="clear_formatting"
-      key="clear_formatting"
-      pressed={false}
-      aria-label="Clear Formatting"
-      onClick={() => {
-        editor.chain().focus().unsetAllMarks().run()
-      }}>
-      <RemoveFormattingIcon />
-    </Toggle>, */
       <Toggle
-        value="unordered_list"
-        key="unordered_list"
+        value="bullet_list"
+        key="bullet_list"
         size="sm"
-        aria-label="Toggle Unordered List"
+        aria-label="Toggle Bullet List"
         pressed={editor.isActive("bulletList")}
         onPressedChange={() => {
           editor.chain().focus().toggleBulletList().run()
         }}>
-        <ListIcon />
+        <IconList />
       </Toggle>,
       <Toggle
         value="ordered_list"
@@ -152,24 +154,23 @@ export default function Toolbar() {
         onPressedChange={() => {
           editor.chain().focus().toggleOrderedList().run()
         }}>
-        <ListOrderedIcon />
+        <IconListNumbers />
       </Toggle>,
-      <AnchorLink key="anchor" />,
+
       <Toggle
-        value="table"
-        key="table"
-        size="sm"
+        value="clear_formatting"
+        key="clear_formatting"
         pressed={false}
-        aria-label="Add Table"
+        aria-label="Clear Formatting"
         onClick={() => {
-          editor.chain().focus().insertTable().run()
+          editor.chain().focus().unsetAllMarks().run()
         }}>
-        <TableIcon />
+        <IconClearFormatting />
       </Toggle>,
-      <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
-        <Generate />
-      </CheckFeatureFlag>,
-      <PromptFieldButton key="promptField" />,
+      // <CheckFeatureFlag key="generate" eligibleRoles={["developer"]}>
+      //   <Generate />
+      // </CheckFeatureFlag>,
+      // <PromptFieldButton key="promptField" />,
     ],
   ]
   const [difference, setDifference] = useState(controlGroups.length)
@@ -187,7 +188,7 @@ export default function Toolbar() {
 
           if (entry.intersectionRatio <= 0.9) {
             setDifference((diff) => Math.min(diff, idx))
-            entry.target.style.opacity = 0
+            entry.target.style.opacity = "0"
             entry.target.style.pointerEvents = "none"
           } else {
             setDifference((diff) => Math.max(diff, idx))
@@ -211,28 +212,29 @@ export default function Toolbar() {
     }
   }, [])
 
+  if (!editor) {
+    return null // Or a loading state
+  }
+
   return (
     <ToggleGroup
       size="sm"
       type="single"
-      className="!justify-start p-2 bg-[linear-gradient(0deg,_#EDEDED_0%,_#EDEDED_100%)] border border-white rounded-2xl h-12">
-      <div className="flex gap-2 overflow-hidden" ref={toolbarRef}>
+      className="flex !justify-start px-2 py-1 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-t border-r">
+      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink" ref={toolbarRef}>
         {controlGroups.map((group, idx) => (
-          <div className="flex gap-2" key={idx}>
+          <div className="flex gap-x-1 items-center" key={idx}>
             {group}
-            {idx !== controlGroups.length - 1 && <Separator className="bg-neutral-300 h-9" orientation="vertical" />}
+            {idx !== controlGroups.length - 1 && <Separator className="bg-neutral-300 h-6" orientation="vertical" />}
           </div>
         ))}
       </div>
-      {difference < controlGroups.length - 1 && (
+      {difference < controlGroups.length && (
         <MoreMenu>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 p-2">
             {controlGroups.slice(difference).map((group, idx) => (
-              <div className="flex gap-2" key={idx}>
+              <div className="flex gap-x-1 items-center" key={`more-${idx}`}>
                 {group}
-                {idx !== controlGroups.slice(difference).length - 1 && (
-                  <Separator className="bg-neutral-300 h-9" orientation="vertical" />
-                )}
               </div>
             ))}
           </div>

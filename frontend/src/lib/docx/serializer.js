@@ -3,6 +3,7 @@ import { defaultMarks, defaultNodes, DocxSerializerState } from "prosemirror-doc
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { numbering } from "./styles/numbering"
+import { pxToTwips } from "./utils"
 
 /** @type {import("prosemirror-docx").NodeSerializer} */
 const nodeSerializer = {
@@ -25,19 +26,18 @@ const nodeSerializer = {
     }
     defaultNodes.heading(state, node)
   },
+  image(state, node) {
+    if (node.attrs.src.startsWith("data:image/")) {
+      state.image(node.attrs.src)
+    }
+  },
   paragraph(state, node) {
     if (node.childCount > 0) {
       state.addParagraphOptions({
         alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined, // word uses "both" instead of justify
         indent: {
-          left: node.attrs.leftIndent || undefined,
-          right: node.attrs.rightIndent || undefined,
-          // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
-          // ...(node.attrs.firstLineIndent > 0
-          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
-          //   : {
-          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
-          //   }),
+          left: pxToTwips(node.attrs.computedLeftIndent),
+          right: pxToTwips(node.attrs.computedRightIndent),
         },
       })
     }
@@ -47,6 +47,7 @@ const nodeSerializer = {
     state.renderContent(node)
   },
   promptField(state, node) {
+    state.text(`[${node.attrs.field}]`)
     state.renderContent(node)
   },
   signature(state, node) {
@@ -85,7 +86,18 @@ const nodeSerializer = {
       state.currentNumbering = { reference, level: level - 1 }
     }
   },
-  listItem: defaultNodes.list_item,
+  listItem(state, node) {
+    state.addParagraphOptions({
+      indent: {
+        left: pxToTwips(node.attrs.computedLeftIndent),
+        // ...(node.attrs.computedLeftIndent >= 0
+        //   ? { firstLine: pxToTwips(node.attrs.computedLeftIndent) }
+        //   : { hanging: Math.abs(pxToTwips(node.attrs.computedLeftIndent)) }),
+        right: pxToTwips(node.attrs.computedRightIndent),
+      },
+    })
+    defaultNodes.list_item(state, node)
+  },
   hardBreak: defaultNodes.hard_break,
   table(state, node) {
     state.table(node, { tableOptions: { width: { size: "100%" } } })
@@ -108,7 +120,15 @@ const markSerializer = {
 }
 
 export default function docxSerializer(content) {
-  const state = new DocxSerializerState(nodeSerializer, markSerializer, {})
+  const state = new DocxSerializerState(nodeSerializer, markSerializer, {
+    getImageBuffer: (src) => {
+      if (src.startsWith("data:image/")) {
+        const base64Data = src.split(",")[1]
+        return Buffer.from(base64Data, "base64")
+      }
+      throw new Error("URL images not supported")
+    },
+  })
   state.renderContent(content)
   const doc = new Document({
     footnotes: state.footnotes,

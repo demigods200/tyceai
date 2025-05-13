@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
+import { toast } from "sonner"
 
 import {
   Menubar,
@@ -15,33 +16,69 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "@/components/ui/menubar"
+import { getFormattedHTML } from "@/lib/aiEditUtils"
 import docxSerializer from "@/lib/docx/serializer"
+import { TyceFile } from "@/lib/fileUtils"
+import apiClient from "@/lib/ky"
+import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
-import AnchorForm from "./AnchorForm"
+import LinkForm from "./LinkForm"
+import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName, onRename, menuActions }) {
   const { editor } = useCurrentEditor()
-  const [name, setName] = useState(fileName)
+  const [inputValue, setInputValue] = useState(fileName)
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
+  const inputRef = useRef(null)
+
+  const handleRenameConfirm = () => {
+    if (inputValue === fileName) {
+      return
+    }
+    if (inputValue === "") {
+      setInputValue(fileName)
+      toast.error("Document name cannot be empty")
+      return
+    }
+    onRename?.(editor, inputValue)
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault()
+      inputRef.current?.blur()
+    } else if (e.key === "Escape") {
+      setInputValue(fileName)
+      inputRef.current?.blur()
+    }
+  }
+
+  const tableControls = getTableControls(editor)
 
   return (
-    <div className="flex flex-col items-start py-2 mx-auto">
-      <div className="inline-block">
+    <div className="flex flex-col items-start pt-2 w-full bg-gray-100">
+      <div className="px-2">
         <Input
-          className="pl-1.5 pr-1 py-1 h-8 w-full text-xl text-ellipsis font-bold focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-transparent border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={(e) => onRename?.(e.target.value)}
+          ref={inputRef}
+          className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-inherit border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onBlur={handleRenameConfirm}
+          onKeyDown={handleKeyDown}
+          aria-label="Document name"
         />
-        <div className="px-1.5 h-0 invisible font-bold text-xl border border-black max-w-3xl overflow-clip text-ellipsis text-nowrap">
-          {name}
+        <div className="px-2 h-0 invisible font-normal text-lg border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap leading-snug">
+          {inputValue}
         </div>
       </div>
-      <div className="flex w-full justify-between">
-        <Menubar className="border-0 rounded-none bg-neutral-100">
+      <div className="flex w-full justify-between pl-1">
+        <Menubar className="border-0 rounded-none bg-inherit">
           <MenubarMenu>
-            <MenubarTrigger>File</MenubarTrigger>
+            <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
+              <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
+              <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
                 <MenubarSubContent>
@@ -53,12 +90,13 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       onChange={async (e) => {
                         const formData = new FormData()
                         formData.set("file", e.target.files.item(0))
-                        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/document/import`, {
-                          method: "POST",
-                          body: formData,
-                        })
-                        const data = await response.json()
+                        const data = await apiClient
+                          .post("document/import", {
+                            body: formData,
+                          })
+                          .json()
                         editor.chain().focus().setContent(data.document, true).run()
+                        editor.state.doc.check()
                       }}
                     />
                     Microsoft Word (.docx)
@@ -66,7 +104,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
-                      accept=".json"
+                      accept={`${TyceFile.Document}`}
                       className="absolute inset-0 opacity-0"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
@@ -74,7 +112,20 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         editor.chain().focus().setContent(JSON.parse(content), true).run()
                       }}
                     />
-                    Tiptap JSON (.json)
+                    Tyce Doc (.{TyceFile.Document})
+                  </MenubarItem>
+                  <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
+                    <input
+                      type="file"
+                      accept=".html,.htm"
+                      className="absolute inset-0 opacity-0"
+                      onChange={async (e) => {
+                        const file = e.target.files.item(0)
+                        const content = await file.text()
+                        editor.chain().focus().setContent(content, true).run()
+                      }}
+                    />
+                    HTML (.html)
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
@@ -90,7 +141,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                         })
                         var link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        link.download = name + ".docx"
+                        link.download = fileName.split(".")[0] + ".docx"
                         link.click()
                       })
                     }}>
@@ -104,30 +155,51 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       })
                       var link = document.createElement("a")
                       link.href = window.URL.createObjectURL(blob)
-                      link.download = name + ".json"
+                      link.download = fileName
                       link.click()
                     }}>
-                    Tiptap JSON (.json)
+                    Tyce Doc (.{TyceFile.Document})
                   </MenubarItem>
+                  <MenubarItem
+                    onSelect={() => {
+                      const content = editor.getHTML()
+                      var blob = new Blob([content], {
+                        type: "text/html",
+                      })
+                      var link = document.createElement("a")
+                      link.href = window.URL.createObjectURL(blob)
+                      link.download = fileName
+                      link.click()
+                    }}>
+                    HTML (.html)
+                  </MenubarItem>
+                  {process.env.NODE_ENV === "development" && (
+                    <MenubarItem
+                      onSelect={() => {
+                        const flatDoc = getFormattedHTML(editor)
+                        const blob = new Blob([flatDoc], { type: "text/html" })
+                        const link = document.createElement("a")
+                        link.href = window.URL.createObjectURL(blob)
+                        link.download = `${fileName.split(".")[0]}_flat_structure.html`
+                        link.click()
+                      }}>
+                      Get Flattened Document (.html)
+                    </MenubarItem>
+                  )}
                 </MenubarSubContent>
               </MenubarSub>
-              <MenubarItem onSelect={() => navigator.share({ url: window.location.toString() }).catch(console.warn)}>
-                Share
-              </MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => print()}>Print</MenubarItem>
               <Dialog>
                 <DialogTrigger asChild>
                   <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent aria-describedby={undefined}>
                   <PageSetup />
                 </DialogContent>
               </Dialog>
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Edit</MenubarTrigger>
+            <MenubarTrigger className="font-normal">Edit</MenubarTrigger>
             <MenubarContent>
               <MenubarItem disabled={!editor.can().undo()} onSelect={() => editor.chain().focus().undo().run()}>
                 Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
@@ -137,7 +209,6 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
               </MenubarItem>
               <MenubarSeparator />
               <MenubarItem>
-                {/* disabled={!editor.can().cut()} onSelect={() => editor.chain().focus().cut().run()}> */}
                 Cut <MenubarShortcut>⌘+X</MenubarShortcut>
               </MenubarItem>
               <MenubarItem>
@@ -157,27 +228,40 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Insert</MenubarTrigger>
+            <MenubarTrigger className="font-normal">View</MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem>Full Screen</MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+          <MenubarMenu>
+            <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <MenubarItem onSelect={(e) => e.preventDefault()}>Link</MenubarItem>
-                </DialogTrigger>
+              <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+                <MenubarItem
+                  onSelect={(e) => {
+                    e.preventDefault()
+                    if (!editor) return
+
+                    if (editor.isActive("link")) {
+                      editor.chain().focus().unsetLink().run()
+                      setIsLinkDialogOpen(false)
+                    } else {
+                      setIsLinkDialogOpen(true)
+                    }
+                  }}>
+                  {editor?.isActive("link") ? "Unlink" : "Link"}
+                </MenubarItem>
                 <DialogContent className="sm:max-w-[425px]">
-                  <AnchorForm />
+                  <LinkForm />
                 </DialogContent>
               </Dialog>
-              <MenubarSeparator />
-              <MenubarItem onSelect={() => editor.chain().focus().addNewPage()}>Page break</MenubarItem>
-              <MenubarSeparator />
-              <MenubarItem>Print</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
-            <MenubarTrigger>Format</MenubarTrigger>
+            <MenubarTrigger className="font-normal">Format</MenubarTrigger>
             <MenubarContent>
               <MenubarSub>
                 <MenubarSubTrigger>Text</MenubarSubTrigger>
@@ -267,6 +351,25 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     Bullet List
                     <MenubarShortcut>⌘+Shift+8</MenubarShortcut>
                   </MenubarItem>
+                </MenubarSubContent>
+              </MenubarSub>
+              <MenubarSub>
+                <MenubarSubTrigger disabled={!editor.isActive("table")}>Table</MenubarSubTrigger>
+                <MenubarSubContent>
+                  {tableControls.map((control, index) =>
+                    control ? (
+                      <MenubarItem
+                        key={control.label}
+                        onSelect={control.onClick}
+                        inset={!control.icon}
+                        className="gap-2">
+                        {control.icon}
+                        {control.label}
+                      </MenubarItem>
+                    ) : (
+                      <MenubarSeparator key={index} />
+                    ),
+                  )}
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSeparator />

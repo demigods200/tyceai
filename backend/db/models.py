@@ -1,0 +1,89 @@
+from datetime import datetime
+from typing import Any, Literal
+from uuid import UUID
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from utils.constants import EMBEDDING_DIMENSION
+
+
+class Base(DeclarativeBase):
+    created_at: Mapped[datetime] = mapped_column(default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(default=func.now(), onupdate=func.now())
+
+
+class FileImportProgress(Base):
+    __tablename__: str = "file_import_progress"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, nullable=False)
+    file_id: Mapped[str] = mapped_column(nullable=False)
+    file_name: Mapped[str] = mapped_column(nullable=False)
+    failed_files: Mapped[int] = mapped_column(default=0, nullable=False)
+    imported_files: Mapped[int] = mapped_column(default=0, nullable=False)
+    total_files: Mapped[int] = mapped_column(default=1, nullable=False)
+    user_id: Mapped[str] = mapped_column(nullable=True)
+
+
+class GoogleDriveCreds(Base):
+    __tablename__: str = "google_drive_creds"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, nullable=False)
+    user_id: Mapped[str] = mapped_column(nullable=True)
+    access_token: Mapped[str] = mapped_column(nullable=False)
+    refresh_token: Mapped[str] = mapped_column(nullable=False)
+
+
+class KnowledgeBaseDocument(Base):
+    __tablename__: str = "knowledge_base_documents"
+
+    # TODO: add user_id
+    file_path: Mapped[str] = mapped_column(Text, primary_key=True)
+    id: Mapped[int] = mapped_column(Identity(always=True), nullable=False)
+    file_name: Mapped[str] = mapped_column(Text, nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
+    last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+    __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
+
+
+class Chat(Base):
+    __tablename__: str = "chat"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    name: Mapped[str] = mapped_column(default="")
+    messages: Mapped[list["ChatMessage"]] = relationship("ChatMessage", back_populates="chat", cascade="all, delete")
+    user_id: Mapped[str] = mapped_column(nullable=False)
+
+
+class ChatMessage(Base):
+    """This table handles 3 types of messages: user, assistant, tool."""
+
+    __tablename__: str = "chat_message"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    role: Mapped[Literal["user", "assistant", "tool"]] = mapped_column(nullable=False)
+    content: Mapped[str] = mapped_column(nullable=True)  # can be null for role="assistant" messages
+    chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
+    chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
+
+    # for role="user" message, our custom added fields, i.e. not native to OpenAI API
+    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
+    # Stores processed outputs linked to the original S3 key
+    # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
+    #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
+    attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
+    document_name: Mapped[str | None] = mapped_column(nullable=True)  # S3 Key
+    document_context: Mapped[str | None] = mapped_column(nullable=True)
+    inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
+
+    # for role="assistant" message
+    tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)
+
+    # for role="tool" message
+    tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call

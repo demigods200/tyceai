@@ -1,30 +1,44 @@
+import { useSearchParams } from "next/navigation"
+import { DOMSerializer } from "@tiptap/pm/model"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
-import { SparklesIcon } from "metal-icons/24/solid"
 
+import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()
+  const searchParams = useSearchParams()
 
   return (
     <TiptapBubbleMenu
       tippyOptions={{ appendTo: "parent", placement: "bottom", zIndex: 0 }}
-      shouldShow={(props) => props.from !== 0 && props.from !== props.to && !props.editor.isActive("promptField")}>
-      <div className="p-2 bg-neutral-100 rounded-lg">
+      shouldShow={(props) => {
+        if (props.from === 0 || props.from === props.to) {
+          return false
+        }
+        if (props.editor.$doc.querySelector("AIEdit")) {
+          return false
+        }
+        return true
+      }}>
+      <div className="bg-neutral-100 rounded-lg">
         <Button
           variant="outline"
-          className="[&_svg]:text-primary"
+          size="sm"
+          className="text-primary [&_svg]:size-5 px-3 hover:text-primary"
           onClick={() => {
-            const { from } = editor.state.selection
-            editor.chain().focus().convertPromptField().run()
-            // after adding prompt field the editor re-renders and we want to click the prompt field after that so it doesn't disappear instantly (because of re-render)
-            setTimeout(() => {
-              editor.commands.setNodeSelection(from)
-              editor.view.nodeDOM(from).querySelector("button").click()
-            }, 0)
+            const serializer = DOMSerializer.fromSchema(editor.schema)
+            const context = serializer.serializeFragment(editor.state.selection.content().content, { document })
+            const documentUrl = searchParams.get("documentUrl")
+            const event = new CustomEvent("inlinecontext", {
+              detail: { documentUrl, context: context.firstElementChild.getHTML() },
+            })
+            const { to } = editor.state.selection
+            editor.chain().focus().setTextSelection(to).run()
+            document.dispatchEvent(event)
           }}>
-          <SparklesIcon />
-          Create new prompt
+          <IconMessageSparkle />
+          Add to Chat
         </Button>
       </div>
     </TiptapBubbleMenu>

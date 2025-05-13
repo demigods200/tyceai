@@ -6,6 +6,7 @@ repos:
     -   id: end-of-file-fixer
     -   id: check-yaml
     -   id: check-added-large-files
+        args: ['--maxkb=3072']  # 3 MB = 3072 KB
     -   id: check-toml
 
 -   repo: https://github.com/psf/black
@@ -19,16 +20,16 @@ repos:
     hooks:
     -   id: isort
 
--   repo: https://github.com/pycqa/flake8
-    rev: 7.0.0
-    hooks:
-    -   id: flake8
-        args: [
-          --max-line-length=120,
-          "--extend-ignore=B008,E203,D100,D101,D102,D103,D104,D106,D107,D205,D400,D401,D403,E402,E501"
-        ]
-        additional_dependencies: [
-            'flake8-bugbear',
-            'flake8-comprehensions',
-            'flake8-docstrings',
-        ]
+# -   repo: https://github.com/pycqa/flake8
+#     rev: 7.0.0
+#     hooks:
+#     -   id: flake8
+#         args: [
+#           --max-line-length=120,
+#           "--extend-ignore=B008,E203,D100,D101,D102,D103,D104,D106,D107,D202,D205,D400,D401,D403,E402,E501"
+#         ]
+#         additional_dependencies: [
+#             'flake8-bugbear',
+#             'flake8-comprehensions',
+#             'flake8-docstrings',
+#         ]

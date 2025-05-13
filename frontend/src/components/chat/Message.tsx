@@ -1,0 +1,104 @@
+"use client"
+
+import type { AssistantMessage, ChatMessage, ToolMessage as ToolMessageType, UserMessage } from "@/types/chat"
+import { Portal } from "@radix-ui/react-tooltip"
+import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
+
+import { cn } from "@/lib/utils"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
+import ChatMarkdown from "./ChatMarkdown"
+import SourcePreview from "./SourcePreview"
+import ToolMessage from "./tools"
+import EditToolV2 from "./tools/edit-tool-v2"
+
+type AssistantMessageProps = AssistantMessage & { toolResponseContent: string }
+type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
+
+type Props<T extends ChatMessage["role"]> = T extends "assistant"
+  ? AssistantMessageProps
+  : T extends "user"
+    ? UserMessage
+    : ToolMessageProps
+
+export default function Message<T extends ChatMessage["role"]>(
+  props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },
+) {
+  if (props.messageType === "edit") {
+    const edits = JSON.parse(props.content)
+    return <EditToolV2 {...edits} {...props} />
+  }
+  if (props.role === "user") {
+    return <UserMessage {...props} />
+  }
+  if (props.role === "assistant") {
+    return <AssistantMessage {...props} />
+  }
+  if (props.role === "tool") {
+    return <ToolMessage {...props} />
+  }
+  throw new Error(`Unsupported message role`)
+}
+
+function AssistantMessage({ content, toolResponseContent, isStreaming }: AssistantMessageProps) {
+  if (!content) {
+    return null
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white",
+        toolResponseContent && "pt-0",
+      )}>
+      <div className="flex flex-col gap-6 w-full items-start">
+        <ChatMarkdown>{content}</ChatMarkdown>
+        {toolResponseContent && !isStreaming && <SourcePreview>{toolResponseContent}</SourcePreview>}
+      </div>
+    </div>
+  )
+}
+
+function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name }: UserMessage) {
+  return (
+    <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
+      <div className="flex flex-col">
+        <div>{content}</div>
+        {document_name && (
+          <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+            <IconArrowForward className="size-4" />
+            <span className="text-xs text-gray-700 truncate">{document_name.split("/").at(-1)}</span>
+          </div>
+        )}
+
+        {inline_context && (
+          <Tooltip>
+            <TooltipTrigger>
+              <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+                <IconQuote className="size-4" />
+                <span className="text-xs text-gray-700 truncate">Quote</span>
+              </div>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xl">
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+        )}
+
+        {attachmentFiles?.length > 0 && (
+          <div className="w-full flex flex-wrap gap-2 pt-4">
+            {attachmentFiles.map((file, index) => (
+              <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <IconFile className="size-4" />
+                  <span className="text-xs text-gray-700 truncate">{file.split("/").at(-1)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

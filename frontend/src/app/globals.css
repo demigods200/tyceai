@@ -1,6 +1,85 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@plugin 'tailwindcss-animate';
+@plugin '@tailwindcss/typography';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-inter: var(--font-inter), sans-serif;
+
+  --color-primary: #0140e1;
+  --color-secondary: #1a1d4c;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-sidebar: hsl(var(--sidebar-background));
+  --color-sidebar-foreground: hsl(var(--sidebar-foreground));
+  --color-sidebar-primary: hsl(var(--sidebar-primary));
+  --color-sidebar-primary-foreground: hsl(var(--sidebar-primary-foreground));
+  --color-sidebar-accent: hsl(var(--sidebar-accent));
+  --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
+  --color-sidebar-border: hsl(var(--sidebar-border));
+  --color-sidebar-ring: hsl(var(--sidebar-ring));
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+  @keyframes caret-blink {
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    50% {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility bg-main {
+  @apply bg-[hsl(var(--background-main))];
+}
+
+@utility bg-navbar {
+  @apply bg-[hsl(var(--background-navbar))];
+}
 
 @layer base {
   :root {
@@ -12,17 +91,23 @@
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 217.2 91.2% 59.8%;
-    --sidebar-width-expanded: 16rem; /* 256px */
-    --sidebar-width-collapsed: 4rem; /* 64px */
-    --navbar-height: 4rem; /* 64px */
-    --chat-button-offset: 1rem; /* 16px */
+    --sidebar-width-expanded: 16rem;
+    /* 256px */
+    --sidebar-width-collapsed: 4rem;
+    /* 64px */
+    --navbar-height: 4rem;
+    /* 64px */
+    --chat-button-offset: 1rem;
+    /* 16px */
 
     --background-main: 0 0% 98% 100%;
     --background-navbar: 0 0% 98% 100%;
 
-    --glass-shadow: 0px 4px 24px -1px rgba(0, 0, 0, 0.1), 8px 8px 44px 0px rgba(255, 255, 255, 0.15) inset,
+    --glass-shadow:
+      0px 4px 24px -1px rgba(0, 0, 0, 0.1), 8px 8px 44px 0px rgba(255, 255, 255, 0.15) inset,
       20px 24px 64px 0px rgba(182, 199, 213, 0.2) inset;
   }
+
   .dark {
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
@@ -35,12 +120,22 @@
   }
 }
 
-@layer utilities {
-  .bg-main {
-    @apply bg-[hsl(var(--background-main))];
+@keyframes grow {
+  from {
+    top: 90%;
+    max-width: 264px;
+    max-height: 56px;
+    right: 10%;
+    transform: translate(57%, 0);
+    background-color: #0061fd;
   }
 
-  .bg-navbar {
-    @apply bg-[hsl(var(--background-navbar))];
+  to {
+    top: 20%;
+    max-width: 100%;
+    max-height: 100%;
+    right: 50%;
+    transform: translate(50%, -20%);
+    background-color: white;
   }
 }

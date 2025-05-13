@@ -10,6 +10,7 @@ repos:
       - id: check-yaml
       - id: check-json
       - id: check-added-large-files
+        args: ['--maxkb=3072']  # 3 MB = 3072 KB
       - id: no-commit-to-branch
         args:
           - -b
@@ -24,7 +25,7 @@ repos:
     hooks:
       - id: backend-pre-commit
         name: Backend Pre-commit
-        entry: cd backend && uv run pre-commit run
+        entry: bash -c 'cd backend && pre-commit run --config .pre-commit-config.yaml'
         files: ^backend/
         language: system
         pass_filenames: false
@@ -35,24 +36,24 @@ repos:
     hooks:
       - id: frontend-lint-fix
         name: Frontend ESLint Fix
-        entry: cd frontend && npm run lint:fix
-        files: ^frontend/.*\.(js|jsx)$
+        entry: bash -c 'cd frontend && npm run lint:fix'
+        files: ^frontend/.*\.(js|jsx|ts|tsx)$
         language: system
         pass_filenames: false
         types: [javascript]
 
       - id: frontend-format
         name: Frontend Prettier
-        entry: cd frontend && npm run format
-        files: ^frontend/.*\.(js|jsx|json|css|md)$
+        entry: bash -c 'cd frontend && npm run format'
+        files: ^frontend/.*\.(js|jsx|ts|tsx|json|css|md)$
         language: system
         pass_filenames: false
         types: [javascript]
 
       - id: frontend-lint
         name: Frontend ESLint Check
-        entry: cd frontend && npm run lint
-        files: ^frontend/.*\.(js|jsx)$
+        entry: bash -c 'cd frontend && npm run lint'
+        files: ^frontend/.*\.(js|jsx|ts|tsx)$
         language: system
         pass_filenames: false
         types: [javascript]

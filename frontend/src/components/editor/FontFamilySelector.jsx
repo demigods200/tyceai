@@ -6,6 +6,7 @@ import { ToggleGroupItem } from "../ui/toggle-group"
 const fontFamilies = [
   "Andale Mono",
   "Apple Chancery",
+  "Aptos",
   "Arial Black",
   "Arial Narrow",
   "Arial Rounded MT Bold",
@@ -91,10 +92,10 @@ export default function FontFamilySelector() {
         size="sm"
         value="font-family"
         aria-label="font-family"
-        className="!ring-transparent !ring-offset-transparent justify-between"
+        className="w-[160px] !ring-transparent !ring-offset-transparent"
         style={{ fontFamily: selectedFont }}
         asChild>
-        <SelectTrigger className="w-[180px] bg-transparent h-9 border-0">
+        <SelectTrigger className="h-9 border-0 [&>span]:text-start [&>span]:w-full">
           <SelectValue />
         </SelectTrigger>
       </ToggleGroupItem>

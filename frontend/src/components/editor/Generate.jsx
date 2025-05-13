@@ -1,6 +1,6 @@
 import React from "react"
+import { IconSparkles } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { SparklesIcon } from "lucide-react"
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -14,7 +14,7 @@ export default function Generate() {
     <Popover>
       <Toggle pressed={false} value="generate" aria-label="generate using ai" asChild>
         <PopoverTrigger asChild>
-          <SparklesIcon />
+          <IconSparkles />
         </PopoverTrigger>
       </Toggle>
       <PopoverContent className="w-80">

@@ -1,26 +1,36 @@
-import { NodeViewContent, NodeViewWrapper } from "@tiptap/react"
+import { NodeViewContent, NodeViewWrapper, useCurrentEditor } from "@tiptap/react"
+
+import EditorContextMenu from "@/components/editor/EditorContextMenu"
+import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
+import { pageBreakPluginKey } from "./page-break-plugin"
 
 export default function Component(props) {
-  const padding = {
-    paddingTop: `${props.node.attrs.marginTop}px`,
-    paddingBottom: `${props.node.attrs.marginBottom}px`,
-    paddingLeft: `${props.node.attrs.marginLeft}px`,
-    paddingRight: `${props.node.attrs.marginRight}px`,
-  }
+  const { editor } = useCurrentEditor()
+  const { marginTop, marginBottom, marginLeft, marginRight, pageHeight, pageWidth } = props.node.attrs
+  // const state = pageBreakPluginKey.getState(editor.state)
+  // const noOfPages = state.noOfPages
+  // const minHeight = noOfPages === 1 ? pageHeight : noOfPages * pageHeight - marginTop - marginBottom
 
   return (
     <NodeViewWrapper>
       <section
-        className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none"
+        className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none overflow-x-hidden"
         style={{
-          aspectRatio: "1/1.414", // aspect ratio of a4 page
-          width: 894,
+          minHeight: pageHeight,
+          width: pageWidth,
+          overflowX: "clip",
           color: "black",
           fontFamily: "Times New Roman",
           userSelect: "none",
-          ...padding,
         }}>
-        <NodeViewContent className="content" />
+        <NodeViewContent
+          style={{
+            marginTop,
+            marginBottom,
+            marginLeft,
+            marginRight,
+          }}
+        />
       </section>
     </NodeViewWrapper>
   )

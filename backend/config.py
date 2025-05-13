@@ -5,16 +5,21 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
+    DEBUG: bool = ENVIRONMENT == "local"
 
     MODEL: str
     OPENAI_API_KEY: str
     ANTHROPIC_API_KEY: str
+    COHERE_API_KEY: str
     LITELLM_LOG: str
 
     AWS_ACCESS_KEY_ID: str
     AWS_SECRET_ACCESS_KEY: str
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
+
+    S3_MODEL_ARTIFACTS_PATH: str = "model_artifacts"
+    LOCAL_MODEL_ARTIFACTS_PATH: str = "/model_artifacts"  # Docling expects this path exactly!
 
     # Database Connection Settings
     DATABASE_URL: str | None = None
@@ -26,6 +31,14 @@ class Settings(BaseSettings):
 
     # Database settings
     DB_POOL_SIZE: int = 5
+
+    # Google Drive Auth
+    GOOGLE_CLIENT_ID: str
+    GOOGLE_CLIENT_SECRET: str
+
+    # Supabase
+    SUPABASE_URL: str
+    SUPABASE_SECRET: str
 
     class Config:
         case_sensitive = True
@@ -39,10 +52,7 @@ class Settings(BaseSettings):
                 "https://app.tyce.io",
             ]
         elif self.ENVIRONMENT == "dev":
-            return [
-                "https://dev.tyce.io",
-                "http://localhost:3000"
-            ]
+            return ["https://dev.tyce.io", "http://localhost:3000"]
         else:
             return [
                 "http://localhost:3000",
@@ -51,15 +61,15 @@ class Settings(BaseSettings):
     @property
     def s3_endpoint(self) -> str | None:
         if self.ENVIRONMENT == "local":
-            return "http://s3:4566"
-        return None # will default to normal aws endpoint
+            return "http://localhost:4566"
+        return None  # will default to normal aws endpoint
 
     @property
     def s3_endpoint_for_frontend(self) -> str | None:
-        """ Browser can only access local S3 bucket at localhost:PORT """
+        """Browser can only access local S3 bucket at localhost:PORT"""
         if self.ENVIRONMENT == "local":
             return "http://localhost:4566"
-        return None # if None, then S3 will default to normal AWS endpoint
+        return None  # if None, then S3 will default to normal AWS endpoint
 
     @property
     def s3_bucket_name(self) -> str:

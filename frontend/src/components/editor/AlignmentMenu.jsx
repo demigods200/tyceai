@@ -1,5 +1,5 @@
+import { IconAlignCenter, IconAlignJustified, IconAlignLeft, IconAlignRight } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import { AlignCenterIcon, AlignJustifyIcon, AlignLeftIcon, AlignRightIcon } from "lucide-react"
 
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Toggle } from "../ui/toggle"
@@ -7,19 +7,19 @@ import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group"
 
 const alignments = [
   {
-    icon: AlignLeftIcon,
+    icon: IconAlignLeft,
     value: "left",
   },
   {
-    icon: AlignJustifyIcon,
+    icon: IconAlignJustified,
     value: "justify",
   },
   {
-    icon: AlignCenterIcon,
+    icon: IconAlignCenter,
     value: "center",
   },
   {
-    icon: AlignRightIcon,
+    icon: IconAlignRight,
     value: "right",
   },
 ]
@@ -27,7 +27,7 @@ const alignments = [
 export default function AlignmentMenu() {
   const { editor } = useCurrentEditor()
   const currentAlignment = alignments.find((alignment) => editor.isActive({ textAlign: alignment.value }))
-  const Icon = currentAlignment?.icon ?? AlignLeftIcon
+  const Icon = currentAlignment?.icon ?? IconAlignLeft
 
   return (
     <Popover>
@@ -36,7 +36,7 @@ export default function AlignmentMenu() {
           <Icon />
         </PopoverTrigger>
       </Toggle>
-      <PopoverContent className="w-52">
+      <PopoverContent className="w-min p-1">
         <ToggleGroup type="single" className="w-full" value={currentAlignment?.value ?? "left"}>
           {alignments.map((alignment) => (
             <ToggleGroupItem

@@ -1,14 +1,36 @@
-import os
+import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import ai, chat, document, hello, knowledge_base_document, s3
+from api.routes import ai, chat, document, google, hello, knowledge_base_document, s3
 from config import settings
+from scheduler import scheduler
+from services.file_extraction_service import FileExtraction
 
-DEBUG = os.getenv("DEBUG", "False").lower() in ("true", "1")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Tyce API", debug=DEBUG, version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    logger.info("Application startup...")
+
+    try:
+        app.state.file_extraction = FileExtraction()
+        logger.info("FileExtraction service initialized successfully.")
+    except Exception as e:
+        logger.error("Failed to initialize FileExtraction service during startup: %s", e)
+        app.state.file_extraction = None
+
+    scheduler.start()
+    yield
+    logger.info("Application shutdown...")
+    scheduler.shutdown()
+
+
+app = FastAPI(title="Tyce API", debug=settings.DEBUG, version="0.1.0", lifespan=lifespan)
 
 # Configure CORS
 app.add_middleware(
@@ -25,3 +47,4 @@ app.include_router(document.router)
 app.include_router(s3.router)
 app.include_router(knowledge_base_document.router)
 app.include_router(ai.router)
+app.include_router(google.router)

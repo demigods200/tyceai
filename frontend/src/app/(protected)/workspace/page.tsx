@@ -1,0 +1,85 @@
+"use client"
+
+import { use, useCallback, useEffect, useRef } from "react"
+import { useChat } from "@/hooks/use-chat"
+import { ImperativePanelGroupHandle } from "react-resizable-panels"
+
+import Editor from "@/components/editor/Editor"
+import ComposeMessage from "@/components/new/compose-message"
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
+import ChatMessages from "./chat-messages"
+import DisplaySwitch from "./display-switch"
+
+const MIN_EDITOR_SIZE = 50
+const MAX_EDITOR_SIZE = 70
+
+export default function Chat({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string }>
+}) {
+  const { mode = "both", chatId, documentUrl } = use(searchParams)
+  const ref = useRef<ImperativePanelGroupHandle>(null)
+  const { sendMessage, isLoading } = useChat()
+
+  const getDefaultSizes = useCallback((newMode: typeof mode) => {
+    let sizes = [65, 35]
+    if (newMode === "chat") {
+      sizes = [0, 100]
+    }
+    if (newMode === "editor") {
+      sizes = [100, 0]
+    }
+    return sizes
+  }, [])
+
+  const sizes = getDefaultSizes(mode)
+
+  useEffect(() => {
+    const sizes = getDefaultSizes(mode)
+    ref.current.setLayout(sizes)
+  }, [mode, getDefaultSizes])
+
+  return (
+    <div className="flex flex-col">
+      <header className="border-b border-b-gray-200">
+        <DisplaySwitch
+          className="ml-auto p-3"
+          mode={mode}
+          setupSizes={(newMode) => {
+            const sizes = getDefaultSizes(newMode)
+            ref.current.setLayout(sizes)
+          }}
+        />
+      </header>
+      <ResizablePanelGroup
+        direction="horizontal"
+        className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
+        ref={ref}>
+        <ResizablePanel
+          defaultSize={sizes[0]}
+          minSize={mode === "both" ? MIN_EDITOR_SIZE : 0}
+          maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
+          <Editor key={documentUrl} documentUrl={documentUrl} />
+        </ResizablePanel>
+        <ResizableHandle />
+        <ResizablePanel
+          defaultSize={sizes[1]}
+          className="border-l border-l-gray-200"
+          minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
+          maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
+          <div className="pt-0 flex flex-col h-full">
+            <ChatMessages chatId={chatId} isStreaming={isLoading} />
+            <div className="container max-w-4xl mx-auto p-4 pt-0">
+              <ComposeMessage
+                placeholder="Ask Anything, use + to add resources"
+                sendMessage={sendMessage}
+                isLoading={isLoading}
+              />
+            </div>
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    </div>
+  )
+}

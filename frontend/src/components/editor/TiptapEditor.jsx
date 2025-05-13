@@ -4,7 +4,6 @@ import CustomDocument from "@/tiptap/extensions/Document"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
-import PromptField from "@/tiptap/extensions/PromptField"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
@@ -29,13 +28,53 @@ import TopMenu from "./TopMenu"
 
 import "./editor.css"
 
+import { useRef } from "react"
+import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
-import GeneratedNode from "@/tiptap/extensions/GeneratedNode"
 import Signature from "@/tiptap/extensions/Signature"
+import { applyUniqueIds, UniqueID } from "@/tiptap/extensions/UniqueID"
 
+import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import BubbleMenu from "./BubbleMenu"
+import EditorContextMenu from "./EditorContextMenu"
+import Ruler from "./Ruler"
+
+const handleDragAndDrop = (view, event, slice, moved) => {
+  if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
+    const files = event.dataTransfer.files
+    const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY })
+
+    if (!coordinates) return false
+
+    Array.from(files).forEach((file) => {
+      if (file.type.startsWith("image/")) {
+        const reader = new FileReader()
+        reader.onload = (e) => {
+          try {
+            const base64 = e.target.result
+            const transaction = view.state.tr.insert(
+              coordinates.pos,
+              view.state.schema.nodes.image.create({ src: base64, title: file.name }),
+            )
+            view.dispatch(transaction)
+          } catch (error) {
+            console.error("Error inserting image:", error)
+          }
+        }
+        reader.onerror = () => {
+          console.error("Error reading file:", file.name)
+        }
+        reader.readAsDataURL(file)
+      }
+    })
+
+    return true
+  }
+  return false
+}
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
+  const ref = useRef(null)
   try {
     if (content) {
       content = JSON.parse(content)
@@ -43,95 +82,111 @@ export default function TiptapEditor({ content, children, className, fileName, o
   } catch (e) {}
 
   return (
-    <EditorProvider
-      extensions={[
-        CustomDocument,
-        StarterKit.configure({
-          document: false,
-        }),
-        Underline,
-        Link,
-        Image,
-        Color,
-        FontFamily,
-        FontSize,
-        Indentation.configure({
-          types: ["heading", "paragraph", "bulletList", "orderedList"],
-        }),
-        Highlight,
-        Superscript,
-        Subscript,
-        Page,
-        ExtendedList,
-        ListKeymap,
-        Table.configure({
-          resizable: false,
-          handleWidth: 20,
-        }),
-        TextStyle,
-        TextAlign.configure({
-          defaultAlignment: "left",
-          types: ["heading", "paragraph"],
-        }),
-        TableRow,
-        TableHeader,
-        TableCell,
-        PromptField,
-        Signature,
-        GeneratedNode.configure({
-          types: ["textStyle", "heading", "paragraph", "bulletList", "orderedList", "table"],
-        }),
-      ]}
-      immediatelyRender={false}
-      content={content}
-      editorProps={{
-        attributes: {
-          class: "focus:outline-none max-w-full",
-          "data-show-generated": true,
-        },
-      }}
-      slotBefore={
-        <div className="sticky top-0 bg-neutral-100 z-10 h-min container max-w-min mx-auto">
-          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
-          <Toolbar />
-        </div>
-      }
-      onUpdate={(props) => {
-        const isTextUpdate = props.transaction.steps.some((step) => step.jsonID === "replace")
-        if (isTextUpdate) {
-          const marks = props.editor.state.selection.$anchor.marks()
-          const pos = props.editor.state.selection.$anchor.pos
-          const node = props.editor.state.doc.nodeAt(pos)
-
-          const generatedMark = marks.find((mark) => mark.type.name === "textStyle" && mark.attrs.generated)
-
-          // FIX: This only works for text nodes right now. update this to support all the nodes
-          if (generatedMark && node) {
-            const start = pos - node.nodeSize
-            const end = pos
-
-            props.editor
-              .chain()
-              .setTextSelection({ from: start, to: end })
-              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-              .setTextSelection({ from: end, to: end })
-              .run()
-
-            // TODO: Achieve this using single command later on
-            props.editor
-              .chain()
-              .setNodeSelection(pos)
-              .setMark("textStyle", { ...generatedMark.attrs, generated: false })
-              .setTextSelection({ from: end, to: end })
-              .run()
-          }
+    <div
+      className="relative max-h-full overflow-y-auto"
+      onContextMenu={(ev) => {
+        if (!ev.isTrusted) {
+          return
         }
-      }}
-      editorContainerProps={{
-        className: cn("max-h-full overflow-scroll max-w-full mx-auto", className),
+        ev.preventDefault()
+        // setImmediate will let the cursor change its position and execute the callback after that
+        setImmediate(() => {
+          const customEvent = new MouseEvent(ev.type, ev)
+          ref.current.dispatchEvent(customEvent)
+        })
       }}>
-      {children}
-      <BubbleMenu />
-    </EditorProvider>
+      <EditorProvider
+        extensions={[
+          CustomDocument,
+          StarterKit.configure({
+            document: false,
+          }),
+          Underline,
+          Link.configure({
+            openOnClick: true,
+            defaultProtocol: "https",
+            protocols: ["http", "https"],
+          }),
+          Image.configure({
+            inline: true,
+            allowBase64: true,
+          }),
+          Color,
+          FontFamily,
+          FontSize,
+          Indentation.configure({
+            types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+          }),
+          Highlight,
+          Superscript,
+          Subscript,
+          Page,
+          ExtendedList,
+          ListKeymap,
+          TextStyle,
+          TextAlign.configure({
+            defaultAlignment: "left",
+            types: ["heading", "paragraph"],
+          }),
+          Table.configure({
+            resizable: true,
+            handleWidth: 20,
+          }),
+          TableRow,
+          TableHeader,
+          TableCell,
+          // PromptField,
+          Signature,
+          AIEdit,
+          UniqueID,
+        ]}
+        immediatelyRender={false}
+        content={content}
+        onCreate={(props) => {
+          const tr = applyUniqueIds(props.editor.state.tr)
+          if (tr) {
+            tr.setMeta("preventUpdate", true)
+            props.editor.view.dispatch(tr)
+          }
+        }}
+        editorProps={{
+          attributes: {
+            class: "focus:outline-hidden max-w-full h-full",
+          },
+          handleDrop: handleDragAndDrop,
+          handleDOMEvents: {
+            contextmenu(_, ev) {
+              if (!ev.isTrusted) {
+                return
+              }
+              ev.preventDefault()
+              setImmediate(() => {
+                const customEvent = new MouseEvent(ev.type, ev)
+                ref.current.dispatchEvent(customEvent)
+              })
+            },
+          },
+        }}
+        slotBefore={
+          <div className="sticky top-0 bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
+            <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
+            <Toolbar />
+            <Ruler />
+          </div>
+        }
+        editorContainerProps={{
+          style: {
+            scrollbarWidth: "thin",
+          },
+          className: cn("max-w-full overflow-y-auto", className),
+        }}>
+        <ContextMenu>
+          <ContextMenuTrigger ref={ref}></ContextMenuTrigger>
+          <EditorContextMenu />
+        </ContextMenu>
+        {children}
+        <BubbleMenu />
+      </EditorProvider>
+    </div>
   )
 }

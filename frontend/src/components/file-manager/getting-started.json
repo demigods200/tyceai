@@ -1,0 +1,28 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "page",
+      "attrs": {
+        "marginTop": 96,
+        "marginBottom": 96,
+        "marginLeft": 96,
+        "marginRight": 96
+      },
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Getting Started with Tyce"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

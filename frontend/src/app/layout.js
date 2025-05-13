@@ -1,8 +1,11 @@
 import { Inter } from "next/font/google"
 
+import "@/fonts/aptos"
 import "./globals.css"
+import "abortcontroller-polyfill"
 
-import { Toaster } from "@/components/ui/toaster"
+import { Toaster as SonnerToaster } from "@/components/ui/sonner"
+import QueryProvider from "@/lib/query-providers"
 
 const inter = Inter({
   subsets: ["latin"],
@@ -10,8 +13,8 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: "Tyce - Sales Platform",
-  description: "Manage your sales document pipeline with Tyce",
+  title: "Tyce - vibe writing with AI",
+  description: "Generate and edit documents with AI",
   icons: {
     icon: [
       { url: "/favicon.ico" },
@@ -24,10 +27,12 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className={`${inter.className} antialiased`}>
-        {children}
-        <Toaster />
+    <html lang="en" className="**:scroll-smooth">
+      <body className={`${inter.className} ${inter.variable} antialiased`}>
+        <QueryProvider>
+          {children}
+          <SonnerToaster closeButton={true} />
+        </QueryProvider>
       </body>
     </html>
   )
