@@ -60,7 +60,7 @@ export function useFileManager({
   })
 
   const sorter = useCallback(
-    function(files: S3File[] = []) {
+    function (files: S3File[] = []) {
       return files.sort((a, b) => {
         if (a.isFolder && !b.isFolder) {
           return -1
@@ -138,9 +138,9 @@ export function useFileManager({
           prev.map((f) =>
             f.name === fileName
               ? {
-                ...f,
-                ...attrs,
-              }
+                  ...f,
+                  ...attrs,
+                }
               : f,
           ),
         )
@@ -165,7 +165,7 @@ export function useFileManager({
           try {
             const data = await error.response.json()
             description = data.detail || description
-          } catch (e) { }
+          } catch (e) {}
         }
         toast.error("Upload failed", {
           description: description || "There was an error uploading your file.",
@@ -179,12 +179,15 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (paths: string[], silent = false) => {
+  const handleDelete = async (paths: string[], callback?: (path: string) => void, silent = false) => {
     try {
       const filesToDelete = files.filter((file) => paths.includes(file.path))
       for (const fileToDelete of filesToDelete) {
         const response = await deleteFileFromKnowledgeBase(fileToDelete.path, fileToDelete.isFolder)
         if (!response.ok) throw new Error("Failed to delete file")
+        if (callback) {
+          callback(fileToDelete.path)
+        }
         queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
           files.filter((file) => file.path !== fileToDelete.path),
         )

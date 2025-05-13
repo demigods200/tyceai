@@ -86,9 +86,8 @@ class UserMessage(BaseModel):
     content: str
     attachments: list[str] | None = None  # list of original paths in S3
     attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
-    edit_file: str | None = None  # path in S3
-    edit_file_md: str | None = None  # path to markdown content of the file that is being edited
-    edit_file_flat_structure: str | None = None  # path toflat structure of the file to edit
+    document_name: str | None = None
+    document_context: str | None = None
     inline_context: str | None = None
 
 
@@ -139,7 +138,7 @@ class Edits(BaseModel):
         description="Explain the plan to user in first person view. DO NOT mention Node IDs because it's internal data"
     )
     edits: list[Edit] = Field(
-        description="Follow the plan carefully. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. DO NOT change HTML attributes unless you are asked to edit style the node. Try to match attrs with previous HTML. If user is asking to add something after a node repeat the node before new content"
+        description="Follow the plan carefully. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. DO NOT change HTML attributes unless you are asked to edit style the node. Try to match attrs with previous HTML. If you need to style text wrap it in span and apply inline styles to that span"
     )
     explanation: str = Field(
         description="Reflect on the plan based on edits in first person view. DO NOT mention Node IDs because i'ts internal data"

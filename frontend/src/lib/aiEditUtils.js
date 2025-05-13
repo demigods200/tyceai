@@ -2,7 +2,7 @@ import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
 import { createNodeFromContent, Editor } from "@tiptap/core"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
-import { DOMSerializer } from "prosemirror-model"
+import { DOMSerializer, Fragment } from "prosemirror-model"
 import { toast } from "sonner"
 
 /**
@@ -34,14 +34,7 @@ function formatHTML(element, level = 0) {
   return html
 }
 
-/**
- * Creates a flattened representation of the document structure in single level of a Page node
- * showing node types, IDs, positions, and content
- *
- * @param {Editor} editor - The Tiptap editor instance
- * @returns {string} - Formatted string representation of document structure
- */
-export const getFlatContentOnPageLevel = (editor) => {
+export const getFormattedHTML = (editor) => {
   if (!editor) return ""
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
@@ -182,17 +175,12 @@ export function applyEditOperation(editor, operation, tr = undefined) {
  * where all AIEdit nodes have been resolved by "rejecting" the edit.
  * - If AIEdit contains aiDeletion, AIEdit is replaced by aiDeletion's content.
  * - If AIEdit does not contain aiDeletion, AIEdit is removed.
- * @param {object} documentJSON The Tiptap document root object (from editor.getJSON()).
+ * @param {Editor} editor The Tiptap document root object (from editor.getJSON()).
  * @returns {object | null} A new document object with edits rejected, or null if input is invalid.
  */
-export function rejectAIEditsInJSON(documentJSON) {
-  if (!documentJSON || typeof documentJSON !== "object" || !Array.isArray(documentJSON.content)) {
-    console.error("Invalid documentJSON structure provided to resolveAIEditsInJSON")
-    return null
-  }
-
+export function rejectAIEditsInJSON(editor) {
   // Deep clone the entire document object to avoid modifying the original editor state
-  const newDocumentJSON = structuredClone(documentJSON)
+  const newDocumentJSON = structuredClone(editor.getJSON())
 
   // Find the 'page' node (assuming it's the first main content node)
   const pageNode = newDocumentJSON.content.find((node) => node.type === "page")
@@ -206,12 +194,26 @@ export function rejectAIEditsInJSON(documentJSON) {
   const resolvedPageContent = []
   for (const node of pageNode.content) {
     if (node.type === "AIEdit") {
-      // Found an AIEdit node, check for aiDeletion inside it
-      const deletionNode = node.content?.find((child) => child.type === "aiDeletion")
+      const changesNode = document.createElement("div")
+      changesNode.innerHTML = node.attrs.changes
 
-      if (deletionNode && Array.isArray(deletionNode.content)) {
+      changesNode.querySelectorAll("del").forEach((del) => {
+        del.outerHTML = del.innerHTML
+      })
+      changesNode.querySelectorAll("ins").forEach((ins) => {
+        ins.outerHTML = ""
+      })
+
+      /** @type{Node | Fragment} */
+      let contentNode
+      if (changesNode.innerHTML) {
+        contentNode = createNodeFromContent(changesNode.innerHTML, editor.view.state.schema)
+      } else {
+        contentNode = Fragment.empty
+      }
+      if (contentNode) {
         // If aiDeletion exists and has content, add its content to the resolved list
-        resolvedPageContent.push(...deletionNode.content)
+        resolvedPageContent.push(...contentNode.content)
       } else {
         // If aiDeletion doesn't exist or has no content,
         // simply skip adding anything, effectively removing the AIEdit node.

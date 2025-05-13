@@ -19,9 +19,8 @@ export interface UserMessage extends BaseMessage {
   role: "user"
   attachments?: string[]
   attachments_processed?: Record<string, string[]> | null
-  edit_file?: string | null
-  edit_file_md?: string | null
-  edit_file_flat_structure?: string | null
+  document_name?: string
+  document_context?: string
   inline_context?: string
 }
 

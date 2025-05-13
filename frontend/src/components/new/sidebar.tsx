@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
+import IconMessageSparkle from "../icons/IconMessageSparkle"
 import TyceDiscreetIcon from "../shared/tyce-discreet"
 import { withSuspense } from "../shared/withSuspense"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
@@ -192,7 +193,7 @@ export default withSuspense(function Sidebar() {
                       const link = getChatLink()
                       router.push(link)
                     }}>
-                    <IconMessage2Search />
+                    <IconMessageSparkle />
                     Chat
                   </Button>
                 </PopoverContent>
