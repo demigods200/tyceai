@@ -215,8 +215,6 @@ class ChatService:
         messages = await self.enhance_messages_content_with_attachments(messages)
         formatted_messages = self.format_messages_for_completion_api(messages)
 
-        logger.warning(messages[-1].content)
-
         openai_tool_choice = "none"
         if tool_choice == "auto":
             openai_tool_choice = "auto"

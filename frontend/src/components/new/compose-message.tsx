@@ -26,7 +26,6 @@ import {
   IconLoader2,
   IconPaperclip,
   IconPlus,
-  IconQuote,
   IconUpload,
 } from "@tabler/icons-react"
 import { createPortal } from "react-dom"
@@ -36,6 +35,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -81,55 +81,50 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }
 
   useEffect(() => {
-    if (pageMode) {
-      setAddDocumentContext(pageMode === "both")
-    }
+    setAddDocumentContext(pageMode === "both")
   }, [pageMode])
 
-  const addAttachments = useCallback(
-    async (files: File[]) => {
-      const newUploadingAttachments = files.map((file) => ({
-        name: file.name,
-        status: "uploading" as const,
-        original_url: null,
-        processed_urls: null,
-      }))
-      setAttachments((old) => old.concat(newUploadingAttachments))
+  const addAttachments = useCallback(async (files: File[]) => {
+    const newUploadingAttachments = files.map((file) => ({
+      name: file.name,
+      status: "uploading" as const,
+      original_url: null,
+      processed_urls: null,
+    }))
+    setAttachments((old) => old.concat(newUploadingAttachments))
 
-      for (const file of files) {
-        const formData = new FormData()
-        formData.set("file", file)
-        try {
-          const response = await apiClient
-            .post(`chat/upload`, { body: formData, timeout: 60000 })
-            .json<{ file_name: string; original_url: string; processed_urls: string[] }>()
-          setAttachments((old) =>
-            old.map((oldFile) =>
-              oldFile.name == response.file_name
-                ? {
-                    name: response.file_name,
-                    original_url: response.original_url,
-                    processed_urls: response.processed_urls,
-                    status: "completed",
-                  }
-                : oldFile,
-            ),
-          )
-        } catch (error) {
-          let errorMessage = "Failed to upload file"
-          if (error && error.response) {
-            try {
-              const data = await error.response.json()
-              if (data.detail) errorMessage = data.detail
-            } catch {}
-          }
-          toast.error(errorMessage)
-          setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
+    for (const file of files) {
+      const formData = new FormData()
+      formData.set("file", file)
+      try {
+        const response = await apiClient
+          .post(`chat/upload`, { body: formData, timeout: 60000 })
+          .json<{ file_name: string; original_url: string; processed_urls: string[] }>()
+        setAttachments((old) =>
+          old.map((oldFile) =>
+            oldFile.name == response.file_name
+              ? {
+                  name: response.file_name,
+                  original_url: response.original_url,
+                  processed_urls: response.processed_urls,
+                  status: "completed",
+                }
+              : oldFile,
+          ),
+        )
+      } catch (error) {
+        let errorMessage = "Failed to upload file"
+        if (error && error.response) {
+          try {
+            const data = await error.response.json()
+            if (data.detail) errorMessage = data.detail
+          } catch {}
         }
+        toast.error(errorMessage)
+        setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
       }
-    },
-    [toast],
-  )
+    }
+  }, [])
 
   useEffect(() => {
     document.addEventListener("inlinecontext", listener)
@@ -244,7 +239,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" className="px-1 h-6">
-                <IconQuote />
+                <IconMessageSparkle />
                 Quote
               </Button>
             </TooltipTrigger>
@@ -269,7 +264,14 @@ export default withSuspense(function ComposeMessage(props: Props) {
             <IconArrowForward />
             {documentUrl.split("/").at(-1)}
           </Button>
-          <Button size="icon" variant="secondary" className="size-6" onClick={() => setAddDocumentContext(false)}>
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-6"
+            onClick={() => {
+              setMode((mode) => (mode === "edit" ? "auto" : mode))
+              setAddDocumentContext(false)
+            }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
         </div>
@@ -417,8 +419,10 @@ export default withSuspense(function ComposeMessage(props: Props) {
             mode === "edit" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
           )}
           onClick={() => {
+            if (mode !== "edit") {
+              setAddDocumentContext(true)
+            }
             setMode((old) => (old === "edit" ? "auto" : "edit"))
-            setAddDocumentContext(old => !old)
             textareaRef.current.focus()
           }}>
           <IconFileTextSpark />

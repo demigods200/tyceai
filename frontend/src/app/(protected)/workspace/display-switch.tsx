@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import * as Switch from "@radix-ui/react-switch"
 import { IconFile, IconMessageBolt } from "@tabler/icons-react"
 
+import IconMessageSparkle from "@/components/icons/IconMessageSparkle"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -83,7 +84,7 @@ const DisplaySwitch = React.forwardRef<
               setMode("both")
             }
           }}>
-          <IconMessageBolt />
+          <IconMessageSparkle />
         </Button>
       </Switch.Root>
     </div>

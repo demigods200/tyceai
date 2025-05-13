@@ -1,8 +1,8 @@
 import { useSearchParams } from "next/navigation"
-import { IconQuote, IconQuotes, IconSparkles } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
 
+import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 
 export default function BubbleMenu() {
@@ -25,7 +25,7 @@ export default function BubbleMenu() {
         <Button
           variant="outline"
           size="sm"
-          className="[&_svg]:text-primary [&_svg]:size-4 px-3"
+          className="text-primary [&_svg]:size-5 px-3 hover:text-primary"
           onClick={() => {
             const serializer = DOMSerializer.fromSchema(editor.schema)
             const context = serializer.serializeFragment(editor.state.selection.content().content, { document })
@@ -37,8 +37,8 @@ export default function BubbleMenu() {
             editor.chain().focus().setTextSelection(to).run()
             document.dispatchEvent(event)
           }}>
-          <IconQuote />
-          Quote
+          <IconMessageSparkle />
+          Add to Chat
         </Button>
       </div>
     </TiptapBubbleMenu>

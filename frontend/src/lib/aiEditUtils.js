@@ -34,13 +34,6 @@ function formatHTML(element, level = 0) {
   return html
 }
 
-/**
- * Creates a flattened representation of the document structure in single level of a Page node
- * showing node types, IDs, positions, and content
- *
- * @param {Editor} editor - The Tiptap editor instance
- * @returns {string} - Formatted string representation of document structure
- */
 export const getFormattedHTML = (editor) => {
   if (!editor) return ""
 

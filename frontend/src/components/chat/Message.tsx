@@ -58,15 +58,15 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, edit_file }: UserMessage) {
+function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name }: UserMessage) {
   return (
     <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
       <div className="flex flex-col">
         <div>{content}</div>
-        {edit_file && (
+        {document_name && (
           <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
             <IconArrowForward className="size-4" />
-            <span className="text-xs text-gray-700 truncate">{edit_file.split("/").at(-1)}</span>
+            <span className="text-xs text-gray-700 truncate">{document_name.split("/").at(-1)}</span>
           </div>
         )}
 
