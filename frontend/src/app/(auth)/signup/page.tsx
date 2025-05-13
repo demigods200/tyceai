@@ -16,7 +16,7 @@ export default async function Signup() {
   }
 
   return (
-    <div className="w-full lg:w-2/5 flex flex-col p-10 md:p-16">
+    <div className="w-full lg:w-1/2 flex flex-col p-10 md:p-16">
       <div className="flex flex-col max-w-lg mx-auto justify-center min-h-screen relative -top-30">
         <div className="mb-6">
           <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} className="rounded-lg" />
