@@ -7,7 +7,7 @@ import ForgotPasswordForm from "./forgot-password-form"
 
 export default function ForgotPassword() {
   return (
-    <div className="w-full lg:w-2/5 flex flex-col p-10 md:p-16">
+    <div className="w-full lg:w-1/2 flex flex-col p-10 md:p-16">
       <div className="flex flex-col w-full max-w-lg mx-auto justify-center min-h-screen relative -top-30">
         <div className="mb-6">
           <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} />
