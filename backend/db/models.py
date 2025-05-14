@@ -16,9 +16,20 @@ class Base(DeclarativeBase):
     updated_at: Mapped[datetime] = mapped_column(default=func.now(), onupdate=func.now())
 
 
+class User(Base):
+    __tablename__: str = "user"
+
+    # `id` column matches Supabase Auth user.id
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(nullable=False)
+    name: Mapped[str] = mapped_column(nullable=True)
+    # stripe_customer_id: Mapped[str] = mapped_column(nullable=True)
+
+
 class FileImportProgress(Base):
     __tablename__: str = "file_import_progress"
 
+    # id is supabase user id
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, nullable=False)
     file_id: Mapped[str] = mapped_column(nullable=False)
     file_name: Mapped[str] = mapped_column(nullable=False)

@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from db.models import CreditGranted, CreditType, CreditUsed
 from db.session import DatabaseSession
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/credit", tags=["credit"], redirect_slashes=False)
 

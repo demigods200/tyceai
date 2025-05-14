@@ -15,14 +15,15 @@ from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage
-from db.session import AsyncSessionLocal, CreditUsedLogger, DatabaseSession
+from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
 from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
-from utils.supabase import SupabaseUser
+from utils.logger import CreditUsedLogger
+from utils.users import SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
 

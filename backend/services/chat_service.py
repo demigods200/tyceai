@@ -24,7 +24,7 @@ from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.logger import TokenUsageLogger
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
 

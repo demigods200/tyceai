@@ -13,7 +13,7 @@ from db.models import KnowledgeBaseDocument
 from db.session import DatabaseSession
 from models.s3 import CopyFileRequest, CreateFolderRequest, PresignedUrlRequest, S3Folder
 from utils.files import TyceFile
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/s3", tags=["s3"], redirect_slashes=False)
 
