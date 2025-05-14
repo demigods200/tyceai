@@ -86,3 +86,46 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
             await session.commit()
 
     return JSONResponse(status_code=200, content={"status": "success"})
+
+
+@router.get("/has-active-subscription")
+async def has_active_subscription(
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+):
+    user = await session.get(User, current_user.id)
+    if not user or not user.stripe_customer_id:
+        return {"active": False, "canceled": False, "cancel_at": None}
+
+    subscriptions = stripe.Subscription.list(customer=user.stripe_customer_id, status="all")
+    if subscriptions.data:
+        sub = subscriptions.data[0]
+        is_active = sub.status in ["active", "trialing"]
+        canceled = sub.cancel_at_period_end
+        cancel_at = sub.cancel_at  # Unix timestamp or None
+        return {
+            "active": is_active,
+            "canceled": canceled,
+            "cancel_at": cancel_at,
+        }
+    return {"active": False, "canceled": False, "cancel_at": None}
+
+
+@router.post("/create-customer-portal-session")
+async def create_customer_portal_session(
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+):
+    user = await session.get(User, current_user.id)
+    logger.info(f"User: {user}")
+    if not user or not user.stripe_customer_id:
+        raise HTTPException(status_code=404, detail="User not found or not a Stripe customer")
+
+    try:
+        portal_session = stripe.billing_portal.Session.create(
+            customer=user.stripe_customer_id, return_url=settings.allowed_origins[0] + "/profile"
+        )
+        logger.info(f"Portal session: {portal_session}")
+        return {"url": portal_session.url}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

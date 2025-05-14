@@ -28,6 +28,24 @@ export default function CreditsDisplay({ userId }) {
 
   const remainingCredits = creditsGranted - creditsUsed
 
+  const { data: subscriptionStatus, isLoading: isLoadingSub } = useQuery({
+    queryKey: ["has-active-subscription", userId],
+    queryFn: async () => {
+      const response = await apiClient.get("stripe/has-active-subscription")
+      return response.data
+    },
+  })
+
+  const hasActiveSubscription = subscriptionStatus?.active
+  const isCanceled = subscriptionStatus?.canceled
+  const cancelAt = subscriptionStatus?.cancel_at
+
+  function formatDate(ts) {
+    if (!ts) return ""
+    const date = new Date(ts * 1000) // Stripe returns Unix timestamp in seconds
+    return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+  }
+
   const handleBuyMore = async () => {
     setIsRedirecting(true)
     try {
@@ -39,6 +57,17 @@ export default function CreditsDisplay({ userId }) {
     }
   }
 
+  const handleManageSubscription = async () => {
+    setIsRedirecting(true)
+    try {
+      const response = await apiClient.post("stripe/create-customer-portal-session")
+      window.location.href = response.data.url
+    } catch (error) {
+      setIsRedirecting(false)
+      alert("Failed to open customer portal. Please try again later.")
+    }
+  }
+
   return (
     <div className="flex items-center justify-between flex-1 bg-[#EDF1FD] rounded-2xl p-4">
       <div>
@@ -46,14 +75,33 @@ export default function CreditsDisplay({ userId }) {
         <p className="font-semibold text-2xl">
           {isLoadingCreditsGranted || isLoadingCreditsUsed ? "..." : `${remainingCredits}/${creditsGranted}`}
         </p>
+        {isCanceled && (
+          <p className="text-sm text-[#434459] mt-1">
+            Subscription ends on: <span className="font-medium">{formatDate(cancelAt)}</span>
+          </p>
+        )}
       </div>
-      <Button
-        variant="outline"
-        className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white"
-        onClick={handleBuyMore}
-        disabled={isRedirecting}>
-        {isRedirecting ? "Redirecting..." : "Buy More"}
-      </Button>
+      {isLoadingSub ? (
+        <Button variant="outline" disabled>
+          Loading...
+        </Button>
+      ) : hasActiveSubscription ? (
+        <Button
+          variant="outline"
+          className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white"
+          onClick={handleManageSubscription}
+          disabled={isRedirecting}>
+          {isRedirecting ? "Redirecting..." : "Manage Subscription"}
+        </Button>
+      ) : (
+        <Button
+          variant="outline"
+          className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white"
+          onClick={handleBuyMore}
+          disabled={isRedirecting}>
+          {isRedirecting ? "Redirecting..." : "Buy More"}
+        </Button>
+      )}
     </div>
   )
 }
