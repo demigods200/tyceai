@@ -1,31 +1,23 @@
 import { Fragment, useState } from "react"
-import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { DialogProps } from "@radix-ui/react-dialog"
 import {
   IconArrowDown,
   IconArrowUp,
   IconChevronsRight,
-  IconCircleCheckFilled,
   IconDots,
-  IconDownload,
   IconFolder,
-  IconLoader2,
   IconRefresh,
   IconSearch,
-  IconTrash,
 } from "@tabler/icons-react"
 
 import dayjs from "@/lib/dayjs"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
-import DeleteConfirmation from "../file-manager/delete-confirmation"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
-import { Checkbox } from "../ui/checkbox"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 import { Input } from "../ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
@@ -38,8 +30,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { files, handleDelete, isLoading } = useFileManager({ path: currentPath, sort })
-  const { download, isDownloading } = useDownloadFile()
+  const { files, isLoading } = useFileManager({ path: currentPath, sort })
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
@@ -194,43 +185,6 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                       ) : (
                         <span className="size-5 px-2.5" />
                       )}
-
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-[#828282] size-5 px-2"
-                            onClick={(e) => e.stopPropagation()}>
-                            <IconDots className="size-5" />
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="end" className="flex flex-col w-40 p-1 rounded-xl">
-                          {!file.isFolder && (
-                            <Button
-                              className="justify-start gap-4 p-2 rounded-xl"
-                              variant="ghost"
-                              disabled={isDownloading}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                download([file.path])
-                              }}>
-                              {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
-                              Download
-                            </Button>
-                          )}
-                          <DeleteConfirmation paths={[file.path]} handleDelete={handleDelete}>
-                            <Button
-                              className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
-                              variant="ghost"
-                              disabled={isDownloading}
-                              onClick={(e) => e.stopPropagation()}>
-                              <IconTrash />
-                              Delete
-                            </Button>
-                          </DeleteConfirmation>
-                        </PopoverContent>
-                      </Popover>
                     </div>
                   </div>
                 ))}

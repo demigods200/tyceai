@@ -49,7 +49,12 @@ class ChatService:
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely. Use all the markdown formatting capabilities to make the response joy to read. If the response is too big try to make it readable by using lists, bullet points and paragraphs"""
+        system_prompt = (
+            "You are Tyce, an AI Sales assistant. You help Sales People to Research, Create and Edit Sales Deals and Proposals. "
+            + "If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. "
+            + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
+            + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs"
+        )
         return system_prompt
 
     async def read_markdown_content(self, file_path: str) -> str:

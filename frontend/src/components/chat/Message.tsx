@@ -39,7 +39,7 @@ export default function Message<T extends ChatMessage["role"]>(
   throw new Error(`Unsupported message role`)
 }
 
-function AssistantMessage({ content, toolResponseContent, isStreaming }: AssistantMessageProps) {
+function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }: AssistantMessageProps) {
   if (!content) {
     return null
   }
@@ -47,8 +47,9 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   return (
     <div
       className={cn(
-        "flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white",
+        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white",
         toolResponseContent && "pt-0",
+        isLast && (isStreaming ? "min-h-[calc(100dvh_-_320px)]" : "min-h-[calc(100dvh_-290px)]"),
       )}>
       <div className="flex flex-col gap-6 w-full items-start">
         <ChatMarkdown>{content}</ChatMarkdown>
