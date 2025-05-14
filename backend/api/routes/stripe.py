@@ -1,0 +1,88 @@
+import logging
+
+import stripe
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
+
+from config import settings
+from db.models import CreditGranted, CreditType, GrantType, User
+from db.session import DatabaseSession
+from utils.users import SupabaseUser
+
+router = APIRouter(prefix="/stripe", tags=["stripe"], redirect_slashes=False)
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
+
+logger = logging.getLogger(__name__)
+
+
+@router.post("/create-checkout-session")
+async def create_checkout_session(
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+):
+    # Fetch user from DB
+    user = await session.get(User, current_user.id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Create Stripe customer if not exists
+    if not user.stripe_customer_id:
+        customer = stripe.Customer.create(
+            email=user.email,
+            name=user.name or "",
+            metadata={"user_id": str(user.id)},
+        )
+        user.stripe_customer_id = customer.id
+        await session.commit()
+    else:
+        customer = stripe.Customer.retrieve(user.stripe_customer_id)
+
+    # Create Checkout Session
+    try:
+        checkout_session = stripe.checkout.Session.create(
+            customer=customer.id,
+            payment_method_types=["card"],
+            line_items=[
+                {
+                    "price": settings.STRIPE_PRICE_ID,
+                    "quantity": 1,
+                }
+            ],
+            mode="subscription",
+            success_url=settings.allowed_origins[0] + "/profile?success=true",
+            cancel_url=settings.allowed_origins[0] + "/profile?canceled=true",
+        )
+        return {"url": checkout_session.url}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/webhook")
+async def stripe_webhook(request: Request, session: DatabaseSession):
+    """Run `stripe listen --forward-to localhost:8000/stripe/webhook` to test webhook locally."""
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature")
+    try:
+        event = stripe.Webhook.construct_event(payload, sig_header, settings.STRIPE_WEBHOOK_SECRET)
+    except Exception as e:
+        return JSONResponse(status_code=400, content={"error": str(e)})
+
+    if event["type"] == "invoice.paid":
+        invoice = event["data"]["object"]
+        customer_id = invoice["customer"]
+        # Find user by stripe_customer_id
+        user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
+        if user:
+            # Grant credits to user
+            credit = CreditGranted(
+                user_id=str(user.id),
+                amount=500,
+                grant_type=GrantType.paid,
+                credit_type=CreditType.chat,
+            )
+            session.add(credit)
+            await session.commit()
+
+    return JSONResponse(status_code=200, content={"status": "success"})

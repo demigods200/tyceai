@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
@@ -7,6 +8,7 @@ import { apiClient } from "@/lib/http"
 
 export default function CreditsDisplay({ userId }) {
   const creditType = "chat"
+  const [isRedirecting, setIsRedirecting] = useState(false)
 
   const { data: creditsGranted = 0, isLoading: isLoadingCreditsGranted } = useQuery({
     queryKey: ["credits-granted", userId],
@@ -26,6 +28,17 @@ export default function CreditsDisplay({ userId }) {
 
   const remainingCredits = creditsGranted - creditsUsed
 
+  const handleBuyMore = async () => {
+    setIsRedirecting(true)
+    try {
+      const response = await apiClient.post("stripe/create-checkout-session")
+      window.location.href = response.data.url // Redirect to Stripe Checkout
+    } catch (error) {
+      setIsRedirecting(false)
+      alert("Failed to start checkout. Please try again later.")
+    }
+  }
+
   return (
     <div className="flex items-center justify-between flex-1 bg-[#EDF1FD] rounded-2xl p-4">
       <div>
@@ -36,8 +49,10 @@ export default function CreditsDisplay({ userId }) {
       </div>
       <Button
         variant="outline"
-        className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white">
-        Buy More
+        className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white"
+        onClick={handleBuyMore}
+        disabled={isRedirecting}>
+        {isRedirecting ? "Redirecting..." : "Buy More"}
       </Button>
     </div>
   )

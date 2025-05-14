@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     SUPABASE_URL: str
     SUPABASE_SECRET: str
 
+    # Stripe
+    STRIPE_SECRET_KEY: str
+    STRIPE_PRICE_ID: str
+    STRIPE_WEBHOOK_SECRET: str
+
     class Config:
         case_sensitive = True
         env_file = ".env"

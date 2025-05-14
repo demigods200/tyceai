@@ -23,7 +23,7 @@ class User(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(nullable=False)
     name: Mapped[str] = mapped_column(nullable=True)
-    # stripe_customer_id: Mapped[str] = mapped_column(nullable=True)
+    stripe_customer_id: Mapped[str] = mapped_column(nullable=True)
 
 
 class FileImportProgress(Base):
