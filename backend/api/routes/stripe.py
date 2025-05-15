@@ -1,7 +1,7 @@
 import logging
 
 import stripe
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 async def create_checkout_session(
     current_user: SupabaseUser,
     session: DatabaseSession,
+    quantity: int = Body(1, embed=True),
 ):
     # Fetch user from DB
     user = await session.get(User, current_user.id)
@@ -47,7 +48,7 @@ async def create_checkout_session(
             line_items=[
                 {
                     "price": settings.STRIPE_PRICE_ID,
-                    "quantity": 1,
+                    "quantity": quantity,
                 }
             ],
             mode="subscription",
@@ -69,16 +70,20 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
+    logger.info(f"Event type: {event['type']}")
+
     if event["type"] == "invoice.paid":
         invoice = event["data"]["object"]
         customer_id = invoice["customer"]
         # Find user by stripe_customer_id
         user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
         if user:
-            # Grant credits to user
+            quantity = invoice["quantity"]
+            logger.info(f"Invoice: {invoice}")
+            logger.info(f"Quantity: {quantity}")
             credit = CreditGranted(
                 user_id=str(user.id),
-                amount=500,
+                amount=500 * quantity,
                 grant_type=GrantType.paid,
                 credit_type=CreditType.chat,
             )
