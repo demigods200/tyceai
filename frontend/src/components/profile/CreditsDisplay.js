@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Progress } from "@/components/ui/progress"
 import { apiClient } from "@/lib/http"
 
 export default function CreditsDisplay({ userId }) {
@@ -29,6 +30,7 @@ export default function CreditsDisplay({ userId }) {
   })
 
   const remainingCredits = creditsGranted - creditsUsed
+  const percentRemaining = creditsGranted > 0 ? (remainingCredits / creditsGranted) * 100 : 0
 
   const { data: subscriptionStatus, isLoading: isLoadingSub } = useQuery({
     queryKey: ["has-active-subscription", userId],
@@ -73,12 +75,21 @@ export default function CreditsDisplay({ userId }) {
   return (
     <div className="flex items-center justify-between flex-1 bg-[#EDF1FD] rounded-2xl p-4">
       <div>
-        <h3>Credits</h3>
-        <p className="font-semibold text-2xl">
-          {isLoadingCreditsGranted || isLoadingCreditsUsed ? "..." : `${remainingCredits}/${creditsGranted}`}
-        </p>
+        <h3 className="text-lg font-semibold">Credits</h3>
+        {isLoadingCreditsGranted || isLoadingCreditsUsed ? (
+          <p>Loading...</p>
+        ) : (
+          <div className="mt-2 w-80 max-w-full">
+            <Progress value={percentRemaining} />
+            <div className="text-md text-[#434459] mt-1">
+              {creditsGranted === 0
+                ? "No credits granted yet"
+                : `${Math.max(0, remainingCredits)} credits left out of ${creditsGranted}.`}
+            </div>
+          </div>
+        )}
         {isCanceled && (
-          <p className="text-sm text-[#434459] mt-1">
+          <p className="text-sm text-[#434459] mt-2">
             Subscription ends on: <span className="font-medium">{formatDate(cancelAt)}</span>
           </p>
         )}

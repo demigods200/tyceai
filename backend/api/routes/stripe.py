@@ -78,9 +78,10 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
         # Find user by stripe_customer_id
         user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
         if user:
-            quantity = invoice["quantity"]
             logger.info(f"Invoice: {invoice}")
-            logger.info(f"Quantity: {quantity}")
+            logger.info(f"Quantity: {invoice['lines']['data'][0]['quantity']}")
+            quantity = invoice["lines"]["data"][0]["quantity"]
+
             credit = CreditGranted(
                 user_id=str(user.id),
                 amount=500 * quantity,
@@ -133,4 +134,5 @@ async def create_customer_portal_session(
         logger.info(f"Portal session: {portal_session}")
         return {"url": portal_session.url}
     except Exception as e:
+        logger.error(f"Error creating portal session: {e}")
         raise HTTPException(status_code=500, detail=str(e))
