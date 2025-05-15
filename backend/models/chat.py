@@ -122,12 +122,27 @@ class ChatAttachmentUploadResponse(BaseModel):
     file_name: str
 
 
+content_prompt = """
+Relevant HTML content based on operation_type.
+
+DO NOT use \\n or br to separate paragraphs. If you have to create multiple paragraph do the following:
+    <p>
+        <span>
+            Paragraph One
+        </span>
+    </p>
+    <p>
+        <span>
+            Paragraph Two
+        </span>
+    </p>
+"""
+
+
 class Edit(BaseModel):
     node_id: str = Field(description="Node ID from existing flat html document")
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
-    content: str = Field(
-        description="Based on operation_type create HTML markup. DO NOT response with same HTML. DO NOT respond in markdown. if you responded in HTML everytime I will give you $200 bonus else You will be fired and it should not contain same content as before. do not render \\n, <br /> or <br>. Create multiple paragraphs if needed"
-    )
+    content: str = Field(description=content_prompt)
 
 
 class Edits(BaseModel):
@@ -135,11 +150,11 @@ class Edits(BaseModel):
         description="You are a document editor. Plan about how you are going to perform the edits. Plan carefully to get best output."
     )
     plan_explanation: str = Field(
-        description="Explain the plan to user in first person view. DO NOT mention Node IDs because it's internal data"
+        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs or HTML because it's internal data"
     )
     edits: list[Edit] = Field(
-        description="Follow the plan carefully. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. DO NOT change HTML attributes unless you are asked to edit style the node. Try to match attrs with previous HTML. If you need to style text wrap it in span and apply inline styles to that span"
+        description="You will Follow the plan carefully. If you have to add/update multiple nodes, paragraph, or block create separate edits for each. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. Follow the document_context structure while creating edits. Each node can only have one content"
     )
     explanation: str = Field(
-        description="Reflect on the plan based on edits in first person view. DO NOT mention Node IDs because i'ts internal data"
+        description="Reflect on the plan based on edits in first person view. DO NOT mention Node IDs because it's internal data"
     )

@@ -1,0 +1,152 @@
+import * as Checkbox from "@radix-ui/react-checkbox"
+import { IconCheck, IconLineHeight } from "@tabler/icons-react"
+import { useCurrentEditor } from "@tiptap/react"
+
+import { Button } from "../ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog"
+import { Input } from "../ui/input"
+import { Label } from "../ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { Separator } from "../ui/separator"
+import { Toggle } from "../ui/toggle"
+
+function InlineCheckbox({ children, ...props }: React.ComponentProps<typeof Checkbox.Root>) {
+  return (
+    <Checkbox.Root
+      className="group flex items-center text-left gap-2 text-sm px-4 py-2 data-[state=unchecked]:pl-10 w-full cursor-pointer hover:bg-neutral-100 rounded-lg"
+      {...props}>
+      <Checkbox.Indicator>
+        <IconCheck className="size-4" />
+      </Checkbox.Indicator>
+      {children}
+    </Checkbox.Root>
+  )
+}
+
+export default function SpacingMenu() {
+  const { editor } = useCurrentEditor()
+  const resolvedPos = editor.state.selection.$anchor
+  const nodeType = resolvedPos.parent.type.name
+  const { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
+  const beforeSuffix = Boolean(beforeSpacing) ? "Remove" : "Add"
+  const afterSuffix = Boolean(afterSpacing) ? "Remove" : "Add"
+
+  return (
+    <Popover>
+      <Toggle value="align" aria-label="text alignment" pressed={false} size="sm" asChild>
+        <PopoverTrigger asChild>
+          <IconLineHeight />
+        </PopoverTrigger>
+      </Toggle>
+      <PopoverContent className="w-72 flex flex-col items-start p-1">
+        <InlineCheckbox
+          checked={lineSpacing === 1}
+          onCheckedChange={() => {
+            editor.chain().focus().setLineSpacing(1).run()
+          }}>
+          Single
+        </InlineCheckbox>
+        <InlineCheckbox
+          checked={lineSpacing === 1.15}
+          onCheckedChange={() => {
+            editor.chain().focus().setLineSpacing(1.15).run()
+          }}>
+          1.15
+        </InlineCheckbox>
+        <InlineCheckbox
+          checked={lineSpacing === 1.5}
+          onCheckedChange={() => {
+            editor.chain().focus().setLineSpacing(1.5).run()
+          }}>
+          1.5
+        </InlineCheckbox>
+        <InlineCheckbox
+          checked={lineSpacing === 2}
+          onCheckedChange={() => {
+            editor.chain().focus().setLineSpacing(2).run()
+          }}>
+          Double
+        </InlineCheckbox>
+        <Separator orientation="horizontal" className="my-1" />
+        <InlineCheckbox
+          checked={false}
+          onCheckedChange={() => {
+            const spacing = Boolean(beforeSpacing) ? 0 : 10
+            editor.chain().focus().setSpacing({ before: spacing }).run()
+          }}>
+          {beforeSuffix} space before {nodeType}
+        </InlineCheckbox>
+        <InlineCheckbox
+          checked={false}
+          onCheckedChange={() => {
+            const spacing = Boolean(afterSpacing) ? 0 : 10
+            editor.chain().focus().setSpacing({ after: spacing }).run()
+          }}>
+          {afterSuffix} space after {nodeType}
+        </InlineCheckbox>
+        <Separator orientation="horizontal" className="my-1" />
+        <Dialog>
+          <DialogTrigger asChild className="pl-10 py-2 rounded-lg hover:bg-neutral-100 w-full text-sm text-left">
+            <InlineCheckbox checked={false}>Custom Spacing</InlineCheckbox>
+          </DialogTrigger>
+          <DialogContent className="w-sm">
+            <DialogHeader className="space-y-0">
+              <DialogTitle>Custom spacing</DialogTitle>
+              <DialogDescription className="sr-only">Custom line spacing and paragraph spacing</DialogDescription>
+            </DialogHeader>
+            <form
+              id="spacing"
+              className="px-4 flex flex-col gap-4"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const formData = new FormData(e.currentTarget)
+                const lineSpacing = parseInt(formData.get("lineSpacing").toString())
+                const before = parseInt(formData.get("beforeSpacing").toString())
+                const after = parseInt(formData.get("afterSpacing").toString())
+                editor.chain().focus().setSpacing({ before, after }).setLineSpacing(lineSpacing).run()
+              }}>
+              <div className="flex items-center space-x-2 px-3">
+                <div className="grid flex-1 gap-2">
+                  <Label htmlFor="line-spacing">Line Spacing</Label>
+                  <Input id="line-spacing" type="text" name="lineSpacing" defaultValue={0} required />
+                </div>
+              </div>
+              <div className="px-3 space-y-3">
+                <h4 className="font-semibold">Paragraph Spacing (pts)</h4>
+                <div className="flex items-center space-x-2">
+                  <div className="grid flex-1 gap-2">
+                    <Label htmlFor="before-spacing">Before</Label>
+                    <Input id="before-spacing" type="text" name="beforeSpacing" defaultValue={beforeSpacing} required />
+                  </div>
+                  <div className="grid flex-1 gap-2">
+                    <Label htmlFor="after-spacing">After</Label>
+                    <Input id="after-spacing" type="text" name="afterSpacing" defaultValue={afterSpacing} required />
+                  </div>
+                </div>
+              </div>
+            </form>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="secondary">Cancel</Button>
+              </DialogClose>
+              <DialogClose asChild>
+                <Button form="spacing" type="submit" variant="primary">
+                  Apply
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </PopoverContent>
+    </Popover>
+  )
+}

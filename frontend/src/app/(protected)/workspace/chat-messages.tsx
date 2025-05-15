@@ -7,7 +7,6 @@ import { isServer, useQuery } from "@tanstack/react-query"
 import { jsonrepair } from "jsonrepair"
 
 import Message from "@/components/chat/Message"
-import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -48,7 +47,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
       return
     }
     lastElement.scrollIntoView({
-      block: "start",
+      block: "end",
       behavior: initialScroll.current ? "instant" : "auto",
     })
     initialScroll.current = false
@@ -129,9 +128,6 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
           Scroll to Bottom
         </span>
       </Button>
-      {isStreaming && (
-        <TyceIcon className="absolute bottom-2 left-4 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
-      )}
     </ScrollArea>
   )
 }

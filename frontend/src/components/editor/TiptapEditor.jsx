@@ -32,6 +32,7 @@ import { useRef } from "react"
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import Signature from "@/tiptap/extensions/Signature"
+import Spacing from "@/tiptap/extensions/Spacing"
 import { applyUniqueIds, UniqueID } from "@/tiptap/extensions/UniqueID"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
@@ -116,6 +117,9 @@ export default function TiptapEditor({ content, children, className, fileName, o
           FontSize,
           Indentation.configure({
             types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+          }),
+          Spacing.configure({
+            types: ["heading", "paragraph", "bulletList", "orderedList"],
           }),
           Highlight,
           Superscript,

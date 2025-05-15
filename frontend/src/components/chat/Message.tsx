@@ -5,6 +5,7 @@ import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
+import TyceIcon from "../shared/tyce-icon"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
@@ -49,20 +50,23 @@ function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }:
       className={cn(
         "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white",
         toolResponseContent && "pt-0",
-        isLast && (isStreaming ? "min-h-[calc(100dvh_-_320px)]" : "min-h-[calc(100dvh_-290px)]"),
+        isLast && "min-h-[calc(100dvh_-_320px)]",
       )}>
       <div className="flex flex-col gap-6 w-full items-start">
         <ChatMarkdown>{content}</ChatMarkdown>
+        {isStreaming && (
+          <TyceIcon className="absolute bottom-2 left-4 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+        )}
         {toolResponseContent && !isStreaming && <SourcePreview>{toolResponseContent}</SourcePreview>}
       </div>
     </div>
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name }: UserMessage) {
+function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name, isLast }: UserMessage) {
   return (
-    <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
-      <div className="flex flex-col">
+    <div className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
+      <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
         <div>{content}</div>
         {document_name && (
           <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">

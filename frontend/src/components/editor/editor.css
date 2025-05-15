@@ -64,13 +64,9 @@
 
   p {
     font-size: 12pt;
-    line-height: 135%;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     white-space-collapse: collapse;
-    /* HACK: This will prevent the selection from overflowing out of paragraph in Safari */
-    columns: 1;
-    column-width: 0px;
   }
 
   /* Table-specific styling */
