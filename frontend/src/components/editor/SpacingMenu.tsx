@@ -117,7 +117,7 @@ export default function SpacingMenu() {
               <div className="flex items-center space-x-2 px-3">
                 <div className="grid flex-1 gap-2">
                   <Label htmlFor="line-spacing">Line Spacing</Label>
-                  <Input id="line-spacing" type="text" name="lineSpacing" defaultValue={0} required />
+                  <Input id="line-spacing" type="text" name="lineSpacing" defaultValue={lineSpacing} required />
                 </div>
               </div>
               <div className="px-3 space-y-3">
