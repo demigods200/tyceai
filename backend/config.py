@@ -49,10 +49,10 @@ class Settings(BaseSettings):
     def allowed_origins(self) -> list[str]:
         if self.ENVIRONMENT == "prod":
             return [
-                "https://app.tyce.io",
+                "https://app.tyce.ai",
             ]
         elif self.ENVIRONMENT == "dev":
-            return ["https://dev.tyce.io", "http://localhost:3000"]
+            return ["https://dev.tyce.ai", "http://localhost:3000"]
         else:
             return [
                 "http://localhost:3000",
