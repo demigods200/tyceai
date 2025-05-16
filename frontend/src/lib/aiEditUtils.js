@@ -1,9 +1,11 @@
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
-import { createNodeFromContent, Editor } from "@tiptap/core"
+import { createNodeFromContent, Editor, generateJSON } from "@tiptap/core"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
 import { DOMSerializer, Fragment } from "prosemirror-model"
 import { toast } from "sonner"
+
+import tiptapExtensions from "@/components/editor/tiptapExtension"
 
 /**
  * Format HTML and add nodeId as html comments on top of nodes
@@ -150,7 +152,15 @@ export function applyEditOperation(editor, operation, tr = undefined) {
   let changes = ""
   const oldContent = document.getElementById(node_id).outerHTML
   if (operation_type === "replace" || operation_type === "delete") {
-    changes = DOMPurify.sanitize(diff(oldContent, content))
+    changes = DOMPurify.sanitize(
+      diff(oldContent, content, {
+        blocksExpression: [
+          {
+            exp: /<span .*>.*<\/span>/g,
+          },
+        ],
+      }),
+    )
   } else {
     changes = DOMPurify.sanitize(diff("", content))
   }
@@ -179,54 +189,23 @@ export function applyEditOperation(editor, operation, tr = undefined) {
  * @returns {object | null} A new document object with edits rejected, or null if input is invalid.
  */
 export function rejectAIEditsInJSON(editor) {
-  // Deep clone the entire document object to avoid modifying the original editor state
-  const newDocumentJSON = structuredClone(editor.getJSON())
+  const html = editor.getHTML()
+  const htmlNode = document.createElement("div")
+  htmlNode.innerHTML = html
 
-  // Find the 'page' node (assuming it's the first main content node)
-  const pageNode = newDocumentJSON.content.find((node) => node.type === "page")
+  htmlNode.querySelectorAll("[data-ai-edit-id]").forEach((aiNode) => {
+    aiNode.innerHTML = aiNode.getAttribute("changes")
+    aiNode.querySelectorAll("del").forEach((del) => {
+      del.outerHTML = del.innerHTML
+    })
+    aiNode.querySelectorAll("ins").forEach((ins) => {
+      ins.outerHTML = ""
+    })
+    aiNode.outerHTML = aiNode.innerHTML
+  })
 
-  if (!pageNode || !Array.isArray(pageNode.content)) {
-    console.warn("Could not find 'page' node or its content in documentJSON")
-    return newDocumentJSON
-  }
-
-  // Process the content of the page node to handle AIEdits
-  const resolvedPageContent = []
-  for (const node of pageNode.content) {
-    if (node.type === "AIEdit") {
-      const changesNode = document.createElement("div")
-      changesNode.innerHTML = node.attrs.changes
-
-      changesNode.querySelectorAll("del").forEach((del) => {
-        del.outerHTML = del.innerHTML
-      })
-      changesNode.querySelectorAll("ins").forEach((ins) => {
-        ins.outerHTML = ""
-      })
-
-      /** @type{Node | Fragment} */
-      let contentNode
-      if (changesNode.innerHTML) {
-        contentNode = createNodeFromContent(changesNode.innerHTML, editor.view.state.schema)
-      } else {
-        contentNode = Fragment.empty
-      }
-      if (contentNode) {
-        // If aiDeletion exists and has content, add its content to the resolved list
-        resolvedPageContent.push(...contentNode.content)
-      } else {
-        // If aiDeletion doesn't exist or has no content,
-        // simply skip adding anything, effectively removing the AIEdit node.
-      }
-    } else {
-      // If it's not an AIEdit node, keep it as is
-      resolvedPageContent.push(node)
-    }
-  }
-
-  // Replace the original page content with the resolved content
-  pageNode.content = resolvedPageContent
-  return newDocumentJSON
+  const json = generateJSON(htmlNode.innerHTML, tiptapExtensions)
+  return editor.getJSON()
 }
 
 /**

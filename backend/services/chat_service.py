@@ -54,7 +54,8 @@ class ChatService:
             + "If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. "
             + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
             + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
-            + "If user asks to edit something and you don't see document_context, Instruct user to select the generate option from below to make any edits."
+            + "If user asks to edit something and you don't see document_context, Instruct user to select the generate option from below to make any edits. "
+            + "DO NOT use emojis"
         )
         return system_prompt
 

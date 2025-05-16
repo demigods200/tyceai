@@ -53,11 +53,13 @@ function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }:
         isLast && "min-h-[calc(100dvh_-_320px)]",
       )}>
       <div className="flex flex-col gap-6 w-full items-start">
-        <ChatMarkdown>{content}</ChatMarkdown>
-        {isStreaming && (
-          <TyceIcon className="absolute bottom-2 left-4 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
-        )}
-        {toolResponseContent && !isStreaming && <SourcePreview>{toolResponseContent}</SourcePreview>}
+        <div>
+          <ChatMarkdown>{content}</ChatMarkdown>
+          {isStreaming && isLast && (
+            <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+          )}
+        </div>
+        {toolResponseContent && (!isLast || !isStreaming) && <SourcePreview>{toolResponseContent}</SourcePreview>}
       </div>
     </div>
   )
@@ -65,7 +67,7 @@ function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }:
 
 function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name, isLast }: UserMessage) {
   return (
-    <div className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
+    <div data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
       <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
         <div>{content}</div>
         {document_name && (

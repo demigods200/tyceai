@@ -162,12 +162,6 @@
     cursor: pointer;
   }
 
-  /* p:first-letter { */
-  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
-  /* } */
-
-  /* li>p::first-letter, */
-
   li > p {
     display: inline;
     margin-inline-start: 0 !important;
@@ -175,12 +169,7 @@
 
   li:has(p) {
     isolation: isolate;
-    /* margin-inline-start: calc(var(--left-indent)) !important; */
   }
-
-  /* li:has(ul, ol) { */
-  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
-  /* } */
 
   /* Wrapper for the entire AI Edit block */
   .ai-edit-wrapper {

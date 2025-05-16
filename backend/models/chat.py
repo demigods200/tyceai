@@ -123,19 +123,40 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 
 content_prompt = """
-Relevant HTML content based on operation_type.
+- Always generate relevant HTML content based on operation_type.
+- You can fill up templates and Document. You always return entire filled up document.
+- If you think template is poorly formatted use the guidelines to format it properly.
+- DO NOT output poorly formatted content.
+- DO NOT generate empty tags or tags without content.
+- You can use following style attributes in HTML markup:
 
-DO NOT use \\n or br to separate paragraphs. If you have to create multiple paragraph do the following:
-    <p>
-        <span>
-            Paragraph One
-        </span>
-    </p>
-    <p>
-        <span>
-            Paragraph Two
-        </span>
-    </p>
+  | Style Attr    | Default         | Minimum |
+  | ------------- | --------------- | ------- |
+  | line-height   | 1.38            | 1.2     |
+  | margin-top    | 10pt            | -       |
+  | margin-bottom | 10pt            | -       |
+  | text-align    | left            | -       |
+  | color         | #000000         | -       |
+  | font-size     | 12pt            | -       |
+  | font-family   | Times New Roman | -       |
+
+- DO NOT put quotes around font-family
+- Identify the style of surrounding content and generate same styles it.
+- NEVER create tags without attributes. Always use default attributes.
+- DO NOT create new styles attributes.
+- Here are the rules for allowed attributes for tags:
+
+  | Tag                    | Attrs            | Style                                              |
+  | ---------------------- | ---------------- | -------------------------------------------------- |
+  | p                      | N/A              | line-height, margin-top, margin-bottom, text-align |
+  | h1, h2, h3, h4, h5, h6 | N/A              | line-height, margin-top, margin-bottom, text-align |
+  | span                   | N/A              | color, font-size, font-family                      |
+  | table                  | width            | N/A                                                |
+  | tr                     | N/A              | N/A                                                |
+  | td                     | colspan, rowspan | N/A                                                |
+
+- Only use span tags to change color, font-size and font-family. DO NOT assign these attrs to any other tags
+- If you are changing a paragraph inside list item, use list item as node id and include list item in generation
 """
 
 

@@ -27,37 +27,33 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     enabled: Boolean(chatId),
     placeholderData: [],
   })
-  const observer = useMemo(
-    () =>
-      !isServer &&
-      new IntersectionObserver((entries) => {
-        const item = entries.at(0)
-        setShowScrollToBottom(!item.isIntersecting)
-      }),
-    [],
-  )
 
   useEffect(() => {
     if (!messages.length) {
       return
     }
-    const lastElement = scrollRef.current.lastElementChild
-    observer.observe(lastElement)
-    if (messages.at(-1).role !== "user" && !initialScroll.current) {
-      return
+    if (initialScroll.current) {
+      const lastElement = scrollRef.current.lastElementChild
+      lastElement.scrollIntoView({
+        block: "end",
+        behavior: "instant",
+      })
     }
-    lastElement.scrollIntoView({
-      block: "end",
-      behavior: initialScroll.current ? "instant" : "auto",
-    })
     initialScroll.current = false
-    return () => {
-      observer.disconnect()
-    }
-  }, [messages, observer])
+  }, [messages])
 
   return (
-    <ScrollArea className="flex-1">
+    <ScrollArea
+      className="flex-1"
+      onScroll={(e) => {
+        const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
+        if (clientHeight + scrollTop < scrollHeight - 500) {
+          // 500 is threshold here
+          setShowScrollToBottom(true)
+        } else {
+          setShowScrollToBottom(false)
+        }
+      }}>
       <div className="container max-w-4xl mx-auto p-4 [&>div]:scroll-my-4 relative" ref={scrollRef}>
         {isLoading ? (
           <div className="space-y-4">
@@ -121,7 +117,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
           !showScrollToBottom && "translate-y-[300%]",
         )}
         onClick={() => {
-          scrollRef.current.lastElementChild.scrollIntoView({ block: "start" })
+          scrollRef.current.lastElementChild.scrollIntoView({ block: "end" })
         }}>
         <IconArrowDown className="pointer-events-none" />
         <span className="w-0 opacity-0 pointer-events-none group-hover:ml-2 group-hover:w-[12ch] group-hover:opacity-100 transition-all ease-in-out">

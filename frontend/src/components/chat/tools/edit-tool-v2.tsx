@@ -43,7 +43,7 @@ export default function EditToolV2({
               {oldContent && (
                 <div
                   className={cn(
-                    "ProseMirror [&>*]:mx-0! [&>*]:my-0!",
+                    "ProseMirror [&>*]:mx-0!",
                     ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
                   )}
                   dangerouslySetInnerHTML={{ __html: oldContent }}
@@ -51,7 +51,7 @@ export default function EditToolV2({
               )}
               {newContent && (
                 <div
-                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip")}
+                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! overflow-x-clip")}
                   dangerouslySetInnerHTML={{ __html: newContent }}
                 />
               )}

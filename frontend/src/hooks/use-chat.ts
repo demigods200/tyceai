@@ -32,6 +32,10 @@ export function useChat() {
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
     // Add the user message to the conversation history
     queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
+    setImmediate(() => {
+      const userNodes = document.querySelectorAll("[data-type='user']")
+      userNodes.item(userNodes.length - 1).scrollIntoView({ block: "start" })
+    })
 
     const throttledFn = throttle((message: ChatMessage) => {
       queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))

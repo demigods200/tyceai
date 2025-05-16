@@ -49,7 +49,7 @@ const Spacing = Extension.create({
           lineSpacing: {
             default: 1.15,
             parseHTML: (element) => {
-              const htmlLineHeight = parseInt(element.style.lineHeight)
+              const htmlLineHeight = parseFloat(element.style.lineHeight) || 1.38
               return (htmlLineHeight * 5) / 6
             },
             renderHTML: (attributes) => {
@@ -64,7 +64,7 @@ const Spacing = Extension.create({
           },
           beforeSpacing: {
             default: 10,
-            parseHTML: (element) => parseInt(element.style.marginTop),
+            parseHTML: (element) => parseInt(element.style.marginTop) || 10,
             renderHTML: (attributes) => {
               if (!attributes.beforeSpacing) {
                 return {}
@@ -77,7 +77,7 @@ const Spacing = Extension.create({
           },
           afterSpacing: {
             default: 10,
-            parseHTML: (element) => parseInt(element.style.marginBottom),
+            parseHTML: (element) => parseInt(element.style.marginBottom) || 10,
             renderHTML: (attributes) => {
               if (!attributes.afterSpacing) {
                 return {}
