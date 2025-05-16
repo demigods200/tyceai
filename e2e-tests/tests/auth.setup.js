@@ -4,7 +4,7 @@ setup('authenticate', async ({ page }) => {
   await page.goto('/signin');
 
   // NOTE: assumes test user is created in Authentication service
-  await page.fill('#email', 'test@tyce.io');
+  await page.fill('#email', 'test@tyce.ai');
   await page.fill('#password', 'test123123');
 
   // Click the sign in button
