@@ -58,7 +58,7 @@ const DisplaySwitch = React.forwardRef<
               setMode("both")
             }
           }}>
-          <IconFile />
+          <IconFile stroke={1.5}/>
         </Button>
         <Switch.Thumb
           data-mode={modeState}
@@ -84,7 +84,7 @@ const DisplaySwitch = React.forwardRef<
               setMode("both")
             }
           }}>
-          <IconMessageSparkle strokeWidth={2} />
+          <IconMessageSparkle strokeWidth={1.5} />
         </Button>
       </Switch.Root>
     </div>
