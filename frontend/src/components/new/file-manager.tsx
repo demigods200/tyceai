@@ -355,7 +355,7 @@ export default function FileManager() {
                       }
                     }
                   }}>
-                  <div className="place-items-center flex align-center gap-6">
+                  <div className="place-items-center flex align-center gap-6 @container">
                     <Button
                       size="icon"
                       variant="secondary"
@@ -373,7 +373,7 @@ export default function FileManager() {
                         <FileTypeIcon name={file.name} />
                       )}
                     </Button>
-                    <span className="text-[#08091B] truncate max-w-full" title={file.name}>
+                    <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
                       {file.name}
                     </span>
                   </div>

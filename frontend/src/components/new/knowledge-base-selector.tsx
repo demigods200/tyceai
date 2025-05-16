@@ -152,7 +152,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         }
                       }
                     }}>
-                    <div className="place-items-center flex align-center gap-6">
+                    <div className="place-items-center flex align-center gap-6 container">
                       <Button
                         size="icon"
                         variant="secondary"
@@ -164,7 +164,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         )}>
                         {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
                       </Button>
-                      <span className="text-[#333333] truncate">{file.name}</span>
+                      <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
                     </div>
 
                     <div className="text-[#08091B]">
