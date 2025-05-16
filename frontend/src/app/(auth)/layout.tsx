@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import Image from "next/image"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -14,13 +13,13 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       {children}
       <div className="hidden md:flex md:w-1/2 overflow-clip bg-[#010C29] relative">
         <div className={cn("h-full min-w-full animate-in slide-in-from-right fade-in", slide !== 0 && "hidden")}>
-          <Image src="/slide-1.png" alt="slide 1" className="inset-0 w-full object-cover" fill unoptimized />
+          <img src="/slide-1.svg" width="100%" alt="slide 1" />
         </div>
         <div className={cn("h-full min-w-full animate-in slide-in-from-right fade-in", slide !== 1 && "hidden")}>
-          <Image src="/slide-2.png" alt="slide 2" className="inset-0 w-full object-cover" fill unoptimized />
+          <img src="/slide-2.svg" width="100%" alt="slide 2" />
         </div>
         <div className={cn("h-full min-w-full animate-in slide-in-from-right fade-in", slide !== 2 && "hidden ")}>
-          <Image src="/slide-3.png" alt="slide 2" className="inset-0 w-full object-cover" fill unoptimized />
+          <img src="/slide-3.svg" width="100%" alt="slide 3" />
         </div>
         <div className="absolute left-1/2 -translate-x-1/2 bottom-10 flex">
           <Button className="p-1 h-min w-min bg-transparent" onClick={() => setSlide(0)}>
