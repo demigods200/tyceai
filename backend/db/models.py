@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ARRAY, JSON, Computed, Enum, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import ARRAY, JSON, Computed, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -119,6 +119,8 @@ class CreditGranted(Base):
     amount: Mapped[int] = mapped_column(nullable=False)
     grant_type: Mapped[GrantType] = mapped_column(Enum(GrantType), nullable=False)
     credit_type: Mapped[CreditType] = mapped_column(Enum(CreditType), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class CreditStatus(enum.Enum):

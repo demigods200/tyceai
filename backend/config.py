@@ -42,8 +42,12 @@ class Settings(BaseSettings):
 
     # Stripe
     STRIPE_SECRET_KEY: str
-    STRIPE_PRICE_ID: str
+    STRIPE_FREE_PRICE_ID: str
+    STRIPE_PAID_PRICE_ID: str
     STRIPE_WEBHOOK_SECRET: str
+
+    FREE_PRICE_CREDITS: int
+    PAID_PRICE_CREDITS: int
 
     class Config:
         case_sensitive = True

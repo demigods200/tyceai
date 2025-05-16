@@ -1,6 +1,7 @@
 import logging
 from typing import Annotated
 
+import stripe
 from fastapi import Depends, Header, HTTPException, status
 from gotrue import User
 from supabase import AuthApiError, create_async_client
@@ -10,6 +11,8 @@ from db.models import User as DBUserModel
 from db.session import DatabaseSession
 
 logger = logging.getLogger(__name__)
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
@@ -42,6 +45,23 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
 SupabaseUser = Annotated[User, Depends(get_supabase_user)]
 
 
+def create_stripe_customer_and_free_subscription(user: DBUserModel, session: DatabaseSession) -> DBUserModel:
+    # Create Stripe customer and save stripe_customer_id in our db
+    customer = stripe.Customer.create(
+        email=user.email,
+        name=user.name or "",
+        metadata={"user_id": str(user.id)},
+    )
+
+    # Subscribe to free plan
+    subscription = stripe.Subscription.create(
+        customer=customer.id,
+        items=[{"price": settings.STRIPE_FREE_PRICE_ID}],
+    )
+    user.stripe_customer_id = customer.id
+    return user
+
+
 async def get_or_create_db_user(
     session: DatabaseSession,
     supabase_user: SupabaseUser,
@@ -71,6 +91,9 @@ async def get_or_create_db_user(
             email=supabase_user.email,
             name=getattr(supabase_user, "name", None),
         )
+
+        db_user = create_stripe_customer_and_free_subscription(db_user, session)
+
         session.add(db_user)
         await session.commit()
         await session.refresh(db_user)

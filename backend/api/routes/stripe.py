@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 
 import stripe
 from fastapi import APIRouter, Body, HTTPException, Request
@@ -47,7 +48,7 @@ async def create_checkout_session(
             payment_method_types=["card"],
             line_items=[
                 {
-                    "price": settings.STRIPE_PRICE_ID,
+                    "price": settings.STRIPE_PAID_PRICE_ID,
                     "quantity": quantity,
                 }
             ],
@@ -74,19 +75,33 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
 
     if event["type"] == "invoice.paid":
         invoice = event["data"]["object"]
+        logger.info(f"Invoice: {invoice}")
         customer_id = invoice["customer"]
         # Find user by stripe_customer_id
         user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
         if user:
-            logger.info(f"Invoice: {invoice}")
-            logger.info(f"Quantity: {invoice['lines']['data'][0]['quantity']}")
-            quantity = invoice["lines"]["data"][0]["quantity"]
+            line = invoice["lines"]["data"][0]
+            quantity = line["quantity"]
+            price_id = line["pricing"]["price_details"]["price"]
+            if price_id == settings.STRIPE_FREE_PRICE_ID:
+                amount = settings.FREE_PRICE_CREDITS * quantity
+                grant_type = GrantType.free
+            else:
+                amount = settings.PAID_PRICE_CREDITS * quantity
+                grant_type = GrantType.paid
+            period_start = datetime.fromtimestamp(line["period"]["start"], tz=timezone.utc)
+            period_end = datetime.fromtimestamp(line["period"]["end"], tz=timezone.utc)
+            logger.info(
+                f"Period start: {period_start}, period end: {period_end}, amount: {amount}, grant_type: {grant_type}"
+            )
 
             credit = CreditGranted(
                 user_id=str(user.id),
-                amount=500 * quantity,
-                grant_type=GrantType.paid,
+                amount=amount,
+                grant_type=grant_type,
                 credit_type=CreditType.chat,
+                period_start=period_start,
+                period_end=period_end,
             )
             session.add(credit)
             await session.commit()
