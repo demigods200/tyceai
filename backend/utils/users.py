@@ -45,8 +45,8 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
 SupabaseUser = Annotated[User, Depends(get_supabase_user)]
 
 
-def create_stripe_customer_and_free_subscription(user: DBUserModel, session: DatabaseSession) -> DBUserModel:
-    # Create Stripe customer and save stripe_customer_id in our db
+def create_stripe_customer_and_free_subscription(user: DBUserModel) -> DBUserModel:
+    logger.info(f"Creating Stripe customer and free subscription for user: {user.id}")
     customer = stripe.Customer.create(
         email=user.email,
         name=user.name or "",
@@ -85,7 +85,7 @@ async def get_or_create_db_user(
             await session.refresh(db_user)
         return db_user
     else:
-        # User not found, create new
+        logger.info(f"Creating new user: {supabase_user.id}")
         db_user = DBUserModel(
             id=supabase_user.id,
             email=supabase_user.email,

@@ -115,7 +115,7 @@ class GrantType(enum.Enum):
 class CreditGranted(Base):
     __tablename__ = "credit_granted"
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
-    user_id: Mapped[str] = mapped_column(nullable=False)
+    user_id: Mapped[UUID] = mapped_column(nullable=False)
     amount: Mapped[int] = mapped_column(nullable=False)
     grant_type: Mapped[GrantType] = mapped_column(Enum(GrantType), nullable=False)
     credit_type: Mapped[CreditType] = mapped_column(Enum(CreditType), nullable=False)
@@ -135,7 +135,7 @@ class CreditUsed(Base):
 
     __tablename__ = "credit_used"
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
-    user_id: Mapped[str] = mapped_column(nullable=False)
+    user_id: Mapped[UUID] = mapped_column(nullable=False)
     chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id"), nullable=False)
     status: Mapped[CreditStatus] = mapped_column(Enum(CreditStatus), nullable=False, default=CreditStatus.pending)
     error_message: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -154,7 +154,7 @@ class TokenUsage(Base):
     __tablename__ = "token_usage"
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     credit_used_id: Mapped[UUID] = mapped_column(ForeignKey("credit_used.id"), nullable=False, index=True)
-    user_id: Mapped[str] = mapped_column(nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
     purpose: Mapped[UsagePurpose] = mapped_column(Enum(UsagePurpose), nullable=False)
     completion_api_id: Mapped[str | None] = mapped_column(String, nullable=True)
     prompt_tokens: Mapped[int] = mapped_column(nullable=False)

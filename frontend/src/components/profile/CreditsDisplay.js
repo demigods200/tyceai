@@ -13,22 +13,16 @@ export default function CreditsDisplay({ userId }) {
   const [isRedirecting, setIsRedirecting] = useState(false)
   const [quantity, setQuantity] = useState(1)
 
-  const { data: creditsGranted = 0, isLoading: isLoadingCreditsGranted } = useQuery({
-    queryKey: ["credits-granted", userId],
+  const { data: creditSummary, isLoading: isLoadingCreditSummary } = useQuery({
+    queryKey: ["credit-summary", userId],
     queryFn: async () => {
-      const response = await apiClient.get(`/credit/granted/${userId}?credit_type=${creditType}`)
-      return response.data.credits_granted
+      const response = await apiClient.get(`/credit/summary/${userId}?credit_type=${creditType}`)
+      return response.data
     },
   })
 
-  const { data: creditsUsed = 0, isLoading: isLoadingCreditsUsed } = useQuery({
-    queryKey: ["credits-used", userId],
-    queryFn: async () => {
-      const response = await apiClient.get(`/credit/used/${userId}?credit_type=${creditType}`)
-      return response.data.credits_used
-    },
-  })
-
+  const creditsGranted = creditSummary?.credits_granted ?? 0
+  const creditsUsed = creditSummary?.credits_used ?? 0
   const remainingCredits = creditsGranted - creditsUsed
   const percentRemaining = creditsGranted > 0 ? (remainingCredits / creditsGranted) * 100 : 0
 
@@ -76,7 +70,7 @@ export default function CreditsDisplay({ userId }) {
     <div className="flex items-center justify-between flex-1 bg-[#EDF1FD] rounded-2xl p-4">
       <div>
         <h3 className="text-lg font-semibold">Credits</h3>
-        {isLoadingCreditsGranted || isLoadingCreditsUsed ? (
+        {isLoadingCreditSummary ? (
           <p>Loading...</p>
         ) : (
           <div className="mt-2 w-80 max-w-full">

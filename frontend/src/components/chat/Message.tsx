@@ -99,11 +99,7 @@ function UserMessage({ content, inline_context, attachments: attachmentFiles, ed
           </div>
         )}
 
-        {error && (
-          <div className="w-full p-2 mt-1 rounded-2xl bg-red-200">
-            {error}
-          </div>
-        )}
+        {error && <div className="w-full p-2 mt-1 rounded-2xl bg-red-200">{error}</div>}
       </div>
     </div>
   )

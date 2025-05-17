@@ -3,16 +3,20 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
+import stripe
 from fastapi import Depends, HTTPException, status
 from litellm.integrations.custom_logger import CustomLogger
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from config import settings
 from db.models import CreditGranted, CreditStatus, CreditType, CreditUsed, GrantType, TokenUsage, UsagePurpose
 from db.session import AsyncSessionLocal
-from utils.users import SupabaseUser
+from utils.users import DBUser, SupabaseUser
 
 logger = logging.getLogger(__name__)
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
 class TokenUsageLogger(CustomLogger):
@@ -56,42 +60,53 @@ class TokenUsageLogger(CustomLogger):
 
 async def credit_used_logger(
     chat_id: str,
-    current_user: SupabaseUser,
+    current_user: DBUser,
 ):
-    thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
-
     async with AsyncSessionLocal() as session:
-        # 1. Get or create credit grant within last 30 days
-        credit_grant_stmt = select(CreditGranted).where(
+        # 1. Fetch current subscription's start and end dates
+        subscriptions = stripe.Subscription.list(customer=current_user.stripe_customer_id, status="active")
+        if not subscriptions.data:
+            # Handle no active subscription (maybe fallback to free plan logic)
+            raise HTTPException(status_code=402, detail="No active subscription found.")
+        if len(subscriptions.data) > 1:
+            logger.error(f"Error, there should be only one active subscription for user {current_user.id}.")
+
+        logger.info(f"Subscriptions: {subscriptions}")
+
+        subscription = subscriptions.data[0]
+        logger.info(f"Subscription: {subscription}")
+        item = subscription["items"]["data"][0]
+        period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
+        period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
+
+        # 2. Get total credits granted in current subscription period
+        credit_grant_stmt = select(func.coalesce(func.sum(CreditGranted.amount), 0)).where(
             CreditGranted.user_id == current_user.id,
             CreditGranted.credit_type == CreditType.chat,
-            CreditGranted.created_at >= thirty_days_ago,
+            CreditGranted.period_start < period_end,
+            CreditGranted.period_end > period_start,
         )
-        credit_grant = await session.scalar(credit_grant_stmt)
+        total_credits_granted = await session.scalar(credit_grant_stmt)
 
-        if not credit_grant:
-            # TODO: Temporary solution because user can do chat request days after sign up
-            # in which case the credit grant will be "out of sync" with sign up date
-
-            # Create new free credit grant of 100 credits
-            credit_grant = CreditGranted(
-                user_id=current_user.id, amount=100, grant_type=GrantType.free, credit_type=CreditType.chat
+        if total_credits_granted <= 0:
+            logger.error(f"Error, there should be a credit grant for user {current_user.id}.")
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="There are no credits available. Please upgrade your plan to get more credits.",
             )
-            session.add(credit_grant)
-            await session.commit()
-            await session.refresh(credit_grant)
 
-        # 2. Get total credits used in last 30 days
+        # 3. Get total credits used in current subscription period
         credits_used_stmt = select(func.count(CreditUsed.id)).where(
             CreditUsed.user_id == current_user.id,
             CreditUsed.credit_type == CreditType.chat,
-            CreditUsed.created_at >= thirty_days_ago,
+            CreditUsed.created_at >= period_start,
+            CreditUsed.created_at < period_end,
             CreditUsed.status == CreditStatus.completed,
         )
         total_credits_used = await session.scalar(credits_used_stmt)
 
-        # 3. Check if user has enough credits
-        if total_credits_used >= credit_grant.amount:
+        # 4. Check if user has enough credits
+        if total_credits_used >= total_credits_granted:
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
                 detail="You have used all your available credits for this month. Please upgrade your plan to get more credits.",
