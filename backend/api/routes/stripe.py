@@ -71,8 +71,7 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
-    logger.info(f"Event type: {event['type']}")
-
+    # 'invoice.paid' is triggered when a payment is made, including the free $0 subscriptions
     if event["type"] == "invoice.paid":
         invoice = event["data"]["object"]
         logger.info(f"Invoice: {invoice}")
@@ -116,7 +115,12 @@ async def has_active_subscription(
 ):
     user = await session.get(User, current_user.id)
     if not user or not user.stripe_customer_id:
-        return {"active": False, "canceled": False, "cancel_at": None}
+        return {
+            "active": False,
+            "canceled": False,
+            "cancel_at": None,
+            "subscription_type": None,
+        }
 
     subscriptions = stripe.Subscription.list(customer=user.stripe_customer_id, status="all")
     if subscriptions.data:
@@ -124,12 +128,27 @@ async def has_active_subscription(
         is_active = sub.status in ["active", "trialing"]
         canceled = sub.cancel_at_period_end
         cancel_at = sub.cancel_at  # Unix timestamp or None
+
+        subscription_type = None
+        if sub["items"]["data"]:
+            price_id = sub["items"]["data"][0]["price"]["id"]
+            if price_id == settings.STRIPE_FREE_PRICE_ID:
+                subscription_type = "free"
+            else:
+                subscription_type = "paid"
+
         return {
             "active": is_active,
             "canceled": canceled,
             "cancel_at": cancel_at,
+            "subscription_type": subscription_type,
         }
-    return {"active": False, "canceled": False, "cancel_at": None}
+    return {
+        "active": False,
+        "canceled": False,
+        "cancel_at": None,
+        "subscription_type": None,
+    }
 
 
 @router.post("/create-customer-portal-session")
@@ -146,7 +165,6 @@ async def create_customer_portal_session(
         portal_session = stripe.billing_portal.Session.create(
             customer=user.stripe_customer_id, return_url=settings.allowed_origins[0] + "/profile"
         )
-        logger.info(f"Portal session: {portal_session}")
         return {"url": portal_session.url}
     except Exception as e:
         logger.error(f"Error creating portal session: {e}")
