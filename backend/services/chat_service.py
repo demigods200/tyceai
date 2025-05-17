@@ -250,7 +250,7 @@ class ChatService:
                 messages=formatted_messages,
                 timeout=300,
                 response_model=Edits,
-                metadata=completion_metadata,  # Pass metadata for instructor
+                metadata=completion_metadata,
             )
             async for w in response:
                 message["content"] = w.model_dump_json()
@@ -267,7 +267,7 @@ class ChatService:
             parallel_tool_calls=False,
             timeout=300,
             stream_options={"include_usage": True},
-            metadata=completion_metadata,  # Pass metadata for acompletion
+            metadata=completion_metadata,
         )
 
         tool_calls: list[dict[str, Any]] = []
@@ -469,7 +469,7 @@ Title:"""
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
                 stream=False,
-                metadata=title_completion_metadata,  # Pass metadata for title generation
+                metadata=title_completion_metadata,
             )
             generated_title = title_response.choices[0].message.content.strip()
 

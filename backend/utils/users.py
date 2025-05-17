@@ -72,13 +72,9 @@ async def get_or_create_db_user(
     """
     db_user = await session.get(DBUserModel, supabase_user.id)
     if db_user:
-        # Optionally, update user's email or name if they changed in Supabase
-        # For now, we'll just return the existing user
-        if supabase_user.email and db_user.email != supabase_user.email:
-            db_user.email = supabase_user.email
-
-        if hasattr(supabase_user, "name") and db_user.name != supabase_user.name:
-            db_user.name = supabase_user.name
+        # Update user's name if they changed in Supabase
+        if hasattr(supabase_user.user_metadata, "name") and db_user.name != supabase_user.user_metadata.name:
+            db_user.name = supabase_user.user_metadata.name
 
         if session.is_modified(db_user):
             await session.commit()

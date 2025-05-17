@@ -32,7 +32,7 @@ export default function VerifyForm({ email }) {
       }
 
       // TODO: move to the sign up form, but session there with Authorization header
-      // doesn't exist yet...
+      // doesn't exist yet... so we are creating it when user verifies email
       if (data.session) {
         try {
           await apiClient.get("user/")

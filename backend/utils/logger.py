@@ -24,6 +24,8 @@ class TokenUsageLogger(CustomLogger):
         super().__init__()
         self.session_maker = session_maker
 
+    # TODO: implement token usage if the chat request fails, right now it only records on success
+
     async def async_log_success_event(self, kwargs, response_obj, start_time, end_time):
         metadata = kwargs.get("litellm_params").get("metadata", {})
         credit_used_id = metadata.get("credit_used_id")
@@ -72,7 +74,6 @@ async def credit_used_logger(
             logger.error(f"Error, there should be only one active subscription for user {current_user.id}.")
 
         subscription = subscriptions.data[0]
-        logger.info(f"Subscription: {subscription}")
         item = subscription["items"]["data"][0]
         period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
         period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
