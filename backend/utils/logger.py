@@ -71,8 +71,6 @@ async def credit_used_logger(
         if len(subscriptions.data) > 1:
             logger.error(f"Error, there should be only one active subscription for user {current_user.id}.")
 
-        logger.info(f"Subscriptions: {subscriptions}")
-
         subscription = subscriptions.data[0]
         logger.info(f"Subscription: {subscription}")
         item = subscription["items"]["data"][0]

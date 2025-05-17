@@ -1,10 +1,12 @@
 "use client"
 
+import { useRouter } from "next/navigation"
 import type { AssistantMessage, ChatMessage, ToolMessage as ToolMessageType, UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
+import { Button } from "../ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
@@ -58,49 +60,77 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, edit_file, error }: UserMessage) {
+function UserMessage({
+  content,
+  inline_context,
+  attachments: attachmentFiles,
+  edit_file,
+  error_code,
+  error_message,
+}: UserMessage) {
+  const router = useRouter()
+  const isPaymentRequired = error_code === 402
+
   return (
-    <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
-      <div className="flex flex-col">
-        <div>{content}</div>
-        {edit_file && (
-          <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
-            <IconArrowForward className="size-4" />
-            <span className="text-xs text-gray-700 truncate">{edit_file.split("/").at(-1)}</span>
-          </div>
-        )}
+    <div className="flex flex-col gap-2 items-end">
+      <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
+        <div className="flex flex-col">
+          <div>{content}</div>
+          {edit_file && (
+            <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+              <IconArrowForward className="size-4" />
+              <span className="text-xs text-gray-700 truncate">{edit_file.split("/").at(-1)}</span>
+            </div>
+          )}
 
-        {inline_context && (
-          <Tooltip>
-            <TooltipTrigger>
-              <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
-                <IconQuote className="size-4" />
-                <span className="text-xs text-gray-700 truncate">Quote</span>
-              </div>
-            </TooltipTrigger>
-            <Portal>
-              <TooltipContent className="max-w-xl">
-                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
-              </TooltipContent>
-            </Portal>
-          </Tooltip>
-        )}
-
-        {attachmentFiles?.length > 0 && (
-          <div className="w-full flex flex-wrap gap-2 pt-4">
-            {attachmentFiles.map((file, index) => (
-              <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <IconFile className="size-4" />
-                  <span className="text-xs text-gray-700 truncate">{file.split("/").at(-1)}</span>
+          {inline_context && (
+            <Tooltip>
+              <TooltipTrigger>
+                <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+                  <IconQuote className="size-4" />
+                  <span className="text-xs text-gray-700 truncate">Quote</span>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              </TooltipTrigger>
+              <Portal>
+                <TooltipContent className="max-w-xl">
+                  <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
+                </TooltipContent>
+              </Portal>
+            </Tooltip>
+          )}
 
-        {error && <div className="w-full p-2 mt-1 rounded-2xl bg-red-200">{error}</div>}
+          {attachmentFiles?.length > 0 && (
+            <div className="w-full flex flex-wrap gap-2 pt-4">
+              {attachmentFiles.map((file, index) => (
+                <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <IconFile className="size-4" />
+                    <span className="text-xs text-gray-700 truncate">{file.split("/").at(-1)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {isPaymentRequired ? (
+        <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 max-w-xs w-full">
+          <p className="text-sm text-red-700 text-center">
+            You&apos;ve run out of credits. Please purchase more to continue.
+          </p>
+          <Button
+            variant="outline"
+            className="bg-transparent border-red-700 text-red-700 font-medium hover:bg-red-700 hover:text-white w-full"
+            onClick={() => router.push("/profile")}>
+            Buy Credits
+          </Button>
+        </div>
+      ) : error_message ? (
+        <div className="w-full p-2 mt-1 rounded-2xl bg-red-100 border border-red-200 text-red-700 text-sm max-w-xs text-center">
+          {error_message}
+        </div>
+      ) : null}
     </div>
   )
 }

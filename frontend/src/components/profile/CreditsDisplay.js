@@ -74,7 +74,7 @@ export default function CreditsDisplay({ userId }) {
           <p>Loading...</p>
         ) : (
           <div className="mt-2 w-80 max-w-full">
-            <Progress value={percentRemaining} />
+            <Progress value={percentRemaining} className="bg-gray-300" />
             <div className="text-md text-[#434459] mt-1">
               {creditsGranted === 0
                 ? "No credits granted yet"

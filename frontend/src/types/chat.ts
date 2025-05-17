@@ -23,7 +23,8 @@ export interface UserMessage extends BaseMessage {
   edit_file_md?: string | null
   edit_file_flat_structure?: string | null
   inline_context?: string
-  error?: string
+  error_code?: number | null
+  error_message?: string | null
 }
 
 export interface AssistantMessage extends BaseMessage {

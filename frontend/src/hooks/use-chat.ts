@@ -88,9 +88,22 @@ export function useChat() {
       }
     } catch (err) {
       console.log("Error sending message:", err)
+      let displayErrorMessage = "There was an error with your request. Try again."
+      let displayErrorCode: number | null = null
+
+      displayErrorCode = err.response.status
+      try {
+        const errorData = await err.response.json()
+        if (errorData && errorData.detail && displayErrorCode === 402) {
+          displayErrorMessage = errorData.detail
+        }
+      } catch (parseError) {
+        console.log("Error parsing error data:", parseError)
+      }
+
       queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
         old.map((msg) =>
-          msg.id === message.id ? { ...msg, error: "There was an error with your request. Try again." } : msg,
+          msg.id === message.id ? { ...msg, error_code: displayErrorCode, error_message: displayErrorMessage } : msg,
         ),
       )
     } finally {

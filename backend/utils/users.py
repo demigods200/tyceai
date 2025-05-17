@@ -92,7 +92,7 @@ async def get_or_create_db_user(
             name=getattr(supabase_user, "name", None),
         )
 
-        db_user = create_stripe_customer_and_free_subscription(db_user, session)
+        db_user = create_stripe_customer_and_free_subscription(db_user)
 
         session.add(db_user)
         await session.commit()

@@ -48,6 +48,7 @@ class Settings(BaseSettings):
 
     FREE_PRICE_CREDITS: int
     PAID_PRICE_CREDITS: int
+    PAID_PRICE: float
 
     class Config:
         case_sensitive = True
