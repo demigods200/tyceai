@@ -12,11 +12,13 @@ export default function EditToolV2({
   edits,
   explanation,
   plan_explanation,
+  isLast,
   isStreaming,
 }: {
   edits: Edit[]
   plan_explanation: string
   explanation: string
+  isLast: boolean
   isStreaming: boolean
 }) {
   const editor = useEditorStore((state) => state.editor)
@@ -25,7 +27,11 @@ export default function EditToolV2({
   const router = useRouter()
 
   return (
-    <div className="flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]">
+    <div
+      className={cn(
+        "flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
+        isLast && "min-h-[calc(100dvh_-_350px)]",
+      )}>
       {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
@@ -37,7 +43,7 @@ export default function EditToolV2({
               {oldContent && (
                 <div
                   className={cn(
-                    "ProseMirror [&>*]:mx-0! [&>*]:my-0!",
+                    "ProseMirror [&>*]:mx-0!",
                     ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
                   )}
                   dangerouslySetInnerHTML={{ __html: oldContent }}
@@ -45,7 +51,7 @@ export default function EditToolV2({
               )}
               {newContent && (
                 <div
-                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip")}
+                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! overflow-x-clip")}
                   dangerouslySetInnerHTML={{ __html: newContent }}
                 />
               )}

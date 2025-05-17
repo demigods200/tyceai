@@ -49,7 +49,7 @@ const DisplaySwitch = React.forwardRef<
           variant="secondary"
           className={cn(
             "p-2 size-10 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
-            ["both", "editor"].includes(modeState) && "bg-transparent hover:bg-transparent",
+            ["both", "editor"].includes(modeState) && "text-white bg-primary hover:bg-primary",
           )}
           onClick={() => {
             if (modeState === "both") {
@@ -58,12 +58,12 @@ const DisplaySwitch = React.forwardRef<
               setMode("both")
             }
           }}>
-          <IconFile />
+          <IconFile stroke={1.5}/>
         </Button>
         <Switch.Thumb
           data-mode={modeState}
           className={cn(
-            "block inset-y-0 w-10 rounded-full bg-[#6DA1FD] transition-all absolute",
+            "block inset-y-0 w-10 rounded-full bg-primary transition-all absolute",
             modeState === "both" && "right-1 w-[84px]",
             modeState === "chat" && "right-1 w-10",
             modeState === "editor" && "right-[55%] w-10",
@@ -75,7 +75,7 @@ const DisplaySwitch = React.forwardRef<
           variant="secondary"
           className={cn(
             "p-2 size-10 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
-            ["both", "chat"].includes(modeState) && "bg-transparent hover:bg-transparent",
+            ["both", "chat"].includes(modeState) && "text-white bg-primary hover:bg-primary",
           )}
           onClick={() => {
             if (modeState === "both") {
@@ -84,7 +84,7 @@ const DisplaySwitch = React.forwardRef<
               setMode("both")
             }
           }}>
-          <IconMessageSparkle />
+          <IconMessageSparkle strokeWidth={1.5} />
         </Button>
       </Switch.Root>
     </div>

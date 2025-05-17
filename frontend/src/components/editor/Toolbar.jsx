@@ -24,6 +24,7 @@ import ImagePicker from "./ImagePicker"
 import LinkDialog from "./LinkDialog"
 import MoreMenu from "./MoreMenu"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
+import SpacingMenu from "./SpacingMenu"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
@@ -134,6 +135,7 @@ export default function Toolbar() {
       <CodeIcon />
     </Toggle>, */
       <AlignmentMenu key="alignment" />,
+      <SpacingMenu key="spacing" />,
       <Toggle
         value="bullet_list"
         key="bullet_list"

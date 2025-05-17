@@ -122,12 +122,48 @@ class ChatAttachmentUploadResponse(BaseModel):
     file_name: str
 
 
+content_prompt = """
+- Always generate relevant HTML content based on operation_type.
+- You can fill up templates and Document. You always return entire filled up document.
+- If you think template is poorly formatted use the guidelines to format it properly.
+- DO NOT output poorly formatted content.
+- DO NOT generate empty tags or tags without content.
+- You can use following style attributes in HTML markup:
+
+  | Style Attr    | Default         | Minimum |
+  | ------------- | --------------- | ------- |
+  | line-height   | 1.38            | 1.2     |
+  | margin-top    | 10pt            | -       |
+  | margin-bottom | 10pt            | -       |
+  | text-align    | left            | -       |
+  | color         | #000000         | -       |
+  | font-size     | 12pt            | -       |
+  | font-family   | Times New Roman | -       |
+
+- DO NOT put quotes around font-family
+- Identify the style of surrounding content and generate same styles it.
+- NEVER create tags without attributes. Always use default attributes.
+- DO NOT create new styles attributes.
+- Here are the rules for allowed attributes for tags:
+
+  | Tag                    | Attrs            | Style                                              |
+  | ---------------------- | ---------------- | -------------------------------------------------- |
+  | p                      | N/A              | line-height, margin-top, margin-bottom, text-align |
+  | h1, h2, h3, h4, h5, h6 | N/A              | line-height, margin-top, margin-bottom, text-align |
+  | span                   | N/A              | color, font-size, font-family                      |
+  | table                  | width            | N/A                                                |
+  | tr                     | N/A              | N/A                                                |
+  | td                     | colspan, rowspan | N/A                                                |
+
+- Only use span tags to change color, font-size and font-family. DO NOT assign these attrs to any other tags
+- If you are changing a paragraph inside list item, use list item as node id and include list item in generation
+"""
+
+
 class Edit(BaseModel):
     node_id: str = Field(description="Node ID from existing flat html document")
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
-    content: str = Field(
-        description="Based on operation_type create HTML markup. DO NOT response with same HTML. DO NOT respond in markdown. if you responded in HTML everytime I will give you $200 bonus else You will be fired and it should not contain same content as before. do not render \\n, <br /> or <br>. Create multiple paragraphs if needed"
-    )
+    content: str = Field(description=content_prompt)
 
 
 class Edits(BaseModel):
@@ -135,11 +171,11 @@ class Edits(BaseModel):
         description="You are a document editor. Plan about how you are going to perform the edits. Plan carefully to get best output."
     )
     plan_explanation: str = Field(
-        description="Explain the plan to user in first person view. DO NOT mention Node IDs because it's internal data"
+        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs or HTML because it's internal data"
     )
     edits: list[Edit] = Field(
-        description="Follow the plan carefully. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. DO NOT change HTML attributes unless you are asked to edit style the node. Try to match attrs with previous HTML. If you need to style text wrap it in span and apply inline styles to that span"
+        description="You will Follow the plan carefully. If you have to add/update multiple nodes, paragraph, or block create separate edits for each. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. Follow the document_context structure while creating edits. Each node can only have one content"
     )
     explanation: str = Field(
-        description="Reflect on the plan based on edits in first person view. DO NOT mention Node IDs because i'ts internal data"
+        description="Reflect on the plan based on edits in first person view. DO NOT mention Node IDs because it's internal data"
     )

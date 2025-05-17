@@ -4,6 +4,7 @@ interface BaseMessage {
   id: string
   role: MessageRole
   content: string | null
+  isLast: boolean
 }
 
 export interface ToolCall {
