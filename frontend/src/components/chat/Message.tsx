@@ -58,7 +58,7 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, edit_file }: UserMessage) {
+function UserMessage({ content, inline_context, attachments: attachmentFiles, edit_file, error }: UserMessage) {
   return (
     <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
       <div className="flex flex-col">
@@ -96,6 +96,12 @@ function UserMessage({ content, inline_context, attachments: attachmentFiles, ed
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {error && (
+          <div className="w-full p-2 mt-1 rounded-2xl bg-red-200">
+            {error}
           </div>
         )}
       </div>

@@ -88,6 +88,13 @@ export function useChat() {
       }
     } catch (err) {
       console.log("Error sending message:", err)
+      queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
+        old.map((msg) =>
+          msg.id === message.id
+            ? { ...msg, error: "There was an error with your request. Try again." }
+            : msg
+        )
+      )
     } finally {
       setLoading(false)
     }
