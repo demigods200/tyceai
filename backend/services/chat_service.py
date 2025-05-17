@@ -50,7 +50,7 @@ class ChatService:
 
     def get_system_prompt(self) -> str:
         system_prompt = (
-            "You are Tyce, an AI Sales assistant. You help Sales People to Research, Create and Edit Sales Deals and Proposals. "
+            "You are Tyce. You help People to Research, Create and Edit Documents. "
             + "If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. "
             + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
             + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
