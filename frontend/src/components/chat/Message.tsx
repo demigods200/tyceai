@@ -1,7 +1,13 @@
 "use client"
 
 import { useRouter } from "next/navigation"
-import type { AssistantMessage, ChatMessage, ToolMessage as ToolMessageType, UserMessage } from "@/types/chat"
+import type {
+  AssistantMessage,
+  ChatMessage,
+  ErrorMessage,
+  ToolMessage as ToolMessageType,
+  UserMessage,
+} from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
 
@@ -20,7 +26,11 @@ type Props<T extends ChatMessage["role"]> = T extends "assistant"
   ? AssistantMessageProps
   : T extends "user"
     ? UserMessage
-    : ToolMessageProps
+    : T extends "tool"
+      ? ToolMessageProps
+      : T extends "error"
+        ? ErrorMessage
+        : never
 
 export default function Message<T extends ChatMessage["role"]>(
   props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },
@@ -37,6 +47,9 @@ export default function Message<T extends ChatMessage["role"]>(
   }
   if (props.role === "tool") {
     return <ToolMessage {...props} />
+  }
+  if (props.role === "error") {
+    return <ErrorMessage {...props} />
   }
   throw new Error(`Unsupported message role`)
 }
@@ -60,17 +73,7 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   )
 }
 
-function UserMessage({
-  content,
-  inline_context,
-  attachments: attachmentFiles,
-  edit_file,
-  error_code,
-  error_message,
-}: UserMessage) {
-  const router = useRouter()
-  const isPaymentRequired = error_code === 402
-
+function UserMessage({ content, inline_context, attachments: attachmentFiles, edit_file }: UserMessage) {
   return (
     <div className="flex flex-col gap-2 items-end">
       <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
@@ -113,9 +116,17 @@ function UserMessage({
           )}
         </div>
       </div>
+    </div>
+  )
+}
 
+function ErrorMessage({ error_code, error_message }: ErrorMessage) {
+  const router = useRouter()
+  const isPaymentRequired = error_code === 402
+  return (
+    <div className="flex flex-col gap-2 items-end">
       {isPaymentRequired ? (
-        <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 max-w-xs w-full">
+        <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 max-w-xs w-full ml-auto">
           <p className="text-sm text-red-700 text-center">
             You&apos;ve run out of credits. Please purchase more to continue.
           </p>
@@ -127,7 +138,7 @@ function UserMessage({
           </Button>
         </div>
       ) : error_message ? (
-        <div className="w-full p-2 mt-1 rounded-2xl bg-red-100 border border-red-200 text-red-700 text-sm max-w-xs text-center">
+        <div className="w-full p-2 mt-1 rounded-2xl bg-red-100 border border-red-200 text-red-700 text-sm max-w-xs text-center ml-auto">
           {error_message}
         </div>
       ) : null}

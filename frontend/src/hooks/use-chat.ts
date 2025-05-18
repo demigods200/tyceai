@@ -87,13 +87,12 @@ export function useChat() {
         }, 1000)
       }
     } catch (err) {
-      console.log("Error sending message:", err)
       let displayErrorMessage = "There was an error with your request. Try again."
-      let displayErrorCode: number | null = null
+      let displayErrorCode = null
 
-      displayErrorCode = err.response.status
+      displayErrorCode = err.response?.status
       try {
-        const errorData = await err.response.json()
+        const errorData = await err.response?.json()
         if (errorData && errorData.detail && displayErrorCode === 402) {
           displayErrorMessage = errorData.detail
         }
@@ -101,10 +100,15 @@ export function useChat() {
         console.log("Error parsing error data:", parseError)
       }
 
+      // Instead of updating the user message, add a new error message
       queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
-        old.map((msg) =>
-          msg.id === message.id ? { ...msg, error_code: displayErrorCode, error_message: displayErrorMessage } : msg,
-        ),
+        old.concat({
+          id: crypto.randomUUID(),
+          role: "error",
+          error_code: displayErrorCode,
+          error_message: displayErrorMessage,
+          content: "",
+        }),
       )
     } finally {
       setLoading(false)

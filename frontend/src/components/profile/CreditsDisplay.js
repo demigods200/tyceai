@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import dayjs from "@/lib/dayjs"
 import { apiClient } from "@/lib/http"
 
 export default function CreditsDisplay({ userId }) {
@@ -39,8 +40,7 @@ export default function CreditsDisplay({ userId }) {
 
   function formatDate(ts) {
     if (!ts) return ""
-    const date = new Date(ts * 1000) // Stripe returns Unix timestamp in seconds
-    return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+    return dayjs.unix(ts).format("MMM D, YYYY")
   }
 
   const handleManageSubscription = async () => {
