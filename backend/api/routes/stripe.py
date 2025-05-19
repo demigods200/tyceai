@@ -157,7 +157,6 @@ async def create_customer_portal_session(
     session: DatabaseSession,
 ):
     user = await session.get(User, current_user.id)
-    logger.info(f"User: {user}")
     if not user or not user.stripe_customer_id:
         raise HTTPException(status_code=404, detail="User not found or not a Stripe customer")
 
