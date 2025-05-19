@@ -12,7 +12,7 @@ from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
 from services.google_drive import GoogleDriveService
 from utils.logger import logger
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
 

@@ -3,10 +3,10 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
+import TyceIcon from "@/components/shared/tyce-icon"
+import { Button } from "@/components/ui/button"
 import SigninWithGoogle from "../signin/signin-with-google"
 import SignupForm from "./signup-form"
-import { Button } from "@/components/ui/button"
-import TyceIcon from "@/components/shared/tyce-icon"
 
 export default async function Signup() {
   const supabase = createServerComponentClient({ cookies })

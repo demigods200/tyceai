@@ -32,6 +32,7 @@ dependencies = [
     "pypdf>=5.4.0",
     "python-multipart>=0.0.20",
     "sqlalchemy[asyncio]>=2",
+    "stripe>=12.1.0",
     "supabase>=2.13.0",
     "torch>=2.6.0",
     "torchvision>=0.21.0",

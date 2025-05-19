@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import ai, chat, document, google, hello, knowledge_base_document, s3
+from api.routes import ai, chat, credit, document, google, hello, knowledge_base_document, s3, stripe, user
 from config import settings
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
@@ -41,6 +41,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(user.router)
 app.include_router(hello.router)
 app.include_router(chat.router)
 app.include_router(document.router)
@@ -48,3 +49,5 @@ app.include_router(s3.router)
 app.include_router(knowledge_base_document.router)
 app.include_router(ai.router)
 app.include_router(google.router)
+app.include_router(credit.router)
+app.include_router(stripe.router)

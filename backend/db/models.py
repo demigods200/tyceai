@@ -1,9 +1,10 @@
+import enum
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ARRAY, JSON, Computed, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import ARRAY, JSON, Computed, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -15,9 +16,20 @@ class Base(DeclarativeBase):
     updated_at: Mapped[datetime] = mapped_column(default=func.now(), onupdate=func.now())
 
 
+class User(Base):
+    __tablename__: str = "user"
+
+    # `id` column matches Supabase Auth user.id
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(nullable=False)
+    name: Mapped[str] = mapped_column(nullable=True)
+    stripe_customer_id: Mapped[str] = mapped_column(nullable=True)
+
+
 class FileImportProgress(Base):
     __tablename__: str = "file_import_progress"
 
+    # id is supabase user id
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, nullable=False)
     file_id: Mapped[str] = mapped_column(nullable=False)
     file_name: Mapped[str] = mapped_column(nullable=False)
@@ -87,3 +99,64 @@ class ChatMessage(Base):
 
     # for role="tool" message
     tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call
+
+
+class CreditType(enum.Enum):
+    chat = "chat"
+    knowledge_base = "knowledge_base"
+
+
+class GrantType(enum.Enum):
+    free = "free"
+    paid = "paid"
+
+
+class CreditGranted(Base):
+    __tablename__ = "credit_granted"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID] = mapped_column(nullable=False)
+    amount: Mapped[int] = mapped_column(nullable=False)
+    grant_type: Mapped[GrantType] = mapped_column(Enum(GrantType), nullable=False)
+    credit_type: Mapped[CreditType] = mapped_column(Enum(CreditType), nullable=False)
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CreditStatus(enum.Enum):
+    pending = "pending"
+    completed = "completed"
+    error = "error"
+
+
+class CreditUsed(Base):
+    """Row in the table corresponds to a single /chat/{chat_id}/send backend request.
+    Number of Credits is used in our product pricing (e.g. user pays X for Y Credits) and analytics."""
+
+    __tablename__ = "credit_used"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID] = mapped_column(nullable=False)
+    chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id"), nullable=False)
+    status: Mapped[CreditStatus] = mapped_column(Enum(CreditStatus), nullable=False, default=CreditStatus.pending)
+    error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+    credit_type: Mapped[CreditType] = mapped_column(Enum(CreditType), nullable=False)
+
+
+class UsagePurpose(enum.Enum):
+    assistant = "assistant"
+    title = "title"
+
+
+class TokenUsage(Base):
+    """Row in the table corresponds to a single Completion API request.
+    Number of TokenUsages is used in our cost calculations and product analytics."""
+
+    __tablename__ = "token_usage"
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    credit_used_id: Mapped[UUID] = mapped_column(ForeignKey("credit_used.id"), nullable=False, index=True)
+    user_id: Mapped[UUID] = mapped_column(nullable=False, index=True)
+    purpose: Mapped[UsagePurpose] = mapped_column(Enum(UsagePurpose), nullable=False)
+    completion_api_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    prompt_tokens: Mapped[int] = mapped_column(nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(nullable=False)
+    total_tokens: Mapped[int] = mapped_column(nullable=False)
+    cached_tokens: Mapped[int] = mapped_column(nullable=False)

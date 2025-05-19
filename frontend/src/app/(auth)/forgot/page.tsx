@@ -1,9 +1,9 @@
 import Link from "next/link"
 import { IconArrowLeft } from "@tabler/icons-react"
 
+import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import ForgotPasswordForm from "./forgot-password-form"
-import TyceIcon from "@/components/shared/tyce-icon"
 
 export default function ForgotPassword() {
   return (

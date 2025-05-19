@@ -9,6 +9,7 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { apiClient } from "@/lib/http"
 
 export default function VerifyForm({ email }) {
   const router = useRouter()
@@ -29,6 +30,17 @@ export default function VerifyForm({ email }) {
         console.error(error)
         throw error
       }
+
+      // TODO: move to the sign up form, but session there with Authorization header
+      // doesn't exist yet... so we are creating it when user verifies email
+      if (data.session) {
+        try {
+          await apiClient.get("user/")
+        } catch (error) {
+          console.error("Failed to create user in database:", error)
+        }
+      }
+
       // sign up was successful, supabase saved session in cookies, now redirect to home page
       router.push("/")
     },

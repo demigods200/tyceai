@@ -1,4 +1,4 @@
-export type MessageRole = "user" | "assistant" | "tool"
+export type MessageRole = "user" | "assistant" | "tool" | "error"
 
 interface BaseMessage {
   id: string
@@ -36,7 +36,13 @@ export interface ToolMessage extends BaseMessage {
   tool_call_id: string
 }
 
-export type ChatMessage = UserMessage | AssistantMessage | ToolMessage
+export interface ErrorMessage extends BaseMessage {
+  role: "error"
+  error_code: number
+  error_message: string
+}
+
+export type ChatMessage = UserMessage | AssistantMessage | ToolMessage | ErrorMessage
 
 export interface ChatStore {
   messages: ChatMessage[]

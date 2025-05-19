@@ -58,7 +58,7 @@ const DisplaySwitch = React.forwardRef<
               setMode("both")
             }
           }}>
-          <IconFile stroke={1.5}/>
+          <IconFile stroke={1.5} />
         </Button>
         <Switch.Thumb
           data-mode={modeState}

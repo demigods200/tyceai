@@ -2,9 +2,9 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { IconArrowLeft } from "@tabler/icons-react"
 
+import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import ResetPasswordForm from "./reset-password-form"
-import TyceIcon from "@/components/shared/tyce-icon"
 
 export default async function ResetPassword({ searchParams }: { searchParams: Promise<{ code: string }> }) {
   const { code } = await searchParams

@@ -6,32 +6,36 @@ from uuid import uuid4
 
 import boto3
 import instructor
+import litellm
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
-from openai import AsyncOpenAI
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage
+from db.models import Chat, ChatMessage, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from services.tools import ToolDefinition
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
-from utils.supabase import SupabaseUser
+from utils.logger import TokenUsageLogger
+from utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    def __init__(self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession]):
+    def __init__(
+        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
+    ):
         self.current_user = current_user
         self.session_maker = session_maker
+        self.credit_used_id = credit_used_id
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
@@ -47,6 +51,14 @@ class ChatService:
             endpoint_url=settings.s3_endpoint,
         )
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
+
+        custom_callback = TokenUsageLogger(session_maker=self.session_maker)
+        if custom_callback not in litellm.callbacks:  # Avoid adding multiple times if ChatService is instantiated often
+            litellm.callbacks.append(custom_callback)
+
+        self.instructor_client = instructor.from_litellm(
+            acompletion, mode=instructor.Mode.TOOLS
+        )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
         system_prompt = (
@@ -230,13 +242,19 @@ class ChatService:
 
         message = {"id": str(uuid4()), "role": "assistant", "content": ""}
 
+        completion_metadata = {
+            "credit_used_id": str(self.credit_used_id) if self.credit_used_id else None,
+            "user_id": self.current_user.id,
+            "purpose": UsagePurpose.assistant,
+        }
+
         if tool_choice == "edit":
-            client = instructor.from_openai(AsyncOpenAI())
-            response = client.create_partial(
+            response = self.instructor_client.create_partial(
                 model=settings.MODEL,
                 messages=formatted_messages,
                 timeout=300,
                 response_model=Edits,
+                metadata=completion_metadata,
             )
             async for w in response:
                 message["content"] = w.model_dump_json()
@@ -253,6 +271,7 @@ class ChatService:
             parallel_tool_calls=False,
             timeout=300,
             stream_options={"include_usage": True},
+            metadata=completion_metadata,
         )
 
         tool_calls: list[dict[str, Any]] = []
@@ -442,11 +461,18 @@ Assistant message: {assistant_content_summary}
 
 Title:"""
 
+            title_completion_metadata = {
+                "credit_used_id": str(self.credit_used_id) if self.credit_used_id else None,
+                "user_id": self.current_user.id,
+                "purpose": UsagePurpose.title,
+            }
+
             title_response = await acompletion(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.2,
                 stream=False,
+                metadata=title_completion_metadata,
             )
             generated_title = title_response.choices[0].message.content.strip()
 

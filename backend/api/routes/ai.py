@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from openai import OpenAI
 
 from models.ai import GenerateParams, StructuredOutput
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/ai", tags=["AI"], redirect_slashes=False)
 
