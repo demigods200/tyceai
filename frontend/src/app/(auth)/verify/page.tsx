@@ -4,9 +4,9 @@ import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconArrowLeft } from "@tabler/icons-react"
 
+import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import VerifyForm from "./verify-form"
-import TyceIcon from "@/components/shared/tyce-icon"
 
 export default async function Verify({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
   const supabase = createServerComponentClient({ cookies })

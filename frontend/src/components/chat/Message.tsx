@@ -12,8 +12,8 @@ import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
-import { Button } from "../ui/button"
 import TyceIcon from "../shared/tyce-icon"
+import { Button } from "../ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
@@ -92,36 +92,36 @@ function UserMessage({ content, inline_context, attachments: attachmentFiles, do
           </div>
         )}
 
-          {inline_context && (
-            <Tooltip>
-              <TooltipTrigger>
-                <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
-                  <IconQuote className="size-4" />
-                  <span className="text-xs text-gray-700 truncate">Quote</span>
-                </div>
-              </TooltipTrigger>
-              <Portal>
-                <TooltipContent className="max-w-xl">
-                  <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
-                </TooltipContent>
-              </Portal>
-            </Tooltip>
-          )}
+        {inline_context && (
+          <Tooltip>
+            <TooltipTrigger>
+              <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+                <IconQuote className="size-4" />
+                <span className="text-xs text-gray-700 truncate">Quote</span>
+              </div>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xl">
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inline_context }} />
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+        )}
 
-          {attachmentFiles?.length > 0 && (
-            <div className="w-full flex flex-wrap gap-2 pt-4">
-              {attachmentFiles.map((file, index) => (
-                <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
-                    <IconFile className="size-4" />
-                    <span className="text-xs text-gray-700 truncate">{file.split("/").at(-1)}</span>
-                  </div>
+        {attachmentFiles?.length > 0 && (
+          <div className="w-full flex flex-wrap gap-2 pt-4">
+            {attachmentFiles.map((file, index) => (
+              <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <IconFile className="size-4" />
+                  <span className="text-xs text-gray-700 truncate">{file.split("/").at(-1)}</span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+    </div>
   )
 }
 
