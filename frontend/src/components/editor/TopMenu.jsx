@@ -16,7 +16,7 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
 } from "@/components/ui/menubar"
-import { getFlatContentOnPageLevel } from "@/lib/aiEditUtils"
+import { getFormattedHTML } from "@/lib/aiEditUtils"
 import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
@@ -176,14 +176,14 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                   {process.env.NODE_ENV === "development" && (
                     <MenubarItem
                       onSelect={() => {
-                        const flatDoc = getFlatContentOnPageLevel(editor)
-                        const blob = new Blob([flatDoc], { type: "text/plain" })
+                        const flatDoc = getFormattedHTML(editor)
+                        const blob = new Blob([flatDoc], { type: "text/html" })
                         const link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        link.download = `${fileName.split(".")[0]}_flat_structure.txt`
+                        link.download = `${fileName.split(".")[0]}_flat_structure.html`
                         link.click()
                       }}>
-                      Get Flattened Document (.txt)
+                      Get Flattened Document (.html)
                     </MenubarItem>
                   )}
                 </MenubarSubContent>

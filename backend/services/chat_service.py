@@ -61,7 +61,14 @@ class ChatService:
         )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
-        system_prompt = """You are an AI assistant called Tyce, you help employees of companies. Follow instructions of the user carefully and concisely."""
+        system_prompt = (
+            "You are Tyce. You help People to Research, Create and Edit Documents. "
+            + "If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. "
+            + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
+            + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
+            + "If user asks to edit something and you don't see document_context, Instruct user to select the generate option from below to make any edits. "
+            + "DO NOT use emojis"
+        )
         return system_prompt
 
     async def read_markdown_content(self, file_path: str) -> str:
@@ -100,12 +107,11 @@ class ChatService:
 {%- endfor %}
 </context_documents>
 {%- endif %}
-{%- if document_to_edit %}
-<document_to_edit>
-    <filepath>{{ document_to_edit.filepath }}</filepath>
-    <file_content>{{ document_to_edit.file_content }}</file_content>
-    <flattened_structure>{{ document_to_edit.flattened_structure }}</flattened_structure>
-</document_to_edit>
+{%- if document_context %}
+<document_context>
+    <filepath>{{ document_context.filepath }}</filepath>
+    <html_content>{{ document_context.html_content }}</html_content>
+</document_context>
 {%- endif %}
 {%- if selection_from_document %}
 <selection_from_document>
@@ -124,7 +130,7 @@ class ChatService:
 
             images_content = []
             attachments = []  # doesn't include PDFs which are processed as images
-            document_to_edit = None
+            document_context = None
             selection_from_document = ""
 
             if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed") and msg.attachments:
@@ -141,11 +147,10 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if hasattr(msg, "edit_file") and hasattr(msg, "edit_file_flat_structure") and msg.edit_file:
-                document_to_edit = {
-                    "filepath": msg.edit_file,
-                    "file_content": msg.edit_file_md,
-                    "flattened_structure": msg.edit_file_flat_structure,
+            if hasattr(msg, "document_name") and hasattr(msg, "document_context"):
+                document_context = {
+                    "filepath": msg.document_name,
+                    "html_content": msg.document_context,
                 }
 
             if msg.inline_context:
@@ -153,7 +158,7 @@ class ChatService:
 
             text_content = prompt_template.render(
                 attachments=attachments,
-                document_to_edit=document_to_edit,
+                document_context=document_context,
                 selection_from_document=selection_from_document,
                 user_content=msg.content,
             )
@@ -219,13 +224,12 @@ class ChatService:
         messages: list[ChatMessage],
         tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
     ) -> AsyncGenerator[dict[str, Any], None]:
-        """Generate streaming response
-                can return either or both:
-                1) markdown content of assistant message
-                2) tool_calls of assistant message
+        """Generate streaming response can return either or both:
+            1) markdown content of assistant message
+            2) tool_calls of assistant message
         :param messages: List of chat messages
-                :param tool_choice: Which tool to use: none, auto, search, or edit
-                :return: Generator yielding response chunks
+        :param tool_choice: Which tool to use: none, auto, search, or edit
+        :return: Generator yielding response chunks
         """
         messages = await self.enhance_messages_content_with_attachments(messages)
         formatted_messages = self.format_messages_for_completion_api(messages)
@@ -378,9 +382,8 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                edit_file=chat_request.edit_file,
-                edit_file_md=chat_request.edit_file_md,
-                edit_file_flat_structure=chat_request.edit_file_flat_structure,
+                document_name=chat_request.document_name,
+                document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
             )

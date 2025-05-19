@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +40,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
-        domain="tyce.io",
+        domain="tyce.ai" if settings.ENVIRONMENT != "local" else None,
     )
     response.set_cookie(
         "next",
@@ -49,7 +49,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
-        domain="tyce.io",
+        domain="tyce.ai" if settings.ENVIRONMENT != "local" else None,
     )  # expire after a 30 minutes
     return response
 

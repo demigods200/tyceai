@@ -13,6 +13,7 @@ import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
 import { Button } from "../ui/button"
+import TyceIcon from "../shared/tyce-icon"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
@@ -54,7 +55,7 @@ export default function Message<T extends ChatMessage["role"]>(
   throw new Error(`Unsupported message role`)
 }
 
-function AssistantMessage({ content, toolResponseContent, isStreaming }: AssistantMessageProps) {
+function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }: AssistantMessageProps) {
   if (!content) {
     return null
   }
@@ -62,29 +63,34 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   return (
     <div
       className={cn(
-        "flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white",
+        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white",
         toolResponseContent && "pt-0",
+        isLast && "min-h-[calc(100dvh_-_320px)]",
       )}>
       <div className="flex flex-col gap-6 w-full items-start">
-        <ChatMarkdown>{content}</ChatMarkdown>
-        {toolResponseContent && !isStreaming && <SourcePreview>{toolResponseContent}</SourcePreview>}
+        <div>
+          <ChatMarkdown>{content}</ChatMarkdown>
+          {isStreaming && isLast && (
+            <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+          )}
+        </div>
+        {toolResponseContent && (!isLast || !isStreaming) && <SourcePreview>{toolResponseContent}</SourcePreview>}
       </div>
     </div>
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, edit_file }: UserMessage) {
+function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name, isLast }: UserMessage) {
   return (
-    <div className="flex flex-col gap-2 items-end">
-      <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
-        <div className="flex flex-col">
-          <div>{content}</div>
-          {edit_file && (
-            <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
-              <IconArrowForward className="size-4" />
-              <span className="text-xs text-gray-700 truncate">{edit_file.split("/").at(-1)}</span>
-            </div>
-          )}
+    <div data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
+      <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
+        <div>{content}</div>
+        {document_name && (
+          <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+            <IconArrowForward className="size-4" />
+            <span className="text-xs text-gray-700 truncate">{document_name.split("/").at(-1)}</span>
+          </div>
+        )}
 
           {inline_context && (
             <Tooltip>
@@ -116,7 +122,6 @@ function UserMessage({ content, inline_context, attachments: attachmentFiles, ed
           )}
         </div>
       </div>
-    </div>
   )
 }
 

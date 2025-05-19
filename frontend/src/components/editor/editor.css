@@ -64,13 +64,9 @@
 
   p {
     font-size: 12pt;
-    line-height: 135%;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     white-space-collapse: collapse;
-    /* HACK: This will prevent the selection from overflowing out of paragraph in Safari */
-    columns: 1;
-    column-width: 0px;
   }
 
   /* Table-specific styling */
@@ -166,12 +162,6 @@
     cursor: pointer;
   }
 
-  /* p:first-letter { */
-  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
-  /* } */
-
-  /* li>p::first-letter, */
-
   li > p {
     display: inline;
     margin-inline-start: 0 !important;
@@ -179,12 +169,7 @@
 
   li:has(p) {
     isolation: isolate;
-    /* margin-inline-start: calc(var(--left-indent)) !important; */
   }
-
-  /* li:has(ul, ol) { */
-  /*   margin-inline-start: calc(var(--left-indent) * -1) !important; */
-  /* } */
 
   /* Wrapper for the entire AI Edit block */
   .ai-edit-wrapper {

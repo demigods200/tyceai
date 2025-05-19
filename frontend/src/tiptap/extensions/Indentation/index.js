@@ -65,10 +65,7 @@ const Indentation = Extension.create({
           rightIndent: {
             default: 10,
             parseHTML: (element) => {
-              return (
-                parseInt(element.style.paddingInlineEnd) || // when you copy paste the content from google docs it's in px. 1px = 15twips
-                parseInt(element.style.getPropertyValue("--right-indent")) // when you parse it from css variable it's in inches. 1in = 1440 twips
-              )
+              return parseInt(element.style.paddingInlineEnd)
             },
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
@@ -76,7 +73,7 @@ const Indentation = Extension.create({
               }
 
               return {
-                style: `--right-indent: ${attributes.rightIndent}px`, // these are in twips and 1440 twip = 1inch
+                style: `padding-inline-end: ${attributes.rightIndent}px`, // these are in twips and 1440 twip = 1inch
               }
             },
           },
@@ -88,15 +85,14 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: 10,
-            parseHTML: (element) =>
-              parseInt(element.style.paddingInlineStart) || parseInt(element.style.getPropertyValue("--left-indent")),
+            parseHTML: (element) => parseInt(element.style.paddingInlineStart),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
               }
 
               return {
-                style: `--left-indent: ${attributes.leftIndent}px`, // these are in twips and 1440 twip = 1inch
+                style: `padding-inline-start: ${attributes.leftIndent}px`, // these are in twips and 1440 twip = 1inch
               }
             },
           },

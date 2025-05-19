@@ -1,5 +1,4 @@
 import { cookies } from "next/headers"
-import Image from "next/image"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
@@ -7,6 +6,7 @@ import { IconArrowLeft } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import VerifyForm from "./verify-form"
+import TyceIcon from "@/components/shared/tyce-icon"
 
 export default async function Verify({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
   const supabase = createServerComponentClient({ cookies })
@@ -23,13 +23,11 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
   }
 
   return (
-    <div className="w-full lg:w-2/5 flex flex-col p-10 md:p-16">
+    <div className="w-full md:w-1/2 flex flex-col p-10 md:p-16">
       <div className="flex flex-col w-full max-w-lg mx-auto justify-center min-h-screen relative -top-30">
-        <div className="mb-6">
-          <Link href="/">
-            <Image src="/tyce-logo-blue.svg" alt="Tyce Logo" width={40} height={40} />
-          </Link>
-        </div>
+        <Button size="icon" className="size-10 mb-6 bg-primary [&_svg]:scale-140 pointer-events-none">
+          <TyceIcon fill="white" />
+        </Button>
 
         <Button variant="ghost" size="sm" className="font-semibold mb-4 pl-1 pr-2 h-8 max-w-min gap-1" asChild>
           <Link href="/signup">

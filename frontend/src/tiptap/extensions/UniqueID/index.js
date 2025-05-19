@@ -24,12 +24,10 @@ export function applyUniqueIds(tr) {
 
   // Iterate through the changes in the new document state
   tr.doc.descendants((node, pos) => {
-    // Check if it's a target node type and doesn't already have an ID
-    if (ID_TARGET_NODES.has(node.type.name) && !node.attrs.id) {
-      // Double-check the node still exists at this position in the current transaction
-      // This avoids errors if the node was created and deleted within the same chain of transactions
-      const nodeInTr = tr.doc.nodeAt(pos)
-      if (nodeInTr && nodeInTr.eq(node) && !nodeInTr.attrs.id) {
+    // Check if it's a target node type
+    if (ID_TARGET_NODES.has(node.type.name)) {
+      // check if node id is duplicate or not
+      if (!node.attrs.id || generatedIdsThisTransaction.has(node.attrs.id)) {
         let newId = nanoid(NODE_ID_LENGTH)
 
         // Simple collision check within this transaction (extremely unlikely but safe)
@@ -46,6 +44,9 @@ export function applyUniqueIds(tr) {
         } catch (e) {
           console.warn(e)
         }
+      } else {
+        // store this to check for duplicates
+        generatedIdsThisTransaction.add(node.attrs.id)
       }
     }
     // Continue descent for other nodes (e.g., document, lists containing listItems)

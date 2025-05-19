@@ -1,28 +1,42 @@
+import { Node } from "@tiptap/pm/model"
 import { Document, SectionType } from "docx"
 import { defaultMarks, defaultNodes, DocxSerializerState } from "prosemirror-docx"
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { numbering } from "./styles/numbering"
-import { pxToTwips } from "./utils"
+import { ptToTwips, pxToTwips } from "./utils"
+
+/**
+ * @param {Node} node
+ * @returns {import("docx").IParagraphOptions}
+ */
+function getParagraphOptions(node) {
+  return {
+    alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined,
+    spacing: {
+      line: ptToTwips(node.attrs.lineSpacing * 12),
+      before: ptToTwips(node.attrs.beforeSpacing),
+      after: ptToTwips(node.attrs.afterSpacing),
+    },
+    indent: {
+      left: node.attrs.leftIndent || undefined,
+      right: node.attrs.rightIndent || undefined,
+      // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
+      // ...(node.attrs.firstLineIndent > 0
+      //   ? { firstLine: node.attrs.firstLineIndent || undefined }
+      //   : {
+      //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
+      //   }),
+    },
+  }
+}
 
 /** @type {import("prosemirror-docx").NodeSerializer} */
 const nodeSerializer = {
   ...defaultNodes,
   heading(state, node) {
     if (node.childCount > 0) {
-      state.addParagraphOptions({
-        alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined,
-        indent: {
-          left: node.attrs.leftIndent || undefined,
-          right: node.attrs.rightIndent || undefined,
-          // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
-          // ...(node.attrs.firstLineIndent > 0
-          //   ? { firstLine: node.attrs.firstLineIndent || undefined }
-          //   : {
-          //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
-          //   }),
-        },
-      })
+      state.addParagraphOptions(getParagraphOptions(node))
     }
     defaultNodes.heading(state, node)
   },
@@ -33,13 +47,7 @@ const nodeSerializer = {
   },
   paragraph(state, node) {
     if (node.childCount > 0) {
-      state.addParagraphOptions({
-        alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined, // word uses "both" instead of justify
-        indent: {
-          left: pxToTwips(node.attrs.computedLeftIndent),
-          right: pxToTwips(node.attrs.computedRightIndent),
-        },
-      })
+      state.addParagraphOptions(getParagraphOptions(node))
     }
     defaultNodes.paragraph(state, node)
   },
@@ -110,7 +118,7 @@ const markSerializer = {
   textStyle(state, node, mark) {
     mark.attrs.color ||= undefined
     mark.attrs.fontFamily ||= undefined
-    mark.attrs.fontSize ||= undefined
+    mark.attrs.fontSize ||= 12
     return {
       color: mark.attrs.color,
       font: mark.attrs.fontFamily,

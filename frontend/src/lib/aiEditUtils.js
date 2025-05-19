@@ -1,9 +1,11 @@
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit/AIEdit"
-import { createNodeFromContent, Editor } from "@tiptap/core"
+import { createNodeFromContent, Editor, generateJSON } from "@tiptap/core"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
-import { DOMSerializer } from "prosemirror-model"
+import { DOMSerializer, Fragment } from "prosemirror-model"
 import { toast } from "sonner"
+
+import tiptapExtensions from "@/components/editor/tiptapExtension"
 
 /**
  * Format HTML and add nodeId as html comments on top of nodes
@@ -34,14 +36,7 @@ function formatHTML(element, level = 0) {
   return html
 }
 
-/**
- * Creates a flattened representation of the document structure in single level of a Page node
- * showing node types, IDs, positions, and content
- *
- * @param {Editor} editor - The Tiptap editor instance
- * @returns {string} - Formatted string representation of document structure
- */
-export const getFlatContentOnPageLevel = (editor) => {
+export const getFormattedHTML = (editor) => {
   if (!editor) return ""
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
@@ -157,7 +152,15 @@ export function applyEditOperation(editor, operation, tr = undefined) {
   let changes = ""
   const oldContent = document.getElementById(node_id).outerHTML
   if (operation_type === "replace" || operation_type === "delete") {
-    changes = DOMPurify.sanitize(diff(oldContent, content))
+    changes = DOMPurify.sanitize(
+      diff(oldContent, content, {
+        blocksExpression: [
+          {
+            exp: /<span .*>.*<\/span>/g,
+          },
+        ],
+      }),
+    )
   } else {
     changes = DOMPurify.sanitize(diff("", content))
   }
@@ -182,49 +185,27 @@ export function applyEditOperation(editor, operation, tr = undefined) {
  * where all AIEdit nodes have been resolved by "rejecting" the edit.
  * - If AIEdit contains aiDeletion, AIEdit is replaced by aiDeletion's content.
  * - If AIEdit does not contain aiDeletion, AIEdit is removed.
- * @param {object} documentJSON The Tiptap document root object (from editor.getJSON()).
+ * @param {Editor} editor The Tiptap document root object (from editor.getJSON()).
  * @returns {object | null} A new document object with edits rejected, or null if input is invalid.
  */
-export function rejectAIEditsInJSON(documentJSON) {
-  if (!documentJSON || typeof documentJSON !== "object" || !Array.isArray(documentJSON.content)) {
-    console.error("Invalid documentJSON structure provided to resolveAIEditsInJSON")
-    return null
-  }
+export function rejectAIEditsInJSON(editor) {
+  const html = editor.getHTML()
+  const htmlNode = document.createElement("div")
+  htmlNode.innerHTML = html
 
-  // Deep clone the entire document object to avoid modifying the original editor state
-  const newDocumentJSON = structuredClone(documentJSON)
+  htmlNode.querySelectorAll("[data-ai-edit-id]").forEach((aiNode) => {
+    aiNode.innerHTML = aiNode.getAttribute("changes")
+    aiNode.querySelectorAll("del").forEach((del) => {
+      del.outerHTML = del.innerHTML
+    })
+    aiNode.querySelectorAll("ins").forEach((ins) => {
+      ins.outerHTML = ""
+    })
+    aiNode.outerHTML = aiNode.innerHTML
+  })
 
-  // Find the 'page' node (assuming it's the first main content node)
-  const pageNode = newDocumentJSON.content.find((node) => node.type === "page")
-
-  if (!pageNode || !Array.isArray(pageNode.content)) {
-    console.warn("Could not find 'page' node or its content in documentJSON")
-    return newDocumentJSON
-  }
-
-  // Process the content of the page node to handle AIEdits
-  const resolvedPageContent = []
-  for (const node of pageNode.content) {
-    if (node.type === "AIEdit") {
-      // Found an AIEdit node, check for aiDeletion inside it
-      const deletionNode = node.content?.find((child) => child.type === "aiDeletion")
-
-      if (deletionNode && Array.isArray(deletionNode.content)) {
-        // If aiDeletion exists and has content, add its content to the resolved list
-        resolvedPageContent.push(...deletionNode.content)
-      } else {
-        // If aiDeletion doesn't exist or has no content,
-        // simply skip adding anything, effectively removing the AIEdit node.
-      }
-    } else {
-      // If it's not an AIEdit node, keep it as is
-      resolvedPageContent.push(node)
-    }
-  }
-
-  // Replace the original page content with the resolved content
-  pageNode.content = resolvedPageContent
-  return newDocumentJSON
+  const json = generateJSON(htmlNode.innerHTML, tiptapExtensions)
+  return editor.getJSON()
 }
 
 /**

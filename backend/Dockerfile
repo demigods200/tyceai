@@ -1,7 +1,7 @@
 FROM python:3.12-slim-bookworm
 COPY --from=ghcr.io/astral-sh/uv:0.5.26 /uv /uvx /bin/
 
-LABEL maintainer="anuar@tyce.io"
+LABEL maintainer="anuar@tyce.ai"
 LABEL version="0.1.0"
 
 WORKDIR /app

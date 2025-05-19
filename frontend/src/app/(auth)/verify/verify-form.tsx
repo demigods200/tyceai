@@ -66,15 +66,15 @@ export default function VerifyForm({ email }) {
     },
   })
 
-  const handleVerifySubmit = (e) => {
-    e.preventDefault()
-    if (otp.length === 6) {
-      verifyOtpMutate(otp)
-    }
-  }
-
   return (
-    <form onSubmit={handleVerifySubmit} className="flex flex-col items-center w-full">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (otp.length === 6) {
+          verifyOtpMutate(otp)
+        }
+      }}
+      className="flex flex-col items-center w-full">
       {isVerifyError && <p className="mb-3 text-sm text-red-600">{verifyError?.message}</p>}
 
       <InputOTP maxLength={6} value={otp} onChange={(value) => setOtp(value)} pattern={REGEXP_ONLY_DIGITS}>

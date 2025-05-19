@@ -7,32 +7,32 @@ export const useEditorStore = create<{
   filepath: string
   editor: Editor
   JSONContent: object
-  flatContent: string
+  htmlContent: string
   nodeIds: string[]
 
   setEditor: (editor: Editor) => void
   setFilepath: (filepath: string) => void
   setJSONContent: (content: object) => void
-  setFlatContent: (flatContent: string) => void
+  setHtmlContent: (htmlContent: string) => void
   setNodeIds: (ids: string[]) => void
 }>((set) => ({
   filepath: null,
   JSONContent: null,
-  flatContent: null,
+  htmlContent: null,
   nodeIds: [], // on page level
   editor: null,
 
   setEditor: (editor) => set({ editor }),
   setFilepath: (filepath) => set({ filepath }),
   setJSONContent: (content) => set({ JSONContent: content }),
-  setFlatContent: (flatContent) => set({ flatContent }),
+  setHtmlContent: (htmlContent) => set({ htmlContent }),
   setNodeIds: (ids) => set({ nodeIds: ids }),
 
   clearState: () =>
     set({
       JSONContent: null,
       filepath: null,
-      flatContent: null,
+      htmlContent: null,
       nodeIds: [],
     }),
 }))

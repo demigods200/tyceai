@@ -24,6 +24,7 @@ import ImagePicker from "./ImagePicker"
 import LinkDialog from "./LinkDialog"
 import MoreMenu from "./MoreMenu"
 import PredefinedStyleSelector from "./PredefinedStyleSelector"
+import SpacingMenu from "./SpacingMenu"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
@@ -134,6 +135,7 @@ export default function Toolbar() {
       <CodeIcon />
     </Toggle>, */
       <AlignmentMenu key="alignment" />,
+      <SpacingMenu key="spacing" />,
       <Toggle
         value="bullet_list"
         key="bullet_list"
@@ -220,7 +222,7 @@ export default function Toolbar() {
     <ToggleGroup
       size="sm"
       type="single"
-      className="flex !justify-start px-2 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-t border-r">
+      className="flex !justify-start px-2 py-1 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-t border-r">
       <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink" ref={toolbarRef}>
         {controlGroups.map((group, idx) => (
           <div className="flex gap-x-1 items-center" key={idx}>

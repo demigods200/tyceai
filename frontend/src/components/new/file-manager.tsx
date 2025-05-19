@@ -53,7 +53,7 @@ export default function FileManager() {
   const pathname = usePathname()
   const currentPath = decodeURI(pathname).split("/")
   currentPath.splice(0, 2, "documents")
-  const [selectedFiles, setSelectedFiles] = useState([])
+  const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [showGoogleDrive, setShowGoogleDrive] = useState(false)
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
@@ -80,7 +80,7 @@ export default function FileManager() {
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
       await handleFileUpload([file], currentPath, true)
       if (fileName.endsWith("docx")) {
-        await handleDelete([currentPath.concat([fileName]).join("/")], true)
+        await handleDelete([currentPath.concat([fileName]).join("/")], removeFromSelected, true)
       }
       const url = [...currentPath, file.name].join("/")
       router.push(`/workspace?documentUrl=${url}&mode=editor`)
@@ -97,6 +97,10 @@ export default function FileManager() {
   })
 
   const [previewUrl, setPreviewUrl] = useState<string>()
+
+  function removeFromSelected(path: string) {
+    setSelectedFiles((old) => old.filter((oldPath) => oldPath !== path))
+  }
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
@@ -298,6 +302,9 @@ export default function FileManager() {
                   )}
                   onDoubleClick={async (e) => {
                     e.preventDefault()
+                    if (e.metaKey || e.shiftKey || e.ctrlKey) {
+                      return
+                    }
                     if (file.isFolder) {
                       setSelectedFiles([])
                       router.push("/files/" + currentPath.slice(1).concat([file.name]).join("/"))
@@ -322,14 +329,14 @@ export default function FileManager() {
                     e.preventDefault()
                     if (!e.shiftKey && !e.metaKey) {
                       if (selectedFiles.includes(file.path)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+                        removeFromSelected(file.path)
                       } else {
                         setSelectedFiles([file.path])
                       }
                     }
                     if (e.metaKey) {
-                      if (selectedFiles.includes(file.name)) {
-                        setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+                      if (selectedFiles.includes(file.path)) {
+                        removeFromSelected(file.path)
                       } else {
                         setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
                       }
@@ -348,7 +355,7 @@ export default function FileManager() {
                       }
                     }
                   }}>
-                  <div className="place-items-center flex align-center gap-6">
+                  <div className="place-items-center flex align-center gap-6 @container">
                     <Button
                       size="icon"
                       variant="secondary"
@@ -366,7 +373,7 @@ export default function FileManager() {
                         <FileTypeIcon name={file.name} />
                       )}
                     </Button>
-                    <span className="text-[#08091B] truncate max-w-full" title={file.name}>
+                    <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
                       {file.name}
                     </span>
                   </div>
@@ -414,7 +421,9 @@ export default function FileManager() {
                             Download
                           </Button>
                         )}
-                        <DeleteConfirmation paths={[file.path]} handleDelete={handleDelete}>
+                        <DeleteConfirmation
+                          paths={[file.path]}
+                          handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
                           <Button
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
                             variant="ghost"
@@ -442,7 +451,7 @@ export default function FileManager() {
               <IconX />
             </Button>
             {selectedFiles.length} item{selectedFiles.length > 1 && "s"} selected
-            <DeleteConfirmation paths={selectedFiles} handleDelete={handleDelete}>
+            <DeleteConfirmation paths={selectedFiles} handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
               <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
                 <IconTrash />
               </Button>
