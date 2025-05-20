@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
-  dsn: "https://03052224354ea1224d50051b0c535eb0@o4509351611400192.ingest.us.sentry.io/4509351612448768",
+  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   environment: process.env.NEXT_PUBLIC_ENVIRONMENT,
 
   // Adds request headers and IP for users, for more info visit:
