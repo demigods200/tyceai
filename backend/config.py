@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     PAID_PRICE_CREDITS: int
     PAID_PRICE: float
 
+    SENTRY_AUTH_TOKEN: str  # (Optional) for Sentry stack traces with source maps
+
     class Config:
         case_sensitive = True
         env_file = ".env"
