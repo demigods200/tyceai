@@ -46,7 +46,7 @@ const tiptapExtensions = [
     types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
   }),
   Spacing.configure({
-    types: ["heading", "paragraph", "bulletList", "orderedList"],
+    types: ["heading", "paragraph", "listItem"],
   }),
   Highlight,
   Superscript,
@@ -67,10 +67,44 @@ const tiptapExtensions = [
   TableRow,
   TableHeader,
   TableCell,
-  // PromptField,
-  Signature,
   AIEdit,
   UniqueID,
+]
+
+export const readonlyExtension = [
+  StarterKit,
+  Underline,
+  Link.configure({
+    openOnClick: true,
+    defaultProtocol: "https",
+    protocols: ["http", "https"],
+  }),
+  Image.configure({
+    inline: true,
+    allowBase64: true,
+  }),
+  Color,
+  FontFamily,
+  FontSize,
+  Indentation.configure({
+    types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+  }),
+  Spacing.configure({
+    types: ["heading", "paragraph", "listItem"],
+  }),
+  Highlight,
+  Superscript,
+  Subscript,
+  ExtendedList,
+  TextStyle,
+  TextAlign.configure({
+    defaultAlignment: "left",
+    types: ["heading", "paragraph"],
+  }),
+  Table,
+  TableRow,
+  TableHeader,
+  TableCell,
 ]
 
 export default tiptapExtensions
