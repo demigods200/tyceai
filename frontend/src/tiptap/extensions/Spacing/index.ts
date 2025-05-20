@@ -97,11 +97,15 @@ const Spacing = Extension.create({
       setSpacing:
         ({ before, after } = {}) =>
         ({ tr, state, dispatch }) => {
-          let resolvedPos = state.selection.$from
+          let resolvedPos = state.selection.$anchor
           if (resolvedPos.pos === 0) {
             return
           }
+
           let parentPos = resolvedPos.before()
+          if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+            parentPos = resolvedPos.before(resolvedPos.depth - 1)
+          }
 
           if (before !== undefined) {
             tr = tr.setNodeAttribute(parentPos, "beforeSpacing", before)
@@ -114,11 +118,15 @@ const Spacing = Extension.create({
       setLineSpacing:
         (space) =>
         ({ tr, state, dispatch }) => {
-          let resolvedPos = state.selection.$from
+          let resolvedPos = state.selection.$anchor
           if (resolvedPos.pos === 0) {
             return
           }
+
           let parentPos = resolvedPos.before()
+          if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+            parentPos = resolvedPos.before(resolvedPos.depth - 1)
+          }
 
           tr = tr.setNodeAttribute(parentPos, "lineSpacing", space)
           return dispatch(tr)

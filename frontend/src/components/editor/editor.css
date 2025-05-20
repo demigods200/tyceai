@@ -14,9 +14,6 @@
 
   *:where(h1, h2, h3, h4, h5, h6) {
     line-height: 1.15;
-    /* HACK: This will prevent the selection from overflowing out of paragraph in Safari */
-    columns: 1;
-    column-width: 0px;
   }
 
   &[data-show-generated="true"] {
@@ -27,39 +24,27 @@
 
   h1 {
     font-size: 20pt;
-    margin-top: 10pt;
-    margin-bottom: 6pt;
   }
 
   h2 {
     font-size: 16pt;
-    margin-top: 18pt;
-    margin-bottom: 6pt;
   }
 
   h3 {
     font-size: 14pt;
-    margin-top: 16pt;
-    margin-bottom: 4pt;
   }
 
   h4 {
     font-size: 12pt;
-    margin-top: 14pt;
-    margin-bottom: 4pt;
   }
 
   h5 {
     font-size: 11pt;
-    margin-top: 12pt;
-    margin-bottom: 4pt;
   }
 
   h6 {
     font-size: 11pt;
     font-style: italic;
-    margin-top: 12pt;
-    margin-bottom: 4pt;
   }
 
   p {

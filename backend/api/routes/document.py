@@ -14,7 +14,7 @@ from models.document import (
     GenerateDocumentResponse,
     ImportDocumentResponse,
 )
-from services.document_parser import DocumentParser
+from services.document_parser.parser import DocumentParser
 from services.document_service import DocumentService
 from services.file_extraction_service import FileExtraction
 from utils.files import TyceFile
