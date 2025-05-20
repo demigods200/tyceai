@@ -16,6 +16,7 @@ logger = logging.getLogger(__name__)
 
 sentry_sdk.init(
     dsn="https://043304e25e207d31019ae409499c7850@o4509351611400192.ingest.us.sentry.io/4509356086853632",
+    environment=settings.ENVIRONMENT,
     # Add data like request headers and IP for users, if applicable;
     # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
     send_default_pii=True,
