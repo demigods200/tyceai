@@ -67,8 +67,6 @@ const tiptapExtensions = [
   TableRow,
   TableHeader,
   TableCell,
-  // PromptField,
-  Signature,
   AIEdit,
   UniqueID,
 ]
@@ -92,13 +90,12 @@ export const readonlyExtension = [
     types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
   }),
   Spacing.configure({
-    types: ["heading", "paragraph", "bulletList", "orderedList"],
+    types: ["heading", "paragraph", "listItem"],
   }),
   Highlight,
   Superscript,
   Subscript,
   ExtendedList,
-  ListKeymap,
   TextStyle,
   TextAlign.configure({
     defaultAlignment: "left",
@@ -108,7 +105,6 @@ export const readonlyExtension = [
   TableRow,
   TableHeader,
   TableCell,
-  Signature,
 ]
 
 export default tiptapExtensions
