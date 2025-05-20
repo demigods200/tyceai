@@ -31,6 +31,7 @@ dependencies = [
     "pydantic-settings>=2.7.1",
     "pypdf>=5.4.0",
     "python-multipart>=0.0.20",
+    "sentry-sdk[fastapi,sqlalchemy]>=2.29.1",
     "sqlalchemy[asyncio]>=2",
     "stripe>=12.1.0",
     "supabase>=2.13.0",
