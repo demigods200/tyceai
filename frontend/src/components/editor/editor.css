@@ -16,12 +16,6 @@
     line-height: 1.15;
   }
 
-  &[data-show-generated="true"] {
-    *[data-generated="true"] {
-      background-color: #d4e5ff;
-    }
-  }
-
   h1 {
     font-size: 20pt;
   }
@@ -116,9 +110,9 @@
     cursor: col-resize;
   }
 
-  *:where(ul, ol) {
-    list-style-position: inside;
-  }
+  /* *:where(ul, ol) { */
+  /*   list-style-position: inside; */
+  /* } */
 
   *:where(p, h1, h2, h3, h4, h5, h6, li) {
     margin-inline-start: calc(var(--left-indent, 10px));
@@ -152,8 +146,8 @@
     margin-inline-start: 0 !important;
   }
 
-  li:has(p) {
-    isolation: isolate;
+  li p:has(.ProseMirror-trailingBreak) {
+    display: inline-block;
   }
 
   /* Wrapper for the entire AI Edit block */

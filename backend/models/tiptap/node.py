@@ -15,7 +15,7 @@ def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
     return isinstance(x, PromptField)
 
 
-class BlockStyleAttrs(CustomModel):
+class BlockStyleAttrs(TextStyle.Attrs):
     leftIndent: float | int | None = Field(default=None)
     rightIndent: float | int | None = Field(default=None)
     computedLeftIndent: float | int | None = Field(default=0)
