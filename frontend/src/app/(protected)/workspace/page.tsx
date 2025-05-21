@@ -9,6 +9,7 @@ import ComposeMessage from "@/components/new/compose-message"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
+import { useOnboardingTour } from "@/components/new/onboarding-tour"
 
 const MIN_EDITOR_SIZE = 50
 const MAX_EDITOR_SIZE = 70
@@ -16,11 +17,13 @@ const MAX_EDITOR_SIZE = 70
 export default function Chat({
   searchParams,
 }: {
-  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string }>
+  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string, onboarding: string }>
 }) {
-  const { mode = "both", chatId, documentUrl } = use(searchParams)
+  const { mode = "both", chatId, documentUrl, onboarding } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading } = useChat()
+
+  useOnboardingTour({ start: onboarding === "1" })
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
     let sizes = [65, 35]
@@ -42,6 +45,7 @@ export default function Chat({
 
   return (
     <div className="flex flex-col">
+
       <header className="border-b border-b-gray-200">
         <DisplaySwitch
           className="ml-auto p-3"
@@ -68,7 +72,7 @@ export default function Chat({
           className="border-l border-l-gray-200"
           minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
-          <div className="pt-0 flex flex-col h-full">
+          <div id="chat-container" className="pt-0 flex flex-col h-full">
             <ChatMessages chatId={chatId} isStreaming={isLoading} />
             <div className="container max-w-4xl mx-auto p-4 pt-0">
               <ComposeMessage

@@ -57,6 +57,12 @@ type Props = {
   sendMessage: ReturnType<typeof useChat>["sendMessage"]
 }
 
+declare global {
+  interface Window {
+    onSendComposeMessage?: (args: { message: string; mode: string; attachments: Attachment[] }) => Promise<void>
+  }
+}
+
 export default withSuspense(function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
@@ -75,6 +81,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
   const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
   const textareaRef = useRef<React.ComponentRef<"textarea">>(null)
+
 
   function listener(e: CustomEvent<typeof inlineContext>) {
     setInlineContext(e.detail)
@@ -184,7 +191,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  async function onSend(args: { message: string; mode: string; attachments: Attachment[] }) {
+  const onSend = useCallback(async (args: { message: string; mode: string; attachments: Attachment[] }) => {
     if (props.isLoading) {
       return
     }
@@ -227,10 +234,28 @@ export default withSuspense(function ComposeMessage(props: Props) {
     setMessage("")
     setAttachments([])
     setInlineContext(null)
-  }
+  }, [
+    props,
+    searchParams,
+    pathname,
+    router,
+    addDocumentContext,
+    mode,
+    htmlContent,
+    inlineContext,
+    setMessage,
+    setAttachments,
+    setInlineContext,
+    documentUrl
+  ])
+
+  useEffect(() => {
+    window.onSendComposeMessage = onSend
+    return () => { delete window.onSendComposeMessage }
+  }, [onSend])
 
   return (
-    <div className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+    <div id="compose-message" className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
       {inlineContext && (
         <div
           className={cn(
@@ -333,6 +358,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
           <PopoverTrigger asChild>
             <Button
+              id="add-to-context-button"
               size="sm"
               variant="outline"
               className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
@@ -398,6 +424,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         </Popover>
         <Button
           size="sm"
+          id="search-toggle"
           variant="outline"
           className={cn(
             "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
@@ -412,6 +439,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         </Button>
         <Button
           size="sm"
+          id="generate-toggle"
           variant="outline"
           disabled={pathname !== "/workspace"}
           className={cn(
@@ -430,6 +458,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         </Button>
 
         <Button
+          id="send-button"
           size="icon"
           variant="primary"
           className="size-8 ml-auto rounded-lg"

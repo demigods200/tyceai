@@ -41,8 +41,8 @@ export default function VerifyForm({ email }) {
         }
       }
 
-      // sign up was successful, supabase saved session in cookies, now redirect to home page
-      router.push("/")
+      // sign up was successful, supabase saved session in cookies, now redirect to onboarding tour
+      router.push("/workspace?onboarding=1&mode=both&documentUrl=Get%20Started.tc")
     },
   })
 

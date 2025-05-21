@@ -32,7 +32,7 @@ async def get_credits_summary(
     # Use db_user.stripe_customer_id for Stripe API
     subscriptions = stripe.Subscription.list(customer=db_user.stripe_customer_id, status="active")
     if not subscriptions.data:
-        raise HTTPException(status_code=402, detail="No active subscription found.")
+        raise HTTPException(status_code=402, detail="No active Stripe subscription found.")
     subscription = subscriptions.data[0]
     item = subscription["items"]["data"][0]
     period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
