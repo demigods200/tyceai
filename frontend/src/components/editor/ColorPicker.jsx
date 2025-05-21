@@ -91,7 +91,11 @@ const colors = [
 
 export default function ColorPicker() {
   const { editor } = useCurrentEditor()
-  const color = editor.getAttributes("textStyle").color || "#000000"
+  const color =
+    editor.getAttributes("textStyle")?.color ||
+    editor.getAttributes("paragraph")?.color ||
+    editor.getAttributes("listItem")?.color ||
+    "#000000"
 
   return (
     <Popover>

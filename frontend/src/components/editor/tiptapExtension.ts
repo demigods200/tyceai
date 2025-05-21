@@ -1,10 +1,10 @@
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
+import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
-import Signature from "@/tiptap/extensions/Signature"
 import Spacing from "@/tiptap/extensions/Spacing"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
@@ -23,6 +23,7 @@ import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
+import CustomColor from "@/tiptap/extensions/CustomColor"
 
 const tiptapExtensions = [
   CustomDocument,
@@ -39,11 +40,17 @@ const tiptapExtensions = [
     inline: true,
     allowBase64: true,
   }),
-  Color,
-  FontFamily,
-  FontSize,
+  CustomColor.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
+  CustomFontFamily.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
+  FontSize.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
   Indentation.configure({
-    types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+    types: ["heading", "paragraph", "listItem"],
   }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],

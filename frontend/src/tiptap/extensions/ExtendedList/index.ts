@@ -28,7 +28,7 @@ const ExtendedList = Extension.create({
         attributes: {
           start: {
             default: 0,
-            parseHTML: (element) => element.start,
+            parseHTML: (element) => element.getAttribute("start"),
             renderHTML: (attributes) => {
               if (!attributes.start) {
                 return {}

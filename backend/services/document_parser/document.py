@@ -4,6 +4,7 @@ from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Un
 from models.tiptap.node import (
     BlockStyleAttrs,
     Document,
+    HardBreak,
     Heading,
     ListItem,
     Page,
@@ -97,9 +98,8 @@ class p(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         attrs = BlockStyleAttrs()
-        text_attrs = TextStyle.Attrs()
         if self.properties is not None:
-            text_attrs, attrs = self.properties.to_tiptap(context)
+            attrs = self.properties.to_tiptap(context)
         node = Paragraph(attrs=attrs)
         if self.properties is not None:
             if level := self.properties.heading_level:
@@ -107,17 +107,9 @@ class p(WordNSElement):
                 heading_attrs["level"] = level
                 node = Heading(attrs=Heading.Attrs.model_validate(heading_attrs))
         for run in self.children:
+            if run.has_line_break:
+                node.content.append(HardBreak())
             if text := run.to_tiptap(context):
-                if text.marks:
-                    text_style = text.marks.pop()
-                    if isinstance(text_style, TextStyle):
-                        merged_attrs = text_attrs.model_dump(exclude_none=True) | text_style.attrs.model_dump(
-                            exclude_none=True
-                        )
-                        text_style.attrs = TextStyle.Attrs.model_validate(merged_attrs)
-                    text.marks.append(text_style)
-                else:
-                    text.marks.append(TextStyle(attrs=text_attrs))
                 node.content.append(text)
 
         if self.properties is not None and self.properties.list is not None:
@@ -152,35 +144,28 @@ class pPr(WordNSElement):
             firstLineIndent=self.first_line_indent,
         )
 
-        text_attrs = TextStyle.Attrs()
-
         if context.merge_styles:
             # Merge styles in following order:
             # doc defaults > predefined > local paragraph > local run
             context.merge_styles = False
-            run_styles, block_styles = context.styles.paragraph_defaults.to_tiptap(context)
-            run_styles = run_styles.model_dump(exclude_none=True)
-            block_styles = block_styles.model_dump(exclude_none=True)
-            run_styles |= context.styles.run_defaults.to_tiptap(context).attrs.model_dump(exclude_none=True)
+            default_styles = context.styles.paragraph_defaults.to_tiptap(context).model_dump(exclude_none=True)
+            default_styles |= context.styles.run_defaults.to_tiptap(context).attrs.model_dump(exclude_none=True)
             style = context.styles.get_by_id(self.style)
             if style is not None:
                 if style.paragraph is not None:
-                    run, block = style.paragraph.to_tiptap(context)
-                    run_styles |= run.model_dump(exclude_none=True)
-                    block_styles |= block.model_dump(exclude_none=True)
+                    default_styles |= style.paragraph.to_tiptap(context).model_dump(exclude_none=True)
                 if style.run is not None:
-                    run_styles |= style.run.to_tiptap(context).attrs.model_dump(exclude_none=True)
+                    default_styles |= style.run.to_tiptap(context).attrs.model_dump(exclude_none=True)
             context.merge_styles = True
-            block_styles |= attrs.model_dump(exclude_none=True)
-            text_attrs = TextStyle.Attrs.model_validate(run_styles)
-            attrs = BlockStyleAttrs.model_validate(block_styles)
+            default_styles |= attrs.model_dump(exclude_none=True)
+            attrs = BlockStyleAttrs.model_validate(default_styles)
 
         if self.run is not None:
-            run_styles = text_attrs.model_dump(exclude_none=True)
+            run_styles = attrs.model_dump(exclude_none=True)
             run_styles |= self.run.to_tiptap(context).attrs.model_dump(exclude_none=True)
-            text_attrs = TextStyle.Attrs.model_validate(run_styles)
+            attrs = BlockStyleAttrs.model_validate(run_styles)
 
-        return text_attrs, attrs
+        return attrs
 
     @property
     def style(self):
@@ -450,14 +435,22 @@ class r(WordNSElement):
             assert isinstance(self.rPr, rPr)
             return self.rPr
 
+    @property
+    def has_line_break(self):
+        return hasattr(self, "br")
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         marks: list[Marks] = []
+        text = ""
         if self.properties is not None:
             marks = self.properties.tiptap_marks.copy()
             marks.append(self.properties.to_tiptap(context))
         if hasattr(self, "t") and self.t.text:
-            text = Text(text=self.t.text, marks=marks)
+            text += self.t.text
+
+        if text:
+            text = Text(text=text, marks=marks)
             return text
 
 
@@ -467,6 +460,10 @@ class hyperlink(WordNSElement):
     Link
     http://officeopenxml.com/WPtext.php
     """
+
+    @property
+    def has_line_break(self):
+        return hasattr(self.r, "br")
 
     @override
     def to_tiptap(self, context: "DocumentContext"):

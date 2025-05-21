@@ -14,6 +14,22 @@ function applyIndent(tr, pos, { leftIndent, rightIndent, computedLeftIndent, com
   return tr
 }
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    indentation: {
+      /**
+       * Add spacing before and after paragraph
+       * @example editor.commands.setFontSize()
+       */
+      setIndent: (options: { rightIndent: number; leftIndent: number }) => ReturnType
+      /**
+       * Add line spacing
+       * @example editor.commands.unsetFontSize()
+       */
+    }
+  }
+}
+
 /**
  * This helps with rular functionality
  */
@@ -102,32 +118,35 @@ const Indentation = Extension.create({
   },
   addCommands() {
     return {
-      /** @returns {import("@tiptap/core").Command} */
-      setIndent:
-        (options) =>
-        ({ tr, state, dispatch }) => {
-          let resolvedPos = state.selection.$from
-          if (resolvedPos.pos === 0) {
-            return
-          }
-          let parentPos = resolvedPos.before()
-          const { leftIndent, rightIndent } = options
+      setIndent(options) {
+        return ({ chain }) => {
+          return chain()
+            .command(({ tr, state, dispatch }) => {
+              let resolvedPos = state.selection.$from
+              if (resolvedPos.pos === 0) {
+                return
+              }
+              let parentPos = resolvedPos.before()
+              const { leftIndent, rightIndent } = options
 
-          let computedRightIndent = 0
-          let computedLeftIndent = 0
+              let computedRightIndent = 0
+              let computedLeftIndent = 0
 
-          for (let depth = resolvedPos.depth; depth > 1; depth--) {
-            computedLeftIndent += resolvedPos.node(depth)?.attrs?.leftIndent ?? 0
-            computedRightIndent += resolvedPos.node(depth)?.attrs?.rightIndent ?? 0
-          }
+              for (let depth = resolvedPos.depth; depth > 1; depth--) {
+                computedLeftIndent += resolvedPos.node(depth)?.attrs?.leftIndent ?? 0
+                computedRightIndent += resolvedPos.node(depth)?.attrs?.rightIndent ?? 0
+              }
 
-          tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
-          if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-            parentPos = resolvedPos.before(resolvedPos.depth - 1)
-            tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
-          }
-          return dispatch(tr)
-        },
+              tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
+              if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+                parentPos = resolvedPos.before(resolvedPos.depth - 1)
+                tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
+              }
+              return dispatch(tr)
+            })
+            .run()
+        }
+      },
     }
   },
 })

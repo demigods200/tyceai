@@ -80,7 +80,11 @@ const fontFamilies = [
 
 export default function FontFamilySelector() {
   const { editor } = useCurrentEditor()
-  const selectedFont = editor.getAttributes("textStyle")?.fontFamily || "Times New Roman"
+  const selectedFont =
+    editor.getAttributes("textStyle")?.fontFamily ||
+    editor.getAttributes("paragraph")?.fontFamily ||
+    editor.getAttributes("listItem")?.fontFamily ||
+    "Times New Roman"
 
   return (
     <Select
