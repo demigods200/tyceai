@@ -11,7 +11,7 @@ from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
 
 from models.tiptap.node import Document
-from services.document_parser import DocumentParser
+from services.document_parser.parser import DocumentParser
 from utils.files import TyceFile
 
 logger = logging.getLogger(__name__)

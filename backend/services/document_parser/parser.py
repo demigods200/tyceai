@@ -1,0 +1,98 @@
+import zipfile
+from dataclasses import dataclass, field
+from typing import IO, Any, Literal
+
+from lxml import etree, objectify
+
+from models.tiptap.node import BulletList, ListAttrs, ListItem, OrderedList, Page
+from services.document_parser.document import document
+from services.document_parser.numbering import numbering
+from services.document_parser.registry import lookup
+from services.document_parser.styles import styles
+
+
+@dataclass
+class DocumentContext:
+    styles: "styles"
+    numbering: "numbering"
+    merge_styles: bool = True
+    root: Page | None = None
+    _list_context: dict[int, dict[int, int]] = field(default_factory=dict)
+
+    def create_list(self, num_id: int, level: int, start=1):
+        num = self.numbering.get_by_id(num_id)
+        assert num is not None, "Invalid num_id. num_id doesn't exist in numbering"
+        num_level = num.get_level(level)
+        attrs = ListAttrs(
+            type=num_level.format,
+            start=max(num_level.start, start),
+            beforeSpacing=0,
+            afterSpacing=0,
+        )
+        if num_level.type == "bullet":
+            return BulletList(attrs=attrs)
+        return OrderedList(attrs=attrs)
+
+    def get_list(self, num_id: int, level: int):
+        num = self._list_context.get(num_id, {})
+        start = num.get(level, 1)
+        list_node = self.create_list(num_id, level, start)
+        num[level] = start + 1
+        self._list_context[num_id] = num
+        next_lvl_id = level + 1
+        if next_lvl_id in num:
+            num[next_lvl_id] = 1
+        return list_node
+
+    def get_list_location(self, num_id: int, level: int) -> Literal["root"] | ListItem:
+        num = self._list_context.get(num_id, {})
+        lvl = num.get(level - 1)
+        return "root"
+
+    def handle_list_item(self, root: Any, num_id: int, level: int, item: ListItem):
+        list_node = self.get_list(num_id, level)
+        list_node.content.append(item)
+        if len(list_node.content) == 1:
+            place_to_insert = self.get_list_location(num_id, level)
+            if place_to_insert == "root":
+                root.content.append(list_node)
+            else:
+                place_to_insert.content.append(list_node)
+
+
+class DocumentParser:
+    _document_xml: bytes
+    _styles_xml: bytes
+    _numbering_xml: bytes
+    styles: "styles"
+    numbering: "numbering"
+
+    def __init__(self, document: str | IO[bytes]) -> None:
+        with zipfile.ZipFile(document) as z:
+            document = z.open("word/document.xml")
+            self._document_xml = document.read()
+            styles = z.open("word/styles.xml")
+            self._styles_xml = styles.read()
+            numbering = z.open("word/numbering.xml")
+            self._numbering_xml = numbering.read()
+        self.styles = self.parse_style()
+        self.numbering = self.parse_numbering()
+
+    def parse(self):
+        parser = etree.XMLParser(remove_blank_text=True)
+        parser.set_element_class_lookup(lookup)
+        document_element: "document" = objectify.fromstring(self._document_xml, parser)
+        context = DocumentContext(self.styles, self.numbering)
+        return document_element.to_tiptap(context)
+
+    def parse_style(self):
+        parser = etree.XMLParser(remove_blank_text=True)
+        parser.set_element_class_lookup(lookup)
+        styles_element: "styles" = objectify.fromstring(self._styles_xml, parser)
+        return styles_element
+
+    def parse_numbering(self):
+        parser = etree.XMLParser(remove_blank_text=True)
+        parser.set_element_class_lookup(lookup)
+        numbering_element: "numbering" = objectify.fromstring(self._numbering_xml, parser)
+        return numbering_element

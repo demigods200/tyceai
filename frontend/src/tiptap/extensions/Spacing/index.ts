@@ -1,4 +1,3 @@
-import { Plugin } from "@tiptap/pm/state"
 import { Extension } from "@tiptap/react"
 
 declare module "@tiptap/core" {
@@ -61,6 +60,7 @@ const Spacing = Extension.create({
                 style: `line-height: ${attributes.lineSpacing + attributes.lineSpacing * 0.2}`,
               }
             },
+            keepOnSplit: true,
           },
           beforeSpacing: {
             default: 10,
@@ -74,6 +74,7 @@ const Spacing = Extension.create({
                 style: `margin-top: ${attributes.beforeSpacing}pt`,
               }
             },
+            keepOnSplit: true,
           },
           afterSpacing: {
             default: 10,
@@ -87,6 +88,7 @@ const Spacing = Extension.create({
                 style: `margin-bottom: ${attributes.afterSpacing}pt`,
               }
             },
+            keepOnSplit: true,
           },
         },
       },
@@ -96,33 +98,53 @@ const Spacing = Extension.create({
     return {
       setSpacing:
         ({ before, after } = {}) =>
-        ({ tr, state, dispatch }) => {
-          let resolvedPos = state.selection.$from
-          if (resolvedPos.pos === 0) {
-            return
-          }
-          let parentPos = resolvedPos.before()
-
-          if (before !== undefined) {
-            tr = tr.setNodeAttribute(parentPos, "beforeSpacing", before)
-          }
-          if (after !== undefined) {
-            tr = tr.setNodeAttribute(parentPos, "afterSpacing", after)
-          }
-          return dispatch(tr)
-        },
+          ({ chain }) => {
+            return chain()
+              .command(({ state, tr }) => {
+                let { from, to } = state.selection
+                state.doc.nodesBetween(from, to, (node, pos) => {
+                  if (this.options.types.includes(node.type.name)) {
+                    const parentNode = state.doc.nodeAt(pos - 1)
+                    if (parentNode?.type.name === "listItem") {
+                      pos--
+                    }
+                    if (before !== undefined) {
+                      tr = tr.setNodeAttribute(pos, "beforeSpacing", before)
+                    }
+                    if (after !== undefined) {
+                      tr = tr.setNodeAttribute(pos, "afterSpacing", after)
+                    }
+                  }
+                })
+                return true
+              })
+              .run()
+          },
       setLineSpacing:
         (space) =>
-        ({ tr, state, dispatch }) => {
-          let resolvedPos = state.selection.$from
-          if (resolvedPos.pos === 0) {
-            return
-          }
-          let parentPos = resolvedPos.before()
+          ({ chain }) => {
+            return chain()
+              .command(({ state, tr }) => {
+                let { from, to } = state.selection
+                state.doc.nodesBetween(from, to, (node, pos) => {
+                  if (this.options.types.includes(node.type.name)) {
+                    const parentNode = state.doc.nodeAt(pos - 1)
+                    if (parentNode?.type.name === "listItem") {
+                      pos--
+                    }
+                    tr = tr.setNodeAttribute(pos, "lineSpacing", space)
+                  }
+                })
+                return true
+              })
+              .run()
+          },
+    }
+  },
 
-          tr = tr.setNodeAttribute(parentPos, "lineSpacing", space)
-          return dispatch(tr)
-        },
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => this.editor.commands.splitListItem("listItem", { beforeSpacing: 0, afterSpacing: 0 }),
     }
   },
 })

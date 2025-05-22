@@ -56,13 +56,13 @@ class CustomModel(BaseModel):
         """We need to pass _parent explicitly when creating the node manually"""
         self._parent = data.get("_parent")
 
-    @model_validator(mode="after")
-    def assign_parent(self) -> Self:
-        """This method assigns _parent to each node during json validation"""
-        for model in getattr(self, "content", []):
-            if hasattr(model, "_parent"):
-                model._parent = self
-        return self
+    # @model_validator(mode="after")
+    # def assign_parent(self) -> Self:
+    #     """This method assigns _parent to each node during json validation"""
+    #     for model in getattr(self, "content", []):
+    #         if hasattr(model, "_parent"):
+    #             model._parent = self
+    #     return self
 
     @classmethod
     def model_json_schema(cls, *args, **kwargs) -> dict[str, Any]:

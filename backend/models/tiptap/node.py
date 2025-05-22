@@ -1,9 +1,9 @@
 from functools import reduce
-from typing import Annotated, Any, Literal, Never, TypeGuard
+from typing import Annotated, Any, Literal, TypeGuard
 
 from pydantic import ConfigDict, Field
 
-from models.tiptap.marks import Link, Marks, TextStyle
+from models.tiptap.marks import Marks, TextStyle
 from utils.pydantic import CustomModel
 
 
@@ -13,6 +13,18 @@ def is_paragraph(x: Any) -> TypeGuard["Paragraph | Heading"]:
 
 def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
     return isinstance(x, PromptField)
+
+
+class BlockStyleAttrs(TextStyle.Attrs):
+    leftIndent: float | int | None = Field(default=None)
+    rightIndent: float | int | None = Field(default=None)
+    computedLeftIndent: float | int | None = Field(default=0)
+    computedRightIndent: float | int | None = Field(default=0)
+    firstLineIndent: float | int | None = Field(default=None)
+    beforeSpacing: float | int | None = Field(default=None)
+    afterSpacing: float | int | None = Field(default=None)
+    lineSpacing: float | int | None = Field(default=None)
+    textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
 
 
 class PromptField(CustomModel):
@@ -86,7 +98,7 @@ class Text(CustomModel):
 
 class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
-    attrs: TextStyle.Attrs = Field(default=TextStyle.Attrs())
+    attrs: BlockStyleAttrs = Field(default=BlockStyleAttrs())
 
     content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
 
@@ -107,8 +119,8 @@ class Paragraph(CustomModel):
 
 class ListItem(CustomModel):
     type: Literal["listItem"] = Field(default="listItem")
-    attrs: TextStyle.Attrs = Field(default=TextStyle.Attrs())
-    content: list["Paragraph | BulletList | OrderedList"] = Field(default=[])
+    attrs: BlockStyleAttrs = Field(default=BlockStyleAttrs())
+    content: list["Block"] = Field(default=[])
 
     def get_prompt_fields(self):
         prompt_fields: list[PromptField] = []
@@ -129,13 +141,13 @@ class ListItem(CustomModel):
 
 class ListAttrs(CustomModel):
     type: str = Field(default="")
-    level: int = Field(default=0)
     leftIndent: int | float | None = Field(default=0)
     rightIndent: int | float | None = Field(default=0)
     firstLineIndent: int | float | None = Field(default=0)
     start: int = Field(default=1)
-    num_id: int = Field(default=0)
-    generated: bool = Field(default=False)
+    beforeSpacing: float | int | None = Field(default=None)
+    afterSpacing: float | int | None = Field(default=None)
+    lineSpacing: float | int | None = Field(default=None)
 
 
 class BulletList(CustomModel):
@@ -225,8 +237,6 @@ class TableRow(CustomModel):
 
 class Table(CustomModel):
     type: Literal["table"] = Field(default="table")
-    # LLM gets confused and generates marks in table without this :shrug:
-    marks: None = Field(default=None)
     content: list[TableRow] = Field(
         default=[],
         description="Each item in list should have same number of tableHeader / tableCell. Do not generate empty tables",
@@ -245,7 +255,7 @@ class Table(CustomModel):
 
 
 class Heading(CustomModel):
-    class Attrs(TextStyle.Attrs):
+    class Attrs(BlockStyleAttrs):
         level: Literal[1, 2, 3, 4, 5, 6]
 
     type: Literal["heading"] = Field(default="heading")

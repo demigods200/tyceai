@@ -102,8 +102,12 @@ function CustomSpacingForm({
 export default function SpacingMenu() {
   const { editor } = useCurrentEditor()
   const resolvedPos = editor.state.selection.$anchor
-  const nodeType = resolvedPos.parent.type.name
-  const { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
+  let { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
+  let nodeType = resolvedPos.parent.type.name
+  if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+    ; ({ beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.node(resolvedPos.depth - 1).attrs)
+    nodeType = "list item"
+  }
   const beforeSuffix = Boolean(beforeSpacing) ? "Remove" : "Add"
   const afterSuffix = Boolean(afterSpacing) ? "Remove" : "Add"
   const lineHeights = { 1: "Single", 1.15: undefined, 1.5: undefined, 2: "Double" }
@@ -116,16 +120,18 @@ export default function SpacingMenu() {
         </PopoverTrigger>
       </Toggle>
       <PopoverContent className="w-72 flex flex-col items-start p-1">
-        {Object.entries(lineHeights).map(([lineHeight, label]) => (
-          <InlineCheckbox
-            key={lineHeight}
-            checked={lineSpacing === +lineHeight}
-            onCheckedChange={() => {
-              editor.chain().focus().setLineSpacing(+lineHeight).run()
-            }}>
-            {label ?? lineHeight}
-          </InlineCheckbox>
-        ))}
+        {Object.entries(lineHeights)
+          .sort((a, b) => +a[0] - +b[0])
+          .map(([lineHeight, label]) => (
+            <InlineCheckbox
+              key={lineHeight}
+              checked={lineSpacing === +lineHeight}
+              onCheckedChange={() => {
+                editor.chain().focus().setLineSpacing(+lineHeight).run()
+              }}>
+              {label ?? lineHeight}
+            </InlineCheckbox>
+          ))}
         {!(lineSpacing in lineHeights) && <InlineCheckbox checked>Custom: {lineSpacing}</InlineCheckbox>}
         <Separator orientation="horizontal" className="my-1" />
         <InlineCheckbox

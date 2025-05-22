@@ -5,6 +5,7 @@ import DOMPurify from "dompurify"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
+import EditorPreview from "@/components/editor/editor-preview"
 
 type Edit = { node_id: string; operation_type: "add" | "delete" | "replace"; content: string }
 
@@ -41,19 +42,10 @@ export default function EditToolV2({
           return (
             <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
               {oldContent && (
-                <div
-                  className={cn(
-                    "ProseMirror [&>*]:mx-0!",
-                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
-                  )}
-                  dangerouslySetInnerHTML={{ __html: oldContent }}
-                />
+                <EditorPreview className="bg-red-200">{oldContent}</EditorPreview>
               )}
               {newContent && (
-                <div
-                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! overflow-x-clip")}
-                  dangerouslySetInnerHTML={{ __html: newContent }}
-                />
+                <EditorPreview key={newContent} className="bg-green-200">{newContent}</EditorPreview>
               )}
             </div>
           )
