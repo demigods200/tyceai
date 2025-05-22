@@ -28,7 +28,7 @@ from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
 from utils.constants import MAX_PDF_KB_PAGES
-from utils.users import SupabaseUser
+from utils.users import DBUser, SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
 
@@ -203,7 +203,7 @@ async def delete_knowledge_base_file(
 
 @router.get("/list", response_model=ListDocumentsResponse)
 async def list_documents_endpoint(
-    current_user: SupabaseUser,
+    current_user: DBUser,
     session: DatabaseSession,
     sort_by: ListDocumentsSortBy = Query(
         default=ListDocumentsSortBy.LAST_OPENED_AT,

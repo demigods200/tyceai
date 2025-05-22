@@ -74,7 +74,7 @@ async def get_or_create_db_user(
             await session.refresh(db_user)
         return db_user
     else:
-        logger.info(f"Creating new user: {supabase_user.id}")
+        logger.info(f"Creating new user on signup: {supabase_user.id}")
         db_user = DBUserModel(
             id=supabase_user.id,
             email=supabase_user.email,

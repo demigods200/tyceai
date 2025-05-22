@@ -23,7 +23,7 @@ from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
 from utils.logger import CreditUsedLogger
-from utils.users import SupabaseUser
+from utils.users import DBUser, SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
 
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 @router.get("/")
 async def get_chats(
     session: DatabaseSession,
-    current_user: SupabaseUser,
+    current_user: DBUser,
     params: Annotated[FilterParams, Query()],
 ):
     sortable_fields = ["created_at", "updated_at", "name"]
