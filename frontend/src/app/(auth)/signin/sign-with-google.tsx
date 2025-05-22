@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { Button } from "@/components/ui/button"
+import { apiClient } from "@/lib/http"
 
 export default function SignWithGoogle({ children }: { children: React.ReactNode }) {
   // Supports both Google Signin and Signup
@@ -16,9 +17,14 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
     const authType = pathname.includes("signup") ? "signup" : "signin"
 
     // getUser() will evaluate to true after supabase and google authenticate and redirect back to this page
-    supabase.auth.getUser().then((response) => {
+    supabase.auth.getUser().then(async (response) => {
       if (response.data.user) {
         if (authType === "signup") {
+          try {
+            await apiClient.get("user/")
+          } catch (error) {
+            console.error("Failed to create user in database:", error)
+          }
           router.push("/workspace?onboarding=1&mode=both&documentUrl=Get%20Started.tc")
         } else {
           router.push("/")

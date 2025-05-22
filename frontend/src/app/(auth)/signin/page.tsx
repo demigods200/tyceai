@@ -6,7 +6,7 @@ import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import SigninForm from "./signin-form"
-import SignWithGoogle from "./signin-with-google"
+import SignWithGoogle from "./sign-with-google"
 
 export default async function Signin() {
   const supabase = createServerComponentClient({ cookies })

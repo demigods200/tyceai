@@ -1,15 +1,20 @@
+import asyncio
 import logging
+from io import BytesIO
 from typing import Annotated
 
+import boto3
 import sentry_sdk
 import stripe
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, UploadFile, status
 from gotrue import User
 from supabase import AuthApiError, create_async_client
 
 from config import settings
 from db.models import User as DBUserModel
 from db.session import DatabaseSession
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +60,63 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
 SupabaseUser = Annotated[User, Depends(get_supabase_user)]
 
 
+def upload_onboarding_documents(db_user):
+    """
+    Copies onboarding files from the 'onboarding' S3 folder to the new user's knowledge base folder,
+    and triggers ingestion for each file.
+    """
+    asyncio.create_task(_upload_onboarding_documents_async(db_user))
+
+
+async def _upload_onboarding_documents_async(db_user):
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+    bucket = settings.s3_bucket_name
+    onboarding_prefix = "onboarding/"
+    user_id = str(db_user.id)
+    kb_service = KnowledgeBaseService()
+
+    response = s3_client.list_objects_v2(Bucket=bucket, Prefix=onboarding_prefix)
+
+    if "Contents" not in response:
+        logger.error("No onboarding files found in S3")
+        return
+
+    for obj in response["Contents"]:
+        key = obj["Key"]
+        logger.info(f"Document: {key}")
+        if key.endswith("/"):
+            continue  # skip folders
+
+        response = s3_client.get_object(Bucket=bucket, Key=key)
+        file_content = response["Body"].read()
+        filename = key.split("/")[-1]
+        relative_path = key[len(onboarding_prefix) :]
+        # The path argument should be the folder path (relative to user root, without filename)
+        if "/" in relative_path:
+            path = f"{S3Folder.DOCUMENTS.value}/" + "/".join(relative_path.split("/")[:-1])
+        else:
+            path = f"{S3Folder.DOCUMENTS.value}"
+
+        upload_file = UploadFile(filename=filename, file=BytesIO(file_content))
+
+        try:
+            await kb_service.upload_and_ingest_document(
+                user_id=user_id,
+                force=True,
+                path=path,
+                file=upload_file,
+            )
+            logger.info(f"Uploaded and scheduled ingestion for onboarding file: {key} -> {user_id}/{path}/{filename}")
+        except Exception as e:
+            logger.error(f"Failed to upload/ingest onboarding file {key} for user {user_id}: {e}", exc_info=True)
+
+
 async def get_or_create_db_user(
     session: DatabaseSession,
     supabase_user: SupabaseUser,
@@ -97,6 +159,8 @@ async def get_or_create_db_user(
             customer=customer.id,
             items=[{"price": settings.STRIPE_FREE_PRICE_ID}],
         )
+
+        upload_onboarding_documents(db_user)
 
         return db_user
 

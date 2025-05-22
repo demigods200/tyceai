@@ -9,7 +9,6 @@ export const S3Folder = {
   CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
   CHAT_UPLOADS_MARKDOWN: "chat-uploads-markdown",
   DOCUMENTS: "documents",
-  KNOWLEDGE_BASE_UPLOADS: "knowledge-base-uploads",
   TEMPLATES: "templates",
 }
 
@@ -30,7 +29,6 @@ export const S3FolderExtensions = {
   ],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
   [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
-  [S3Folder.KNOWLEDGE_BASE_UPLOADS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
   [S3Folder.TEMPLATES]: ["docx", TyceFile.Document, TyceFile.DocumentTemplate],
 }
 
