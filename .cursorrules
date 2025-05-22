@@ -1,6 +1,6 @@
 <context-about-project>
 I have a monorepo project with a Next.js in /frontend folder and a Python 3.12 FastAPI in /backend folder.
-Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication.
+Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication. Authentication supports email and Google auth.
 Frontend is deployed on Vercel.
 Backend uses `uv` as package manager, FastAPI with Pydantic, SQLAlchemy for database ORM, pgvector extension for vector search, I write API tests with Postman.
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed PostgreSQL deployed on DigitalOcean, object storage is on AWS S3. Using Github for code collaboration.

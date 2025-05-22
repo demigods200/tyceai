@@ -82,7 +82,6 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
   const textareaRef = useRef<React.ComponentRef<"textarea">>(null)
 
-
   function listener(e: CustomEvent<typeof inlineContext>) {
     setInlineContext(e.detail)
   }
@@ -191,71 +190,80 @@ export default withSuspense(function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = useCallback(async (args: { message: string; mode: string; attachments: Attachment[] }) => {
-    if (props.isLoading) {
-      return
-    }
-
-    let chatId = searchParams.get("chatId")
-
-    if (!chatId) {
-      const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
-      chatId = chat.id
-      if (pathname !== "/workspace") {
-        sessionStorage.setItem("message", JSON.stringify(args))
-        return router.push(`/workspace?chatId=${chat.id}&mode=chat`)
-      } else {
-        const params = new URLSearchParams(searchParams.toString())
-        params.set("chatId", chat.id)
-        router.replace(pathname + "?" + params.toString())
+  const onSend = useCallback(
+    async (args: { message: string; mode: string; attachments: Attachment[] }) => {
+      if (props.isLoading) {
+        return
       }
-    }
 
-    // at this point chatId exists
+      let chatId = searchParams.get("chatId")
 
-    const payload: UserMessage = {
-      id: crypto.randomUUID(),
-      role: "user" as const,
-      content: args.message,
-      attachments: args.attachments.map(({ original_url }) => original_url),
-      attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
-    }
+      if (!chatId) {
+        const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
+        chatId = chat.id
+        if (pathname !== "/workspace") {
+          sessionStorage.setItem("message", JSON.stringify(args))
+          return router.push(`/workspace?chatId=${chat.id}&mode=chat`)
+        } else {
+          const params = new URLSearchParams(searchParams.toString())
+          params.set("chatId", chat.id)
+          router.replace(pathname + "?" + params.toString())
+        }
+      }
 
-    if (addDocumentContext || mode === "edit") {
-      payload.document_name = documentUrl.split("/").at(-1)
-      payload.document_context = htmlContent
-    }
+      // at this point chatId exists
 
-    if (inlineContext) {
-      payload.inline_context = inlineContext.context
-    }
+      const payload: UserMessage = {
+        id: crypto.randomUUID(),
+        role: "user" as const,
+        content: args.message,
+        attachments: args.attachments.map(({ original_url }) => original_url),
+        attachments_processed: Object.fromEntries(
+          args.attachments.map((a) => [a.original_url, a.processed_urls || []]),
+        ),
+      }
 
-    props.sendMessage(chatId, payload, mode)
-    setMessage("")
-    setAttachments([])
-    setInlineContext(null)
-  }, [
-    props,
-    searchParams,
-    pathname,
-    router,
-    addDocumentContext,
-    mode,
-    htmlContent,
-    inlineContext,
-    setMessage,
-    setAttachments,
-    setInlineContext,
-    documentUrl
-  ])
+      if (addDocumentContext || mode === "edit") {
+        payload.document_name = documentUrl.split("/").at(-1)
+        payload.document_context = htmlContent
+      }
+
+      if (inlineContext) {
+        payload.inline_context = inlineContext.context
+      }
+
+      props.sendMessage(chatId, payload, mode)
+      setMessage("")
+      setAttachments([])
+      setInlineContext(null)
+    },
+    [
+      props,
+      searchParams,
+      pathname,
+      router,
+      addDocumentContext,
+      mode,
+      htmlContent,
+      inlineContext,
+      setMessage,
+      setAttachments,
+      setInlineContext,
+      documentUrl,
+    ],
+  )
 
   useEffect(() => {
     window.onSendComposeMessage = onSend
-    return () => { delete window.onSendComposeMessage }
+    return () => {
+      delete window.onSendComposeMessage
+    }
   }, [onSend])
 
   return (
-    <div id="compose-message" className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+    <div
+      id="compose-message"
+      className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
       {inlineContext && (
         <div
           className={cn(
@@ -358,7 +366,6 @@ export default withSuspense(function ComposeMessage(props: Props) {
         <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
           <PopoverTrigger asChild>
             <Button
-              id="add-to-context-button"
               size="sm"
               variant="outline"
               className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">

@@ -1,17 +1,13 @@
-"use client";
+"use client"
 
-import * as Sentry from "@sentry/nextjs";
-import { useEffect } from "react";
+import { useEffect } from "react"
+import * as Sentry from "@sentry/nextjs"
 
-export default function GlobalError({
-  error,
-}: {
-  error: Error & { digest?: string };
-}) {
+export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
-    Sentry.setTag("global-error", "true");
-    Sentry.captureException(error);
-  }, [error]);
+    Sentry.setTag("global-error", "true")
+    Sentry.captureException(error)
+  }, [error])
 
   return (
     <html>
@@ -24,13 +20,12 @@ export default function GlobalError({
             </p>
             <button
               className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors font-medium"
-              onClick={() => window.location.reload()}
-            >
+              onClick={() => window.location.reload()}>
               Reload page
             </button>
           </div>
         </main>
       </body>
     </html>
-  );
+  )
 }

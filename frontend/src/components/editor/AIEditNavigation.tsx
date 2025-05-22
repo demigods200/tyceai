@@ -30,7 +30,9 @@ export default function AIEditNavigation() {
   }
 
   return (
-    <div id="accept-reject-edits-button" className="flex items-center gap-2 absolute bottom-12 left-1/2 -translate-x-1/2 bg-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all select-none shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] border border-black/10 z-50">
+    <div
+      id="accept-reject-edits-button"
+      className="flex items-center gap-2 absolute bottom-12 left-1/2 -translate-x-1/2 bg-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all select-none shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] border border-black/10 z-50">
       <Button
         variant="ghost"
         className="tracking-tight text-[#EC6060] border border-[#F8D2D2] text-xs hover:bg-red-600 hover:text-white px-2 h-8 gap-1"

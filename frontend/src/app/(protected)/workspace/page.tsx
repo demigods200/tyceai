@@ -6,10 +6,10 @@ import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
 import Editor from "@/components/editor/Editor"
 import ComposeMessage from "@/components/new/compose-message"
+import { useOnboardingTour } from "@/components/new/onboarding-tour"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
-import { useOnboardingTour } from "@/components/new/onboarding-tour"
 
 const MIN_EDITOR_SIZE = 50
 const MAX_EDITOR_SIZE = 70
@@ -17,7 +17,7 @@ const MAX_EDITOR_SIZE = 70
 export default function Chat({
   searchParams,
 }: {
-  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string, onboarding: string }>
+  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string; onboarding: string }>
 }) {
   const { mode = "both", chatId, documentUrl, onboarding } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
@@ -45,7 +45,6 @@ export default function Chat({
 
   return (
     <div className="flex flex-col">
-
       <header className="border-b border-b-gray-200">
         <DisplaySwitch
           className="ml-auto p-3"

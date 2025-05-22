@@ -2,6 +2,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Annotated
 
+import sentry_sdk
 import stripe
 from fastapi import Depends, Header, HTTPException, status
 from gotrue import User
@@ -37,8 +38,17 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
             logger.error("No user found")
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
+        sentry_sdk.set_user(
+            {
+                "id": user.id,
+                "email": user.email,
+                # Only add additional fields that are necessary for debugging
+            }
+        )
+
     except AuthApiError:
         logger.error("AuthApiError")
+        sentry_sdk.set_user(None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
     return user

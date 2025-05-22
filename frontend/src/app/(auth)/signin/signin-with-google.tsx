@@ -1,22 +1,31 @@
 "use client"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { Button } from "@/components/ui/button"
 
-export default function SigninWithGoogle({ children }: { children: React.ReactNode }) {
+export default function SignWithGoogle({ children }: { children: React.ReactNode }) {
+  // Supports both Google Signin and Signup
   const router = useRouter()
   const supabase = createClientComponentClient()
+  const pathname = usePathname()
 
   useEffect(() => {
+    const authType = pathname.includes("signup") ? "signup" : "signin"
+
+    // getUser() will evaluate to true after supabase and google authenticate and redirect back to this page
     supabase.auth.getUser().then((response) => {
       if (response.data.user) {
-        router.push("/")
+        if (authType === "signup") {
+          router.push("/workspace?onboarding=1&mode=both&documentUrl=Get%20Started.tc")
+        } else {
+          router.push("/")
+        }
       }
     })
-  }, [router, supabase.auth])
+  }, [router, supabase.auth, pathname])
 
   return (
     <Button
@@ -25,7 +34,7 @@ export default function SigninWithGoogle({ children }: { children: React.ReactNo
         supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo: window.location.toString(),
+            redirectTo: window.location.toString(), // supabase will redirect back to this page with a token
             queryParams: {
               prompt: "select_account",
             },
