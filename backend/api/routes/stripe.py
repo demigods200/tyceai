@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timezone
 
+import sentry_sdk
 import stripe
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -104,6 +105,11 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
             )
             session.add(credit)
             await session.commit()
+        else:
+            logger.error(f"User not found for customer_id: {customer_id}, couldn't assign CreditGrant!")
+            sentry_sdk.capture_message(
+                f"User not found for customer_id: {customer_id}, could not assign CreditGrant on invoice.paid event!"
+            )
 
     return JSONResponse(status_code=200, content={"status": "success"})
 
