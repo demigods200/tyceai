@@ -1,6 +1,6 @@
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import Annotated
 
 import stripe
@@ -10,9 +10,9 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from config import settings
-from db.models import CreditGranted, CreditStatus, CreditType, CreditUsed, GrantType, TokenUsage, UsagePurpose
+from db.models import CreditGranted, CreditStatus, CreditType, CreditUsed, TokenUsage, UsagePurpose
 from db.session import AsyncSessionLocal
-from utils.users import DBUser, SupabaseUser
+from utils.users import DBUser
 
 logger = logging.getLogger(__name__)
 
@@ -27,14 +27,16 @@ class TokenUsageLogger(CustomLogger):
     # TODO: implement token usage if the chat request fails, right now it only records on success
 
     async def async_log_success_event(self, kwargs, response_obj, start_time, end_time):
-        metadata = kwargs.get("litellm_params").get("metadata", {})
+        metadata = kwargs.get("litellm_params", {}).get("metadata", {})
         credit_used_id = metadata.get("credit_used_id")
         user_id = metadata.get("user_id")
         purpose = metadata.get("purpose", UsagePurpose.assistant)
 
         if not credit_used_id or not user_id:
             logger.error(
-                "credit_used_id or user_id not found in metadata for token usage logging. " f"Metadata: {metadata}"
+                "credit_used_id or user_id not found in metadata for token usage logging. credit_used_id: "
+                f"{credit_used_id}, user_id: {user_id}, "
+                f"Metadata: {metadata}"
             )
             return
 

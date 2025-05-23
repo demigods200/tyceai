@@ -105,7 +105,7 @@ export default function SpacingMenu() {
   let { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
   let nodeType = resolvedPos.parent.type.name
   if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-    ; ({ beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.node(resolvedPos.depth - 1).attrs)
+    ;({ beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.node(resolvedPos.depth - 1).attrs)
     nodeType = "list item"
   }
   const beforeSuffix = Boolean(beforeSpacing) ? "Remove" : "Add"

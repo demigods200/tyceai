@@ -1,22 +1,42 @@
 "use client"
 
 import { useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
+import { S3Folder } from "@/services/s3Service"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { Button } from "@/components/ui/button"
+import { apiClient } from "@/lib/http"
 
-export default function SigninWithGoogle({ children }: { children: React.ReactNode }) {
+const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
+
+export default function SignWithGoogle({ children }: { children: React.ReactNode }) {
+  // Supports both Google Signin and Signup
   const router = useRouter()
   const supabase = createClientComponentClient()
+  const pathname = usePathname()
 
   useEffect(() => {
-    supabase.auth.getUser().then((response) => {
+    const authType = pathname.includes("signup") ? "signup" : "signin"
+
+    // getUser() will evaluate to true after supabase and google authenticate and redirect back to this page
+    supabase.auth.getUser().then(async (response) => {
       if (response.data.user) {
-        router.push("/")
+        if (authType === "signup") {
+          try {
+            await apiClient.get("user/")
+          } catch (error) {
+            console.error("Failed to create user in database:", error)
+          }
+
+          localStorage.setItem("onboarding", "true")
+          router.push(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
+        } else {
+          router.push("/")
+        }
       }
     })
-  }, [router, supabase.auth])
+  }, [router, supabase.auth, pathname])
 
   return (
     <Button
@@ -25,7 +45,7 @@ export default function SigninWithGoogle({ children }: { children: React.ReactNo
         supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
-            redirectTo: window.location.toString(),
+            redirectTo: window.location.toString(), // supabase will redirect back to this page with a token
             queryParams: {
               prompt: "select_account",
             },

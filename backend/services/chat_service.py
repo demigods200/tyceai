@@ -373,7 +373,7 @@ class ChatService:
             if not chat:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Chat not found")
 
-            if chat.user_id != self.current_user.id:
+            if str(chat.user_id) != self.current_user.id:
                 raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You don't have access to this chat")
 
             # Create user message

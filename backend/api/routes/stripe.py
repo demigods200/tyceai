@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timezone
 
+import sentry_sdk
 import stripe
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -74,7 +75,6 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
     # 'invoice.paid' is triggered when a payment is made, including the free $0 subscriptions
     if event["type"] == "invoice.paid":
         invoice = event["data"]["object"]
-        logger.info(f"Invoice: {invoice}")
         customer_id = invoice["customer"]
         # Find user by stripe_customer_id
         user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
@@ -90,9 +90,6 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
                 grant_type = GrantType.paid
             period_start = datetime.fromtimestamp(line["period"]["start"], tz=timezone.utc)
             period_end = datetime.fromtimestamp(line["period"]["end"], tz=timezone.utc)
-            logger.info(
-                f"Period start: {period_start}, period end: {period_end}, amount: {amount}, grant_type: {grant_type}"
-            )
 
             credit = CreditGranted(
                 user_id=str(user.id),
@@ -104,6 +101,11 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
             )
             session.add(credit)
             await session.commit()
+        else:
+            logger.error(f"User not found for customer_id: {customer_id}, couldn't assign CreditGrant!")
+            sentry_sdk.capture_message(
+                f"User not found for customer_id: {customer_id}, could not assign CreditGrant on invoice.paid event!"
+            )
 
     return JSONResponse(status_code=200, content={"status": "success"})
 

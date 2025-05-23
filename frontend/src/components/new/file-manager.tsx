@@ -145,7 +145,7 @@ export default function FileManager() {
                   title=""
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                   multiple
-                  accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
+                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                 />
                 <IconFile />
                 Upload File
@@ -284,7 +284,7 @@ export default function FileManager() {
                     title=""
                     onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                     multiple
-                    accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
+                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                   />
                   Upload File
                 </Button>

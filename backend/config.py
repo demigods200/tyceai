@@ -18,9 +18,6 @@ class Settings(BaseSettings):
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
 
-    S3_MODEL_ARTIFACTS_PATH: str = "model_artifacts"
-    LOCAL_MODEL_ARTIFACTS_PATH: str = "/model_artifacts"  # Docling expects this path exactly!
-
     # Database Connection Settings
     DATABASE_URL: str | None = None
     POSTGRES_USER: str
