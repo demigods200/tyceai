@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { S3Folder } from "@/services/s3Service"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -10,6 +11,8 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import { apiClient } from "@/lib/http"
+
+const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
 export default function VerifyForm({ email }) {
   const router = useRouter()
@@ -41,8 +44,9 @@ export default function VerifyForm({ email }) {
         }
       }
 
-      // sign up was successful, supabase saved session in cookies, now redirect to onboarding tour
-      router.push("/workspace?onboarding=1&mode=both&documentUrl=Get%20Started.tc")
+      localStorage.setItem("onboarding", "true")
+      // Redirect to workspace with onboarding document
+      router.push(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
     },
   })
 

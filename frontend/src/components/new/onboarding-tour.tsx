@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo } from "react"
 import Shepherd from "shepherd.js"
 
 import "shepherd.js/dist/css/shepherd.css"
@@ -8,10 +8,13 @@ import "shepherd.js/dist/css/shepherd.css"
 declare global {
   interface Window {
     generationPromise?: Promise<void>
+    shepherdTour?: Shepherd.Tour
   }
 }
 
-export function useOnboardingTour({ start }) {
+const ONBOARDING_STORAGE_KEY = "onboarding"
+
+export function useOnboardingTour() {
   const steps = useMemo(
     () => [
       {
@@ -222,9 +225,10 @@ export function useOnboardingTour({ start }) {
         },
         buttons: [
           {
-            text: "Next",
+            text: "Complete Tour",
             action: function () {
-              this.next()
+              localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+              this.complete()
             },
           },
         ],
@@ -238,8 +242,6 @@ export function useOnboardingTour({ start }) {
       defaultStepOptions: {
         cancelIcon: { enabled: true },
         canClickTarget: false,
-        // classes: "shepherd-theme-arrows",
-        // scrollTo: { behavior: "smooth", block: "center" }
       },
       useModalOverlay: true,
     }),
@@ -247,14 +249,33 @@ export function useOnboardingTour({ start }) {
   )
 
   useEffect(() => {
-    if (!start) return
+    const shouldStartOnboarding = localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true"
 
-    const tour = new Shepherd.Tour(tourOptions)
-    tour.addSteps(steps)
-    tour.start()
-
-    return () => {
-      tour.cancel()
+    // Don't start if onboarding not needed or tour already exists and is active
+    if (!shouldStartOnboarding || (window.shepherdTour && window.shepherdTour.isActive())) {
+      return
     }
-  }, [start, steps, tourOptions])
+
+    // Clean up any existing tour first
+    if (window.shepherdTour) {
+      window.shepherdTour.cancel()
+    }
+
+    // Create new tour and store it globally
+    const tour = new Shepherd.Tour(tourOptions)
+    window.shepherdTour = tour
+    tour.addSteps(steps)
+
+    tour.on("cancel", () => {
+      localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      window.shepherdTour = undefined
+    })
+
+    tour.on("complete", () => {
+      localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      window.shepherdTour = undefined
+    })
+
+    tour.start()
+  }, [steps, tourOptions])
 }

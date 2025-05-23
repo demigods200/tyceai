@@ -98,47 +98,47 @@ const Spacing = Extension.create({
     return {
       setSpacing:
         ({ before, after } = {}) =>
-          ({ chain }) => {
-            return chain()
-              .command(({ state, tr }) => {
-                let { from, to } = state.selection
-                state.doc.nodesBetween(from, to, (node, pos) => {
-                  if (this.options.types.includes(node.type.name)) {
-                    const parentNode = state.doc.nodeAt(pos - 1)
-                    if (parentNode?.type.name === "listItem") {
-                      pos--
-                    }
-                    if (before !== undefined) {
-                      tr = tr.setNodeAttribute(pos, "beforeSpacing", before)
-                    }
-                    if (after !== undefined) {
-                      tr = tr.setNodeAttribute(pos, "afterSpacing", after)
-                    }
+        ({ chain }) => {
+          return chain()
+            .command(({ state, tr }) => {
+              let { from, to } = state.selection
+              state.doc.nodesBetween(from, to, (node, pos) => {
+                if (this.options.types.includes(node.type.name)) {
+                  const parentNode = state.doc.nodeAt(pos - 1)
+                  if (parentNode?.type.name === "listItem") {
+                    pos--
                   }
-                })
-                return true
+                  if (before !== undefined) {
+                    tr = tr.setNodeAttribute(pos, "beforeSpacing", before)
+                  }
+                  if (after !== undefined) {
+                    tr = tr.setNodeAttribute(pos, "afterSpacing", after)
+                  }
+                }
               })
-              .run()
-          },
+              return true
+            })
+            .run()
+        },
       setLineSpacing:
         (space) =>
-          ({ chain }) => {
-            return chain()
-              .command(({ state, tr }) => {
-                let { from, to } = state.selection
-                state.doc.nodesBetween(from, to, (node, pos) => {
-                  if (this.options.types.includes(node.type.name)) {
-                    const parentNode = state.doc.nodeAt(pos - 1)
-                    if (parentNode?.type.name === "listItem") {
-                      pos--
-                    }
-                    tr = tr.setNodeAttribute(pos, "lineSpacing", space)
+        ({ chain }) => {
+          return chain()
+            .command(({ state, tr }) => {
+              let { from, to } = state.selection
+              state.doc.nodesBetween(from, to, (node, pos) => {
+                if (this.options.types.includes(node.type.name)) {
+                  const parentNode = state.doc.nodeAt(pos - 1)
+                  if (parentNode?.type.name === "listItem") {
+                    pos--
                   }
-                })
-                return true
+                  tr = tr.setNodeAttribute(pos, "lineSpacing", space)
+                }
               })
-              .run()
-          },
+              return true
+            })
+            .run()
+        },
     }
   },
 

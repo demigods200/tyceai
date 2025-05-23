@@ -1,7 +1,8 @@
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
+import CustomColor from "@/tiptap/extensions/CustomColor"
+import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
-import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
@@ -23,7 +24,6 @@ import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
-import CustomColor from "@/tiptap/extensions/CustomColor"
 
 const tiptapExtensions = [
   CustomDocument,

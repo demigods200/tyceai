@@ -74,14 +74,14 @@ const FontSize = Extension.create({
     return {
       setFontSize:
         (fontSize) =>
-          ({ chain }) => {
-            return chain().setTextStyleAndAttr({ fontSize }).run()
-          },
+        ({ chain }) => {
+          return chain().setTextStyleAndAttr({ fontSize }).run()
+        },
       unsetFontSize:
         () =>
-          ({ chain }) => {
-            return chain().unsetTextStyleAndAttr(["fontSize"]).run()
-          },
+        ({ chain }) => {
+          return chain().unsetTextStyleAndAttr(["fontSize"]).run()
+        },
     }
   },
 })

@@ -75,7 +75,6 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
     # 'invoice.paid' is triggered when a payment is made, including the free $0 subscriptions
     if event["type"] == "invoice.paid":
         invoice = event["data"]["object"]
-        logger.info(f"Invoice: {invoice}")
         customer_id = invoice["customer"]
         # Find user by stripe_customer_id
         user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
@@ -91,9 +90,6 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
                 grant_type = GrantType.paid
             period_start = datetime.fromtimestamp(line["period"]["start"], tz=timezone.utc)
             period_end = datetime.fromtimestamp(line["period"]["end"], tz=timezone.utc)
-            logger.info(
-                f"Period start: {period_start}, period end: {period_end}, amount: {amount}, grant_type: {grant_type}"
-            )
 
             credit = CreditGranted(
                 user_id=str(user.id),

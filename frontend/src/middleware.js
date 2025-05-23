@@ -13,7 +13,6 @@ export async function middleware(req) {
   if (session?.user) {
     Sentry.setUser({
       id: session.user.id,
-      email: session.user.email,
       // Only add additional fields that are necessary for debugging
     })
   } else {

@@ -5,7 +5,7 @@ import stripe
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
-from db.models import CreditGranted, CreditType, CreditUsed, User
+from db.models import CreditGranted, CreditStatus, CreditType, CreditUsed, User
 from db.session import DatabaseSession
 from utils.users import SupabaseUser
 
@@ -54,7 +54,7 @@ async def get_credits_summary(
         CreditUsed.credit_type == credit_type,
         CreditUsed.created_at >= period_start,
         CreditUsed.created_at < period_end,
-        CreditUsed.status == "completed",
+        CreditUsed.status == CreditStatus.completed,
     )
     used_result = await session.execute(used_query)
     credits_used = used_result.scalar() or 0

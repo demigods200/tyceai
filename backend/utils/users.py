@@ -44,7 +44,6 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
         sentry_sdk.set_user(
             {
                 "id": user.id,
-                "email": user.email,
                 # Only add additional fields that are necessary for debugging
             }
         )
@@ -60,15 +59,7 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
 SupabaseUser = Annotated[User, Depends(get_supabase_user)]
 
 
-def upload_onboarding_documents(db_user):
-    """
-    Copies onboarding files from the 'onboarding' S3 folder to the new user's knowledge base folder,
-    and triggers ingestion for each file.
-    """
-    asyncio.create_task(_upload_onboarding_documents_async(db_user))
-
-
-async def _upload_onboarding_documents_async(db_user):
+async def upload_onboarding_documents(db_user):
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -160,7 +151,7 @@ async def get_or_create_db_user(
             items=[{"price": settings.STRIPE_FREE_PRICE_ID}],
         )
 
-        upload_onboarding_documents(db_user)
+        await upload_onboarding_documents(db_user)
 
         return db_user
 

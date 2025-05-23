@@ -2,10 +2,13 @@
 
 import { useEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { S3Folder } from "@/services/s3Service"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { Button } from "@/components/ui/button"
 import { apiClient } from "@/lib/http"
+
+const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
 export default function SignWithGoogle({ children }: { children: React.ReactNode }) {
   // Supports both Google Signin and Signup
@@ -25,7 +28,9 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
           } catch (error) {
             console.error("Failed to create user in database:", error)
           }
-          router.push("/workspace?onboarding=1&mode=both&documentUrl=Get%20Started.tc")
+
+          localStorage.setItem("onboarding", "true")
+          router.push(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
         } else {
           router.push("/")
         }

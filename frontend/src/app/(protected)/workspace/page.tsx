@@ -14,16 +14,16 @@ import DisplaySwitch from "./display-switch"
 const MIN_EDITOR_SIZE = 50
 const MAX_EDITOR_SIZE = 70
 
-export default function Chat({
+export default function Workspace({
   searchParams,
 }: {
-  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string; onboarding: string }>
+  searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string }>
 }) {
-  const { mode = "both", chatId, documentUrl, onboarding } = use(searchParams)
+  const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading } = useChat()
 
-  useOnboardingTour({ start: onboarding === "1" })
+  useOnboardingTour()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
     let sizes = [65, 35]
