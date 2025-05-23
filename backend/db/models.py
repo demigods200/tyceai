@@ -55,7 +55,6 @@ class KnowledgeBaseDocument(Base):
     file_path: Mapped[str] = mapped_column(Text, primary_key=True)
     id: Mapped[int] = mapped_column(Identity(always=True), nullable=False)
     file_name: Mapped[str] = mapped_column(Text, nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)

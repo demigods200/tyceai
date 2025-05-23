@@ -10,7 +10,6 @@ import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
-from litellm import acompletion
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -70,29 +69,6 @@ class KnowledgeBaseService:
         except Exception as e:
             logger.error(f"Error embedding images: {e}", exc_info=True)
             return None
-
-    async def generate_title(self, content: str, max_chars: int = 80) -> str:
-        """Generate a title for the document using AI."""
-        messages = [
-            {"role": "system", "content": "You are a helpful AI Assistant."},
-            {
-                "role": "user",
-                "content": f"""<document>{content[:3000]}</document>\n
-                <instructions>Generate a concise and descriptive title for the document above.. Title should be maximum {max_chars} characters. Title should be a single sentence. Title have to be descriptive, for example, if the document is a statement of work for a project, the title should describe what the project is about. Don't include any quotes or any other information, just return the title.</instructions>""",
-            },
-        ]
-
-        response = await acompletion(
-            model=settings.MODEL,
-            messages=messages,
-            temperature=0.7,
-            stream=False,
-            timeout=45,
-            max_retries=3,
-        )
-
-        title = response.choices[0].message.content
-        return title
 
     async def upload_and_ingest_document(self, user_id: UUID, force: bool, path: str, file: UploadFile) -> str:
         """Upload a document to S3 and ingest it into the knowledge base."""
@@ -195,12 +171,9 @@ class KnowledgeBaseService:
             embeddings = self.embed_texts(extracted_contents)
             contents = extracted_contents
 
-        title = await self.generate_title(contents[first_chunk])
-
         stmt = insert(KnowledgeBaseDocument).values(
             file_path=s3_key,
             file_name=file.filename,
-            title=title,
             content=contents[first_chunk],  # this column will be used to keyword search extraction
             embedding=embeddings[first_chunk],
         )
@@ -208,7 +181,6 @@ class KnowledgeBaseService:
             index_elements=[KnowledgeBaseDocument.file_path],
             # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
             set_=dict(
-                title=stmt.excluded.title,
                 content=stmt.excluded.content,
                 embedding=stmt.excluded.embedding,
                 updated_at=datetime.now(),
@@ -319,7 +291,6 @@ class KnowledgeBaseService:
                 d.id,
                 r.score,
                 d.file_name,
-                d.title,
                 d.content
             FROM ranked_results r
             JOIN knowledge_base_documents d ON r.file_path = d.file_path
