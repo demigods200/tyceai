@@ -1,5 +1,5 @@
-import asyncio
 import logging
+from datetime import datetime, timezone
 from io import BytesIO
 from typing import Annotated
 
@@ -11,6 +11,7 @@ from gotrue import User
 from supabase import AuthApiError, create_async_client
 
 from config import settings
+from db.models import CreditGranted, CreditType, GrantType
 from db.models import User as DBUserModel
 from db.session import DatabaseSession
 from models.s3 import S3Folder
@@ -142,14 +143,28 @@ async def get_or_create_db_user(
         db_user.stripe_customer_id = customer.id
         session.add(db_user)
 
-        await session.commit()
-        await session.refresh(db_user)
-
         # Subscribe to free plan, the /stripe/webhook will assign CreditGrant
         subscription = stripe.Subscription.create(
             customer=customer.id,
             items=[{"price": settings.STRIPE_FREE_PRICE_ID}],
         )
+
+        # Grant credit, the /stripe/webhook should not be create duplicate credit grant
+        item = subscription["items"]["data"][0]
+        period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
+        period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
+        credit = CreditGranted(
+            user_id=db_user.id,
+            amount=settings.FREE_PRICE_CREDITS,
+            grant_type=GrantType.free,
+            credit_type=CreditType.chat,
+            period_start=period_start,
+            period_end=period_end,
+        )
+        session.add(credit)
+
+        await session.commit()
+        await session.refresh(db_user)
 
         await upload_onboarding_documents(db_user)
 
