@@ -18,8 +18,6 @@ def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
 class BlockStyleAttrs(TextStyle.Attrs):
     leftIndent: float | int | None = Field(default=None)
     rightIndent: float | int | None = Field(default=None)
-    computedLeftIndent: float | int | None = Field(default=0)
-    computedRightIndent: float | int | None = Field(default=0)
     firstLineIndent: float | int | None = Field(default=None)
     beforeSpacing: float | int | None = Field(default=None)
     afterSpacing: float | int | None = Field(default=None)
@@ -39,8 +37,6 @@ class PromptField(CustomModel):
 
     def replace_node(self, json_str: str):
         """Override all the attributes in order to replace the node"""
-        # TODO: Now that we have access to parent node using _parent.
-        #       use it to properly replace the entire node instead of overriding attributes
         generation = Generation.model_validate_json(json_str)
         if isinstance(generation.content, Text):
             generation.content.marks.append(TextStyle(attrs=TextStyle.Attrs(generated=True)))
@@ -118,8 +114,13 @@ class Paragraph(CustomModel):
 
 
 class ListItem(CustomModel):
+    class Attrs(BlockStyleAttrs):
+        absoluteLeftIndent: float | int | None = Field(default=0)
+        absoluteRightIndent: float | int | None = Field(default=0)
+        absoluteFirstLineIndent: float | int | None = Field(default=None)
+
     type: Literal["listItem"] = Field(default="listItem")
-    attrs: BlockStyleAttrs = Field(default=BlockStyleAttrs())
+    attrs: Attrs = Field(default=Attrs())
     content: list["Block"] = Field(default=[])
 
     def get_prompt_fields(self):
@@ -138,16 +139,24 @@ class ListItem(CustomModel):
     def get_html(self):
         return f"<li>{''.join(map(lambda x: x.get_html(), self.content))}</li>"
 
+    def normalize_indentation(
+        self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
+    ):
+        self.attrs.leftIndent = self.attrs.absoluteLeftIndent or 0 - absolute_left
+        self.attrs.rightIndent = self.attrs.absoluteRightIndent or 0 - absolute_right
+        self.attrs.firstLineIndent = self.attrs.absoluteFirstLineIndent or 0 - absolute_first_line
+        for node in self.content:
+            if node.type == "bulletList" or node.type == "orderedList":
+                node.normalize_indentation(
+                    absolute_left=self.attrs.leftIndent,
+                    absolute_right=self.attrs.rightIndent,
+                    absolute_first_line=self.attrs.firstLineIndent,
+                )
+
 
 class ListAttrs(CustomModel):
     type: str = Field(default="")
-    leftIndent: int | float | None = Field(default=0)
-    rightIndent: int | float | None = Field(default=0)
-    firstLineIndent: int | float | None = Field(default=0)
     start: int = Field(default=1)
-    beforeSpacing: float | int | None = Field(default=None)
-    afterSpacing: float | int | None = Field(default=None)
-    lineSpacing: float | int | None = Field(default=None)
 
 
 class BulletList(CustomModel):
@@ -166,6 +175,12 @@ class BulletList(CustomModel):
     def get_html(self):
         return f'<ul start="{self.attrs.start}" type="{self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ul>'
 
+    def normalize_indentation(
+        self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
+    ):
+        for item in self.content:
+            item.normalize_indentation(absolute_left, absolute_right, absolute_first_line)
+
 
 class OrderedList(CustomModel):
     type: Literal["orderedList"] = Field(default="orderedList")
@@ -182,6 +197,12 @@ class OrderedList(CustomModel):
 
     def get_html(self):
         return f'<ol start="{self.attrs.start}" type="{self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ol>'
+
+    def normalize_indentation(
+        self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
+    ):
+        for item in self.content:
+            item.normalize_indentation(absolute_left, absolute_right, absolute_first_line)
 
 
 class TableCellAttr(CustomModel):
@@ -323,10 +344,10 @@ class HorizontalRule(CustomModel):
 
 class Page(CustomModel):
     class Attrs(CustomModel):
-        marginTop: int = Field(default=96)
-        marginBottom: int = Field(default=96)
-        marginLeft: int = Field(default=96)
-        marginRight: int = Field(default=96)
+        marginTop: float = Field(default=2.54)
+        marginBottom: float = Field(default=2.54)
+        marginLeft: float = Field(default=2.54)
+        marginRight: float = Field(default=2.54)
 
     type: Literal["page"] = Field(default="page")
     attrs: Attrs = Field(default=Attrs())
@@ -343,6 +364,11 @@ class Page(CustomModel):
     def get_html(self):
         html = "\n".join(map(lambda x: x.get_html(), self.content))
         return html
+
+    def normalize_indentation(self):
+        for node in self.content:
+            if node.type == "bulletList" or node.type == "orderedList":
+                node.normalize_indentation()
 
 
 class Document(CustomModel):
@@ -366,6 +392,10 @@ class Document(CustomModel):
             # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
             return "<section></section"
         return html
+
+    def normalize_indentation(self):
+        for page in self.content:
+            page.normalize_indentation()
 
 
 class Generation(CustomModel):

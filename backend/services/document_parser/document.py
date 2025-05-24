@@ -16,6 +16,7 @@ from models.tiptap.node import (
     Text,
 )
 from services.document_parser.registry import WordNSElement, w, word_element
+from services.document_parser.units import twips_to_centimeters, twips_to_pt
 from utils.pydantic import CustomModel
 
 if TYPE_CHECKING:
@@ -40,6 +41,7 @@ class document(WordNSElement):
         document = Document()
         for child in self.children:
             document.content.append(child.to_tiptap(context))
+        document.normalize_indentation()
         return document
 
 
@@ -103,9 +105,8 @@ class p(WordNSElement):
         node = Paragraph(attrs=attrs)
         if self.properties is not None:
             if level := self.properties.heading_level:
-                heading_attrs = attrs.model_dump()
-                heading_attrs["level"] = level
-                node = Heading(attrs=Heading.Attrs.model_validate(heading_attrs))
+                heading_attrs = Heading.Attrs.from_(attrs, level=level)
+                node = Heading(attrs=heading_attrs)
         for run in self.children:
             if run.has_line_break:
                 node.content.append(HardBreak())
@@ -114,7 +115,12 @@ class p(WordNSElement):
 
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content)
-            return ListItem(attrs=attrs, content=[paragraph])
+            list_attrs = ListItem.Attrs.from_(attrs)
+            list_attrs.absoluteLeftIndent = list_attrs.leftIndent
+            list_attrs.absoluteRightIndent = list_attrs.rightIndent
+            if list_attrs.firstLineIndent:
+                list_attrs.absoluteFirstLineIndent = list_attrs.leftIndent or 0 + list_attrs.firstLineIndent
+            return ListItem(attrs=list_attrs, content=[paragraph])
         return node
 
 
@@ -148,22 +154,21 @@ class pPr(WordNSElement):
             # Merge styles in following order:
             # doc defaults > predefined > local paragraph > local run
             context.merge_styles = False
-            default_styles = context.styles.paragraph_defaults.to_tiptap(context).model_dump(exclude_none=True)
-            default_styles |= context.styles.run_defaults.to_tiptap(context).attrs.model_dump(exclude_none=True)
+            default_styles = context.styles.paragraph_defaults.to_tiptap(context)
+            default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
             style = context.styles.get_by_id(self.style)
             if style is not None:
                 if style.paragraph is not None:
-                    default_styles |= style.paragraph.to_tiptap(context).model_dump(exclude_none=True)
+                    default_styles.merge_with(style.paragraph.to_tiptap(context))
                 if style.run is not None:
-                    default_styles |= style.run.to_tiptap(context).attrs.model_dump(exclude_none=True)
+                    default_styles.merge_with(style.run.to_tiptap(context).attrs)
             context.merge_styles = True
-            default_styles |= attrs.model_dump(exclude_none=True)
-            attrs = BlockStyleAttrs.model_validate(default_styles)
+            default_styles.merge_with(attrs)
+            attrs = default_styles
 
         if self.run is not None:
-            run_styles = attrs.model_dump(exclude_none=True)
-            run_styles |= self.run.to_tiptap(context).attrs.model_dump(exclude_none=True)
-            attrs = BlockStyleAttrs.model_validate(run_styles)
+            run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
+            attrs.merge_with(run_attrs)
 
         return attrs
 
@@ -191,7 +196,7 @@ class pPr(WordNSElement):
             if not left_indent:
                 left_indent = self.indentation.attrib.get(f"{{{w}}}start")
             if left_indent:
-                return float(left_indent) // 20
+                return twips_to_pt(float(left_indent))
 
     @property
     def right_indent(self):
@@ -200,10 +205,12 @@ class pPr(WordNSElement):
             if not right_indent:
                 right_indent = self.indentation.attrib.get(f"{{{w}}}end")
             if right_indent:
-                return float(right_indent) // 20
+                return twips_to_pt(float(right_indent))
 
     @property
     def first_line_indent(self):
+        # TODO: Maybe count tabs as first_line_indent?
+        # More Info: http://officeopenxml.com/WPtab.php
         if self.indentation is not None:
             first_line_indent = self.indentation.attrib.get(f"{{{w}}}hanging")
             if first_line_indent:
@@ -211,7 +218,7 @@ class pPr(WordNSElement):
             if not first_line_indent:
                 first_line_indent = self.indentation.attrib.get(f"{{{w}}}firstLine")
             if first_line_indent:
-                return float(first_line_indent) // 20
+                return twips_to_pt(float(first_line_indent))
 
     @property
     def text_align(self) -> Literal["left", "right", "center", "justify"]:
@@ -227,13 +234,13 @@ class pPr(WordNSElement):
     def before_spacing(self):
         if hasattr(self, "spacing"):
             before = self.spacing.attrib.get(f"{{{w}}}before", "0")
-            return int(before) // 20
+            return twips_to_pt(int(before))
 
     @property
     def after_spacing(self):
         if hasattr(self, "spacing"):
             after = self.spacing.attrib.get(f"{{{w}}}after", "0")
-            return int(after) // 20
+            return twips_to_pt(int(after))
 
     @property
     def line_spacing(self):
@@ -269,13 +276,13 @@ class sectPr(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
         attrs = Page.Attrs()
         margin_top = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginBottom = int(margin_top) // 20
+        attrs.marginBottom = twips_to_centimeters(int(margin_top))
         margin_right = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginBottom = int(margin_right) // 20
+        attrs.marginBottom = twips_to_centimeters(int(margin_right))
         margin_bottom = self.pgMar.get(f"{{{w}}}bottom", "0")
-        attrs.marginBottom = int(margin_bottom) // 20
+        attrs.marginBottom = twips_to_centimeters(int(margin_bottom))
         margin_left = self.pgMar.get(f"{{{w}}}left", "0")
-        attrs.marginBottom = int(margin_left) // 20
+        attrs.marginBottom = twips_to_centimeters(int(margin_left))
         return attrs
 
 
@@ -510,13 +517,10 @@ class rPr(WordNSElement):
         )
         if context.merge_styles:
             context.merge_styles = False
-            default_text_attrs = context.styles.run_defaults.to_tiptap(context).attrs.model_dump(exclude_none=True)
+            default_text_attrs = context.styles.run_defaults.to_tiptap(context)
             context.merge_styles = True
-            return TextStyle(
-                attrs=TextStyle.Attrs.model_validate(
-                    default_text_attrs | text_style.attrs.model_dump(exclude_none=True)
-                )
-            )
+            default_text_attrs.attrs.merge_with(text_style.attrs)
+            return default_text_attrs
         return text_style
 
     @property
