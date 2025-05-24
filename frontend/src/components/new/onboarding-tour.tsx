@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react"
 import Shepherd from "shepherd.js"
 
 import "shepherd.js/dist/css/shepherd.css"
+import "./shepherd-custom.css"
 
 declare global {
   interface Window {
@@ -263,6 +264,7 @@ export function useOnboardingTour() {
       defaultStepOptions: {
         cancelIcon: { enabled: true },
         canClickTarget: false,
+        classes: "shepherd-theme-tyce",
       },
       useModalOverlay: true,
     }),
@@ -286,6 +288,24 @@ export function useOnboardingTour() {
     const tour = new Shepherd.Tour(tourOptions)
     window.shepherdTour = tour
     tour.addSteps(steps)
+
+    // Add step counter in "X of Y" format
+    tour.on("show", (event) => {
+      const currentStep = event.step
+      const currentStepIndex = tour.steps.indexOf(currentStep)
+      const totalSteps = tour.steps.length
+      const stepCounter = `${currentStepIndex + 1} of ${totalSteps}`
+
+      setTimeout(() => {
+        const footer = currentStep.el?.querySelector('.shepherd-footer')
+        if (footer && !footer.querySelector('.shepherd-step-counter')) {
+          const counterEl = document.createElement('div')
+          counterEl.className = 'shepherd-step-counter'
+          counterEl.textContent = stepCounter
+          footer.insertBefore(counterEl, footer.firstChild)
+        }
+      }, 0)
+    })
 
     tour.on("cancel", () => {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
