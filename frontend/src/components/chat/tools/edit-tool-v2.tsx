@@ -2,10 +2,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import DOMPurify from "dompurify"
 
+import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
-import EditorPreview from "@/components/editor/editor-preview"
 
 type Edit = { node_id: string; operation_type: "add" | "delete" | "replace"; content: string }
 
@@ -41,11 +41,11 @@ export default function EditToolV2({
 
           return (
             <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
-              {oldContent && (
-                <EditorPreview className="bg-red-200">{oldContent}</EditorPreview>
-              )}
+              {oldContent && <EditorPreview className="bg-red-200">{oldContent}</EditorPreview>}
               {newContent && (
-                <EditorPreview key={newContent} className="bg-green-200">{newContent}</EditorPreview>
+                <EditorPreview key={newContent} className="bg-green-200">
+                  {newContent}
+                </EditorPreview>
               )}
             </div>
           )

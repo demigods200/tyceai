@@ -88,7 +88,7 @@ export default function FontFamilySelector() {
 
   return (
     <Select
-      value={selectedFont}
+      value={selectedFont.split(",").at(0)}
       onValueChange={(fontFamily) => {
         editor.chain().focus().setFontFamily(fontFamily).run()
       }}>

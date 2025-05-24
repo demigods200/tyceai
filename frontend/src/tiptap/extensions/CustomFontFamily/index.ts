@@ -3,7 +3,7 @@ import FontFamily from "@tiptap/extension-font-family"
 const CustomFontFamily = FontFamily.extend({
   addOptions() {
     return {
-      types: ["textStyle"]
+      types: ["textStyle"],
     }
   },
 

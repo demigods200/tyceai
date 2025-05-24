@@ -1,5 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
-
+import { withSentryConfig } from "@sentry/nextjs"
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -18,5 +17,5 @@ export default withSentryConfig(nextConfig, {
   // tunnelRoute: "/monitoring",  // To circumvent ad blockers we tunnel to server
   reactComponentAnnotation: {
     enabled: true,
-  }
-});
+  },
+})

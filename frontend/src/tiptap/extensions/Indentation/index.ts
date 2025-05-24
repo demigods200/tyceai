@@ -1,6 +1,16 @@
-import { Extension } from "@tiptap/react"
+import { Node } from "@tiptap/pm/model"
+import { Plugin, Transaction } from "@tiptap/pm/state"
+import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
 
-function applyIndent(tr, pos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent }) {
+import { cmToPoints } from "@/lib/docx/utils"
+
+type ApplyIndentArg = {
+  leftIndent?: number
+  rightIndent?: number
+  firstLineIndent?: number
+}
+
+function applyIndent(tr: Transaction, pos: number, { leftIndent, rightIndent, firstLineIndent }: ApplyIndentArg) {
   if (leftIndent !== undefined) {
     tr = tr.setNodeAttribute(pos, "leftIndent", leftIndent)
   }
@@ -9,8 +19,10 @@ function applyIndent(tr, pos, { leftIndent, rightIndent, computedLeftIndent, com
     tr = tr.setNodeAttribute(pos, "rightIndent", rightIndent)
   }
 
-  tr = tr.setNodeAttribute(pos, "computedRightIndent", computedRightIndent)
-  tr = tr.setNodeAttribute(pos, "computedLeftIndent", computedLeftIndent)
+  if (firstLineIndent !== undefined) {
+    tr = tr.setNodeAttribute(pos, "firstLineIndent", firstLineIndent)
+  }
+
   return tr
 }
 
@@ -19,13 +31,9 @@ declare module "@tiptap/core" {
     indentation: {
       /**
        * Add spacing before and after paragraph
-       * @example editor.commands.setFontSize()
+       * @example editor.commands.setIndent()
        */
-      setIndent: (options: { rightIndent: number; leftIndent: number }) => ReturnType
-      /**
-       * Add line spacing
-       * @example editor.commands.unsetFontSize()
-       */
+      setIndent: (options: ApplyIndentArg) => ReturnType
     }
   }
 }
@@ -54,61 +62,104 @@ const Indentation = Extension.create({
   },
 
   addGlobalAttributes() {
+    // these attrs are in points
     return [
       {
         types: this.options.types,
         attributes: {
-          // firstLineIndent: {
-          //   default: 0,
-          //   parseHTML: (element) =>
-          //     Number(element.style.getPropertyValue("--first-line-indent").replace("in", "")) * 1440,
-          //   renderHTML: (attributes) => {
-          //     if (!attributes.firstLineIndent) {
-          //       return {}
-          //     }
-          //
-          //     return {
-          //       style: `--first-line-indent: ${attributes.firstLineIndent / 1440}in`, // these are in twips and 1440 twip = 1inch
-          //     }
-          //   },
-          // },
-          computedRightIndent: {
-            default: 10,
-            renderHTML() {
-              return {}
-            },
-          },
-          rightIndent: {
-            default: 10,
-            parseHTML: (element) => {
-              return parseInt(element.style.paddingInlineEnd)
-            },
+          firstLineIndent: {
+            default: 0,
+            parseHTML: (element) => parseFloat(element.style.textIndent),
             renderHTML: (attributes) => {
-              if (!attributes.rightIndent) {
+              if (!attributes.firstLineIndent) {
                 return {}
               }
 
               return {
-                style: `padding-inline-end: ${attributes.rightIndent}px`, // these are in twips and 1440 twip = 1inch
+                style: `text-indent: ${attributes.firstLineIndent}pt`,
               }
             },
           },
-          computedLeftIndent: {
-            default: 10,
-            renderHTML() {
-              return {}
-            },
-          },
           leftIndent: {
-            default: 10,
-            parseHTML: (element) => parseInt(element.style.paddingInlineStart),
+            default: 0,
+            parseHTML: (element) => parseFloat(element.style.paddingLeft),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
               }
 
               return {
-                style: `padding-inline-start: ${attributes.leftIndent}px`, // these are in twips and 1440 twip = 1inch
+                style: `margin-left: ${attributes.leftIndent}pt`,
+              }
+            },
+          },
+          rightIndent: {
+            default: 0,
+            parseHTML: (element) => parseFloat(element.style.paddingRight),
+            renderHTML: (attributes) => {
+              if (!attributes.rightIndent) {
+                return {}
+              }
+
+              return {
+                style: `padding-right: ${attributes.rightIndent}pt`,
+              }
+            },
+          },
+        },
+      },
+      {
+        // handle indentation differently for list items
+        types: ["listItem"],
+        attributes: {
+          absoluteFirstLineIndent: {
+            default: 0,
+          },
+          firstLineIndent: {
+            default: cmToPoints(0.5),
+            parseHTML: (element) => parseFloat(element.style.paddingLeft),
+            renderHTML: (attributes) => {
+              if (!attributes.firstLineIndent) {
+                return {}
+              }
+
+              if (attributes.leftIndent < attributes.firstLineIndent) {
+                return {
+                  style: ``,
+                }
+              }
+
+              return {
+                style: `padding-left: calc(${attributes.leftIndent - attributes.firstLineIndent}pt - 0.75em)`,
+              }
+            },
+          },
+          absoluteLeftIndent: {
+            default: 0,
+          },
+          leftIndent: {
+            default: cmToPoints(1.25),
+            parseHTML: (element) => parseFloat(element.style.marginLeft),
+            renderHTML: (attributes) => {
+              if (!attributes.leftIndent) {
+                return {}
+              }
+
+              return {
+                style: `margin-left: calc(${attributes.firstLineIndent}pt + 0.75em)`,
+              }
+            },
+          },
+          rightIndent: {
+            default: 0,
+            parseHTML: (element) => parseFloat(element.style.paddingRight),
+            renderHTML: (attributes) => {
+              if (!attributes.rightIndent) {
+                return {}
+              }
+
+              return {
+                style: `padding-right: ${attributes.rightIndent}pt`,
               }
             },
           },
@@ -121,34 +172,98 @@ const Indentation = Extension.create({
       setIndent(options) {
         return ({ chain }) => {
           return chain()
-            .command(({ tr, state, dispatch }) => {
+            .command(({ tr, state }) => {
               let resolvedPos = state.selection.$from
               if (resolvedPos.pos === 0) {
                 return
               }
               let parentPos = resolvedPos.before()
-              const { leftIndent, rightIndent } = options
 
-              let computedRightIndent = 0
-              let computedLeftIndent = 0
-
-              for (let depth = resolvedPos.depth; depth > 1; depth--) {
-                computedLeftIndent += resolvedPos.node(depth)?.attrs?.leftIndent ?? 0
-                computedRightIndent += resolvedPos.node(depth)?.attrs?.rightIndent ?? 0
-              }
-
-              tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
               if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-                parentPos = resolvedPos.before(resolvedPos.depth - 1)
-                tr = applyIndent(tr, parentPos, { leftIndent, rightIndent, computedLeftIndent, computedRightIndent })
+                tr = applyIndent(tr, resolvedPos.before(resolvedPos.depth - 1), options)
+              } else {
+                tr = applyIndent(tr, parentPos, options)
               }
-              return dispatch(tr)
+              return true
             })
             .run()
         }
       },
     }
   },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        const { $anchor } = editor.state.selection
+        const isDirectChild = $anchor.node($anchor.depth - 1)?.type.name === "page"
+
+        if (!isDirectChild) {
+          return false
+        }
+
+        if (!isActive(editor.state, "paragraph")) {
+          return false
+        }
+
+        if (!isAtStartOfNode(editor.state)) {
+          return false
+        }
+
+        if (!isActive(editor.state, "paragraph", { leftIndent: 0, firstLineIndent: 0 })) {
+          return editor.commands.setIndent({ leftIndent: 0, firstLineIndent: 0 })
+        }
+
+        return false
+      },
+    }
+  },
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        appendTransaction(transactions, oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) {
+            return
+          }
+
+          const tr = newState.tr
+          applyIndents(tr, tr.doc)
+          return tr
+        },
+      }),
+    ]
+  },
 })
+
+function applyIndents(
+  tr: Transaction,
+  node: Node,
+  { firstLineIndent = 0, rightIndent = 0, leftIndent = 0 }: ApplyIndentArg = {},
+  parentPos = 0,
+  depth = 0,
+) {
+  node.descendants((node, pos) => {
+    if (node.type.name === "listItem") {
+      firstLineIndent += node.attrs.firstLineIndent
+      leftIndent += node.attrs.leftIndent
+      // absRight += rightIndent
+
+      const absPos = parentPos + pos + depth
+
+      tr.setNodeAttribute(absPos, "absoluteFirstLineIndent", firstLineIndent)
+      tr.setNodeAttribute(absPos, "absoluteLeftIndent", leftIndent)
+      // tr.setNodeAttribute(absPos, "absoluteRightIndent", absRight)
+
+      applyIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
+
+      firstLineIndent -= node.attrs.firstLineIndent
+      leftIndent -= node.attrs.leftIndent
+      // absRight -= rightIndent
+      return false
+    }
+    return ["orderedList", "bulletList", "page"].includes(node.type.name)
+  })
+}
 
 export default Indentation

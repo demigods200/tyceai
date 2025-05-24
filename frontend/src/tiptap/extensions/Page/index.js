@@ -1,6 +1,7 @@
 import { Node } from "@tiptap/core"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 
+import { cmToPixels } from "@/lib/docx/utils"
 import Component from "./Component"
 import { pageBreakPlugin } from "./page-break-plugin"
 
@@ -27,46 +28,47 @@ const Page = Node.create({
     })
   },
   addAttributes() {
+    // these units are in centimeters
     return {
       pageHeight: {
-        default: 842 * 1.5,
+        default: 29.7,
       },
       pageWidth: {
-        default: 595 * 1.5,
+        default: 21,
       },
       marginTop: {
-        default: 96,
+        default: 2.54,
         parseHTML: (element) => element.getAttribute("data-margin-top"),
         renderHTML: (attributes) => {
           return {
-            "data-margin-top": attributes.marginTop,
+            "data-margin-top": cmToPixels(attributes.marginTop),
           }
         },
       },
       marginBottom: {
-        default: 96,
+        default: 2.54,
         parseHTML: (element) => element.getAttribute("data-margin-bottom"),
         renderHTML: (attributes) => {
           return {
-            "data-margin-bottom": attributes.marginBottom,
+            "data-margin-bottom": cmToPixels(attributes.marginBottom),
           }
         },
       },
       marginLeft: {
-        default: 96,
+        default: 2.54,
         parseHTML: (element) => element.getAttribute("data-margin-left"),
         renderHTML: (attributes) => {
           return {
-            "data-margin-left": attributes.marginLeft,
+            "data-margin-left": cmToPixels(attributes.marginLeft),
           }
         },
       },
       marginRight: {
-        default: 96,
+        default: 2.54,
         parseHTML: (element) => element.getAttribute("data-margin-right"),
         renderHTML: (attributes) => {
           return {
-            "data-margin-right": attributes.marginRight,
+            "data-margin-right": cmToPixels(attributes.marginRight),
           }
         },
       },

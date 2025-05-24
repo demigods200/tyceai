@@ -1,7 +1,8 @@
 import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
+import CustomColor from "@/tiptap/extensions/CustomColor"
+import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
-import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
@@ -23,13 +24,13 @@ import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
-import CustomColor from "@/tiptap/extensions/CustomColor"
 
 const tiptapExtensions = [
   CustomDocument,
   StarterKit.configure({
     document: false,
   }),
+  Page,
   Underline,
   Link.configure({
     openOnClick: true,
@@ -49,18 +50,16 @@ const tiptapExtensions = [
   FontSize.configure({
     types: ["textStyle", "paragraph", "heading", "listItem"],
   }),
-  Indentation.configure({
-    types: ["heading", "paragraph", "listItem"],
-  }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
   Highlight,
   Superscript,
   Subscript,
-  Page,
   ExtendedList,
-  ListKeymap,
+  Indentation.configure({
+    types: ["heading", "paragraph"],
+  }),
   TextStyle,
   TextAlign.configure({
     defaultAlignment: "left",
@@ -90,11 +89,15 @@ export const readonlyExtension = [
     inline: true,
     allowBase64: true,
   }),
-  Color,
-  FontFamily,
+  Color.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
+  FontFamily.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
   FontSize,
   Indentation.configure({
-    types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+    types: ["heading", "paragraph", "listItem"],
   }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
