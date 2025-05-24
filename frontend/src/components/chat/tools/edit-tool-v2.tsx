@@ -54,6 +54,7 @@ export default function EditToolV2({
 
       {!isStreaming && (
         <Button
+          id="apply-edits-button"
           className="ml-auto"
           variant="primary"
           onClick={() => {

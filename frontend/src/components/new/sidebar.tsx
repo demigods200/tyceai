@@ -200,7 +200,7 @@ export default withSuspense(function Sidebar() {
               </Popover>
             </SidebarMenuItem>
 
-            <SidebarMenuItem>
+            <SidebarMenuItem id="files-sidebar-item">
               <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6" asChild>
                 <Link href="/files">
                   <IconFolder />

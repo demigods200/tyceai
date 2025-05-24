@@ -34,7 +34,7 @@ const DisplaySwitch = React.forwardRef<
   }, [mode])
 
   return (
-    <div className={cn("flex gap-2 items-center max-w-min", className)}>
+    <div id="display-switch" className={cn("flex gap-2 items-center max-w-min", className)}>
       <Switch.Root
         data-mode={modeState}
         checked={false}

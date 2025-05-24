@@ -5,12 +5,10 @@ import asyncio
 import logging
 from itertools import batched
 
-import boto3
 from fastapi import UploadFile
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from config import settings
 from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import engine
 from models.drive import ImportedFile
@@ -24,26 +22,26 @@ async def download_and_upload(
     user_id: str, folder_id: str, drive_file: ImportedFile, drive_service: GoogleDriveService
 ):
     """
-    Download file from google drive and upload it to s3
+    Download file from google drive and upload it to s3 and ingest it.
     """
-    drive_file.path = user_id + "/" + drive_file.path
-    session = async_sessionmaker(engine, expire_on_commit=False)()
-    s3_client = boto3.client(
-        "s3",
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_REGION,
-        endpoint_url=settings.s3_endpoint,
-    )
+    # Determine the S3 path (relative to user root)
+    # Example: drive_file.path = "knowledge-base-uploads/subfolder/filename.docx"
+    s3_path = "/".join(drive_file.path.split("/")[:-1])  # folder path without filename
+    filename = drive_file.path.split("/")[-1]
+
     file = drive_service.get_file(drive_file.file_id, drive_file.export)
-    s3_client.put_object(Bucket=settings.s3_bucket_name, Key=drive_file.path, Body=file)
-    # move file pointer to beginning of file
     file.seek(0)
-    file_copy = UploadFile(filename=drive_file.path.split("/")[-1], file=file)
-    knowledge_base_service = KnowledgeBaseService()
+    upload_file = UploadFile(filename=filename, file=file)
+
+    kb_service = KnowledgeBaseService()
     try:
-        logger.warning("ingesting document")
-        await knowledge_base_service.ingest_document(session, file_copy, drive_file.path)
+        await kb_service.upload_and_ingest_document(
+            user_id=user_id,
+            force=True,
+            path=s3_path,
+            file=upload_file,
+        )
+        session = async_sessionmaker(engine, expire_on_commit=False)()
         await session.execute(
             update(FileImportProgress)
             .where(FileImportProgress.file_id == folder_id, FileImportProgress.user_id == user_id)
@@ -51,7 +49,6 @@ async def download_and_upload(
         )
     except Exception as e:
         logger.error(e)
-        s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=drive_file.path)
         await session.execute(
             update(FileImportProgress)
             .where(FileImportProgress.file_id == folder_id, FileImportProgress.user_id == user_id)

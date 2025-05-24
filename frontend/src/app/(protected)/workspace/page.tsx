@@ -6,6 +6,7 @@ import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
 import Editor from "@/components/editor/Editor"
 import ComposeMessage from "@/components/new/compose-message"
+import { useOnboardingTour } from "@/components/new/onboarding-tour"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import ChatMessages from "./chat-messages"
 import DisplaySwitch from "./display-switch"
@@ -13,7 +14,7 @@ import DisplaySwitch from "./display-switch"
 const MIN_EDITOR_SIZE = 50
 const MAX_EDITOR_SIZE = 70
 
-export default function Chat({
+export default function Workspace({
   searchParams,
 }: {
   searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string }>
@@ -21,6 +22,8 @@ export default function Chat({
   const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading } = useChat()
+
+  useOnboardingTour()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
     let sizes = [65, 35]
@@ -68,7 +71,7 @@ export default function Chat({
           className="border-l border-l-gray-200"
           minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
-          <div className="pt-0 flex flex-col h-full">
+          <div id="chat-container" className="pt-0 flex flex-col h-full">
             <ChatMessages chatId={chatId} isStreaming={isLoading} />
             <div className="container max-w-4xl mx-auto p-4 pt-0">
               <ComposeMessage

@@ -5,7 +5,7 @@ import stripe
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import func, select
 
-from db.models import CreditGranted, CreditType, CreditUsed, User
+from db.models import CreditGranted, CreditStatus, CreditType, CreditUsed, User
 from db.session import DatabaseSession
 from utils.users import SupabaseUser
 
@@ -32,7 +32,7 @@ async def get_credits_summary(
     # Use db_user.stripe_customer_id for Stripe API
     subscriptions = stripe.Subscription.list(customer=db_user.stripe_customer_id, status="active")
     if not subscriptions.data:
-        raise HTTPException(status_code=402, detail="No active subscription found.")
+        raise HTTPException(status_code=402, detail="No active Stripe subscription found.")
     subscription = subscriptions.data[0]
     item = subscription["items"]["data"][0]
     period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
@@ -54,7 +54,7 @@ async def get_credits_summary(
         CreditUsed.credit_type == credit_type,
         CreditUsed.created_at >= period_start,
         CreditUsed.created_at < period_end,
-        CreditUsed.status == "completed",
+        CreditUsed.status == CreditStatus.completed,
     )
     used_result = await session.execute(used_query)
     credits_used = used_result.scalar() or 0

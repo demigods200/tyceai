@@ -5,8 +5,8 @@ import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
+import SignWithGoogle from "./sign-with-google"
 import SigninForm from "./signin-form"
-import SigninWithGoogle from "./signin-with-google"
 
 export default async function Signin() {
   const supabase = createServerComponentClient({ cookies })
@@ -32,7 +32,7 @@ export default async function Signin() {
           </Link>
         </p>
 
-        <SigninWithGoogle>Sign in with Google</SigninWithGoogle>
+        <SignWithGoogle>Sign in with Google</SignWithGoogle>
 
         <div className="flex items-center my-6">
           <div className="flex-1 h-px bg-[#e0e0e0]"></div>

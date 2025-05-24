@@ -36,14 +36,14 @@ class FileImportProgress(Base):
     failed_files: Mapped[int] = mapped_column(default=0, nullable=False)
     imported_files: Mapped[int] = mapped_column(default=0, nullable=False)
     total_files: Mapped[int] = mapped_column(default=1, nullable=False)
-    user_id: Mapped[str] = mapped_column(nullable=True)
+    user_id: Mapped[UUID] = mapped_column(nullable=True)
 
 
 class GoogleDriveCreds(Base):
     __tablename__: str = "google_drive_creds"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, nullable=False)
-    user_id: Mapped[str] = mapped_column(nullable=True)
+    user_id: Mapped[UUID] = mapped_column(nullable=True)
     access_token: Mapped[str] = mapped_column(nullable=False)
     refresh_token: Mapped[str] = mapped_column(nullable=False)
 
@@ -55,7 +55,6 @@ class KnowledgeBaseDocument(Base):
     file_path: Mapped[str] = mapped_column(Text, primary_key=True)
     id: Mapped[int] = mapped_column(Identity(always=True), nullable=False)
     file_name: Mapped[str] = mapped_column(Text, nullable=False)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
@@ -70,7 +69,7 @@ class Chat(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     name: Mapped[str] = mapped_column(default="")
     messages: Mapped[list["ChatMessage"]] = relationship("ChatMessage", back_populates="chat", cascade="all, delete")
-    user_id: Mapped[str] = mapped_column(nullable=False)
+    user_id: Mapped[UUID] = mapped_column(nullable=False)
 
 
 class ChatMessage(Base):

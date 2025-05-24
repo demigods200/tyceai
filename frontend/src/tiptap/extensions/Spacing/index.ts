@@ -214,6 +214,7 @@ const Spacing = Extension.create({
                   }
                   tr = tr.setNodeAttribute(pos, "lineSpacing", space)
                 }
+
               })
               return true
             })
