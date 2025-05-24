@@ -22,7 +22,7 @@ export function useOnboardingTour() {
         text: "Welcome to Tyce - the most powerful AI-native document editor.",
         buttons: [
           {
-            text: "Next",
+            text: "Get Started",
             action: function () {
               this.next()
             },
@@ -31,10 +31,10 @@ export function useOnboardingTour() {
       },
       {
         id: "compose",
-        text: "Interact with Tyce AI by typing in chat.",
+        text: "Interact with Tyce AI by typing in the Chat.",
         attachTo: {
           element: "#compose-message",
-          on: "top" as const,
+          on: "left" as const,
         },
         when: {
           show: () => {
@@ -95,7 +95,7 @@ export function useOnboardingTour() {
       },
       {
         id: "show-generation",
-        text: "Edits are generated in chat.",
+        text: "Edits are generated in chat. Select Apply to apply edits to the Editor.",
         attachTo: {
           element: "#chat-container",
           on: "left" as const,
@@ -119,46 +119,46 @@ export function useOnboardingTour() {
           },
         ],
       },
-      {
-        id: "show-apply-button",
-        text: "Apply edits to the Editor.",
-        attachTo: {
-          element: "#apply-edits-button",
-          on: "left" as const,
-        },
-        beforeShowPromise: () => {
-          return new Promise<void>((resolve) => {
-            const checkInterval = setInterval(() => {
-              const applyButton = document.getElementById("apply-edits-button")
-              if (applyButton) {
-                // Scroll the button into view before resolving
-                applyButton.scrollIntoView({ behavior: "smooth", block: "center" })
-                clearInterval(checkInterval)
-                // Give a short delay to allow scroll animation to finish
-                setTimeout(resolve, 350)
-              }
-            }, 100)
-          })
-        },
-        buttons: [
-          {
-            text: "Next",
-            action: function () {
-              const applyButton = document.getElementById("apply-edits-button")
-              if (applyButton) {
-                applyButton.click()
-              }
-              this.next()
-            },
-          },
-        ],
-      },
+      // {
+      //   id: "show-apply-button",
+      //   text: "Apply edits to the Editor.",
+      //   attachTo: {
+      //     element: "#apply-edits-button",
+      //     on: "left" as const,
+      //   },
+      //   beforeShowPromise: () => {
+      //     return new Promise<void>((resolve) => {
+      //       const checkInterval = setInterval(() => {
+      //         const applyButton = document.getElementById("apply-edits-button")
+      //         if (applyButton) {
+      //           // Scroll the button into view before resolving
+      //           applyButton.scrollIntoView({ behavior: "smooth", block: "center" })
+      //           clearInterval(checkInterval)
+      //           // Give a short delay to allow scroll animation to finish
+      //           setTimeout(resolve, 350)
+      //         }
+      //       }, 100)
+      //     })
+      //   },
+      //   buttons: [
+      //     {
+      //       text: "Next",
+      //       action: function () {
+      //         const applyButton = document.getElementById("apply-edits-button")
+      //         if (applyButton) {
+      //           applyButton.click()
+      //         }
+      //         this.next()
+      //       },
+      //     },
+      //   ],
+      // },
       {
         id: "show-edit-block",
         text: "Accept or Reject edits.",
         attachTo: {
           element: "#accept-reject-edits-button",
-          on: "bottom" as const,
+          on: "right" as const,
         },
         beforeShowPromise: () => {
           return new Promise<void>((resolve) => {
@@ -186,7 +186,7 @@ export function useOnboardingTour() {
       },
       {
         id: "search",
-        text: "Search for documents from your Files.",
+        text: "Search for relevant information from your Files.",
         attachTo: {
           element: "#search-toggle",
           on: "left" as const,
@@ -201,8 +201,8 @@ export function useOnboardingTour() {
         ],
       },
       {
-        id: "toggle-views",
-        text: "Toggle between Chat, Editor, and split views.",
+        id: "switch-views",
+        text: "Switch between Chat, Editor, and split views.",
         attachTo: {
           element: "#display-switch",
           on: "left" as const,
@@ -218,7 +218,7 @@ export function useOnboardingTour() {
       },
       {
         id: "files",
-        text: "Upload files to Search them and Add to Tyce's Context.",
+        text: "Upload files to Search and Generate new documents with context from your Files.",
         attachTo: {
           element: "#files-sidebar-item",
           on: "right" as const,
