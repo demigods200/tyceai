@@ -72,7 +72,10 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
-    # 'invoice.paid' is triggered when a payment is made, including the free $0 subscriptions
+    logger.info(f"Webhook event: {event['type']}")
+
+    # 'invoice.paid' is triggered when a payment is made on the Invoice
+    # catch only paid invoices, even though `invoice.paid` might be triggered for $0 subscription too
     if event["type"] == "invoice.paid":
         invoice = event["data"]["object"]
         customer_id = invoice["customer"]
@@ -91,21 +94,82 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
             period_start = datetime.fromtimestamp(line["period"]["start"], tz=timezone.utc)
             period_end = datetime.fromtimestamp(line["period"]["end"], tz=timezone.utc)
 
-            credit = CreditGranted(
-                user_id=str(user.id),
-                amount=amount,
-                grant_type=grant_type,
-                credit_type=CreditType.chat,
-                period_start=period_start,
-                period_end=period_end,
+            # Check if credit already exists
+            existing_credit = await session.scalar(
+                select(CreditGranted).where(
+                    CreditGranted.user_id == str(user.id),
+                    CreditGranted.period_start == period_start,
+                    CreditGranted.period_end == period_end,
+                    CreditGranted.credit_type == CreditType.chat,
+                )
             )
-            session.add(credit)
-            await session.commit()
+
+            if not existing_credit:
+                credit = CreditGranted(
+                    user_id=str(user.id),
+                    amount=amount,
+                    grant_type=grant_type,
+                    credit_type=CreditType.chat,
+                    period_start=period_start,
+                    period_end=period_end,
+                )
+                session.add(credit)
+                await session.commit()
+                logger.info(f"Granted {amount} credits via webhook to user {user.id}")
         else:
             logger.error(f"User not found for customer_id: {customer_id}, couldn't assign CreditGrant!")
             sentry_sdk.capture_message(
                 f"User not found for customer_id: {customer_id}, could not assign CreditGrant on invoice.paid event!"
             )
+
+    # Handle free $0 subscription updates
+    # TODO: test thoroughly and handle edge cases
+    elif event["type"] == "customer.subscription.updated":
+        invoice = event["data"]["object"]
+        customer_id = invoice["customer"]
+        # Find user by stripe_customer_id
+        user = await session.scalar(select(User).where(User.stripe_customer_id == customer_id))
+        if user:
+            line = invoice["lines"]["data"][0]
+            quantity = line["quantity"]
+            price_id = line["pricing"]["price_details"]["price"]
+            if price_id == settings.STRIPE_FREE_PRICE_ID:
+                amount = settings.FREE_PRICE_CREDITS * quantity
+                grant_type = GrantType.free
+            else:
+                amount = settings.PAID_PRICE_CREDITS * quantity
+                grant_type = GrantType.paid
+                return JSONResponse(status_code=200, content={"status": "success"})
+            period_start = datetime.fromtimestamp(line["period"]["start"], tz=timezone.utc)
+            period_end = datetime.fromtimestamp(line["period"]["end"], tz=timezone.utc)
+
+            # Check if credit already exists
+            existing_credit = await session.scalar(
+                select(CreditGranted).where(
+                    CreditGranted.user_id == str(user.id),
+                    CreditGranted.period_start == period_start,
+                    CreditGranted.period_end == period_end,
+                    CreditGranted.credit_type == CreditType.chat,
+                )
+            )
+
+            if not existing_credit:
+                credit = CreditGranted(
+                    user_id=str(user.id),
+                    amount=amount,
+                    grant_type=grant_type,
+                    credit_type=CreditType.chat,
+                    period_start=period_start,
+                    period_end=period_end,
+                )
+
+                session.add(credit)
+                await session.commit()
+                logger.info(f"Granted {amount} credits via webhook to user {user.id}")
+            else:
+                logger.info(f"Credit already exists for user {user.id} subscription period")
+        else:
+            logger.error(f"User not found for customer_id: {customer_id} in subscription.")
 
     return JSONResponse(status_code=200, content={"status": "success"})
 

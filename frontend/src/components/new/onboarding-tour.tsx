@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react"
 import Shepherd from "shepherd.js"
 
 import "shepherd.js/dist/css/shepherd.css"
+import "./shepherd-custom.css"
 
 declare global {
   interface Window {
@@ -22,7 +23,7 @@ export function useOnboardingTour() {
         text: "Welcome to Tyce - the most powerful AI-native document editor.",
         buttons: [
           {
-            text: "Next",
+            text: "Get Started",
             action: function () {
               this.next()
             },
@@ -31,10 +32,10 @@ export function useOnboardingTour() {
       },
       {
         id: "compose",
-        text: "Interact with Tyce AI by typing in chat.",
+        text: "Interact with Tyce AI by typing in the Chat.",
         attachTo: {
           element: "#compose-message",
-          on: "top" as const,
+          on: "left" as const,
         },
         when: {
           show: () => {
@@ -95,50 +96,69 @@ export function useOnboardingTour() {
       },
       {
         id: "show-generation",
-        text: "Edits are generated in chat.",
+        text: "Edits are generated in chat. Select Apply to apply edits to the Editor.",
         attachTo: {
           element: "#chat-container",
           on: "left" as const,
         },
-        buttons: [
-          {
-            text: "Next",
-            action: function () {
+        when: {
+          show: function () {
+            // Disable the Next button and show a loading state until the Apply button appears
+            const nextBtn = this.el?.querySelector(".shepherd-button") as HTMLButtonElement | null
+            if (nextBtn) {
+              nextBtn.setAttribute("disabled", "true")
+              nextBtn.classList.add("opacity-50", "cursor-not-allowed")
+              nextBtn.textContent = "Generating..."
+            }
+
+            const step = this as Shepherd.Step & {
+              _applyPoll?: ReturnType<typeof setInterval>
+              _scrollPoll?: ReturnType<typeof setInterval>
+            }
+
+            // Auto-scroll the chat during generation
+            const scrollToBottom = () => {
+              // Find the chat scroll container - it's inside the ScrollArea component
+              const chatContainer = document.querySelector("#chat-container [data-radix-scroll-area-viewport]")
+              if (chatContainer) {
+                chatContainer.scrollTop = chatContainer.scrollHeight
+              }
+            }
+
+            // Start auto-scrolling immediately and continue every 500ms
+            scrollToBottom()
+            step._scrollPoll = setInterval(scrollToBottom, 500)
+
+            // Poll for the Apply button and enable Next once it exists
+            step._applyPoll = setInterval(() => {
+              // Continue scrolling during generation
+              scrollToBottom()
+
               const applyButton = document.getElementById("apply-edits-button")
-              if (applyButton) {
-                this.next()
-              } else {
-                // Optional: Give user feedback, e.g., shake the button
-                const el = this.el?.querySelector(".shepherd-button")
-                if (el) {
-                  el.classList.add("animate-shake")
-                  setTimeout(() => el.classList.remove("animate-shake"), 500)
+              if (applyButton && nextBtn && step._applyPoll) {
+                clearInterval(step._applyPoll)
+                // Stop auto-scrolling when generation is complete
+                if (step._scrollPoll) {
+                  clearInterval(step._scrollPoll)
                 }
+                nextBtn.removeAttribute("disabled")
+                nextBtn.classList.remove("opacity-50", "cursor-not-allowed")
+                nextBtn.textContent = "Next"
               }
-            },
+            }, 300)
           },
-        ],
-      },
-      {
-        id: "show-apply-button",
-        text: "Apply edits to the Editor.",
-        attachTo: {
-          element: "#apply-edits-button",
-          on: "left" as const,
-        },
-        beforeShowPromise: () => {
-          return new Promise<void>((resolve) => {
-            const checkInterval = setInterval(() => {
-              const applyButton = document.getElementById("apply-edits-button")
-              if (applyButton) {
-                // Scroll the button into view before resolving
-                applyButton.scrollIntoView({ behavior: "smooth", block: "center" })
-                clearInterval(checkInterval)
-                // Give a short delay to allow scroll animation to finish
-                setTimeout(resolve, 350)
-              }
-            }, 100)
-          })
+          hide: function () {
+            const step = this as Shepherd.Step & {
+              _applyPoll?: ReturnType<typeof setInterval>
+              _scrollPoll?: ReturnType<typeof setInterval>
+            }
+            if (step._applyPoll) {
+              clearInterval(step._applyPoll)
+            }
+            if (step._scrollPoll) {
+              clearInterval(step._scrollPoll)
+            }
+          },
         },
         buttons: [
           {
@@ -147,8 +167,10 @@ export function useOnboardingTour() {
               const applyButton = document.getElementById("apply-edits-button")
               if (applyButton) {
                 applyButton.click()
+                this.next()
+              } else {
+                console.error("Apply button not found")
               }
-              this.next()
             },
           },
         ],
@@ -158,7 +180,7 @@ export function useOnboardingTour() {
         text: "Accept or Reject edits.",
         attachTo: {
           element: "#accept-reject-edits-button",
-          on: "bottom" as const,
+          on: "right" as const,
         },
         beforeShowPromise: () => {
           return new Promise<void>((resolve) => {
@@ -186,7 +208,7 @@ export function useOnboardingTour() {
       },
       {
         id: "search",
-        text: "Search for documents from your Files.",
+        text: "Search for relevant information from your Files.",
         attachTo: {
           element: "#search-toggle",
           on: "left" as const,
@@ -201,8 +223,8 @@ export function useOnboardingTour() {
         ],
       },
       {
-        id: "toggle-views",
-        text: "Toggle between Chat, Editor, and split views.",
+        id: "switch-views",
+        text: "Switch between Chat, Editor, and split views.",
         attachTo: {
           element: "#display-switch",
           on: "left" as const,
@@ -218,7 +240,7 @@ export function useOnboardingTour() {
       },
       {
         id: "files",
-        text: "Upload files to Search them and Add to Tyce's Context.",
+        text: "Upload files to Search and Generate new documents with context from your Files.",
         attachTo: {
           element: "#files-sidebar-item",
           on: "right" as const,
@@ -242,6 +264,7 @@ export function useOnboardingTour() {
       defaultStepOptions: {
         cancelIcon: { enabled: true },
         canClickTarget: false,
+        classes: "shepherd-theme-tyce",
       },
       useModalOverlay: true,
     }),
@@ -265,6 +288,24 @@ export function useOnboardingTour() {
     const tour = new Shepherd.Tour(tourOptions)
     window.shepherdTour = tour
     tour.addSteps(steps)
+
+    // Add step counter in "X of Y" format
+    tour.on("show", (event) => {
+      const currentStep = event.step
+      const currentStepIndex = tour.steps.indexOf(currentStep)
+      const totalSteps = tour.steps.length
+      const stepCounter = `${currentStepIndex + 1} of ${totalSteps}`
+
+      setTimeout(() => {
+        const footer = currentStep.el?.querySelector('.shepherd-footer')
+        if (footer && !footer.querySelector('.shepherd-step-counter')) {
+          const counterEl = document.createElement('div')
+          counterEl.className = 'shepherd-step-counter'
+          counterEl.textContent = stepCounter
+          footer.insertBefore(counterEl, footer.firstChild)
+        }
+      }, 0)
+    })
 
     tour.on("cancel", () => {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
