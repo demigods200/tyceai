@@ -100,59 +100,80 @@ export function useOnboardingTour() {
           element: "#chat-container",
           on: "left" as const,
         },
+        when: {
+          show: function () {
+            // Disable the Next button and show a loading state until the Apply button appears
+            const nextBtn = this.el?.querySelector(".shepherd-button") as HTMLButtonElement | null
+            if (nextBtn) {
+              nextBtn.setAttribute("disabled", "true")
+              nextBtn.classList.add("opacity-50", "cursor-not-allowed")
+              nextBtn.textContent = "Generating..."
+            }
+
+            const step = this as Shepherd.Step & {
+              _applyPoll?: ReturnType<typeof setInterval>
+              _scrollPoll?: ReturnType<typeof setInterval>
+            }
+
+            // Auto-scroll the chat during generation
+            const scrollToBottom = () => {
+              // Find the chat scroll container - it's inside the ScrollArea component
+              const chatContainer = document.querySelector("#chat-container [data-radix-scroll-area-viewport]")
+              if (chatContainer) {
+                chatContainer.scrollTop = chatContainer.scrollHeight
+              }
+            }
+
+            // Start auto-scrolling immediately and continue every 500ms
+            scrollToBottom()
+            step._scrollPoll = setInterval(scrollToBottom, 500)
+
+            // Poll for the Apply button and enable Next once it exists
+            step._applyPoll = setInterval(() => {
+              // Continue scrolling during generation
+              scrollToBottom()
+
+              const applyButton = document.getElementById("apply-edits-button")
+              if (applyButton && nextBtn && step._applyPoll) {
+                clearInterval(step._applyPoll)
+                // Stop auto-scrolling when generation is complete
+                if (step._scrollPoll) {
+                  clearInterval(step._scrollPoll)
+                }
+                nextBtn.removeAttribute("disabled")
+                nextBtn.classList.remove("opacity-50", "cursor-not-allowed")
+                nextBtn.textContent = "Next"
+              }
+            }, 300)
+          },
+          hide: function () {
+            const step = this as Shepherd.Step & {
+              _applyPoll?: ReturnType<typeof setInterval>
+              _scrollPoll?: ReturnType<typeof setInterval>
+            }
+            if (step._applyPoll) {
+              clearInterval(step._applyPoll)
+            }
+            if (step._scrollPoll) {
+              clearInterval(step._scrollPoll)
+            }
+          },
+        },
         buttons: [
           {
             text: "Next",
             action: function () {
               const applyButton = document.getElementById("apply-edits-button")
               if (applyButton) {
+                applyButton.click()
                 this.next()
               } else {
-                // Optional: Give user feedback, e.g., shake the button
-                const el = this.el?.querySelector(".shepherd-button")
-                if (el) {
-                  el.classList.add("animate-shake")
-                  setTimeout(() => el.classList.remove("animate-shake"), 500)
-                }
+                console.error("Apply button not found")
               }
             },
           },
         ],
       },
-      // {
-      //   id: "show-apply-button",
-      //   text: "Apply edits to the Editor.",
-      //   attachTo: {
-      //     element: "#apply-edits-button",
-      //     on: "left" as const,
-      //   },
-      //   beforeShowPromise: () => {
-      //     return new Promise<void>((resolve) => {
-      //       const checkInterval = setInterval(() => {
-      //         const applyButton = document.getElementById("apply-edits-button")
-      //         if (applyButton) {
-      //           // Scroll the button into view before resolving
-      //           applyButton.scrollIntoView({ behavior: "smooth", block: "center" })
-      //           clearInterval(checkInterval)
-      //           // Give a short delay to allow scroll animation to finish
-      //           setTimeout(resolve, 350)
-      //         }
-      //       }, 100)
-      //     })
-      //   },
-      //   buttons: [
-      //     {
-      //       text: "Next",
-      //       action: function () {
-      //         const applyButton = document.getElementById("apply-edits-button")
-      //         if (applyButton) {
-      //           applyButton.click()
-      //         }
-      //         this.next()
-      //       },
-      //     },
-      //   ],
-      // },
       {
         id: "show-edit-block",
         text: "Accept or Reject edits.",

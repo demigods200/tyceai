@@ -73,7 +73,7 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
     )
     result = await session.scalars(stmt)
     chat_messages = result.all()
-    if chat_messages and chat_messages[0].chat.user_id != current_user.id:
+    if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat_messages
 
