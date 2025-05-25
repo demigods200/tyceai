@@ -129,6 +129,8 @@ const Indentation = Extension.create({
                 }
               }
 
+              // for first line indent we can only set gap between list marker and text. so this calculates that gap
+              // 0.75em is for minimum gap between list marker and text
               return {
                 style: `padding-left: calc(${attributes.leftIndent - attributes.firstLineIndent}pt - 0.75em)`,
               }
@@ -145,6 +147,7 @@ const Indentation = Extension.create({
                 return {}
               }
 
+              // 0.75em is for minimum gap between list marker and text
               return {
                 style: `margin-left: calc(${attributes.firstLineIndent}pt + 0.75em)`,
               }

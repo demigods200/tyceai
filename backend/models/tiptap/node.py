@@ -142,6 +142,9 @@ class ListItem(CustomModel):
     def normalize_indentation(
         self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
     ):
+        """
+        Convert absolute indentation to relative
+        """
         self.attrs.leftIndent = self.attrs.absoluteLeftIndent or 0 - absolute_left
         self.attrs.rightIndent = self.attrs.absoluteRightIndent or 0 - absolute_right
         self.attrs.firstLineIndent = self.attrs.absoluteFirstLineIndent or 0 - absolute_first_line

@@ -49,6 +49,9 @@ class LLMJSONSchemaGenerator(GenerateJsonSchema):
 
 class CustomModel(BaseModel):
     def merge_with(self, other: Self):
+        """
+        Merge attrs with other model attrs
+        """
         for field in other.model_fields_set:
             value = getattr(other, field)
             if value is not None:
@@ -56,6 +59,9 @@ class CustomModel(BaseModel):
 
     @classmethod
     def from_(cls, other: "CustomModel", **kwargs) -> Self:
+        """
+        Create model from other model if they have same fields
+        """
         data = other.model_dump()
         return cls.model_validate(data | kwargs)
 

@@ -16,6 +16,8 @@ export default function Ruler() {
   const { $anchor } = editor.state.selection
   const node = $anchor.node($anchor.depth)
   const parentNode = $anchor.node($anchor.depth - 1)
+
+  // do not allow changing indentation if inside table
   const isTable = editor.isActive("table")
 
   const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild.attrs // in cms
@@ -24,13 +26,14 @@ export default function Ruler() {
     rightIndent = 0 // in pts
 
   if (["paragraph", "heading"].includes(node.type.name)) {
-    ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
+    ; ({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
+    // for paragraph and heading firstLineIndent is relative to leftIndent
     firstLineIndent += leftIndent
   }
 
   if (parentNode?.type.name === "listItem") {
     // list items needs special care for first line and left indent
-    ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent, rightIndent } = parentNode.attrs)
+    ; ({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent, rightIndent } = parentNode.attrs)
   }
 
   // We increment by 0.25
@@ -48,6 +51,7 @@ export default function Ruler() {
   return (
     <div className="w-min relative">
       <div style={{ width: cmToPixels(pageWidth), WebkitUserSelect: "none" }}>
+        {/* Ruler */}
         <div
           className="flex pt-2 overflow-hidden items-end relative select-none"
           style={{ gap: cmToPixels(stopWidth) - 1 }}>
@@ -67,6 +71,8 @@ export default function Ruler() {
                 orientation="vertical"></Separator>
             </div>
           ))}
+
+          {/* First Line Indent Start */}
           <div
             ref={hangingRef}
             className={cn(
@@ -76,7 +82,7 @@ export default function Ruler() {
             style={{
               left: cmToPixels(firstLineIndentBoundary * stopWidth) - 1,
             }}
-            onMouseDown={function (e) {
+            onMouseDown={function(e) {
               e.stopPropagation()
               const startX = e.clientX
               const startLeft = cmToPixels(firstLineIndentBoundary * stopWidth)
@@ -88,6 +94,8 @@ export default function Ruler() {
               const handleMouseMove = (moveEvent: MouseEvent) => {
                 const deltaX = moveEvent.clientX - startX
                 newPosition = Math.round((startLeft + deltaX) / cmToPixels(stopWidth)) * cmToPixels(stopWidth)
+
+                // updating position of ui elements
                 hangingRef.current.style.left = newPosition - 0.5 + "px"
                 guideRef.current.style.left = newPosition - 1.05 + "px"
               }
@@ -97,10 +105,10 @@ export default function Ruler() {
                 guideRef.current.style.left = null
                 if (editor.isEditable) {
                   let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
-                  if (parentNode.type.name !== "listItem") {
-                    newIndent -= leftIndent
-                  } else {
+                  if (parentNode.type.name === "listItem") {
                     newIndent -= firstLineIndent - parentNode.attrs.firstLineIndent
+                  } else {
+                    newIndent -= leftIndent
                   }
                   editor.chain().focus().setIndent({ firstLineIndent: newIndent }).run()
                 }
@@ -111,6 +119,9 @@ export default function Ruler() {
               document.addEventListener("mousemove", handleMouseMove)
               document.addEventListener("mouseup", handleMouseUp)
             }}></div>
+          {/* First Line Indent End */}
+
+          {/* Left Indent Start */}
           <div
             ref={leftRef}
             className={cn(
@@ -120,7 +131,7 @@ export default function Ruler() {
             style={{
               left: cmToPixels(leftIndentBoundary * stopWidth) - 0.75,
             }}
-            onMouseDown={function (e) {
+            onMouseDown={function(e) {
               e.stopPropagation()
               const startX = e.clientX
               const startLeft = cmToPixels(leftIndentBoundary * stopWidth)
@@ -137,6 +148,7 @@ export default function Ruler() {
                   0,
                   Math.round((startLeft + deltaX) / cmToPixels(stopWidth)) * cmToPixels(stopWidth),
                 )
+                // when adjusting left indent you also need to update first line indent
                 hangingNewPos = Math.max(
                   0,
                   Math.round((startHanging + deltaX) / cmToPixels(stopWidth)) * cmToPixels(stopWidth),
@@ -144,6 +156,8 @@ export default function Ruler() {
                 if (parentNode.type.name === "listItem") {
                   hangingNewPos = newPosition - ptToPixels(leftIndent) + ptToPixels(firstLineIndent)
                 }
+
+                // updating position of ui elements
                 hangingRef.current.style.left = hangingNewPos - 1 + "px"
                 leftRef.current.style.left = newPosition - 0.75 + "px"
                 guideRef.current.style.left = newPosition - 1 + "px"
@@ -171,13 +185,16 @@ export default function Ruler() {
             }}>
             <IconCaretUpFilled className="rotate-180 text-blue-500 fill-blue-500" size={16} />
           </div>
+          {/* Left Indent End */}
+
+          {/* Right Indent Start */}
           <div
             ref={rightRef}
             className={cn("absolute translate-y-1/4 translate-x-1/2 cursor-ew-resize select-none", isTable && "hidden")}
             style={{
               right: cmToPixels(rightIndentBoundary * stopWidth) + 0.75,
             }}
-            onMouseDown={function (e) {
+            onMouseDown={function(e) {
               e.stopPropagation()
               const startX = e.clientX
               const startRight = cmToPixels(rightIndentBoundary * stopWidth)
@@ -192,6 +209,8 @@ export default function Ruler() {
                   0,
                   Math.round((startRight + deltaX) / cmToPixels(stopWidth)) * cmToPixels(stopWidth),
                 )
+
+                // updating position of ui elements
                 rightRef.current.style.right = newPosition + 0.75 + "px"
                 guideRef.current.style.right = newPosition + 1.05 + "px"
               }
@@ -212,8 +231,10 @@ export default function Ruler() {
             }}>
             <IconCaretUpFilled className="rotate-180 text-blue-500 fill-blue-500" size={16} />
           </div>
+          {/* Right Indent End */}
         </div>
       </div>
+      {/* Guide (only shown while adjusting indentation) */}
       <Separator
         ref={guideRef}
         orientation="vertical"
