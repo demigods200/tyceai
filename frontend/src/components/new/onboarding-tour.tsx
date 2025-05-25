@@ -107,7 +107,7 @@ export function useOnboardingTour() {
             const nextBtn = this.el?.querySelector(".shepherd-button") as HTMLButtonElement | null
             if (nextBtn) {
               nextBtn.setAttribute("disabled", "true")
-              nextBtn.classList.add("opacity-50", "cursor-not-allowed")
+              nextBtn.classList.add("opacity-50", "cursor-not-allowed", "hover:cursor-not-allowed")
               nextBtn.textContent = "Generating..."
             }
 

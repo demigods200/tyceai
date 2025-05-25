@@ -17,6 +17,7 @@ from utils.users import DBUser
 logger = logging.getLogger(__name__)
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
+stripe.api_version = settings.STRIPE_API_VERSION
 
 
 class TokenUsageLogger(CustomLogger):

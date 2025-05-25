@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     STRIPE_FREE_PRICE_ID: str
     STRIPE_PAID_PRICE_ID: str
     STRIPE_WEBHOOK_SECRET: str
+    STRIPE_API_VERSION: str = "2025-04-30.basil"
 
     FREE_PRICE_CREDITS: int
     PAID_PRICE_CREDITS: int
