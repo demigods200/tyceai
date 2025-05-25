@@ -14,11 +14,11 @@ from models.document import (
     GenerateDocumentResponse,
     ImportDocumentResponse,
 )
-from services.document_parser import DocumentParser
+from services.document_parser.parser import DocumentParser
 from services.document_service import DocumentService
 from services.file_extraction_service import FileExtraction
 from utils.files import TyceFile
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False)
 

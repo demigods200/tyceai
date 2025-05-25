@@ -31,7 +31,9 @@ dependencies = [
     "pydantic-settings>=2.7.1",
     "pypdf>=5.4.0",
     "python-multipart>=0.0.20",
+    "sentry-sdk[fastapi,sqlalchemy]>=2.29.1",
     "sqlalchemy[asyncio]>=2",
+    "stripe>=12.1.0",
     "supabase>=2.13.0",
     "torch>=2.6.0",
     "torchvision>=0.21.0",
@@ -62,6 +64,7 @@ dev = [
     "pytest-asyncio>=0.25.3",
     "google-api-python-client-stubs>=1.29.0",
     "alembic>=1.15.1",
+    "types-lxml>=2025.3.30",
 ]
 
 [tool.black]

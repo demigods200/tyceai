@@ -65,10 +65,10 @@ export default function PredefinedStyleSelector() {
       onValueChange={(style) => {
         const node = styles.find((s) => s.label === style)
         if (node.type === "heading") {
-          editor.chain().focus().setHeading(node.attrs).run()
+          editor.chain().focus().setHeading(node.attrs).selectParentNode().unsetAllMarks().run()
         }
         if (node.type === "paragraph") {
-          editor.chain().focus().setParagraph().run()
+          editor.chain().focus().setParagraph().selectParentNode().unsetAllMarks().run()
         }
       }}>
       <ToggleGroupItem

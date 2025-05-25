@@ -23,7 +23,6 @@ class KnowledgeBaseDocumentResponse(BaseModel):
     id: int
     score: float
     file_name: str
-    title: str
     content: str
 
 

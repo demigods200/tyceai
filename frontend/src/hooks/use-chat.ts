@@ -32,6 +32,13 @@ export function useChat() {
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
     // Add the user message to the conversation history
     queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
+    setTimeout(() => {
+      const userNodes = document.querySelectorAll("[data-type='user']")
+      const lastUserNode = userNodes.item(userNodes.length - 1)
+      if (lastUserNode) {
+        lastUserNode.scrollIntoView({ block: "start" })
+      }
+    })
 
     const throttledFn = throttle((message: ChatMessage) => {
       queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
@@ -87,7 +94,29 @@ export function useChat() {
         }, 1000)
       }
     } catch (err) {
-      console.log("Error sending message:", err)
+      let displayErrorMessage = "There was an error with your request. Try again."
+      let displayErrorCode = null
+
+      displayErrorCode = err.response?.status
+      try {
+        const errorData = await err.response?.json()
+        if (errorData && errorData.detail && displayErrorCode === 402) {
+          displayErrorMessage = errorData.detail
+        }
+      } catch (parseError) {
+        console.log("Error parsing error data:", parseError)
+      }
+
+      // Instead of updating the user message, add a new error message
+      queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
+        old.concat({
+          id: crypto.randomUUID(),
+          role: "error",
+          error_code: displayErrorCode,
+          error_message: displayErrorMessage,
+          content: "",
+        }),
+      )
     } finally {
       setLoading(false)
     }

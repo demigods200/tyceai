@@ -1,10 +1,19 @@
 "use client"
 
-import type { AssistantMessage, ChatMessage, ToolMessage as ToolMessageType, UserMessage } from "@/types/chat"
+import { useRouter } from "next/navigation"
+import type {
+  AssistantMessage,
+  ChatMessage,
+  ErrorMessage,
+  ToolMessage as ToolMessageType,
+  UserMessage,
+} from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
 
 import { cn } from "@/lib/utils"
+import TyceIcon from "../shared/tyce-icon"
+import { Button } from "../ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
@@ -18,7 +27,11 @@ type Props<T extends ChatMessage["role"]> = T extends "assistant"
   ? AssistantMessageProps
   : T extends "user"
     ? UserMessage
-    : ToolMessageProps
+    : T extends "tool"
+      ? ToolMessageProps
+      : T extends "error"
+        ? ErrorMessage
+        : never
 
 export default function Message<T extends ChatMessage["role"]>(
   props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },
@@ -36,10 +49,13 @@ export default function Message<T extends ChatMessage["role"]>(
   if (props.role === "tool") {
     return <ToolMessage {...props} />
   }
+  if (props.role === "error") {
+    return <ErrorMessage {...props} />
+  }
   throw new Error(`Unsupported message role`)
 }
 
-function AssistantMessage({ content, toolResponseContent, isStreaming }: AssistantMessageProps) {
+function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }: AssistantMessageProps) {
   if (!content) {
     return null
   }
@@ -47,21 +63,27 @@ function AssistantMessage({ content, toolResponseContent, isStreaming }: Assista
   return (
     <div
       className={cn(
-        "flex items-center gap-4 p-4 bg-white rounded-2xl border-2 border-white",
+        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white",
         toolResponseContent && "pt-0",
+        isLast && "min-h-[calc(100dvh_-_320px)]",
       )}>
       <div className="flex flex-col gap-6 w-full items-start">
-        <ChatMarkdown>{content}</ChatMarkdown>
-        {toolResponseContent && !isStreaming && <SourcePreview>{toolResponseContent}</SourcePreview>}
+        <div>
+          <ChatMarkdown>{content}</ChatMarkdown>
+          {isStreaming && isLast && (
+            <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+          )}
+        </div>
+        {toolResponseContent && (!isLast || !isStreaming) && <SourcePreview>{toolResponseContent}</SourcePreview>}
       </div>
     </div>
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name }: UserMessage) {
+function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name, isLast }: UserMessage) {
   return (
-    <div className="flex items-center gap-4 p-4 rounded-2xl bg-[#F6F6F8] max-w-max ml-auto border-2 border-white">
-      <div className="flex flex-col">
+    <div data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
+      <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
         <div>{content}</div>
         {document_name && (
           <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
@@ -99,6 +121,32 @@ function UserMessage({ content, inline_context, attachments: attachmentFiles, do
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+function ErrorMessage({ error_code, error_message }: ErrorMessage) {
+  const router = useRouter()
+  const isPaymentRequired = error_code === 402
+  return (
+    <div className="flex flex-col gap-2 items-end">
+      {isPaymentRequired ? (
+        <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 max-w-xs w-full ml-auto">
+          <p className="text-sm text-red-700 text-center">
+            You&apos;ve run out of credits. Please purchase more to continue.
+          </p>
+          <Button
+            variant="outline"
+            className="bg-transparent border-red-700 text-red-700 font-medium hover:bg-red-700 hover:text-white w-full"
+            onClick={() => router.push("/profile")}>
+            Buy Credits
+          </Button>
+        </div>
+      ) : error_message ? (
+        <div className="w-full p-2 mt-1 rounded-2xl bg-red-100 border border-red-200 text-red-700 text-sm max-w-xs text-center ml-auto">
+          {error_message}
+        </div>
+      ) : null}
     </div>
   )
 }

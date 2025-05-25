@@ -18,9 +18,6 @@ class Settings(BaseSettings):
     AWS_REGION: str
     S3_BUCKET_NAME_PREFIX: str = "tyce"
 
-    S3_MODEL_ARTIFACTS_PATH: str = "model_artifacts"
-    LOCAL_MODEL_ARTIFACTS_PATH: str = "/model_artifacts"  # Docling expects this path exactly!
-
     # Database Connection Settings
     DATABASE_URL: str | None = None
     POSTGRES_USER: str
@@ -39,6 +36,20 @@ class Settings(BaseSettings):
     # Supabase
     SUPABASE_URL: str
     SUPABASE_SECRET: str
+
+    # Stripe
+    STRIPE_SECRET_KEY: str
+    STRIPE_FREE_PRICE_ID: str
+    STRIPE_PAID_PRICE_ID: str
+    STRIPE_WEBHOOK_SECRET: str
+    STRIPE_API_VERSION: str = "2025-04-30.basil"
+
+    FREE_PRICE_CREDITS: int
+    PAID_PRICE_CREDITS: int
+    PAID_PRICE: float
+
+    SENTRY_DSN: str
+    SENTRY_AUTH_TOKEN: str  # (Optional) for Sentry stack traces with source maps
 
     class Config:
         case_sensitive = True

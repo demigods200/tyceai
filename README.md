@@ -33,6 +33,11 @@ To stop docker containers and delete named volumes, run with `-v` flag:
 docker compose down -v
 ```
 
+To listen to Stripe webhook events:
+```bash
+stripe listen --forward-to localhost:8000/stripe/webhook
+```
+
 ## Development Workflow
 
 ```mermaid

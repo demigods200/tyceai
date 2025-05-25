@@ -1,5 +1,22 @@
 import { Extension } from "@tiptap/react"
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    fontSize: {
+      /**
+       * Add spacing before and after paragraph
+       * @example editor.commands.setFontSize()
+       */
+      setFontSize: (fontSize: number) => ReturnType
+      /**
+       * Add line spacing
+       * @example editor.commands.unsetFontSize()
+       */
+      unsetFontSize: () => ReturnType
+    }
+  }
+}
+
 const FontSize = Extension.create({
   name: "fontSize",
 
@@ -34,6 +51,19 @@ const FontSize = Extension.create({
                 style: `font-size: ${attributes.fontSize}pt`,
               }
             },
+            fontFamily: {
+              default: null,
+              parseHTML: (element) => element.style.fontFamily,
+              renderHTML: (attributes) => {
+                if (!attributes.fontFamily) {
+                  return {}
+                }
+
+                return {
+                  style: `font-family: ${attributes.fontFamily}`,
+                }
+              },
+            },
           },
         },
       },
@@ -45,12 +75,12 @@ const FontSize = Extension.create({
       setFontSize:
         (fontSize) =>
         ({ chain }) => {
-          return chain().setMark("textStyle", { fontSize }).run()
+          return chain().setTextStyleAndAttr({ fontSize }).run()
         },
       unsetFontSize:
         () =>
         ({ chain }) => {
-          return chain().setMark("textStyle", { fontSize: undefined }).removeEmptyTextStyle().run()
+          return chain().unsetTextStyleAndAttr(["fontSize"]).run()
         },
     }
   },

@@ -1,20 +1,23 @@
+import asyncio
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from uuid import UUID
 
 import boto3
 import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
-from litellm import acompletion
+from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from config import settings
 from db.models import KnowledgeBaseDocument
+from db.session import engine
 from models.knowledge_base_document import (
     DocumentListItemResponse,
     ListDocumentsResponse,
@@ -23,8 +26,10 @@ from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
+from models.s3 import S3Folder
+from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
-from utils.constants import EMBEDDING_DIMENSION
+from utils.constants import EMBEDDING_DIMENSION, MAX_PDF_KB_PAGES
 from utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 
 logger = logging.getLogger(__name__)
@@ -65,28 +70,88 @@ class KnowledgeBaseService:
             logger.error(f"Error embedding images: {e}", exc_info=True)
             return None
 
-    async def generate_title(self, content: str, max_chars: int = 80) -> str:
-        """Generate a title for the document using AI."""
-        messages = [
-            {"role": "system", "content": "You are a helpful AI Assistant."},
-            {
-                "role": "user",
-                "content": f"""<document>{content[:3000]}</document>\n
-                <instructions>Generate a concise and descriptive title for the document above.. Title should be maximum {max_chars} characters. Title should be a single sentence. Title have to be descriptive, for example, if the document is a statement of work for a project, the title should describe what the project is about. Don't include any quotes or any other information, just return the title.</instructions>""",
-            },
-        ]
+    async def upload_and_ingest_document(self, user_id: UUID, force: bool, path: str, file: UploadFile) -> str:
+        """Upload a document to S3 and ingest it into the knowledge base."""
 
-        response = await acompletion(
-            model=settings.MODEL,
-            messages=messages,
-            temperature=0.7,
-            stream=False,
-            timeout=45,
-            max_retries=3,
-        )
+        if not file.filename:
+            raise HTTPException(status_code=400, detail="File must have a filename.")
 
-        title = response.choices[0].message.content
-        return title
+        if not S3Folder.validate_extension(file.filename, S3Folder.DOCUMENTS):
+            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS)
+            raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
+
+        if file.filename.endswith(".pdf"):
+            reader = PdfReader(file.file)
+            num_pages = len(reader.pages)
+            if num_pages > MAX_PDF_KB_PAGES:
+                raise HTTPException(status_code=400, detail=f"We only support PDFs up to {MAX_PDF_KB_PAGES} pages.")
+            file.file.seek(0)
+
+        try:
+            # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
+            file_content = await file.read()
+
+            # 1. Upload to S3
+            s3_client = boto3.client(
+                "s3",
+                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+                region_name=settings.AWS_REGION,
+                endpoint_url=settings.s3_endpoint,
+            )
+
+            s3_key = "/".join([user_id, path, file.filename])
+            try:
+                _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+                is_old = True
+            except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
+                is_old = False
+
+            unique_key = s3_key
+            if is_old and not force:
+                file_path, ext = s3_key.rsplit(".", 1)
+                counter = 0
+                while True:
+                    counter += 1
+                    unique_key = f"{file_path} ({counter}).{ext}"
+                    try:
+                        _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=unique_key)
+                    except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
+                        break
+
+            try:
+                s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, unique_key)
+            except ClientError as e:
+                error_code = e.response.get("Error", {}).get("Code", "Unknown")
+                if error_code == "NoSuchBucket":
+                    raise HTTPException(status_code=503, detail="S3 bucket not found")
+                elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                    raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+                else:
+                    raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+
+            file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
+
+            job_id = f"{unique_key}-ingestion"
+            if scheduler.get_job(job_id):
+                scheduler.remove_job(job_id)
+
+            next_run_time = datetime.now() + timedelta(seconds=5)
+            if is_old:
+                next_run_time = datetime.now() + timedelta(minutes=1)
+
+            job = scheduler.add_job(
+                ingest_document_job,
+                args=(file_copy, unique_key),
+                id=job_id,
+                next_run_time=next_run_time,
+            )
+            logger.warning(f"triggered job at {datetime.now()}")
+            return "/".join(s3_key.split("/")[1:])
+        except Exception as e:
+            # Handle any other unexpected errors
+            logger.error(e, exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
     async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> None:
         """Process and ingest a document into the knowledge base."""
@@ -106,12 +171,9 @@ class KnowledgeBaseService:
             embeddings = self.embed_texts(extracted_contents)
             contents = extracted_contents
 
-        title = await self.generate_title(contents[first_chunk])
-
         stmt = insert(KnowledgeBaseDocument).values(
             file_path=s3_key,
             file_name=file.filename,
-            title=title,
             content=contents[first_chunk],  # this column will be used to keyword search extraction
             embedding=embeddings[first_chunk],
         )
@@ -119,7 +181,6 @@ class KnowledgeBaseService:
             index_elements=[KnowledgeBaseDocument.file_path],
             # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
             set_=dict(
-                title=stmt.excluded.title,
                 content=stmt.excluded.content,
                 embedding=stmt.excluded.embedding,
                 updated_at=datetime.now(),
@@ -230,7 +291,6 @@ class KnowledgeBaseService:
                 d.id,
                 r.score,
                 d.file_name,
-                d.title,
                 d.content
             FROM ranked_results r
             JOIN knowledge_base_documents d ON r.file_path = d.file_path
@@ -359,3 +419,15 @@ class KnowledgeBaseService:
                 f"Unexpected error during rename from {old_key} to {new_key} for user {user_id}: {e}", exc_info=True
             )
             raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
+
+
+def ingest_document_job(file_copy: UploadFile, s3_key: str):
+    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
+    session_maker = async_sessionmaker(engine, expire_on_commit=False)
+    session = session_maker()
+    try:
+        knowledge_base_service = KnowledgeBaseService()
+        asyncio.run(knowledge_base_service.ingest_document(session, file_copy, s3_key))
+        logger.info(f"Background ingestion job for {s3_key} completed successfully.")
+    except Exception as e:
+        logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)

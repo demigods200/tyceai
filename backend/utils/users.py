@@ -1,0 +1,186 @@
+import logging
+from datetime import datetime, timezone
+from io import BytesIO
+from typing import Annotated
+
+import boto3
+import sentry_sdk
+import stripe
+from fastapi import Depends, Header, HTTPException, UploadFile, status
+from gotrue import User
+from supabase import AuthApiError, create_async_client
+
+from config import settings
+from db.models import CreditGranted, CreditType, GrantType
+from db.models import User as DBUserModel
+from db.session import DatabaseSession
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
+
+logger = logging.getLogger(__name__)
+
+stripe.api_key = settings.STRIPE_SECRET_KEY
+stripe.api_version = settings.STRIPE_API_VERSION
+
+
+async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
+    supabase = await create_async_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET)
+    if not authorization:
+        logger.error("No authorization header provided")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+
+    [token_type, token] = authorization.split(" ")
+
+    if token_type != "Bearer":
+        logger.error("Invalid token type")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+
+    try:
+        user_response = await supabase.auth.get_user(token)
+        user = user_response.user
+
+        if not user:
+            logger.error("No user found")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+
+        sentry_sdk.set_user(
+            {
+                "id": user.id,
+                # Only add additional fields that are necessary for debugging
+            }
+        )
+
+    except AuthApiError:
+        logger.error("AuthApiError")
+        sentry_sdk.set_user(None)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+
+    return user
+
+
+SupabaseUser = Annotated[User, Depends(get_supabase_user)]
+
+
+async def upload_onboarding_documents(db_user):
+    s3_client = boto3.client(
+        "s3",
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+        region_name=settings.AWS_REGION,
+        endpoint_url=settings.s3_endpoint,
+    )
+    bucket = settings.s3_bucket_name
+    onboarding_prefix = "onboarding/"
+    user_id = str(db_user.id)
+    kb_service = KnowledgeBaseService()
+
+    response = s3_client.list_objects_v2(Bucket=bucket, Prefix=onboarding_prefix)
+
+    if "Contents" not in response:
+        logger.error("No onboarding files found in S3")
+        return
+
+    for obj in response["Contents"]:
+        key = obj["Key"]
+        logger.info(f"Document: {key}")
+        if key.endswith("/"):
+            continue  # skip folders
+
+        response = s3_client.get_object(Bucket=bucket, Key=key)
+        file_content = response["Body"].read()
+        filename = key.split("/")[-1]
+        relative_path = key[len(onboarding_prefix) :]
+        # The path argument should be the folder path (relative to user root, without filename)
+        if "/" in relative_path:
+            path = f"{S3Folder.DOCUMENTS.value}/" + "/".join(relative_path.split("/")[:-1])
+        else:
+            path = f"{S3Folder.DOCUMENTS.value}"
+
+        upload_file = UploadFile(filename=filename, file=BytesIO(file_content))
+
+        try:
+            await kb_service.upload_and_ingest_document(
+                user_id=user_id,
+                force=True,
+                path=path,
+                file=upload_file,
+            )
+            logger.info(f"Uploaded and scheduled ingestion for onboarding file: {key} -> {user_id}/{path}/{filename}")
+        except Exception as e:
+            logger.error(f"Failed to upload/ingest onboarding file {key} for user {user_id}: {e}", exc_info=True)
+
+
+async def get_or_create_db_user(
+    session: DatabaseSession,
+    supabase_user: SupabaseUser,
+) -> DBUserModel:
+    """
+    Retrieves a user from the database based on the Supabase user's ID.
+    If the user does not exist, it creates a new user record.
+    """
+    db_user = await session.get(DBUserModel, supabase_user.id)
+    if db_user:
+        # Update user's name if they changed in Supabase
+        if hasattr(supabase_user.user_metadata, "name") and db_user.name != supabase_user.user_metadata.name:
+            db_user.name = supabase_user.user_metadata.name
+
+        if session.is_modified(db_user):
+            await session.commit()
+            await session.refresh(db_user)
+        return db_user
+    else:
+        logger.info(f"Creating new user on signup: {supabase_user.id}")
+        db_user = DBUserModel(
+            id=supabase_user.id,
+            email=supabase_user.email,
+            name=getattr(supabase_user, "name", None),
+        )
+
+        customer = stripe.Customer.create(
+            email=db_user.email,
+            name=db_user.name or "",
+            metadata={"user_id": str(db_user.id)},
+        )
+        db_user.stripe_customer_id = customer.id
+        session.add(db_user)
+
+        # Subscribe to free plan, the /stripe/webhook will assign CreditGrant
+        subscription = stripe.Subscription.create(
+            customer=customer.id,
+            items=[{"price": settings.STRIPE_FREE_PRICE_ID}],
+        )
+
+        # Grant credit, the /stripe/webhook should not be create duplicate credit grant
+        item = subscription["items"]["data"][0]
+        period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
+        period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
+        credit = CreditGranted(
+            user_id=db_user.id,
+            amount=settings.FREE_PRICE_CREDITS,
+            grant_type=GrantType.free,
+            credit_type=CreditType.chat,
+            period_start=period_start,
+            period_end=period_end,
+        )
+        session.add(credit)
+
+        await session.commit()
+        await session.refresh(db_user)
+
+        await upload_onboarding_documents(db_user)
+
+        return db_user
+
+
+async def get_db_user(
+    session: DatabaseSession,
+    supabase_user: SupabaseUser,
+) -> DBUserModel:
+    """
+    FastAPI dependency that authenticates a Supabase user and returns
+    the corresponding user record from the local database, creating it if necessary.
+    """
+    return await get_or_create_db_user(session, supabase_user)
+
+
+DBUser = Annotated[DBUserModel, Depends(get_db_user)]

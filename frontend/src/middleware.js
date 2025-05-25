@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import * as Sentry from "@sentry/nextjs"
 import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs"
 
 export async function middleware(req) {
@@ -8,6 +9,15 @@ export async function middleware(req) {
   const {
     data: { session },
   } = await supabase.auth.getSession()
+
+  if (session?.user) {
+    Sentry.setUser({
+      id: session.user.id,
+      // Only add additional fields that are necessary for debugging
+    })
+  } else {
+    Sentry.setUser(null) // Clear user data when not authenticated
+  }
 
   // Authentication-protected routes
   const protectedRoutes = ["/", "/workspace", "/files", "/profile"]

@@ -1,7 +1,7 @@
-import Image from "next/image"
 import Link from "next/link"
 import { IconArrowLeft } from "@tabler/icons-react"
 
+import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import ForgotPasswordForm from "./forgot-password-form"
 
@@ -9,9 +9,9 @@ export default function ForgotPassword() {
   return (
     <div className="w-full md:w-1/2 flex flex-col p-10 md:p-16">
       <div className="flex flex-col w-full max-w-lg mx-auto justify-center min-h-screen relative -top-30">
-        <div className="mb-6">
-          <Image src="/tyce-logo.svg" alt="Tyce Logo" width={30} height={30} />
-        </div>
+        <Button size="icon" className="size-10 mb-6 bg-primary [&_svg]:scale-140 pointer-events-none">
+          <TyceIcon fill="white" />
+        </Button>
 
         <Button variant="link" size="sm" className="font-semibold mb-2 pl-1 pr-2 h-8 max-w-min gap-1" asChild>
           <Link href="/signin">

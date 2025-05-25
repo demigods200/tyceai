@@ -8,9 +8,12 @@ import { cn } from "@/lib/utils"
 const ScrollArea = React.forwardRef<
   React.ComponentRef<typeof ScrollAreaPrimitive.Viewport>,
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & { viewportClassName?: string }
->(({ className, children, viewportClassName, ...props }, ref) => (
+>(({ className, children, viewportClassName, onScroll, ...props }, ref) => (
   <ScrollAreaPrimitive.Root className={cn("relative overflow-hidden", className)} {...props}>
-    <ScrollAreaPrimitive.Viewport ref={ref} className={cn("h-full w-full rounded-[inherit]", viewportClassName)}>
+    <ScrollAreaPrimitive.Viewport
+      ref={ref}
+      className={cn("h-full w-full rounded-[inherit]", viewportClassName)}
+      onScroll={onScroll}>
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />

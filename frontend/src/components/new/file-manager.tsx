@@ -114,9 +114,9 @@ export default function FileManager() {
           }}
         />
         <div className="flex items-center gap-3">
-          <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3">
+          {/* <Button size="icon" variant="outline" className="[&_svg]:size-6 size-10 p-3">
             <IconSearch strokeWidth={1.5} />
-          </Button>
+          </Button> */}
 
           <Popover>
             <PopoverTrigger asChild>
@@ -145,7 +145,7 @@ export default function FileManager() {
                   title=""
                   onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                   multiple
-                  accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
+                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                 />
                 <IconFile />
                 Upload File
@@ -284,7 +284,7 @@ export default function FileManager() {
                     title=""
                     onChange={(e) => handleFileUpload(e.target.files, currentPath)}
                     multiple
-                    accept={S3FolderExtensions[S3Folder.KNOWLEDGE_BASE_UPLOADS]?.map((ext) => `.${ext}`).join(",")}
+                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                   />
                   Upload File
                 </Button>
@@ -355,7 +355,7 @@ export default function FileManager() {
                       }
                     }
                   }}>
-                  <div className="place-items-center flex align-center gap-6">
+                  <div className="place-items-center flex align-center gap-6 @container">
                     <Button
                       size="icon"
                       variant="secondary"
@@ -373,7 +373,7 @@ export default function FileManager() {
                         <FileTypeIcon name={file.name} />
                       )}
                     </Button>
-                    <span className="text-[#08091B] truncate max-w-full" title={file.name}>
+                    <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
                       {file.name}
                     </span>
                   </div>

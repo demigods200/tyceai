@@ -22,7 +22,8 @@ from services.file_extraction_service import FileExtraction
 from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
-from utils.supabase import SupabaseUser
+from utils.logger import CreditUsedLogger
+from utils.users import DBUser, SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
 
@@ -35,7 +36,7 @@ logger = logging.getLogger(__name__)
 @router.get("/")
 async def get_chats(
     session: DatabaseSession,
-    current_user: SupabaseUser,
+    current_user: DBUser,
     params: Annotated[FilterParams, Query()],
 ):
     sortable_fields = ["created_at", "updated_at", "name"]
@@ -72,7 +73,7 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
     )
     result = await session.scalars(stmt)
     chat_messages = result.all()
-    if chat_messages and chat_messages[0].chat.user_id != current_user.id:
+    if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat_messages
 
@@ -192,6 +193,7 @@ async def send_message(
     chat_id: str,
     chat_request: UserMessage,
     current_user: SupabaseUser,
+    credit_used_id: CreditUsedLogger,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
 ) -> StreamingResponse:
     """
@@ -205,7 +207,7 @@ async def send_message(
     tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
     This is because the frontend could render tool_calls and tool_messages as components.
     """
-    chat_service = ChatService(current_user, AsyncSessionLocal)
+    chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)
@@ -213,7 +215,7 @@ async def send_message(
         raise e
     except Exception as e:
         logger.error(f"Error creating user message for chat {chat_id}: {e}", exc_info=True)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to process message")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to process user message")
 
     DELIMITER = "#$%TYCE%$#"
 

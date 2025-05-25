@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
+import { S3Folder } from "@/services/s3Service"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -9,6 +10,9 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import { apiClient } from "@/lib/http"
+
+const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
 export default function VerifyForm({ email }) {
   const router = useRouter()
@@ -29,8 +33,20 @@ export default function VerifyForm({ email }) {
         console.error(error)
         throw error
       }
-      // sign up was successful, supabase saved session in cookies, now redirect to home page
-      router.push("/")
+
+      // TODO: move to the sign up form, but session there with Authorization header
+      // doesn't exist yet... so we are creating it when user verifies email
+      if (data.session) {
+        try {
+          await apiClient.get("user/")
+        } catch (error) {
+          console.error("Failed to create user in database:", error)
+        }
+      }
+
+      localStorage.setItem("onboarding", "true")
+      // Redirect to workspace with onboarding document
+      router.push(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
     },
   })
 

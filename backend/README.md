@@ -13,7 +13,8 @@ This is the backend API for the Tyce project built with FastAPI.
 1. Install uv (if not already installed) by following the instructions [here](https://github.com/astral-sh/uv#installation).
 2. Install the dependencies:
    `uv venv` (and activate the environment)
-3. Create a `.env` file by copying `.env.example` and filling in the values.
+3. [Install Stripe CLI](https://docs.stripe.com/stripe-cli#install), login into Stripe and get a STRIPE_WEBHOOK_KEY for local development to put into `.env` file by running `stripe listen --forward-to localhost:8000/stripe/webhook`. You can test trigger events with `stripe trigger invoice.paid`.
+4. Create a `.env` file by copying `.env.example` and filling in the values.
 
 ## Running locally
 

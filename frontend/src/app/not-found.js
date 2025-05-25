@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 
 // This filename is a Next.js's file convention for pages that do not exist
 export default async function NotFound() {
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
   const supabase = createServerComponentClient({ cookies: () => cookieStore })
   const {
     data: { session },

@@ -2,6 +2,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import DOMPurify from "dompurify"
 
+import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
@@ -12,11 +13,13 @@ export default function EditToolV2({
   edits,
   explanation,
   plan_explanation,
+  isLast,
   isStreaming,
 }: {
   edits: Edit[]
   plan_explanation: string
   explanation: string
+  isLast: boolean
   isStreaming: boolean
 }) {
   const editor = useEditorStore((state) => state.editor)
@@ -25,7 +28,11 @@ export default function EditToolV2({
   const router = useRouter()
 
   return (
-    <div className="flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]">
+    <div
+      className={cn(
+        "flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
+        isLast && "min-h-[calc(100dvh_-_350px)]",
+      )}>
       {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
@@ -34,20 +41,11 @@ export default function EditToolV2({
 
           return (
             <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
-              {oldContent && (
-                <div
-                  className={cn(
-                    "ProseMirror [&>*]:mx-0! [&>*]:my-0!",
-                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
-                  )}
-                  dangerouslySetInnerHTML={{ __html: oldContent }}
-                />
-              )}
+              {oldContent && <EditorPreview className="bg-red-200">{oldContent}</EditorPreview>}
               {newContent && (
-                <div
-                  className={cn("bg-green-200 ProseMirror [&>*]:mx-0! [&>*]:my-0! overflow-x-clip")}
-                  dangerouslySetInnerHTML={{ __html: newContent }}
-                />
+                <EditorPreview key={newContent} className="bg-green-200">
+                  {newContent}
+                </EditorPreview>
               )}
             </div>
           )
@@ -56,6 +54,7 @@ export default function EditToolV2({
 
       {!isStreaming && (
         <Button
+          id="apply-edits-button"
           className="ml-auto"
           variant="primary"
           onClick={() => {

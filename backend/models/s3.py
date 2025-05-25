@@ -9,7 +9,6 @@ class S3Folder(str, Enum):
     CHAT_UPLOADS_ORIGINAL = "chat-uploads-original"
     CHAT_UPLOADS_MARKDOWN = "chat-uploads-markdown"
     DOCUMENTS = "documents"
-    KNOWLEDGE_BASE_UPLOADS = "knowledge-base-uploads"
     TEMPLATES = "templates"
 
     @classmethod
@@ -30,7 +29,6 @@ class S3Folder(str, Enum):
             ],
             cls.CHAT_UPLOADS_MARKDOWN: ["md"],
             cls.DOCUMENTS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
-            cls.KNOWLEDGE_BASE_UPLOADS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
             cls.TEMPLATES: [TyceFile.Document, TyceFile.DocumentTemplate],
         }
         return extensions.get(folder, [])

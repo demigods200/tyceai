@@ -1,18 +1,13 @@
-import asyncio
 import io
 import logging
 import zipfile
-from datetime import datetime, timedelta
-from io import BytesIO
 
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
-from pypdf import PdfReader
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from config import settings
-from db.session import DatabaseSession, engine
+from db.session import DatabaseSession
 from models.knowledge_base_document import (
     DownloadDocumentRequest,
     ListDocumentsResponse,
@@ -23,31 +18,16 @@ from models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
 )
-from models.s3 import S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
-from utils.constants import MAX_PDF_KB_PAGES
-from utils.supabase import SupabaseUser
+from utils.users import DBUser, SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
 
 router = APIRouter(prefix="/knowledge-base-document", tags=["knowledge-base-document"], redirect_slashes=False)
 
-
 logger = logging.getLogger(__name__)
-
-
-def ingest_document_job(file_copy: UploadFile, s3_key: str):
-    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
-    session_maker = async_sessionmaker(engine, expire_on_commit=False)
-    session = session_maker()
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(session, file_copy, s3_key))
-        logger.info(f"Background ingestion job for {s3_key} completed successfully.")
-    except Exception as e:
-        logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
 
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
@@ -59,90 +39,17 @@ async def upload_knowledge_base_file(
     file: UploadFile = File(...),
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="File must have a filename.")
+    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+    if not file_extraction_service:
+        logger.error("FileExtraction service not found in app state during upload.")
 
-    if not S3Folder.validate_extension(file.filename, S3Folder.KNOWLEDGE_BASE_UPLOADS):
-        allowed = S3Folder.get_extensions(S3Folder.KNOWLEDGE_BASE_UPLOADS)
-        raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
-
-    if file.filename.endswith(".pdf"):
-        reader = PdfReader(file.file)
-        num_pages = len(reader.pages)
-        if num_pages > MAX_PDF_KB_PAGES:
-            raise HTTPException(status_code=400, detail=f"We only support PDFs up to {MAX_PDF_KB_PAGES} pages.")
-        file.file.seek(0)
-
+    kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
     try:
-        file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
-        if not file_extraction_service:
-            logger.error("FileExtraction service not found in app state during upload.")
-            raise HTTPException(status_code=503, detail="File processing service is unavailable.")
-
-        # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
-        file_content = await file.read()
-
-        # 1. Upload to S3
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
-
-        s3_key = "/".join([current_user.id, path, file.filename])
-        try:
-            _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
-            is_old = True
-        except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
-            is_old = False
-
-        unique_key = s3_key
-        if is_old and not force:
-            file_path, ext = s3_key.rsplit(".", 1)
-            counter = 0
-            while True:
-                counter += 1
-                unique_key = f"{file_path} ({counter}).{ext}"
-                try:
-                    _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=unique_key)
-                except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
-                    break
-
-        try:
-            s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, unique_key)
-        except ClientError as e:
-            error_code = e.response.get("Error", {}).get("Code", "Unknown")
-            if error_code == "NoSuchBucket":
-                raise HTTPException(status_code=503, detail="S3 bucket not found")
-            elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-            else:
-                raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
-
-        file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-
-        job_id = f"{unique_key}-ingestion"
-        if scheduler.get_job(job_id):
-            scheduler.remove_job(job_id)
-
-        next_run_time = datetime.now() + timedelta(seconds=5)
-        if is_old:
-            next_run_time = datetime.now() + timedelta(minutes=1)
-
-        job = scheduler.add_job(
-            ingest_document_job,
-            args=(file_copy, unique_key),
-            id=job_id,
-            next_run_time=next_run_time,
-        )
-        logger.warning(f"triggered job at {datetime.now()}")
-        return {"file_path": "/".join(s3_key.split("/")[1:])}
+        file_path = await kb_service.upload_and_ingest_document(current_user.id, force, path, file)
+        return {"file_path": file_path}
     except Exception as e:
-        # Handle any other unexpected errors
-        logger.error(e, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
+        logger.error(f"Unexpected error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Unexpected error during upload")
 
 
 @router.delete("/{file_path:path}")
@@ -203,7 +110,7 @@ async def delete_knowledge_base_file(
 
 @router.get("/list", response_model=ListDocumentsResponse)
 async def list_documents_endpoint(
-    current_user: SupabaseUser,
+    current_user: DBUser,
     session: DatabaseSession,
     sort_by: ListDocumentsSortBy = Query(
         default=ListDocumentsSortBy.LAST_OPENED_AT,

@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,7 +12,7 @@ from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
 from services.google_drive import GoogleDriveService
 from utils.logger import logger
-from utils.supabase import SupabaseUser
+from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
 
@@ -40,7 +40,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
-        domain="tyce.ai",
+        domain="tyce.ai" if settings.ENVIRONMENT != "local" else None,
     )
     response.set_cookie(
         "next",
@@ -49,7 +49,7 @@ async def get_auth_url(
         secure=settings.ENVIRONMENT != "local",
         samesite="lax",
         httponly=True,
-        domain="tyce.ai",
+        domain="tyce.ai" if settings.ENVIRONMENT != "local" else None,
     )  # expire after a 30 minutes
     return response
 

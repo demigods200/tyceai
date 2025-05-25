@@ -2,11 +2,17 @@ import type { ToolMessage } from "@/types/chat"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
+import { cn } from "@/lib/utils"
+
 export type ToolMessageProps = ToolMessage & { name: string; args: Record<string, unknown> }
 
-export default function KnowledgeBaseTool({ name, args }: ToolMessageProps) {
+export default function KnowledgeBaseTool({ name, args, isLast }: ToolMessageProps) {
   return (
-    <div className="flex items-start gap-4 w-full p-4 pb-0 bg-white backdrop-blur-sm">
+    <div
+      className={cn(
+        "flex items-start gap-4 w-full p-4 pb-0 bg-white backdrop-blur-sm",
+        isLast && "min-h-[calc(100dvh_-_350px)]",
+      )}>
       <Accordion type="single" collapsible>
         <AccordionItem value={name} className="border-b-0">
           <AccordionTrigger className="flex items-center justify-between transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
