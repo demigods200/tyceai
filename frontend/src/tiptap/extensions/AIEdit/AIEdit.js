@@ -31,11 +31,6 @@ export const AIEdit = Node.create({
       },
     }
   },
-  addNodeView() {
-    return ReactNodeViewRenderer(Component, {
-      className: "contents",
-    })
-  },
   parseHTML() {
     return [
       {

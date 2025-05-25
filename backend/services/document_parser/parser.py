@@ -19,15 +19,17 @@ class DocumentContext:
     root: Page | None = None
     _list_context: dict[int, dict[int, int]] = field(default_factory=dict)
 
-    def create_list(self, num_id: int, level: int, start=1):
+    def get_num_lvl(self, num_id: int, level: int):
         num = self.numbering.get_by_id(num_id)
         assert num is not None, "Invalid num_id. num_id doesn't exist in numbering"
         num_level = num.get_level(level)
+        return num_level
+
+    def create_list(self, num_id: int, level: int, start: int = 1):
+        num_level = self.get_num_lvl(num_id, level)
         attrs = ListAttrs(
             type=num_level.format,
             start=max(num_level.start, start),
-            beforeSpacing=0,
-            afterSpacing=0,
         )
         if num_level.type == "bullet":
             return BulletList(attrs=attrs)
@@ -50,7 +52,15 @@ class DocumentContext:
         return "root"
 
     def handle_list_item(self, root: Any, num_id: int, level: int, item: ListItem):
+        num_level = self.get_num_lvl(num_id, level)
         list_node = self.get_list(num_id, level)
+        num_styles = ListItem.Attrs.from_(num_level.properties.to_tiptap(self))
+        num_styles.absoluteLeftIndent = num_styles.leftIndent
+        num_styles.absoluteRightIndent = num_styles.rightIndent
+        if num_styles.firstLineIndent:
+            num_styles.absoluteFirstLineIndent = num_styles.leftIndent or 0 + num_styles.firstLineIndent
+        num_styles.merge_with(item.attrs)
+        item.attrs = num_styles
         list_node.content.append(item)
         if len(list_node.content) == 1:
             place_to_insert = self.get_list_location(num_id, level)

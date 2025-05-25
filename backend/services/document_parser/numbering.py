@@ -1,3 +1,4 @@
+from services.document_parser.document import pPr
 from services.document_parser.registry import WordNSElement, namespaces, w, word_element
 
 
@@ -74,3 +75,8 @@ class lvl(WordNSElement):
     @property
     def format_justify(self):
         return self.lvlJc.attrib.get(f"{{{w}}}val")
+
+    @property
+    def properties(self):
+        assert isinstance(self.pPr, pPr)
+        return self.pPr

@@ -117,6 +117,7 @@ export default function Editor({ documentUrl }) {
     if (isSaving) return
 
     if (!documentUrl) {
+      return
       // lazy initialize document
       const slug = generateSlug(1, {
         format: "Title",

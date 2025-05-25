@@ -17,44 +17,32 @@ const ID_TARGET_NODES = new Set([
 
 const NODE_ID_LENGTH = 8
 
-export function applyUniqueIds(tr) {
-  let modified = false
-  // Store newly generated IDs in this transaction to check for immediate duplicates
-  const generatedIdsThisTransaction = new Set()
-
-  // Iterate through the changes in the new document state
-  tr.doc.descendants((node, pos) => {
+export function applyUniqueIds(tr, node, generatedIds = new Set(), parentPos = 0, depth = 0) {
+  node.descendants((node, pos) => {
     // Check if it's a target node type
     if (ID_TARGET_NODES.has(node.type.name)) {
       // check if node id is duplicate or not
-      if (!node.attrs.id || generatedIdsThisTransaction.has(node.attrs.id)) {
+      if (!node.attrs.id || generatedIds.has(node.attrs.id)) {
         let newId = nanoid(NODE_ID_LENGTH)
 
         // Simple collision check within this transaction (extremely unlikely but safe)
-        while (generatedIdsThisTransaction.has(newId)) {
+        while (generatedIds.has(newId)) {
           console.warn(`NanoID collision within transaction for ${node.type.name}, regenerating...`)
           newId = nanoid(NODE_ID_LENGTH)
         }
 
-        // TODO: figure out what's really wrong with setNodeAttribute call here
-        try {
-          tr.setNodeAttribute(pos, "id", newId)
-          generatedIdsThisTransaction.add(newId)
-          modified = true
-        } catch (e) {
-          console.warn(e)
-        }
+        const absPos = parentPos + pos + depth
+        tr.setNodeAttribute(absPos, "id", newId)
+        generatedIds.add(newId)
       } else {
-        // store this to check for duplicates
-        generatedIdsThisTransaction.add(node.attrs.id)
+        generatedIds.add(node.attrs.id)
       }
     }
-    // Continue descent for other nodes (e.g., document, lists containing listItems)
-    return true
+    applyUniqueIds(tr, node, generatedIds, pos + parentPos, depth + 1)
+    return false
   })
 
-  // Return the modified transaction if any IDs were added, otherwise null
-  return modified ? tr : null
+  return tr
 }
 
 export const UniqueID = Extension.create({
@@ -95,7 +83,7 @@ export const UniqueID = Extension.create({
             return null
           }
 
-          return applyUniqueIds(tr)
+          return applyUniqueIds(tr, tr.doc)
         },
       }),
     ]
