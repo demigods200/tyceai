@@ -78,9 +78,9 @@ export default function TiptapEditor({ content, children, className, fileName, o
         immediatelyRender={false}
         content={content}
         onCreate={(props) => {
-          const tr = applyUniqueIds(props.editor.state.tr)
+          const tr = applyUniqueIds(props.editor.state.tr, props.editor.state.tr.doc)
           if (tr) {
-            tr.setMeta("preventUpdate", true)
+            tr.setMeta("preventSave", true)
             props.editor.view.dispatch(tr)
           }
         }}

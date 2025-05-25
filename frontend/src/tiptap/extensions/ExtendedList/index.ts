@@ -1,4 +1,5 @@
-import { Extension } from "@tiptap/react"
+import { listHelpers } from "@tiptap/extension-list-keymap"
+import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
 
 const listMap = {
   1: "decimal",
@@ -40,9 +41,9 @@ const ExtendedList = Extension.create({
             },
           },
           type: {
-            default: "1",
+            default: null,
             parseHTML: (element) =>
-              (element.style.listStyleType ?? element.tagName.toLowerCase() === "ol") ? "1" : "",
+              (element.style.listStyleType ?? element.tagName.toLowerCase() === "ol") ? "1" : "disc",
             renderHTML: (attributes) => {
               if (!attributes.type) {
                 return {}
@@ -56,6 +57,30 @@ const ExtendedList = Extension.create({
         },
       },
     ]
+  },
+
+  addKeyboardShortcuts() {
+    return {
+      Backspace: ({ editor }) => {
+        if (isActive(editor.state, "paragraph") && !isActive(editor.state, "listItem")) {
+          return listHelpers.handleBackspace(editor, "listItem", ["orderedList", "bulletList"])
+        }
+
+        if (!isActive(editor.state, "listItem")) {
+          return false
+        }
+
+        if (!isAtStartOfNode(editor.state)) {
+          return false
+        }
+
+        const { $anchor } = editor.state.selection
+
+        const { leftIndent } = $anchor.node($anchor.depth - 1).attrs
+
+        return editor.chain().liftListItem("listItem").setIndent({ firstLineIndent: 0, leftIndent: leftIndent }).run()
+      },
+    }
   },
 })
 

@@ -1,23 +1,17 @@
-import { NodeViewContent, NodeViewWrapper, useCurrentEditor } from "@tiptap/react"
+import { NodeViewContent, NodeViewWrapper } from "@tiptap/react"
 
-import EditorContextMenu from "@/components/editor/EditorContextMenu"
-import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu"
-import { pageBreakPluginKey } from "./page-break-plugin"
+import { cmToPixels } from "@/lib/docx/utils"
 
 export default function Component(props) {
-  const { editor } = useCurrentEditor()
   const { marginTop, marginBottom, marginLeft, marginRight, pageHeight, pageWidth } = props.node.attrs
-  // const state = pageBreakPluginKey.getState(editor.state)
-  // const noOfPages = state.noOfPages
-  // const minHeight = noOfPages === 1 ? pageHeight : noOfPages * pageHeight - marginTop - marginBottom
 
   return (
     <NodeViewWrapper>
       <section
         className="border border-neutral-200 my-4 bg-white mx-auto font-serif select-none overflow-x-hidden"
         style={{
-          minHeight: pageHeight,
-          width: pageWidth,
+          minHeight: cmToPixels(pageHeight),
+          width: cmToPixels(pageWidth),
           overflowX: "clip",
           color: "black",
           fontFamily: "Times New Roman",
@@ -25,10 +19,10 @@ export default function Component(props) {
         }}>
         <NodeViewContent
           style={{
-            marginTop,
-            marginBottom,
-            marginLeft,
-            marginRight,
+            marginTop: cmToPixels(marginTop),
+            marginBottom: cmToPixels(marginBottom),
+            marginLeft: cmToPixels(marginLeft),
+            marginRight: cmToPixels(marginRight),
           }}
         />
       </section>
