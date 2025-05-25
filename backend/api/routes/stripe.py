@@ -15,6 +15,7 @@ from utils.users import SupabaseUser
 router = APIRouter(prefix="/stripe", tags=["stripe"], redirect_slashes=False)
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
+stripe.api_version = settings.STRIPE_API_VERSION
 
 logger = logging.getLogger(__name__)
 
