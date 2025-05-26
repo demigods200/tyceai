@@ -179,8 +179,8 @@ class ListItem(CustomModel):
 
 
 class ListAttrs(CustomModel):
-    type: str = Field(default="")
-    start: int = Field(default=1)
+    type: str | None = Field(default=None)
+    start: int | None = Field(default=1)
 
 
 class BulletList(CustomModel):
