@@ -4,6 +4,7 @@ import { withSentryConfig } from "@sentry/nextjs"
 const nextConfig = {
   devIndicators: false,
 
+  // For PostHog:
   async rewrites() {
     return [
       {
