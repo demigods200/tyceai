@@ -30,6 +30,7 @@ const tiptapExtensions = [
   StarterKit.configure({
     document: false,
   }),
+  Page,
   Underline,
   Link.configure({
     openOnClick: true,
@@ -49,18 +50,16 @@ const tiptapExtensions = [
   FontSize.configure({
     types: ["textStyle", "paragraph", "heading", "listItem"],
   }),
-  Indentation.configure({
-    types: ["heading", "paragraph", "listItem"],
-  }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
   Highlight,
   Superscript,
   Subscript,
-  Page,
   ExtendedList,
-  ListKeymap,
+  Indentation.configure({
+    types: ["heading", "paragraph"],
+  }),
   TextStyle,
   TextAlign.configure({
     defaultAlignment: "left",
@@ -90,11 +89,15 @@ export const readonlyExtension = [
     inline: true,
     allowBase64: true,
   }),
-  Color,
-  FontFamily,
+  Color.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
+  FontFamily.configure({
+    types: ["textStyle", "paragraph", "heading", "listItem"],
+  }),
   FontSize,
   Indentation.configure({
-    types: ["heading", "paragraph", "bulletList", "orderedList", "listItem"],
+    types: ["heading", "paragraph", "listItem"],
   }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
