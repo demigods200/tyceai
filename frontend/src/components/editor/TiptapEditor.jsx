@@ -1,6 +1,6 @@
 "use client"
 
-import { EditorProvider } from "@tiptap/react"
+import { EditorConsumer, EditorContent, EditorContext, useEditor } from "@tiptap/react"
 
 import { cn } from "@/lib/utils"
 import Toolbar from "./Toolbar"
@@ -8,10 +8,11 @@ import TopMenu from "./TopMenu"
 
 import "./editor.css"
 
-import { useRef } from "react"
+import { useState } from "react"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
+import { ScrollArea } from "../ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 import EditorContextMenu from "./EditorContextMenu"
 import Ruler from "./Ruler"
@@ -52,76 +53,61 @@ const handleDragAndDrop = (view, event, slice, moved) => {
 }
 
 export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
-  const ref = useRef(null)
   try {
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) {}
+  } catch (e) { }
+
+  const editor = useEditor({
+    extensions: tiptapExtensions,
+    immediatelyRender: false,
+    content,
+    onCreate: (props) => {
+      const tr = applyUniqueIds(props.editor.state.tr, props.editor.state.tr.doc)
+      if (tr) {
+        tr.setMeta("preventSave", true)
+        props.editor.view.dispatch(tr)
+      }
+    },
+    editorProps: {
+      attributes: {
+        class: "focus:outline-hidden max-w-full h-full",
+      },
+      handleDrop: handleDragAndDrop,
+    },
+  })
+
+  const [contextOpen, setContextOpen] = useState(false)
+
+  if (!editor) {
+    return null
+  }
 
   return (
-    <div
-      className="relative max-h-full overflow-y-auto"
-      onContextMenu={(ev) => {
-        if (!ev.isTrusted) {
-          return
-        }
-        ev.preventDefault()
-        // setImmediate will let the cursor change its position and execute the callback after that
-        setImmediate(() => {
-          const customEvent = new MouseEvent(ev.type, ev)
-          ref.current.dispatchEvent(customEvent)
-        })
-      }}>
-      <EditorProvider
-        extensions={tiptapExtensions}
-        immediatelyRender={false}
-        content={content}
-        onCreate={(props) => {
-          const tr = applyUniqueIds(props.editor.state.tr, props.editor.state.tr.doc)
-          if (tr) {
-            tr.setMeta("preventSave", true)
-            props.editor.view.dispatch(tr)
-          }
-        }}
-        editorProps={{
-          attributes: {
-            class: "focus:outline-hidden max-w-full h-full",
-          },
-          handleDrop: handleDragAndDrop,
-          handleDOMEvents: {
-            contextmenu(_, ev) {
-              if (!ev.isTrusted) {
-                return
-              }
-              ev.preventDefault()
-              setImmediate(() => {
-                const customEvent = new MouseEvent(ev.type, ev)
-                ref.current.dispatchEvent(customEvent)
-              })
-            },
-          },
-        }}
-        slotBefore={
-          <div className="sticky top-0 bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
-            <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
-            <Toolbar />
-            <Ruler />
-          </div>
-        }
-        editorContainerProps={{
-          style: {
-            scrollbarWidth: "thin",
-          },
-          className: cn("max-w-full overflow-y-auto", className),
-        }}>
-        <ContextMenu>
-          <ContextMenuTrigger ref={ref}></ContextMenuTrigger>
-          <EditorContextMenu />
+    <div className="@container relative max-h-full bg-[#F6F7F8]">
+      <EditorContext.Provider value={{ editor }}>
+        <div className="bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
+          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
+          <Toolbar />
+          <Ruler />
+        </div>
+        <ContextMenu open={contextOpen} onOpenChange={(open) => setTimeout(() => setContextOpen(open), 2)} modal>
+          <ContextMenuTrigger>
+            <ScrollArea className="h-[calc(100dvh_-_230px)]">
+              <EditorConsumer>
+                {({ editor: currentEditor }) => (
+                  <EditorContent editor={currentEditor} className={cn("max-w-full", className)} />
+                )}
+              </EditorConsumer>
+            </ScrollArea>
+          </ContextMenuTrigger>
+          {contextOpen && <EditorContextMenu />}
         </ContextMenu>
-        {children}
         <BubbleMenu />
-      </EditorProvider>
+        {children}
+      </EditorContext.Provider>
+      {children}
     </div>
   )
 }
