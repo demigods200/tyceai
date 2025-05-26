@@ -1,5 +1,5 @@
 from functools import reduce
-from typing import Annotated, Any, Literal, TypeGuard
+from typing import Annotated, Any, Literal, TypeGuard, override
 
 from pydantic import ConfigDict, Field
 
@@ -23,6 +23,27 @@ class BlockStyleAttrs(TextStyle.Attrs):
     afterSpacing: float | int | None = Field(default=None)
     lineSpacing: float | int | None = Field(default=None)
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
+
+    @override
+    def get_html(self):
+        styles: list[str] = [super().get_html()]
+        if self.beforeSpacing:
+            styles.append(f"margin-top: {self.beforeSpacing}pt")
+        if self.afterSpacing:
+            styles.append(f"margin-bottom: {self.afterSpacing}pt")
+        if self.lineSpacing:
+            html_value = self.lineSpacing + self.lineSpacing * 0.2
+            styles.append(f"line-height: {html_value}")
+        if self.textAlign:
+            styles.append(f"text-align: {self.textAlign}")
+        if self.firstLineIndent:
+            styles.append(f"text-indent: {self.firstLineIndent}pt")
+        if self.leftIndent:
+            styles.append(f"margin-left: {self.leftIndent}pt")
+        if self.rightIndent:
+            styles.append(f"margin-right: {self.rightIndent}pt")
+
+        return "; ".join(styles)
 
 
 class PromptField(CustomModel):
@@ -110,7 +131,7 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self):
-        return f"<p>{''.join(map(lambda x: x.get_html(), self.content))}</p>"
+        return f"<p style=\"{self.attrs.get_html()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
 
 
 class ListItem(CustomModel):
@@ -137,7 +158,7 @@ class ListItem(CustomModel):
         )
 
     def get_html(self):
-        return f"<li>{''.join(map(lambda x: x.get_html(), self.content))}</li>"
+        return f"<li style=\"{self.attrs.get_html()}\">{''.join(map(lambda x: x.get_html(), self.content))}</li>"
 
     def normalize_indentation(
         self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
@@ -176,7 +197,7 @@ class BulletList(CustomModel):
         )
 
     def get_html(self):
-        return f'<ul start="{self.attrs.start}" type="{self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ul>'
+        return f'<ul start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ul>'
 
     def normalize_indentation(
         self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
@@ -199,7 +220,7 @@ class OrderedList(CustomModel):
         )
 
     def get_html(self):
-        return f'<ol start="{self.attrs.start}" type="{self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ol>'
+        return f'<ol start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ol>'
 
     def normalize_indentation(
         self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
@@ -299,7 +320,7 @@ class Heading(CustomModel):
 
     def get_html(self):
         inner_html = "".join(map(lambda x: x.get_html(), self.content))
-        return f"<h{self.attrs.level}>{inner_html}</h{self.attrs.level}>"
+        return f'<h{self.attrs.level} style="{self.attrs.get_html()}">{inner_html}</h{self.attrs.level}>'
 
 
 class Blockquote(CustomModel):
