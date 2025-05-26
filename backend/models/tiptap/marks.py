@@ -173,7 +173,7 @@ class TextStyle(CustomModel):
             if self.fontFamily:
                 styles.append(f"font-family: {self.fontFamily}")
             if self.fontSize:
-                styles.append(f"font-size: {self.color}pt")
+                styles.append(f"font-size: {self.fontSize}pt")
             return "; ".join(styles)
 
     type: Literal["textStyle"] = Field(default="textStyle")

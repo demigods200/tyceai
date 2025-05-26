@@ -107,7 +107,6 @@ export default function TiptapEditor({ content, children, className, fileName, o
         <BubbleMenu />
         {children}
       </EditorContext.Provider>
-      {children}
     </div>
   )
 }
