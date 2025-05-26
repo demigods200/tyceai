@@ -20,13 +20,32 @@ export function useOnboardingTour() {
     () => [
       {
         id: "welcome",
-        text: "Welcome to Tyce - the most powerful AI-native document editor.",
+        classes: "shepherd-theme-tyce shepherd-welcome-step",
+        title: "Welcome to Tyce!",
+        text: `
+          <div class="welcome-features">
+            <div class="feature-item">
+              <span class="checkmark">✓</span>
+              <span><strong>AI Generate</strong> new word documents</span>
+            </div>
+            <div class="feature-item">
+              <span class="checkmark">✓</span>
+              <span><strong>AI Search</strong> your documents</span>
+            </div>
+            <div class="feature-item">
+              <span class="checkmark">✓</span>
+              <span><strong>AI Review</strong> and smart edits</span>
+            </div>
+            <span class="getting-started-link">Here are a few tips to get started quickly.</span>
+          </div>
+        `,
         buttons: [
           {
-            text: "Get Started",
+            text: "Get started",
             action: function () {
               this.next()
             },
+            classes: "shepherd-button-primary",
           },
         ],
       },
@@ -293,14 +312,15 @@ export function useOnboardingTour() {
     tour.on("show", (event) => {
       const currentStep = event.step
       const currentStepIndex = tour.steps.indexOf(currentStep)
-      const totalSteps = tour.steps.length
-      const stepCounter = `${currentStepIndex + 1} of ${totalSteps}`
+      // Do not count the first Get Started step
+      const totalSteps = tour.steps.length - 1
+      const stepCounter = currentStepIndex > 0 ? `${currentStepIndex} of ${totalSteps}` : ""
 
       setTimeout(() => {
-        const footer = currentStep.el?.querySelector('.shepherd-footer')
-        if (footer && !footer.querySelector('.shepherd-step-counter')) {
-          const counterEl = document.createElement('div')
-          counterEl.className = 'shepherd-step-counter'
+        const footer = currentStep.el?.querySelector(".shepherd-footer")
+        if (footer && !footer.querySelector(".shepherd-step-counter")) {
+          const counterEl = document.createElement("div")
+          counterEl.className = "shepherd-step-counter"
           counterEl.textContent = stepCounter
           footer.insertBefore(counterEl, footer.firstChild)
         }

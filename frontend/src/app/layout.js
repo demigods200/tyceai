@@ -13,7 +13,7 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: "Tyce - vibe writing with AI",
+  title: "Tyce - AI Agent for documents",
   description: "Generate and edit documents with AI",
   icons: {
     icon: [
