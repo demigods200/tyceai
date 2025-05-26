@@ -26,8 +26,7 @@ export default async function ResetPassword({ searchParams }: { searchParams: Pr
           </Link>
         </Button>
 
-        <h1 className="text-xl font-medium text-[#333333] mb-2">Verify your email</h1>
-        <p className="text-sm text-[#4f4f4f] mb-6">Enter the verification code we sent to your email</p>
+        <h1 className="text-xl font-medium text-[#333333] mb-2">Reset your password</h1>
         <ResetPasswordForm />
       </div>
     </div>

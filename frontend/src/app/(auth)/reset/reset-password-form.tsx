@@ -42,7 +42,7 @@ export default function ResetPasswordForm() {
       <div className="space-y-5">
         <div className="space-y-2">
           <label htmlFor="password" className="block text-sm text-[#4f4f4f]">
-            Password
+            New Password
           </label>
 
           <div className="relative">
@@ -73,7 +73,7 @@ export default function ResetPasswordForm() {
         </div>
         <div className="space-y-2">
           <label htmlFor="confirmPassword" className="block text-sm text-[#4f4f4f]">
-            Confirm Password
+            Confirm New Password
           </label>
 
           <div className="relative">
