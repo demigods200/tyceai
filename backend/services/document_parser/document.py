@@ -1,5 +1,7 @@
 from typing import TYPE_CHECKING, Literal, override
 
+from lxml.objectify import ObjectifiedElement
+
 from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
 from models.tiptap.node import (
     BlockStyleAttrs,
@@ -15,7 +17,7 @@ from models.tiptap.node import (
     TableRow,
     Text,
 )
-from services.document_parser.registry import WordNSElement, w, word_element
+from services.document_parser.registry import WordNSElement, namespaces, w, word_element
 from services.document_parser.units import twips_to_centimeters, twips_to_pt
 from utils.pydantic import CustomModel
 
@@ -99,7 +101,7 @@ class p(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = BlockStyleAttrs()
+        attrs = context.styles.paragraph_defaults.to_tiptap(context)
         if self.properties is not None:
             attrs = self.properties.to_tiptap(context)
         node = Paragraph(attrs=attrs)
@@ -221,14 +223,14 @@ class pPr(WordNSElement):
                 return twips_to_pt(float(first_line_indent))
 
     @property
-    def text_align(self) -> Literal["left", "right", "center", "justify"]:
+    def text_align(self) -> Literal["left", "right", "center", "justify"] | None:
         if hasattr(self, "jc"):
             val = self.jc.attrib.get(f"{{{w}}}val")
             if not val:
-                return "left"
+                return None
             return self.text_align_map.get(val, val)
         else:
-            return "left"
+            return None
 
     @property
     def before_spacing(self):
@@ -443,21 +445,41 @@ class r(WordNSElement):
             return self.rPr
 
     @property
+    def style(self) -> str | None:
+        style = self.xpath("../w:pPr/w:pStyle/@w:val", namespaces=namespaces)
+        if style:
+            return style[0]
+        return "Normal"
+
+    @property
     def has_line_break(self):
         return hasattr(self, "br")
 
+    @property
+    def text_parts(self) -> list[ObjectifiedElement]:
+        text_parts = self.xpath("w:t", namespaces=namespaces)
+        return text_parts
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        marks: list[Marks] = []
+        marks: set[Marks] = set()
         text = ""
+        text_style = TextStyle()
+        if self.style:
+            default_styles = context.styles.get_by_id(self.style)
+            if default_styles is not None and default_styles.run is not None:
+                marks = marks.union(default_styles.run.tiptap_marks)
+                text_style.attrs.merge_with(default_styles.run.to_tiptap(context).attrs)
         if self.properties is not None:
-            marks = self.properties.tiptap_marks.copy()
-            marks.append(self.properties.to_tiptap(context))
-        if hasattr(self, "t") and self.t.text:
-            text += self.t.text
-
+            marks = marks.union(self.properties.tiptap_marks.copy())
+            text_style.attrs.merge_with(self.properties.to_tiptap(context).attrs)
+        marks.add(text_style)
+        if self.text_parts:
+            for part in self.text_parts:
+                # TODO: get tab and count it as spacing
+                text += part.text or ""
         if text:
-            text = Text(text=text, marks=marks)
+            text = Text(text=text, marks=list(marks))
             return text
 
 
@@ -492,7 +514,11 @@ class rPr(WordNSElement):
     @property
     def family(self):
         if hasattr(self, "rFonts"):
-            return self.rFonts.attrib.get(f"{{{w}}}ascii")
+            family = self.rFonts.attrib.get(f"{{{w}}}ascii")
+            if family:
+                return family
+            family = self.rFonts.attrib.get(f"{{{w}}}asciiTheme")
+            return family
 
     @property
     def size(self):
@@ -508,9 +534,13 @@ class rPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
+        fontFamily = self.family
+        if context.theme is not None and fontFamily:
+            fontFamily = context.theme.font.get_theme_font(fontFamily)
+
         text_style = TextStyle(
             attrs=TextStyle.Attrs(
-                fontFamily=self.family,
+                fontFamily=fontFamily,
                 fontSize=self.size,
                 color=self.color_,
             )

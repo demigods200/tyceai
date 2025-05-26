@@ -57,7 +57,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
   const tableControls = getTableControls(editor)
 
   return (
-    <div className="flex flex-col items-start pt-2 w-full bg-gray-100">
+    <div className="flex flex-col items-start pt-2 w-full bg-white">
       <div className="px-2">
         <Input
           ref={inputRef}

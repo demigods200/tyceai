@@ -1,4 +1,4 @@
-from typing import Annotated, Final, Literal, Self, override
+from typing import Annotated, Any, Final, Literal, Self, override
 
 from pydantic import BeforeValidator, Field
 
@@ -166,8 +166,18 @@ class TextStyle(CustomModel):
         fontFamily: str | None = Field(default=None)
         fontSize: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
 
+        def get_html(self):
+            styles: list[str] = []
+            if self.color:
+                styles.append(f"color: {self.color}")
+            if self.fontFamily:
+                styles.append(f"font-family: {self.fontFamily}")
+            if self.fontSize:
+                styles.append(f"font-size: {self.fontSize}pt")
+            return "; ".join(styles)
+
     type: Literal["textStyle"] = Field(default="textStyle")
-    attrs: Attrs
+    attrs: Attrs = Field(default=Attrs())
 
     _priority: Final = 9
 
@@ -176,7 +186,7 @@ class TextStyle(CustomModel):
         return text
 
     def get_html(self, text: str):
-        return text
+        return f'<span style="{self.attrs.get_html()}" >{text}</span>'
 
     @override
     def __hash__(self):
