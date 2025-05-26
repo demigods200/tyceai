@@ -8,15 +8,16 @@ if TYPE_CHECKING:
     from services.document_parser.parser import DocumentContext
 
 w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-namespaces = {"w": w}
+a = "http://schemas.openxmlformats.org/drawingml/2006/main"
+namespaces = {"w": w, "a": a}
 
 
 lookup = etree.ElementNamespaceClassLookup(objectify.ObjectifyElementClassLookup())
 word_element = lookup.get_namespace(w)
+theme_element = lookup.get_namespace(a)
 
 
-@word_element(None)
-class WordNSElement(objectify.ObjectifiedElement):
+class NSElement(objectify.ObjectifiedElement):
     @override
     def __str__(self):
         items: list[str] = []
@@ -26,3 +27,13 @@ class WordNSElement(objectify.ObjectifiedElement):
 
     def to_tiptap(self, context: "DocumentContext") -> CustomModel | None:
         raise NotImplementedError(self.tag + " doesn't implement to_tiptap")
+
+
+@word_element(None)
+class WordNSElement(NSElement):
+    pass
+
+
+@theme_element(None)
+class ThemeNSElement(NSElement):
+    pass
