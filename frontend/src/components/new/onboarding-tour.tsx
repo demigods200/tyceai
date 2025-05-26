@@ -60,7 +60,7 @@ export function useOnboardingTour() {
           show: () => {
             const textarea = document.getElementById("compose-message-textarea") as HTMLTextAreaElement | null
             if (textarea) {
-              textarea.value = "simplify step 2"
+              textarea.value = "Simplify step #2"
               // Trigger input event so React state updates
               const event = new Event("input", { bubbles: true })
               textarea.dispatchEvent(event)
