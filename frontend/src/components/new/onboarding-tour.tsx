@@ -26,15 +26,15 @@ export function useOnboardingTour() {
           <div class="welcome-features">
             <div class="feature-item">
               <span class="checkmark">✓</span>
-              <span><strong>AI Generate</strong> new word documents</span>
+              <span><strong>Generate</strong> new word documents</span>
             </div>
             <div class="feature-item">
               <span class="checkmark">✓</span>
-              <span><strong>AI Search</strong> your documents</span>
+              <span><strong>Search</strong> your documents</span>
             </div>
             <div class="feature-item">
               <span class="checkmark">✓</span>
-              <span><strong>AI Review</strong> and smart edits</span>
+              <span><strong>Review</strong> and smart edit</span>
             </div>
             <span class="getting-started-link">Here are a few tips to get started quickly.</span>
           </div>
@@ -266,7 +266,7 @@ export function useOnboardingTour() {
         },
         buttons: [
           {
-            text: "Complete Tour",
+            text: "Complete",
             action: function () {
               localStorage.removeItem(ONBOARDING_STORAGE_KEY)
               this.complete()
