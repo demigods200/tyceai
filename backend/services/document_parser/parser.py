@@ -9,17 +9,20 @@ from services.document_parser.document import document
 from services.document_parser.numbering import numbering
 from services.document_parser.registry import lookup
 from services.document_parser.styles import styles
+from services.document_parser.theme import theme
 
 
 @dataclass
 class DocumentContext:
     styles: "styles"
-    numbering: "numbering"
+    numbering: "numbering | None"
+    theme: "theme | None"
     merge_styles: bool = True
     root: Page | None = None
     _list_context: dict[int, dict[int, int]] = field(default_factory=dict)
 
     def get_num_lvl(self, num_id: int, level: int):
+        assert self.numbering is not None, "numbering.xml doesn't exist"
         num = self.numbering.get_by_id(num_id)
         assert num is not None, "Invalid num_id. num_id doesn't exist in numbering"
         num_level = num.get_level(level)
@@ -73,9 +76,11 @@ class DocumentContext:
 class DocumentParser:
     _document_xml: bytes
     _styles_xml: bytes
-    _numbering_xml: bytes
+    _numbering_xml: bytes | None = None
+    _theme_xml: bytes | None = None
     styles: "styles"
-    numbering: "numbering"
+    numbering: "numbering | None" = None
+    theme: "theme | None" = None
 
     def __init__(self, document: str | IO[bytes]) -> None:
         with zipfile.ZipFile(document) as z:
@@ -83,16 +88,23 @@ class DocumentParser:
             self._document_xml = document.read()
             styles = z.open("word/styles.xml")
             self._styles_xml = styles.read()
-            numbering = z.open("word/numbering.xml")
-            self._numbering_xml = numbering.read()
+            if "word/numbering.xml" in z.namelist():
+                numbering = z.open("word/numbering.xml")
+                self._numbering_xml = numbering.read()
+            if "word/theme/theme1.xml" in z.namelist():
+                theme = z.open("word/theme/theme1.xml")
+                self._theme_xml = theme.read()
         self.styles = self.parse_style()
-        self.numbering = self.parse_numbering()
+        if self._numbering_xml:
+            self.numbering = self.parse_numbering()
+        if self._theme_xml:
+            self.theme = self.parse_theme()
 
     def parse(self):
         parser = etree.XMLParser(remove_blank_text=True)
         parser.set_element_class_lookup(lookup)
         document_element: "document" = objectify.fromstring(self._document_xml, parser)
-        context = DocumentContext(self.styles, self.numbering)
+        context = DocumentContext(self.styles, self.numbering, self.theme)
         return document_element.to_tiptap(context)
 
     def parse_style(self):
@@ -106,3 +118,9 @@ class DocumentParser:
         parser.set_element_class_lookup(lookup)
         numbering_element: "numbering" = objectify.fromstring(self._numbering_xml, parser)
         return numbering_element
+
+    def parse_theme(self):
+        parser = etree.XMLParser(remove_blank_text=True)
+        parser.set_element_class_lookup(lookup)
+        theme_element: "theme" = objectify.fromstring(self._theme_xml, parser)
+        return theme_element

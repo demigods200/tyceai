@@ -82,7 +82,7 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.paddingLeft),
+            parseHTML: (element) => parseFloat(element.style.marginLeft),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -95,14 +95,14 @@ const Indentation = Extension.create({
           },
           rightIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.paddingRight),
+            parseHTML: (element) => parseFloat(element.style.marginRight),
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
                 return {}
               }
 
               return {
-                style: `padding-right: ${attributes.rightIndent}pt`,
+                style: `margin-right: ${attributes.rightIndent}pt`,
               }
             },
           },
@@ -114,6 +114,7 @@ const Indentation = Extension.create({
         attributes: {
           absoluteFirstLineIndent: {
             default: 0,
+            renderHTML: () => ({})
           },
           firstLineIndent: {
             default: cmToPoints(0.5),
@@ -138,6 +139,7 @@ const Indentation = Extension.create({
           },
           absoluteLeftIndent: {
             default: 0,
+            renderHTML: () => ({})
           },
           leftIndent: {
             default: cmToPoints(1.25),
@@ -155,14 +157,14 @@ const Indentation = Extension.create({
           },
           rightIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.paddingRight),
+            parseHTML: (element) => parseFloat(element.style.marginRight),
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
                 return {}
               }
 
               return {
-                style: `padding-right: ${attributes.rightIndent}pt`,
+                style: `margin-right: ${attributes.rightIndent}pt`,
               }
             },
           },

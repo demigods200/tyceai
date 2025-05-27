@@ -42,8 +42,12 @@ const ExtendedList = Extension.create({
           },
           type: {
             default: null,
-            parseHTML: (element) =>
-              (element.style.listStyleType ?? element.tagName.toLowerCase() === "ol") ? "1" : "disc",
+            parseHTML: (element) => {
+              if (element.style.listStyleType) {
+                return element.style.listStyleType
+              }
+              return element.tagName.toLowerCase() === "ol" ? "decimal" : "disc"
+            },
             renderHTML: (attributes) => {
               if (!attributes.type) {
                 return {}

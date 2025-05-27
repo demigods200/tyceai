@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "react"
 import { IconCheck, IconX } from "@tabler/icons-react"
 import { NodeViewProps, NodeViewWrapper } from "@tiptap/react"
 
+import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { acceptAIEdit, rejectAIEdit } from "./AIEditPlugin"
@@ -29,7 +30,7 @@ export default function Component(props: NodeViewProps) {
       <div
         ref={ref}
         className={cn(
-          "w-full ProseMirror [&>*]:my-0! [&_ins]:bg-green-200 [&_ins]:no-underline [&_del]:bg-red-200 [&_del]:no-underline focus-visible:ring-transparent",
+          "w-full ProseMirror [&_ins]:bg-green-200 [&_ins]:no-underline [&_del]:bg-red-200 [&_del]:no-underline focus-within:outline-0 px-6",
           "[&_td:has(ins:only-child)]:bg-green-200 [&_td:has(del:only-child)]:bg-red-200 [&_th:has(ins:only-child)]:bg-green-200! [&_th:has(del:only-child)]:bg-red-200!",
         )}
         contentEditable

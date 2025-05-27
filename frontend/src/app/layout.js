@@ -4,6 +4,7 @@ import "@/fonts/aptos"
 import "./globals.css"
 import "abortcontroller-polyfill"
 
+import { PostHogProvider } from "@/components/PostHogProvider"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import QueryProvider from "@/lib/query-providers"
 
@@ -13,7 +14,7 @@ const inter = Inter({
 })
 
 export const metadata = {
-  title: "Tyce - vibe writing with AI",
+  title: "Tyce - AI Agent for documents",
   description: "Generate and edit documents with AI",
   icons: {
     icon: [
@@ -29,10 +30,12 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className="**:scroll-smooth">
       <body className={`${inter.className} ${inter.variable} antialiased`}>
-        <QueryProvider>
-          {children}
-          <SonnerToaster closeButton={true} />
-        </QueryProvider>
+        <PostHogProvider>
+          <QueryProvider>
+            {children}
+            <SonnerToaster closeButton={true} />
+          </QueryProvider>
+        </PostHogProvider>
       </body>
     </html>
   )
