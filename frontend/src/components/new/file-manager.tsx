@@ -360,7 +360,7 @@ export default function FileManager() {
                       size="icon"
                       variant="secondary"
                       className={cn(
-                        "rounded-lg [&_svg]:size-5 pointer-events-none",
+                        "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
                         file.isFolder
                           ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                           : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",

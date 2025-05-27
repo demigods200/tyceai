@@ -152,12 +152,12 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         }
                       }
                     }}>
-                    <div className="place-items-center flex align-center gap-6 container">
+                    <div className="place-items-center flex align-center gap-6 @container">
                       <Button
                         size="icon"
                         variant="secondary"
                         className={cn(
-                          "rounded-lg [&_svg]:size-5 pointer-events-none",
+                          "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
                           file.isFolder
                             ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                             : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
@@ -167,7 +167,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                       <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
                     </div>
 
-                    <div className="text-[#08091B]">
+                    <div className="pl-1 text-[#08091B]">
                       <Tooltip>
                         <TooltipTrigger>{!file.isFolder && dayjs().to(file.uploadDate)}</TooltipTrigger>
                         <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
