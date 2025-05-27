@@ -196,9 +196,9 @@ export function useOnboardingTour() {
       },
       {
         id: "show-edit-block",
-        text: "Accept or Reject edits.",
+        text: "Review edits by Accepting or Rejecting them.",
         attachTo: {
-          element: "#accept-reject-edits-button",
+          element: "#tiptap-editor",
           on: "right" as const,
         },
         beforeShowPromise: () => {
@@ -230,22 +230,6 @@ export function useOnboardingTour() {
         text: "Search for relevant information from your Files.",
         attachTo: {
           element: "#search-toggle",
-          on: "left" as const,
-        },
-        buttons: [
-          {
-            text: "Next",
-            action: function () {
-              this.next()
-            },
-          },
-        ],
-      },
-      {
-        id: "switch-views",
-        text: "Switch between Chat, Editor, and split views.",
-        attachTo: {
-          element: "#display-switch",
           on: "left" as const,
         },
         buttons: [
