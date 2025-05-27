@@ -29,6 +29,12 @@ export const AIEdit = Node.create({
       changes: {
         default: "",
       },
+      addition: {
+        default: "",
+      },
+      deletion: {
+        default: "",
+      },
     }
   },
   parseHTML() {

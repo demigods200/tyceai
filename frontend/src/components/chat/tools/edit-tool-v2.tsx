@@ -41,7 +41,12 @@ export default function EditToolV2({
 
           return (
             <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
-              {oldContent && <EditorPreview className="bg-red-200 px-6">{oldContent}</EditorPreview>}
+              {oldContent && (
+                <EditorPreview
+                  className={cn("px-6", ["replace", "delete"].includes(edit.operation_type) && "bg-red-200")}>
+                  {oldContent}
+                </EditorPreview>
+              )}
               {newContent && (
                 <EditorPreview key={newContent} className="bg-green-200 px-6">
                   {newContent}

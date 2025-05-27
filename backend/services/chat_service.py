@@ -257,6 +257,8 @@ class ChatService:
                 metadata=completion_metadata,
             )
             async for w in response:
+                if not w.plan:
+                    continue
                 message["content"] = w.model_dump_json()
                 yield message
             return
