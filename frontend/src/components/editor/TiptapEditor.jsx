@@ -57,7 +57,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) { }
+  } catch (e) {}
 
   const editor = useEditor({
     extensions: tiptapExtensions,

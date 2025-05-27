@@ -140,29 +140,44 @@ content_prompt = """
   | color         | #000000         | -       |
   | font-size     | 12pt            | -       |
   | font-family   | Times New Roman | -       |
+  | text-indent   | 0pt             | -       |
+  | margin-left   | 0pt             | -       |
+  | margin-right  | 0pt             | -       |
+  | padding-left  | 14.17pt         | -       |
 
-- DO NOT put quotes around font-family
+- Only use hex codes for color
+- List Items (li) will have padding-left 14.17pt and margin-left 35.43pt by default
 - Identify the style of surrounding content and generate same styles it.
 - NEVER create tags without attributes. Always use default attributes.
-- DO NOT create new styles attributes.
+- YOU CANNOT USE <br> EVER
+- Always use margin-top and margin-bottom for spacing
+- Space the document well by using sensible spacing
 - Here are the rules for allowed attributes for tags:
 
-  | Tag                    | Attrs            | Style                                              |
-  | ---------------------- | ---------------- | -------------------------------------------------- |
-  | p                      | N/A              | line-height, margin-top, margin-bottom, text-align |
-  | h1, h2, h3, h4, h5, h6 | N/A              | line-height, margin-top, margin-bottom, text-align |
-  | span                   | N/A              | color, font-size, font-family                      |
-  | table                  | width            | N/A                                                |
-  | tr                     | N/A              | N/A                                                |
-  | td                     | colspan, rowspan | N/A                                                |
+  | Tag                    | Attrs            | Style                                                                                                                     |
+  | ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
+  | p                      | N/A              | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
+  | h1, h2, h3, h4, h5, h6 | N/A              | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
+  | li                     | N/A              | padding-left, margin-left, margin-right                                                                                   |
+  | span                   | N/A              | color, font-size, font-family                                                                                             |
+  | table                  | width            | N/A                                                                                                                       |
+  | tr                     | N/A              | N/A                                                                                                                       |
+  | td                     | colspan, rowspan | N/A                                                                                                                       |
 
-- Only use span tags to change color, font-size and font-family. DO NOT assign these attrs to any other tags
+- Always match font-family with rest of the document
+- If you have to apply color, font-size and font-family to specific text use span tags and apply these attrs to span.
+- If you have to apply color, font-size and font-family to entire paragraph or heading apply these attrs to paragraph or heading.
+"""
+
+node_id_prompt = """
+Node ID from existing flat html document
+- DO NOT create new node ids
 - If you are changing a paragraph inside list item, use list item as node id and include list item in generation
 """
 
 
 class Edit(BaseModel):
-    node_id: str = Field(description="Node ID from existing flat html document")
+    node_id: str = Field(description=node_id_prompt)
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
     content: str = Field(description=content_prompt)
 
@@ -172,11 +187,11 @@ class Edits(BaseModel):
         description="You are a document editor. Plan about how you are going to perform the edits. Plan carefully to get best output."
     )
     plan_explanation: str = Field(
-        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs or HTML because it's internal data"
+        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Hex Codes or HTML because it's internal data"
     )
     edits: list[Edit] = Field(
         description="You will Follow the plan carefully. If you have to add/update multiple nodes, paragraph, or block create separate edits for each. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. Follow the document_context structure while creating edits. Each node can only have one content"
     )
     explanation: str = Field(
-        description="Reflect on the plan based on edits in first person view. DO NOT mention Node IDs because it's internal data"
+        description="Reflect on the plan explanation based on edits in first person view. DO NOT mention Node IDs because it's internal data"
     )

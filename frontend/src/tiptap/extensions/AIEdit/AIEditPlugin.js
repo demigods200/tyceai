@@ -20,18 +20,7 @@ export function acceptAIEdit(view, pos, tr = undefined) {
   }
 
   const changesNode = document.createElement("div")
-  changesNode.innerHTML = node.attrs.changes
-
-  changesNode.querySelectorAll(`[id]`).forEach((el) => {
-    el.removeAttribute("id")
-  })
-
-  changesNode.querySelectorAll("del").forEach((del) => {
-    del.outerHTML = ""
-  })
-  changesNode.querySelectorAll("ins").forEach((ins) => {
-    ins.outerHTML = ins.innerHTML
-  })
+  changesNode.innerHTML = node.attrs.addition
 
   let content
   if (changesNode.innerHTML) {
@@ -71,14 +60,7 @@ export function rejectAIEdit(view, pos, tr = undefined) {
   }
 
   const changesNode = document.createElement("div")
-  changesNode.innerHTML = node.attrs.changes
-
-  changesNode.querySelectorAll("del").forEach((del) => {
-    del.outerHTML = del.innerHTML
-  })
-  changesNode.querySelectorAll("ins").forEach((ins) => {
-    ins.outerHTML = ""
-  })
+  changesNode.innerHTML = node.attrs.deletion
 
   let content
   if (changesNode.innerHTML) {

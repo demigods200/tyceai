@@ -156,7 +156,7 @@ export function applyEditOperation(editor, operation, tr = undefined) {
       diff(oldContent, content, {
         blocksExpression: [
           {
-            exp: /<span .*>.*<\/span>/g,
+            exp: /<span style=".*">.*<\/span>/g,
           },
         ],
       }),
@@ -167,6 +167,8 @@ export function applyEditOperation(editor, operation, tr = undefined) {
 
   const aiEditNode = schema.nodes.AIEdit.create({
     "data-ai-edit-id": editId,
+    addition: content,
+    deletion: oldContent,
     changes,
   })
 
@@ -189,19 +191,13 @@ export function applyEditOperation(editor, operation, tr = undefined) {
  * @returns {object | null} A new document object with edits rejected, or null if input is invalid.
  */
 export function rejectAIEditsInJSON(editor) {
+  // FIXME: fix this later
   const html = editor.getHTML()
   const htmlNode = document.createElement("div")
   htmlNode.innerHTML = html
 
   htmlNode.querySelectorAll("[data-ai-edit-id]").forEach((aiNode) => {
-    aiNode.innerHTML = aiNode.getAttribute("changes")
-    aiNode.querySelectorAll("del").forEach((del) => {
-      del.outerHTML = del.innerHTML
-    })
-    aiNode.querySelectorAll("ins").forEach((ins) => {
-      ins.outerHTML = ""
-    })
-    aiNode.outerHTML = aiNode.innerHTML
+    aiNode.outerHTML = aiNode.getAttribute("deletion")
   })
 
   const json = generateJSON(htmlNode.innerHTML, tiptapExtensions)
