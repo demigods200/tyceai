@@ -20,8 +20,8 @@ export default function PageSetup() {
       <DialogHeader>
         <DialogTitle>Page Setup</DialogTitle>
       </DialogHeader>
-      <h2 className="pt-4">Margins (in pixels)</h2>
-      <div className="flex gap-4 py-4">
+      <h2 className="p-4 pb-0">Margins (in cms)</h2>
+      <div className="flex gap-4 p-4">
         <div className="grid items-center gap-4">
           <Label htmlFor="marginTop">Top</Label>
           <Input id="marginTop" name="marginTop" defaultValue={defaultValues.marginTop} />
@@ -46,7 +46,9 @@ export default function PageSetup() {
           </Button>
         </DialogClose>
         <DialogClose asChild>
-          <Button type="submit">Save</Button>
+          <Button type="submit" variant="primary">
+            Save
+          </Button>
         </DialogClose>
       </DialogFooter>
     </form>

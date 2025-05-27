@@ -69,7 +69,7 @@ const Indentation = Extension.create({
         attributes: {
           firstLineIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.textIndent) ?? 0,
+            parseHTML: (element) => element.style.textIndent && parseFloat(element.style.textIndent),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
@@ -82,7 +82,7 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.marginLeft),
+            parseHTML: (element) => element.style.marginLeft && parseFloat(element.style.marginLeft),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -95,7 +95,7 @@ const Indentation = Extension.create({
           },
           rightIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.marginRight),
+            parseHTML: (element) => element.style.marginRight && parseFloat(element.style.marginRight),
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
                 return {}
@@ -118,7 +118,7 @@ const Indentation = Extension.create({
           },
           firstLineIndent: {
             default: cmToPoints(0.5),
-            parseHTML: (element) => parseFloat(element.style.paddingLeft),
+            parseHTML: (element) => element.style.paddingLeft && parseFloat(element.style.paddingLeft),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
@@ -143,7 +143,7 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: cmToPoints(1.25),
-            parseHTML: (element) => parseFloat(element.style.marginLeft),
+            parseHTML: (element) => element.style.marginLeft && parseFloat(element.style.marginLeft),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -157,7 +157,7 @@ const Indentation = Extension.create({
           },
           rightIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.marginRight),
+            parseHTML: (element) => element.style.marginRight && parseFloat(element.style.marginRight),
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
                 return {}
