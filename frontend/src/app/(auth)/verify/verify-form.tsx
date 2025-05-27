@@ -10,6 +10,7 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
+import LoadingOverlay from "@/components/ui/loading-overlay"
 import { apiClient } from "@/lib/http"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
@@ -20,6 +21,7 @@ export default function VerifyForm({ email }) {
   const [otp, setOtp] = useState("")
   const [resendMessage, setResendMessage] = useState("")
   const [resendError, setResendError] = useState("")
+  const [loadingSignup, setLoadingSignup] = useState(false)
 
   const {
     mutate: verifyOtpMutate,
@@ -28,8 +30,10 @@ export default function VerifyForm({ email }) {
     error: verifyError,
   } = useMutation({
     mutationFn: async (token: string) => {
+      setLoadingSignup(true)
       const { data, error } = await supabase.auth.verifyOtp({ email, token, type: "signup" })
       if (error) {
+        setLoadingSignup(false)
         console.error(error)
         throw error
       }
@@ -48,6 +52,7 @@ export default function VerifyForm({ email }) {
       // Redirect to workspace with onboarding document
       router.push(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
     },
+    onError: () => setLoadingSignup(false),
   })
 
   const { mutate: resendOtpMutate, isPending: isResending } = useMutation({
@@ -71,54 +76,57 @@ export default function VerifyForm({ email }) {
   })
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (otp.length === 6) {
-          verifyOtpMutate(otp)
-        }
-      }}
-      className="flex flex-col items-center w-full">
-      {isVerifyError && <p className="mb-3 text-sm text-red-600">{verifyError?.message}</p>}
+    <>
+      {loadingSignup && <LoadingOverlay />}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (otp.length === 6) {
+            verifyOtpMutate(otp)
+          }
+        }}
+        className="flex flex-col items-center w-full">
+        {isVerifyError && <p className="mb-3 text-sm text-red-600">{verifyError?.message}</p>}
 
-      <InputOTP maxLength={6} value={otp} onChange={(value) => setOtp(value)} pattern={REGEXP_ONLY_DIGITS}>
-        <InputOTPGroup>
-          <InputOTPSlot index={0} className="h-12 w-10 text-lg" />
-        </InputOTPGroup>
-        <InputOTPGroup>
-          <InputOTPSlot index={1} className="h-12 w-10 text-lg" />
-        </InputOTPGroup>
-        <InputOTPGroup>
-          <InputOTPSlot index={2} className="h-12 w-10 text-lg" />
-        </InputOTPGroup>
-        <InputOTPGroup>
-          <InputOTPSlot index={3} className="h-12 w-10 text-lg" />
-        </InputOTPGroup>
-        <InputOTPGroup>
-          <InputOTPSlot index={4} className="h-12 w-10 text-lg" />
-        </InputOTPGroup>
-        <InputOTPGroup>
-          <InputOTPSlot index={5} className="h-12 w-10 text-lg" />
-        </InputOTPGroup>
-      </InputOTP>
+        <InputOTP maxLength={6} value={otp} onChange={(value) => setOtp(value)} pattern={REGEXP_ONLY_DIGITS}>
+          <InputOTPGroup>
+            <InputOTPSlot index={0} className="h-12 w-10 text-lg" />
+          </InputOTPGroup>
+          <InputOTPGroup>
+            <InputOTPSlot index={1} className="h-12 w-10 text-lg" />
+          </InputOTPGroup>
+          <InputOTPGroup>
+            <InputOTPSlot index={2} className="h-12 w-10 text-lg" />
+          </InputOTPGroup>
+          <InputOTPGroup>
+            <InputOTPSlot index={3} className="h-12 w-10 text-lg" />
+          </InputOTPGroup>
+          <InputOTPGroup>
+            <InputOTPSlot index={4} className="h-12 w-10 text-lg" />
+          </InputOTPGroup>
+          <InputOTPGroup>
+            <InputOTPSlot index={5} className="h-12 w-10 text-lg" />
+          </InputOTPGroup>
+        </InputOTP>
 
-      <Button type="submit" variant="primary" className="mt-6 w-full" disabled={isVerifying || otp.length !== 6}>
-        {isVerifying ? <IconLoader2 className="animate-spin" /> : "Verify and Continue"}
-      </Button>
-
-      <div className="mt-4 text-center w-full">
-        {resendMessage && <p className="text-sm text-green-600 mb-2">{resendMessage}</p>}
-        {resendError && <p className="text-sm text-red-600 mb-2">{resendError}</p>}
-
-        <Button
-          type="button"
-          variant="ghost"
-          className="max-w-min text-sm"
-          onClick={() => resendOtpMutate()}
-          disabled={isResending}>
-          {isResending ? <IconLoader2 className="animate-spin" /> : "Resend Code"}
+        <Button type="submit" variant="primary" className="mt-6 w-full" disabled={isVerifying || otp.length !== 6}>
+          {isVerifying ? <IconLoader2 className="animate-spin" /> : "Verify and Continue"}
         </Button>
-      </div>
-    </form>
+
+        <div className="mt-4 text-center w-full">
+          {resendMessage && <p className="text-sm text-green-600 mb-2">{resendMessage}</p>}
+          {resendError && <p className="text-sm text-red-600 mb-2">{resendError}</p>}
+
+          <Button
+            type="button"
+            variant="ghost"
+            className="max-w-min text-sm"
+            onClick={() => resendOtpMutate()}
+            disabled={isResending}>
+            {isResending ? <IconLoader2 className="animate-spin" /> : "Resend Code"}
+          </Button>
+        </div>
+      </form>
+    </>
   )
 }

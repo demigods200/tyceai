@@ -26,15 +26,15 @@ export function useOnboardingTour() {
           <div class="welcome-features">
             <div class="feature-item">
               <span class="checkmark">✓</span>
-              <span><strong>AI Generate</strong> new word documents</span>
+              <span><strong>Generate</strong> new word documents</span>
             </div>
             <div class="feature-item">
               <span class="checkmark">✓</span>
-              <span><strong>AI Search</strong> your documents</span>
+              <span><strong>Search</strong> your documents</span>
             </div>
             <div class="feature-item">
               <span class="checkmark">✓</span>
-              <span><strong>AI Review</strong> and smart edits</span>
+              <span><strong>Review</strong> and smart edit</span>
             </div>
             <span class="getting-started-link">Here are a few tips to get started quickly.</span>
           </div>
@@ -196,9 +196,9 @@ export function useOnboardingTour() {
       },
       {
         id: "show-edit-block",
-        text: "Accept or Reject edits.",
+        text: "Review edits by Accepting or Rejecting them.",
         attachTo: {
-          element: "#accept-reject-edits-button",
+          element: "#tiptap-editor",
           on: "right" as const,
         },
         beforeShowPromise: () => {
@@ -242,22 +242,6 @@ export function useOnboardingTour() {
         ],
       },
       {
-        id: "switch-views",
-        text: "Switch between Chat, Editor, and split views.",
-        attachTo: {
-          element: "#display-switch",
-          on: "left" as const,
-        },
-        buttons: [
-          {
-            text: "Next",
-            action: function () {
-              this.next()
-            },
-          },
-        ],
-      },
-      {
         id: "files",
         text: "Upload files to Search and Generate new documents with context from your Files.",
         attachTo: {
@@ -266,7 +250,7 @@ export function useOnboardingTour() {
         },
         buttons: [
           {
-            text: "Complete Tour",
+            text: "Complete",
             action: function () {
               localStorage.removeItem(ONBOARDING_STORAGE_KEY)
               this.complete()
