@@ -10,8 +10,8 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
-import { apiClient } from "@/lib/http"
 import LoadingOverlay from "@/components/ui/loading-overlay"
+import { apiClient } from "@/lib/http"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
