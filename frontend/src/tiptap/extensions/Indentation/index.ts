@@ -69,7 +69,7 @@ const Indentation = Extension.create({
         attributes: {
           firstLineIndent: {
             default: 0,
-            parseHTML: (element) => parseFloat(element.style.textIndent),
+            parseHTML: (element) => parseFloat(element.style.textIndent) ?? 0,
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
@@ -114,7 +114,7 @@ const Indentation = Extension.create({
         attributes: {
           absoluteFirstLineIndent: {
             default: 0,
-            renderHTML: () => ({})
+            renderHTML: () => ({}),
           },
           firstLineIndent: {
             default: cmToPoints(0.5),
@@ -139,7 +139,7 @@ const Indentation = Extension.create({
           },
           absoluteLeftIndent: {
             default: 0,
-            renderHTML: () => ({})
+            renderHTML: () => ({}),
           },
           leftIndent: {
             default: cmToPoints(1.25),
@@ -177,18 +177,29 @@ const Indentation = Extension.create({
       setIndent(options) {
         return ({ chain }) => {
           return chain()
-            .command(({ tr, state }) => {
-              let resolvedPos = state.selection.$from
-              if (resolvedPos.pos === 0) {
-                return
+            .command(({ state, tr }) => {
+              let { from, to, $anchor } = state.selection
+              if (from === to) {
+                let pos = $anchor.before()
+                const node = state.doc.nodeAt(pos)
+                if (["paragraph", "heading", "listItem"].includes(node.type.name)) {
+                  const parentNode = state.doc.nodeAt(pos - 1)
+                  if (parentNode?.type.name === "listItem") {
+                    pos--
+                  }
+                  tr = applyIndent(tr, pos, options)
+                }
+                return true
               }
-              let parentPos = resolvedPos.before()
-
-              if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-                tr = applyIndent(tr, resolvedPos.before(resolvedPos.depth - 1), options)
-              } else {
-                tr = applyIndent(tr, parentPos, options)
-              }
+              state.doc.nodesBetween(from, to, (node, pos) => {
+                if (["paragraph", "heading", "listItem"].includes(node.type.name)) {
+                  const parentNode = state.doc.nodeAt(pos - 1)
+                  if (parentNode?.type.name === "listItem") {
+                    pos--
+                  }
+                  tr = applyIndent(tr, pos, options)
+                }
+              })
               return true
             })
             .run()
