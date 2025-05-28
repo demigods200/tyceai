@@ -56,6 +56,7 @@ export function useChat() {
       const decoder = new TextDecoder()
       const DELIMITER = "#$%TYCE%$#"
       let failedChunk = ""
+      let lastMessage = undefined
 
       while (true) {
         const { done, value } = await reader.read()
@@ -73,6 +74,7 @@ export function useChat() {
             failedChunk = ""
             for (const message of parsedMessage) {
               if (toolChoice === "edit") {
+                lastMessage = message
                 throttledFn(message)
               } else {
                 queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
@@ -84,7 +86,9 @@ export function useChat() {
           }
         }
       }
-
+      if (toolChoice === "edit") {
+        queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(lastMessage))
+      }
       // update the recent chats list in the Sidebar after first assistant message
       const cachedMessages = queryClient.getQueryData<ChatMessage[]>(["chat", chatId])
       const messageCount = cachedMessages?.length ?? 0

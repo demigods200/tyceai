@@ -68,6 +68,8 @@ class body(WordNSElement):
         attrs = self.properties.to_tiptap(context)
         page = Page(attrs=attrs)
         for child in self.children:
+            if not isinstance(child, (p, tbl, sdt)):
+                continue
             if node := child.to_tiptap(context):
                 if isinstance(node, list):
                     page.content.extend(node)
@@ -101,7 +103,9 @@ class p(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = context.styles.paragraph_defaults.to_tiptap(context)
+        attrs = BlockStyleAttrs()
+        if hasattr(context.styles, "paragraph_defaults"):
+            attrs = context.styles.paragraph_defaults.to_tiptap(context)
         if self.properties is not None:
             attrs = self.properties.to_tiptap(context)
         node = Paragraph(attrs=attrs)
@@ -156,8 +160,11 @@ class pPr(WordNSElement):
             # Merge styles in following order:
             # doc defaults > predefined > local paragraph > local run
             context.merge_styles = False
-            default_styles = context.styles.paragraph_defaults.to_tiptap(context)
-            default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
+            default_styles = BlockStyleAttrs()
+            if hasattr(context.styles, "paragraph_defaults"):
+                default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+            if hasattr(context.styles, "run_defaults"):
+                default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
             style = context.styles.get_by_id(self.style)
             if style is not None:
                 if style.paragraph is not None:

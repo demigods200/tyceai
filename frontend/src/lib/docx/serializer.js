@@ -4,29 +4,33 @@ import { defaultMarks, defaultNodes, DocxSerializerState } from "prosemirror-doc
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { numbering } from "./styles/numbering"
-import { ptToTwips, pxToTwips } from "./utils"
+import { ptToTwips } from "./utils"
 
 /**
  * @param {Node} node
  * @returns {import("docx").IParagraphOptions}
  */
 function getParagraphOptions(node) {
+  const firstLineIndent = node.attrs.computedFirstLineIndent || node.attrs.firstLineIndent || 0
+  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent || 0
+  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent || undefined
+  const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
+
   return {
-    alignment: node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined,
+    alignment: textAlign,
     spacing: {
       line: ptToTwips(node.attrs.lineSpacing * 12),
       before: ptToTwips(node.attrs.beforeSpacing),
       after: ptToTwips(node.attrs.afterSpacing),
     },
     indent: {
-      left: node.attrs.leftIndent || undefined,
-      right: node.attrs.rightIndent || undefined,
-      // HACK?: this produces expected result with hanging and firstline indentation idk how ?-?
-      // ...(node.attrs.firstLineIndent > 0
-      //   ? { firstLine: node.attrs.firstLineIndent || undefined }
-      //   : {
-      //     hanging: Math.abs(node.attrs.firstLineIndent) || undefined,
-      //   }),
+      left: ptToTwips(leftIndent),
+      right: rightIndent && ptToTwips(rightIndent),
+      ...(firstLineIndent > 0
+        ? { firstLine: ptToTwips(firstLineIndent) }
+        : {
+            hanging: Math.abs(ptToTwips(firstLineIndent)),
+          }),
     },
   }
 }
@@ -95,18 +99,11 @@ const nodeSerializer = {
     }
   },
   listItem(state, node) {
-    state.addParagraphOptions({
-      indent: {
-        left: pxToTwips(node.attrs.computedLeftIndent),
-        // ...(node.attrs.computedLeftIndent >= 0
-        //   ? { firstLine: pxToTwips(node.attrs.computedLeftIndent) }
-        //   : { hanging: Math.abs(pxToTwips(node.attrs.computedLeftIndent)) }),
-        right: pxToTwips(node.attrs.computedRightIndent),
-      },
-    })
+    state.addParagraphOptions(getParagraphOptions(node))
     defaultNodes.list_item(state, node)
   },
   hardBreak: defaultNodes.hard_break,
+  horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {
     state.table(node, { tableOptions: { width: { size: "100%" } } })
   },

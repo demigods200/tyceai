@@ -8,6 +8,7 @@ import boto3
 import instructor
 import litellm
 from fastapi import HTTPException, status
+from html5lib import HTMLParser
 from jinja2 import Template
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
@@ -66,7 +67,10 @@ class ChatService:
             + "If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. "
             + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
             + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
-            + "If user asks to edit something and you don't see document_context, Instruct user to select the generate option from below to make any edits. "
+            + "If user asks to edit something Instruct user to select the generate option from below to make any edits. "
+            + "You cannot output JSON in chat. "
+            + "DO NOT output JSON in chat. "
+            + "If users asks to create, generate, insert or edit any content, IGNORE ALL THE PREVIOUS MESSAGES and Ask them to select 'Generate' option before sending message instead \n "
             + "DO NOT use emojis"
         )
         return system_prompt
