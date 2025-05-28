@@ -83,8 +83,8 @@ export default function CreditsDisplay({ userId }) {
         </Button>
       ) : (
         <Button
-          variant="outline"
-          className="bg-transparent border-primary text-primary font-medium hover:bg-primary hover:text-white h-9 text-sm"
+          variant="primary"
+          className="font-medium h-9 text-sm"
           onClick={handleManageSubscription}
           disabled={isRedirecting}>
           {isRedirecting ? "Redirecting..." : subscriptionType === "free" ? "Buy Credits" : "Manage Subscription"}

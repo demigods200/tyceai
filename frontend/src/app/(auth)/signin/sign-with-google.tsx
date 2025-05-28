@@ -43,7 +43,7 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
 
   return (
     <>
-      {loadingSignup && <LoadingOverlay />}
+      {loadingSignup && <LoadingOverlay text="Setting up your account..." />}
       <Button
         variant="outline"
         onClick={() => {

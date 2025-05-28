@@ -26,8 +26,13 @@ class Settings(BaseSettings):
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str
 
-    # Database settings
-    DB_POOL_SIZE: int = 5
+    # Database configs
+    # 100 connections is default in local image, for dev/prod check in DO App Platform
+    MAX_DB_CONNECTIONS: int = 100
+    NUM_BACKEND_CONTAINERS: int = 1  # can be taken from DO App Platform
+    MIN_POOL_SIZE: int = 5
+    MAX_POOL_SIZE: int = 90
+    MAX_OVERFLOW: int = 10
 
     # Google Drive Auth
     GOOGLE_CLIENT_ID: str

@@ -8,10 +8,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from config import settings
 
+# max_db_connections = (pool_size + max_overflow) * num_backend_containers
+pool_size = max(
+    settings.MIN_POOL_SIZE,
+    min(
+        settings.MAX_POOL_SIZE,
+        int(settings.MAX_DB_CONNECTIONS / settings.NUM_BACKEND_CONTAINERS) - settings.MAX_OVERFLOW,
+    ),
+)
 engine = create_async_engine(
     settings.database_url,
-    pool_size=settings.DB_POOL_SIZE,
-    max_overflow=settings.DB_POOL_SIZE * 2,
+    pool_size=pool_size,
+    max_overflow=settings.MAX_OVERFLOW,
     pool_pre_ping=True,
     echo=False,
 )

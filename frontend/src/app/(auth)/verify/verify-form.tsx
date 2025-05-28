@@ -77,7 +77,7 @@ export default function VerifyForm({ email }) {
 
   return (
     <>
-      {loadingSignup && <LoadingOverlay />}
+      {loadingSignup && <LoadingOverlay text="Setting up your account..." />}
       <form
         onSubmit={(e) => {
           e.preventDefault()
