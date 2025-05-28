@@ -59,7 +59,7 @@ type Props = {
 
 declare global {
   interface Window {
-    onSendComposeMessage?: (args: { message: string; mode: string; attachments: Attachment[] }) => Promise<void>
+    onSendComposeMessage?: (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => Promise<void>
   }
 }
 
@@ -139,7 +139,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
     const message = sessionStorage.getItem("message")
     if (message) {
       timeout = setTimeout(() => {
-        onSend(JSON.parse(message))
+        const storedMessage = JSON.parse(message)
+        if (storedMessage.mode) {
+          setMode(storedMessage.mode)
+        }
+        onSend(storedMessage)
         sessionStorage.removeItem("message")
       }, 100)
     }
@@ -191,7 +195,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
   const onSend = useCallback(
-    async (args: { message: string; mode: string; attachments: Attachment[] }) => {
+    async (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => {
       if (props.isLoading) {
         return
       }
@@ -223,7 +227,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         ),
       }
 
-      if (addDocumentContext || mode === "edit") {
+      if (addDocumentContext || args.mode === "edit") {
         payload.document_name = documentUrl.split("/").at(-1)
         payload.document_context = htmlContent
       }
@@ -232,7 +236,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         payload.inline_context = inlineContext.context
       }
 
-      props.sendMessage(chatId, payload, mode)
+      props.sendMessage(chatId, payload, args.mode)
       setMessage("")
       setAttachments([])
       setInlineContext(null)
@@ -355,7 +359,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         onChange={(e) => setMessage(e.currentTarget.value)}
         onKeyDown={(e) => {
           if (!props.isLoading && !e.shiftKey && e.key === "Enter" && message.trim()) {
-            onSend({ message: message.trim(), mode, attachments })
+            onSend({ message: message.trim(), mode: mode ?? "auto", attachments })
             e.preventDefault()
           }
         }}
@@ -470,7 +474,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           variant="primary"
           className="size-8 ml-auto rounded-lg"
           disabled={props.isLoading || attachments.some((att) => att.status === "uploading") || !message.trim()}
-          onClick={() => onSend({ message, mode, attachments })}>
+          onClick={() => onSend({ message, mode: mode ?? "auto", attachments })}>
           {props.isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
         </Button>
       </div>
