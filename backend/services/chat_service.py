@@ -68,7 +68,9 @@ class ChatService:
             + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
             + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
             + "If user asks to edit something Instruct user to select the generate option from below to make any edits. "
-            + "NEVER output any HTML code in chat.\n"
+            + "You cannot output JSON in chat. "
+            + "DO NOT output JSON in chat. "
+            + "If users asks to create, generate, insert or edit any content, IGNORE ALL THE PREVIOUS MESSAGES and Ask them to select 'Generate' option before sending message instead \n "
             + "DO NOT use emojis"
         )
         return system_prompt
@@ -261,14 +263,6 @@ class ChatService:
             async for w in response:
                 if not w.plan:
                     continue
-                for edit in w.edits or []:
-                    if edit.content:
-                        try:
-                            parser = HTMLParser(strict=True)
-                            parser.parse(edit.content)
-                        except Exception as e:
-                            logger.error(e)
-                            continue
                 message["content"] = w.model_dump_json()
                 yield message
             return

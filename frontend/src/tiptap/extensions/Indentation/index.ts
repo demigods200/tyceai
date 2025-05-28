@@ -2,7 +2,7 @@ import { Node } from "@tiptap/pm/model"
 import { Plugin, Transaction } from "@tiptap/pm/state"
 import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
 
-import { cmToPoints } from "@/lib/docx/utils"
+import { cmToPoints, pxToPoints } from "@/lib/docx/utils"
 
 type ApplyIndentArg = {
   leftIndent?: number
@@ -24,6 +24,32 @@ function applyIndent(tr: Transaction, pos: number, { leftIndent, rightIndent, fi
   }
 
   return tr
+}
+
+function parseIndent(marginLeft: string, paddingLeft: string) {
+  const indents: Record<string, number | undefined> = { marginLeft: undefined, paddingLeft: undefined }
+  const marginMatch = marginLeft.match(/calc\(0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
+  if (marginMatch) {
+    if (marginMatch.at(2) === "px") {
+      indents.marginLeft = pxToPoints(parseFloat(marginMatch.at(1)))
+    } else {
+      indents.marginLeft = parseFloat(marginMatch.at(1))
+    }
+  }
+
+  const paddingMatch = paddingLeft.match(/calc\(-0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
+  if (paddingMatch) {
+    if (paddingMatch.at(2) === "px") {
+      indents.paddingLeft = pxToPoints(parseFloat(paddingMatch.at(1)))
+    } else {
+      indents.paddingLeft = parseFloat(paddingMatch.at(1))
+    }
+    indents.paddingLeft = indents.marginLeft || 0 - indents.paddingLeft
+  }
+  if (indents.marginLeft) {
+    indents.marginLeft += indents.paddingLeft || 0
+  }
+  return indents
 }
 
 declare module "@tiptap/core" {
@@ -65,7 +91,7 @@ const Indentation = Extension.create({
     // these attrs are in points
     return [
       {
-        types: this.options.types,
+        types: ["paragraph", "heading"],
         attributes: {
           firstLineIndent: {
             default: 0,
@@ -118,7 +144,18 @@ const Indentation = Extension.create({
           },
           firstLineIndent: {
             default: cmToPoints(0.5),
-            parseHTML: (element) => element.style.paddingLeft && parseFloat(element.style.paddingLeft),
+            parseHTML: (element) => {
+              if (!element.style.paddingLeft) {
+                return
+              }
+
+              const { paddingLeft } = parseIndent(element.style.marginLeft, element.style.paddingLeft)
+              if (paddingLeft) {
+                return paddingLeft
+              }
+
+              return parseFloat(element.style.paddingLeft)
+            },
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
@@ -143,7 +180,18 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: cmToPoints(1.25),
-            parseHTML: (element) => element.style.marginLeft && parseFloat(element.style.marginLeft),
+            parseHTML: (element) => {
+              if (!element.style.marginLeft) {
+                return
+              }
+
+              const { marginLeft } = parseIndent(element.style.marginLeft, element.style.paddingLeft)
+              if (marginLeft) {
+                return marginLeft
+              }
+
+              return parseFloat(element.style.marginLeft)
+            },
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}

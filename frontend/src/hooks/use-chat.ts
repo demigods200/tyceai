@@ -74,8 +74,8 @@ export function useChat() {
             failedChunk = ""
             for (const message of parsedMessage) {
               if (toolChoice === "edit") {
-                throttledFn(message)
                 lastMessage = message
+                throttledFn(message)
               } else {
                 queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
               }

@@ -31,7 +31,7 @@ export default function EditToolV2({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
+        "@container flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
         isLast && "min-h-[calc(100dvh_-_350px)]",
       )}>
       {plan_explanation}
@@ -53,7 +53,10 @@ export default function EditToolV2({
             <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
               {oldNode && (
                 <EditorPreview
-                  className={cn("px-6", ["replace", "delete"].includes(edit.operation_type) && "bg-red-200")}>
+                  className={cn(
+                    "max-w-[100cqi] px-6",
+                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
+                  )}>
                   {oldNode.outerHTML}
                 </EditorPreview>
               )}
