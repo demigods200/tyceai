@@ -1,4 +1,4 @@
-import { useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { DOMSerializer } from "@tiptap/pm/model"
 import { CellSelection } from "@tiptap/pm/tables"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
@@ -8,10 +8,13 @@ import { Button } from "../ui/button"
 
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()
+  const router = useRouter()
+  const pathname = usePathname()
   const searchParams = useSearchParams()
 
   return (
     <TiptapBubbleMenu
+      editor={editor}
       tippyOptions={{ appendTo: document.body, placement: "bottom", zIndex: 50 }}
       shouldShow={(props) => {
         if (props.from === 0 || props.from === props.to) {

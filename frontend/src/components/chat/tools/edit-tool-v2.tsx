@@ -1,8 +1,10 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
+import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
@@ -30,21 +32,33 @@ export default function EditToolV2({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
+        "@container flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
         isLast && "min-h-[calc(100dvh_-_350px)]",
       )}>
       {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
-          const oldContent = document.getElementById(edit.node_id)?.outerHTML ?? ""
+          let oldNode = document.getElementById(edit.node_id)
+          if (!oldNode && editor) {
+            // ProseMirror doesn't allow attaching attrs to table dom element
+            // So we have to create the old html from the schema
+            const serializer = DOMSerializer.fromSchema(editor.schema)
+            const tableNode = editor.$doc.querySelector("table", { id: edit.node_id })
+            if (tableNode) {
+              oldNode = serializer.serializeNode(tableNode.node) as HTMLElement
+            }
+          }
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
           return (
             <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
-              {oldContent && (
+              {oldNode && (
                 <EditorPreview
-                  className={cn("px-6", ["replace", "delete"].includes(edit.operation_type) && "bg-red-200")}>
-                  {oldContent}
+                  className={cn(
+                    "max-w-[100cqi] px-6",
+                    ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
+                  )}>
+                  {oldNode.outerHTML}
                 </EditorPreview>
               )}
               {newContent && (
@@ -80,6 +94,9 @@ export default function EditToolV2({
       )}
 
       {explanation}
+      {isStreaming && isLast && (
+        <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+      )}
     </div>
   )
 }

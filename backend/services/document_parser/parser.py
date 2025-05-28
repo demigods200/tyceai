@@ -57,7 +57,9 @@ class DocumentContext:
     def handle_list_item(self, root: Any, num_id: int, level: int, item: ListItem):
         num_level = self.get_num_lvl(num_id, level)
         list_node = self.get_list(num_id, level)
-        num_styles = ListItem.Attrs.from_(num_level.properties.to_tiptap(self))
+        num_styles = ListItem.Attrs()
+        if hasattr(num_level, "properties"):
+            num_styles.merge_with(num_level.properties.to_tiptap(self))
         num_styles.absoluteLeftIndent = num_styles.leftIndent
         num_styles.absoluteRightIndent = num_styles.rightIndent
         if num_styles.firstLineIndent:

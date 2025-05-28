@@ -13,7 +13,7 @@ export default function LinkForm() {
       className="contents"
       onSubmit={(e) => {
         e.preventDefault()
-        const formData = new FormData(e.target)
+        const formData = new FormData(e.currentTarget)
         let href = formData.get("link")?.toString().trim()
 
         if (!href) {

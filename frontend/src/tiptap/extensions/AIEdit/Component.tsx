@@ -2,10 +2,9 @@ import { useLayoutEffect, useRef } from "react"
 import { IconCheck, IconX } from "@tabler/icons-react"
 import { NodeViewProps, NodeViewWrapper } from "@tiptap/react"
 
-import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
+import { acceptAIEdit, rejectAIEdit } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
-import { acceptAIEdit, rejectAIEdit } from "./AIEditPlugin"
 
 export default function Component(props: NodeViewProps) {
   const { getPos, editor, updateAttributes, node } = props

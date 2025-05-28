@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
 import { isServer, useMutation } from "@tanstack/react-query"
+import * as Sentry from "@sentry/nextjs"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,6 +25,7 @@ export default function SigninForm() {
         password,
       })
       if (error) {
+        Sentry.captureMessage(error.message, "warning")
         throw error
       }
       router.push("/")
@@ -33,6 +35,8 @@ export default function SigninForm() {
   if (supabaseError.get("error_description")) {
     error = new Error(supabaseError.get("error_description"))
     isError = true
+    const errorMessage = `Error: ${supabaseError.get("error_description")} for email: ${supabaseError.get("email")}`
+    Sentry.captureMessage(errorMessage, "warning")
   }
 
   return (

@@ -147,7 +147,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     }}>
                     Microsoft Word (.docx)
                   </MenubarItem>
-                  <MenubarItem
+                  {/* <MenubarItem
                     onSelect={() => {
                       const content = editor.getJSON()
                       var blob = new Blob([JSON.stringify(content, null, 2)], {
@@ -159,8 +159,8 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       link.click()
                     }}>
                     Tyce Doc (.{TyceFile.Document})
-                  </MenubarItem>
-                  <MenubarItem
+                  </MenubarItem> */}
+                  {/* <MenubarItem
                     onSelect={() => {
                       const content = editor.getHTML()
                       var blob = new Blob([content], {
@@ -172,7 +172,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                       link.click()
                     }}>
                     HTML (.html)
-                  </MenubarItem>
+                  </MenubarItem> */}
                   {process.env.NODE_ENV === "development" && (
                     <MenubarItem
                       onSelect={() => {
@@ -208,13 +208,13 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                 Redo <MenubarShortcut>⌘+Shift+Z</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem>
+              <MenubarItem disabled>
                 Cut <MenubarShortcut>⌘+X</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem>
+              <MenubarItem disabled>
                 Copy <MenubarShortcut>⌘+C</MenubarShortcut>
               </MenubarItem>
-              <MenubarItem>
+              <MenubarItem disabled>
                 Paste <MenubarShortcut>⌘+V</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
@@ -222,7 +222,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                 Select all <MenubarShortcut>⌘+A</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem>
+              <MenubarItem disabled>
                 Find and replace <MenubarShortcut>⌘+F</MenubarShortcut>
               </MenubarItem>
             </MenubarContent>
@@ -230,7 +230,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">View</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem>Full Screen</MenubarItem>
+              <MenubarItem disabled>Full Screen</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
           <MenubarMenu>
