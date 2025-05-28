@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import { apiClient } from "@/lib/http"
+import * as Sentry from "@sentry/nextjs"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
@@ -35,6 +36,7 @@ export default function VerifyForm({ email }) {
       if (error) {
         setLoadingSignup(false)
         console.error(error)
+        Sentry.captureException(error)
         throw error
       }
 
@@ -45,6 +47,7 @@ export default function VerifyForm({ email }) {
           await apiClient.get("user/")
         } catch (error) {
           console.error("Failed to create user in database:", error)
+          Sentry.captureException(error)
         }
       }
 
@@ -52,7 +55,10 @@ export default function VerifyForm({ email }) {
       // Redirect to workspace with onboarding document
       router.push(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
     },
-    onError: () => setLoadingSignup(false),
+    onError: (error) => {
+      setLoadingSignup(false)
+      Sentry.captureException(error)
+    },
   })
 
   const { mutate: resendOtpMutate, isPending: isResending } = useMutation({
@@ -64,6 +70,7 @@ export default function VerifyForm({ email }) {
         email: email,
       })
       if (error) {
+        Sentry.captureException(error)
         throw error
       }
     },
@@ -72,6 +79,7 @@ export default function VerifyForm({ email }) {
     },
     onError: (error) => {
       setResendError(error.message || "Failed to resend code. Please try again.")
+      Sentry.captureException(error)
     },
   })
 

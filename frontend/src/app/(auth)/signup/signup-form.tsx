@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
+import * as Sentry from "@sentry/nextjs"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,6 +25,7 @@ export default function SignupForm() {
       })
       // TODO: handle the case when user is already registered
       if (error) {
+        Sentry.captureException(error)
         throw error
       }
       router.push(`/verify?email=${encodeURIComponent(email)}`)
