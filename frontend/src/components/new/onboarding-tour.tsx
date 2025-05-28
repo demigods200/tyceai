@@ -39,6 +39,7 @@ export function useOnboardingTour() {
             <span class="getting-started-link">Here are a few tips to get started quickly.</span>
           </div>
         `,
+        cancelIcon: { enabled: false },
         buttons: [
           {
             text: "Get started",
