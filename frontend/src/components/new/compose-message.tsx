@@ -426,7 +426,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 <IconPaperclip />
                 Upload
               </Button>
-              <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start">
+              <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
                 <IconLink />
                 Url
               </Button>
