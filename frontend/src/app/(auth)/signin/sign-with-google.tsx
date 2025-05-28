@@ -8,6 +8,7 @@ import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { Button } from "@/components/ui/button"
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import { apiClient } from "@/lib/http"
+import * as Sentry from "@sentry/nextjs"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
@@ -29,6 +30,7 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
           try {
             await apiClient.get("user/")
           } catch (error) {
+            Sentry.captureException(error)
             console.error("Failed to create user in database:", error)
           }
 

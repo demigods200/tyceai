@@ -1,12 +1,13 @@
 import type { ToolMessage as ToolMessageType } from "@/types/chat"
 
+import TyceIcon from "@/components/shared/tyce-icon"
 import KnowledgeBaseTool from "./KnowledgeBaseTool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,
 }
 
-export type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
+export type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown>; isStreaming: boolean; isLast: boolean }
 
 export default function ToolMessage(props: ToolMessageProps) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.name]
@@ -27,6 +28,9 @@ export default function ToolMessage(props: ToolMessageProps) {
             </div>
           ))}
         </div>
+        {props.isStreaming && props.isLast && (
+          <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+        )}
       </div>
     </div>
   )
