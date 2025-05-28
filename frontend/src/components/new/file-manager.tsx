@@ -23,7 +23,6 @@ import {
   IconLoader2,
   IconPlus,
   IconRefresh,
-  IconSearch,
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
@@ -31,7 +30,6 @@ import { useMutation } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
 
-import gettingStartedDoc from "@/components/file-manager/getting-started.json"
 import { Button } from "@/components/ui/button"
 import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
@@ -67,7 +65,7 @@ export default function FileManager() {
     mutationFn: async ({ fileName }: { fileName?: string }) => {
       let content = ""
       if (!fileName) {
-        content = JSON.stringify(gettingStartedDoc)
+        content = ""
         fileName = "New Document(1)." + TyceFile.Document
       } else {
         const response = await apiClient
@@ -360,7 +358,7 @@ export default function FileManager() {
                       size="icon"
                       variant="secondary"
                       className={cn(
-                        "rounded-lg [&_svg]:size-5 pointer-events-none",
+                        "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
                         file.isFolder
                           ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                           : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",

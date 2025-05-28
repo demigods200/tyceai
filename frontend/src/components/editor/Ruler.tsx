@@ -238,7 +238,7 @@ export default function Ruler() {
       <Separator
         ref={guideRef}
         orientation="vertical"
-        className="absolute h-screen bg-primary translate-x-full"
+        className="absolute h-screen bg-primary translate-x-full z-[1]"
         style={{ display: "none" }}
       />
     </div>

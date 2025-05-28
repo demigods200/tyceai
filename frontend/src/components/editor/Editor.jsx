@@ -290,7 +290,7 @@ export default function Editor({ documentUrl }) {
   const fileName = documentUrl?.split("/").pop().split(".")[0] ?? "New Document"
 
   return (
-    <div className="flex flex-col h-full relative">
+    <div className="flex flex-col h-full relative editor">
       <TiptapEditor content={initialContent} fileName={fileName} onRename={onRename} menuActions={menuActions}>
         <AutoSave />
         {/* <DevTools /> */}

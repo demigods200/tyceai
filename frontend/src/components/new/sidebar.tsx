@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useEditorStore } from "@/hooks/use-editor-store"
 import useUser from "@/hooks/use-user"
 import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -61,6 +62,7 @@ export default withSuspense(function Sidebar() {
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const router = useRouter()
+  const editor = useEditorStore(({ editor }) => editor)
 
   const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -181,6 +183,9 @@ export default withSuspense(function Sidebar() {
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
                       const link = getDocumentLink()
+                      if (editor) {
+                        editor.commands.setContent("")
+                      }
                       router.push(link)
                     }}>
                     <IconFile />

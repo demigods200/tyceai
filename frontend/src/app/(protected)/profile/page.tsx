@@ -72,21 +72,17 @@ export default async function Profile() {
             <IconUserCircle size={24} />
             Profile information
           </TabsTrigger>
-          <TabsTrigger value="security" className="gap-2 rounded-md">
-            <IconLock size={24} />
-            Security
-          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="account" className="flex flex-col gap-10">
           <form className="flex flex-col md:flex-row md:gap-8" action={updateProfile}>
-            <div className="mb-6 mt-2 md:mb-0 md:w-1/4">
+            {/* <div className="mb-6 mt-2 md:mb-0 md:w-1/4">
               <div className="flex w-full aspect-square bg-white flex-col items-center justify-center rounded-lg border border-[#e0e0e0] p-4">
                 <IconPhotoEdit className="mb-2 text-[#828282]" size={24} />
               </div>
-            </div>
+            </div> */}
 
-            <div className="md:w-3/4 space-y-6 mt-2">
+            <div className="md:w-1/2 space-y-6 mt-2">
               <div>
                 <label htmlFor="firstName" className="mb-1 block text-[#08091B] font-medium">
                   First name
@@ -137,38 +133,6 @@ export default async function Profile() {
             </div>
           </form>
           <CreditsDisplay userId={userInfo.id} />
-        </TabsContent>
-        <TabsContent value="security">
-          <form className="md:w-3/4 space-y-6">
-            <div>
-              <label htmlFor="password" className="mb-1 block text-[#08091B] font-medium">
-                Password
-              </label>
-              <Input
-                id="password"
-                type="password"
-                name="password"
-                placeholder="Enter current password"
-                className="w-full rounded-lg border-[0.5] border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-hidden"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="newPassword" className="mb-1 block text-[#08091B] font-medium">
-                New Password
-              </label>
-              <Input
-                id="newPassword"
-                type="password"
-                name="newPassword"
-                placeholder="Enter New Password"
-                className="w-full rounded-lg border border-[#e0e0e0] p-3 text-[#4f4f4f] placeholder-[#828282] focus:border-[#4f4f4f] focus:outline-hidden"
-              />
-            </div>
-            <Button type="submit" variant="primary">
-              Save
-            </Button>
-          </form>
         </TabsContent>
       </Tabs>
     </div>

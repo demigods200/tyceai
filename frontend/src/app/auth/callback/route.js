@@ -13,7 +13,8 @@ export async function GET(request) {
     )
   }
 
-  const supabase = createRouteHandlerClient({ cookies })
+  const cookieStore = await cookies()
+  const supabase = createRouteHandlerClient({ cookies: () => cookieStore })
   try {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (error) {
