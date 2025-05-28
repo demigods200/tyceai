@@ -24,7 +24,7 @@ class DocumentContext:
     def get_num_lvl(self, num_id: int, level: int):
         assert self.numbering is not None, "numbering.xml doesn't exist"
         num = self.numbering.get_by_id(num_id)
-        if not num:
+        if num is None:
             return None
         num_level = num.get_level(level)
         return num_level
