@@ -1,4 +1,4 @@
-import { AIEdit } from "@/tiptap/extensions/AIEdit/AIEdit"
+import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomDocument from "@/tiptap/extensions/Document"
@@ -68,7 +68,6 @@ const tiptapExtensions = [
   Table.configure({
     resizable: true,
     allowTableNodeSelection: true,
-    handleWidth: 20,
   }),
   TableRow,
   TableHeader,

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { acceptAllAIEdit, rejectAllAIEdit } from "@/tiptap/extensions/AIEdit/AIEditPlugin"
+import { acceptAllAIEdit, rejectAllAIEdit } from "@/lib/aiEditUtils"
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react"
 import { NodePos } from "@tiptap/core"
 
