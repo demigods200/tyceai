@@ -21,7 +21,7 @@ import ToolMessage from "./tools"
 import EditToolV2 from "./tools/edit-tool-v2"
 
 type AssistantMessageProps = AssistantMessage & { toolResponseContent: string }
-type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown> }
+type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown>; isStreaming: boolean; isLast: boolean }
 
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
   ? AssistantMessageProps

@@ -3,6 +3,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
+import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
@@ -80,6 +81,9 @@ export default function EditToolV2({
       )}
 
       {explanation}
+      {isStreaming && isLast && (
+        <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+      )}
     </div>
   )
 }
