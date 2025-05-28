@@ -25,7 +25,7 @@ export default function SigninForm() {
         password,
       })
       if (error) {
-        Sentry.captureException(error)
+        Sentry.captureMessage(error.message, "warning")
         throw error
       }
       router.push("/")
@@ -35,6 +35,8 @@ export default function SigninForm() {
   if (supabaseError.get("error_description")) {
     error = new Error(supabaseError.get("error_description"))
     isError = true
+    const errorMessage = `Error: ${supabaseError.get("error_description")} for email: ${supabaseError.get("email")}`
+    Sentry.captureMessage(errorMessage, "warning")
   }
 
   return (
