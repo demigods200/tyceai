@@ -11,7 +11,7 @@ const ID_TARGET_NODES = new Set([
   "blockquote",
   "bulletList",
   "orderedList",
-  "tableRow",
+  // "tableRow",
   "listItem",
 ])
 
