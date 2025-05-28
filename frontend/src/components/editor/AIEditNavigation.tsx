@@ -1,9 +1,9 @@
 import { useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { acceptAllAIEdit, rejectAllAIEdit } from "@/lib/aiEditUtils"
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react"
 import { NodePos } from "@tiptap/core"
 
+import { acceptAllAIEdit, rejectAllAIEdit } from "@/lib/aiEditUtils"
 import { Button } from "../ui/button"
 
 export default function AIEditNavigation() {

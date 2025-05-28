@@ -1,11 +1,10 @@
-import { usePathname, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { DOMSerializer } from "@tiptap/pm/model"
 import { CellSelection } from "@tiptap/pm/tables"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
 
 import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
-import { useRouter } from "next/navigation"
 
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()
