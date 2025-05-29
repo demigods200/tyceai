@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { S3Folder } from "@/services/s3Service"
+import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { Button } from "@/components/ui/button"
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import { apiClient } from "@/lib/http"
-import * as Sentry from "@sentry/nextjs"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 

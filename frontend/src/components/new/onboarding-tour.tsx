@@ -6,6 +6,8 @@ import Shepherd from "shepherd.js"
 import "shepherd.js/dist/css/shepherd.css"
 import "./shepherd-custom.css"
 
+import { useIsMobile } from "@/hooks/use-mobile"
+
 declare global {
   interface Window {
     generationPromise?: Promise<void>
@@ -274,6 +276,15 @@ export function useOnboardingTour() {
     }),
     [],
   )
+
+  const isMobile = useIsMobile()
+
+  useEffect(() => {
+    if (isMobile) {
+      localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      window.shepherdTour?.cancel()
+    }
+  }, [isMobile])
 
   useEffect(() => {
     const shouldStartOnboarding = localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true"

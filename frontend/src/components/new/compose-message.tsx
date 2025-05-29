@@ -78,7 +78,9 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const searchParams = useSearchParams()
   const pathname = usePathname()
 
-  const [picker, setPicker] = useState<"drive" | "knowledge-base">(() => searchParams.has("drive") ? "drive" : undefined)
+  const [picker, setPicker] = useState<"drive" | "knowledge-base">(() =>
+    searchParams.has("drive") ? "drive" : undefined,
+  )
 
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
@@ -117,11 +119,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
           old.map((oldFile) =>
             oldFile.name == response.file_name
               ? {
-                name: response.file_name,
-                original_url: response.original_url,
-                processed_urls: response.processed_urls,
-                status: "completed",
-              }
+                  name: response.file_name,
+                  original_url: response.original_url,
+                  processed_urls: response.processed_urls,
+                  status: "completed",
+                }
               : oldFile,
           ),
         )
@@ -131,7 +133,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           try {
             const data = await error.response.json()
             if (data.detail) errorMessage = data.detail
-          } catch { }
+          } catch {}
         }
         toast.error(errorMessage)
         setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -517,7 +519,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             }}
           />,
           document.body,
-          "drive-dialog"
+          "drive-dialog",
         )}
       <KnowledgeBaseSelector
         open={picker === "knowledge-base"}

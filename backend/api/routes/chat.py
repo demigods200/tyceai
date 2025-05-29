@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import boto3
+import sentry_sdk
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pypdf import PdfReader
@@ -287,6 +288,7 @@ async def send_message(
 
         except Exception as e:
             logger.error(e, exc_info=True)
+            sentry_sdk.capture_exception(e)
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
