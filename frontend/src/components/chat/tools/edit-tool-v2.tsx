@@ -8,8 +8,7 @@ import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
-
-type Edit = { node_id: string; operation_type: "add" | "delete" | "replace"; content: string }
+import type { ChatEdit } from "@/types/chat"
 
 export default function EditToolV2({
   edits,
@@ -18,7 +17,7 @@ export default function EditToolV2({
   isLast,
   isStreaming,
 }: {
-  edits: Edit[]
+  edits: ChatEdit[]
   plan_explanation: string
   explanation: string
   isLast: boolean

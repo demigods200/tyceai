@@ -67,9 +67,12 @@ class FileExtraction:
 
             elif file_ext == f".{TyceFile.Document}" or file_ext == f".{TyceFile.DocumentTemplate}":
                 try:
-                    tiptap_json = json.loads(file_content.decode("utf-8"))
-                    document = Document.model_validate(tiptap_json)
-                    markdown_content_str = document.get_markdown()
+                    if file_content:
+                        tiptap_json = json.loads(file_content.decode("utf-8"))
+                        document = Document.model_validate(tiptap_json)
+                        markdown_content_str = document.get_markdown()
+                    else:
+                        markdown_content_str = ""
                     extracted_markdown_list.append(markdown_content_str)
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
