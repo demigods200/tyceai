@@ -209,7 +209,7 @@ export default function FileManager() {
               }}
             />,
             document.body,
-            "drive-dialog"
+            "drive-dialog",
           )}
       </header>
 

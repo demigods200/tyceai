@@ -568,11 +568,12 @@ class rPr(WordNSElement):
             )
         )
         if context.merge_styles:
-            context.merge_styles = False
-            default_text_attrs = context.styles.run_defaults.to_tiptap(context)
-            context.merge_styles = True
-            default_text_attrs.attrs.merge_with(text_style.attrs)
-            return default_text_attrs
+            if hasattr(context.styles, "run_defaults"):
+                context.merge_styles = False
+                default_text_attrs = context.styles.run_defaults.to_tiptap(context)
+                context.merge_styles = True
+                default_text_attrs.attrs.merge_with(text_style.attrs)
+                return default_text_attrs
         return text_style
 
     @property

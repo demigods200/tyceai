@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { S3Folder } from "@/services/s3Service"
+import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -12,7 +13,6 @@ import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import { apiClient } from "@/lib/http"
-import * as Sentry from "@sentry/nextjs"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
