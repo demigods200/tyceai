@@ -113,11 +113,14 @@ class p(WordNSElement):
             if level := self.properties.heading_level:
                 heading_attrs = Heading.Attrs.from_(attrs, level=level)
                 node = Heading(attrs=heading_attrs)
-        for run in self.children:
-            if run.has_line_break:
+        for idx, run in enumerate(self.children):
+            line_break = run.has_line_break
+            if line_break == "before":
                 node.content.append(HardBreak())
             if text := run.to_tiptap(context):
                 node.content.append(text)
+            if line_break == "after" and idx != len(self.children) - 1:
+                node.content.append(HardBreak())
 
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content)
@@ -460,7 +463,13 @@ class r(WordNSElement):
 
     @property
     def has_line_break(self):
-        return hasattr(self, "br")
+        if not hasattr(self, "br"):
+            return
+        after = self.xpath('*[last()][name()="w:br"]')
+        if after:
+            return "after"
+        else:
+            return "before"
 
     @property
     def text_parts(self) -> list[ObjectifiedElement]:
@@ -499,7 +508,13 @@ class hyperlink(WordNSElement):
 
     @property
     def has_line_break(self):
-        return hasattr(self.r, "br")
+        if not hasattr(self, "br"):
+            return
+        after = self.xpath('*[last()][name()="w:br"]')
+        if after:
+            return "after"
+        else:
+            return "before"
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
@@ -553,11 +568,12 @@ class rPr(WordNSElement):
             )
         )
         if context.merge_styles:
-            context.merge_styles = False
-            default_text_attrs = context.styles.run_defaults.to_tiptap(context)
-            context.merge_styles = True
-            default_text_attrs.attrs.merge_with(text_style.attrs)
-            return default_text_attrs
+            if hasattr(context.styles, "run_defaults"):
+                context.merge_styles = False
+                default_text_attrs = context.styles.run_defaults.to_tiptap(context)
+                context.merge_styles = True
+                default_text_attrs.attrs.merge_with(text_style.attrs)
+                return default_text_attrs
         return text_style
 
     @property

@@ -59,7 +59,11 @@ type Props = {
 
 declare global {
   interface Window {
-    onSendComposeMessage?: (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => Promise<void>
+    onSendComposeMessage?: (args: {
+      message: string
+      mode: "search" | "edit" | "auto"
+      attachments: Attachment[]
+    }) => Promise<void>
   }
 }
 
@@ -67,12 +71,17 @@ export default withSuspense(function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
-  const [picker, setPicker] = useState<"drive" | "knowledge-base">()
   const [attachments, setAttachments] = useState<Attachment[]>([])
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
   const token = useGoogleToken()
+
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const pathname = usePathname()
+
+  const [picker, setPicker] = useState<"drive" | "knowledge-base">(() =>
+    searchParams.has("drive") ? "drive" : undefined,
+  )
+
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
   const { htmlContent } = useEditorStore((state) => state)
@@ -247,7 +256,6 @@ export default withSuspense(function ComposeMessage(props: Props) {
       pathname,
       router,
       addDocumentContext,
-      mode,
       htmlContent,
       inlineContext,
       setMessage,
@@ -482,7 +490,12 @@ export default withSuspense(function ComposeMessage(props: Props) {
         createPortal(
           <GoogleDrivePicker
             title="Select file to attach"
-            onClose={() => setPicker(undefined)}
+            onClose={() => {
+              setPicker(undefined)
+              const search = new URLSearchParams(searchParams)
+              search.delete("drive")
+              router.replace(pathname + "?" + search.toString())
+            }}
             token={token}
             onPick={async (googleFiles) => {
               const files = googleFiles.map(async (file) => {
@@ -506,6 +519,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             }}
           />,
           document.body,
+          "drive-dialog",
         )}
       <KnowledgeBaseSelector
         open={picker === "knowledge-base"}

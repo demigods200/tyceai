@@ -1,12 +1,12 @@
 "use client"
 
+import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconLoader2, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import * as Sentry from "@sentry/nextjs"
 
 export default function ForgotPasswordForm() {
   const { mutate, error, isPending, isError } = useMutation({

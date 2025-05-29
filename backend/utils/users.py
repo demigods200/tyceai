@@ -135,6 +135,9 @@ async def get_or_create_db_user(
             email=supabase_user.email,
             name=getattr(supabase_user, "name", None),
         )
+        session.add(db_user)
+        await session.commit()  # Commit immediately after adding the user to avoid race conditions
+        await session.refresh(db_user)
 
         customer = stripe.Customer.create(
             email=db_user.email,
@@ -142,7 +145,6 @@ async def get_or_create_db_user(
             metadata={"user_id": str(db_user.id)},
         )
         db_user.stripe_customer_id = customer.id
-        session.add(db_user)
 
         # Subscribe to free plan, the /stripe/webhook will assign CreditGrant
         subscription = stripe.Subscription.create(

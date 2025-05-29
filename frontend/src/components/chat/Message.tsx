@@ -21,7 +21,12 @@ import ToolMessage from "./tools"
 import EditToolV2 from "./tools/edit-tool-v2"
 
 type AssistantMessageProps = AssistantMessage & { toolResponseContent: string }
-type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown>; isStreaming: boolean; isLast: boolean }
+type ToolMessageProps = ToolMessageType & {
+  name: string
+  args: Record<string, unknown>
+  isStreaming: boolean
+  isLast: boolean
+}
 
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
   ? AssistantMessageProps
@@ -80,7 +85,14 @@ function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }:
   )
 }
 
-function UserMessage({ content, inline_context, attachments: attachmentFiles, document_name, isLast }: UserMessage) {
+function UserMessage({
+  content,
+  inline_context,
+  attachments: attachmentFiles,
+  document_name,
+  isLast,
+  isStreaming,
+}: UserMessage) {
   return (
     <div data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
       <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
@@ -121,6 +133,9 @@ function UserMessage({ content, inline_context, attachments: attachmentFiles, do
           </div>
         )}
       </div>
+      {isStreaming && isLast && (
+        <TyceIcon className="size-5 fill-white bg-primary p-1 rounded-full m-4 ml-6 animate-pulse" />
+      )}
     </div>
   )
 }
