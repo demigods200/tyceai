@@ -7,7 +7,12 @@ const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,
 }
 
-export type ToolMessageProps = ToolMessageType & { name: string; args: Record<string, unknown>; isStreaming: boolean; isLast: boolean }
+export type ToolMessageProps = ToolMessageType & {
+  name: string
+  args: Record<string, unknown>
+  isStreaming: boolean
+  isLast: boolean
+}
 
 export default function ToolMessage(props: ToolMessageProps) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.name]

@@ -5,6 +5,7 @@ import Shepherd from "shepherd.js"
 
 import "shepherd.js/dist/css/shepherd.css"
 import "./shepherd-custom.css"
+
 import { useIsMobile } from "@/hooks/use-mobile"
 
 declare global {
