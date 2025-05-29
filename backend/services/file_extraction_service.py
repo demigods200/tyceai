@@ -147,7 +147,7 @@ class FileExtraction:
                     extracted_html_list.append(html_content_str)
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
-                    raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
+                    raise HTTPException(status_code=400, detail="Failed to parse docx file content.")
 
             elif file_ext.lstrip(".") in self.allowed_extensions:
                 # Use a temporary file as Docling works with paths
