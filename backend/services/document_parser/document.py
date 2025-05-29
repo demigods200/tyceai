@@ -1,3 +1,4 @@
+import logging
 from typing import TYPE_CHECKING, Literal, override
 
 from lxml.objectify import ObjectifiedElement
@@ -26,6 +27,8 @@ if TYPE_CHECKING:
 
 truthy_map = {"none": False, "0": False, "1": True, "single": True}
 
+logger = logging.getLogger(__name__)
+
 
 @word_element
 class document(WordNSElement):
@@ -42,7 +45,10 @@ class document(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> Document:
         document = Document()
         for child in self.children:
-            document.content.append(child.to_tiptap(context))
+            try:
+                document.content.append(child.to_tiptap(context))
+            except NotImplementedError as e:
+                logger.error(e, exc_info=True)
         document.normalize_indentation()
         return document
 
