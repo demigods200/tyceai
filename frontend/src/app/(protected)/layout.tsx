@@ -19,8 +19,6 @@ export default function Layout({ children }) {
         <a href="https://tyce.ai" className="font-normal text-base text-primary underline pointer-events-auto">
           Visit tyce.ai
         </a>
-        <TyceIcon fill="#F6F7F8" className="fixed size-80 bottom-0 -left-6" />
-        <TyceIcon fill="#F6F7F8" className="fixed size-80 -top-16 -right-16" />
       </div>
       <SidebarProvider defaultOpen={false}>
         <div className="flex h-screen w-screen relative pointer-events-none overflow-hidden lg:pointer-events-auto lg:overflow-auto">
