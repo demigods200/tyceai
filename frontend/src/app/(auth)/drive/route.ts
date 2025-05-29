@@ -15,7 +15,7 @@ export async function GET(request: Request) {
   })
   reqHeaders.set("Authorization", `Bearer ${session.data.session.access_token}`)
   const next = new URL(request.url).searchParams.get("next")
-  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/google/?next=${next}`, {
+  return fetch(`${process.env.NEXT_PUBLIC_API_URL}/google/?next=${next}?drive`, {
     headers: reqHeaders,
     redirect: "manual",
   })

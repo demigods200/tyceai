@@ -23,6 +23,7 @@ export interface UserMessage extends BaseMessage {
   document_name?: string
   document_context?: string
   inline_context?: string
+  isStreaming: boolean
 }
 
 export interface AssistantMessage extends BaseMessage {
