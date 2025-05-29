@@ -57,3 +57,5 @@ export interface ChatStore {
   setError: (error: Error | null) => void
   clearError: () => void
 }
+
+export type ChatEdit = { node_id: string; operation_type: "insert" | "delete" | "replace"; content: string }
