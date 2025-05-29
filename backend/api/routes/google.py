@@ -30,6 +30,8 @@ async def get_auth_url(
     else:
         host = "https://" + host
     path = f"{host}/google/callback"
+    if _next:
+        _next = str(request.url).split("next=")[1]
     drive_service = GoogleDriveService()
     auth_url = drive_service.get_auth_url(path)
     response = RedirectResponse(url=auth_url)

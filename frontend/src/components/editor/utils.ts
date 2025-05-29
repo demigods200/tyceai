@@ -7,7 +7,7 @@ import { TyceFile } from "@/lib/fileUtils"
 
 export function createNewDocument() {
   const slug = generateSlug(2, {
-    format: "Title",
+    format: "title",
     partsOfSpeech: ["adjective", "noun"],
     categories: {
       adjective: ["appearance", "color", "condition", "personality", "size"],

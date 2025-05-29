@@ -1,10 +1,10 @@
 from functools import reduce
 from typing import Annotated, Any, Literal, TypeGuard, override
 
-from pydantic import ConfigDict, Field
+from pydantic import BeforeValidator, ConfigDict, Field
 
 from models.tiptap.marks import Marks, TextStyle
-from utils.pydantic import CustomModel
+from utils.pydantic import CustomModel, empty_to_none
 
 
 def is_paragraph(x: Any) -> TypeGuard["Paragraph | Heading"]:
@@ -16,12 +16,12 @@ def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
 
 
 class BlockStyleAttrs(TextStyle.Attrs):
-    leftIndent: float | int | None = Field(default=None)
-    rightIndent: float | int | None = Field(default=None)
-    firstLineIndent: float | int | None = Field(default=None)
-    beforeSpacing: float | int | None = Field(default=None)
-    afterSpacing: float | int | None = Field(default=None)
-    lineSpacing: float | int | None = Field(default=None)
+    leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    rightIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    firstLineIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    beforeSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    afterSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    lineSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
 
     @override
@@ -343,8 +343,8 @@ class Blockquote(CustomModel):
 class Image(CustomModel):
     class Attrs(CustomModel):
         src: str
-        alt: str = Field(default="")
-        title: str = Field(default="")
+        alt: str | None = Field(default="")
+        title: str | None = Field(default="")
 
     type: Literal["image"] = Field(default="image")
     attrs: Attrs

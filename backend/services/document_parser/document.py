@@ -68,6 +68,8 @@ class body(WordNSElement):
         attrs = self.properties.to_tiptap(context)
         page = Page(attrs=attrs)
         for child in self.children:
+            if not isinstance(child, (p, tbl, sdt)):
+                continue
             if node := child.to_tiptap(context):
                 if isinstance(node, list):
                     page.content.extend(node)
@@ -101,7 +103,9 @@ class p(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = context.styles.paragraph_defaults.to_tiptap(context)
+        attrs = BlockStyleAttrs()
+        if hasattr(context.styles, "paragraph_defaults"):
+            attrs = context.styles.paragraph_defaults.to_tiptap(context)
         if self.properties is not None:
             attrs = self.properties.to_tiptap(context)
         node = Paragraph(attrs=attrs)
@@ -109,11 +113,14 @@ class p(WordNSElement):
             if level := self.properties.heading_level:
                 heading_attrs = Heading.Attrs.from_(attrs, level=level)
                 node = Heading(attrs=heading_attrs)
-        for run in self.children:
-            if run.has_line_break:
+        for idx, run in enumerate(self.children):
+            line_break = run.has_line_break
+            if line_break == "before":
                 node.content.append(HardBreak())
             if text := run.to_tiptap(context):
                 node.content.append(text)
+            if line_break == "after" and idx != len(self.children) - 1:
+                node.content.append(HardBreak())
 
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content)
@@ -156,8 +163,11 @@ class pPr(WordNSElement):
             # Merge styles in following order:
             # doc defaults > predefined > local paragraph > local run
             context.merge_styles = False
-            default_styles = context.styles.paragraph_defaults.to_tiptap(context)
-            default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
+            default_styles = BlockStyleAttrs()
+            if hasattr(context.styles, "paragraph_defaults"):
+                default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+            if hasattr(context.styles, "run_defaults"):
+                default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
             style = context.styles.get_by_id(self.style)
             if style is not None:
                 if style.paragraph is not None:
@@ -453,7 +463,13 @@ class r(WordNSElement):
 
     @property
     def has_line_break(self):
-        return hasattr(self, "br")
+        if not hasattr(self, "br"):
+            return
+        after = self.xpath('*[last()][name()="w:br"]')
+        if after:
+            return "after"
+        else:
+            return "before"
 
     @property
     def text_parts(self) -> list[ObjectifiedElement]:
@@ -492,7 +508,13 @@ class hyperlink(WordNSElement):
 
     @property
     def has_line_break(self):
-        return hasattr(self.r, "br")
+        if not hasattr(self, "br"):
+            return
+        after = self.xpath('*[last()][name()="w:br"]')
+        if after:
+            return "after"
+        else:
+            return "before"
 
     @override
     def to_tiptap(self, context: "DocumentContext"):

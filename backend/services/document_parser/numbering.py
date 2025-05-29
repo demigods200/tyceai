@@ -8,7 +8,7 @@ class numbering(WordNSElement):
 
     def get_by_id(self, id: int):
         abstract_num_id = self.xpath(f"w:num[@w:numId='{id}']/w:abstractNumId/@w:val", namespaces=namespaces)
-        if abstract_num_id is not None:
+        if abstract_num_id is not None and abstract_num_id:
             abstract_num = self.xpath(
                 f"w:abstractNum[@w:abstractNumId='{abstract_num_id[0]}']",
                 namespaces=namespaces,

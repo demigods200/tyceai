@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react"
 import dynamic from "next/dynamic"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
@@ -50,9 +50,10 @@ const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/Google
 export default function FileManager() {
   const pathname = usePathname()
   const currentPath = decodeURI(pathname).split("/")
+  const searchParams = useSearchParams()
   currentPath.splice(0, 2, "documents")
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
-  const [showGoogleDrive, setShowGoogleDrive] = useState(false)
+  const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
@@ -193,7 +194,10 @@ export default function FileManager() {
             <GoogleDrivePicker
               title="Select File/Folder to Import"
               token={token}
-              onClose={() => setShowGoogleDrive(false)}
+              onClose={() => {
+                setShowGoogleDrive(false)
+                router.replace(pathname)
+              }}
               onPick={async (files) => {
                 const filesToImport = files.map((file) => ({
                   file_id: file.id,
@@ -205,6 +209,7 @@ export default function FileManager() {
               }}
             />,
             document.body,
+            "drive-dialog"
           )}
       </header>
 

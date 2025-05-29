@@ -24,12 +24,14 @@ class DocumentContext:
     def get_num_lvl(self, num_id: int, level: int):
         assert self.numbering is not None, "numbering.xml doesn't exist"
         num = self.numbering.get_by_id(num_id)
-        assert num is not None, "Invalid num_id. num_id doesn't exist in numbering"
+        if num is None:
+            return None
         num_level = num.get_level(level)
         return num_level
 
     def create_list(self, num_id: int, level: int, start: int = 1):
         num_level = self.get_num_lvl(num_id, level)
+        assert num_level is not None, "Invalid num_id. num_id doesn't exist in numbering"
         attrs = ListAttrs(
             type=num_level.format,
             start=max(num_level.start, start),
@@ -56,8 +58,13 @@ class DocumentContext:
 
     def handle_list_item(self, root: Any, num_id: int, level: int, item: ListItem):
         num_level = self.get_num_lvl(num_id, level)
+        if num_level is None:
+            root.content.extend(item.content)
+            return
         list_node = self.get_list(num_id, level)
-        num_styles = ListItem.Attrs.from_(num_level.properties.to_tiptap(self))
+        num_styles = ListItem.Attrs()
+        if hasattr(num_level, "properties"):
+            num_styles.merge_with(num_level.properties.to_tiptap(self))
         num_styles.absoluteLeftIndent = num_styles.leftIndent
         num_styles.absoluteRightIndent = num_styles.rightIndent
         if num_styles.firstLineIndent:
