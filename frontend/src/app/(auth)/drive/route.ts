@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     reqHeaders.set(key, val)
   })
   reqHeaders.set("Authorization", `Bearer ${session.data.session.access_token}`)
-  const url = new URL(request.url.split("next=").at(1))
+  const url = new URL(decodeURIComponent(request.url.split("next=").at(1)))
   url.searchParams.set("drive", "")
   return fetch(`${process.env.NEXT_PUBLIC_API_URL}/google/?next=${url}`, {
     headers: reqHeaders,
