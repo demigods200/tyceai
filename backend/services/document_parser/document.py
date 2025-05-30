@@ -48,7 +48,7 @@ class document(WordNSElement):
             try:
                 document.content.append(child.to_tiptap(context))
             except NotImplementedError as e:
-                logger.error(e, exc_info=True)
+                logger.warning(e, exc_info=True)
         document.normalize_indentation()
         return document
 
@@ -252,13 +252,13 @@ class pPr(WordNSElement):
     def before_spacing(self):
         if hasattr(self, "spacing"):
             before = self.spacing.attrib.get(f"{{{w}}}before", "0")
-            return twips_to_pt(int(before))
+            return twips_to_pt(float(before))
 
     @property
     def after_spacing(self):
         if hasattr(self, "spacing"):
             after = self.spacing.attrib.get(f"{{{w}}}after", "0")
-            return twips_to_pt(int(after))
+            return twips_to_pt(float(after))
 
     @property
     def line_spacing(self):
@@ -294,13 +294,13 @@ class sectPr(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
         attrs = Page.Attrs()
         margin_top = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginBottom = twips_to_centimeters(int(margin_top))
-        margin_right = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginBottom = twips_to_centimeters(int(margin_right))
+        attrs.marginTop = twips_to_centimeters(float(margin_top))
+        margin_right = self.pgMar.get(f"{{{w}}}right", "0")
+        attrs.marginRight = twips_to_centimeters(float(margin_right))
         margin_bottom = self.pgMar.get(f"{{{w}}}bottom", "0")
-        attrs.marginBottom = twips_to_centimeters(int(margin_bottom))
+        attrs.marginBottom = twips_to_centimeters(float(margin_bottom))
         margin_left = self.pgMar.get(f"{{{w}}}left", "0")
-        attrs.marginBottom = twips_to_centimeters(int(margin_left))
+        attrs.marginLeft = twips_to_centimeters(float(margin_left))
         return attrs
 
 
@@ -363,6 +363,8 @@ class tc(WordNSElement):
     def to_tiptap(self, context: "DocumentContext"):
         attrs = TableCellAttr(colspan=self.properties.colspan, rowspan=self.properties.rowspan)
         table_cell = TableCell(attrs=attrs)
+        if not hasattr(self, "paragraph"):
+            return table_cell
         node = self.paragraph.to_tiptap(context)
         if isinstance(node, ListItem):
             assert isinstance(self.paragraph.properties, pPr) and self.paragraph.properties.list is not None
