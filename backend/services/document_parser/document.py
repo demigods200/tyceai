@@ -294,13 +294,13 @@ class sectPr(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
         attrs = Page.Attrs()
         margin_top = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginBottom = twips_to_centimeters(float(margin_top))
-        margin_right = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginBottom = twips_to_centimeters(float(margin_right))
+        attrs.marginTop = twips_to_centimeters(float(margin_top))
+        margin_right = self.pgMar.get(f"{{{w}}}right", "0")
+        attrs.marginRight = twips_to_centimeters(float(margin_right))
         margin_bottom = self.pgMar.get(f"{{{w}}}bottom", "0")
         attrs.marginBottom = twips_to_centimeters(float(margin_bottom))
         margin_left = self.pgMar.get(f"{{{w}}}left", "0")
-        attrs.marginBottom = twips_to_centimeters(float(margin_left))
+        attrs.marginLeft = twips_to_centimeters(float(margin_left))
         return attrs
 
 
