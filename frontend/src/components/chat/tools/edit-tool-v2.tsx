@@ -1,5 +1,6 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import type { ChatEdit } from "@/types/chat"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
@@ -9,8 +10,6 @@ import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
 
-type Edit = { node_id: string; operation_type: "add" | "delete" | "replace"; content: string }
-
 export default function EditToolV2({
   edits,
   explanation,
@@ -18,7 +17,7 @@ export default function EditToolV2({
   isLast,
   isStreaming,
 }: {
-  edits: Edit[]
+  edits: ChatEdit[]
   plan_explanation: string
   explanation: string
   isLast: boolean

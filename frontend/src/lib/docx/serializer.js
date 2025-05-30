@@ -11,22 +11,27 @@ import { ptToTwips } from "./utils"
  * @returns {import("docx").IParagraphOptions}
  */
 function getParagraphOptions(node) {
-  const firstLineIndent = node.attrs.computedFirstLineIndent || node.attrs.firstLineIndent || 0
-  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent || 0
-  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent || undefined
+  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
+  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent
+  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
 
   return {
     alignment: textAlign,
+    run: {
+      color: node.attrs.color,
+      font: node.attrs.fontFamily,
+      size: node.attrs.fontSize && node.attrs.fontSize * 2,
+    },
     spacing: {
       line: ptToTwips(node.attrs.lineSpacing * 12),
       before: ptToTwips(node.attrs.beforeSpacing),
       after: ptToTwips(node.attrs.afterSpacing),
     },
     indent: {
-      left: ptToTwips(leftIndent),
+      left: leftIndent && ptToTwips(leftIndent),
       right: rightIndent && ptToTwips(rightIndent),
-      ...(firstLineIndent > 0
+      ...(firstLineIndent && firstLineIndent > 0
         ? { firstLine: ptToTwips(firstLineIndent) }
         : {
             hanging: Math.abs(ptToTwips(firstLineIndent)),
@@ -119,7 +124,7 @@ const markSerializer = {
     return {
       color: mark.attrs.color,
       font: mark.attrs.fontFamily,
-      size: mark.attrs.fontSize && `${mark.attrs.fontSize}pt`,
+      size: mark.attrs.fontSize && mark.attrs.fontSize * 2,
     }
   },
 }

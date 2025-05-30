@@ -1,3 +1,4 @@
+import logging
 from typing import TYPE_CHECKING, Literal, override
 
 from lxml.objectify import ObjectifiedElement
@@ -24,7 +25,9 @@ from utils.pydantic import CustomModel
 if TYPE_CHECKING:
     from services.document_parser.parser import DocumentContext
 
-truthy_map = {"none": False, "0": False, "1": True, "single": True}
+truthy_map = {"none": False, "0": False, "1": True, "single": True, "double": True}
+
+logger = logging.getLogger(__name__)
 
 
 @word_element
@@ -42,7 +45,10 @@ class document(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> Document:
         document = Document()
         for child in self.children:
-            document.content.append(child.to_tiptap(context))
+            try:
+                document.content.append(child.to_tiptap(context))
+            except NotImplementedError as e:
+                logger.error(e, exc_info=True)
         document.normalize_indentation()
         return document
 
@@ -568,11 +574,12 @@ class rPr(WordNSElement):
             )
         )
         if context.merge_styles:
-            context.merge_styles = False
-            default_text_attrs = context.styles.run_defaults.to_tiptap(context)
-            context.merge_styles = True
-            default_text_attrs.attrs.merge_with(text_style.attrs)
-            return default_text_attrs
+            if hasattr(context.styles, "run_defaults"):
+                context.merge_styles = False
+                default_text_attrs = context.styles.run_defaults.to_tiptap(context)
+                context.merge_styles = True
+                default_text_attrs.attrs.merge_with(text_style.attrs)
+                return default_text_attrs
         return text_style
 
     @property

@@ -54,8 +54,10 @@ class lvl(WordNSElement):
 
     @property
     def start(self):
-        val: str = self.xpath("w:start/@w:val", namespaces=namespaces)[0]
-        return int(val)
+        val: list[str] = self.xpath("w:start/@w:val", namespaces=namespaces)
+        if val:
+            return int(val[0])
+        return 1
 
     @property
     def format(self):

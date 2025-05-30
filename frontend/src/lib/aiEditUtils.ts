@@ -1,20 +1,14 @@
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
-import { createNodeFromContent, Editor, generateJSON } from "@tiptap/core"
+import { ChatEdit } from "@/types/chat"
+import { createNodeFromContent, Editor, JSONContent } from "@tiptap/core"
 import { Transaction } from "@tiptap/pm/state"
+import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
-import { DOMSerializer, Fragment } from "prosemirror-model"
+import { DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
 import { toast } from "sonner"
 
-import tiptapExtensions from "@/components/editor/tiptapExtension"
-
-/**
- * Format HTML and add nodeId as html comments on top of nodes
- * @param {Element} element
- * @param {number} [level=0]
- * @returns {string}
- */
-function formatHTML(element, level = 0) {
+function formatHTML(element: Element, level = 0) {
   let space = " ".repeat(level * 4)
   let html = ""
 
@@ -30,14 +24,14 @@ function formatHTML(element, level = 0) {
   }
 
   html += space + element.outerHTML.replace(element.innerHTML + closingTag, "") + "\n"
-  for (const elem of Array.from(element.childNodes)) {
+  for (const elem of Array.from(element.children)) {
     html += formatHTML(elem, level + 1)
   }
   html += space + closingTag + "\n"
   return html
 }
 
-export const getFormattedHTML = (editor) => {
+export const getFormattedHTML = (editor: Editor) => {
   if (!editor) return ""
 
   const serializer = DOMSerializer.fromSchema(editor.schema)
@@ -56,9 +50,8 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
   // Get the page node which is the first child of doc
   const pageNode = editor.state.doc.firstChild
 
-  /** @type{HTMLElement} */
   const pageDom = serializer.serializeNode(pageNode)
-  const html = formatHTML(pageDom)
+  const html = formatHTML(pageDom as HTMLElement)
   // console.log(html)
 
   map += html
@@ -67,14 +60,8 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
   return map
 }
 
-/**
- * Finds the position and node object for a given id attribute.
- * @param {import('@tiptap/pm/model').Node} doc The ProseMirror document node.
- * @param {string} nodeId The id to search for.
- * @returns {{pos: number, node: import('@tiptap/pm/model').Node} | null} The position and node, or null if not found.
- */
-export function findNodePosById(doc, nodeId) {
-  let found = null
+export function findNodePosById(doc: Node, nodeId: string) {
+  let found: { pos: number; node: Node } | null = null
   if (!nodeId) return null
 
   doc.descendants((node, pos) => {
@@ -87,13 +74,7 @@ export function findNodePosById(doc, nodeId) {
   return found
 }
 
-/**
- * Removes a specified attribute from all elements in an HTML string.
- * @param {string} htmlString The input HTML.
- * @param {string} attributeName The name of the attribute to remove.
- * @returns {string} The HTML string with the specified attribute removed.
- */
-function removeAttributeFromHtml(htmlString, attributeName) {
+function removeAttributeFromHtml(htmlString: string, attributeName: string) {
   if (!htmlString || !htmlString.trim() || !attributeName) return htmlString || "" // Return original/empty if input is invalid
 
   try {
@@ -117,14 +98,14 @@ function removeAttributeFromHtml(htmlString, attributeName) {
  * based on a target node ID.
  * @param {Editor} editor
  */
-export function applyEditOperation(editor, operation, tr = undefined) {
+export function applyEditOperation(editor: Editor, operation: ChatEdit, tr = undefined) {
   const { state, view, schema } = editor
   const { node_id, operation_type, content } = operation
 
   // --- 1. Validate Node ID ---
   if (!node_id) {
     console.error("Missing node_id for AI edit:", operation)
-    toast.error("Edit Error", { description: "No target node ID provided.", variant: "destructive" })
+    toast.error("Edit Error", { description: "No target node ID provided." })
     return
   }
 
@@ -139,7 +120,7 @@ export function applyEditOperation(editor, operation, tr = undefined) {
     return tr
   }
 
-  let range
+  let range: { from: number; to: number }
   const { pos, node } = targetNodeInfo
   if (operation_type === "delete" || operation_type === "replace") {
     range = { from: pos, to: pos + node.nodeSize }
@@ -157,7 +138,7 @@ export function applyEditOperation(editor, operation, tr = undefined) {
     // So we have to create the old html from the schema
     const serializer = DOMSerializer.fromSchema(editor.schema)
     const tableNode = editor.$doc.querySelector("table", { id: node_id })
-    oldNode = serializer.serializeNode(tableNode.node)
+    oldNode = serializer.serializeNode(tableNode.node) as HTMLElement
   }
   if (operation_type === "replace" || operation_type === "delete") {
     changes = DOMPurify.sanitize(
@@ -190,36 +171,46 @@ export function applyEditOperation(editor, operation, tr = undefined) {
   return transaction
 }
 
+function removeNodeType(doc: JSONContent, schema: Schema, nodeTypeToRemove: string) {
+  // If it's a node and its type matches the one to remove, return null
+  if (doc.type === nodeTypeToRemove) {
+    if (!doc.attrs.deletion) {
+      return null
+    }
+
+    const node = createNodeFromContent(doc.attrs.deletion, schema).toJSON()
+    return node
+  }
+
+  // Recursively process the content array if it exists
+  if (Array.isArray(doc.content)) {
+    const newContent = doc.content.flatMap((child) => removeNodeType(child, schema, nodeTypeToRemove)).filter(Boolean) // remove nulls
+
+    return {
+      ...doc,
+      content: newContent,
+    }
+  }
+
+  return doc
+}
+
 /**
  * Processes a Tiptap document JSON object and returns a new object
  * where all AIEdit nodes have been resolved by "rejecting" the edit.
  * - If AIEdit contains aiDeletion, AIEdit is replaced by aiDeletion's content.
  * - If AIEdit does not contain aiDeletion, AIEdit is removed.
- * @param {Editor} editor The Tiptap document root object (from editor.getJSON()).
- * @returns {object | null} A new document object with edits rejected, or null if input is invalid.
  */
-export function rejectAIEditsInJSON(editor) {
-  // FIXME: fix this later
-  const html = editor.getHTML()
-  const htmlNode = document.createElement("div")
-  htmlNode.innerHTML = html
-
-  htmlNode.querySelectorAll("[data-ai-edit-id]").forEach((aiNode) => {
-    aiNode.outerHTML = aiNode.getAttribute("deletion")
-  })
-
-  const json = generateJSON(htmlNode.innerHTML, tiptapExtensions)
-  return editor.getJSON()
+export function rejectAIEditsInJSON(editor: Editor) {
+  const json = editor.getJSON()
+  return removeNodeType(json, editor.view.state.schema, "AIEdit")
 }
 
 /**
  * Retrieves a list of all id attributes from the direct children
  * of the 'page' node in the Tiptap editor.
- *
- * @param {Editor} editor - The Tiptap editor instance.
- * @returns {string[]} An array of node IDs found on the page level.
  */
-export const getNodeIdsOnPageLevel = (editor) => {
+export const getNodeIdsOnPageLevel = (editor: Editor) => {
   if (!editor?.state?.doc) return []
 
   const pageNode = editor.state.doc.firstChild
@@ -228,7 +219,7 @@ export const getNodeIdsOnPageLevel = (editor) => {
     return []
   }
 
-  const nodeIds = []
+  const nodeIds: string[] = []
   pageNode.forEach((node) => {
     const nodeId = node.attrs.id
     if (nodeId) {
@@ -242,12 +233,8 @@ export const getNodeIdsOnPageLevel = (editor) => {
 /**
  * Dispatches a ProseMirror transaction to accept a specific edit.
  * It replaces the 'AIEdit' wrapper node with its inner content.
- *
- * @param {import("@tiptap/pm/view").EditorView} view - The editor view instance, needed to dispatch transactions.
- * @param {number} pos - The starting position of the edit node to accept.
- * @param {Transaction=} tr - Transaction to append operations
  */
-export function acceptAIEdit(view, pos, tr = undefined) {
+export function acceptAIEdit(view: EditorView, pos: number, tr: Transaction = undefined) {
   const { state } = view
   const node = state.doc.nodeAt(pos)
 
@@ -282,12 +269,8 @@ export function acceptAIEdit(view, pos, tr = undefined) {
 /**
  * Dispatches a ProseMirror transaction to reject a specific edit.
  * It deletes the entire 'AIEdit' wrapper node and its content.
- *
- * @param {import("@tiptap/pm/view").EditorView} view - The editor view instance, needed to dispatch transactions.
- * @param {number} pos - The starting position of the edit node to accept.
- * @param {Transaction=} tr - Transaction to append operations
  */
-export function rejectAIEdit(view, pos, tr = undefined) {
+export function rejectAIEdit(view: EditorView, pos: number, tr: Transaction = undefined) {
   const { state } = view
   const node = state.doc.nodeAt(pos)
 
@@ -323,10 +306,8 @@ export function rejectAIEdit(view, pos, tr = undefined) {
 /**
  * Dispatches a ProseMirror transaction to reject all the edits.
  * It deletes the entire 'AIEdit' wrapper node and its content.
- *
- * @param {import("@tiptap/core").Editor} editor - The editor instance, needed to dispatch transactions.
  */
-export function rejectAllAIEdit(editor) {
+export function rejectAllAIEdit(editor: Editor) {
   const edits = editor.$doc.querySelectorAll("AIEdit")
   let tr = editor.state.tr
   for (const edit of edits.toReversed()) {
@@ -338,10 +319,8 @@ export function rejectAllAIEdit(editor) {
 /**
  * Dispatches a ProseMirror transaction to accept a specific edit.
  * It replaces the 'AIEdit' wrapper node with its inner content.
- *
- * @param {import("@tiptap/core").Editor} editor - The editor instance, needed to dispatch transactions.
  */
-export function acceptAllAIEdit(editor) {
+export function acceptAllAIEdit(editor: Editor) {
   const edits = editor.$doc.querySelectorAll("AIEdit")
   let tr = editor.state.tr
   for (const edit of edits.toReversed()) {

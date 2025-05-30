@@ -329,8 +329,8 @@ export default withSuspense(function Sidebar() {
                 <Avatar className="size-10 rounded-full">
                   <AvatarImage src={user?.user_metadata?.picture} />
                   <AvatarFallback className="rounded-lg capitalize bg-[#C8E3FF]">
-                    {firstName[0]}
-                    {lastName[0]}
+                    {firstName?.[0]}
+                    {lastName?.[0]}
                   </AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">

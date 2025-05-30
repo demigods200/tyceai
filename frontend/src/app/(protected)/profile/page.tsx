@@ -49,8 +49,8 @@ export default async function Profile() {
           <Avatar className="size-14 rounded-full">
             <AvatarImage src={userInfo.user_metadata.picture} />
             <AvatarFallback className="bg-[#C8E3FF] capitalize">
-              {firstName[0] ?? userInfo.email?.at(0)}
-              {lastName[0]}
+              {firstName?.[0] ?? userInfo.email?.at(0)}
+              {lastName?.[0]}
             </AvatarFallback>
           </Avatar>
           <div>
