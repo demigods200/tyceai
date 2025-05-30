@@ -33,10 +33,6 @@ sentry_sdk.init(
     profile_lifecycle="trace",
     _experiments={"enable_logs": True},
     integrations=[
-        StarletteIntegration(
-            transaction_style="endpoint",
-            failed_request_status_codes={*range(400, 500), *range(500, 600)},  # TODO: remove 4xx codes later
-        ),
         FastApiIntegration(
             transaction_style="endpoint",
             failed_request_status_codes={*range(400, 500), *range(500, 600)},  # TODO: remove 4xx codes later
