@@ -11,9 +11,9 @@ import { ptToTwips } from "./utils"
  * @returns {import("docx").IParagraphOptions}
  */
 function getParagraphOptions(node) {
-  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent || 0
-  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent || 0
-  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent || undefined
+  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
+  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent
+  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
 
   return {
@@ -29,9 +29,9 @@ function getParagraphOptions(node) {
       after: ptToTwips(node.attrs.afterSpacing),
     },
     indent: {
-      left: ptToTwips(leftIndent),
+      left: leftIndent && ptToTwips(leftIndent),
       right: rightIndent && ptToTwips(rightIndent),
-      ...(firstLineIndent > 0
+      ...(firstLineIndent && firstLineIndent > 0
         ? { firstLine: ptToTwips(firstLineIndent) }
         : {
             hanging: Math.abs(ptToTwips(firstLineIndent)),

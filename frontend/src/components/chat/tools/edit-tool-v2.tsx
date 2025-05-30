@@ -1,5 +1,6 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import type { ChatEdit } from "@/types/chat"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
@@ -8,7 +9,6 @@ import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"
-import type { ChatEdit } from "@/types/chat"
 
 export default function EditToolV2({
   edits,

@@ -12,11 +12,11 @@ export default async function Verify({ searchParams }: { searchParams: Promise<{
   const supabase = createServerComponentClient({ cookies })
   const userResponse = await supabase.auth.getUser()
   const userInfo = userResponse.data.user
+  const { email = "" } = await searchParams
+
   if (userInfo) {
     redirect("/")
   }
-
-  const { email = "" } = await searchParams
 
   if (!email) {
     redirect("/signup")
