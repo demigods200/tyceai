@@ -48,7 +48,7 @@ class document(WordNSElement):
             try:
                 document.content.append(child.to_tiptap(context))
             except NotImplementedError as e:
-                logger.error(e, exc_info=True)
+                logger.warning(e, exc_info=True)
         document.normalize_indentation()
         return document
 
