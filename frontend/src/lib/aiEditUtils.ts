@@ -1,13 +1,12 @@
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
+import { ChatEdit } from "@/types/chat"
 import { createNodeFromContent, Editor, JSONContent } from "@tiptap/core"
+import { Transaction } from "@tiptap/pm/state"
+import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
 import { DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
 import { toast } from "sonner"
-
-import { ChatEdit } from "@/types/chat"
-import { EditorView } from "@tiptap/pm/view"
-import { Transaction } from "@tiptap/pm/state"
 
 function formatHTML(element: Element, level = 0) {
   let space = " ".repeat(level * 4)
@@ -62,7 +61,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 }
 
 export function findNodePosById(doc: Node, nodeId: string) {
-  let found: { pos: number, node: Node } | null = null
+  let found: { pos: number; node: Node } | null = null
   if (!nodeId) return null
 
   doc.descendants((node, pos) => {
@@ -121,7 +120,7 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr = und
     return tr
   }
 
-  let range: { from: number; to: number}
+  let range: { from: number; to: number }
   const { pos, node } = targetNodeInfo
   if (operation_type === "delete" || operation_type === "replace") {
     range = { from: pos, to: pos + node.nodeSize }
@@ -176,7 +175,7 @@ function removeNodeType(doc: JSONContent, schema: Schema, nodeTypeToRemove: stri
   // If it's a node and its type matches the one to remove, return null
   if (doc.type === nodeTypeToRemove) {
     if (!doc.attrs.deletion) {
-      return null;
+      return null
     }
 
     const node = createNodeFromContent(doc.attrs.deletion, schema).toJSON()
@@ -185,17 +184,15 @@ function removeNodeType(doc: JSONContent, schema: Schema, nodeTypeToRemove: stri
 
   // Recursively process the content array if it exists
   if (Array.isArray(doc.content)) {
-    const newContent = doc.content
-      .flatMap(child => removeNodeType(child, schema, nodeTypeToRemove))
-      .filter(Boolean); // remove nulls
+    const newContent = doc.content.flatMap((child) => removeNodeType(child, schema, nodeTypeToRemove)).filter(Boolean) // remove nulls
 
     return {
       ...doc,
-      content: newContent
-    };
+      content: newContent,
+    }
   }
 
-  return doc;
+  return doc
 }
 
 /**
