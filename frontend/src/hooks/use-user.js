@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 /**
@@ -19,14 +20,17 @@ export default function useUser() {
         } = await supabase.auth.getSession()
         if (error) {
           console.error("Error fetching user:", error.message)
+          if (mounted) Sentry.setUser(null)
           return
         }
 
         if (mounted) {
           setUser(session?.user)
+          Sentry.setUser(session?.user ? { id: session.user.id } : null)
         }
       } catch (error) {
         console.error("Error in getUser:", error)
+        if (mounted) Sentry.setUser(null)
       }
     }
 
@@ -35,6 +39,7 @@ export default function useUser() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (mounted) {
         setUser(session?.user)
+        Sentry.setUser(session?.user ? { id: session.user.id } : null)
       }
     })
 
