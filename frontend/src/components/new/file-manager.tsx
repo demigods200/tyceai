@@ -29,6 +29,7 @@ import {
 import { useMutation } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import dayjs from "@/lib/dayjs"
@@ -199,12 +200,20 @@ export default function FileManager() {
                 router.replace(pathname)
               }}
               onPick={async (files) => {
-                const filesToImport = files.map((file) => ({
-                  file_id: file.id,
-                  is_folder: file.type === "folder",
-                  export: file.mimeType.startsWith("application/vnd.google-apps"),
-                  path: [...currentPath, file.name].join("/"),
-                }))
+                const largeFiles = files.filter((file) => file.sizeBytes >= 1_00_00_000) // 10MB
+                for (const largeFile of largeFiles) {
+                  toast.error(`${largeFile.name} Cannot be imported`, {
+                    description: "Maximum allowed file size is 10MB",
+                  })
+                }
+                const filesToImport = files
+                  .filter((file) => file.sizeBytes < 1_00_00_000) // 10MB
+                  .map((file) => ({
+                    file_id: file.id,
+                    is_folder: file.type === "folder",
+                    export: file.mimeType.startsWith("application/vnd.google-apps"),
+                    path: [...currentPath, file.name].join("/"),
+                  }))
                 await apiClient.post("google/files/import", { json: filesToImport })
               }}
             />,
