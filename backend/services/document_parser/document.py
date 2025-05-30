@@ -25,7 +25,7 @@ from utils.pydantic import CustomModel
 if TYPE_CHECKING:
     from services.document_parser.parser import DocumentContext
 
-truthy_map = {"none": False, "0": False, "1": True, "single": True}
+truthy_map = {"none": False, "0": False, "1": True, "single": True, "double": True}
 
 logger = logging.getLogger(__name__)
 

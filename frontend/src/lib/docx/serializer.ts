@@ -7,9 +7,9 @@ import { numbering } from "./styles/numbering"
 import { ptToTwips } from "./utils"
 
 function getParagraphOptions(node: Node) {
-  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent || 0
-  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent || 0
-  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent || undefined
+  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
+  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent
+  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
   const fontSize = (node.attrs.fontSize as number) || 12
 
@@ -25,14 +25,14 @@ function getParagraphOptions(node: Node) {
       size: fontSize * 2,
     },
     spacing: {
-      line: ptToTwips(node.attrs.lineSpacing * 12),
-      before: ptToTwips(node.attrs.beforeSpacing),
-      after: ptToTwips(node.attrs.afterSpacing),
+      line: node.attrs.lineSpacing && ptToTwips(node.attrs.lineSpacing * 12),
+      before: node.attrs.lineSpacing && ptToTwips(node.attrs.beforeSpacing),
+      after: node.attrs.afterSpacing && ptToTwips(node.attrs.afterSpacing),
     },
     indent: {
-      left: ptToTwips(leftIndent),
+      left: leftIndent && ptToTwips(leftIndent),
       right: rightIndent && ptToTwips(rightIndent),
-      ...(firstLineIndent > 0
+      ...(firstLineIndent && firstLineIndent > 0
         ? { firstLine: ptToTwips(firstLineIndent) }
         : {
           hanging: Math.abs(ptToTwips(firstLineIndent)),

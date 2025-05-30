@@ -105,7 +105,7 @@ export default function Ruler() {
                 guideRef.current.style.left = null
                 if (editor.isEditable) {
                   let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
-                  if (parentNode.type.name === "listItem") {
+                  if (parentNode?.type.name === "listItem") {
                     newIndent -= firstLineIndent - parentNode.attrs.firstLineIndent
                   } else {
                     newIndent -= leftIndent
@@ -153,7 +153,7 @@ export default function Ruler() {
                   0,
                   Math.round((startHanging + deltaX) / cmToPixels(stopWidth)) * cmToPixels(stopWidth),
                 )
-                if (parentNode.type.name === "listItem") {
+                if (parentNode?.type.name === "listItem") {
                   hangingNewPos = newPosition - ptToPixels(leftIndent) + ptToPixels(firstLineIndent)
                 }
 
@@ -169,7 +169,7 @@ export default function Ruler() {
                 if (editor.isEditable) {
                   let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
                   let hangingPos: number
-                  if (parentNode.type.name === "listItem") {
+                  if (parentNode?.type.name === "listItem") {
                     newIndent -= leftIndent - parentNode.attrs.leftIndent
                     hangingPos = pxToPoints(hangingNewPos) - cmToPoints(marginLeft)
                     hangingPos -= firstLineIndent - parentNode.attrs.firstLineIndent
