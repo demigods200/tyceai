@@ -28,7 +28,7 @@ export const S3FolderExtensions = {
     TyceFile.DocumentTemplate,
   ],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
-  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", "json", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
   [S3Folder.TEMPLATES]: ["docx", TyceFile.Document, TyceFile.DocumentTemplate],
 }
 
