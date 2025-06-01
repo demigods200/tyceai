@@ -7,7 +7,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDownloadUrl } from "@/services/s3Service"
+import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/s3Service"
 import { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -119,11 +119,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
           old.map((oldFile) =>
             oldFile.name == response.file_name
               ? {
-                  name: response.file_name,
-                  original_url: response.original_url,
-                  processed_urls: response.processed_urls,
-                  status: "completed",
-                }
+                name: response.file_name,
+                original_url: response.original_url,
+                processed_urls: response.processed_urls,
+                status: "completed",
+              }
               : oldFile,
           ),
         )
@@ -133,7 +133,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           try {
             const data = await error.response.json()
             if (data.detail) errorMessage = data.detail
-          } catch {}
+          } catch { }
         }
         toast.error(errorMessage)
         setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -407,6 +407,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                     multiple
                     title=""
                     className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
                   />
                   <IconUpload />
