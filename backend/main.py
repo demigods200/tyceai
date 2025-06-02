@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 import sentry_sdk
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 from api.routes import ai, chat, credit, document, google, hello, knowledge_base_document, s3, stripe, user
 from config import settings
@@ -30,6 +32,12 @@ sentry_sdk.init(
     # there is an active span.
     profile_lifecycle="trace",
     _experiments={"enable_logs": True},
+    integrations=[
+        FastApiIntegration(
+            transaction_style="endpoint",
+            failed_request_status_codes={*range(400, 500), *range(500, 600)},  # TODO: remove 4xx codes later
+        ),
+    ],
 )
 
 

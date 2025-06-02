@@ -92,7 +92,7 @@ export default function GoogleDrivePicker({
           mime-types={supportedMimes}
           // select-folder-enabled="true"
           // @ts-expect-error webcomponent doesn't have types
-          view-id="DOCUMENTS"></drive-picker-docs-view>
+        ></drive-picker-docs-view>
         {/* @ts-expect-error webcomponent doesn't have types */}
       </drive-picker>
     )

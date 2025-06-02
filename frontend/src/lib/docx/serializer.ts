@@ -1,37 +1,42 @@
 import { Node } from "@tiptap/pm/model"
 import { Document, SectionType } from "docx"
-import { defaultMarks, defaultNodes, DocxSerializerState } from "prosemirror-docx"
+import { defaultMarks, defaultNodes, DocxSerializerState, MarkSerializer, NodeSerializer } from "prosemirror-docx"
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { numbering } from "./styles/numbering"
 import { ptToTwips } from "./utils"
 
-/**
- * @param {Node} node
- * @returns {import("docx").IParagraphOptions}
- */
-function getParagraphOptions(node) {
-  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent || 0
-  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent || 0
-  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent || undefined
+function getParagraphOptions(node: Node) {
+  let firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
+  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent
+  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
+  const fontSize = (node.attrs.fontSize as number) || 12
+
+  if (node.type.name === "listItem" && firstLineIndent) {
+    firstLineIndent -= leftIndent
+  }
+
+  if (Number.isNaN(fontSize * 2)) {
+    console.error("Found NaN in fontSize: ", fontSize)
+  }
 
   return {
     alignment: textAlign,
     run: {
       color: node.attrs.color,
       font: node.attrs.fontFamily,
-      size: node.attrs.fontSize && node.attrs.fontSize * 2,
+      size: fontSize * 2,
     },
     spacing: {
-      line: ptToTwips(node.attrs.lineSpacing * 12),
-      before: ptToTwips(node.attrs.beforeSpacing),
-      after: ptToTwips(node.attrs.afterSpacing),
+      line: node.attrs.lineSpacing && ptToTwips(node.attrs.lineSpacing * 12),
+      before: node.attrs.lineSpacing && ptToTwips(node.attrs.beforeSpacing),
+      after: node.attrs.afterSpacing && ptToTwips(node.attrs.afterSpacing),
     },
     indent: {
-      left: ptToTwips(leftIndent),
+      left: leftIndent && ptToTwips(leftIndent),
       right: rightIndent && ptToTwips(rightIndent),
-      ...(firstLineIndent > 0
+      ...(firstLineIndent && firstLineIndent > 0
         ? { firstLine: ptToTwips(firstLineIndent) }
         : {
             hanging: Math.abs(ptToTwips(firstLineIndent)),
@@ -40,25 +45,24 @@ function getParagraphOptions(node) {
   }
 }
 
-/** @type {import("prosemirror-docx").NodeSerializer} */
-const nodeSerializer = {
+const nodeSerializer: NodeSerializer = {
   ...defaultNodes,
-  heading(state, node) {
+  heading(state, node, parent, index) {
     if (node.childCount > 0) {
       state.addParagraphOptions(getParagraphOptions(node))
     }
-    defaultNodes.heading(state, node)
+    defaultNodes.heading(state, node, parent, index)
   },
   image(state, node) {
     if (node.attrs.src.startsWith("data:image/")) {
       state.image(node.attrs.src)
     }
   },
-  paragraph(state, node) {
-    if (node.childCount > 0) {
+  paragraph(state, node, parent, index) {
+    if (node.childCount > 0 && !state.currentNumbering) {
       state.addParagraphOptions(getParagraphOptions(node))
     }
-    defaultNodes.paragraph(state, node)
+    defaultNodes.paragraph(state, node, parent, index)
   },
   page(state, node) {
     state.renderContent(node)
@@ -103,33 +107,38 @@ const nodeSerializer = {
       state.currentNumbering = { reference, level: level - 1 }
     }
   },
-  listItem(state, node) {
+  listItem(state, node, parent, index) {
     state.addParagraphOptions(getParagraphOptions(node))
-    defaultNodes.list_item(state, node)
+    defaultNodes.list_item(state, node, parent, index)
   },
   hardBreak: defaultNodes.hard_break,
   horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {
     state.table(node, { tableOptions: { width: { size: "100%" } } })
   },
+  AIEdit(_state, _node) {
+    // do not serialize ai edit
+  },
 }
 
-/** @type {import("prosemirror-docx").MarkSerializer} */
-const markSerializer = {
+const markSerializer: MarkSerializer = {
   ...defaultMarks,
-  textStyle(state, node, mark) {
-    mark.attrs.color ||= undefined
-    mark.attrs.fontFamily ||= undefined
-    mark.attrs.fontSize ||= 12
+  textStyle(_state, _node, mark) {
+    const color = mark.attrs.color || undefined
+    const font = mark.attrs.fontFamily || undefined
+    const fontSize = (mark.attrs.fontSize as number) || 12
+    if (Number.isNaN(fontSize * 2)) {
+      console.error("Found NaN in fontSize: ", fontSize)
+    }
     return {
-      color: mark.attrs.color,
-      font: mark.attrs.fontFamily,
-      size: mark.attrs.fontSize && mark.attrs.fontSize * 2,
+      color,
+      font,
+      size: fontSize * 2,
     }
   },
 }
 
-export default function docxSerializer(content) {
+export default function docxSerializer(content: Node) {
   const state = new DocxSerializerState(nodeSerializer, markSerializer, {
     getImageBuffer: (src) => {
       if (src.startsWith("data:image/")) {
@@ -151,7 +160,6 @@ export default function docxSerializer(content) {
         heading4,
         heading5,
         heading6,
-        document,
       },
     },
     sections: [

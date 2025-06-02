@@ -7,7 +7,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDownloadUrl } from "@/services/s3Service"
+import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/s3Service"
 import { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -407,6 +407,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                     multiple
                     title=""
                     className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                     onChange={(e) => addAttachments(Array.from(e.target.files))}
                   />
                   <IconUpload />

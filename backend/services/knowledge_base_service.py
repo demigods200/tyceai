@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
@@ -42,33 +43,44 @@ class KnowledgeBaseService:
         self.initial_limit = initial_limit  # number of results to fetch from each search method
         self.co_client = cohere.ClientV2(api_key=settings.COHERE_API_KEY)
 
-    def embed_texts(self, texts: list[str], model_name: str = "embed-v4.0") -> list[list[float]] | None:
-        try:
-            response = self.co_client.embed(
-                model=model_name,
-                texts=texts,
-                input_type="search_document",
-                embedding_types=["float"],
-                output_dimension=EMBEDDING_DIMENSION,
-            )
-            return np.array(response.embeddings.float)
-        except Exception as e:
-            logger.error(f"Error embedding texts: {e}", exc_info=True)
-            return None
+    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[list[float]]:
+        """
+        Helper method to call Cohere embed API with retry logic.
+        Args:
+            max_retries: Maximum number of retry attempts
+            base_delay: Base delay in seconds between retries (will be exponentially increased)
+            **embed_kwargs: Arguments to pass to co_client.embed()
+        """
+        # TODO we should have a "retry" queue later for retry ingestion jobs
+        last_exception = None
 
-    def embed_images(self, image_uris: list[str], model_name: str = "embed-v4.0") -> list[list[float]] | None:
-        try:
-            response = self.co_client.embed(
-                model=model_name,
-                images=image_uris,
-                input_type="image",
-                embedding_types=["float"],
-                output_dimension=EMBEDDING_DIMENSION,
-            )
-            return np.array(response.embeddings.float)
-        except Exception as e:
-            logger.error(f"Error embedding images: {e}", exc_info=True)
-            return None
+        for attempt in range(max_retries + 1):
+            try:
+                response = self.co_client.embed(
+                    embedding_types=["float"], output_dimension=EMBEDDING_DIMENSION, **embed_kwargs
+                )
+                return np.array(response.embeddings.float)
+            except Exception as e:
+                last_exception = e
+
+                if attempt < max_retries:
+                    # Calculate delay with exponential backoff
+                    delay = base_delay * (2**attempt)
+                    logger.warning(
+                        f"Cohere embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
+                        f"Retrying in {delay} seconds..."
+                    )
+                    time.sleep(delay)
+                else:
+                    logger.error(f"Cohere embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
+
+        raise Exception(f"Cohere embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
+
+    def embed_texts(self, texts: list[str], model_name: str = "embed-v4.0") -> list[list[float]]:
+        return self._embed_with_retry(model=model_name, texts=texts, input_type="search_document")
+
+    def embed_images(self, image_uris: list[str], model_name: str = "embed-v4.0") -> list[list[float]]:
+        return self._embed_with_retry(model=model_name, images=image_uris, input_type="image")
 
     async def upload_and_ingest_document(self, user_id: UUID, force: bool, path: str, file: UploadFile) -> str:
         """Upload a document to S3 and ingest it into the knowledge base."""
@@ -159,35 +171,41 @@ class KnowledgeBaseService:
         # TODO: extrapolate to all contents with chunking
         first_chunk = 0
 
-        if file_ext == ".pdf":  # as images
-            extracted_contents = await extract_images(file)
-            base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-            embeddings = self.embed_images(base64_urls)
+        try:
+            if file_ext == ".pdf":  # as images
+                extracted_contents = await extract_images(file)
+                base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
+                embeddings = self.embed_images(base64_urls)
 
-            text_content = await extract_text_from_pdf(file)
-            contents = [text_content]
-        else:  # as markdown
-            extracted_contents = await self.file_extraction.extract_markdown(file)
-            embeddings = self.embed_texts(extracted_contents)
-            contents = extracted_contents
+                text_content = await extract_text_from_pdf(file)
+                contents = [text_content]
+            else:  # as markdown
+                extracted_contents = await self.file_extraction.extract_markdown(file)
+                embeddings = self.embed_texts(extracted_contents)
+                contents = extracted_contents
 
-        stmt = insert(KnowledgeBaseDocument).values(
-            file_path=s3_key,
-            file_name=file.filename,
-            content=contents[first_chunk],  # this column will be used to keyword search extraction
-            embedding=embeddings[first_chunk],
-        )
-        stmt = stmt.on_conflict_do_update(
-            index_elements=[KnowledgeBaseDocument.file_path],
-            # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
-            set_=dict(
-                content=stmt.excluded.content,
-                embedding=stmt.excluded.embedding,
-                updated_at=datetime.now(),
-            ),
-        )
-        await session.execute(stmt)
-        await session.commit()
+            stmt = insert(KnowledgeBaseDocument).values(
+                file_path=s3_key,
+                file_name=file.filename,
+                content=contents[first_chunk],  # this column will be used to keyword search extraction
+                embedding=embeddings[first_chunk],
+            )
+            stmt = stmt.on_conflict_do_update(
+                index_elements=[KnowledgeBaseDocument.file_path],
+                # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
+                set_=dict(
+                    content=stmt.excluded.content,
+                    embedding=stmt.excluded.embedding,
+                    updated_at=datetime.now(),
+                ),
+            )
+            await session.execute(stmt)
+            await session.commit()
+
+        except Exception as e:
+            await session.rollback()
+            logger.error(f"Failed to ingest document {s3_key}: {e}", exc_info=True)
+            raise  # Re-raise the exception so the background job fails and can be retried
 
     async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> list[str]:
         s3_client = boto3.client(
@@ -256,7 +274,13 @@ class KnowledgeBaseService:
     async def search_documents(
         self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> SearchKnowledgeBaseResponse:
-        query_embedding = self.embed_texts([query.query_text])[0]
+        try:
+            query_embedding = self.embed_texts([query.query_text])[0]
+        except Exception as e:
+            logger.error(f"Failed to embed search query: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=502, detail="Search service temporarily unavailable. Please try again later."
+            )
 
         hybrid_query = text(
             """
@@ -431,3 +455,7 @@ def ingest_document_job(file_copy: UploadFile, s3_key: str):
         logger.info(f"Background ingestion job for {s3_key} completed successfully.")
     except Exception as e:
         logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
+        # Don't re-raise here - let the job fail and potentially be retried by the scheduler
+    finally:
+        # Ensure session is properly closed
+        asyncio.run(session.close())
