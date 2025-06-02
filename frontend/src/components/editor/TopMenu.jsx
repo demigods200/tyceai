@@ -147,44 +147,33 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     }}>
                     Microsoft Word (.docx)
                   </MenubarItem>
-                  {/* <MenubarItem
-                    onSelect={() => {
-                      const content = editor.getJSON()
-                      var blob = new Blob([JSON.stringify(content, null, 2)], {
-                        type: "application/json",
-                      })
-                      var link = document.createElement("a")
-                      link.href = window.URL.createObjectURL(blob)
-                      link.download = fileName
-                      link.click()
-                    }}>
-                    Tyce Doc (.{TyceFile.Document})
-                  </MenubarItem> */}
-                  {/* <MenubarItem
-                    onSelect={() => {
-                      const content = editor.getHTML()
-                      var blob = new Blob([content], {
-                        type: "text/html",
-                      })
-                      var link = document.createElement("a")
-                      link.href = window.URL.createObjectURL(blob)
-                      link.download = fileName
-                      link.click()
-                    }}>
-                    HTML (.html)
-                  </MenubarItem> */}
                   {process.env.NODE_ENV === "development" && (
-                    <MenubarItem
-                      onSelect={() => {
-                        const flatDoc = getFormattedHTML(editor)
-                        const blob = new Blob([flatDoc], { type: "text/html" })
-                        const link = document.createElement("a")
-                        link.href = window.URL.createObjectURL(blob)
-                        link.download = `${fileName.split(".")[0]}_flat_structure.html`
-                        link.click()
-                      }}>
-                      Get Flattened Document (.html)
-                    </MenubarItem>
+                    <>
+                      <MenubarItem
+                        onSelect={() => {
+                          const content = editor.getJSON()
+                          var blob = new Blob([JSON.stringify(content, null, 2)], {
+                            type: "application/json",
+                          })
+                          var link = document.createElement("a")
+                          link.href = window.URL.createObjectURL(blob)
+                          link.download = fileName
+                          link.click()
+                        }}>
+                        Tyce Doc (.{TyceFile.Document})
+                      </MenubarItem>
+                      <MenubarItem
+                        onSelect={() => {
+                          const flatDoc = getFormattedHTML(editor)
+                          const blob = new Blob([flatDoc], { type: "text/html" })
+                          const link = document.createElement("a")
+                          link.href = window.URL.createObjectURL(blob)
+                          link.download = `${fileName.split(".")[0]}_flat_structure.html`
+                          link.click()
+                        }}>
+                        Get Flattened Document (.html)
+                      </MenubarItem>
+                    </>
                   )}
                 </MenubarSubContent>
               </MenubarSub>
