@@ -156,6 +156,7 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr = und
 
   const aiEditNode = schema.nodes.AIEdit.create({
     "data-ai-edit-id": editId,
+    operation_type,
     addition: content,
     deletion: oldNode.outerHTML,
     changes,
@@ -246,7 +247,7 @@ export function acceptAIEdit(view: EditorView, pos: number, tr: Transaction = un
   const changesNode = document.createElement("div")
   changesNode.innerHTML = node.attrs.addition
 
-  let content
+  let content: Fragment | Node
   if (changesNode.innerHTML) {
     content = createNodeFromContent(changesNode.innerHTML, view.state.schema)
   } else {
@@ -282,11 +283,9 @@ export function rejectAIEdit(view: EditorView, pos: number, tr: Transaction = un
   const changesNode = document.createElement("div")
   changesNode.innerHTML = node.attrs.deletion
 
-  let content
-  if (changesNode.innerHTML) {
+  let content: Fragment | Node = Fragment.empty
+  if (node.attrs.operation_type === "replace" && changesNode.innerHTML) {
     content = createNodeFromContent(changesNode.innerHTML, view.state.schema)
-  } else {
-    content = Fragment.empty
   }
 
   let transaction = state.tr

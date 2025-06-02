@@ -86,7 +86,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     <input
                       type="file"
                       accept=".docx"
-                      className="absolute inset-0 opacity-0"
+                      className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
                         const formData = new FormData()
                         formData.set("file", e.target.files.item(0))
@@ -105,7 +105,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     <input
                       type="file"
                       accept={`${TyceFile.Document}`}
-                      className="absolute inset-0 opacity-0"
+                      className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
                         const content = await file.text()
@@ -118,7 +118,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
                     <input
                       type="file"
                       accept=".html,.htm"
-                      className="absolute inset-0 opacity-0"
+                      className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
                         const content = await file.text()
