@@ -7,11 +7,15 @@ import { numbering } from "./styles/numbering"
 import { ptToTwips } from "./utils"
 
 function getParagraphOptions(node: Node) {
-  const firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
+  let firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
   const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent
   const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
   const fontSize = (node.attrs.fontSize as number) || 12
+
+  if (node.type.name === "listItem" && firstLineIndent) {
+    firstLineIndent -= leftIndent
+  }
 
   if (Number.isNaN(fontSize * 2)) {
     console.error("Found NaN in fontSize: ", fontSize)
@@ -35,8 +39,8 @@ function getParagraphOptions(node: Node) {
       ...(firstLineIndent && firstLineIndent > 0
         ? { firstLine: ptToTwips(firstLineIndent) }
         : {
-          hanging: Math.abs(ptToTwips(firstLineIndent)),
-        }),
+            hanging: Math.abs(ptToTwips(firstLineIndent)),
+          }),
     },
   }
 }
@@ -55,7 +59,7 @@ const nodeSerializer: NodeSerializer = {
     }
   },
   paragraph(state, node, parent, index) {
-    if (node.childCount > 0) {
+    if (node.childCount > 0 && !state.currentNumbering) {
       state.addParagraphOptions(getParagraphOptions(node))
     }
     defaultNodes.paragraph(state, node, parent, index)
