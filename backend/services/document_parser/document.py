@@ -566,7 +566,7 @@ class rPr(WordNSElement):
             value = self.u.attrib.get(f"{{{w}}}val", "1")
             if value in {"none", "0"}:
                 return None
-            return value
+            return value or "1"
 
     @property
     def bold(self):
