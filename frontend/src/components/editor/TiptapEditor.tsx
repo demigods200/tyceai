@@ -10,6 +10,8 @@ import "./editor.css"
 
 import { useState } from "react"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
+import { Slice } from "@tiptap/pm/model"
+import { EditorView } from "@tiptap/pm/view"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import { ScrollArea } from "../ui/scroll-area"
@@ -18,7 +20,7 @@ import EditorContextMenu from "./EditorContextMenu"
 import Ruler from "./Ruler"
 import tiptapExtensions from "./tiptapExtension"
 
-const handleDragAndDrop = (view, event, slice, moved) => {
+const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: boolean) => {
   if (!moved && event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length) {
     const files = event.dataTransfer.files
     const coordinates = view.posAtCoords({ left: event.clientX, top: event.clientY })
@@ -57,7 +59,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
     if (content) {
       content = JSON.parse(content)
     }
-  } catch (e) {}
+  } catch (e) { }
 
   const editor = useEditor({
     extensions: tiptapExtensions,
@@ -92,7 +94,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
           <Toolbar />
           <Ruler />
         </div>
-        <ContextMenu open={contextOpen} onOpenChange={(open) => setTimeout(() => setContextOpen(open), 2)} modal>
+        <ContextMenu onOpenChange={(open) => setTimeout(() => setContextOpen(open), 2)} modal>
           <ContextMenuTrigger>
             <ScrollArea className="h-[calc(100dvh_-_230px)]">
               <EditorConsumer>

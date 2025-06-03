@@ -13,7 +13,6 @@ import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
 import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
-import ListKeymap from "@tiptap/extension-list-keymap"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
@@ -29,6 +28,8 @@ const tiptapExtensions = [
   CustomDocument,
   StarterKit.configure({
     document: false,
+    code: false,
+    codeBlock: false,
   }),
   Page,
   Underline,

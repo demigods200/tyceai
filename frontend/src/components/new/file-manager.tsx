@@ -109,7 +109,12 @@ export default function FileManager() {
         <Breadcrumbs
           path={currentPath}
           setPath={(path) => {
-            router.push("/files/" + path.slice(1).join("/"))
+            if (path.length > 1) {
+              router.push("/files/" + path.slice(1).join("/"))
+            } else {
+              router.push("/files")
+            }
+
             setSelectedFiles([])
           }}
         />

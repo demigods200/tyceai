@@ -61,7 +61,7 @@ export default function EditToolV2({
                 </EditorPreview>
               )}
               {newContent && (
-                <EditorPreview key={newContent} className="bg-green-200 px-6">
+                <EditorPreview key={newContent} className="max-w-[100cqi] bg-green-200 px-6">
                   {newContent}
                 </EditorPreview>
               )}

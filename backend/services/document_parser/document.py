@@ -25,15 +25,6 @@ from utils.pydantic import CustomModel
 if TYPE_CHECKING:
     from services.document_parser.parser import DocumentContext
 
-truthy_map = {
-    "none": False,
-    "0": False,
-    "1": True,
-    "single": True,
-    "double": True,
-    "thick": True,
-}
-
 logger = logging.getLogger(__name__)
 
 
@@ -153,7 +144,7 @@ class pPr(WordNSElement):
     http://officeopenxml.com/WPparagraphProperties.php
     """
 
-    text_align_map = {
+    text_align_map: dict[str, str] = {
         "start": "left",
         "end": "right",
         "both": "justify",
@@ -207,7 +198,7 @@ class pPr(WordNSElement):
     def heading_level(self) -> Literal[1, 2, 3, 4, 5, 6] | None:
         if style := self.style:
             if style.startswith("Heading"):
-                return int(style.replace("Heading", ""))
+                return int(style.replace("Heading", "") or "1")
 
     @property
     def indentation(self):
@@ -569,6 +560,35 @@ class rPr(WordNSElement):
             if color := self.color.attrib.get(f"{{{w}}}val"):
                 return "#" + color
 
+    @property
+    def underline(self):
+        if hasattr(self, "u"):
+            value = self.u.attrib.get(f"{{{w}}}val", "1")
+            if value in {"none", "0"}:
+                return None
+            return value or "1"
+
+    @property
+    def bold(self):
+        if hasattr(self, "b"):
+            value = self.b.attrib.get(f"{{{w}}}val", "1")
+            return value not in {"none", "0"}
+        return False
+
+    @property
+    def italic(self):
+        if hasattr(self, "i"):
+            value = self.i.attrib.get(f"{{{w}}}val", "1")
+            return value not in {"none", "0"}
+        return False
+
+    @property
+    def strikethrough(self):
+        if hasattr(self, "strike"):
+            value = self.strike.attrib.get(f"{{{w}}}val", "1")
+            return value not in {"none", "0"}
+        return False
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         fontFamily = self.family
@@ -594,12 +614,12 @@ class rPr(WordNSElement):
     @property
     def tiptap_marks(self):
         marks: list[Marks] = []
-        if hasattr(self, "i") and truthy_map[self.i.attrib.get(f"{{{w}}}val", "1")]:
+        if self.italic:
             marks.append(Italic())
-        if hasattr(self, "b") and truthy_map[self.b.attrib.get(f"{{{w}}}val", "1")]:
+        if self.bold:
             marks.append(Bold())
-        if hasattr(self, "strike") and truthy_map[self.strike.attrib.get(f"{{{w}}}val", "1")]:
+        if self.strikethrough:
             marks.append(Strike())
-        if hasattr(self, "u") and truthy_map[self.u.attrib.get(f"{{{w}}}val", "1")]:
+        if self.underline:
             marks.append(Underline())
         return marks
