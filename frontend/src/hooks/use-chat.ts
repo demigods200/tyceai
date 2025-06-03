@@ -82,7 +82,6 @@ export function useChat() {
             }
           } catch (e) {
             failedChunk += chunk
-            // console.log("Error parsing message chunk: ", chunk)
           }
         }
       }
@@ -98,6 +97,7 @@ export function useChat() {
         }, 1000)
       }
     } catch (err) {
+      console.error(err)
       let displayErrorMessage = "There was an error with your request. Try again."
       let displayErrorCode = null
 
@@ -108,9 +108,8 @@ export function useChat() {
           displayErrorMessage = errorData.detail
         }
       } catch (parseError) {
-        console.log("Error parsing error data:", parseError)
+        console.error("Error parsing error data:", parseError)
       }
-      console.error(err)
 
       // Instead of updating the user message, add a new error message
       queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
