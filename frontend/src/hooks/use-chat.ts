@@ -110,6 +110,7 @@ export function useChat() {
       } catch (parseError) {
         console.log("Error parsing error data:", parseError)
       }
+      console.error(err)
 
       // Instead of updating the user message, add a new error message
       queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>

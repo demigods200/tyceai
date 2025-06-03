@@ -146,6 +146,7 @@ export default withSuspense(function Sidebar() {
 
   return (
     <SidebarComponent
+      className="z-50"
       collapsible="icon"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => {
