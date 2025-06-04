@@ -84,7 +84,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
-  const { htmlContent } = useEditorStore((state) => state)
+  const htmlContent = useEditorStore((state) => state.htmlContent)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()

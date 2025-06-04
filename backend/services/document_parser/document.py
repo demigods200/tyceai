@@ -291,6 +291,8 @@ class sectPr(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
         attrs = Page.Attrs()
+        if not hasattr(self, "pgMar"):
+            return attrs
         margin_top = self.pgMar.get(f"{{{w}}}top", "0")
         attrs.marginTop = twips_to_centimeters(float(margin_top))
         margin_right = self.pgMar.get(f"{{{w}}}right", "0")

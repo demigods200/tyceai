@@ -24,8 +24,8 @@ function formatHTML(element: Element, level = 0) {
   }
 
   html += space + element.outerHTML.replace(element.innerHTML + closingTag, "") + "\n"
-  for (const elem of Array.from(element.children)) {
-    html += formatHTML(elem, level + 1)
+  for (const elem of Array.from(element.childNodes)) {
+    html += formatHTML(elem as Element, level + 1)
   }
   html += space + closingTag + "\n"
   return html
@@ -52,7 +52,6 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 
   const pageDom = serializer.serializeNode(pageNode)
   const html = formatHTML(pageDom as HTMLElement)
-  // console.log(html)
 
   map += html
 
@@ -98,7 +97,7 @@ function removeAttributeFromHtml(htmlString: string, attributeName: string) {
  * based on a target node ID.
  * @param {Editor} editor
  */
-export function applyEditOperation(editor: Editor, operation: ChatEdit, tr = undefined) {
+export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Transaction = undefined) {
   const { state, view, schema } = editor
   const { node_id, operation_type, content } = operation
 
@@ -110,7 +109,7 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr = und
   }
 
   // --- 2. Find Node by ID ---
-  const targetNodeInfo = findNodePosById(state.doc, node_id)
+  const targetNodeInfo = findNodePosById(tr.doc, node_id)
 
   if (!targetNodeInfo) {
     console.error(`Node with ID "${node_id}" not found in the document.`)

@@ -43,7 +43,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
   return (
     <Dialog {...props} onOpenChange={onOpenChange}>
       <DialogContent
-        className="min-w-5/6 lg:min-w-3/5 max-h-[90vh] flex flex-col gap-0 p-0"
+        className="min-w-5/6 lg:min-w-3/5 h-[90dvh] flex flex-col gap-0 p-0"
         aria-describedby={undefined}>
         <div className="px-6">
           <DialogHeader>
