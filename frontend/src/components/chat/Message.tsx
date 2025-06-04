@@ -68,11 +68,11 @@ function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }:
   return (
     <div
       className={cn(
-        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white",
+        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white @container",
         toolResponseContent && "pt-0",
         isLast && "min-h-[calc(100dvh_-_320px)]",
       )}>
-      <div className="flex flex-col gap-6 w-full items-start">
+      <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">
         <div>
           <ChatMarkdown>{content}</ChatMarkdown>
           {isStreaming && isLast && (
