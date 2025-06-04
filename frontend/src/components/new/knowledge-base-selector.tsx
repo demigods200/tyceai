@@ -12,7 +12,6 @@ import {
 } from "@tabler/icons-react"
 
 import dayjs from "@/lib/dayjs"
-import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
@@ -23,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
   multiple?: boolean
-  onPick: (files: File[]) => void
+  onPick: (files: string[]) => void
 } & DialogProps
 
 export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Props) {
@@ -42,9 +41,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
 
   return (
     <Dialog {...props} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="min-w-5/6 lg:min-w-3/5 h-[90dvh] flex flex-col gap-0 p-0"
-        aria-describedby={undefined}>
+      <DialogContent className="min-w-5/6 lg:min-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
         <div className="px-6">
           <DialogHeader>
             <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
@@ -196,20 +193,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
             <Button variant="outline">Close</Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button
-              variant="primary"
-              onClick={async () => {
-                const files = [] as File[]
-                for (const file of selectedFiles) {
-                  const content = await apiClient
-                    .post("knowledge-base-document/download", {
-                      json: { keys: [file] },
-                    })
-                    .blob()
-                  files.push(new File([content], file.split("/").at(-1), { type: content.type }))
-                }
-                onPick(files)
-              }}>
+            <Button variant="primary" onClick={() => onPick(selectedFiles)}>
               Select
             </Button>
           </DialogClose>

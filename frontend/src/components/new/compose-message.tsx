@@ -99,14 +99,22 @@ export default withSuspense(function ComposeMessage(props: Props) {
     setAddDocumentContext(pageMode === "both")
   }, [pageMode])
 
-  const addAttachments = useCallback(async (files: File[]) => {
+  function initAttachments(files: string[]) {
     const newUploadingAttachments = files.map((file) => ({
-      name: file.name,
+      name: file,
       status: "uploading" as const,
       original_url: null,
       processed_urls: null,
     }))
-    setAttachments((old) => old.concat(newUploadingAttachments))
+
+    setAttachments((old) => {
+      const existingFiles = old.map((attch) => attch.name)
+      return old.concat(newUploadingAttachments.filter((newAttch) => !existingFiles.includes(newAttch.name)))
+    })
+  }
+
+  const addAttachments = useCallback(async (files: File[]) => {
+    initAttachments(files.map(file => file.name))
 
     for (const file of files) {
       const formData = new FormData()
@@ -119,11 +127,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
           old.map((oldFile) =>
             oldFile.name == response.file_name
               ? {
-                  name: response.file_name,
-                  original_url: response.original_url,
-                  processed_urls: response.processed_urls,
-                  status: "completed",
-                }
+                name: response.file_name,
+                original_url: response.original_url,
+                processed_urls: response.processed_urls,
+                status: "completed",
+              }
               : oldFile,
           ),
         )
@@ -133,7 +141,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           try {
             const data = await error.response.json()
             if (data.detail) errorMessage = data.detail
-          } catch {}
+          } catch { }
         }
         toast.error(errorMessage)
         setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -169,6 +177,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       const sourcesToProcess = structuredClone(pendingSources)
       sourcesToProcess.forEach((source) => removePendingSource(source.path))
 
+      initAttachments(sourcesToProcess.map(source => source.name))
       sourcesToProcess.forEach(async (source) => {
         try {
           if (attachments.some((att) => att.name === source.name)) {
@@ -526,7 +535,19 @@ export default withSuspense(function ComposeMessage(props: Props) {
         open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        onPick={addAttachments}
+        onPick={async (selectedFiles) => {
+          const files = [] as File[]
+          initAttachments(selectedFiles.map(file => file.split("/").at(-1)))
+          for (const file of selectedFiles) {
+            const content = await apiClient
+              .post("knowledge-base-document/download", {
+                json: { keys: [file] },
+              })
+              .blob()
+            files.push(new File([content], file.split("/").at(-1), { type: content.type }))
+          }
+          addAttachments(files)
+        }}
       />
     </div>
   )
