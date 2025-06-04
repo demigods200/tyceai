@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { ChatMessage } from "@/types/chat"
+import * as Sentry from "@sentry/nextjs"
 import { useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
@@ -98,6 +99,8 @@ export function useChat() {
       }
     } catch (err) {
       console.error(err)
+      Sentry.captureException(err)
+
       let displayErrorMessage = "There was an error with your request. Try again."
       let displayErrorCode = null
 
