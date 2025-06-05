@@ -8,7 +8,6 @@ import boto3
 import instructor
 import litellm
 from fastapi import HTTPException, status
-from html5lib import HTMLParser
 from jinja2 import Template
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
@@ -263,8 +262,9 @@ class ChatService:
             async for w in response:
                 if not w.plan:
                     continue
-                message["content"] = w.model_dump_json()
+                message["content"] = w.model_dump()
                 yield message
+            message["content"] = w.model_dump_json()
             return
 
         response = await acompletion(

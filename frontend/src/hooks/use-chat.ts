@@ -1,25 +1,46 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { ChatMessage } from "@/types/chat"
+import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/nextjs"
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { useQueryClient } from "@tanstack/react-query"
 
-import apiClient from "@/lib/ky"
-import { throttle } from "@/lib/utils"
+import { applyPatch } from "@/lib/jsonpatch"
 
 export function useChat() {
   const [isLoading, setLoading] = useState(false)
   const queryClient = useQueryClient()
+  const controller = useRef(new AbortController())
 
-  // upserts current query data of chat messages
-  function upsertMessage(newMessage: ChatMessage) {
+  // apply json patch on current query data of chat messages
+  function patchMessage(id: string, patches: any[]) {
     return (oldMessages: ChatMessage[]) => {
-      const exists = oldMessages.find((message) => message.id === newMessage.id)
+      const exists = oldMessages.find((message) => message.id === id)
+      const updatedMessage = applyPatch(exists ?? {}, patches).doc as ChatMessage
       if (exists) {
-        return oldMessages.map((message) => (message.id === newMessage.id ? newMessage : message))
+        return oldMessages.map((message) => (message.id === id ? updatedMessage : message))
       } else {
-        return [...oldMessages, newMessage]
+        return [...oldMessages, updatedMessage]
       }
     }
+  }
+
+  function addError(chatId: string, code: number, message: string) {
+    // Instead of updating the user message, add a new error message
+    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
+      old.concat({
+        id: crypto.randomUUID(),
+        role: "error",
+        error_code: code,
+        error_message: message,
+        content: "",
+      }),
+    )
+  }
+
+  function stopGeneration() {
+    setLoading(false)
+    controller.current.abort("stopped")
   }
 
   const sendMessage = async (
@@ -41,96 +62,69 @@ export function useChat() {
       }
     })
 
-    const throttledFn = throttle((message: ChatMessage) => {
-      queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
-    })
-
-    try {
-      const response = await apiClient.post(`chat/${chatId}/send`, {
-        json: message,
-        searchParams: {
-          tool_choice: toolChoice,
-        },
-        timeout: 100000,
-      })
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      const DELIMITER = "#$%TYCE%$#"
-      let failedChunk = ""
-      let lastMessage = undefined
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done || !value) {
-          break
-        }
-        const decodedValue = failedChunk + decoder.decode(value).trim()
-        for (let chunk of decodedValue.split(DELIMITER)) {
-          if (!chunk.trim()) {
-            continue
-          }
-
-          try {
-            const parsedMessage = JSON.parse(chunk)
-            failedChunk = ""
-            for (const message of parsedMessage) {
-              if (toolChoice === "edit") {
-                lastMessage = message
-                throttledFn(message)
-              } else {
-                queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(message))
-              }
-            }
-          } catch (e) {
-            failedChunk += chunk
-          }
-        }
-      }
-      if (toolChoice === "edit") {
-        queryClient.setQueryData<ChatMessage[]>(["chat", chatId], upsertMessage(lastMessage))
-      }
-      // update the recent chats list in the Sidebar after first assistant message
-      const cachedMessages = queryClient.getQueryData<ChatMessage[]>(["chat", chatId])
-      const messageCount = cachedMessages?.length ?? 0
-      if (messageCount === 2) {
-        setTimeout(async () => {
-          await queryClient.invalidateQueries({ queryKey: ["chat", "list"] })
-        }, 1000)
-      }
-    } catch (err) {
-      console.error(err)
-      Sentry.captureException(err)
-
-      let displayErrorMessage = "There was an error with your request. Try again."
-      let displayErrorCode = null
-
-      displayErrorCode = err.response?.status
-      try {
-        const errorData = await err.response?.json()
-        if (errorData && errorData.detail && displayErrorCode === 402) {
-          displayErrorMessage = errorData.detail
-        }
-      } catch (parseError) {
-        console.error("Error parsing error data:", parseError)
-      }
-
-      // Instead of updating the user message, add a new error message
-      queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
-        old.concat({
-          id: crypto.randomUUID(),
-          role: "error",
-          error_code: displayErrorCode,
-          error_message: displayErrorMessage,
-          content: "",
-        }),
-      )
-    } finally {
-      setLoading(false)
+    const supabase = createClientComponentClient()
+    const session = await supabase.auth.getSession()
+    if (!session.data.session) {
+      throw Error("Can't find user session. Please login again.")
     }
+
+    const url = new URL(`${process.env.NEXT_PUBLIC_API_URL}/chat/${chatId}/send`)
+    url.searchParams.set("tool_choice", toolChoice)
+
+    await fetchEventSource(url.toString(), {
+      method: "POST",
+      body: JSON.stringify(message),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${session.data.session.access_token}`,
+      },
+      async onopen(response) {
+        if (controller.current.signal.aborted){
+          throw Error()
+        }
+
+        const contentType = response.headers.get("content-type")
+        if (response.ok && !contentType?.startsWith("text/event-stream")) {
+          throw new Error(`Expected content-type to be text/event-stream, Actual: ${contentType}`)
+        }
+
+        if (response.status === 402) {
+          const data = await response.json()
+          addError(chatId, response.status, data.detail)
+        }
+
+        if (!response.ok) {
+          stopGeneration()
+        }
+      },
+      onmessage(message) {
+        if (message.event === "delta") {
+          const patches = JSON.parse(message.data)
+          queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
+        }
+        if (message.event === "error") {
+          const error: { status: number; message: string } = JSON.parse(message.data)
+          Sentry.captureException(error)
+          addError(chatId, error.status, "Something went wrong while generating your response. Try again.")
+          stopGeneration()
+        }
+      },
+      onerror(err) {
+        Sentry.captureException(err)
+        addError(chatId, -0, "There was an error with your request. Try again.")
+        stopGeneration()
+        return null
+      },
+      onclose() {
+        stopGeneration()
+      },
+      signal: controller.current.signal,
+    })
   }
 
   return {
     isLoading,
     sendMessage,
+    stopGeneration,
   }
 }

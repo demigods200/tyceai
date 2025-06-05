@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import type {
   AssistantMessage,
+  ChatEdit,
   ChatMessage,
   ErrorMessage,
   ToolMessage as ToolMessageType,
@@ -42,7 +43,7 @@ export default function Message<T extends ChatMessage["role"]>(
   props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },
 ) {
   if (props.messageType === "edit") {
-    const edits = JSON.parse(props.content)
+    const edits = props.content as any
     return <EditToolV2 {...edits} {...props} />
   }
   if (props.role === "user") {
@@ -144,7 +145,7 @@ function ErrorMessage({ error_code, error_message }: ErrorMessage) {
   const router = useRouter()
   const isPaymentRequired = error_code === 402
   return (
-    <div className="flex flex-col gap-2 items-end">
+    <div className="flex flex-col gap-2 items-end my-2">
       {isPaymentRequired ? (
         <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 max-w-xs w-full ml-auto">
           <p className="text-sm text-red-700 text-center">
