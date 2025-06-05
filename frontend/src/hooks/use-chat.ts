@@ -13,6 +13,7 @@ export function useChat() {
   const controller = useRef(new AbortController())
 
   // apply json patch on current query data of chat messages
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function patchMessage(id: string, patches: any[]) {
     return (oldMessages: ChatMessage[]) => {
       const exists = oldMessages.find((message) => message.id === id)
