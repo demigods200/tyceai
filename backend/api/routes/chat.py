@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import boto3
-import sentry_sdk
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pypdf import PdfReader
@@ -24,6 +23,7 @@ from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
 from utils.logger import CreditUsedLogger
+from utils.streaming import Streamer
 from utils.users import DBUser, SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -191,6 +191,7 @@ async def upload_chat_attachment(
 
 @router.post("/{chat_id}/send")
 async def send_message(
+    request: Request,
     chat_id: str,
     chat_request: UserMessage,
     current_user: SupabaseUser,
@@ -205,8 +206,7 @@ async def send_message(
         - Tool messages -> [{"role": "tool", "tool_call_id": "...", "name": "...", "content": "..."}]
         - Assistant message w/ tool_choice="none" -> {"content": "..."}
 
-    tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
-    This is because the frontend could render tool_calls and tool_messages as components.
+    Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
@@ -218,77 +218,70 @@ async def send_message(
         logger.error(f"Error creating user message for chat {chat_id}: {e}", exc_info=True)
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to process user message")
 
-    DELIMITER = "#$%TYCE%$#"
-
-    async def event_generator() -> AsyncGenerator[str, None]:
-        generated_messages = []
+    async def event_generator() -> AsyncGenerator[list[dict[str, Any]], None]:
+        generated_messages: list[dict[str, Any]] = []
         assistant_msg = None
 
-        try:
-            messages = chat_messages.copy()
-            async for chunk in chat_service.generate_assistant_response(
-                messages=messages,
-                tool_choice=tool_choice,
-            ):
-                assistant_msg = chunk
-                yield json.dumps([chunk]) + DELIMITER
+        messages = chat_messages.copy()
+        async for chunk in chat_service.generate_assistant_response(
+            messages=messages,
+            tool_choice=tool_choice,
+        ):
+            assistant_msg = chunk
+            yield [chunk]
 
-            if (
-                not chat_messages[0].chat.name
-                and assistant_msg
-                and (assistant_msg.get("content") or assistant_msg.get("tool_calls"))
-            ):
-                await chat_service.generate_and_save_chat_title(
-                    chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
-                )
+        if (
+            not chat_messages[0].chat.name
+            and assistant_msg
+            and (assistant_msg.get("content") or assistant_msg.get("tool_calls"))
+        ):
+            await chat_service.generate_and_save_chat_title(
+                chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
+            )
 
-            generated_messages.append(assistant_msg)
+        assert assistant_msg is not None
+        generated_messages.append(assistant_msg)
 
-            if assistant_msg.get("content") or assistant_msg.get("tool_calls"):
-                assistant_db_message = await chat_service.save_assistant_message(
-                    chat_id, {"content": assistant_msg.get("content"), "tool_calls": assistant_msg.get("tool_calls")}
-                )
-                messages.append(assistant_db_message)
+        if assistant_msg.get("content") or assistant_msg.get("tool_calls"):
+            assistant_db_message = await chat_service.save_assistant_message(
+                chat_id, {"content": assistant_msg.get("content"), "tool_calls": assistant_msg.get("tool_calls")}
+            )
+            messages.append(assistant_db_message)
 
-            if tool_calls := assistant_msg.get("tool_calls"):
-                tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-                for tool_message in tool_messages:
-                    # taking content out before sending to user and db
-                    content: str = tool_message.pop("content")
+        if tool_calls := assistant_msg.get("tool_calls"):
+            tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
+            for tool_message in tool_messages:
+                # taking content out before sending to user and db
+                content: str = tool_message.pop("content")
 
-                    # modify tool content to only contain file_paths to reduce context length of conversation
-                    is_search_tool = tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__
-                    if is_search_tool:
-                        tool_message["content"] = json.dumps(
-                            list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
-                        )
-                        generated_messages.append(tool_message)
-                    else:
-                        generated_messages.append(tool_message)
+                # modify tool content to only contain file_paths to reduce context length of conversation
+                is_search_tool = tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__
+                if is_search_tool:
+                    tool_message["content"] = json.dumps(
+                        list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
+                    )
+                    generated_messages.append(tool_message)
+                else:
+                    generated_messages.append(tool_message)
 
-                    yield json.dumps(generated_messages) + DELIMITER
+                yield generated_messages
 
-                    tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
-                    messages.append(tool_db_message)
+                tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
+                messages.append(tool_db_message)
 
-                    if is_search_tool:
-                        user_message = await chat_service.build_user_message_from_kb_docs(
-                            kb_docs=json.loads(content)["documents"],
-                        )
-                        messages.append(user_message)
+                if is_search_tool:
+                    user_message = await chat_service.build_user_message_from_kb_docs(
+                        kb_docs=json.loads(content)["documents"],
+                    )
+                    messages.append(user_message)
 
-                    # separate assistant message for each tool_call
-                    generated_messages.append(None)
-                    async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
-                        generated_messages[-1] = chunk
-                        yield json.dumps(generated_messages) + DELIMITER
+                # separate assistant message for each tool_call
+                generated_messages.append(None)
+                async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
+                    generated_messages[-1] = chunk
+                    yield generated_messages
 
-                    assistant_content = generated_messages[-1].get("content")
-                    await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
+                assistant_content = generated_messages[-1].get("content")
+                await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
 
-        except Exception as e:
-            logger.error(e, exc_info=True)
-            sentry_sdk.capture_exception(e)
-            yield f"data: {json.dumps({'error': str(e)})}\n\n"
-
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(Streamer(request).stream_obj(event_generator()), media_type="text/event-stream")

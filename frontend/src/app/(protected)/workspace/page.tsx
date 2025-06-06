@@ -21,7 +21,7 @@ export default function Workspace({
 }) {
   const { mode = "both", chatId, documentUrl } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
-  const { sendMessage, isLoading } = useChat()
+  const { sendMessage, isLoading, stopGeneration } = useChat()
 
   useOnboardingTour()
 
@@ -77,6 +77,7 @@ export default function Workspace({
               <ComposeMessage
                 placeholder="Ask Anything, use + to add resources"
                 sendMessage={sendMessage}
+                stopGeneration={stopGeneration}
                 isLoading={isLoading}
               />
             </div>
