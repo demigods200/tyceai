@@ -206,8 +206,7 @@ async def send_message(
         - Tool messages -> [{"role": "tool", "tool_call_id": "...", "name": "...", "content": "..."}]
         - Assistant message w/ tool_choice="none" -> {"content": "..."}
 
-    tool_calls and tool_messages are not streamed, they are accumulated and sent in a single chunk.
-    This is because the frontend could render tool_calls and tool_messages as components.
+    Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 

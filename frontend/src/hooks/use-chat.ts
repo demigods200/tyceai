@@ -37,6 +37,7 @@ export function useChat() {
         content: "",
       }),
     )
+    stopGeneration()
   }
 
   function stopGeneration() {
@@ -72,6 +73,8 @@ export function useChat() {
     const url = new URL(`${process.env.NEXT_PUBLIC_API_URL}/chat/${chatId}/send`)
     url.searchParams.set("tool_choice", toolChoice)
 
+    // Default EventSource API doesn't allow making POST requests
+    // We use fetchEventSource to make post request to event source
     await fetchEventSource(url.toString(), {
       method: "POST",
       body: JSON.stringify(message),
@@ -107,13 +110,11 @@ export function useChat() {
           const error: { status: number; message: string } = JSON.parse(message.data)
           Sentry.captureException(error)
           addError(chatId, error.status, "Something went wrong while generating your response. Try again.")
-          stopGeneration()
         }
       },
       onerror(err) {
         Sentry.captureException(err)
         addError(chatId, -0, "There was an error with your request. Try again.")
-        stopGeneration()
         return null
       },
       onclose() {
