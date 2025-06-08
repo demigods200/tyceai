@@ -70,7 +70,7 @@ export default function EditToolV2({
         })}
       </div>
 
-      {!isStreaming && (
+      {!isStreaming && edits.length > 0 && (
         <Button
           id="apply-edits-button"
           className="ml-auto"
