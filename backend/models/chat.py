@@ -124,7 +124,7 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 content_prompt = """
 - Always generate relevant HTML content based on operation_type.
-- You can fill up templates and Document. You always return entire filled up document.
+- You can fill up templates and Document. You always return entire filled up document. DO NOT summarize or omit details from given document.
 - If you think template is poorly formatted use the guidelines to format it properly.
 - DO NOT generate empty paragraph tags
 - DO NOT output poorly formatted content.

@@ -1,5 +1,9 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import useDocument from "@/hooks/use-document"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
+import { TooltipPortal } from "@radix-ui/react-tooltip"
+import { IconCloudCheck, IconLoader2, IconRefresh, IconX } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 import { toast } from "sonner"
@@ -23,13 +27,17 @@ import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
 
-export default function TopMenu({ fileName, onRename, menuActions }) {
+export default function TopMenu({ fileName, menuActions }) {
   const { editor } = useCurrentEditor()
-  const [inputValue, setInputValue] = useState(fileName)
+  const [inputValue, setInputValue] = useState(fileName ?? "New Document")
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
+  const searchParams = useSearchParams()
+  const documentUrl = searchParams.get("documentUrl")
+  const { documentStatus, renameDocument, isSaving, lastSaved } = useDocument(documentUrl)
   const inputRef = useRef(null)
 
   const handleRenameConfirm = () => {
@@ -41,7 +49,7 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
       toast.error("Document name cannot be empty")
       return
     }
-    onRename?.(editor, inputValue)
+    renameDocument(inputValue)
   }
 
   const handleKeyDown = (e) => {
@@ -54,23 +62,53 @@ export default function TopMenu({ fileName, onRename, menuActions }) {
     }
   }
 
+  useEffect(() => {
+    setInputValue(fileName ?? "New Document")
+  }, [fileName])
+
   const tableControls = getTableControls(editor)
 
   return (
     <div className="flex flex-col items-start pt-2 w-full bg-white">
-      <div className="px-2">
-        <Input
-          ref={inputRef}
-          className="h-8 px-2 w-full text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-inherit border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-          value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
-          onBlur={handleRenameConfirm}
-          onKeyDown={handleKeyDown}
-          aria-label="Document name"
-        />
-        <div className="px-2 h-0 invisible font-normal text-lg border border-transparent max-w-3xl overflow-clip text-ellipsis text-nowrap leading-snug">
-          {inputValue}
+      <div className="flex gap-2 items-center px-2">
+        <div className="grid max-w-min min-w-0">
+          <span className="invisible h-8 px-2.5 py-1.5 col-1 row-1 text-lg font-normal leading-snug text-nowrap whitespace-pre">
+            {inputValue?.slice(0, 30)}
+          </span>
+          <Input
+            ref={inputRef}
+            className="col-1 row-1 h-8 px-2 text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-inherit border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
+            value={inputValue}
+            title={inputValue}
+            onChange={(e) => setInputValue(e.target.value)}
+            onBlur={handleRenameConfirm}
+            onKeyDown={handleKeyDown}
+            aria-label="Document name"
+          />
         </div>
+        {["opening", "error"].includes(documentStatus?.status) ? (
+          <div
+            className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
+            aria-describedby="">
+            <div className="absolute inset-0" />
+            <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+              {documentStatus.status === "opening" && <IconLoader2 className="animate-spin" />}
+              {documentStatus.status === "error" && <IconX className="animate-spin" />}
+              {documentStatus.message}
+            </p>
+          </div>
+        ) : isSaving ? (
+          <IconRefresh className="animate-spin size-5 direction-reverse" />
+        ) : documentUrl ? (
+          <Tooltip>
+            <TooltipTrigger>
+              <IconCloudCheck className="size-5" />
+            </TooltipTrigger>
+            <TooltipPortal>
+              <TooltipContent side="right">Last saved {lastSaved}</TooltipContent>
+            </TooltipPortal>
+          </Tooltip>
+        ) : null}
       </div>
       <div className="flex w-full justify-between pl-1">
         <Menubar className="border-0 rounded-none bg-inherit">

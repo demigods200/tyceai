@@ -63,7 +63,7 @@ export default function Workspace({
           defaultSize={sizes[0]}
           minSize={mode === "both" ? MIN_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
-          <Editor key={documentUrl} documentUrl={documentUrl} />
+          <Editor documentUrl={documentUrl} />
         </ResizablePanel>
         <ResizableHandle />
         <ResizablePanel

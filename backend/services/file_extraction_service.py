@@ -78,6 +78,17 @@ class FileExtraction:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
 
+            # Using document parser and tiptap to html conversion to speed up extraction
+            elif file_ext == ".docx":
+                try:
+                    parser = DocumentParser(BytesIO(file_content))
+                    document = parser.parse()
+                    markdown_str = document.get_markdown()
+                    extracted_markdown_list.append(markdown_str)
+                except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
+                    logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
+                    raise HTTPException(status_code=400, detail="Failed to parse docx file content.")
+
             elif file_ext.lstrip(".") in self.allowed_extensions:
                 # Use a temporary file as Docling works with paths
                 with NamedTemporaryFile(suffix=file_ext, delete=False) as temp_file:

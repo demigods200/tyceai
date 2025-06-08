@@ -26,7 +26,7 @@ export default function ToolMessage(props: ToolMessageProps) {
       <div className="flex flex-col">
         <div>{props.name}</div>
         <div>
-          {Object.entries(props.args).map(([key, val]) => (
+          {Object.entries(props.args ?? {}).map(([key, val]) => (
             <div key={key} className="flex gap-2">
               <span className="capitalize font-bold">{key}:</span>
               <span>{String(val)}</span>

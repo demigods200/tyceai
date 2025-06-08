@@ -42,6 +42,7 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
+import { getFormattedHTML } from "@/lib/aiEditUtils"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -86,7 +87,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
-  const htmlContent = useEditorStore((state) => state.htmlContent)
+  const editor = useEditorStore((state) => state.editor)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
@@ -249,7 +250,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
       if (addDocumentContext || args.mode === "edit") {
         payload.document_name = documentUrl.split("/").at(-1)
-        payload.document_context = htmlContent
+        payload.document_context = getFormattedHTML(editor)
       }
 
       if (inlineContext) {
@@ -267,7 +268,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       pathname,
       router,
       addDocumentContext,
-      htmlContent,
+      editor,
       inlineContext,
       setMessage,
       setAttachments,

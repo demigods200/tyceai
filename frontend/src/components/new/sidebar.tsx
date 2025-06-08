@@ -1,7 +1,6 @@
 "use client"
 
 import React, { useMemo, useState } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
@@ -184,9 +183,6 @@ export default withSuspense(function Sidebar() {
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
                       const link = getDocumentLink()
-                      if (editor) {
-                        editor.commands.setContent("")
-                      }
                       router.push(link)
                     }}>
                     <IconFile />
