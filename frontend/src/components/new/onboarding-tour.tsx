@@ -53,8 +53,8 @@ export function useOnboardingTour() {
         ],
       },
       {
-        id: "compose",
-        text: "Interact with Tyce AI by typing in the Chat.",
+        id: "generate",
+        text: "Tyce can edit your document when Generate is enabled.",
         attachTo: {
           element: "#compose-message",
           on: "left" as const,
@@ -68,34 +68,6 @@ export function useOnboardingTour() {
               const event = new Event("input", { bubbles: true })
               textarea.dispatchEvent(event)
             }
-          },
-        },
-        buttons: [
-          {
-            text: "Next",
-            action: function () {
-              this.next()
-            },
-          },
-        ],
-      },
-      {
-        id: "generate",
-        text: "Tyce can edit your document when Generate is enabled.",
-        attachTo: {
-          element: "#generate-toggle",
-          on: "left" as const,
-        },
-        when: {
-          show: () => {
-            const textarea = document.getElementById("compose-message-textarea") as HTMLTextAreaElement | null
-            if (textarea) {
-              textarea.value = "simplify step 2"
-              // Trigger input event so React state updates
-              const event = new Event("input", { bubbles: true })
-              textarea.dispatchEvent(event)
-            }
-
             const generateButton = document.getElementById("generate-toggle")
             if (generateButton) {
               generateButton.click()
@@ -230,7 +202,7 @@ export function useOnboardingTour() {
       },
       {
         id: "search",
-        text: "Search for relevant information from your Files.",
+        text: "Search for information in your Documents.",
         attachTo: {
           element: "#search-toggle",
           on: "left" as const,
@@ -245,10 +217,10 @@ export function useOnboardingTour() {
         ],
       },
       {
-        id: "files",
-        text: "Upload files to Search and Generate new documents with context from your Files.",
+        id: "documents",
+        text: "Upload files to Documents to use them for Search and Generation of new documents.",
         attachTo: {
-          element: "#files-sidebar-item",
+          element: "#documents-sidebar-item",
           on: "right" as const,
         },
         buttons: [

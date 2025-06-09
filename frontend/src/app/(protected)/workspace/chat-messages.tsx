@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import { ChatMessage } from "@/types/chat"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
+
 import Message from "@/components/chat/Message"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -81,7 +82,6 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
             let messageType: "chat" | "edit" = "chat"
 
             try {
-
               if (typeof message.content === "object") {
                 messageType = "edit"
               } else {

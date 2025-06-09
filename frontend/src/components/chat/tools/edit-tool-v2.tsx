@@ -60,11 +60,7 @@ export default function EditToolV2({
                   {oldNode.outerHTML}
                 </EditorPreview>
               )}
-              {newContent && (
-                <EditorPreview className="max-w-[100cqi] bg-green-200 px-6">
-                  {newContent}
-                </EditorPreview>
-              )}
+              {newContent && <EditorPreview className="max-w-[100cqi] bg-green-200 px-6">{newContent}</EditorPreview>}
             </div>
           )
         })}
