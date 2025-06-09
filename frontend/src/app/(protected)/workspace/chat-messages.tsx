@@ -1,11 +1,9 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChatMessage } from "@/types/chat"
 import { IconArrowDown } from "@tabler/icons-react"
-import { isServer, useQuery } from "@tanstack/react-query"
-import { jsonrepair } from "jsonrepair"
-
+import { useQuery } from "@tanstack/react-query"
 import Message from "@/components/chat/Message"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -83,15 +81,14 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
             let messageType: "chat" | "edit" = "chat"
 
             try {
-              // TODO: return the messageType or tool type from the /chat/send endpoint!
-              // Sometimes assistant can generate the edit json (without selecting the generate)
-              // In that case try to fix partial json and render it.
-              const repaired = jsonrepair(message.content)
-              const edits = JSON.parse(repaired)
 
-              if (edits.plan) {
-                message.content = repaired
+              if (typeof message.content === "object") {
                 messageType = "edit"
+              } else {
+                const content = JSON.parse(message.content)
+                if (typeof content === "object" && content.plan) {
+                  message.content = content
+                }
               }
             } catch {}
 

@@ -54,17 +54,10 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
   return false
 }
 
-export default function TiptapEditor({ content, children, className, fileName, onRename, menuActions }) {
-  try {
-    if (content) {
-      content = JSON.parse(content)
-    }
-  } catch (e) { }
-
+export default function TiptapEditor({ children, className, fileName, menuActions }) {
   const editor = useEditor({
     extensions: tiptapExtensions,
     immediatelyRender: false,
-    content,
     onCreate: (props) => {
       const tr = applyUniqueIds(props.editor.state.tr, props.editor.state.tr.doc)
       if (tr) {
@@ -90,7 +83,7 @@ export default function TiptapEditor({ content, children, className, fileName, o
     <div className="@container relative max-h-full bg-[#F6F7F8]">
       <EditorContext.Provider value={{ editor }}>
         <div className="bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
-          <TopMenu fileName={fileName} onRename={onRename} menuActions={menuActions} />
+          <TopMenu fileName={fileName} menuActions={menuActions} />
           <Toolbar />
           <Ruler />
         </div>

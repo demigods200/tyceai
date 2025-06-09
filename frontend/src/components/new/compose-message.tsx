@@ -25,6 +25,7 @@ import {
   IconLink,
   IconLoader2,
   IconPaperclip,
+  IconPlayerStopFilled,
   IconPlus,
   IconUpload,
 } from "@tabler/icons-react"
@@ -41,6 +42,7 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
+import { getFormattedHTML } from "@/lib/aiEditUtils"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -54,6 +56,7 @@ type Attachment = {
 type Props = {
   placeholder?: string
   isLoading: boolean
+  stopGeneration: () => void
   sendMessage: ReturnType<typeof useChat>["sendMessage"]
 }
 
@@ -84,7 +87,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
-  const htmlContent = useEditorStore((state) => state.htmlContent)
+  const editor = useEditorStore((state) => state.editor)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
@@ -114,7 +117,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
   }
 
   const addAttachments = useCallback(async (files: File[]) => {
-    initAttachments(files.map(file => file.name))
+    initAttachments(files.map((file) => file.name))
 
     for (const file of files) {
       const formData = new FormData()
@@ -177,7 +180,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       const sourcesToProcess = structuredClone(pendingSources)
       sourcesToProcess.forEach((source) => removePendingSource(source.path))
 
-      initAttachments(sourcesToProcess.map(source => source.name))
+      initAttachments(sourcesToProcess.map((source) => source.name))
       sourcesToProcess.forEach(async (source) => {
         try {
           if (attachments.some((att) => att.name === source.name)) {
@@ -247,7 +250,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
       if (addDocumentContext || args.mode === "edit") {
         payload.document_name = documentUrl.split("/").at(-1)
-        payload.document_context = htmlContent
+        payload.document_context = getFormattedHTML(editor)
       }
 
       if (inlineContext) {
@@ -265,7 +268,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       pathname,
       router,
       addDocumentContext,
-      htmlContent,
+      editor,
       inlineContext,
       setMessage,
       setAttachments,
@@ -519,10 +522,23 @@ export default withSuspense(function ComposeMessage(props: Props) {
           id="send-button"
           size="icon"
           variant="primary"
-          className="size-8 ml-auto rounded-lg"
-          disabled={props.isLoading || attachments.some((att) => att.status === "uploading") || !message.trim()}
-          onClick={() => onSend({ message, mode: mode ?? "auto", attachments })}>
-          {props.isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
+          className="group size-8 ml-auto rounded-lg"
+          disabled={attachments.some((att) => att.status === "uploading") || (!props.isLoading && !message.trim())}
+          onClick={() => {
+            if (props.isLoading) {
+              props.stopGeneration()
+            } else {
+              onSend({ message, mode: mode ?? "auto", attachments })
+            }
+          }}>
+          {props.isLoading ? (
+            <>
+              <IconLoader2 className="animate-spin group-hover:hidden" />
+              <IconPlayerStopFilled className="hidden group-hover:block" />
+            </>
+          ) : (
+            <IconArrowUp />
+          )}
         </Button>
       </div>
       {picker === "drive" &&
@@ -566,7 +582,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
         multiple
         onPick={async (selectedFiles) => {
           const files = [] as File[]
-          initAttachments(selectedFiles.map(file => file.split("/").at(-1)))
+          initAttachments(selectedFiles.map((file) => file.split("/").at(-1)))
           for (const file of selectedFiles) {
             const content = await apiClient
               .post("knowledge-base-document/download", {

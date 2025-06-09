@@ -554,7 +554,7 @@ class rPr(WordNSElement):
     def size(self):
         if hasattr(self, "sz"):
             if size := self.sz.attrib.get(f"{{{w}}}val"):
-                return int(size) // 2
+                return float(size) // 2
 
     @property
     def color_(self):
