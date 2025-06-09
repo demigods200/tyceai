@@ -29,6 +29,9 @@ class Streamer:
                 if last_message_id != self.obj.get("id"):
                     self.obj = {}
                 patch = CustomJsonPatch.from_diff(self.obj, chunk[-1])
+                if not patch:
+                    # skip if there are no patches
+                    continue
                 yield f"id: {last_message_id}\n"
                 yield "event: delta\n"
                 yield f"data: {patch.to_string()}\n\n"

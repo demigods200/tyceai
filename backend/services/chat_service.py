@@ -264,6 +264,9 @@ class ChatService:
             async for w in response:
                 if not w.plan:
                     continue
+                if w.plan and w.edits and w.edits[-1].content is None:
+                    # sometimes instructor resets content to None that causes flickering issue on frontend
+                    continue
                 message["content"] = w.model_dump()
                 yield message
             message["content"] = w.model_dump_json()
