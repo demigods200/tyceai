@@ -42,7 +42,7 @@ export function useChat() {
 
   function stopGeneration() {
     setLoading(false)
-    controller.current.abort("stopped")
+    controller.current.abort()
   }
 
   const sendMessage = async (
@@ -51,6 +51,7 @@ export function useChat() {
     toolChoice: "auto" | "none" | "edit" | "search" = "auto",
   ) => {
     setLoading(true)
+    controller.current = new AbortController()
 
     // Cancel the query so it doesn't overwrite the data
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
@@ -115,7 +116,7 @@ export function useChat() {
       onerror(err) {
         Sentry.captureException(err)
         addError(chatId, -0, "There was an error with your request. Try again.")
-        return null
+        throw err
       },
       onclose() {
         stopGeneration()

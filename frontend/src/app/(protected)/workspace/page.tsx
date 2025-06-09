@@ -19,7 +19,7 @@ export default function Workspace({
 }: {
   searchParams: Promise<{ mode: "editor" | "chat" | "both"; chatId: string; documentUrl: string }>
 }) {
-  const { mode = "both", chatId, documentUrl } = use(searchParams)
+  const { mode = "both", chatId } = use(searchParams)
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading, stopGeneration } = useChat()
 
@@ -63,7 +63,7 @@ export default function Workspace({
           defaultSize={sizes[0]}
           minSize={mode === "both" ? MIN_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
-          <Editor key={documentUrl} documentUrl={documentUrl} />
+          <Editor />
         </ResizablePanel>
         <ResizableHandle />
         <ResizablePanel

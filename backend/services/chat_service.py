@@ -103,18 +103,18 @@ class ChatService:
         prompt_template = Template(
             """
 {%- if attachments %}
-<context_documents>
+<attached_documents>
 {%- for att in attachments %}
     <attachment_filename>{{ att.filename }}</attachment_filename>
     <attachment_content>{{ att.content }}</attachment_content>
 {%- endfor %}
-</context_documents>
+</attached_documents>
 {%- endif %}
 {%- if document_context %}
-<document_context>
+<current_document>
     <filepath>{{ document_context.filepath }}</filepath>
     <html_content>{{ document_context.html_content }}</html_content>
-</document_context>
+</current_document>
 {%- endif %}
 {%- if selection_from_document %}
 <selection_from_document>
@@ -127,7 +127,8 @@ class ChatService:
 """
         )
 
-        for msg in messages:
+        added_context = False
+        for msg in reversed(messages):
             if msg.role != "user":
                 continue
 
@@ -150,11 +151,12 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if hasattr(msg, "document_name") and hasattr(msg, "document_context"):
+            if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
                 document_context = {
                     "filepath": msg.document_name,
                     "html_content": msg.document_context,
                 }
+                added_context = True
 
             if msg.inline_context:
                 selection_from_document = msg.inline_context

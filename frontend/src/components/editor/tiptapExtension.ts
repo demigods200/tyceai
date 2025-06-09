@@ -80,11 +80,7 @@ const tiptapExtensions = [
 export const readonlyExtension = [
   StarterKit,
   Underline,
-  Link.configure({
-    openOnClick: true,
-    defaultProtocol: "https",
-    protocols: ["http", "https"],
-  }),
+  Link,
   Image.configure({
     inline: true,
     allowBase64: true,
