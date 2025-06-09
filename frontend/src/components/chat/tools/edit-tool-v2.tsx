@@ -60,17 +60,13 @@ export default function EditToolV2({
                   {oldNode.outerHTML}
                 </EditorPreview>
               )}
-              {newContent && (
-                <EditorPreview key={newContent} className="bg-green-200 px-6">
-                  {newContent}
-                </EditorPreview>
-              )}
+              {newContent && <EditorPreview className="max-w-[100cqi] bg-green-200 px-6">{newContent}</EditorPreview>}
             </div>
           )
         })}
       </div>
 
-      {!isStreaming && (
+      {!isStreaming && edits.length > 0 && (
         <Button
           id="apply-edits-button"
           className="ml-auto"

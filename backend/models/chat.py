@@ -124,7 +124,7 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 content_prompt = """
 - Always generate relevant HTML content based on operation_type.
-- You can fill up templates and Document. You always return entire filled up document.
+- You can fill up templates and Document. You always return entire filled up document. DO NOT summarize or omit details from given document.
 - If you think template is poorly formatted use the guidelines to format it properly.
 - DO NOT generate empty paragraph tags
 - DO NOT output poorly formatted content.
@@ -175,20 +175,25 @@ node_id_prompt = """
 Node ID from existing flat html document
 - DO NOT create new node ids
 - We can only insert after. So pick node_id of a node after which the content can be inserted
-- If you are changing a paragraph inside list item, use list item as node id and include list item in generation
+- If you are changing a paragraph inside list item, use the list as node id and include list item in generation
+"""
+
+plan_prompt = """
+- You are an intelligent document editor.
+- If user is asking to do something with entire document, edit entire document. DO NOT edit partial document in that case.
+- Understand where user wants to edit in the document.
+- Plan about how you are going to perform the edits. Plan carefully to get best output.
 """
 
 
 class Edit(BaseModel):
-    node_id: str = Field(description=node_id_prompt)
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
+    node_id: str = Field(description=node_id_prompt)
     content: str = Field(description=content_prompt)
 
 
 class Edits(BaseModel):
-    plan: str = Field(
-        description="You are a document editor. Plan about how you are going to perform the edits. Plan carefully to get best output."
-    )
+    plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
         description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Hex Codes or HTML because it's internal data"
     )

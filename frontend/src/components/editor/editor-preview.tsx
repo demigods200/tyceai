@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { EditorContent, useEditor } from "@tiptap/react"
 
 import { readonlyExtension } from "./tiptapExtension"
@@ -12,7 +13,16 @@ export default function EditorPreview({ children, ...props }: Props) {
     editable: false,
     immediatelyRender: false,
     content: children,
+    shouldRerenderOnTransaction: false,
   })
+
+  useEffect(() => {
+    if (!editor) {
+      return
+    }
+    editor.commands.setContent(children, true)
+    editor.state.doc.check()
+  }, [children])
 
   return <EditorContent {...props} editor={editor} />
 }

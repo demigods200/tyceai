@@ -46,7 +46,7 @@ export default function ChatMarkdown(props) {
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       rehypePlugins={[footnotePlugin]}
-      className="prose"
+      className="prose text-black prose-li:marker:text-black"
       components={{
         ol: ({ node, ...props }) => <ol {...props} className={cn(props.className, "list-outside")} />,
         section: ({ node, ...props }) => <SourcePreview>{props.children}</SourcePreview>,

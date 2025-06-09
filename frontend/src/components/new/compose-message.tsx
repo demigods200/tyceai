@@ -25,6 +25,7 @@ import {
   IconLink,
   IconLoader2,
   IconPaperclip,
+  IconPlayerStopFilled,
   IconPlus,
   IconUpload,
 } from "@tabler/icons-react"
@@ -32,6 +33,7 @@ import { createPortal } from "react-dom"
 import { toast } from "sonner"
 
 import { Textarea } from "@/components/ui/textarea"
+import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -39,7 +41,7 @@ import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import KnowledgeBaseSelector from "./knowledge-base-selector"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
@@ -54,6 +56,7 @@ type Attachment = {
 type Props = {
   placeholder?: string
   isLoading: boolean
+  stopGeneration: () => void
   sendMessage: ReturnType<typeof useChat>["sendMessage"]
 }
 
@@ -84,7 +87,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
-  const { htmlContent } = useEditorStore((state) => state)
+  const editor = useEditorStore((state) => state.editor)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
@@ -99,14 +102,22 @@ export default withSuspense(function ComposeMessage(props: Props) {
     setAddDocumentContext(pageMode === "both")
   }, [pageMode])
 
-  const addAttachments = useCallback(async (files: File[]) => {
+  function initAttachments(files: string[]) {
     const newUploadingAttachments = files.map((file) => ({
-      name: file.name,
+      name: file,
       status: "uploading" as const,
       original_url: null,
       processed_urls: null,
     }))
-    setAttachments((old) => old.concat(newUploadingAttachments))
+
+    setAttachments((old) => {
+      const existingFiles = old.map((attch) => attch.name)
+      return old.concat(newUploadingAttachments.filter((newAttch) => !existingFiles.includes(newAttch.name)))
+    })
+  }
+
+  const addAttachments = useCallback(async (files: File[]) => {
+    initAttachments(files.map((file) => file.name))
 
     for (const file of files) {
       const formData = new FormData()
@@ -169,6 +180,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       const sourcesToProcess = structuredClone(pendingSources)
       sourcesToProcess.forEach((source) => removePendingSource(source.path))
 
+      initAttachments(sourcesToProcess.map((source) => source.name))
       sourcesToProcess.forEach(async (source) => {
         try {
           if (attachments.some((att) => att.name === source.name)) {
@@ -238,7 +250,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
 
       if (addDocumentContext || args.mode === "edit") {
         payload.document_name = documentUrl.split("/").at(-1)
-        payload.document_context = htmlContent
+        payload.document_context = getFormattedHTML(editor)
       }
 
       if (inlineContext) {
@@ -256,7 +268,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
       pathname,
       router,
       addDocumentContext,
-      htmlContent,
+      editor,
       inlineContext,
       setMessage,
       setAttachments,
@@ -375,116 +387,160 @@ export default withSuspense(function ComposeMessage(props: Props) {
         placeholder={props.placeholder}></Textarea>
 
       <div className="flex items-center gap-1 py-1 px-1.5">
-        <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
-          <PopoverTrigger asChild>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
-              <IconPlus />
-              <span>Add</span>
-            </Button>
-          </PopoverTrigger>
-          {isUploading ? (
-            <PopoverContent className="p-1 rounded-xl w-max overflow-clip">
-              <div className="flex flex-col gap-1 animate-in slide-in-from-right-full">
+        <TooltipProvider delayDuration={100}>
+          <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
+            <Tooltip delayDuration={100}>
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+                    <IconPlus />
+                    <span>Add</span>
+                  </Button>
+                </TooltipTrigger>
+              </PopoverTrigger>
+              <Portal>
+                <TooltipContent side="top" className="@md:hidden">
+                  Add
+                </TooltipContent>
+              </Portal>
+            </Tooltip>
+            {isUploading ? (
+              <PopoverContent className="p-1 rounded-xl w-max overflow-clip">
+                <div className="flex flex-col gap-1 animate-in slide-in-from-right-full">
+                  <Button
+                    variant="ghost"
+                    className="p-1.5 rounded-md h-8 justify-start"
+                    onClick={() => {
+                      if (token) {
+                        setPicker("drive")
+                      } else {
+                        window.location.assign("/drive?next=" + window.location.toString())
+                      }
+                    }}>
+                    <IconBrandGoogleDrive />
+                    {token ? "From Google Drive" : "Connect Google Drive"}
+                  </Button>
+                  <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
+                    <input
+                      type="file"
+                      multiple
+                      title=""
+                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                      accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                      onChange={(e) => addAttachments(Array.from(e.target.files))}
+                    />
+                    <IconUpload />
+                    From My Computer
+                  </Button>
+                  <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
+                    <IconLink />
+                    External Source
+                  </Button>
+                </div>
+              </PopoverContent>
+            ) : (
+              <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
                 <Button
                   variant="ghost"
                   className="p-1.5 rounded-md h-8 justify-start"
-                  onClick={() => {
-                    if (token) {
-                      setPicker("drive")
-                    } else {
-                      window.location.assign("/drive?next=" + window.location.toString())
-                    }
-                  }}>
-                  <IconBrandGoogleDrive />
-                  {token ? "From Google Drive" : "Connect Google Drive"}
+                  onClick={() => setPicker("knowledge-base")}>
+                  <IconBook />
+                  Documents
                 </Button>
-                <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
-                  <input
-                    type="file"
-                    multiple
-                    title=""
-                    className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                    onChange={(e) => addAttachments(Array.from(e.target.files))}
-                  />
-                  <IconUpload />
-                  From My Computer
+                <Button
+                  variant="ghost"
+                  className="p-1.5 rounded-md h-8 justify-start"
+                  onClick={() => setIsUploading(true)}>
+                  <IconPaperclip />
+                  Upload
                 </Button>
                 <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
                   <IconLink />
-                  External Source
+                  Url
                 </Button>
-              </div>
-            </PopoverContent>
-          ) : (
-            <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
+              </PopoverContent>
+            )}
+          </Popover>
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
-                variant="ghost"
-                className="p-1.5 rounded-md h-8 justify-start"
-                onClick={() => setPicker("knowledge-base")}>
+                size="sm"
+                id="search-toggle"
+                variant="outline"
+                className={cn(
+                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                  mode === "search" &&
+                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                )}
+                onClick={() => {
+                  setMode((old) => (old === "search" ? "auto" : "search"))
+                  textareaRef.current.focus()
+                }}>
                 <IconBook />
-                Knowledge Base
+                <span>Search</span>
               </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent side="top" className="@md:hidden">
+                Search
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
-                variant="ghost"
-                className="p-1.5 rounded-md h-8 justify-start"
-                onClick={() => setIsUploading(true)}>
-                <IconPaperclip />
-                Upload
+                size="sm"
+                id="generate-toggle"
+                variant="outline"
+                disabled={pathname !== "/workspace"}
+                className={cn(
+                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                  mode === "edit" &&
+                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                )}
+                onClick={() => {
+                  if (mode !== "edit") {
+                    setAddDocumentContext(true)
+                  }
+                  setMode((old) => (old === "edit" ? "auto" : "edit"))
+                  textareaRef.current.focus()
+                }}>
+                <IconFileTextSpark />
+                <span>Generate</span>
               </Button>
-              <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
-                <IconLink />
-                Url
-              </Button>
-            </PopoverContent>
-          )}
-        </Popover>
-        <Button
-          size="sm"
-          id="search-toggle"
-          variant="outline"
-          className={cn(
-            "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "search" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-          )}
-          onClick={() => {
-            setMode((old) => (old === "search" ? "auto" : "search"))
-            textareaRef.current.focus()
-          }}>
-          <IconBook />
-          <span>Search</span>
-        </Button>
-        <Button
-          size="sm"
-          id="generate-toggle"
-          variant="outline"
-          disabled={pathname !== "/workspace"}
-          className={cn(
-            "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-            mode === "edit" && "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-          )}
-          onClick={() => {
-            if (mode !== "edit") {
-              setAddDocumentContext(true)
-            }
-            setMode((old) => (old === "edit" ? "auto" : "edit"))
-            textareaRef.current.focus()
-          }}>
-          <IconFileTextSpark />
-          <span>Generate</span>
-        </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent side="top" className="@md:hidden">
+                Generate
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+        </TooltipProvider>
 
         <Button
           id="send-button"
           size="icon"
           variant="primary"
-          className="size-8 ml-auto rounded-lg"
-          disabled={props.isLoading || attachments.some((att) => att.status === "uploading") || !message.trim()}
-          onClick={() => onSend({ message, mode: mode ?? "auto", attachments })}>
-          {props.isLoading ? <IconLoader2 className="animate-spin" /> : <IconArrowUp />}
+          className="group size-8 ml-auto rounded-lg"
+          disabled={attachments.some((att) => att.status === "uploading") || (!props.isLoading && !message.trim())}
+          onClick={() => {
+            if (props.isLoading) {
+              props.stopGeneration()
+            } else {
+              onSend({ message, mode: mode ?? "auto", attachments })
+            }
+          }}>
+          {props.isLoading ? (
+            <>
+              <IconLoader2 className="animate-spin group-hover:hidden" />
+              <IconPlayerStopFilled className="hidden group-hover:block" />
+            </>
+          ) : (
+            <IconArrowUp />
+          )}
         </Button>
       </div>
       {picker === "drive" &&
@@ -526,7 +582,19 @@ export default withSuspense(function ComposeMessage(props: Props) {
         open={picker === "knowledge-base"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        onPick={addAttachments}
+        onPick={async (selectedFiles) => {
+          const files = [] as File[]
+          initAttachments(selectedFiles.map((file) => file.split("/").at(-1)))
+          for (const file of selectedFiles) {
+            const content = await apiClient
+              .post("knowledge-base-document/download", {
+                json: { keys: [file] },
+              })
+              .blob()
+            files.push(new File([content], file.split("/").at(-1), { type: content.type }))
+          }
+          addAttachments(files)
+        }}
       />
     </div>
   )
