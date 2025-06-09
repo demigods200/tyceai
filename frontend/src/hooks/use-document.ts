@@ -70,8 +70,13 @@ export default function useDocument(documentUrl: string) {
       return
     }
 
+    let status: "opening" | "loading" = "opening"
+    if (currentUrl && documentUrl === currentUrl) {
+      status = "loading"
+    }
+
     setDocumentStatus({
-      status: currentUrl && documentUrl !== currentUrl ? "opening" : "loading",
+      status,
       message: `Opening ${documentUrl.split("/").at(-1)}`,
     })
 
