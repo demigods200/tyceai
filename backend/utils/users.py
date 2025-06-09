@@ -50,8 +50,8 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
             }
         )
 
-    except AuthApiError:
-        logger.error("AuthApiError")
+    except AuthApiError as e:
+        logger.error(f"AuthApiError: {e}")
         sentry_sdk.set_user(None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 

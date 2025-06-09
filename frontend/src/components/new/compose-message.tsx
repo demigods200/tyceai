@@ -448,7 +448,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                   className="p-1.5 rounded-md h-8 justify-start"
                   onClick={() => setPicker("knowledge-base")}>
                   <IconBook />
-                  Knowledge Base
+                  Documents
                 </Button>
                 <Button
                   variant="ghost"
