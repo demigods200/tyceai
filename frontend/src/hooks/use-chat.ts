@@ -84,7 +84,7 @@ export function useChat() {
         Authorization: `Bearer ${session.data.session.access_token}`,
       },
       async onopen(response) {
-        if (controller.current.signal.aborted){
+        if (controller.current.signal.aborted) {
           throw Error()
         }
 

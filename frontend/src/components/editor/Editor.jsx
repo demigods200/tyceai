@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+
 import AIEditNavigation from "./AIEditNavigation"
 import TiptapEditor from "./TiptapEditor"
 
