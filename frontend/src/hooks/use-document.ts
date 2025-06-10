@@ -59,6 +59,7 @@ export default function useDocument(documentUrl: string) {
   async function loadDocument() {
     if (!documentUrl) {
       editor.commands.setContent("")
+      setDocumentStatus(undefined)
       return
     }
 
