@@ -21,6 +21,9 @@ export default function AIEditNavigation() {
 
   function scrollToEdit(index: number) {
     const dom = document.getElementById(edits[index].attributes["data-ai-edit-id"])
+    if (!dom) {
+      return
+    }
     dom.scrollIntoView({ block: "start" })
     dom.focus()
   }
