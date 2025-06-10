@@ -342,7 +342,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
               )}>
-              <Button variant="link" className="px-1 h-6 max-w-11/12 justify-start cursor-default">
+              <Button variant="link" className="px-1 h-6 max-w-4/5 justify-start cursor-default pointer-events-none">
                 {attachment.name.endsWith(".txt") ? (
                   <IconFileTypeTxt />
                 ) : attachment.name.endsWith(".pdf") ? (
@@ -359,13 +359,13 @@ export default withSuspense(function ComposeMessage(props: Props) {
               <Button
                 size="icon"
                 variant="secondary"
-                className="size-6 group"
+                className="size-6 min-w-6 group"
                 data-status={attachment.status}
                 onClick={() => {
                   setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
                 }}>
-                <IconLoader2 className="hidden group-[[data-status=uploading]]:inline group-hover:hidden! animate-spin" />
-                <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline group-hover:inline text-[#9D9EB2]" />
+                <IconLoader2 className="hidden group-[[data-status=uploading]]:inline-block group-hover:hidden! animate-spin" />
+                <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline-block group-hover:inline text-[#9D9EB2]" />
               </Button>
             </div>
           ))}
@@ -387,9 +387,9 @@ export default withSuspense(function ComposeMessage(props: Props) {
         placeholder={props.placeholder}></Textarea>
 
       <div className="flex items-center gap-1 py-1 px-1.5">
-        <TooltipProvider delayDuration={100}>
+        <TooltipProvider>
           <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
-            <Tooltip delayDuration={100}>
+            <Tooltip>
               <PopoverTrigger asChild>
                 <TooltipTrigger asChild>
                   <Button
@@ -402,9 +402,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 </TooltipTrigger>
               </PopoverTrigger>
               <Portal>
-                <TooltipContent side="top" className="@md:hidden">
-                  Add
-                </TooltipContent>
+                <TooltipContent side="top">Add</TooltipContent>
               </Portal>
             </Tooltip>
             {isUploading ? (
@@ -484,9 +482,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
               </Button>
             </TooltipTrigger>
             <Portal>
-              <TooltipContent side="top" className="@md:hidden">
-                Search
-              </TooltipContent>
+              <TooltipContent side="top">Search</TooltipContent>
             </Portal>
           </Tooltip>
           <Tooltip>
@@ -513,9 +509,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
               </Button>
             </TooltipTrigger>
             <Portal>
-              <TooltipContent side="top" className="@md:hidden">
-                Generate
-              </TooltipContent>
+              <TooltipContent side="top">Generate</TooltipContent>
             </Portal>
           </Tooltip>
         </TooltipProvider>

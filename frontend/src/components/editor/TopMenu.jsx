@@ -408,7 +408,6 @@ export default function TopMenu({ fileName, menuActions }) {
               <MenubarItem onSelect={() => editor.chain().focus().unsetAllMarks().run()}>Clear formatting</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
-
         </Menubar>
         {menuActions}
       </div>
