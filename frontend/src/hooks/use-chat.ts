@@ -37,7 +37,6 @@ export function useChat() {
         content: "",
       }),
     )
-    stopGeneration()
   }
 
   function stopGeneration() {
@@ -84,8 +83,11 @@ export function useChat() {
         Authorization: `Bearer ${session.data.session.access_token}`,
       },
       async onopen(response) {
+        Sentry.captureEvent({ message: "opening sse streaming" })
+        Sentry.captureEvent({ message: `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}` })
+
         if (controller.current.signal.aborted) {
-          throw Error("User aborted the operation")
+          stopGeneration()
         }
 
         const contentType = response.headers.get("content-type")
@@ -103,23 +105,28 @@ export function useChat() {
         }
       },
       onmessage(message) {
+        Sentry.captureEvent({ message: "got message from sse stream" })
+        Sentry.captureEvent({ message: message.data })
         if (message.event === "delta") {
           const patches = JSON.parse(message.data)
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
           const error: { status: number; message: string } = JSON.parse(message.data)
-          Sentry.captureException(error)
           addError(chatId, error.status, "Something went wrong while generating your response. Try again.")
         }
       },
       onerror(err) {
+        Sentry.captureEvent({ message: err })
         Sentry.captureException(err)
+
         addError(chatId, -0, "There was an error with your request. Try again.")
         throw err
       },
       onclose() {
+        Sentry.captureEvent({ message: "closing sse stream" })
         stopGeneration()
+        Sentry.captureEvent({ message: `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}` })
       },
       signal: controller.current.signal,
     })
