@@ -109,6 +109,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
       <Button
         size="icon"
         variant="outline"
+        tabIndex={showScrollToBottom ? 0 : -1}
         className={cn(
           "group rounded-full overflow-clip size-8 hover:w-[calc(13ch_+_2rem)] hover:px-2 absolute bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease-in-out",
           !showScrollToBottom && "translate-y-[300%]",
