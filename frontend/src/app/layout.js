@@ -29,7 +29,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="**:scroll-smooth">
-      <body className={`${inter.className} ${inter.variable} antialiased`}>
+      <body className={`${inter.className} ${inter.variable} antialiased overscroll-none`}>
         <PostHogProvider>
           <QueryProvider>
             {children}

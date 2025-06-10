@@ -15,7 +15,7 @@ export function useChat() {
   // apply json patch on current query data of chat messages
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function patchMessage(id: string, patches: any[]) {
-    return (oldMessages: ChatMessage[]) => {
+    return (oldMessages: ChatMessage[] = []) => {
       const exists = oldMessages.find((message) => message.id === id)
       const updatedMessage = applyPatch(exists ?? {}, patches).doc as ChatMessage
       if (exists) {
@@ -37,7 +37,6 @@ export function useChat() {
         content: "",
       }),
     )
-    stopGeneration()
   }
 
   function stopGeneration() {
@@ -84,8 +83,13 @@ export function useChat() {
         Authorization: `Bearer ${session.data.session.access_token}`,
       },
       async onopen(response) {
+        Sentry.captureMessage("opening sse streaming")
+        Sentry.captureMessage(
+          `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}`,
+        )
+
         if (controller.current.signal.aborted) {
-          throw Error()
+          stopGeneration()
         }
 
         const contentType = response.headers.get("content-type")
@@ -103,23 +107,29 @@ export function useChat() {
         }
       },
       onmessage(message) {
+        Sentry.captureMessage("got message from sse stream")
+        Sentry.captureMessage(message.data)
         if (message.event === "delta") {
           const patches = JSON.parse(message.data)
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
           const error: { status: number; message: string } = JSON.parse(message.data)
-          Sentry.captureException(error)
           addError(chatId, error.status, "Something went wrong while generating your response. Try again.")
         }
       },
       onerror(err) {
         Sentry.captureException(err)
+
         addError(chatId, -0, "There was an error with your request. Try again.")
         throw err
       },
       onclose() {
+        Sentry.captureMessage("closing sse stream")
         stopGeneration()
+        Sentry.captureMessage(
+          `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}`,
+        )
       },
       signal: controller.current.signal,
     })
