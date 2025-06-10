@@ -39,9 +39,7 @@ class ChatService:
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
-        self.tools: list[ToolDefinition] = [
-            function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"]),
-        ]
+        self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.s3_client = boto3.client(
             "s3",
@@ -103,17 +101,17 @@ class ChatService:
         prompt_template = Template(
             """
 {%- if attachments %}
-<attached_documents>
+<attachments>
 {%- for att in attachments %}
-    <attachment_filename>{{ att.filename }}</attachment_filename>
-    <attachment_content>{{ att.content }}</attachment_content>
+    <attachment name="{{att.filename}}">
+        {{ att.content }}
+    </attachment>
 {%- endfor %}
-</attached_documents>
+</attachments>
 {%- endif %}
 {%- if document_context %}
-<current_document>
-    <filepath>{{ document_context.filepath }}</filepath>
-    <html_content>{{ document_context.html_content }}</html_content>
+<current_document path="{{document_context.filepath}}">
+    {{ document_context.html_content }}
 </current_document>
 {%- endif %}
 {%- if selection_from_document %}
@@ -524,7 +522,7 @@ Title:"""
 
                 # TODO: refactor image extraction to be done during Ingestion to KB instead
                 # Download PDF from S3
-                s3_key = f"{self.current_user.id}/{file_path.lstrip(" / ")}"
+                s3_key = f"{self.current_user.id}/{file_path.lstrip(' / ')}"
                 s3_obj = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
 
                 pdf_bytes = s3_obj["Body"].read()
@@ -535,7 +533,7 @@ Title:"""
                 temp_folder = f"{self.current_user.id}/temp/{file_name}/"
                 image_paths = []
                 for idx, img_bytes in enumerate(images):
-                    image_s3_key = f"{temp_folder}page_{idx+1}.jpg"
+                    image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
                     self.s3_client.put_object(
                         Bucket=settings.s3_bucket_name, Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg"
                     )
