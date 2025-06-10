@@ -83,8 +83,10 @@ export function useChat() {
         Authorization: `Bearer ${session.data.session.access_token}`,
       },
       async onopen(response) {
-        Sentry.captureEvent({ message: "opening sse streaming" })
-        Sentry.captureEvent({ message: `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}` })
+        Sentry.captureMessage("opening sse streaming")
+        Sentry.captureMessage(
+          `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}`,
+        )
 
         if (controller.current.signal.aborted) {
           stopGeneration()
@@ -105,8 +107,8 @@ export function useChat() {
         }
       },
       onmessage(message) {
-        Sentry.captureEvent({ message: "got message from sse stream" })
-        Sentry.captureEvent({ message: message.data })
+        Sentry.captureMessage("got message from sse stream")
+        Sentry.captureMessage(message.data)
         if (message.event === "delta") {
           const patches = JSON.parse(message.data)
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
@@ -117,16 +119,17 @@ export function useChat() {
         }
       },
       onerror(err) {
-        Sentry.captureEvent({ message: err })
         Sentry.captureException(err)
 
         addError(chatId, -0, "There was an error with your request. Try again.")
         throw err
       },
       onclose() {
-        Sentry.captureEvent({ message: "closing sse stream" })
+        Sentry.captureMessage("closing sse stream")
         stopGeneration()
-        Sentry.captureEvent({ message: `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}` })
+        Sentry.captureMessage(
+          `currently controller is ${controller.current.signal.aborted ? "aborted" : "not aborted"}`,
+        )
       },
       signal: controller.current.signal,
     })
