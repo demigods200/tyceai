@@ -78,6 +78,7 @@ export function useChat() {
     await fetchEventSource(url.toString(), {
       method: "POST",
       body: JSON.stringify(message),
+      openWhenHidden: true,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${session.data.session.access_token}`,
