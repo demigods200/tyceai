@@ -5,7 +5,7 @@ import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorEvents, useCurrentEditor } from "@tiptap/react"
 import dayjs from "dayjs"
-import { HTTPError } from "ky"
+import ky, { HTTPError } from "ky"
 import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
@@ -84,7 +84,7 @@ export default function useDocument(documentUrl: string) {
 
       // Only proceed if we got a successful response
       const { url } = documentUrlResponse
-      const documentResponse = await apiClient(url, { prefixUrl: "" })
+      const documentResponse = await ky(url)
       // Only use the loaded content if the fetch was successful
       if (documentResponse.ok) {
         documentContent = await documentResponse.json()
