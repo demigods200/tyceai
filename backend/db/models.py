@@ -52,15 +52,28 @@ class KnowledgeBaseDocument(Base):
     __tablename__: str = "knowledge_base_documents"
 
     # TODO: add user_id
-    file_path: Mapped[str] = mapped_column(Text, primary_key=True)
-    id: Mapped[int] = mapped_column(Identity(always=True), nullable=False)
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    file_path: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     file_name: Mapped[str] = mapped_column(Text, nullable=False)
-    content: Mapped[str] = mapped_column(Text, nullable=False)
-    fts: Mapped[str] = mapped_column(TSVECTOR, Computed("to_tsvector('english', content)"))
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
+    # TODO: check if we need to chunk the TSVECTORs for long documents, for now keep 1 tsvector for whole document
+    fts: Mapped[str] = mapped_column(TSVECTOR, nullable=False)  # tsvector is pre-computed in app layer
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
+
+
+class EmbeddingChunk(Base):
+    __tablename__: str = "embedding_chunk"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    knowledge_base_document_id: Mapped[int] = mapped_column(
+        ForeignKey("knowledge_base_documents.id", ondelete="CASCADE"), nullable=False
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
+    chunk_index: Mapped[int] = mapped_column(nullable=False)
+
+    __table_args__ = (Index("document_chunk_idx", "knowledge_base_document_id", "chunk_index", unique=True),)
 
 
 class Chat(Base):
