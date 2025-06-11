@@ -12,6 +12,7 @@ import { useState } from "react"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
+import { marked } from "marked"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import { ScrollArea } from "../ui/scroll-area"
@@ -68,6 +69,14 @@ export default function TiptapEditor({ children, className, fileName, menuAction
     editorProps: {
       attributes: {
         class: "focus:outline-hidden max-w-full h-full",
+      },
+      handlePaste(view, event, slice) {
+        if (!event.clipboardData || event.clipboardData.getData("text/html")) {
+          return false
+        }
+        const markdown = event.clipboardData.getData("text/plain")
+        const html = marked(markdown, { async: false })
+        return view.pasteHTML(html)
       },
       handleDrop: handleDragAndDrop,
     },
