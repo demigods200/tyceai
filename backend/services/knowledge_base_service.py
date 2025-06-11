@@ -7,10 +7,10 @@ from pathlib import Path
 from uuid import UUID
 
 import boto3
-import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
+from litellm import embedding
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -41,25 +41,28 @@ class KnowledgeBaseService:
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.initial_limit = initial_limit  # number of results to fetch from each search method
-        self.co_client = cohere.ClientV2(api_key=settings.COHERE_API_KEY)
 
-    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[list[float]]:
+    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
-        Helper method to call Cohere embed API with retry logic.
+        Helper method to call litellm embed API with retry logic.
         Args:
             max_retries: Maximum number of retry attempts
             base_delay: Base delay in seconds between retries (will be exponentially increased)
-            **embed_kwargs: Arguments to pass to co_client.embed()
+            **embed_kwargs: Arguments to pass to litellm.embedding()
         """
         # TODO we should have a "retry" queue later for retry ingestion jobs
         last_exception = None
 
         for attempt in range(max_retries + 1):
             try:
-                response = self.co_client.embed(
-                    embedding_types=["float"], output_dimension=EMBEDDING_DIMENSION, **embed_kwargs
+                response = embedding(
+                    model="cohere/embed-v4.0",
+                    encoding_format="float",
+                    dimensions=EMBEDDING_DIMENSION,
+                    timeout=10,  # seconds
+                    **embed_kwargs,
                 )
-                return np.array(response.embeddings.float)
+                return [np.array(item["embedding"]) for item in response["data"]]
             except Exception as e:
                 last_exception = e
 
@@ -67,20 +70,14 @@ class KnowledgeBaseService:
                     # Calculate delay with exponential backoff
                     delay = base_delay * (2**attempt)
                     logger.warning(
-                        f"Cohere embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
+                        f"LiteLLM embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
                         f"Retrying in {delay} seconds..."
                     )
                     time.sleep(delay)
                 else:
-                    logger.error(f"Cohere embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
+                    logger.error(f"LiteLLM embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
 
-        raise Exception(f"Cohere embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
-
-    def embed_texts(self, texts: list[str], model_name: str = "embed-v4.0") -> list[list[float]]:
-        return self._embed_with_retry(model=model_name, texts=texts, input_type="search_document")
-
-    def embed_images(self, image_uris: list[str], model_name: str = "embed-v4.0") -> list[list[float]]:
-        return self._embed_with_retry(model=model_name, images=image_uris, input_type="image")
+        raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
     async def upload_and_ingest_document(self, user_id: UUID, force: bool, path: str, file: UploadFile) -> str:
         """Upload a document to S3 and ingest it into the knowledge base."""
@@ -174,24 +171,21 @@ class KnowledgeBaseService:
             )
             computed_fts = fts_result.scalar()
 
-            # Insert/Update (upsert) document with FTS
-            document_stmt = (
-                insert(KnowledgeBaseDocument)
-                .values(
-                    file_path=s3_key,
-                    file_name=file_name,
-                    fts=computed_fts,
-                )
-                .on_conflict_do_update(
-                    index_elements=[KnowledgeBaseDocument.file_path],
-                    set_=dict(
-                        file_name=document_stmt.excluded.file_name,
-                        fts=document_stmt.excluded.fts,
-                        updated_at=datetime.now(),
-                    ),
-                )
-                .returning(KnowledgeBaseDocument.id)
+            document_stmt = insert(KnowledgeBaseDocument).values(
+                file_path=s3_key,
+                file_name=file_name,
+                fts=computed_fts,
             )
+
+            document_stmt = document_stmt.on_conflict_do_update(
+                index_elements=[KnowledgeBaseDocument.file_path],
+                # added updated_at manually because onupdate values don't work with ON CONFLICT DO UPDATE
+                set_=dict(
+                    file_name=document_stmt.excluded.file_name,
+                    fts=document_stmt.excluded.fts,
+                    updated_at=datetime.now(),
+                ),
+            ).returning(KnowledgeBaseDocument.id)
 
             result = await session.execute(document_stmt)
             document_id = result.scalar()
@@ -202,7 +196,7 @@ class KnowledgeBaseService:
             logger.info(f"Document metadata saved for {s3_key}, document_id: {document_id}")
             return document_id
 
-    async def _save_chunks(self, document_id: int, contents: list[str], embeddings: list[list[float]]) -> None:
+    async def _save_chunks(self, document_id: int, contents: list[str], embeddings: list[np.ndarray]) -> None:
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document and then insert new chunks
@@ -225,8 +219,8 @@ class KnowledgeBaseService:
 
             except Exception as e:
                 logger.error(f"Failed to ingest chunks for document_id {document_id}: {e}", exc_info=True)
-                # NOTE: Don't re-raise - document is still saved, chunks can be retried later
-                logger.warning(f"Document {document_id} saved but chunks failed - will need re-ingestion later")
+                raise
+                # TODO: Retry chunks later
 
     async def ingest_document(self, file: UploadFile, s3_key: str) -> None:
         """Process and ingest a document into the knowledge base."""
@@ -236,14 +230,14 @@ class KnowledgeBaseService:
             if file_ext == ".pdf":  # as images
                 extracted_contents = await extract_images(file)
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                embeddings = self.embed_images(base64_urls)
+                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
 
                 text_content = await extract_text_from_pdf(file)
                 splitted_chunks = base64_urls  # a chunk for pdf files is a page image
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-                embeddings = self.embed_texts(splitted_chunks)
+                embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
                 text_content = extracted_markdown
 
             document_id = await self._save_document_with_tsvector(s3_key, file.filename, text_content)
@@ -324,7 +318,7 @@ class KnowledgeBaseService:
         self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> SearchKnowledgeBaseResponse:
         try:
-            query_embedding = self.embed_texts([query.query_text])[0]
+            query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
         except Exception as e:
             logger.error(f"Failed to embed search query: {e}", exc_info=True)
             raise HTTPException(
