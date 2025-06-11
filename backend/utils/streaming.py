@@ -24,15 +24,13 @@ class Streamer:
         try:
             async for chunk in obj:
                 if await self.request.is_disconnected():
-                    yield "event: close\n"
-                    yield "data: [DONE]\n\n"
                     return
                 last_message_id = chunk[-1].get("id")
                 if last_message_id != self.obj.get("id"):
                     self.obj = {}
                 patch = CustomJsonPatch.from_diff(self.obj, chunk[-1])
                 if not patch:
-                    # skip if there are no patches
+                    # skip streaming if there are no patches
                     continue
                 yield f"id: {last_message_id}\n"
                 yield "event: delta\n"
@@ -47,8 +45,6 @@ class Streamer:
             else:
                 error = {"status": -0, "error": str(e)}
             yield f"data: {json.dumps(error)}\n\n"
-            yield "event: close\n"
-            yield "data: [DONE]\n\n"
         finally:
             yield "event: close\n"
             yield "data: [DONE]\n\n"
