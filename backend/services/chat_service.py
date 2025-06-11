@@ -28,6 +28,20 @@ from utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
 
+EDIT_SYS_PROMPT = """
+You will be given a task to create or update document content.
+
+Think thoroughly before creating edits for the document.
+
+Do not omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+
+If user gives you any document as reference, Make sure to copy everything from given reference.
+
+DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
+
+DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST
+""".strip()
+
 
 class ChatService:
     def __init__(
@@ -252,6 +266,8 @@ class ChatService:
         }
 
         if tool_choice == "edit":
+            # use different system prompt for edit
+            formatted_messages[0]["content"] = EDIT_SYS_PROMPT
             response = self.instructor_client.create_partial(
                 model=settings.MODEL,
                 messages=formatted_messages,
