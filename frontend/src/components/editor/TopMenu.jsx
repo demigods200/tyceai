@@ -3,7 +3,7 @@ import { useSearchParams } from "next/navigation"
 import useDocument from "@/hooks/use-document"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { TooltipPortal } from "@radix-ui/react-tooltip"
-import { IconCloudCheck, IconLoader2, IconRefresh, IconX } from "@tabler/icons-react"
+import { IconCircleX, IconCloudCheck, IconLoader2, IconRefresh, IconX } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 import { toast } from "sonner"
@@ -93,7 +93,7 @@ export default function TopMenu({ fileName, menuActions }) {
             <div className="absolute inset-0" />
             <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
               {documentStatus.status === "opening" && <IconLoader2 className="animate-spin" />}
-              {documentStatus.status === "error" && <IconX className="animate-spin" />}
+              {documentStatus.status === "error" && <IconCircleX />}
               {documentStatus.message}
             </p>
           </div>
@@ -110,6 +110,7 @@ export default function TopMenu({ fileName, menuActions }) {
           </Tooltip>
         ) : null}
       </div>
+
       <div className="flex w-full justify-between pl-1">
         <Menubar className="border-0 rounded-none bg-inherit">
           <MenubarMenu>
@@ -142,7 +143,7 @@ export default function TopMenu({ fileName, menuActions }) {
                   <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
-                      accept={`${TyceFile.Document}`}
+                      accept={`.${TyceFile.Document}`}
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
                         const file = e.target.files.item(0)
@@ -225,6 +226,7 @@ export default function TopMenu({ fileName, menuActions }) {
               </Dialog>
             </MenubarContent>
           </MenubarMenu>
+
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Edit</MenubarTrigger>
             <MenubarContent>
@@ -254,12 +256,14 @@ export default function TopMenu({ fileName, menuActions }) {
               </MenubarItem>
             </MenubarContent>
           </MenubarMenu>
+
           <MenubarMenu>
             <MenubarTrigger className="font-normal">View</MenubarTrigger>
             <MenubarContent>
               <MenubarItem disabled>Full Screen</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
+
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
@@ -287,6 +291,7 @@ export default function TopMenu({ fileName, menuActions }) {
               </Dialog>
             </MenubarContent>
           </MenubarMenu>
+
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Format</MenubarTrigger>
             <MenubarContent>

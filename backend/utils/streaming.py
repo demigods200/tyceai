@@ -30,7 +30,7 @@ class Streamer:
                     self.obj = {}
                 patch = CustomJsonPatch.from_diff(self.obj, chunk[-1])
                 if not patch:
-                    # skip if there are no patches
+                    # skip streaming if there are no patches
                     continue
                 yield f"id: {last_message_id}\n"
                 yield "event: delta\n"

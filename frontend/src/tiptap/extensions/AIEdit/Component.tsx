@@ -46,7 +46,7 @@ export default function Component(props: NodeViewProps) {
           variant="ghost"
           className="tracking-tight text-[#EC6060] border border-[#F8D2D2] text-xs hover:bg-red-600 hover:text-white px-2 py-0 h-6 gap-1 [&_svg]:size-4"
           onClick={() => {
-            rejectAIEdit(editor.view, getPos())
+            rejectAIEdit(editor, getPos())
           }}>
           <IconX />
           Reject
@@ -55,7 +55,7 @@ export default function Component(props: NodeViewProps) {
           variant="ghost"
           className="tracking-tight bg-[#DFF7DF] text-[#3D663D] text-xs hover:bg-green-600 hover:text-white px-2 py-0 h-6 gap-1 [&_svg]:size-4"
           onClick={() => {
-            acceptAIEdit(editor.view, getPos())
+            acceptAIEdit(editor, getPos())
           }}>
           <IconCheck />
           Accept

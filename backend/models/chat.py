@@ -123,13 +123,7 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 
 content_prompt = """
-- Always generate relevant HTML content based on operation_type.
-- You can fill up templates and Document. You always return entire filled up document. DO NOT summarize or omit details from given document.
-- If you think template is poorly formatted use the guidelines to format it properly.
-- DO NOT generate empty paragraph tags
-- DO NOT output poorly formatted content.
-- DO NOT generate empty tags or tags without content.
-- You can use following style attributes in HTML markup:
+# Available Attributes
 
   | Style Attr    | Default         | Minimum |
   | ------------- | --------------- | ------- |
@@ -137,36 +131,44 @@ content_prompt = """
   | margin-top    | 10pt            | -       |
   | margin-bottom | 10pt            | -       |
   | text-align    | left            | -       |
-  | color         | #000000         | -       |
-  | font-size     | 12pt            | -       |
-  | font-family   | Times New Roman | -       |
+  | color         | from node before| -       |
+  | font-size     | from node before| -       |
+  | font-family   | from node before| -       |
   | text-indent   | 0pt             | -       |
   | margin-left   | 0pt             | -       |
   | margin-right  | 0pt             | -       |
   | padding-left  | 14.17pt         | -       |
 
-- Only use hex codes for color
-- List Items (li) will have padding-left 14.17pt and margin-left 35.43pt by default
-- Identify the style of surrounding content and generate same styles it.
-- NEVER create tags without attributes. Always use default attributes.
-- YOU CANNOT USE <br> EVER
-- Always use margin-top and margin-bottom for spacing
-- Space the document well by using sensible spacing
-- Here are the rules for allowed attributes for tags:
+# Allowed Attributes
 
   | Tag                    | Attrs            | Style                                                                                                                     |
   | ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
   | p                      | N/A              | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
   | h1, h2, h3, h4, h5, h6 | N/A              | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-  | li                     | N/A              | padding-left, margin-left, margin-right                                                                                   |
+  | li                     | N/A              | padding-left, margin-left, margin-right, line-height, font-size, font-family, color                                       |
   | span                   | N/A              | color, font-size, font-family                                                                                             |
   | table                  | width            | N/A                                                                                                                       |
   | tr                     | N/A              | N/A                                                                                                                       |
   | td                     | colspan, rowspan | N/A                                                                                                                       |
   | hr                     | N/A              | N/A                                                                                                                       |
 
+# Rules
+
+- If user asks to you change line-height to specific value use this equation to get the css value and use it as line height: [asked line height] * 6 / 5
+- Always generate relevant HTML content based on operation_type.
+- You can fill up templates and Document. You always return entire filled up document. DO NOT summarize or omit details from given document.
+- If you think template is poorly formatted use the guidelines to format it properly.
+- DO NOT generate empty paragraph tags
+- DO NOT output poorly formatted content.
+- DO NOT generate empty tags or tags without content.
+- Only use hex codes for color
+- List Items (li) will have padding-left 14.17pt and margin-left 35.43pt by default
+- NEVER create tags without attributes. Copy default attributes from nodes before
+- YOU CANNOT USE <br> EVER
+- Always use margin-top and margin-bottom for spacing
+- Space the document well by using sensible spacing
 - Use hr to create horizontal line
-- Always match font-family with rest of the document
+- Always match font-family with rest of the document or content before and content after
 - If you have to apply color, font-size and font-family to specific text use span tags and apply these attrs to span.
 - If you have to apply color, font-size and font-family to entire paragraph or heading apply these attrs to paragraph or heading.
 """
@@ -195,11 +197,11 @@ class Edit(BaseModel):
 class Edits(BaseModel):
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
-        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Hex Codes or HTML because it's internal data"
+        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"
     )
     edits: list[Edit] = Field(
         description="You will Follow the plan carefully. If you have to add/update multiple nodes, paragraph, or block create separate edits for each. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. Follow the document_context structure while creating edits. Each node can only have one content"
     )
     explanation: str = Field(
-        description="Reflect on the plan explanation based on edits in first person view. DO NOT mention Node IDs because it's internal data"
+        description="Reflect on the plan explanation based on edits in first person view. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"
     )

@@ -314,7 +314,7 @@ export default function FileManager() {
                 <div
                   key={file.path + file.name}
                   className={cn(
-                    "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none",
+                    "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
                     selectedFiles.includes(file.path) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                   )}
                   onDoubleClick={async (e) => {
@@ -397,7 +397,9 @@ export default function FileManager() {
 
                   <div className="text-[#08091B]">
                     <Tooltip>
-                      <TooltipTrigger>{!file.isFolder && dayjs().to(file.uploadDate)}</TooltipTrigger>
+                      <TooltipTrigger className="cursor-pointer">
+                        {!file.isFolder && dayjs().to(file.uploadDate)}
+                      </TooltipTrigger>
                       <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
                     </Tooltip>
                   </div>

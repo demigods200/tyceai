@@ -109,15 +109,16 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
       <Button
         size="icon"
         variant="outline"
+        tabIndex={showScrollToBottom ? 0 : -1}
         className={cn(
-          "group rounded-full overflow-clip size-8 hover:w-[calc(13ch_+_2rem)] hover:px-2 absolute bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease-in-out",
+          "group rounded-full overflow-clip size-8 focus-visible:w-[calc(13ch_+_2rem)] focus-visible:px-2 hover:w-[calc(13ch_+_2rem)] hover:px-2 absolute bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease-in-out",
           !showScrollToBottom && "translate-y-[300%]",
         )}
         onClick={() => {
           scrollRef.current.lastElementChild.scrollIntoView({ block: "end" })
         }}>
         <IconArrowDown className="pointer-events-none" />
-        <span className="w-0 opacity-0 pointer-events-none group-hover:ml-2 group-hover:w-[12ch] group-hover:opacity-100 transition-all ease-in-out">
+        <span className="w-0 opacity-0 pointer-events-none group-focus-visible:ml-2 group-focus-visible:w-[12ch] group-focus-visible:opacity-100 group-hover:ml-2 group-hover:w-[12ch] group-hover:opacity-100 transition-all ease-in-out">
           Scroll to Bottom
         </span>
       </Button>
