@@ -12,6 +12,7 @@ import { useState } from "react"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
+import DOMPurify from 'dompurify';
 import { marked } from "marked"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
@@ -76,7 +77,8 @@ export default function TiptapEditor({ children, className, fileName, menuAction
         }
         const markdown = event.clipboardData.getData("text/plain")
         const html = marked(markdown, { async: false })
-        return view.pasteHTML(html)
+        const cleanHTML = DOMPurify.sanitize(html)
+        return view.pasteHTML(cleanHTML)
       },
       handleDrop: handleDragAndDrop,
     },
