@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ChatMessage } from "@/types/chat"
+import { ChatMessage, ToolMessage } from "@/types/chat"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
@@ -63,47 +63,17 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
         ) : isError ? (
           <div className="w-full p-4 rounded-2xl bg-red-300">There was some error loading your messages</div>
         ) : (
-          messages.map((message, index) => {
-            const prevMsg = messages[index - 1]
-            let props: { name: string; args: Record<string, unknown> } | { toolResponseContent: string } = null
-            if (prevMsg) {
-              if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
-                props = {
-                  name: prevMsg.tool_calls.at(0).function.name,
-                  args: JSON.parse(prevMsg.tool_calls.at(0).function.arguments),
-                }
-              }
-              if (prevMsg.role === "tool") {
-                props = {
-                  toolResponseContent: prevMsg.content,
-                }
-              }
-            }
-            let messageType: "chat" | "edit" = "chat"
-
-            try {
-              if (typeof message.content === "object") {
-                messageType = "edit"
-              } else {
-                const content = JSON.parse(message.content)
-                if (typeof content === "object" && content.plan) {
-                  message.content = content
-                }
-              }
-            } catch {}
-
-            return (
-              // @ts-expect-error why?
-              <Message
-                key={message.id}
-                {...message}
-                {...props}
-                messageType={messageType}
-                isLast={messages.length - 1 === index}
-                isStreaming={isStreaming}
-              />
-            )
-          })
+          messages
+            .map((message, index) => {
+              return (
+                <Message
+                  key={message.id}
+                  {...message}
+                  isLast={messages.length - 1 === index}
+                  isStreaming={isStreaming}
+                />
+              )
+            })
         )}
       </div>
       <Button
