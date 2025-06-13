@@ -234,8 +234,8 @@ export const getNodeIdsOnPageLevel = (editor: Editor) => {
  * Dispatches a ProseMirror transaction to accept a specific edit.
  * It replaces the 'AIEdit' wrapper node with its inner content.
  */
-export function acceptAIEdit(view: EditorView, pos: number, tr: Transaction = undefined) {
-  const { state } = view
+export function acceptAIEdit(editor: Editor, pos: number, tr: Transaction = undefined) {
+  const { state } = editor.view
   const node = state.doc.nodeAt(pos)
 
   if (!node || node.type.name !== "AIEdit") {
@@ -248,7 +248,7 @@ export function acceptAIEdit(view: EditorView, pos: number, tr: Transaction = un
 
   let content: Fragment | Node
   if (changesNode.innerHTML) {
-    content = createNodeFromContent(changesNode.innerHTML, view.state.schema)
+    content = createNodeFromContent(changesNode.innerHTML, editor.view.state.schema)
   } else {
     content = Fragment.empty
   }
@@ -259,9 +259,17 @@ export function acceptAIEdit(view: EditorView, pos: number, tr: Transaction = un
   }
   // Replace the entire AIEdit node with the insertion content (or empty)
   transaction = transaction.replaceWith(pos, pos + node.nodeSize, content)
-  // If tr is passed do not dispatch it. Used for bulk operations
+  if (editor.$pos(pos).node.type.name === "listItem") {
+    // prosemirror adds empty paragraph with break line before AIEdit node
+    // it renders a line break when you export it to docx
+    // so after edits join the edited list item paragraph with that empty paragraph
+    const emptyParagraph = editor.$pos(pos).node.children.at(0)
+    if (emptyParagraph.content.size === 0) {
+      transaction = transaction.join(pos)
+    }
+  }
   if (!tr) {
-    view.dispatch(transaction)
+    editor.view.dispatch(transaction)
   }
   return transaction
 }
@@ -270,8 +278,8 @@ export function acceptAIEdit(view: EditorView, pos: number, tr: Transaction = un
  * Dispatches a ProseMirror transaction to reject a specific edit.
  * It deletes the entire 'AIEdit' wrapper node and its content.
  */
-export function rejectAIEdit(view: EditorView, pos: number, tr: Transaction = undefined) {
-  const { state } = view
+export function rejectAIEdit(editor: Editor, pos: number, tr: Transaction = undefined) {
+  const { state } = editor.view
   const node = state.doc.nodeAt(pos)
 
   if (!node || node.type.name !== "AIEdit") {
@@ -284,7 +292,7 @@ export function rejectAIEdit(view: EditorView, pos: number, tr: Transaction = un
 
   let content: Fragment | Node = Fragment.empty
   if (node.attrs.operation_type === "replace" && changesNode.innerHTML) {
-    content = createNodeFromContent(changesNode.innerHTML, view.state.schema)
+    content = createNodeFromContent(changesNode.innerHTML, editor.view.state.schema)
   }
 
   let transaction = state.tr
@@ -294,9 +302,18 @@ export function rejectAIEdit(view: EditorView, pos: number, tr: Transaction = un
   // Replace the entire AIEdit node with the deletion content (or empty)
   transaction = transaction.replaceWith(pos, pos + node.nodeSize, content)
   transaction.setMeta("preventSave", true)
+  if (editor.$pos(pos).node.type.name === "listItem") {
+    // prosemirror adds empty paragraph with break line before AIEdit node
+    // it renders a line break when you export it to docx
+    // so after edits join the edited list item paragraph with that empty paragraph
+    const emptyParagraph = editor.$pos(pos).node.children.at(0)
+    if (emptyParagraph.content.size === 0) {
+      transaction = transaction.join(pos)
+    }
+  }
   // If tr is passed do not dispatch it. Used for bulk operations
   if (!tr) {
-    view.dispatch(transaction)
+    editor.view.dispatch(transaction)
   }
   return transaction
 }
@@ -309,7 +326,7 @@ export function rejectAllAIEdit(editor: Editor) {
   const edits = editor.$doc.querySelectorAll("AIEdit")
   let tr = editor.state.tr
   for (const edit of edits.toReversed()) {
-    tr = rejectAIEdit(editor.view, edit.pos, tr)
+    tr = rejectAIEdit(editor, edit.pos, tr)
   }
   editor.view.dispatch(tr)
 }
@@ -322,7 +339,7 @@ export function acceptAllAIEdit(editor: Editor) {
   const edits = editor.$doc.querySelectorAll("AIEdit")
   let tr = editor.state.tr
   for (const edit of edits.toReversed()) {
-    tr = acceptAIEdit(editor.view, edit.pos, tr)
+    tr = acceptAIEdit(editor, edit.pos, tr)
   }
   editor.view.dispatch(tr)
 }

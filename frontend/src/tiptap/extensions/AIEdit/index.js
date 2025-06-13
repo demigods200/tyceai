@@ -26,14 +26,21 @@ export const AIEdit = Node.create({
         },
         keepOnSplit: false,
       },
+      operation_type: {
+        default: "insert",
+        renderHTML: () => null,
+      },
       changes: {
         default: "",
+        renderHTML: () => null,
       },
       addition: {
         default: "",
+        renderHTML: () => null,
       },
       deletion: {
         default: "",
+        renderHTML: () => null,
       },
     }
   },

@@ -27,6 +27,20 @@ from utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
 
+EDIT_SYS_PROMPT = """
+You will be given a task to create or update document content.
+
+Think thoroughly before creating edits for the document.
+
+Do not omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+
+If user gives you any document as reference, Make sure to copy everything from given reference.
+
+DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
+
+DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST
+""".strip()
+
 
 class ChatService:
     def __init__(
@@ -38,9 +52,7 @@ class ChatService:
         self.system_prompt = self.get_system_prompt()
 
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
-        self.tools: list[ToolDefinition] = [
-            function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"]),
-        ]
+        self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.s3_client = boto3.client(
             "s3",
@@ -102,17 +114,17 @@ class ChatService:
         prompt_template = Template(
             """
 {%- if attachments %}
-<attached_documents>
+<attachments>
 {%- for att in attachments %}
-    <attachment_filename>{{ att.filename }}</attachment_filename>
-    <attachment_content>{{ att.content }}</attachment_content>
+    <attachment name="{{att.filename}}">
+        {{ att.content }}
+    </attachment>
 {%- endfor %}
-</attached_documents>
+</attachments>
 {%- endif %}
 {%- if document_context %}
-<current_document>
-    <filepath>{{ document_context.filepath }}</filepath>
-    <html_content>{{ document_context.html_content }}</html_content>
+<current_document path="{{document_context.filepath}}">
+    {{ document_context.html_content }}
 </current_document>
 {%- endif %}
 {%- if selection_from_document %}
@@ -253,6 +265,8 @@ class ChatService:
         }
 
         if tool_choice == "edit":
+            # use different system prompt for edit
+            formatted_messages[0]["content"] = EDIT_SYS_PROMPT
             response = self.instructor_client.create_partial(
                 model=settings.MODEL,
                 messages=formatted_messages,
@@ -262,6 +276,9 @@ class ChatService:
             )
             async for w in response:
                 if not w.plan:
+                    continue
+                if w.plan and w.edits and w.edits[-1].content is None:
+                    # sometimes instructor resets content to None that causes flickering issue on frontend
                     continue
                 message["content"] = w.model_dump()
                 yield message
@@ -520,7 +537,7 @@ Title:"""
 
                 # TODO: refactor image extraction to be done during Ingestion to KB instead
                 # Download PDF from S3
-                s3_key = f"{self.current_user.id}/{file_path.lstrip(" / ")}"
+                s3_key = f"{self.current_user.id}/{file_path.lstrip(' / ')}"
                 s3_obj = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
 
                 pdf_bytes = s3_obj["Body"].read()
@@ -531,7 +548,7 @@ Title:"""
                 temp_folder = f"{self.current_user.id}/temp/{file_name}/"
                 image_paths = []
                 for idx, img_bytes in enumerate(images):
-                    image_s3_key = f"{temp_folder}page_{idx+1}.jpg"
+                    image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
                     self.s3_client.put_object(
                         Bucket=settings.s3_bucket_name, Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg"
                     )
