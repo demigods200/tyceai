@@ -179,6 +179,7 @@ class KnowledgeBaseService:
         """Save document metadata with computed FTS to the database."""
         async with get_db_session() as session:
             # Compute TSVECTOR for full document
+            # TODO: extend to multi-lingual support
             fts_result = await session.execute(
                 text("SELECT to_tsvector('english', :content)"), {"content": text_content}
             )
@@ -209,7 +210,7 @@ class KnowledgeBaseService:
             logger.info(f"Document metadata saved for {s3_key}, document_id: {document_id}")
             return document_id
 
-    async def _save_chunks(self, document_id: int, contents: list[str], embeddings: list[np.ndarray]) -> None:
+    async def _save_chunks(self, document_id: int, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document and then insert new chunks
@@ -221,7 +222,7 @@ class KnowledgeBaseService:
                     chunk_rows = [
                         {
                             "knowledge_base_document_id": document_id,
-                            "content": content_chunk,
+                            "content": content_chunk,  # This can now be None for PDFs
                             "embedding": embedding_chunk,
                             "chunk_index": i,
                         }
@@ -246,7 +247,8 @@ class KnowledgeBaseService:
                 embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
 
                 text_content = await extract_text_from_pdf(file)
-                splitted_chunks = base64_urls  # a chunk for pdf files is a page image
+                # For PDFs, we don't save the base64 content in chunks since we don't use it in search
+                splitted_chunks = [None] * len(embeddings)
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)

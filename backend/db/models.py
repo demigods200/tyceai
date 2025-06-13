@@ -69,7 +69,8 @@ class EmbeddingChunk(Base):
     knowledge_base_document_id: Mapped[int] = mapped_column(
         ForeignKey("knowledge_base_documents.id", ondelete="CASCADE"), nullable=False
     )
-    content: Mapped[str] = mapped_column(Text, nullable=False)
+    # NOTE: pdf files are processed as images, so we are not saving text `content` of each page
+    content: Mapped[str] = mapped_column(Text, nullable=True)
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
 
