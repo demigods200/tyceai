@@ -10,7 +10,9 @@ import boto3
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
+from jinja2 import Template
 from litellm import embedding
+from openai import OpenAI
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -24,6 +26,7 @@ from models.knowledge_base_document import (
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
+    RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
@@ -37,10 +40,20 @@ logger = logging.getLogger(__name__)
 
 
 class KnowledgeBaseService:
-    def __init__(self, file_extraction: FileExtraction = FileExtraction(), k: int = 60, initial_limit: int = 20):
+    def __init__(
+        self,
+        file_extraction: FileExtraction = FileExtraction(),
+        k: int = 60,
+        initial_doc_limit: int = 20,
+        chunks_limit: int = 100,
+    ):
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
-        self.initial_limit = initial_limit  # number of results to fetch from each search method
+        self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic search method
+        self.initial_doc_limit = (
+            initial_doc_limit  # number of results to fetch from keyword and semantic search separately
+        )
+        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
@@ -314,9 +327,117 @@ class KnowledgeBaseService:
         result = await session.scalar(query)
         return result
 
+    async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
+        """
+        Fetch full content for documents by aggregating their chunks.
+        For PDF files, content is set to empty string since they're processed as images.
+
+        Args:
+            session: Database session
+            closest_documents: List of documents from hybrid search with id, file_path, score, file_name
+
+        Returns:
+            List of documents with aggregated content added
+        """
+        if not closest_documents:
+            return []
+
+        document_ids = [doc["id"] for doc in closest_documents]
+
+        # Simple query to aggregate all chunks per document
+        content_query = text(
+            """
+            SELECT
+                d.id,
+                STRING_AGG(ec.content, ' ' ORDER BY ec.chunk_index) AS aggregated_content
+            FROM knowledge_base_documents d
+            LEFT JOIN embedding_chunk ec ON d.id = ec.knowledge_base_document_id
+            WHERE d.id = ANY(:document_ids)
+            GROUP BY d.id
+        """
+        )
+
+        content_result = await session.execute(content_query, {"document_ids": document_ids})
+        content_mapping = {row.id: row.aggregated_content or "" for row in content_result.mappings()}
+
+        documents_with_content = []
+        for doc in closest_documents:
+            # PDF files are processed as images for the LLM, not as markdown, therefore we set content=""
+            is_pdf = doc["file_name"].lower().endswith(".pdf")
+            doc_content = "" if is_pdf else content_mapping.get(doc["id"], "")
+
+            documents_with_content.append(
+                {
+                    "file_path": doc["file_path"],
+                    "id": doc["id"],
+                    "score": doc["score"],
+                    "file_name": doc["file_name"],
+                    "content": doc_content,
+                }
+            )
+
+        return documents_with_content
+
+    async def _llm_rerank_documents(self, documents: list[dict], query_text: str) -> list[dict]:
+        """
+        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents.
+
+        Args:
+            documents: List of document mappings from the hybrid search
+            query_text: Original search query
+
+        Returns:
+            Re-ranked list of documents
+        """
+        prompt_template = Template(
+            """
+<retrieved_documents>
+{%- for doc in documents %}
+    <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
+        <content>{{ doc.content }}</content>
+    </document>
+{%- endfor %}
+</retrieved_documents>
+
+<query>
+{{ query }}
+</query>
+
+I provided you with the full markdown contents of several documents that an external system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest.
+"""
+        )
+
+        prompt = prompt_template.render(
+            documents=documents,
+            query=query_text,
+        )
+
+        response = self.openai_client.beta.chat.completions.parse(
+            model="gpt-4.1-mini",
+            messages=[
+                {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
+                {"role": "user", "content": prompt},
+            ],
+            response_format=RankedDocuments,
+        )
+        document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
+        filtered_docs = [doc for doc in documents if str(doc["id"]) in document_ids]
+
+        return filtered_docs
+
     async def search_documents(
         self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> SearchKnowledgeBaseResponse:
+        """
+        Hybrid search with chunking and re-ranking:
+        1) Fetch n relevant documents
+          (i) Fetch k closest chunks to the query embedding
+          (ii) Fetch documents from the k chunks
+          (iii) Fetch documents based on keyword search
+          (iv) Fuse/merge results with RRF
+        2) Fetch full document contents across all chunks from n documents
+        3) Rerank documents with LLM
+        """
         try:
             query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
         except Exception as e:
@@ -325,15 +446,25 @@ class KnowledgeBaseService:
                 status_code=502, detail="Search service temporarily unavailable. Please try again later."
             )
 
+        # TODO: Add weight to semantic vs. keyword search
         hybrid_query = text(
             """
-            WITH semantic_search AS (
+            WITH semantic_chunks AS (
+                SELECT d.file_path,
+                    ec.embedding <=> :query_embedding AS distance
+                FROM embedding_chunk ec
+                JOIN knowledge_base_documents d ON ec.knowledge_base_document_id = d.id
+                WHERE d.file_path LIKE :user_id
+                ORDER BY ec.embedding <=> :query_embedding
+                LIMIT :chunks_limit
+            ),
+            semantic_search AS (
                 SELECT file_path,
-                    RANK() OVER (ORDER BY embedding <=> :query_embedding) AS rank
-                FROM knowledge_base_documents
-                WHERE file_path LIKE :user_id
-                ORDER BY embedding <=> :query_embedding
-                LIMIT :initial_limit
+                    RANK() OVER (ORDER BY MIN(distance)) AS rank
+                FROM semantic_chunks
+                GROUP BY file_path
+                ORDER BY MIN(distance)
+                LIMIT :initial_doc_limit
             ),
             keyword_search AS (
                 SELECT file_path,
@@ -341,7 +472,7 @@ class KnowledgeBaseService:
                 FROM knowledge_base_documents, plainto_tsquery('english', :query) query
                 WHERE fts @@ query AND file_path LIKE :user_id
                 ORDER BY ts_rank_cd(fts, query) DESC
-                LIMIT :initial_limit
+                LIMIT :initial_doc_limit
             ),
             ranked_results AS (
                 SELECT
@@ -351,34 +482,46 @@ class KnowledgeBaseService:
                 FROM semantic_search
                 FULL OUTER JOIN keyword_search ON semantic_search.file_path = keyword_search.file_path
                 ORDER BY score DESC
-                LIMIT :limit
+                LIMIT :final_doc_limit
             )
             SELECT
                 r.file_path,
                 d.id,
                 r.score,
-                d.file_name,
-                d.content
+                d.file_name
             FROM ranked_results r
             JOIN knowledge_base_documents d ON r.file_path = d.file_path
             ORDER BY r.score DESC
         """
         )
-
-        result = await session.execute(
+        closest_documents_stmt = await session.execute(
             hybrid_query,
             {
                 "query": query.query_text,
                 "query_embedding": query_embedding,
                 "k": self.k,
                 "user_id": user_id + "/%",
-                "initial_limit": self.initial_limit,
-                "limit": query.n_documents,
+                "chunks_limit": self.chunks_limit,
+                "initial_doc_limit": self.initial_doc_limit,
+                "final_doc_limit": query.n_documents,
             },
         )
 
-        documents = result.mappings().all()
-        return SearchKnowledgeBaseResponse(documents=list(documents))
+        closest_documents = closest_documents_stmt.mappings().all()
+
+        if not closest_documents:
+            logger.info("No documents found in hybrid search")
+            return SearchKnowledgeBaseResponse(documents=[])
+
+        documents_with_content = await self._fetch_documents_content(session, closest_documents)
+
+        if not documents_with_content:
+            logger.info("No document content fetched")
+            return SearchKnowledgeBaseResponse(documents=[])
+
+        reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
+
+        return SearchKnowledgeBaseResponse(documents=reranked_documents)
 
     async def list_documents(
         self,

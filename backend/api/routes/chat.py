@@ -270,6 +270,8 @@ async def send_message(
                 messages.append(tool_db_message)
 
                 if is_search_tool:
+                    # NOTE: we are not saving this message in db (i.e. conversation)! because it contains
+                    # full contents of the documents and would stuff the context after subsequent messages
                     user_message = await chat_service.build_user_message_from_kb_docs(
                         kb_docs=json.loads(content)["documents"],
                     )

@@ -105,6 +105,7 @@ class ChatMessage(Base):
     document_name: Mapped[str | None] = mapped_column(nullable=True)  # S3 Key
     document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
+    # TODO: add tool_choice column
 
     # for role="assistant" message
     tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)

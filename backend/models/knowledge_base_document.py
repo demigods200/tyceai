@@ -30,6 +30,12 @@ class SearchKnowledgeBaseResponse(BaseModel):
     documents: list[KnowledgeBaseDocumentResponse]
 
 
+class RankedDocuments(BaseModel):
+    final_document_ids: list[str] = Field(
+        ..., description="The ids of the documents that are relevant to the user's query."
+    )
+
+
 class ListDocumentsSortBy(str, Enum):
     LAST_OPENED_AT = "last_opened_at"
     UPDATED_AT = "updated_at"
