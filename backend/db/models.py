@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ARRAY, JSON, Computed, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import ARRAY, JSON, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 

@@ -391,6 +391,7 @@ class KnowledgeBaseService:
         Returns:
             Re-ranked list of documents
         """
+        # TODO: re-rank on chunks instead of whole document, requires contextual retrieval
         prompt_template = Template(
             """
 <retrieved_documents>
@@ -405,7 +406,7 @@ class KnowledgeBaseService:
 {{ query }}
 </query>
 
-I provided you with the full markdown contents of several documents that an external system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest.
+I provided you with the full markdown contents of several documents that an external system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
 
@@ -414,6 +415,7 @@ I provided you with the full markdown contents of several documents that an exte
             query=query_text,
         )
 
+        # TODO: restrict the context window size
         response = self.openai_client.beta.chat.completions.parse(
             model="gpt-4.1-mini",
             messages=[
@@ -422,10 +424,11 @@ I provided you with the full markdown contents of several documents that an exte
             ],
             response_format=RankedDocuments,
         )
-        document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
-        filtered_docs = [doc for doc in documents if str(doc["id"]) in document_ids]
+        ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
+        doc_map = {str(doc["id"]): doc for doc in documents}
+        ranked_documents = [doc_map[doc_id] for doc_id in ranked_document_ids if doc_id in doc_map]
 
-        return filtered_docs
+        return ranked_documents
 
     async def search_documents(
         self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
@@ -505,7 +508,7 @@ I provided you with the full markdown contents of several documents that an exte
                 "user_id": user_id + "/%",
                 "chunks_limit": self.chunks_limit,
                 "initial_doc_limit": self.initial_doc_limit,
-                "final_doc_limit": query.n_documents,
+                "final_doc_limit": query.max_num_documents * 2,
             },
         )
 
@@ -522,8 +525,9 @@ I provided you with the full markdown contents of several documents that an exte
             return SearchKnowledgeBaseResponse(documents=[])
 
         reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
+        ranked_documents = reranked_documents[: query.max_num_documents]
 
-        return SearchKnowledgeBaseResponse(documents=reranked_documents)
+        return SearchKnowledgeBaseResponse(documents=ranked_documents)
 
     async def list_documents(
         self,

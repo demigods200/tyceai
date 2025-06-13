@@ -43,7 +43,7 @@ Example List[Message] object with tool calling to illustrate the flow of the cha
                 "name": "search_knowledge_base",
                 "arguments": {
                     "query_text": "CIBC cloud migration project...",
-                    "n_documents": 3
+                    "max_num_documents": 3
                 }
             }
         }]
