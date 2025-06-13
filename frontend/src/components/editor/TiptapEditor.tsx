@@ -12,7 +12,7 @@ import { useState } from "react"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
-import DOMPurify from 'dompurify';
+import DOMPurify from "dompurify"
 import { marked } from "marked"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
