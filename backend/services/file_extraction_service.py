@@ -42,6 +42,11 @@ class FileExtraction:
             logger.info(f"Initializing pipeline for format: {format}")
             self.doc_converter.initialize_pipeline(format)
 
+        num_chunk_sentences = 20
+        num_chars_per_sentence = 50
+        self.chunk_size = num_chunk_sentences * num_chars_per_sentence
+        self.chunk_overlap = self.chunk_size // 4
+
     async def extract_markdown_from_file(self, file: UploadFile) -> str:
         """
         Extracts Markdown from various file types.
@@ -106,11 +111,6 @@ class FileExtraction:
             raise HTTPException(status_code=500, detail="Internal server error during file extraction")
 
         return document_markdown.strip()
-
-    async def split_into_chunks(self, str: str) -> list[str]:
-        text_splitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-        chunks: list[str] = text_splitter.split_text(str)
-        return chunks
 
     async def extract_html(self, file: UploadFile) -> list[str]:
         """
@@ -185,3 +185,8 @@ class FileExtraction:
             raise HTTPException(status_code=500, detail="Internal server error during file extraction")
 
         return extracted_html_list
+
+    async def split_into_chunks(self, str: str) -> list[str]:
+        text_splitter = CharacterTextSplitter(chunk_size=self.chunk_size, chunk_overlap=self.chunk_overlap)
+        chunks: list[str] = text_splitter.split_text(str)
+        return chunks
