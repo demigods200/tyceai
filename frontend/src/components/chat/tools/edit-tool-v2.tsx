@@ -54,13 +54,22 @@ export default function EditToolV2({
               {oldNode && (
                 <EditorPreview
                   className={cn(
-                    "max-w-[100cqi] px-6",
+                    "max-w-[100cqi] px-6 rounded-xl [*]:border [*]:border-transparent",
                     ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
+                    edit.operation_type === "replace" && "rounded-b-none"
                   )}>
                   {oldNode.outerHTML}
                 </EditorPreview>
               )}
-              {newContent && <EditorPreview className="max-w-[100cqi] bg-green-200 px-6">{newContent}</EditorPreview>}
+              {newContent && (
+                <EditorPreview
+                  className={cn(
+                    "max-w-[100cqi] bg-green-200 px-6 rounded-xl [*]:border [*]:border-transparent",
+                    edit.operation_type === "replace" && "rounded-t-none",
+                  )}>
+                  {newContent}
+                </EditorPreview>
+              )}
             </div>
           )
         })}

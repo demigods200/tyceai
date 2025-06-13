@@ -18,7 +18,7 @@ const Page = Node.create({
     ]
   },
   renderHTML({ HTMLAttributes }) {
-    return ["section", HTMLAttributes, 0]
+    return ["div", HTMLAttributes, 0]
   },
   isolating: true,
   selectable: false,
