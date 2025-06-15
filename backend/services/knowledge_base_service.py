@@ -33,7 +33,7 @@ from models.knowledge_base_document import (
 from models.s3 import S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
-from utils.constants import EMBEDDING_DIMENSION, MAX_PDF_KB_PAGES
+from utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
 from utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 
 logger = logging.getLogger(__name__)
@@ -105,8 +105,10 @@ class KnowledgeBaseService:
         if file.filename.endswith(".pdf"):
             reader = PdfReader(file.file)
             num_pages = len(reader.pages)
-            if num_pages > MAX_PDF_KB_PAGES:
-                raise HTTPException(status_code=400, detail=f"We only support PDFs up to {MAX_PDF_KB_PAGES} pages.")
+            if num_pages > MAX_COHERE_BATCH_SIZE:
+                raise HTTPException(
+                    status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
+                )
             file.file.seek(0)
 
         try:
@@ -251,7 +253,9 @@ class KnowledgeBaseService:
                 splitted_chunks = [None] * len(embeddings)
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
+                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
+                splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
                 embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
                 text_content = extracted_markdown
 

@@ -562,7 +562,7 @@ Title:"""
                     doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
                     text_documents.append(doc_str)
 
-        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's question."
+        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
 
         return UserMessage(
             role="user",

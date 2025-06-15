@@ -99,7 +99,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                   message.content = content
                 }
               }
-            } catch { }
+            } catch {}
 
             return (
               // @ts-expect-error why?

@@ -9,7 +9,7 @@ from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
 from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
-from langchain.text_splitter import CharacterTextSplitter
+from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 from models.tiptap.node import Document
 from services.document_parser.parser import DocumentParser
@@ -187,6 +187,8 @@ class FileExtraction:
         return extracted_html_list
 
     async def split_into_chunks(self, str: str) -> list[str]:
-        text_splitter = CharacterTextSplitter(chunk_size=self.chunk_size, chunk_overlap=self.chunk_overlap)
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=self.chunk_size, chunk_overlap=self.chunk_overlap, separators=["\n\n", "\n", " ", ""]
+        )
         chunks: list[str] = text_splitter.split_text(str)
         return chunks
