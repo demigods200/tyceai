@@ -11,12 +11,14 @@ import { toast } from "sonner"
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
+import useTabs from "./use-tabs"
 
 export default function useDocument(documentUrl: string) {
   const { editor } = useCurrentEditor()
   const timeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<number>() // seconds ago
+  const { openTab } = useTabs()
   const queryClient = useQueryClient()
 
   const [documentStatus, setDocumentStatus] = useState<{ status: "opening" | "loading" | "error"; message: string }>()
@@ -62,6 +64,8 @@ export default function useDocument(documentUrl: string) {
       setDocumentStatus(undefined)
       return
     }
+
+    openTab(documentUrl)
 
     let status: "opening" | "loading" = "opening"
     if (sessionStorage.getItem("initialSave")) {

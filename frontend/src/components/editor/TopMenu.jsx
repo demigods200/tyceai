@@ -69,8 +69,8 @@ export default function TopMenu({ fileName, menuActions }) {
   const tableControls = getTableControls(editor)
 
   return (
-    <div className="flex flex-col items-start pt-2 w-full bg-white">
-      <div className="flex gap-2 items-center px-2">
+    <div className="flex flex-col items-start pt-0 w-full bg-white">
+      <div className="flex gap-2 items-center px-2 hidden">
         <div className="grid max-w-min min-w-0">
           <span className="invisible h-8 px-2.5 py-1.5 col-1 row-1 text-lg font-normal leading-snug text-nowrap whitespace-pre">
             {inputValue?.slice(0, 30)}
