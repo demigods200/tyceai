@@ -21,8 +21,6 @@ async def knowledge_base_tool(query_text: str, max_num_documents: int, state: An
 
     :param str query_text: The query text to search for in the knowledge base. This is based on user's messages from the chat thread/history about the project. A part of this text_query should be a summary in full sentences which is used in semantic search, and one sentence on a new line should be a list of keywords which is used in keyword search. Could be 4 sentences maximum. Just plain text, no markdown.
     :param int max_num_documents: The maximum number of documents of the hybrid search to return. If cannot be easily determined from the context of the conversation then the default is 8. Maximum is 10, minimum is 1.
-    :param str user_id: current user id
-    :param AsyncSession session: current database session
     """
     service = KnowledgeBaseService()
     result = await service.search_documents(
@@ -33,4 +31,4 @@ async def knowledge_base_tool(query_text: str, max_num_documents: int, state: An
     for doc in result.documents:
         doc.file_path = "/".join(doc.file_path.split("/")[1:])
 
-    return result
+    return result.model_dump_json()
