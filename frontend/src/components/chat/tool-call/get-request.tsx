@@ -1,6 +1,7 @@
+import { IconBrowser, IconLoader2 } from "@tabler/icons-react"
+
 import { cn } from "@/lib/utils"
 import { ToolCallMessageProps } from "."
-import { IconBrowser, IconLoader2 } from "@tabler/icons-react"
 
 export default function GetRequestTool({ name, args, isLast, isStreaming }: ToolCallMessageProps) {
   const url = args.url as string
