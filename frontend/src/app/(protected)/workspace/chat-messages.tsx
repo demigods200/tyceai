@@ -41,15 +41,19 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     initialScroll.current = false
   }, [messages])
 
-  const lastEmptyMsg = messages.findLastIndex((msg) => !msg.content)
+  const toolNames = Object.fromEntries(
+    messages
+      .filter((message) => message.role === "assistant")
+      .flatMap((message) => message.tool_calls?.map((tool) => [tool.id, tool.function.name]) ?? []),
+  )
 
   return (
     <ScrollArea
       className="flex-1"
       onScroll={(e) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
+        // 500 is threshold here
         if (clientHeight + scrollTop < scrollHeight - 500) {
-          // 500 is threshold here
           setShowScrollToBottom(true)
         } else {
           setShowScrollToBottom(false)
@@ -65,54 +69,19 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
         ) : isError ? (
           <div className="w-full p-4 rounded-2xl bg-red-300">There was some error loading your messages</div>
         ) : (
-          messages.map((message, index, messages) => {
-            let isLast = messages.length - 1 === index
-            if (lastEmptyMsg <= index && messages.length === index) {
-              isLast = true
-            }
-            if (lastEmptyMsg === messages.length - 1 && lastEmptyMsg === index + 1) {
-              isLast = true
-            }
-            const prevMsg = messages[index - 1]
-            let props: { name: string; args: Record<string, unknown> } | { toolResponseContent: string } = null
-            if (prevMsg) {
-              if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
-                props = {
-                  name: prevMsg.tool_calls.at(0).function.name,
-                  args: JSON.parse(prevMsg.tool_calls.at(0).function.arguments),
-                }
+          messages
+            .map((message) => {
+              if (message.role !== "tool") {
+                return message
               }
-              if (prevMsg.role === "tool") {
-                props = {
-                  toolResponseContent: prevMsg.content,
-                }
+              return {
+                ...message,
+                name: toolNames[message.tool_call_id],
               }
-            }
-            let messageType: "chat" | "edit" = "chat"
-
-            try {
-              if (typeof message.content === "object") {
-                messageType = "edit"
-              } else {
-                const content = JSON.parse(message.content)
-                if (typeof content === "object" && content.plan) {
-                  message.content = content
-                }
-              }
-            } catch {}
-
-            return (
-              // @ts-expect-error why?
-              <Message
-                key={message.id}
-                {...message}
-                {...props}
-                messageType={messageType}
-                isLast={isLast}
-                isStreaming={isStreaming}
-              />
-            )
-          })
+            })
+            .map((message, index) => (
+              <Message key={message.id} {...message} isLast={messages.length - 1 === index} isStreaming={isStreaming} />
+            ))
         )}
       </div>
       <Button
@@ -121,7 +90,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
         tabIndex={showScrollToBottom ? 0 : -1}
         className={cn(
           "group rounded-full overflow-clip size-8 focus-visible:w-[calc(13ch_+_2rem)] focus-visible:px-2 hover:w-[calc(13ch_+_2rem)] hover:px-2 absolute bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease-in-out",
-          !showScrollToBottom && "translate-y-[300%]",
+          (!showScrollToBottom || messages.length === 0) && "translate-y-[300%]",
         )}
         onClick={() => {
           scrollRef.current.lastElementChild.scrollIntoView({ block: "end" })
