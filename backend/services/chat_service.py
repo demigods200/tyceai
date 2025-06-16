@@ -19,9 +19,8 @@ from config import settings
 from db.models import Chat, ChatMessage, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
-from services.tools import ToolDefinition
 from tools.knowledge_base import knowledge_base_tool
-from tools.utils import function_to_tool_schema
+from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.logger import TokenUsageLogger
 from utils.users import SupabaseUser
@@ -563,7 +562,7 @@ Title:"""
                     doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
                     text_documents.append(doc_str)
 
-        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's question."
+        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
 
         return UserMessage(
             role="user",

@@ -7,59 +7,75 @@ from pathlib import Path
 from uuid import UUID
 
 import boto3
-import cohere
 import numpy as np
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
+from jinja2 import Template
+from litellm import embedding
+from openai import OpenAI
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from db.models import KnowledgeBaseDocument
-from db.session import engine
+from db.models import EmbeddingChunk, KnowledgeBaseDocument
+from db.session import engine, get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
+    RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
 from models.s3 import S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
-from utils.constants import EMBEDDING_DIMENSION, MAX_PDF_KB_PAGES
+from utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
 from utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 
 logger = logging.getLogger(__name__)
 
 
 class KnowledgeBaseService:
-    def __init__(self, file_extraction: FileExtraction = FileExtraction(), k: int = 60, initial_limit: int = 20):
+    def __init__(
+        self,
+        file_extraction: FileExtraction = FileExtraction(),
+        k: int = 60,
+        initial_doc_limit: int = 20,
+        chunks_limit: int = 100,
+    ):
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
-        self.initial_limit = initial_limit  # number of results to fetch from each search method
-        self.co_client = cohere.ClientV2(api_key=settings.COHERE_API_KEY)
+        self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic search method
+        self.initial_doc_limit = (
+            initial_doc_limit  # number of results to fetch from keyword and semantic search separately
+        )
+        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
-    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[list[float]]:
+    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
-        Helper method to call Cohere embed API with retry logic.
+        Helper method to call litellm embed API with retry logic.
         Args:
             max_retries: Maximum number of retry attempts
             base_delay: Base delay in seconds between retries (will be exponentially increased)
-            **embed_kwargs: Arguments to pass to co_client.embed()
+            **embed_kwargs: Arguments to pass to litellm.embedding()
         """
         # TODO we should have a "retry" queue later for retry ingestion jobs
         last_exception = None
 
         for attempt in range(max_retries + 1):
             try:
-                response = self.co_client.embed(
-                    embedding_types=["float"], output_dimension=EMBEDDING_DIMENSION, **embed_kwargs
+                response = embedding(
+                    model="cohere/embed-v4.0",
+                    encoding_format="float",
+                    dimensions=EMBEDDING_DIMENSION,
+                    timeout=10,  # seconds
+                    **embed_kwargs,
                 )
-                return np.array(response.embeddings.float)
+                return [np.array(item["embedding"]) for item in response["data"]]
             except Exception as e:
                 last_exception = e
 
@@ -67,20 +83,14 @@ class KnowledgeBaseService:
                     # Calculate delay with exponential backoff
                     delay = base_delay * (2**attempt)
                     logger.warning(
-                        f"Cohere embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
+                        f"LiteLLM embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
                         f"Retrying in {delay} seconds..."
                     )
                     time.sleep(delay)
                 else:
-                    logger.error(f"Cohere embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
+                    logger.error(f"LiteLLM embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
 
-        raise Exception(f"Cohere embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
-
-    def embed_texts(self, texts: list[str], model_name: str = "embed-v4.0") -> list[list[float]]:
-        return self._embed_with_retry(model=model_name, texts=texts, input_type="search_document")
-
-    def embed_images(self, image_uris: list[str], model_name: str = "embed-v4.0") -> list[list[float]]:
-        return self._embed_with_retry(model=model_name, images=image_uris, input_type="image")
+        raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
     async def upload_and_ingest_document(self, user_id: UUID, force: bool, path: str, file: UploadFile) -> str:
         """Upload a document to S3 and ingest it into the knowledge base."""
@@ -95,8 +105,10 @@ class KnowledgeBaseService:
         if file.filename.endswith(".pdf"):
             reader = PdfReader(file.file)
             num_pages = len(reader.pages)
-            if num_pages > MAX_PDF_KB_PAGES:
-                raise HTTPException(status_code=400, detail=f"We only support PDFs up to {MAX_PDF_KB_PAGES} pages.")
+            if num_pages > MAX_COHERE_BATCH_SIZE:
+                raise HTTPException(
+                    status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
+                )
             file.file.seek(0)
 
         try:
@@ -165,47 +177,97 @@ class KnowledgeBaseService:
             logger.error(e, exc_info=True)
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
-    async def ingest_document(self, session: AsyncSession, file: UploadFile, s3_key: str) -> None:
+    async def _save_document_with_tsvector(self, s3_key: str, file_name: str, text_content: str) -> int:
+        """Save document metadata with computed FTS to the database."""
+        async with get_db_session() as session:
+            # Compute TSVECTOR for full document
+            # TODO: extend to multi-lingual support
+            fts_result = await session.execute(
+                text("SELECT to_tsvector('english', :content)"), {"content": text_content}
+            )
+            computed_fts = fts_result.scalar()
+
+            document_stmt = insert(KnowledgeBaseDocument).values(
+                file_path=s3_key,
+                file_name=file_name,
+                fts=computed_fts,
+            )
+
+            document_stmt = document_stmt.on_conflict_do_update(
+                index_elements=[KnowledgeBaseDocument.file_path],
+                # added updated_at manually because onupdate values don't work with ON CONFLICT DO UPDATE
+                set_=dict(
+                    file_name=document_stmt.excluded.file_name,
+                    fts=document_stmt.excluded.fts,
+                    updated_at=datetime.now(),
+                ),
+            ).returning(KnowledgeBaseDocument.id)
+
+            result = await session.execute(document_stmt)
+            document_id = result.scalar()
+
+            if not document_id:
+                raise HTTPException(status_code=500, detail="Failed to save document metadata")
+
+            logger.info(f"Document metadata saved for {s3_key}, document_id: {document_id}")
+            return document_id
+
+    async def _save_chunks(self, document_id: int, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
+        async with get_db_session() as session:
+            try:
+                # Delete existing chunks for this document and then insert new chunks
+                await session.execute(
+                    delete(EmbeddingChunk).where(EmbeddingChunk.knowledge_base_document_id == document_id)
+                )
+
+                if contents and embeddings:
+                    chunk_rows = [
+                        {
+                            "knowledge_base_document_id": document_id,
+                            "content": content_chunk,  # This can now be None for PDFs
+                            "embedding": embedding_chunk,
+                            "chunk_index": i,
+                        }
+                        for i, (content_chunk, embedding_chunk) in enumerate(zip(contents, embeddings))
+                    ]
+
+                    await session.execute(insert(EmbeddingChunk).values(chunk_rows))
+
+            except Exception as e:
+                logger.error(f"Failed to ingest chunks for document_id {document_id}: {e}", exc_info=True)
+                raise
+                # TODO: Retry chunks later
+
+    async def ingest_document(self, file: UploadFile, s3_key: str) -> None:
         """Process and ingest a document into the knowledge base."""
         file_ext = Path(file.filename).suffix.lower()
-        # TODO: extrapolate to all contents with chunking
-        first_chunk = 0
 
         try:
             if file_ext == ".pdf":  # as images
                 extracted_contents = await extract_images(file)
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                embeddings = self.embed_images(base64_urls)
+                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
 
                 text_content = await extract_text_from_pdf(file)
-                contents = [text_content]
+                # For PDFs, we don't save the base64 content in chunks since we don't use it in search
+                splitted_chunks = [None] * len(embeddings)
             else:  # as markdown
-                extracted_contents = await self.file_extraction.extract_markdown(file)
-                embeddings = self.embed_texts(extracted_contents)
-                contents = extracted_contents
+                extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
+                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
+                splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
+                splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
+                embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
+                text_content = extracted_markdown
 
-            stmt = insert(KnowledgeBaseDocument).values(
-                file_path=s3_key,
-                file_name=file.filename,
-                content=contents[first_chunk],  # this column will be used to keyword search extraction
-                embedding=embeddings[first_chunk],
-            )
-            stmt = stmt.on_conflict_do_update(
-                index_elements=[KnowledgeBaseDocument.file_path],
-                # added updated_at manually here because onupdate values doesn't work with ON CONFLICT DO UPDATE
-                set_=dict(
-                    content=stmt.excluded.content,
-                    embedding=stmt.excluded.embedding,
-                    updated_at=datetime.now(),
-                ),
-            )
-            await session.execute(stmt)
-            await session.commit()
+            document_id = await self._save_document_with_tsvector(s3_key, file.filename, text_content)
+            if not document_id:
+                logger.error(f"Invalid document_id: {document_id} - cannot save chunks")
+                return
+            await self._save_chunks(document_id, splitted_chunks, embeddings)
 
         except Exception as e:
-            await session.rollback()
             logger.error(f"Failed to ingest document {s3_key}: {e}", exc_info=True)
-            raise  # Re-raise the exception so the background job fails and can be retried
+            raise
 
     async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> list[str]:
         s3_client = boto3.client(
@@ -241,7 +303,7 @@ class KnowledgeBaseService:
                     file=BytesIO(file_content),  # Get just the filename from the S3 key
                 )
 
-                await self.ingest_document(session, file, key)
+                await self.ingest_document(file, key)
                 doc_file_paths.append(key)
                 print(f"Successfully ingested document from S3 key: {key}")
             except Exception as e:
@@ -271,26 +333,147 @@ class KnowledgeBaseService:
         result = await session.scalar(query)
         return result
 
+    async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
+        """
+        Fetch full content for documents by aggregating their chunks.
+        For PDF files, content is set to empty string since they're processed as images.
+
+        Args:
+            session: Database session
+            closest_documents: List of documents from hybrid search with id, file_path, score, file_name
+
+        Returns:
+            List of documents with aggregated content added
+        """
+        if not closest_documents:
+            return []
+
+        document_ids = [doc["id"] for doc in closest_documents]
+
+        # Simple query to aggregate all chunks per document
+        content_query = text(
+            """
+            SELECT
+                d.id,
+                STRING_AGG(ec.content, ' ' ORDER BY ec.chunk_index) AS aggregated_content
+            FROM knowledge_base_documents d
+            LEFT JOIN embedding_chunk ec ON d.id = ec.knowledge_base_document_id
+            WHERE d.id = ANY(:document_ids)
+            GROUP BY d.id
+        """
+        )
+
+        content_result = await session.execute(content_query, {"document_ids": document_ids})
+        content_mapping = {row.id: row.aggregated_content or "" for row in content_result.mappings()}
+
+        documents_with_content = []
+        for doc in closest_documents:
+            # PDF files are processed as images for the LLM, not as markdown, therefore we set content=""
+            is_pdf = doc["file_name"].lower().endswith(".pdf")
+            doc_content = "" if is_pdf else content_mapping.get(doc["id"], "")
+
+            documents_with_content.append(
+                {
+                    "file_path": doc["file_path"],
+                    "id": doc["id"],
+                    "score": doc["score"],
+                    "file_name": doc["file_name"],
+                    "content": doc_content,
+                }
+            )
+
+        return documents_with_content
+
+    async def _llm_rerank_documents(self, documents: list[dict], query_text: str) -> list[dict]:
+        """
+        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents.
+
+        Args:
+            documents: List of document mappings from the hybrid search
+            query_text: Original search query
+
+        Returns:
+            Re-ranked list of documents
+        """
+        # TODO: re-rank on chunks instead of whole document, requires contextual retrieval
+        prompt_template = Template(
+            """
+<retrieved_documents>
+{%- for doc in documents %}
+    <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
+        <content>{{ doc.content }}</content>
+    </document>
+{%- endfor %}
+</retrieved_documents>
+
+<query>
+{{ query }}
+</query>
+
+I provided you with the full markdown contents of several documents that an external system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+"""
+        )
+
+        prompt = prompt_template.render(
+            documents=documents,
+            query=query_text,
+        )
+
+        # TODO: restrict the context window size
+        response = self.openai_client.beta.chat.completions.parse(
+            model="gpt-4.1-mini",
+            messages=[
+                {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
+                {"role": "user", "content": prompt},
+            ],
+            response_format=RankedDocuments,
+        )
+        ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
+        doc_map = {str(doc["id"]): doc for doc in documents}
+        ranked_documents = [doc_map[doc_id] for doc_id in ranked_document_ids if doc_id in doc_map]
+
+        return ranked_documents
+
     async def search_documents(
         self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> SearchKnowledgeBaseResponse:
+        """
+        Hybrid search with chunking and re-ranking:
+        1) Fetch n relevant documents
+          (i) Fetch k closest chunks to the query embedding
+          (ii) Fetch documents from the k chunks
+          (iii) Fetch documents based on keyword search
+          (iv) Fuse/merge results with RRF
+        2) Fetch full document contents across all chunks from n documents
+        3) Rerank documents with LLM
+        """
         try:
-            query_embedding = self.embed_texts([query.query_text])[0]
+            query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
         except Exception as e:
             logger.error(f"Failed to embed search query: {e}", exc_info=True)
             raise HTTPException(
                 status_code=502, detail="Search service temporarily unavailable. Please try again later."
             )
 
+        # TODO: Add weight to semantic vs. keyword search
         hybrid_query = text(
             """
-            WITH semantic_search AS (
+            WITH semantic_chunks AS (
+                SELECT d.file_path,
+                    ec.embedding <=> :query_embedding AS distance
+                FROM embedding_chunk ec
+                JOIN knowledge_base_documents d ON ec.knowledge_base_document_id = d.id
+                WHERE d.file_path LIKE :user_id
+                ORDER BY ec.embedding <=> :query_embedding
+                LIMIT :chunks_limit
+            ),
+            semantic_search AS (
                 SELECT file_path,
-                    RANK() OVER (ORDER BY embedding <=> :query_embedding) AS rank
-                FROM knowledge_base_documents
-                WHERE file_path LIKE :user_id
-                ORDER BY embedding <=> :query_embedding
-                LIMIT :initial_limit
+                    RANK() OVER (ORDER BY MIN(distance)) AS rank
+                FROM semantic_chunks
+                GROUP BY file_path
+                ORDER BY MIN(distance)
+                LIMIT :initial_doc_limit
             ),
             keyword_search AS (
                 SELECT file_path,
@@ -298,7 +481,7 @@ class KnowledgeBaseService:
                 FROM knowledge_base_documents, plainto_tsquery('english', :query) query
                 WHERE fts @@ query AND file_path LIKE :user_id
                 ORDER BY ts_rank_cd(fts, query) DESC
-                LIMIT :initial_limit
+                LIMIT :initial_doc_limit
             ),
             ranked_results AS (
                 SELECT
@@ -308,34 +491,47 @@ class KnowledgeBaseService:
                 FROM semantic_search
                 FULL OUTER JOIN keyword_search ON semantic_search.file_path = keyword_search.file_path
                 ORDER BY score DESC
-                LIMIT :limit
+                LIMIT :final_doc_limit
             )
             SELECT
                 r.file_path,
                 d.id,
                 r.score,
-                d.file_name,
-                d.content
+                d.file_name
             FROM ranked_results r
             JOIN knowledge_base_documents d ON r.file_path = d.file_path
             ORDER BY r.score DESC
         """
         )
-
-        result = await session.execute(
+        closest_documents_stmt = await session.execute(
             hybrid_query,
             {
                 "query": query.query_text,
                 "query_embedding": query_embedding,
                 "k": self.k,
                 "user_id": user_id + "/%",
-                "initial_limit": self.initial_limit,
-                "limit": query.n_documents,
+                "chunks_limit": self.chunks_limit,
+                "initial_doc_limit": self.initial_doc_limit,
+                "final_doc_limit": query.max_num_documents * 2,
             },
         )
 
-        documents = result.mappings().all()
-        return SearchKnowledgeBaseResponse(documents=list(documents))
+        closest_documents = closest_documents_stmt.mappings().all()
+
+        if not closest_documents:
+            logger.info("No documents found in hybrid search")
+            return SearchKnowledgeBaseResponse(documents=[])
+
+        documents_with_content = await self._fetch_documents_content(session, closest_documents)
+
+        if not documents_with_content:
+            logger.info("No document content fetched")
+            return SearchKnowledgeBaseResponse(documents=[])
+
+        reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
+        ranked_documents = reranked_documents[: query.max_num_documents]
+
+        return SearchKnowledgeBaseResponse(documents=ranked_documents)
 
     async def list_documents(
         self,
@@ -447,15 +643,10 @@ class KnowledgeBaseService:
 
 def ingest_document_job(file_copy: UploadFile, s3_key: str):
     """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
-    session_maker = async_sessionmaker(engine, expire_on_commit=False)
-    session = session_maker()
     try:
         knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(session, file_copy, s3_key))
+        asyncio.run(knowledge_base_service.ingest_document(file_copy, s3_key))
         logger.info(f"Background ingestion job for {s3_key} completed successfully.")
     except Exception as e:
         logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
         # Don't re-raise here - let the job fail and potentially be retried by the scheduler
-    finally:
-        # Ensure session is properly closed
-        asyncio.run(session.close())
