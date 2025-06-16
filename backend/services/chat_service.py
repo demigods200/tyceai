@@ -471,7 +471,6 @@ class ChatService:
         tool_message = ChatMessage(
             role="tool",
             id=message.get("id"),
-            name=message.get("name"),
             content=message.get("content", ""),
             tool_call_id=message.get("tool_call_id", ""),
             chat_id=chat_id,
