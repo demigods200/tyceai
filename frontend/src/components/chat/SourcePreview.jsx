@@ -1,13 +1,16 @@
 "use client"
 
 import { useMemo } from "react"
+import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { IconChevronRight, IconDownload, IconFileText, IconPlus } from "@tabler/icons-react"
+import { IconChevronRight, IconDownload, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
 export default function SourcePreview({ children }) {
+  const { download, isDownloading, variables } = useDownloadFile()
+
   const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)
 
   const getFilename = (path) => {
@@ -75,8 +78,14 @@ export default function SourcePreview({ children }) {
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
+                    onClick={() => download([source])}
+                    disabled={isDownloading && variables.includes(source)}
                     aria-label={`Download source ${getFilename(source)}`}>
-                    <IconDownload className="h-4 w-4" />
+                    {isDownloading && variables.includes(source) ? (
+                      <IconLoader2 className="animate-spin size-4" />
+                    ) : (
+                      <IconDownload className="size-4" />
+                    )}
                     <span>Download</span>
                   </Button>
                 </div>

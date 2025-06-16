@@ -10,7 +10,7 @@ export default function KnowledgeBaseTool({ name, args, isLast, isStreaming }: T
     <div
       className={cn(
         "flex items-start gap-4 w-full p-4 pb-0 bg-white backdrop-blur-sm",
-        isLast && "min-h-[calc(100dvh_-_350px)]",
+        isLast && "min-h-[calc(100dvh_-_300px)]",
       )}>
       <Accordion type="single" collapsible>
         <AccordionItem value={name} className="border-b-0">

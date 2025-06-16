@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncGenerator, Callable
-from typing import Any
+from typing import Any, TypedDict
 
 from openai.types.chat import ChatCompletionToolParam
 
@@ -18,6 +18,11 @@ typemap = {
 
 
 logger = logging.getLogger(__name__)
+
+
+class ToolDefinition(TypedDict):
+    type: str
+    function: dict
 
 
 def function_to_tool_schema(fn: Callable[..., Any], ignore: list[str] | None = None) -> ChatCompletionToolParam:
@@ -78,7 +83,7 @@ async def execute_tool_calls(
         fn = tool_registry.get(call["function"]["name"])
         if not fn:
             raise Exception(
-                f"OpenAI tool {call["function"]["name"]} not found, Check if you have registered the tools in tools/registry.py"
+                f"OpenAI tool {call['function']['name']} not found, Check if you have registered the tools in tools/registry.py"
             )
 
         args = json.loads(call["function"]["arguments"])

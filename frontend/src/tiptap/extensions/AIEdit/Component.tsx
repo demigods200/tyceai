@@ -10,8 +10,12 @@ export default function Component(props: NodeViewProps) {
   const { getPos, editor, updateAttributes, node } = props
   const ref = useRef<React.ComponentRef<"div">>(null)
 
+  const showInline = node.attrs.operation_type === "replace" && node.attrs.changes.startsWith("<p")
+  const isListItem = showInline && editor.$pos(getPos()).node.type.name === "listItem"
+
   useLayoutEffect(() => {
     ref.current.querySelectorAll("del").forEach((del) => {
+      del.onclick = (e) => e.preventDefault()
       del.contentEditable = "false"
     })
   }, [])
@@ -21,26 +25,63 @@ export default function Component(props: NodeViewProps) {
       tabIndex={0}
       id={node.attrs["data-ai-edit-id"]}
       className={cn(
-        "group relative border border-black/10 p-2 scroll-mb-40 scroll-mt-48 rounded-2xl my-2 transition-all z-0",
+        "group relative border border-transparent scroll-mb-40 scroll-mt-48 rounded-2xl -my-2 transition-all z-0",
         "peer",
-        "hover:not-[peer:hover]:z-1 hover:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] hover:rounded-br-none",
-        "focus-within:z-1 focus-within:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] focus-within:rounded-br-none focus-within:border-blue-300 focus-visible:ring-transparent",
+        "hover:not-[peer:hover]:z-20",
+        "focus-within:z-1 focus-within:border-primary focus-visible:ring-transparent",
+        !showInline && "-mx-4",
+        showInline && "border-neutral-300 hover:rounded-br-none focus-within:rounded-br-none",
+        isListItem && "inline-block min-w-full",
       )}>
+      {showInline ? (
+        <div
+          ref={ref}
+          className={cn(
+            "min-w-full [&_ins]:bg-green-200 [&_ins]:no-underline [&_del]:bg-red-200 [&_del]:no-underline focus-within:outline-0 px-4",
+            "[&_td:has(ins:only-child)]:bg-green-200 [&_td:has(del:only-child)]:bg-red-200 [&_th:has(ins:only-child)]:bg-green-200! [&_th:has(del:only-child)]:bg-red-200!",
+          )}
+          contentEditable
+          onBlur={(e) => updateAttributes({ changes: e.currentTarget.innerHTML })}
+          dangerouslySetInnerHTML={{ __html: node.attrs.changes }}
+        />
+      ) : (
+        <>
+          {["delete", "replace"].includes(node.attrs.operation_type) && (
+            <div
+              ref={ref}
+              className={cn(
+                "ProseMirror bg-red-200 rounded-2xl focus-within:outline-0 [*]:border [*]:border-transparent px-4 py-2",
+                node.attrs.operation_type === "replace" && "rounded-b-none",
+              )}
+              contentEditable={false}
+              onBlur={(e) => updateAttributes({ deletion: e.currentTarget.innerHTML })}
+              dangerouslySetInnerHTML={{ __html: node.attrs.deletion }}
+            />
+          )}
+          {node.attrs.addition && (
+            <div
+              ref={ref}
+              className={cn(
+                "ProseMirror bg-green-200 rounded-2xl focus-within:outline-0 [*]:border [*]:border-transparent px-4 py-2",
+
+                node.attrs.operation_type === "replace" && "rounded-t-none",
+              )}
+              contentEditable
+              onBlur={(e) => updateAttributes({ addition: e.currentTarget.innerHTML })}
+              dangerouslySetInnerHTML={{ __html: node.attrs.addition }}
+            />
+          )}
+        </>
+      )}
       <div
-        ref={ref}
         className={cn(
-          "w-full ProseMirror [&_ins]:bg-green-200 [&_ins]:no-underline [&_del]:bg-red-200 [&_del]:no-underline focus-within:outline-0 px-6",
-          "[&_td:has(ins:only-child)]:bg-green-200 [&_td:has(del:only-child)]:bg-red-200 [&_th:has(ins:only-child)]:bg-green-200! [&_th:has(del:only-child)]:bg-red-200!",
-        )}
-        contentEditable
-        onBlur={(e) => updateAttributes({ changes: e.currentTarget.innerHTML })}
-        dangerouslySetInnerHTML={{ __html: node.attrs.changes }}
-      />
-      <div
-        className={cn(
-          "border border-black/10 absolute top-full right-[-1px] font-inter hidden max-w-min items-center gap-2 p-2 ml-auto tabular-nums animate-in slide-in-from-top-2 fade-in transition-all rounded-b-2xl border-t-[#FBFBFB]! bg-[#FBFBFB]",
-          "group-hover:z-1 group-hover:flex group-hover:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)]",
-          "group-focus-within:z-1 group-focus-within:flex group-focus-within:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] group-focus-within:border-blue-300",
+          "border border-transparent absolute top-full right-[-1px] font-inter hidden max-w-min items-center gap-2 p-2 ml-auto tabular-nums animate-in slide-in-from-top-2 fade-in transition-all rounded-b-2xl",
+          "group-hover:z-1 group-hover:flex",
+          "group-focus-within:z-1 group-focus-within:flex",
+          showInline && "bg-[#fbfbfb] rounded-b-2xl border-black/10 border-t-[#FBFBFB]! ",
+          showInline && "group-hover:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)]",
+          showInline &&
+            "group-focus-within:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] group-focus-within:border-blue-300",
         )}>
         <Button
           variant="ghost"

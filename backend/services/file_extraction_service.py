@@ -9,6 +9,7 @@ from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
 from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
+from langchain.text_splitter import RecursiveCharacterTextSplitter
 
 from models.tiptap.node import Document
 from services.document_parser.parser import DocumentParser
@@ -41,7 +42,12 @@ class FileExtraction:
             logger.info(f"Initializing pipeline for format: {format}")
             self.doc_converter.initialize_pipeline(format)
 
-    async def extract_markdown(self, file: UploadFile) -> list[str]:
+        num_chunk_sentences = 20
+        num_chars_per_sentence = 50
+        self.chunk_size = num_chunk_sentences * num_chars_per_sentence
+        self.chunk_overlap = self.chunk_size // 4
+
+    async def extract_markdown_from_file(self, file: UploadFile) -> str:
         """
         Extracts Markdown from various file types.
 
@@ -49,21 +55,20 @@ class FileExtraction:
             file: The uploaded file object.
 
         Returns:
-            A list containing the extracted text/Markdown string(s).
-            Usually a list with a single element, but future-proofed.
+            A string containing the extracted text/Markdown string.
         """
         if not file.filename:
             logger.error("File provided to extract_markdown has no filename.")
-            return []
+            return ""
 
         file_ext = Path(file.filename).suffix.lower()
         await file.seek(0)
         file_content = await file.read()
 
-        extracted_markdown_list: list[str] = []
+        document_markdown: str = ""
         try:
             if file_ext in self.non_convertible_extensions:
-                extracted_markdown_list.append(file_content.decode("utf-8"))
+                document_markdown = file_content.decode("utf-8")
 
             elif file_ext == f".{TyceFile.Document}" or file_ext == f".{TyceFile.DocumentTemplate}":
                 try:
@@ -73,7 +78,7 @@ class FileExtraction:
                         markdown_content_str = document.get_markdown()
                     else:
                         markdown_content_str = ""
-                    extracted_markdown_list.append(markdown_content_str)
+                    document_markdown = markdown_content_str
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
@@ -90,7 +95,7 @@ class FileExtraction:
                         logger.error(f"Docling conversion returned empty result for {file.filename}")
                         raise HTTPException(status_code=500, detail="Document conversion failed (empty result)")
                     markdown_content_str = conv_results.document.export_to_markdown()
-                    extracted_markdown_list.append(markdown_content_str)
+                    document_markdown = markdown_content_str
                 finally:
                     os.unlink(temp_file_path)
 
@@ -105,7 +110,7 @@ class FileExtraction:
             logger.error(f"Unexpected error extracting markdown from {file.filename}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Internal server error during file extraction")
 
-        return extracted_markdown_list
+        return document_markdown.strip()
 
     async def extract_html(self, file: UploadFile) -> list[str]:
         """
@@ -180,3 +185,10 @@ class FileExtraction:
             raise HTTPException(status_code=500, detail="Internal server error during file extraction")
 
         return extracted_html_list
+
+    async def split_into_chunks(self, str: str) -> list[str]:
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=self.chunk_size, chunk_overlap=self.chunk_overlap, separators=["\n\n", "\n", " ", ""]
+        )
+        chunks: list[str] = text_splitter.split_text(str)
+        return chunks

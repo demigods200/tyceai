@@ -14,7 +14,7 @@ class DeleteKnowledgeBaseRequest(BaseModel):
 
 class SearchKnowledgeBaseRequest(BaseModel):
     query_text: str
-    n_documents: int
+    max_num_documents: int
 
 
 class KnowledgeBaseDocumentResponse(BaseModel):
@@ -28,6 +28,13 @@ class KnowledgeBaseDocumentResponse(BaseModel):
 
 class SearchKnowledgeBaseResponse(BaseModel):
     documents: list[KnowledgeBaseDocumentResponse]
+
+
+class RankedDocuments(BaseModel):
+    final_document_ids: list[str] = Field(
+        ...,
+        description="The ids of the documents that are relevant to the user's query. They must be sorted by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.",
+    )
 
 
 class ListDocumentsSortBy(str, Enum):
