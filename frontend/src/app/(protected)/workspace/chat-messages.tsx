@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { ChatMessage, ToolMessage } from "@/types/chat"
+import { ChatMessage } from "@/types/chat"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
@@ -41,13 +41,19 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     initialScroll.current = false
   }, [messages])
 
+  const toolNames = Object.fromEntries(
+    messages
+      .filter((message) => message.role === "assistant")
+      .flatMap((message) => message.tool_calls?.map((tool) => [tool.id, tool.function.name]) ?? []),
+  )
+
   return (
     <ScrollArea
       className="flex-1"
       onScroll={(e) => {
         const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
+        // 500 is threshold here
         if (clientHeight + scrollTop < scrollHeight - 500) {
-          // 500 is threshold here
           setShowScrollToBottom(true)
         } else {
           setShowScrollToBottom(false)
@@ -64,16 +70,18 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
           <div className="w-full p-4 rounded-2xl bg-red-300">There was some error loading your messages</div>
         ) : (
           messages
-            .map((message, index) => {
-              return (
-                <Message
-                  key={message.id}
-                  {...message}
-                  isLast={messages.length - 1 === index}
-                  isStreaming={isStreaming}
-                />
-              )
+            .map((message) => {
+              if (message.role !== "tool") {
+                return message
+              }
+              return {
+                ...message,
+                name: toolNames[message.tool_call_id],
+              }
             })
+            .map((message, index) => (
+              <Message key={message.id} {...message} isLast={messages.length - 1 === index} isStreaming={isStreaming} />
+            ))
         )}
       </div>
       <Button
@@ -82,7 +90,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
         tabIndex={showScrollToBottom ? 0 : -1}
         className={cn(
           "group rounded-full overflow-clip size-8 focus-visible:w-[calc(13ch_+_2rem)] focus-visible:px-2 hover:w-[calc(13ch_+_2rem)] hover:px-2 absolute bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease-in-out",
-          !showScrollToBottom && "translate-y-[300%]",
+          (!showScrollToBottom || messages.length === 0) && "translate-y-[300%]",
         )}
         onClick={() => {
           scrollRef.current.lastElementChild.scrollIntoView({ block: "end" })

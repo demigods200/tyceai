@@ -59,7 +59,7 @@ function AssistantMessage({ content, tool_calls, isLast, isStreaming }: Assistan
         <div
           className={cn(
             "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white @container",
-            isLast && tool_calls.length === 0 && "min-h-[calc(100dvh_-_320px)]",
+            isLast && tool_calls?.length === 0 && "min-h-[calc(100dvh_-_320px)]",
           )}>
           <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">
             <div>
@@ -68,7 +68,7 @@ function AssistantMessage({ content, tool_calls, isLast, isStreaming }: Assistan
           </div>
         </div>
       )}
-      {tool_calls.map((tool, idx) => (
+      {tool_calls?.map((tool, idx) => (
         <ToolCallMessage
           key={tool.id ?? idx}
           name={tool.function.name}

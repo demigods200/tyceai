@@ -4,7 +4,7 @@ from langchain_core.tools import InjectedToolArg, tool
 from langgraph.prebuilt import InjectedState
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agent.state import CustomState
+from agent.state import AgentState
 from models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from services.knowledge_base_service import KnowledgeBaseService
 
@@ -14,7 +14,7 @@ def format_document(document: KnowledgeBaseDocumentResponse):
 
 
 @tool
-async def knowledge_base_tool(query_text: str, n_documents: int, state: Annotated[CustomState, InjectedState]):
+async def knowledge_base_tool(query_text: str, n_documents: int, state: Annotated[AgentState, InjectedState]):
     """
     Knowledge Base is a database of documents of a company's past projects. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search is based on the `query_text` which is information about this new project that user is trying to generate a contract for. This information `query_text` is extracted from user's messages from the current chat thread/history about the project. User can also specify how many documents they are searching for which will be the `n_documents` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply that they need to specify proper query to search information.
     Make the answers concise and readable. Use numbering, lists or paragraph to make the content easily digestible.

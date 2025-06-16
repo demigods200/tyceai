@@ -9,7 +9,7 @@ export default function DuckDuckGoTool({ name, args, isLast, isStreaming }: Tool
   return (
     <div
       className={cn(
-        "flex items-start gap-4 w-full p-4 pb-0 bg-white backdrop-blur-sm",
+        "flex items-start w-full p-4 pb-0 bg-white backdrop-blur-sm",
         isLast && "min-h-[calc(100dvh_-_350px)]",
       )}>
       <div className="flex text-sm gap-2 items-center text-gray-600 pb-2">

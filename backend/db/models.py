@@ -97,7 +97,6 @@ class ChatMessage(Base):
     tool_calls: Mapped[list[dict]] = mapped_column(JSON, nullable=True)
 
     # for role="tool" message
-    name: Mapped[str] = mapped_column(nullable=True)  # name of tool
     tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call
 
 

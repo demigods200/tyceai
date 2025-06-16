@@ -9,9 +9,8 @@ from typing import Annotated, Any, Literal
 import boto3
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolCall, ToolMessage
 from langchain_core.runnables.schema import EventData
-from pydantic import BaseModel
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
@@ -23,7 +22,6 @@ from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
-from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
 from utils.logger import CreditUsedLogger
@@ -341,17 +339,28 @@ async def send_message(
             detail="Failed to process user message",
         )
 
+    def transform_tool(tool: ToolCall):
+        return {
+            "id": tool["id"],
+            "type": "function",
+            "function": {
+                "name": tool["name"],
+                "arguments": tool["args"],
+            },
+        }
+
     async def event_generator() -> AsyncGenerator[list[dict[str, Any]], None]:
         messages = await chat_service.enhance_messages_content_with_attachments(chat_messages)
         formatted_messages = chat_service.format_messages_for_langchain(messages)
         response = agent.astream_events(
             {
                 "user_id": current_user.id,
+                "username": current_user.user_metadata.get("name", ""),
                 "session": session,
                 "messages": formatted_messages,
             },
             include_types=["chat_model", "tool"],
-            config={"configurable": {"thread_id": chat_id}, "recursion_limit": 100},
+            config={},
         )
         first = True
         async for event in response:
@@ -370,19 +379,7 @@ async def send_message(
                         "id": gathered.id.removeprefix("run--"),
                         "role": "assistant",
                         "content": gathered.content,
-                        "tool_calls": list(
-                            map(
-                                lambda x: {
-                                    "function": {
-                                        "id": x["id"],
-                                        "type": x["type"],
-                                        "name": x["name"],
-                                        "arguments": x["args"],
-                                    }
-                                },
-                                gathered.tool_calls,
-                            )
-                        ),
+                        "tool_calls": list(map(transform_tool, gathered.tool_calls)),
                     }
                 ]
             elif event_name == "on_chat_model_end":
@@ -393,19 +390,7 @@ async def send_message(
                     chat_id,
                     {
                         "content": assistant.content,
-                        "tool_calls": list(
-                            map(
-                                lambda x: {
-                                    "function": {
-                                        "id": x["id"],
-                                        "type": x["type"],
-                                        "name": x["name"],
-                                        "arguments": x["args"],
-                                    }
-                                },
-                                assistant.tool_calls,
-                            )
-                        ),
+                        "tool_calls": list(map(transform_tool, assistant.tool_calls)),
                     },
                 )
             elif event_name == "on_tool_end":
@@ -427,7 +412,6 @@ async def send_message(
                     {
                         "id": tool.id,
                         "role": "tool",
-                        "name": tool.name,
                         "tool_call_id": tool.tool_call_id,
                         "content": tool.content,
                     }
