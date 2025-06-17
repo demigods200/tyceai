@@ -1,4 +1,5 @@
 from enum import Enum
+from pathlib import Path
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -35,7 +36,7 @@ class S3Folder(str, Enum):
 
     @classmethod
     def validate_extension(cls, filename: str, folder: str) -> bool:
-        extension = filename.split(".")[-1].lower() if "." in filename else ""
+        extension = Path(filename).suffix.lstrip(".").lower()
         allowed_extensions = cls.get_extensions(folder)
         return not allowed_extensions or extension in allowed_extensions
 
