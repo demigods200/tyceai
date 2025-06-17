@@ -195,13 +195,13 @@ class Edit(BaseModel):
 
 
 class Edits(BaseModel):
-    # plan: str = Field(description=plan_prompt)
-    # plan_explanation: str = Field(
-    # description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"
-    # )
+    plan: str = Field(description=plan_prompt)
+    plan_explanation: str = Field(
+        description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"
+    )
     edits: list[Edit] = Field(
         description="You will Follow the plan carefully. If you have to add/update multiple nodes, paragraph, or block create separate edits for each. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. Follow the document_context structure while creating edits. Each node can only have one content"
     )
-    # explanation: str = Field(
-    #     description="Reflect on the plan explanation based on edits in first person view. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"
-    # )
+    explanation: str = Field(
+        description="Reflect on the plan explanation based on edits in first person view. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"
+    )
