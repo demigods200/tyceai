@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
-import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
+import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import {
   IconArrowDown,
   IconArrowUp,

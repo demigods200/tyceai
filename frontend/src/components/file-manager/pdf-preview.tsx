@@ -1,4 +1,4 @@
-import { getDownloadUrl } from "@/services/s3Service"
+import { getDownloadUrl } from "@/services/allServices"
 import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "../ui/button"

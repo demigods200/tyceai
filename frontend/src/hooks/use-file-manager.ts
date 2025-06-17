@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/s3Service"
+import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 

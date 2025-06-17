@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { S3Folder } from "@/services/s3Service"
+import { S3Folder } from "@/services/allServices"
 import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 

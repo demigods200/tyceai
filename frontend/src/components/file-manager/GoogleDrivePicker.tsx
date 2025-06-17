@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 
 import "@googleworkspace/drive-picker-element"
 
-import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
+import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import mime from "mime"
 
 /**

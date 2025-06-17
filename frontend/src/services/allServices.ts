@@ -154,8 +154,7 @@ export async function downloadFiles(keys: string[]) {
     .blob()
 }
 
-
-export async function convertFileToMarkdown(filePath: string): Promise<string> {
+export async function convertFileToFormat(filePath: string, toFormat: "markdown" | "html"): Promise<string> {
   const { url } = await getDownloadUrl(filePath, true)
 
   // Fetch the file content
@@ -167,27 +166,9 @@ export async function convertFileToMarkdown(filePath: string): Promise<string> {
   const fileName = filePath.split("/").at(-1) || "file"
   formData.append("file", fileBlob, fileName)
 
-  const response = await apiClient.post("document/convert-to-markdown", {
+  const response = await apiClient.post("document/convert-to-format", {
     body: formData,
-  })
-
-  return await response.text()
-}
-
-export async function convertFileToHtml(filePath: string): Promise<string> {
-  const { url } = await getDownloadUrl(filePath, true)
-
-  // Fetch the file content
-  const fileResponse = await fetch(url)
-  const fileBlob = await fileResponse.blob()
-
-  // Create FormData to send to conversion endpoint
-  const formData = new FormData()
-  const fileName = filePath.split("/").at(-1) || "file"
-  formData.append("file", fileBlob, fileName)
-
-  const response = await apiClient.post("document/convert-to-html", {
-    body: formData,
+    searchParams: { toFormat }
   })
 
   return await response.text()

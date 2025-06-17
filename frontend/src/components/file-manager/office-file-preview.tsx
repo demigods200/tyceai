@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-import { convertFileToMarkdown, convertFileToHtml } from "@/services/s3Service"
+import { convertFileToFormat } from "@/services/allServices"
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
@@ -15,14 +15,14 @@ export default function OfficeFilePreview({ url, setUrl }: { url: string; setUrl
 
   const { data: markdownContent, isLoading: isLoadingMarkdown, error: markdownError } = useQuery({
     queryKey: ["preview-markdown", url],
-    queryFn: () => convertFileToMarkdown(url),
+    queryFn: () => convertFileToFormat(url, "markdown"),
     enabled: Boolean(url) && activeTab === "markdown",
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   })
 
   const { data: htmlContent, isLoading: isLoadingHtml, error: htmlError } = useQuery({
     queryKey: ["preview-html", url],
-    queryFn: () => convertFileToHtml(url),
+    queryFn: () => convertFileToFormat(url, "html"),
     enabled: Boolean(url) && activeTab === "html",
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   })

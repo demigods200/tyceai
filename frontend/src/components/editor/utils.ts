@@ -1,6 +1,6 @@
 "use client"
 
-import { S3Folder } from "@/services/s3Service"
+import { S3Folder } from "@/services/allServices"
 import { generateSlug } from "random-word-slugs"
 
 import { TyceFile } from "@/lib/fileUtils"
