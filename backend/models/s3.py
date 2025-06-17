@@ -16,6 +16,7 @@ class S3Folder(str, Enum):
     def get_extensions(cls, folder: str) -> list[str]:
         extensions = {
             cls.CHAT_UPLOADS_ORIGINAL: [
+                "pdf",
                 "doc",
                 "docx",
                 "xls",
@@ -24,12 +25,24 @@ class S3Folder(str, Enum):
                 "pptx",
                 "txt",
                 "md",
-                "pdf",
                 TyceFile.Document,
                 TyceFile.DocumentTemplate,
             ],
             cls.CHAT_UPLOADS_MARKDOWN: ["md"],
-            cls.DOCUMENTS: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
+            cls.DOCUMENTS: [
+                "pdf",
+                "doc",
+                "docx",
+                "xls",
+                "xlsx",
+                "ppt",
+                "pptx",
+                "txt",
+                "md",
+                "csv",
+                TyceFile.Document,
+                TyceFile.DocumentTemplate,
+            ],
             cls.TEMPLATES: [TyceFile.Document, TyceFile.DocumentTemplate],
         }
         return extensions.get(folder, [])

@@ -27,6 +27,7 @@ class FileExtraction:
             InputFormat.DOCX,
             InputFormat.XLSX,
             InputFormat.PPTX,
+            InputFormat.CSV,
         ]
         self.allowed_extensions = [ext for format in self.allowed_formats for ext in FormatToExtensions[format]]
 

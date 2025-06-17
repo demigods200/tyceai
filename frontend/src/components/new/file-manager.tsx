@@ -24,7 +24,7 @@ import {
   IconPlus,
   IconRefresh,
   IconTrash,
-  IconX,
+  IconX
 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
