@@ -37,7 +37,6 @@ import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
-import FilePreview from "../file-manager/file-preview"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -45,6 +44,8 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import UploadProgress from "./upload-progress"
+import PdfPreview from "../file-manager/pdf-preview"
+import OfficeFilePreview from "../file-manager/office-file-preview"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -96,7 +97,8 @@ export default function FileManager() {
     },
   })
 
-  const [previewUrl, setPreviewUrl] = useState<string>()
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string>()
+  const [officePreviewUrl, setOfficePreviewUrl] = useState<string>()
 
   function removeFromSelected(path: string) {
     setSelectedFiles((old) => old.filter((oldPath) => oldPath !== path))
@@ -336,8 +338,10 @@ export default function FileManager() {
                         router.push(`/workspace?${params.toString()}`)
                       } else if (fileExtension === "docx") {
                         mutate({ fileName: file.name })
+                      } else if (["ppt", "pptx", "xls", "xlsx", "csv"].includes(fileExtension)) {
+                        setOfficePreviewUrl(file.path)
                       } else {
-                        setPreviewUrl(file.path)
+                        setPdfPreviewUrl(file.path)
                         console.log(`Cannot open file type: .${fileExtension}`)
                       }
                     }
@@ -491,7 +495,8 @@ export default function FileManager() {
         resetUploadProgress={resetFileProgress}
         handleDelete={handleDelete}
       />
-      <FilePreview url={previewUrl} setUrl={setPreviewUrl} />
+      <PdfPreview url={pdfPreviewUrl} setUrl={setPdfPreviewUrl} />
+      <OfficeFilePreview url={officePreviewUrl} setUrl={setOfficePreviewUrl} />
     </div>
   )
 }

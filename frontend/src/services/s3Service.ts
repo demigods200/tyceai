@@ -153,3 +153,23 @@ export async function downloadFiles(keys: string[]) {
     })
     .blob()
 }
+
+
+export async function convertFileToMarkdown(filePath: string): Promise<string> {
+  const { url } = await getDownloadUrl(filePath, true)
+
+  // Fetch the file content
+  const fileResponse = await fetch(url)
+  const fileBlob = await fileResponse.blob()
+
+  // Create FormData to send to conversion endpoint
+  const formData = new FormData()
+  const fileName = filePath.split("/").at(-1) || "file"
+  formData.append("file", fileBlob, fileName)
+
+  const response = await apiClient.post("document/convert-to-markdown", {
+    body: formData,
+  })
+
+  return await response.text()
+}

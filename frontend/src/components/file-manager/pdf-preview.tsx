@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 
-export default function FilePreview({ url, setUrl }: { url: string; setUrl: (url?: string) => void }) {
+export default function PdfPreview({ url, setUrl }: { url: string; setUrl: (url?: string) => void }) {
   const { data } = useQuery({
     queryKey: ["preview", url],
     queryFn: () => getDownloadUrl(url, true),

@@ -6,6 +6,7 @@ from typing import Annotated
 
 import boto3
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.responses import PlainTextResponse
 
 from config import settings
 from models.document import (
@@ -82,7 +83,7 @@ async def convert_document(payload: ConvertDocumentRequest, current_user: Supaba
     return ImportDocumentResponse(document=parser.parse())
 
 
-@router.post("/convert-to-markdown")
+@router.post("/convert-to-markdown", response_class=PlainTextResponse)
 async def convert_file_to_markdown(file: Annotated[UploadFile, File()], request: Request) -> str:
     """Convert an uploaded file (PDF, DOCX, MD) to markdown format."""
     # Retrieve the shared FileExtraction instance from app state
