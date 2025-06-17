@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { KeyboardEventHandler, useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import useDocument from "@/hooks/use-document"
+import useTabs from "@/hooks/use-tabs"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { TooltipPortal } from "@radix-ui/react-tooltip"
-import { IconCircleX, IconCloudCheck, IconLoader2, IconRefresh, IconX } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { IconCircleX, IconCloudCheck, IconLoader2, IconRefresh } from "@tabler/icons-react"
+import { useCurrentEditor, type JSONContent } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 import { toast } from "sonner"
 
@@ -25,19 +26,22 @@ import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
+import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
 
-export default function TopMenu({ fileName, menuActions }) {
+export default function TopMenu({ fileName }: { fileName?: string }) {
   const { editor } = useCurrentEditor()
   const [inputValue, setInputValue] = useState(fileName ?? "New Document")
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
   const { documentStatus, renameDocument, isSaving, lastSaved } = useDocument(documentUrl)
+  let { tabs, currentTab, closeTab, switchTab } = useTabs()
   const inputRef = useRef(null)
 
   const handleRenameConfirm = () => {
@@ -52,7 +56,7 @@ export default function TopMenu({ fileName, menuActions }) {
     renameDocument(inputValue)
   }
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") {
       e.preventDefault()
       inputRef.current?.blur()
@@ -68,10 +72,14 @@ export default function TopMenu({ fileName, menuActions }) {
 
   const tableControls = getTableControls(editor)
 
+  if (!documentUrl) {
+    tabs = tabs.concat("New Document.tc")
+  }
+
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
-      <div className="flex gap-2 items-center px-2 hidden">
-        <div className="grid max-w-min min-w-0">
+      <div className="flex gap-2 items-center px-2">
+        <div className="grid max-w-min min-w-0 hidden">
           <span className="invisible h-8 px-2.5 py-1.5 col-1 row-1 text-lg font-normal leading-snug text-nowrap whitespace-pre">
             {inputValue?.slice(0, 30)}
           </span>
@@ -86,6 +94,33 @@ export default function TopMenu({ fileName, menuActions }) {
             aria-label="Document name"
           />
         </div>
+        <Tabs value={currentTab ?? "New Document.tc"} onValueChange={switchTab}>
+          <TabsList>
+            {tabs.map((tab) => (
+              <TabsTrigger
+                key={tab}
+                className="text-sm gap-2 py-1 mt-1 ml-1 select-none min-w-32 justify-between"
+                value={tab}
+                asChild>
+                <div>
+                  {tab.split("/").at(-1)}
+                  {tabs.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-4"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        closeTab(tab)
+                      }}>
+                      <IconCircleX />
+                    </Button>
+                  )}
+                </div>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         {["opening", "error"].includes(documentStatus?.status) ? (
           <div
             className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
@@ -133,7 +168,7 @@ export default function TopMenu({ fileName, menuActions }) {
                           .post("document/import", {
                             body: formData,
                           })
-                          .json()
+                          .json<{ document: JSONContent }>()
                         editor.chain().focus().setContent(data.document, true).run()
                         editor.state.doc.check()
                       }}
@@ -175,10 +210,10 @@ export default function TopMenu({ fileName, menuActions }) {
                     onSelect={() => {
                       const doc = docxSerializer(editor.state.doc)
                       writeDocx(doc, (buffer) => {
-                        var blob = new Blob([buffer], {
+                        const blob = new Blob([buffer], {
                           type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         })
-                        var link = document.createElement("a")
+                        const link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
                         link.download = fileName.split(".")[0] + ".docx"
                         link.click()
@@ -191,10 +226,10 @@ export default function TopMenu({ fileName, menuActions }) {
                       <MenubarItem
                         onSelect={() => {
                           const content = editor.getJSON()
-                          var blob = new Blob([JSON.stringify(content, null, 2)], {
+                          const blob = new Blob([JSON.stringify(content, null, 2)], {
                             type: "application/json",
                           })
-                          var link = document.createElement("a")
+                          const link = document.createElement("a")
                           link.href = window.URL.createObjectURL(blob)
                           link.download = fileName
                           link.click()
@@ -409,7 +444,6 @@ export default function TopMenu({ fileName, menuActions }) {
             </MenubarContent>
           </MenubarMenu>
         </Menubar>
-        {menuActions}
       </div>
     </div>
   )

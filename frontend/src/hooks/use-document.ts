@@ -108,7 +108,7 @@ export default function useDocument(documentUrl: string) {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       editor.commands.setContent(documentContent)
-      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
 

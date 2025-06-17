@@ -24,7 +24,9 @@ export default function useTabs() {
   const router = useRouter()
 
   useLayoutEffect(() => {
-    openTab(currentDocument)
+    if (currentDocument) {
+      openTab(currentDocument)
+    }
   }, [currentDocument])
 
   function openTab(tab: Tab) {
