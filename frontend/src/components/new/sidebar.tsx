@@ -1,10 +1,10 @@
 "use client"
 
-import React, { useMemo, useState } from "react"
+import React, { useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import useUser from "@/hooks/use-user"
-import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
+import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
 import {
@@ -97,11 +97,8 @@ export default withSuspense(function Sidebar() {
     placeholderData: { documents: [] },
   })
 
-  const documentsToShow = useMemo(
-    () => documentsResponse.documents.slice(0, displayedDocCount),
-    [documentsResponse?.documents, displayedDocCount],
-  )
-  const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
+  const documentsToShow = documentsResponse.documents.slice(0, displayedDocCount)
+  const chatsToShow = allChats.slice(0, displayedChatCount)
 
   const showMoreDocuments = () => {
     setDisplayedDocCount((prevCount) => prevCount + ITEMS_PER_PAGE)
