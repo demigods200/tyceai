@@ -1,15 +1,41 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { IconChevronRight, IconDownload, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
+import {
+  IconChevronRight,
+  IconDownload,
+  IconEdit,
+  IconFile,
+  IconFileText,
+  IconLoader2,
+  IconPlus,
+} from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
 export default function SourcePreview({ children }) {
   const { download, isDownloading, variables } = useDownloadFile()
+  const searchParams = useSearchParams()
+  const router = useRouter()
+
+  const getDocumentLink = (filePath) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (!params.get("mode")) {
+      params.set("mode", "editor")
+    } else if (params.get("mode") === "chat") {
+      params.set("mode", "both")
+    }
+    if (filePath) {
+      params.set("documentUrl", filePath)
+    } else {
+      params.delete("documentUrl")
+    }
+    return `/workspace?${params.toString()}`
+  }
 
   const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)
 
@@ -74,6 +100,19 @@ export default function SourcePreview({ children }) {
                     <IconPlus className="h-4 w-4" />
                     <span>Add</span>
                   </Button>
+                  <DialogClose asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 gap-1 hover:bg-gray-300"
+                      onClick={() => {
+                        router.replace(getDocumentLink(source))
+                      }}
+                      aria-label={`Open ${getFilename(source)}`}>
+                      <IconFile className="size-4" />
+                      <span>Open</span>
+                    </Button>
+                  </DialogClose>
                   <Button
                     variant="ghost"
                     size="sm"
