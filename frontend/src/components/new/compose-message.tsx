@@ -7,7 +7,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/s3Service"
+import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {

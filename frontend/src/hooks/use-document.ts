@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
+import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorEvents, useCurrentEditor } from "@tiptap/react"
 import dayjs from "dayjs"

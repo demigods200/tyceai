@@ -573,14 +573,15 @@ I provided you with the full markdown contents of several documents that an exte
         """
         Renames a document both in the database and S3 storage atomically.
         """
-        old_key_with_user = f"{user_id}/{old_key}"
-        new_key_with_user = f"{user_id}/{new_key}"
+        old_key_with_user = str(Path(user_id) / Path(old_key))
+        new_key_with_user = str(Path(user_id) / Path(new_key))
 
-        if not new_key.split("/")[-1].split(".")[0]:
+        new_filename = Path(new_key).name
+        if not new_filename or not new_filename.split(".")[0]:
             raise HTTPException(status_code=400, detail="New key must include a filename.")
 
-        old_ext = old_key.split(".")[-1] if "." in old_key else ""
-        new_ext = new_key.split(".")[-1] if "." in new_key else ""
+        old_ext = Path(old_key).suffix
+        new_ext = Path(new_key).suffix
         if old_ext != new_ext:
             raise HTTPException(status_code=400, detail="File extension cannot be changed during rename.")
 

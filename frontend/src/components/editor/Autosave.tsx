@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { S3Folder, uploadToKnowledgeBase } from "@/services/s3Service"
+import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { TooltipPortal } from "@radix-ui/react-tooltip"
 import { IconCloudCheck, IconLoader2, IconRefresh, IconX } from "@tabler/icons-react"
 import { useQueryClient } from "@tanstack/react-query"

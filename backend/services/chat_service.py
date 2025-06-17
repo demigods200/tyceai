@@ -1,6 +1,7 @@
 import json
 import logging
 from collections.abc import AsyncGenerator
+from pathlib import Path
 from typing import Any, Callable, Literal
 from uuid import uuid4
 
@@ -88,9 +89,10 @@ class ChatService:
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
         try:
-            key = f"{file_path.lstrip('/')}"
+            key_path = Path(file_path.lstrip("/"))
+            key = str(key_path.as_posix())
             if not key.endswith(".md") and not key.endswith(".html"):
-                extension = key.split(".")[-1]
+                extension = key_path.suffix.lstrip(".")
                 raise ValueError(f"Unsupported file type: {extension}")
 
             try:

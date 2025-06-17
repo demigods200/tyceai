@@ -145,6 +145,8 @@ class KnowledgeBaseMigration:
         logger.info("Starting knowledge base data migration...")
 
         # Step 1: Clear existing data
+        print("You are about to delete all existing data from the knowledge base. This action is irreversible.")
+        input("Press CTRL+C to exit, Enter to clear existing data...")
         await self.clear_knowledge_base_data()
 
         # Step 2: Get all users

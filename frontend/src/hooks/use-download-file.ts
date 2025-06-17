@@ -1,4 +1,4 @@
-import { downloadFiles } from "@/services/s3Service"
+import { downloadFiles } from "@/services/allServices"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
 
