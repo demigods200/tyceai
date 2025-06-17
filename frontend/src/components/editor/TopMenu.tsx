@@ -26,11 +26,8 @@ import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
-import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import LinkForm from "./LinkForm"
 import { createNewDocument } from "./utils"
 
@@ -40,8 +37,7 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
-  const { documentStatus, renameDocument, isSaving, lastSaved } = useDocument(documentUrl)
-  let { tabs, currentTab, closeTab, switchTab } = useTabs()
+  const { documentStatus, renameDocument } = useDocument(documentUrl)
   const inputRef = useRef(null)
 
   const handleRenameConfirm = () => {
@@ -72,10 +68,6 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
 
   const tableControls = getTableControls(editor)
 
-  if (!documentUrl) {
-    tabs = tabs.concat("New Document.tc")
-  }
-
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
       <div className="flex gap-2 items-center px-2">
@@ -94,33 +86,6 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
             aria-label="Document name"
           />
         </div>
-        <Tabs value={currentTab ?? "New Document.tc"} onValueChange={switchTab}>
-          <TabsList>
-            {tabs.map((tab) => (
-              <TabsTrigger
-                key={tab}
-                className="text-sm gap-2 py-1 mt-1 ml-1 select-none min-w-32 justify-between"
-                value={tab}
-                asChild>
-                <div>
-                  {tab.split("/").at(-1)}
-                  {tabs.length > 1 && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="size-4"
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        closeTab(tab)
-                      }}>
-                      <IconCircleX />
-                    </Button>
-                  )}
-                </div>
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
         {["opening", "error"].includes(documentStatus?.status) ? (
           <div
             className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
@@ -132,17 +97,6 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
               {documentStatus.message}
             </p>
           </div>
-        ) : isSaving ? (
-          <IconRefresh className="animate-spin size-5 direction-reverse" />
-        ) : documentUrl ? (
-          <Tooltip>
-            <TooltipTrigger>
-              <IconCloudCheck className="size-5" />
-            </TooltipTrigger>
-            <TooltipPortal>
-              <TooltipContent side="right">Last saved {lastSaved}</TooltipContent>
-            </TooltipPortal>
-          </Tooltip>
         ) : null}
       </div>
 
