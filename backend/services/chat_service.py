@@ -9,7 +9,6 @@ import instructor
 import litellm
 from fastapi import HTTPException, status
 from jinja2 import Template
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from litellm import acompletion
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
@@ -18,9 +17,7 @@ from sqlalchemy.orm import joinedload
 
 from config import settings
 from db.models import Chat, ChatMessage, UsagePurpose
-from models.chat import ChatRequest, Edits
-from models.chat import ToolMessage as CustomToolMessage
-from models.chat import UserMessage
+from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
@@ -238,29 +235,6 @@ class ChatService:
 
         return formatted_messages
 
-    def format_messages_for_langchain(self, messages: list[ChatMessage]) -> list[BaseMessage]:
-        """Format chat messages into the structure required by the Langchain Agents"""
-        formatted_messages: list[BaseMessage] = []
-        for msg in messages:
-            if msg.role == "user":
-                formatted_messages.append(HumanMessage(msg.content))
-            elif msg.role == "assistant":
-                ai_message = AIMessage(msg.content)
-                if msg.tool_calls:
-                    for tool_call in msg.tool_calls:
-                        ai_message.tool_calls.append(
-                            {
-                                "id": tool_call["function"]["id"],
-                                "name": tool_call["function"]["name"],
-                                "args": tool_call["function"]["arguments"],
-                            }
-                        )
-                formatted_messages.append(ai_message)
-            elif msg.role == "tool":
-                formatted_messages.append(ToolMessage(msg.content, tool_call_id=msg.tool_call_id))
-
-        return formatted_messages
-
     async def generate_assistant_response(
         self,
         messages: list[ChatMessage],
@@ -467,7 +441,7 @@ class ChatService:
             await session.refresh(assistant_message)  # Refresh to get the generated ID
         return assistant_message
 
-    async def save_tool_message(self, chat_id: str, message: dict[str, Any]) -> CustomToolMessage:
+    async def save_tool_message(self, chat_id: str, message: dict[str, Any]) -> ToolMessage:
         tool_message = ChatMessage(
             role="tool",
             id=message.get("id"),
@@ -478,7 +452,7 @@ class ChatService:
         async with self.session_maker() as session:
             session.add(tool_message)
             await session.commit()
-        return CustomToolMessage(
+        return ToolMessage(
             id=message.get("id"),
             role="tool",
             content=message.get("content", ""),

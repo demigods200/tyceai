@@ -12,7 +12,7 @@ export interface ToolCall {
   type: "function"
   function: {
     name: string
-    arguments: Record<string, unknown>
+    arguments: string
   }
 }
 
@@ -34,7 +34,6 @@ export interface AssistantMessage extends BaseMessage {
 
 export interface ToolMessage extends BaseMessage {
   role: "tool"
-  name: string
   tool_call_id: string
 }
 

@@ -18,16 +18,19 @@ import { Button } from "../ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ChatMarkdown from "./ChatMarkdown"
 import SourcePreview from "./SourcePreview"
-import ToolCallMessage from "./tool-call"
 import ToolMessage from "./tools"
+import EditToolV2 from "./tools/edit-tool-v2"
 
+type AssistantMessageProps = AssistantMessage & { toolResponseContent: string }
 type ToolMessageProps = ToolMessageType & {
+  name: string
+  args: Record<string, unknown>
   isStreaming: boolean
   isLast: boolean
 }
 
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
-  ? AssistantMessage
+  ? AssistantMessageProps
   : T extends "user"
     ? UserMessage
     : T extends "tool"
@@ -36,7 +39,14 @@ type Props<T extends ChatMessage["role"]> = T extends "assistant"
         ? ErrorMessage
         : never
 
-export default function Message<T extends ChatMessage["role"]>(props: Props<T> & { isStreaming: boolean }) {
+export default function Message<T extends ChatMessage["role"]>(
+  props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },
+) {
+  if (props.messageType === "edit") {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const edits = props.content as any
+    return <EditToolV2 {...edits} {...props} />
+  }
   if (props.role === "user") {
     return <UserMessage {...props} />
   }
@@ -52,35 +62,28 @@ export default function Message<T extends ChatMessage["role"]>(props: Props<T> &
   throw new Error(`Unsupported message role`)
 }
 
-function AssistantMessage({ content, tool_calls, isLast, isStreaming }: AssistantMessage) {
+function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }: AssistantMessageProps) {
+  if (!content) {
+    return null
+  }
+
   return (
-    <>
-      {content && (
-        <div
-          className={cn(
-            "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white @container",
-            isLast && tool_calls?.length === 0 && "min-h-[calc(100dvh_-_320px)]",
-          )}>
-          <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">
-            <div>
-              <ChatMarkdown>{content}</ChatMarkdown>
-            </div>
-          </div>
+    <div
+      className={cn(
+        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white @container",
+        toolResponseContent && "pt-0",
+        isLast && "min-h-[calc(100dvh_-_320px)]",
+      )}>
+      <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">
+        <div>
+          <ChatMarkdown>{content}</ChatMarkdown>
+          {isStreaming && isLast && (
+            <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
+          )}
         </div>
-      )}
-      {tool_calls?.map((tool, idx) => (
-        <ToolCallMessage
-          key={tool.id ?? idx}
-          name={tool.function.name}
-          args={tool.function.arguments}
-          isStreaming={isStreaming}
-          isLast={isLast}
-        />
-      ))}
-      {isStreaming && isLast && (
-        <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
-      )}
-    </>
+        {toolResponseContent && (!isLast || !isStreaming) && <SourcePreview>{toolResponseContent}</SourcePreview>}
+      </div>
+    </div>
   )
 }
 

@@ -1,11 +1,18 @@
+import type { ToolMessage } from "@/types/chat"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
 import TyceIcon from "@/components/shared/tyce-icon"
 import { cn } from "@/lib/utils"
-import { ToolCallMessageProps } from "."
 
-export default function KnowledgeBaseTool({ name, args, isLast, isStreaming }: ToolCallMessageProps) {
+export type ToolMessageProps = ToolMessage & {
+  name: string
+  args: Record<string, unknown>
+  isStreaming: boolean
+  isLast: boolean
+}
+
+export default function KnowledgeBaseTool({ name, args, isLast, isStreaming }: ToolMessageProps) {
   return (
     <div
       className={cn(
