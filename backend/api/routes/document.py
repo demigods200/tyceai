@@ -96,3 +96,18 @@ async def convert_file_to_markdown(file: Annotated[UploadFile, File()], request:
     document_service = DocumentService(file_extraction=file_extraction_service)
     markdown_content = await document_service.convert_file_to_markdown(file)
     return markdown_content
+
+
+@router.post("/convert-to-html", response_class=PlainTextResponse)
+async def convert_file_to_html(file: Annotated[UploadFile, File()], request: Request) -> str:
+    """Convert an uploaded file (PDF, DOCX, MD) to html format."""
+    # Retrieve the shared FileExtraction instance from app state
+    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+
+    if not file_extraction_service:
+        logger.error("FileExtraction service not found in app state.")
+        raise HTTPException(status_code=503, detail="File processing service is unavailable.")
+
+    document_service = DocumentService(file_extraction=file_extraction_service)
+    html_content = await document_service.convert_file_to_html(file)
+    return html_content
