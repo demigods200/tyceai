@@ -250,7 +250,7 @@ class ChatService:
                     for tool_call in msg.tool_calls:
                         ai_message.tool_calls.append(
                             {
-                                "id": tool_call["id"],
+                                "id": tool_call["function"]["id"],
                                 "name": tool_call["function"]["name"],
                                 "args": tool_call["function"]["arguments"],
                             }
