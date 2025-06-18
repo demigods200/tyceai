@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { create } from "zustand"
 
 type Tab = string
@@ -19,7 +19,6 @@ export default function useTabs() {
   const { tabs, currentTab, setCurrentTab, setTabs } = useTabStore()
   const searchParams = useSearchParams()
   const currentDocument = searchParams.get("documentUrl")
-  const pathname = usePathname()
   const router = useRouter()
 
   useEffect(() => {
@@ -56,12 +55,15 @@ export default function useTabs() {
   function switchTab(tab: Tab) {
     setCurrentTab(tab)
     const params = new URLSearchParams(searchParams)
+    if (!params.get("mode")) {
+      params.set("mode", "editor")
+    }
     if (tab) {
       params.set("documentUrl", tab)
     } else {
       params.delete("documentUrl")
     }
-    router.replace(pathname + "?" + params.toString())
+    router.replace("/workspace?" + params.toString())
   }
 
   function closeOther(tab: Tab) {
