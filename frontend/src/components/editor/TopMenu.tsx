@@ -38,6 +38,7 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
   const { documentStatus, renameDocument } = useDocument(documentUrl)
+  const { switchTab } = useTabs()
   const inputRef = useRef(null)
 
   const handleRenameConfirm = () => {
@@ -105,7 +106,7 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
+              <MenubarItem onSelect={() => switchTab(undefined)}>New Document</MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>

@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect } from "react"
+import { useEffect } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { flushSync } from "react-dom"
 import { create } from "zustand"
 
 type Tab = string
@@ -23,7 +22,7 @@ export default function useTabs() {
   const pathname = usePathname()
   const router = useRouter()
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (currentDocument) {
       openTab(currentDocument)
     }
@@ -37,10 +36,14 @@ export default function useTabs() {
   function closeTab(tab: Tab) {
     if (currentTab === tab) {
       const index = tabs.indexOf(tab)
-      if (tabs[index - 1]) {
-        switchTab(tabs[index - 1])
-      } else {
-        switchTab(tabs[index + 1])
+      const prevTab = tabs[index - 1]
+      const nextTab = tabs[index + 1]
+      if (index === -1) {
+        switchTab(tabs.at(-1))
+      } else if (prevTab) {
+        switchTab(prevTab)
+      } else if (nextTab) {
+        switchTab(nextTab)
       }
     }
     setTabs(tabs.filter((t) => t !== tab))
@@ -53,8 +56,17 @@ export default function useTabs() {
   function switchTab(tab: Tab) {
     setCurrentTab(tab)
     const params = new URLSearchParams(searchParams)
-    params.set("documentUrl", tab)
+    if (tab) {
+      params.set("documentUrl", tab)
+    } else {
+      params.delete("documentUrl")
+    }
     router.replace(pathname + "?" + params.toString())
+  }
+
+  function closeOther(tab: Tab) {
+    setCurrentTab(tab)
+    setTabs([tab])
   }
 
   return {
@@ -63,6 +75,7 @@ export default function useTabs() {
     openTab,
     closeTab,
     closeAll,
+    closeOther,
     switchTab,
   }
 }
