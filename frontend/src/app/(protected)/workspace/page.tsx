@@ -49,7 +49,7 @@ export default function Workspace({
       <header className="flex justify-between border-b border-b-gray-200 h-10">
         {["both", "editor"].includes(mode) && <EditorTabs />}
         <DisplaySwitch
-          className="ml-auto p-1"
+          className="ml-auto"
           mode={mode}
           setupSizes={(newMode) => {
             const sizes = getDefaultSizes(newMode)

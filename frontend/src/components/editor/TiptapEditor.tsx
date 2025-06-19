@@ -108,7 +108,7 @@ export default function TiptapEditor({
         </div>
         <ContextMenu onOpenChange={(open) => setTimeout(() => setContextOpen(open), 2)} modal>
           <ContextMenuTrigger>
-            <ScrollArea className="h-[calc(100dvh_-_160px)]">
+            <ScrollArea className="h-[calc(100dvh_-_146px)]">
               <EditorConsumer>
                 {({ editor: currentEditor }) => (
                   <EditorContent id="tiptap-editor" editor={currentEditor} className={cn("max-w-full", className)} />
