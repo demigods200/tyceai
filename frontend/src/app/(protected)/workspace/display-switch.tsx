@@ -34,60 +34,59 @@ const DisplaySwitch = React.forwardRef<
   }, [mode])
 
   return (
-    <div id="display-switch" className={cn("flex gap-2 items-center max-w-min", className)}>
-      <Switch.Root
-        data-mode={modeState}
-        checked={false}
+    <Switch.Root
+      data-mode={modeState}
+      checked={false}
+      className={cn(
+        "inline-flex cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=unchecked]:bg-input relative",
+        className
+      )}
+      {...props}
+      ref={ref}>
+      <Button
+        asChild
+        size="icon"
+        variant="secondary"
         className={cn(
-          "inline-flex h-8 gap-1 shrink-0 cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=unchecked]:bg-input relative p-1",
+          "p-2 size-10 rounded-none bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+          ["both", "editor"].includes(modeState) && "text-white bg-primary hover:bg-primary",
         )}
-        {...props}
-        ref={ref}>
-        <Button
-          asChild
-          size="icon"
-          variant="secondary"
-          className={cn(
-            "p-1 size-8 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
-            ["both", "editor"].includes(modeState) && "text-white bg-primary hover:bg-primary",
-          )}
-          onClick={() => {
-            if (modeState === "both") {
-              setMode("editor")
-            } else if (modeState === "chat") {
-              setMode("both")
-            }
-          }}>
-          <IconFile stroke={1.5} />
-        </Button>
-        <Switch.Thumb
-          data-mode={modeState}
-          className={cn(
-            "block inset-y-0 w-7 rounded-full bg-primary transition-all absolute",
-            modeState === "both" && "right-1 w-[calc(100%_-_8px)]",
-            modeState === "chat" && "right-1 w-8",
-            modeState === "editor" && "right-[calc(50%_+_2px)] w-8",
-          )}
-        />
-        <Button
-          size="icon"
-          asChild
-          variant="secondary"
-          className={cn(
-            "p-1 size-8 rounded-full bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
-            ["both", "chat"].includes(modeState) && "text-white bg-primary hover:bg-primary",
-          )}
-          onClick={() => {
-            if (modeState === "both") {
-              setMode("chat")
-            } else if (modeState === "editor") {
-              setMode("both")
-            }
-          }}>
-          <IconMessageSparkle strokeWidth={1.5} />
-        </Button>
-      </Switch.Root>
-    </div>
+        onClick={() => {
+          if (modeState === "both") {
+            setMode("editor")
+          } else if (modeState === "chat") {
+            setMode("both")
+          }
+        }}>
+        <IconFile stroke={1.5} />
+      </Button>
+      <Switch.Thumb
+        data-mode={modeState}
+        className={cn(
+          "block inset-y-0 w-7 rounded-none bg-primary transition-all absolute",
+          modeState === "both" && "right-1 w-[calc(100%_-_8px)]",
+          modeState === "chat" && "right-1 w-8",
+          modeState === "editor" && "right-[calc(50%_+_2px)] w-8",
+        )}
+      />
+      <Button
+        size="icon"
+        asChild
+        variant="secondary"
+        className={cn(
+          "p-2 size-10 rounded-none bg-primary/10 text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+          ["both", "chat"].includes(modeState) && "text-white bg-primary hover:bg-primary",
+        )}
+        onClick={() => {
+          if (modeState === "both") {
+            setMode("chat")
+          } else if (modeState === "editor") {
+            setMode("both")
+          }
+        }}>
+        <IconMessageSparkle strokeWidth={1.5} />
+      </Button>
+    </Switch.Root>
   )
 })
 

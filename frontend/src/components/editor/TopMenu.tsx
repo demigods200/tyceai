@@ -99,8 +99,8 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
         ) : null}
       </div>
 
-      <div className="flex w-full justify-between pl-1">
-        <Menubar className="border-0 rounded-none bg-inherit">
+      <div className="flex w-full justify-between">
+        <Menubar className="border-0 rounded-none bg-inherit py-0">
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>

@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useQueryClient } from "@tanstack/react-query"
+import { EditorState } from "@tiptap/pm/state"
 import { EditorEvents, useCurrentEditor } from "@tiptap/react"
 import dayjs from "dayjs"
 import ky, { HTTPError } from "ky"
@@ -109,6 +110,16 @@ export default function useDocument(documentUrl: string) {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       editor.commands.setContent(documentContent)
+      // Reset state to erase old document history
+      editor.view.updateState(
+        EditorState.create({
+          doc: editor.state.doc,
+          schema: editor.state.schema,
+          plugins: editor.state.plugins,
+          selection: editor.state.selection,
+          storedMarks: editor.state.storedMarks,
+        }),
+      )
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
