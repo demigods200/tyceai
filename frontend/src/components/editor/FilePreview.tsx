@@ -60,8 +60,9 @@ export default function FilePreview({ url }: { url: string }) {
     <div className="@container h-full">
       <iframe
         className="w-[100cqi] min-h-full"
-        src={officeViewer + data?.url}
+        src={officeViewer + encodeURIComponent(data?.url)}
         title={`Preview: ${fileName}`}
+        sandbox="allow-same-origin allow-scripts allow-forms"
         aria-label={`File preview of ${fileName}`}>
         {ErrorComponent}
       </iframe>
