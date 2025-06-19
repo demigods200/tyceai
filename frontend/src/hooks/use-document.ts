@@ -25,6 +25,7 @@ export default function useDocument(documentUrl: string) {
 
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setEditor = useEditorStore((state) => state.setEditor)
+  const clearState = useEditorStore((state) => state.clearState)
 
   const router = useRouter()
   const pathname = usePathname()
@@ -188,11 +189,16 @@ export default function useDocument(documentUrl: string) {
     }, 2000)
   }
 
+  function onEditorDestroy() {
+    clearState()
+  }
+
   async function initDocument() {
     await loadDocument()
     onEditorCreate({ editor })
     editor.on("create", onEditorCreate)
     editor.on("update", onEditorUpdate)
+    editor.on("destroy", onEditorDestroy)
   }
 
   useEffect(() => {
@@ -203,6 +209,7 @@ export default function useDocument(documentUrl: string) {
     return () => {
       editor.off("create", onEditorCreate)
       editor.off("update", onEditorUpdate)
+      editor.off("destroy", onEditorDestroy)
       clearInterval(interval)
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current)

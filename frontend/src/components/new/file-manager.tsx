@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
+import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import {
   IconArrowDown,
@@ -24,7 +25,7 @@ import {
   IconPlus,
   IconRefresh,
   IconTrash,
-  IconX
+  IconX,
 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
@@ -44,8 +45,6 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import UploadProgress from "./upload-progress"
-import PdfPreview from "../file-manager/pdf-preview"
-import OfficeFilePreview from "../file-manager/office-file-preview"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -58,6 +57,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+  const { switchTab } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
       path: currentPath,
@@ -96,9 +96,6 @@ export default function FileManager() {
       handleFileUpload(files, currentPath)
     },
   })
-
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string>()
-  const [officePreviewUrl, setOfficePreviewUrl] = useState<string>()
 
   function removeFromSelected(path: string) {
     setSelectedFiles((old) => old.filter((oldPath) => oldPath !== path))
@@ -331,18 +328,10 @@ export default function FileManager() {
                       const fileParts = file.name.split(".")
                       const fileExtension = fileParts.pop()
 
-                      if (fileExtension === TyceFile.Document) {
-                        const params = new URLSearchParams()
-                        params.set("documentUrl", file.path)
-                        params.set("mode", "editor")
-                        router.push(`/workspace?${params.toString()}`)
-                      } else if (fileExtension === "docx") {
+                      if (fileExtension === "docx") {
                         mutate({ fileName: file.name })
-                      } else if (["ppt", "pptx", "xls", "xlsx", "csv"].includes(fileExtension)) {
-                        setOfficePreviewUrl(file.path)
                       } else {
-                        setPdfPreviewUrl(file.path)
-                        console.log(`Cannot open file type: .${fileExtension}`)
+                        switchTab(file.path)
                       }
                     }
                   }}
@@ -495,8 +484,6 @@ export default function FileManager() {
         resetUploadProgress={resetFileProgress}
         handleDelete={handleDelete}
       />
-      <PdfPreview url={pdfPreviewUrl} setUrl={setPdfPreviewUrl} />
-      <OfficeFilePreview url={officePreviewUrl} setUrl={setOfficePreviewUrl} />
     </div>
   )
 }

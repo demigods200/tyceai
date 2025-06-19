@@ -150,7 +150,7 @@ export default withSuspense(function Sidebar() {
       <SidebarHeader className="pb-0">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[40px] p-0 max-w-min">
+            <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[46px] p-0 max-w-min">
               <Link href="/">
                 <TyceDiscreetIcon />
               </Link>
@@ -159,13 +159,13 @@ export default withSuspense(function Sidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent className="pb-1 gap-0">
+      <SidebarContent className="p-0.5 gap-0">
         <SidebarMenu>
           <SidebarGroup className="space-y-2">
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="justify-start h-10 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
+                  <SidebarMenuButton className="justify-start h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px] bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
@@ -196,7 +196,7 @@ export default withSuspense(function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem id="documents-sidebar-item">
-              <SidebarMenuButton className="h-10 group-data-[collapsible=icon]:size-10! [&>svg]:size-6" asChild>
+              <SidebarMenuButton className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]" asChild>
                 <Link href="/files">
                   <IconFolder />
                   Documents

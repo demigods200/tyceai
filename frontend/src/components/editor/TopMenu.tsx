@@ -1,10 +1,9 @@
-import { KeyboardEventHandler, useEffect, useRef, useState } from "react"
+import {  useEffect, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import useDocument from "@/hooks/use-document"
 import useTabs from "@/hooks/use-tabs"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
-import { TooltipPortal } from "@radix-ui/react-tooltip"
-import { IconCircleX, IconCloudCheck, IconLoader2, IconRefresh } from "@tabler/icons-react"
+import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useCurrentEditor, type JSONContent } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 import { toast } from "sonner"
@@ -29,7 +28,6 @@ import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import { Input } from "../ui/input"
 import LinkForm from "./LinkForm"
-import { createNewDocument } from "./utils"
 
 export default function TopMenu({ fileName }: { fileName?: string }) {
   const { editor } = useCurrentEditor()
@@ -38,6 +36,7 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
   const { documentStatus, renameDocument } = useDocument(documentUrl)
+  const { switchTab } = useTabs()
   const inputRef = useRef(null)
 
   const handleRenameConfirm = () => {
@@ -105,7 +104,7 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={createNewDocument}>New Document</MenubarItem>
+              <MenubarItem onSelect={() => switchTab(undefined)}>New Document</MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
