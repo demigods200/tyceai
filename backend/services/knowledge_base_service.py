@@ -315,16 +315,12 @@ class KnowledgeBaseService:
     async def delete_document(self, session: AsyncSession, file_path: str):
         """Delete a document from the database."""
         try:
+            logger.info(f"Deleting document: {file_path}")
             query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
             result = await session.execute(query)
-            # if result.rowcount == 0:
-            #     raise HTTPException(
-            #         status_code=404,
-            #         detail=f"DB: Document with file_path '{file_path}' not found",
-            #     )
-            await session.commit()
+            logger.info(f"Deleted {result.rowcount} documents")
+            # Remove session.commit() and session.rollback() - let the endpoint handle transaction lifecycle
         except Exception as e:
-            await session.rollback()
             raise e
 
     async def get_document(self, session: AsyncSession, file_path: str):

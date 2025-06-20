@@ -67,7 +67,7 @@ async def delete_knowledge_base_file(
             endpoint_url=settings.s3_endpoint,
         )
 
-        # 1. Delete from database first
+        # 1. Delete from database first (but don't commit yet)
         knowledge_base_service = KnowledgeBaseService()
         await knowledge_base_service.delete_document(session, file_path)
 
@@ -85,26 +85,27 @@ async def delete_knowledge_base_file(
                 bucket.objects.filter(Prefix=file_path).delete()
             else:
                 s3_client.Object(bucket_name=settings.s3_bucket_name, key=file_path).delete()
+
+            # 4. If S3 deletion succeeds, commit the database transaction
+            await session.commit()
         except ClientError as e:
-            # If S3 deletion fails, we should try to restore the database record
-            try:
-                await session.rollback()
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Failed to delete from S3, operation rolled back: {str(e)}",
-                )
-            except Exception as restore_error:
-                # CRITICAL ERROR - we couldn't restore DB consistency, it's in an inconsistent state
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"CRITICAL error: S3 deletion failed and database rollback failed. Manual intervention required. {str(restore_error)}",
-                )
+            # If S3 deletion fails, rollback the database transaction
+            await session.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete from S3, database operation rolled back: {str(e)}",
+            )
 
         return Response(status_code=204)
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error deleting document: {str(e)}")
+        # Ensure rollback on any other error
+        try:
+            await session.rollback()
+        except:
+            logger.error(f"Failed to rollback database transaction: {str(e)}", exc_info=True)
+        logger.error(f"Error deleting document: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
