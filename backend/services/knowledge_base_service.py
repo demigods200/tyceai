@@ -312,19 +312,20 @@ class KnowledgeBaseService:
 
         return doc_file_paths
 
-    async def delete_document(self, session: AsyncSession, file_path: str):
-        """Delete a document from the database."""
+    async def delete_document(self, session: AsyncSession, file_path: str, is_folder: bool):
+        """Delete a document or folder from the database."""
         try:
-            query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
+            if is_folder:
+                # Ensure the path acts as a prefix
+                if not file_path.endswith("/"):
+                    file_path += "/"
+                query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(file_path))
+            else:
+                query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
+
             result = await session.execute(query)
-            # if result.rowcount == 0:
-            #     raise HTTPException(
-            #         status_code=404,
-            #         detail=f"DB: Document with file_path '{file_path}' not found",
-            #     )
-            await session.commit()
         except Exception as e:
-            await session.rollback()
+            logger.error(f"Error deleting from database for path {file_path}: {e}", exc_info=True)
             raise e
 
     async def get_document(self, session: AsyncSession, file_path: str):

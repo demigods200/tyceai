@@ -58,7 +58,7 @@ async def delete_knowledge_base_file(
 ):
     """Delete a file from S3 and database atomically."""
     try:
-        file_path = f"{current_user.id}/{file_path}"
+        s3_key = f"{current_user.id}/{file_path}"
         s3_client = boto3.resource(
             "s3",
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -67,12 +67,12 @@ async def delete_knowledge_base_file(
             endpoint_url=settings.s3_endpoint,
         )
 
-        # 1. Delete from database first
+        # 1. Delete from database first (but don't commit yet)
         knowledge_base_service = KnowledgeBaseService()
-        await knowledge_base_service.delete_document(session, file_path)
+        await knowledge_base_service.delete_document(session, s3_key, is_folder)
 
         # 2. Delete scheduled job if exists
-        job_id = f"{file_path}-ingestion"
+        job_id = f"{s3_key}-ingestion"
         if scheduler.get_job(job_id):
             scheduler.pause_job(job_id)
             scheduler.remove_job(job_id)
@@ -82,29 +82,30 @@ async def delete_knowledge_base_file(
             if is_folder:
                 # Delete all the files in the folder because you can't delete folder
                 bucket = s3_client.Bucket(settings.s3_bucket_name)
-                bucket.objects.filter(Prefix=file_path).delete()
+                bucket.objects.filter(Prefix=s3_key).delete()
             else:
-                s3_client.Object(bucket_name=settings.s3_bucket_name, key=file_path).delete()
+                s3_client.Object(bucket_name=settings.s3_bucket_name, key=s3_key).delete()
+
+            # 4. If S3 deletion succeeds, commit the database transaction
+            await session.commit()
         except ClientError as e:
-            # If S3 deletion fails, we should try to restore the database record
-            try:
-                await session.rollback()
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Failed to delete from S3, operation rolled back: {str(e)}",
-                )
-            except Exception as restore_error:
-                # CRITICAL ERROR - we couldn't restore DB consistency, it's in an inconsistent state
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"CRITICAL error: S3 deletion failed and database rollback failed. Manual intervention required. {str(restore_error)}",
-                )
+            # If S3 deletion fails, rollback the database transaction
+            await session.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete from S3, database operation rolled back: {str(e)}",
+            )
 
         return Response(status_code=204)
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Error deleting document: {str(e)}")
+        # Ensure rollback on any other error
+        try:
+            await session.rollback()
+        except:
+            logger.error(f"Failed to rollback database transaction: {str(e)}", exc_info=True)
+        logger.error(f"Error deleting document: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
@@ -176,9 +177,9 @@ async def rename_knowledge_base_file(
 
 @router.post("/download")
 async def download_document(request_body: DownloadDocumentRequest, current_user: SupabaseUser):
-    keys = request_body.keys
+    file_paths = request_body.keys
 
-    if not keys:
+    if not file_paths:
         return Response()
 
     s3_client = boto3.client(
@@ -189,20 +190,22 @@ async def download_document(request_body: DownloadDocumentRequest, current_user:
         endpoint_url=settings.s3_endpoint,
     )
 
-    if len(keys) == 1:
-        key = keys[0]
-        file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{key}")
+    if len(file_paths) == 1:
+        file_path = file_paths[0]
+        s3_key = f"{current_user.id}/{file_path}"
+        file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
         content = file.get("Body").read()
         content_type = file.get("ContentType", "application/octet-stream")
         return Response(content, media_type=content_type)
 
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, mode="w") as archive:
-        for key in keys:
-            file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{key}")
+        for file_path in file_paths:
+            s3_key = f"{current_user.id}/{file_path}"
+            file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
             content = file.get("Body").read()
-            content_type = file.get("ContentType", "application/octet-stream")
-            archive.writestr(key.split("/")[-1], content)
+            filename = file_path.split("/")[-1]
+            archive.writestr(filename, content)
 
     return Response(
         buffer.getvalue(),
