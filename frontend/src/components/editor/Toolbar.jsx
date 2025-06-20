@@ -160,6 +160,7 @@ export default function Toolbar() {
       </Toggle>,
 
       <Toggle
+        size="sm"
         value="clear_formatting"
         key="clear_formatting"
         pressed={false}
@@ -222,7 +223,7 @@ export default function Toolbar() {
     <ToggleGroup
       size="sm"
       type="single"
-      className="flex !justify-start px-2 py-1 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-y">
+      className="flex !justify-start px-2 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-b">
       <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink" ref={toolbarRef}>
         {controlGroups.map((group, idx) => (
           <div className="flex gap-x-1 items-center" key={idx}>
@@ -233,9 +234,9 @@ export default function Toolbar() {
       </div>
       {difference < controlGroups.length && (
         <MoreMenu>
-          <div className="flex flex-wrap gap-2 p-2">
+          <div className="flex flex-wrap gap-2">
             {controlGroups.slice(difference).map((group, idx) => (
-              <div className="flex gap-x-1 items-center" key={`more-${idx}`}>
+              <div className="flex gap-1 items-center" key={`more-${idx}`}>
                 {group}
               </div>
             ))}

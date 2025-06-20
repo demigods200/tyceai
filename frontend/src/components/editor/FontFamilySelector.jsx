@@ -1,6 +1,7 @@
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Toggle } from "../ui/toggle"
 import { ToggleGroupItem } from "../ui/toggle-group"
 
 const fontFamilies = [
@@ -92,17 +93,18 @@ export default function FontFamilySelector() {
       onValueChange={(fontFamily) => {
         editor.chain().focus().setFontFamily(fontFamily).run()
       }}>
-      <ToggleGroupItem
+      <Toggle
         size="sm"
         value="font-family"
         aria-label="font-family"
+        pressed={false}
         className="w-[160px] !ring-transparent !ring-offset-transparent"
         style={{ fontFamily: selectedFont }}
         asChild>
-        <SelectTrigger className="h-9 border-0 [&>span]:text-start [&>span]:w-full">
+        <SelectTrigger className="border-0 [&>span]:text-start [&>span]:w-full aria-expanded:bg-neutral-100">
           <SelectValue />
         </SelectTrigger>
-      </ToggleGroupItem>
+      </Toggle>
       <SelectContent>
         {fontFamilies.map((font) => (
           <SelectItem key={font} value={font} style={{ fontFamily: font }}>

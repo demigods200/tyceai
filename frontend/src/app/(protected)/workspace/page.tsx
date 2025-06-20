@@ -5,6 +5,7 @@ import { useChat } from "@/hooks/use-chat"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
 import Editor from "@/components/editor/Editor"
+import EditorTabs from "@/components/editor/EditorTabs"
 import ComposeMessage from "@/components/new/compose-message"
 import { useOnboardingTour } from "@/components/new/onboarding-tour"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
@@ -45,9 +46,10 @@ export default function Workspace({
 
   return (
     <div className="flex flex-col">
-      <header className="border-b border-b-gray-200">
+      <header className="flex justify-between border-b border-b-gray-200 h-10">
+        {["both", "editor"].includes(mode) && <EditorTabs />}
         <DisplaySwitch
-          className="ml-auto p-3"
+          className="ml-auto"
           mode={mode}
           setupSizes={(newMode) => {
             const sizes = getDefaultSizes(newMode)
@@ -57,7 +59,7 @@ export default function Workspace({
       </header>
       <ResizablePanelGroup
         direction="horizontal"
-        className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
+        className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_40px)]"
         ref={ref}>
         <ResizablePanel
           defaultSize={sizes[0]}

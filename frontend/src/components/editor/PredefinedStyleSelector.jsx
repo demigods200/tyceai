@@ -1,6 +1,7 @@
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Toggle } from "../ui/toggle"
 import { ToggleGroupItem } from "../ui/toggle-group"
 
 const styles = [
@@ -71,15 +72,17 @@ export default function PredefinedStyleSelector() {
           editor.chain().focus().setParagraph().selectParentNode().unsetAllMarks().run()
         }
       }}>
-      <ToggleGroupItem
-        value="font-family"
-        aria-label="font-family"
-        className="ring-transparent! ring-offset-transparent! justify-between"
+      <Toggle
+        value="predefined-style"
+        size="sm"
+        pressed={false}
+        aria-label="predefined-style"
+        className="ring-transparent! ring-offset-transparent! justify-between aria-expanded:bg-neutral-100"
         asChild>
-        <SelectTrigger className="w-[120px] bg-transparent h-9 border-0">
+        <SelectTrigger className="w-[120px] bg-transparent border-0">
           <SelectValue />
         </SelectTrigger>
-      </ToggleGroupItem>
+      </Toggle>
       <SelectContent>
         {styles.map((style) => (
           <SelectItem key={style.label} value={style.label}>

@@ -9,6 +9,7 @@ export const useEditorStore = create<{
 
   setEditor: (editor: Editor) => void
   setJSONContent: (content: object) => void
+  clearState: () => void
 }>((set) => ({
   JSONContent: null,
   htmlContent: null,

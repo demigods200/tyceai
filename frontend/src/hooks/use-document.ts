@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useQueryClient } from "@tanstack/react-query"
+import { EditorState } from "@tiptap/pm/state"
 import { EditorEvents, useCurrentEditor } from "@tiptap/react"
 import dayjs from "dayjs"
 import ky, { HTTPError } from "ky"
@@ -11,18 +12,21 @@ import { toast } from "sonner"
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
+import useTabs from "./use-tabs"
 
 export default function useDocument(documentUrl: string) {
   const { editor } = useCurrentEditor()
   const timeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<number>() // seconds ago
+  const { openTab } = useTabs()
   const queryClient = useQueryClient()
 
   const [documentStatus, setDocumentStatus] = useState<{ status: "opening" | "loading" | "error"; message: string }>()
 
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setEditor = useEditorStore((state) => state.setEditor)
+  const clearState = useEditorStore((state) => state.clearState)
 
   const router = useRouter()
   const pathname = usePathname()
@@ -62,6 +66,8 @@ export default function useDocument(documentUrl: string) {
       setDocumentStatus(undefined)
       return
     }
+
+    openTab(documentUrl)
 
     let status: "opening" | "loading" = "opening"
     if (sessionStorage.getItem("initialSave")) {
@@ -104,7 +110,17 @@ export default function useDocument(documentUrl: string) {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       editor.commands.setContent(documentContent)
-      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+      // Reset state to erase old document history
+      editor.view.updateState(
+        EditorState.create({
+          doc: editor.state.doc,
+          schema: editor.state.schema,
+          plugins: editor.state.plugins,
+          selection: editor.state.selection,
+          storedMarks: editor.state.storedMarks,
+        }),
+      )
+      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
 
@@ -184,11 +200,16 @@ export default function useDocument(documentUrl: string) {
     }, 2000)
   }
 
+  function onEditorDestroy() {
+    clearState()
+  }
+
   async function initDocument() {
     await loadDocument()
     onEditorCreate({ editor })
     editor.on("create", onEditorCreate)
     editor.on("update", onEditorUpdate)
+    editor.on("destroy", onEditorDestroy)
   }
 
   useEffect(() => {
@@ -199,6 +220,7 @@ export default function useDocument(documentUrl: string) {
     return () => {
       editor.off("create", onEditorCreate)
       editor.off("update", onEditorUpdate)
+      editor.off("destroy", onEditorDestroy)
       clearInterval(interval)
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current)
