@@ -61,7 +61,7 @@ export default function EditorTabs() {
                 <div>
                   <IconFile className="size-4" />
                   New Document.tc
-                  <Button variant="ghost" size="icon" className={clsx("size-6", tabs.length <= 1 && "opacity-0 pointer-events-none")} onClick={() => closeTab(undefined)}>
+                  <Button variant="ghost" size="icon" className={clsx("size-6", tabs.length === 0 && "opacity-0 pointer-events-none")} onClick={() => closeTab(undefined)}>
                     <IconX />
                   </Button>
                 </div>
