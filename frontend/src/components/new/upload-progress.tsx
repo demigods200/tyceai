@@ -1,12 +1,21 @@
 import { useState } from "react"
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from "@radix-ui/react-dialog"
 import { IconCheck, IconChevronUp, IconCircleX, IconLoader2, IconTrash, IconX } from "@tabler/icons-react"
 
 import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
-import { DialogDescription, DialogFooter, DialogHeader, DialogOverlay } from "../ui/dialog"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
 
 export default function UploadProgress({
@@ -30,8 +39,8 @@ export default function UploadProgress({
       <DialogOverlay />
       <div
         className={cn(
-          "flex items-center gap-2 bg-primary text-white p-4 m-4 rounded-xl fixed top-[90%] right-0 animate-[grow_.2s_ease-in] direction-reverse",
-          open && "animate-out slide-out-to-top-12 hidden",
+          "flex items-center gap-2 bg-primary text-white p-4 rounded-xl animate-in slide-in-from-bottom-12",
+          open && "hidden",
         )}>
         {pendingFiles.length > 0 ? (
           <>
@@ -64,7 +73,7 @@ export default function UploadProgress({
       </div>
       <DialogContent
         className={cn(
-          "fixed z-50 rounded-xl m-4 w-xl bg-white overflow-clip right-[50%] top-[20%] translate-x-1/2 -translate-y-[20%] animate-[grow_.2s_ease-out]",
+          "rounded-xl m-4 w-xl bg-white",
         )}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">

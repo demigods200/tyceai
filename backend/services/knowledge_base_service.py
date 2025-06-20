@@ -42,11 +42,13 @@ logger = logging.getLogger(__name__)
 class KnowledgeBaseService:
     def __init__(
         self,
-        file_extraction: FileExtraction = FileExtraction(),
+        file_extraction: FileExtraction | None = None,
         k: int = 60,
         initial_doc_limit: int = 20,
         chunks_limit: int = 100,
     ):
+        if not file_extraction:
+            file_extraction = FileExtraction()
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic search method
@@ -124,7 +126,7 @@ class KnowledgeBaseService:
                 endpoint_url=settings.s3_endpoint,
             )
 
-            s3_key = "/".join([user_id, path, file.filename])
+            s3_key = "/".join([str(user_id), path, file.filename])
             try:
                 _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
                 is_old = True
@@ -171,7 +173,7 @@ class KnowledgeBaseService:
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return "/".join(s3_key.split("/")[1:])
+            return "/".join(unique_key.split("/")[1:])
         except Exception as e:
             # Handle any other unexpected errors
             logger.error(e, exc_info=True)
@@ -536,7 +538,7 @@ I provided you with the full markdown contents of several documents that an exte
 
     async def list_documents(
         self,
-        user_id: str,
+        user_id: UUID,
         session: AsyncSession,
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
         order: OrderDirection = OrderDirection.DESC,

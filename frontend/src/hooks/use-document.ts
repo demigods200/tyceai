@@ -35,23 +35,27 @@ export default function useDocument(documentUrl: string) {
     if (isSaving) return
     setIsSaving(true)
 
+    const params = new URLSearchParams(location.search)
+    let force = true
+
     // lazy initialize document
     if (!documentUrl) {
+      force = false
       const newDocumentName = "New Document." + TyceFile.Document
       const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
-      const params = new URLSearchParams(location.search)
       sessionStorage.setItem("initialSave", "true")
       documentUrl = newDocumentKey
-      params.set("documentUrl", documentUrl)
-      router.replace(pathname + "?" + params.toString())
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
+
     try {
       const documentPath = documentUrl.split("/")
       const fileName = documentPath.pop()
       const file = new File([contentString], fileName, { type: "application/json" })
 
-      await uploadToKnowledgeBase(file, documentPath.join("/"), null, true)
+      const {file_path} = await uploadToKnowledgeBase(file, documentPath.join("/"), null, force)
+      params.set("documentUrl", file_path)
+      router.replace(pathname + "?" + params.toString())
       setLastSaved(0)
     } catch (error) {
       console.log(error)
