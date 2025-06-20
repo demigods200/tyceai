@@ -1,9 +1,10 @@
+import asyncio
 from typing import Annotated
 from urllib.parse import unquote
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from background_jobs.drive_import import import_from_drive
@@ -11,8 +12,8 @@ from config import settings
 from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
+from scheduler import scheduler
 from services.google_drive import GoogleDriveService
-from utils.logger import logger
 from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
@@ -94,17 +95,35 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 
 
 @router.post("/files/import")
-async def import_files(files: list[ImportedFile], background_tasks: BackgroundTasks, current_user: SupabaseUser):
-    background_tasks.add_task(
-        import_from_drive,
-        current_user.id,
-        files,
+async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
+    _ = await clear_progress(session, current_user)
+    for file in files:
+        if file.export:
+            # TODO: map other google file types to office extensions
+            file.path += ".docx"
+
+    stmt = insert(FileImportProgress).values(
+        [
+            {
+                "file_id": file.file_id,
+                "file_name": file.path.split("/")[-1],
+                "user_id": current_user.id,
+                "total_files": 1,
+            }
+            for file in files
+        ]
     )
+    _ = await session.execute(stmt)
+
+    def import_drive_job():
+        asyncio.run(import_from_drive(current_user.id, files))
+
+    _ = scheduler.add_job(import_drive_job)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
 @router.post("/files/download")
-async def import_files(
+async def download_files(
     file: ImportedFile,
     current_user: SupabaseUser,
     session: DatabaseSession,

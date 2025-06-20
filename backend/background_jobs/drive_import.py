@@ -4,6 +4,7 @@
 import asyncio
 import logging
 from itertools import batched
+from uuid import UUID
 
 from fastapi import UploadFile
 from sqlalchemy import select, update
@@ -19,7 +20,10 @@ logger = logging.getLogger(__name__)
 
 
 async def download_and_upload(
-    user_id: str, folder_id: str, drive_file: ImportedFile, drive_service: GoogleDriveService
+    user_id: str,
+    folder_id: str,
+    drive_file: ImportedFile,
+    drive_service: GoogleDriveService,
 ):
     """
     Download file from google drive and upload it to s3 and ingest it.
@@ -34,14 +38,9 @@ async def download_and_upload(
     upload_file = UploadFile(filename=filename, file=file)
 
     kb_service = KnowledgeBaseService()
+    session = async_sessionmaker(engine, expire_on_commit=False)()
     try:
-        await kb_service.upload_and_ingest_document(
-            user_id=user_id,
-            force=True,
-            path=s3_path,
-            file=upload_file,
-        )
-        session = async_sessionmaker(engine, expire_on_commit=False)()
+        await kb_service.upload_and_ingest_document(user_id=UUID(user_id), force=True, path=s3_path, file=upload_file)
         await session.execute(
             update(FileImportProgress)
             .where(FileImportProgress.file_id == folder_id, FileImportProgress.user_id == user_id)
@@ -69,27 +68,27 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
         promises = []
         logger.warning("looping over files")
 
-        for imported_file in imported_files:
-            progress = FileImportProgress(
-                file_id=imported_file.file_id, file_name=imported_file.path.split("/")[-1], user_id=user_id
-            )
-            total_files = 0
-            if imported_file.is_folder:
-                logger.warning("walking folder")
-                folder_content = drive_service.walk_drive_folder(imported_file.file_id, imported_file.path)
-                for content in folder_content:
-                    logger.warning(f"importing {content.path}")
-                    promises.append(download_and_upload(user_id, imported_file.file_id, content, drive_service))
-                    total_files += 1
-
-            else:
-                if imported_file.export:
-                    imported_file.path += ".docx"
-                promises.append(download_and_upload(user_id, imported_file.file_id, imported_file, drive_service))
-                total_files += 1
-            progress.total_files = total_files
-            session.add(progress)
-            await session.commit()
+        for file in imported_files:
+            # uncomment this when we figure our folder import scopes
+            # total_files = 0
+            # if file.is_folder:
+            #     logger.warning("walking folder")
+            #     folder_content = drive_service.walk_drive_folder(
+            #         file.file_id, file.path
+            #     )
+            #     for content in folder_content:
+            #         logger.warning(f"importing {content.path}")
+            #         promises.append(
+            #             download_and_upload(
+            #                 user_id, file.file_id, content, drive_service
+            #             )
+            #         )
+            #         total_files += 1
+            #
+            # else:
+            promises.append(download_and_upload(user_id, file.file_id, file, drive_service))
+            # total_files += 1
+            # progress.total_files = total_files
         for batch in batched(promises, 5):
             await asyncio.gather(*batch)
     except Exception as e:

@@ -27,7 +27,7 @@ import {
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
 import { toast } from "sonner"
@@ -44,12 +44,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
+import ImportProgress from "./import-progress"
 import UploadProgress from "./upload-progress"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
 export default function FileManager() {
   const pathname = usePathname()
+  const queryClient = useQueryClient()
   const currentPath = decodeURI(pathname).split("/")
   const searchParams = useSearchParams()
   currentPath.splice(0, 2, "documents")
@@ -219,6 +221,8 @@ export default function FileManager() {
                     path: [...currentPath, file.name].join("/"),
                   }))
                 await apiClient.post("google/files/import", { json: filesToImport })
+                await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
+                await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
               }}
             />,
             document.body,
@@ -479,11 +483,14 @@ export default function FileManager() {
           </div>
         )}
       </main>
-      <UploadProgress
-        fileProgress={uploadProgress}
-        resetUploadProgress={resetFileProgress}
-        handleDelete={handleDelete}
-      />
+      <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
+        <ImportProgress />
+        <UploadProgress
+          fileProgress={uploadProgress}
+          resetUploadProgress={resetFileProgress}
+          handleDelete={handleDelete}
+        />
+      </div>
     </div>
   )
 }
