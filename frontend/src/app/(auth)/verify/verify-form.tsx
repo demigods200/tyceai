@@ -12,7 +12,7 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import LoadingOverlay from "@/components/ui/loading-overlay"
-import { apiClient } from "@/lib/http"
+import apiClient from "@/lib/ky"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
@@ -46,12 +46,11 @@ export default function VerifyForm({ email }: { email: string }) {
       // doesn't exist yet... so we are creating it when user verifies email
       if (data.session) {
         try {
-          const params = new URLSearchParams()
-          if (promoCode) {
-            params.set("promo_code", promoCode)
-          }
-          const url = params.toString() ? `user/?${params.toString()}` : "user/"
-          await apiClient.get(url)
+          await apiClient.get("user/", {
+            searchParams: {
+              promo_code: promoCode
+            }
+          })
         } catch (error) {
           console.error("Failed to create user in database:", error)
           Sentry.captureException(error)
