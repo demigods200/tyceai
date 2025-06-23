@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { S3Folder } from "@/services/allServices"
 import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
@@ -12,13 +12,15 @@ import { REGEXP_ONLY_DIGITS } from "input-otp"
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import LoadingOverlay from "@/components/ui/loading-overlay"
-import { apiClient } from "@/lib/http"
+import apiClient from "@/lib/ky"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
-export default function VerifyForm({ email }) {
+export default function VerifyForm({ email }: { email: string }) {
   const router = useRouter()
   const supabase = createClientComponentClient()
+  const searchParams = useSearchParams()
+  const promoCode = searchParams.get("promoCode")
   const [otp, setOtp] = useState("")
   const [resendMessage, setResendMessage] = useState("")
   const [resendError, setResendError] = useState("")
@@ -44,7 +46,11 @@ export default function VerifyForm({ email }) {
       // doesn't exist yet... so we are creating it when user verifies email
       if (data.session) {
         try {
-          await apiClient.get("user/")
+          await apiClient.get("user/", {
+            searchParams: {
+              promo_code: promoCode
+            }
+          })
         } catch (error) {
           console.error("Failed to create user in database:", error)
           Sentry.captureException(error)
