@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
@@ -13,7 +13,10 @@ import { Input } from "@/components/ui/input"
 
 export default function SignupForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const promoCode = searchParams.get("promoCode")
   const [showPassword, setShowPassword] = useState(false)
+
   const { mutate, error, isPending, isError } = useMutation({
     async mutationFn(formData: FormData) {
       const email = formData.get("email").toString()
@@ -28,7 +31,13 @@ export default function SignupForm() {
         Sentry.captureException(error)
         throw error
       }
-      router.push(`/verify?email=${encodeURIComponent(email)}`)
+
+      // Pass promo code to verify page
+      const params = new URLSearchParams({ email })
+      if (promoCode) {
+        params.set("promoCode", promoCode)
+      }
+      router.push(`/verify?${params.toString()}`)
     },
   })
 
