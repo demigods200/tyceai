@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { S3Folder } from "@/services/allServices"
 import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
@@ -17,6 +17,8 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
   const router = useRouter()
   const supabase = createClientComponentClient()
   const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const promoCode = searchParams.get("promoCode")
   const [loadingSignup, setLoadingSignup] = useState(false)
 
   useEffect(() => {
@@ -28,7 +30,12 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
         if (authType === "signup") {
           setLoadingSignup(true)
           try {
-            await apiClient.get("user/")
+            const params = new URLSearchParams()
+            if (promoCode) {
+              params.set("promo_code", promoCode)
+            }
+            const url = params.toString() ? `user/?${params.toString()}` : "user/"
+            await apiClient.get(url)
           } catch (error) {
             Sentry.captureException(error)
             console.error("Failed to create user in database:", error)
@@ -41,7 +48,7 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
         }
       }
     })
-  }, [router, supabase.auth, pathname])
+  }, [router, supabase.auth, pathname, promoCode])
 
   return (
     <>
