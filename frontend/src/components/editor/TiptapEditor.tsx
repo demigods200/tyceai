@@ -56,15 +56,7 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
   return false
 }
 
-export default function TiptapEditor({
-  children,
-  className,
-  fileName,
-}: {
-  children?: React.ReactNode
-  className?: string
-  fileName?: string
-}) {
+export default function TiptapEditor({ children, className }: { children?: React.ReactNode; className?: string }) {
   const editor = useEditor({
     extensions: tiptapExtensions,
     immediatelyRender: false,
@@ -102,7 +94,7 @@ export default function TiptapEditor({
     <div className="@container relative max-h-full bg-[#F6F7F8]">
       <EditorContext.Provider value={{ editor }}>
         <div className="bg-white z-10 border-b border-neutral-200 w-full flex flex-col items-center">
-          <TopMenu fileName={fileName} />
+          <TopMenu />
           <Toolbar />
           <Ruler />
         </div>

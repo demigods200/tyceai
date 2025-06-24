@@ -4,9 +4,11 @@ import "@/fonts/aptos"
 import "./globals.css"
 import "abortcontroller-polyfill"
 
+import QueryProvider from "@/providers/query-provider"
+import { TabStoreProvider } from "@/providers/tab-provider"
+
 import { PostHogProvider } from "@/components/PostHogProvider"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import QueryProvider from "@/lib/query-providers"
 
 const inter = Inter({
   subsets: ["latin"],
@@ -32,8 +34,10 @@ export default function RootLayout({ children }) {
       <body className={`${inter.className} ${inter.variable} antialiased overscroll-none`}>
         <PostHogProvider>
           <QueryProvider>
-            {children}
-            <SonnerToaster closeButton={true} />
+            <TabStoreProvider>
+              {children}
+              <SonnerToaster closeButton={true} />
+            </TabStoreProvider>
           </QueryProvider>
         </PostHogProvider>
       </body>

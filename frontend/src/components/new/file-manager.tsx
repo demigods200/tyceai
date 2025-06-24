@@ -7,7 +7,7 @@ import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import useTabs from "@/hooks/use-tabs"
-import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -32,6 +32,7 @@ import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
 import { toast } from "sonner"
 
+import gettingStarted from "@/components/file-manager/getting-started.json"
 import { Button } from "@/components/ui/button"
 import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
@@ -59,7 +60,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { switchTab } = useTabs()
+  const { openTab } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
       path: currentPath,
@@ -70,7 +71,7 @@ export default function FileManager() {
     mutationFn: async ({ fileName }: { fileName?: string }) => {
       let content = ""
       if (!fileName) {
-        content = ""
+        content = JSON.stringify(gettingStarted)
         fileName = "New Document(1)." + TyceFile.Document
       } else {
         const response = await apiClient
@@ -81,12 +82,11 @@ export default function FileManager() {
         content = JSON.stringify(response.document)
       }
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
-      await handleFileUpload([file], currentPath, true)
-      if (fileName.endsWith("docx")) {
+      const { file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
+      if (fileName.endsWith(".docx")) {
         await handleDelete([currentPath.concat([fileName]).join("/")], removeFromSelected, true)
       }
-      const url = [...currentPath, file.name].join("/")
-      router.push(`/workspace?documentUrl=${url}&mode=editor`)
+      openTab(file_path)
     },
   })
 
@@ -335,7 +335,8 @@ export default function FileManager() {
                       if (fileExtension === "docx") {
                         mutate({ fileName: file.name })
                       } else {
-                        switchTab(file.path)
+                        sessionStorage.setItem("noNewTab", "true")
+                        openTab(file.path)
                       }
                     }
                   }}

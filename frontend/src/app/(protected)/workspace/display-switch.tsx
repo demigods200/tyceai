@@ -39,7 +39,7 @@ const DisplaySwitch = React.forwardRef<
       checked={false}
       className={cn(
         "inline-flex cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=unchecked]:bg-input relative",
-        className
+        className,
       )}
       {...props}
       ref={ref}>

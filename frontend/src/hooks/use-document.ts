@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import { useTabStore } from "@/providers/tab-provider"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
+import { Tab } from "@/stores/tab-store"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
 import { EditorEvents, useCurrentEditor } from "@tiptap/react"
@@ -19,7 +21,6 @@ export default function useDocument(documentUrl: string) {
   const timeoutRef = useRef(null)
   const [isSaving, setIsSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<number>() // seconds ago
-  const { openTab } = useTabs()
   const queryClient = useQueryClient()
 
   const [documentStatus, setDocumentStatus] = useState<{ status: "opening" | "loading" | "error"; message: string }>()
@@ -27,6 +28,10 @@ export default function useDocument(documentUrl: string) {
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
+  const replaceTab = useTabStore((store) => store.replaceTab)
+  const currentTab = useTabStore((store) => store.currentTab)
+  const tabs = useTabStore((store) => store.tabs)
+  const { openTab } = useTabs()
 
   const router = useRouter()
   const pathname = usePathname()
@@ -53,7 +58,12 @@ export default function useDocument(documentUrl: string) {
       const fileName = documentPath.pop()
       const file = new File([contentString], fileName, { type: "application/json" })
 
-      const {file_path} = await uploadToKnowledgeBase(file, documentPath.join("/"), null, force)
+      const { file_path } = await uploadToKnowledgeBase(file, documentPath.join("/"), null, force)
+      if (currentTab) {
+        replaceTab(file_path)
+      } else {
+        openTab(file_path)
+      }
       params.set("documentUrl", file_path)
       router.replace(pathname + "?" + params.toString())
       setLastSaved(0)
@@ -71,19 +81,20 @@ export default function useDocument(documentUrl: string) {
       return
     }
 
-    openTab(documentUrl)
-
     let status: "opening" | "loading" = "opening"
     if (sessionStorage.getItem("initialSave")) {
       status = "loading"
       sessionStorage.removeItem("initialSave")
     }
 
+    if (tabs.length === 0) {
+      openTab(documentUrl)
+    }
+
     setDocumentStatus({
       status,
       message: `Opening ${documentUrl.split("/").at(-1)}`,
     })
-
     // Default to empty document - will be used in all error cases
     let documentContent = ""
 
@@ -124,18 +135,23 @@ export default function useDocument(documentUrl: string) {
           storedMarks: editor.state.storedMarks,
         }),
       )
+
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
 
-  async function renameDocument(newName: string) {
-    const newDocumentName = newName + "." + TyceFile.Document
-    const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
-    let contentJSON: Record<string, unknown>
-    if (!documentUrl) {
-      contentJSON = {}
-    } else {
-      contentJSON = editor.getJSON()
+  async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
+    const newName = `${e.detail.name}.${TyceFile.Document}`
+    let newDocumentKey = `${S3Folder.DOCUMENTS}/${newName}`
+    if (documentUrl) {
+      const pathParts = documentUrl.split("/")
+      pathParts.splice(-1, 1, newName)
+      newDocumentKey = pathParts.join("/")
+    }
+    const newDocumentName = newDocumentKey.split("/").at(-1)
+
+    if (newDocumentKey === documentUrl) {
+      return
     }
 
     if (documentUrl) {
@@ -149,6 +165,7 @@ export default function useDocument(documentUrl: string) {
         setLastSaved(0)
       } catch (error) {
         console.log("Error renaming document: ", error)
+        return
       }
     } else {
       // document doesn't exist, create it
@@ -164,7 +181,7 @@ export default function useDocument(documentUrl: string) {
     const params = new URLSearchParams(location.search)
     params.set("documentUrl", newDocumentKey)
     router.replace(pathname + "?" + params.toString())
-
+    replaceTab(newDocumentKey)
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
@@ -214,6 +231,7 @@ export default function useDocument(documentUrl: string) {
     editor.on("create", onEditorCreate)
     editor.on("update", onEditorUpdate)
     editor.on("destroy", onEditorDestroy)
+    document.addEventListener("onrenameend", renameDocument)
   }
 
   useEffect(() => {
@@ -225,6 +243,7 @@ export default function useDocument(documentUrl: string) {
       editor.off("create", onEditorCreate)
       editor.off("update", onEditorUpdate)
       editor.off("destroy", onEditorDestroy)
+      document.removeEventListener("onrenameend", renameDocument)
       clearInterval(interval)
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current)

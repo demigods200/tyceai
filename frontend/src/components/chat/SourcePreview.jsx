@@ -1,18 +1,11 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useMemo } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import {
-  IconChevronRight,
-  IconDownload,
-  IconEdit,
-  IconFile,
-  IconFileText,
-  IconLoader2,
-  IconPlus,
-} from "@tabler/icons-react"
+import useTabs from "@/hooks/use-tabs"
+import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
@@ -20,6 +13,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTr
 export default function SourcePreview({ children }) {
   const { download, isDownloading, variables } = useDownloadFile()
   const searchParams = useSearchParams()
+  const { openTab } = useTabs()
   const router = useRouter()
 
   const getDocumentLink = (filePath) => {
@@ -106,7 +100,8 @@ export default function SourcePreview({ children }) {
                       size="sm"
                       className="h-7 px-2 gap-1 hover:bg-gray-300"
                       onClick={() => {
-                        router.replace(getDocumentLink(source))
+                        openTab(source)
+                        // router.replace(getDocumentLink(source))
                       }}
                       aria-label={`Open ${getFilename(source)}`}>
                       <IconFile className="size-4" />
