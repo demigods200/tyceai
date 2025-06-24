@@ -1,6 +1,5 @@
 import { useRouter, useSearchParams } from "next/navigation"
-import { useTabStore } from "@/providers/tab-provider"
-import { Tab } from "@/stores/tab-store"
+import { useTabStore, type Tab } from "@/stores/tab-store"
 
 export default function useTabs() {
   const { tabs, currentTab, setCurrentTab, setTabs } = useTabStore((store) => store)

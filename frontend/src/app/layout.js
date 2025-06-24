@@ -5,7 +5,6 @@ import "./globals.css"
 import "abortcontroller-polyfill"
 
 import QueryProvider from "@/providers/query-provider"
-import { TabStoreProvider } from "@/providers/tab-provider"
 
 import { PostHogProvider } from "@/components/PostHogProvider"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
@@ -34,10 +33,8 @@ export default function RootLayout({ children }) {
       <body className={`${inter.className} ${inter.variable} antialiased overscroll-none`}>
         <PostHogProvider>
           <QueryProvider>
-            <TabStoreProvider>
-              {children}
-              <SonnerToaster closeButton={true} />
-            </TabStoreProvider>
+            {children}
+            <SonnerToaster closeButton={true} />
           </QueryProvider>
         </PostHogProvider>
       </body>

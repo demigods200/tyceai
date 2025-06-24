@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react"
 import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/providers/tab-provider"
-import { Tab } from "@/stores/tab-store"
+import { useTabStore, type Tab } from "@/stores/tab-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 
@@ -57,7 +56,7 @@ export default function EditorTabs() {
                     <FileTypeIcon name={fileName} className="size-4" />
                     {tab.id === currentTab.id && isRenaming ? (
                       <input
-                        className="max-w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
+                        className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
                         defaultValue={stem}
                         onBlur={(e) => onRename(tab, e.currentTarget.value)}
                         onKeyDown={(e) => {
@@ -67,7 +66,7 @@ export default function EditorTabs() {
                         }}
                       />
                     ) : (
-                      <span className="max-w-[calc(100cqi_-_32px_-_24px)] text-ellipsis overflow-clip">{fileName}</span>
+                      <span className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis overflow-clip">{fileName}</span>
                     )}
                     <Button
                       variant="ghost"
@@ -83,18 +82,7 @@ export default function EditorTabs() {
                 </ContextMenuTrigger>
               </TabsTrigger>
               <ContextMenuContent className="bg-white">
-                <ContextMenuItem disabled onClick={closeAll}>
-                  Copy Link
-                </ContextMenuItem>
-                <ContextMenuItem
-                  onClick={() => {
-                    setIsRenaming(true)
-                  }}>
-                  Rename File
-                </ContextMenuItem>
-                <ContextMenuItem disabled onClick={closeAll}>
-                  Reload Tab
-                </ContextMenuItem>
+                <ContextMenuItem onClick={() => setIsRenaming(true)}>Rename File</ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem onClick={() => closeTab(tab)}>Close</ContextMenuItem>
                 <ContextMenuItem onClick={() => closeOther(tab)}>Close Other Tabs</ContextMenuItem>

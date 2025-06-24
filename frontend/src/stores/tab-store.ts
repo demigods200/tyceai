@@ -1,5 +1,4 @@
-// src/stores/counter-store.ts
-import { createStore } from "zustand/vanilla"
+import { create } from "zustand"
 
 export type Tab = { id: string; url: string | undefined }
 
@@ -16,19 +15,17 @@ export type TabActions = {
 
 export type TabStore = TabState & TabActions
 
-export const defaultInitState: TabState = {
+const defaultState: TabState = {
   tabs: [],
 }
 
-export const createTabStore = (initState: TabState = defaultInitState) => {
-  return createStore<TabStore>()((set) => ({
-    ...initState,
-    setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
-    setCurrentTab: (tab: Tab) => set(() => ({ currentTab: tab })),
-    replaceTab: (url: string) =>
-      set((store) => {
-        const newTab = { id: store.currentTab?.id, url }
-        return { tabs: store.tabs.map((t) => (t.id === store.currentTab.id ? newTab : t)) }
-      }),
-  }))
-}
+export const useTabStore = create<TabStore>((set) => ({
+  ...defaultState,
+  setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
+  setCurrentTab: (tab: Tab) => set(() => ({ currentTab: tab })),
+  replaceTab: (url: string) =>
+    set((store) => {
+      const newTab = { id: store.currentTab?.id, url }
+      return { tabs: store.tabs.map((t) => (t.id === store.currentTab.id ? newTab : t)) }
+    }),
+}))
