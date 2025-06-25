@@ -166,7 +166,7 @@ class ChatService:
 
             if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
                 document_context = {
-                    "filepath": msg.document_name,
+                    "filepath": msg.document_name.split("/")[-1],
                     "html_content": msg.document_context,
                 }
                 added_context = True

@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 import mimetypes
@@ -19,9 +20,11 @@ from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
+from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
+from utils.files import TyceFile
 from utils.logger import CreditUsedLogger
 from utils.streaming import Streamer
 from utils.users import DBUser, SupabaseUser
@@ -210,6 +213,22 @@ async def send_message(
     Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
+
+    if chat_request.document_name and not chat_request.document_name.endswith(TyceFile.Document):
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+        s3_key = f"{current_user.id}/{chat_request.document_name}"
+        file_object = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+        file = io.BytesIO(file_object.get("Body").read())
+        file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
+        chat_request.document_context = await file_extraction_service.extract_html(
+            UploadFile(file=file, filename=chat_request.document_name)
+        )
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)

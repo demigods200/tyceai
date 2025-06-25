@@ -6,4 +6,4 @@ class ImportedFile(BaseModel):
     path: str
     is_folder: bool
     export: bool
-    mime_type: str | None = Field(default=None)
+    mime_type: str
