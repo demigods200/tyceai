@@ -131,6 +131,22 @@ export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
   })
 }
 
+export async function renameInKnowledgeBase(oldKey: string, newKey: string, isFolder: boolean = false) {
+  const response = await apiClient.post("knowledge-base-document/rename", {
+    json: {
+      old_key: oldKey,
+      new_key: newKey,
+      is_folder: isFolder,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to rename file")
+  }
+
+  return response.text()
+}
+
 export async function getDownloadUrl(key: string, view = false) {
   const response = await apiClient.get("s3/get-download-url", {
     searchParams: {

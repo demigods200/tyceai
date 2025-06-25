@@ -22,6 +22,7 @@ import {
   IconFolder,
   IconHome,
   IconLoader2,
+  IconPencil,
   IconPlus,
   IconRefresh,
   IconTrash,
@@ -45,6 +46,7 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import UploadProgress from "./upload-progress"
+import Rename from "../file-manager/rename"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -58,7 +60,7 @@ export default function FileManager() {
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { switchTab } = useTabs()
-  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
+  const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress, handleRename } =
     useFileManager({
       path: currentPath,
       sort,
@@ -420,6 +422,18 @@ export default function FileManager() {
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent align="end" className="flex flex-col w-40 p-1 rounded-xl">
+                        <Rename
+                          path={file.path}
+                          handleRename={handleRename}
+                        >
+                          <Button
+                            className="justify-start gap-4 p-2 rounded-xl"
+                            variant="ghost"
+                            onClick={(e) => e.stopPropagation()}>
+                            <IconPencil />
+                            Rename
+                          </Button>
+                        </Rename>
                         {!file.isFolder && (
                           <Button
                             className="justify-start gap-4 p-2 rounded-xl"

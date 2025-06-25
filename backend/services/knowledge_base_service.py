@@ -570,6 +570,7 @@ I provided you with the full markdown contents of several documents that an exte
         user_id: str,
         old_key: str,
         new_key: str,
+        is_folder: bool,
     ):
         """
         Renames a document both in the database and S3 storage atomically.

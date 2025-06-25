@@ -156,7 +156,7 @@ async def rename_knowledge_base_file(
     session: DatabaseSession,
 ):
     """
-    Renames a knowledge base document file in S3 and updates the database record.
+    Renames a knowledge base document file or folder in S3 and updates the database record(s).
     """
     knowledge_base_service = KnowledgeBaseService()
     try:
@@ -165,6 +165,7 @@ async def rename_knowledge_base_file(
             user_id=current_user.id,
             old_key=request.old_key,
             new_key=request.new_key,
+            is_folder=request.is_folder,
         )
         return request.new_key
     except HTTPException as http_exc:

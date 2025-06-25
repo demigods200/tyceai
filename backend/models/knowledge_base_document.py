@@ -71,6 +71,7 @@ class RenameDocumentRequest(BaseModel):
     new_key: str = Field(
         ..., description="The desired new full S3 key for the document (e.g., 'documents/report_v2.tc')."
     )
+    is_folder: bool = Field(default=False, description="Whether the item being renamed is a folder.")
 
 
 class DownloadDocumentRequest(BaseModel):
