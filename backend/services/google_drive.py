@@ -86,17 +86,23 @@ class GoogleDriveService:
         flow.fetch_token(code=code)
         return flow.credentials
 
-    def get_file(self, file_id: str, export: bool = False) -> BytesIO:
+    def get_file(self, file_id: str, mime_type: str = "", export: bool = False) -> BytesIO:
         if not self.service or not self.credentials:
             raise ValueError("Service not initialized")
 
         if self.credentials.expired:
             self.credentials.refresh(Request())
 
+        google_mime_map = {
+            "application/vnd.google-apps.document": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.google-apps.spreadsheet": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.google-apps.presentation": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        }
+
         if export:
             request = self.service.files().export_media(
                 fileId=file_id,
-                mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                mimeType=google_mime_map[mime_type],
             )
         else:
             request = self.service.files().get_media(fileId=file_id)

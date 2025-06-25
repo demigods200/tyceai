@@ -195,6 +195,7 @@ class Edit(BaseModel):
 
 
 class Edits(BaseModel):
+    document_url: str = Field(description="URL of document to edit")
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
         description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"

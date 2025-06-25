@@ -76,7 +76,11 @@ async def handle_auth_callback(
         host = "https://" + host
     url = f"{host}/google/callback"
     credentials = drive_service.get_credentials_from_code(code, url)
-    creds = GoogleDriveCreds(access_token=credentials.token, refresh_token=credentials.refresh_token, user_id=user_id)
+    creds = GoogleDriveCreds(
+        access_token=credentials.token,
+        refresh_token=credentials.refresh_token,
+        user_id=user_id,
+    )
     session.add(creds)
     await session.commit()
     return RedirectResponse(url=_next)
@@ -97,10 +101,14 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 @router.post("/files/import")
 async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
     _ = await clear_progress(session, current_user)
+    google_mime_map = {
+        "application/vnd.google-apps.document": ".docx",
+        "application/vnd.google-apps.spreadsheet": ".xlsx",
+        "application/vnd.google-apps.presentation": ".pptx",
+    }
     for file in files:
         if file.export:
-            # TODO: map other google file types to office extensions
-            file.path += ".docx"
+            file.path += google_mime_map[file.mime_type]
 
     stmt = insert(FileImportProgress).values(
         [
@@ -161,8 +169,8 @@ async def clear_progress(
     current_user: SupabaseUser,
 ):
     stmt = delete(FileImportProgress).where(
-        FileImportProgress.imported_files == FileImportProgress.total_files,
+        FileImportProgress.imported_files + FileImportProgress.failed_files == FileImportProgress.total_files,
         FileImportProgress.user_id == current_user.id,
     )
-    await session.execute(stmt)
+    _ = await session.execute(stmt)
     return True

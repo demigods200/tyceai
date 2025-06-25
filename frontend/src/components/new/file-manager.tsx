@@ -217,6 +217,7 @@ export default function FileManager() {
                   .map((file) => ({
                     file_id: file.id,
                     is_folder: file.type === "folder",
+                    mime_type: file.mimeType,
                     export: file.mimeType.startsWith("application/vnd.google-apps"),
                     path: [...currentPath, file.name].join("/"),
                   }))
