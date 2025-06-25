@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any, Callable, Literal
 from uuid import uuid4
 
-import boto3
 import instructor
 import litellm
 from fastapi import HTTPException, status
@@ -24,6 +23,7 @@ from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.logger import TokenUsageLogger
+from utils.s3 import bucket
 from utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -55,13 +55,6 @@ class ChatService:
         self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
         self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
-        self.s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
         custom_callback = TokenUsageLogger(session_maker=self.session_maker)
@@ -96,15 +89,12 @@ class ChatService:
                 raise ValueError(f"Unsupported file type: {extension}")
 
             try:
-                response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=key)
+                response = bucket.Object(key).get()
                 content = response["Body"].read()
 
                 return content.decode("utf-8")
-
-            except self.s3_client.exceptions.NoSuchKey:
+            except bucket.meta.client.exceptions.NoSuchKey:
                 raise HTTPException(status_code=404, detail=f"File not found: {key}")
-            except self.s3_client.exceptions.NoSuchBucket:
-                raise HTTPException(status_code=404, detail=f"Bucket not found: {settings.s3_bucket_name}")
 
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
@@ -194,7 +184,7 @@ class ChatService:
         for idx, image_url in enumerate(image_urls):
             try:
                 s3_key = image_url.lstrip("/")
-                response = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+                response = bucket.Object(s3_key).get()
                 image_bytes = response["Body"].read()
                 base64_url = image_bytes_to_base64_uri(image_bytes, draw_file_path=file_path, page_number=idx + 1)
                 images.append(
@@ -541,7 +531,7 @@ Title:"""
                 # TODO: refactor image extraction to be done during Ingestion to KB instead
                 # Download PDF from S3
                 s3_key = f"{self.current_user.id}/{file_path.lstrip(' / ')}"
-                s3_obj = self.s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+                s3_obj = bucket.Object(s3_key).get()
 
                 pdf_bytes = s3_obj["Body"].read()
                 logger.info(f"Extracting images from PDF: {file_path}")
@@ -552,9 +542,7 @@ Title:"""
                 image_paths = []
                 for idx, img_bytes in enumerate(images):
                     image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
-                    self.s3_client.put_object(
-                        Bucket=settings.s3_bucket_name, Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg"
-                    )
+                    _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
                     image_paths.append(image_s3_key)
 
                 pdf_images[file_path] = image_paths

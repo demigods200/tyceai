@@ -7,14 +7,12 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-import boto3
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from config import settings
 from db.models import Chat, ChatMessage
 from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
@@ -26,6 +24,7 @@ from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images
 from utils.files import TyceFile
 from utils.logger import CreditUsedLogger
+from utils.s3 import bucket
 from utils.streaming import Streamer
 from utils.users import DBUser, SupabaseUser
 
@@ -119,18 +118,6 @@ async def upload_chat_attachment(
     file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
 
     try:
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
-    except Exception as e:
-        logger.error(f"Failed to initialize S3 client: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Internal server error initializing storage connection")
-
-    try:
         file_content = await file.read()
         await file.seek(0)
 
@@ -139,9 +126,7 @@ async def upload_chat_attachment(
             file.content_type or mimetypes.guess_type(file.filename)[0] or "application/octet-stream"
         )
 
-        s3_client.put_object(
-            Bucket=settings.s3_bucket_name, Key=original_s3_key, Body=file_content, ContentType=original_content_type
-        )
+        _ = bucket.put_object(Key=original_s3_key, Body=file_content, ContentType=original_content_type)
 
         processed_contents: list[bytes] | list[str] = []
         processed_extension: str = ""
@@ -161,8 +146,7 @@ async def upload_chat_attachment(
                 processed_content_type = "application/octet-stream" if isinstance(content, bytes) else "text/plain"
 
             try:
-                s3_client.put_object(
-                    Bucket=settings.s3_bucket_name,
+                _ = bucket.put_object(
                     Key=processed_s3_key,
                     Body=content,
                     ContentType=processed_content_type,
@@ -215,15 +199,8 @@ async def send_message(
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     if chat_request.document_name and not chat_request.document_name.endswith(TyceFile.Document):
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
         s3_key = f"{current_user.id}/{chat_request.document_name}"
-        file_object = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=s3_key)
+        file_object = bucket.Object(s3_key).get()
         file = io.BytesIO(file_object.get("Body").read())
         file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
         chat_request.document_context = await file_extraction_service.extract_html(
