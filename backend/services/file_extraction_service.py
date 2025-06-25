@@ -7,9 +7,9 @@ from tempfile import NamedTemporaryFile
 
 from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
-from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+from xlsx2html import xlsx2html
 
 from models.tiptap.node import Document
 from services.document_parser.parser import DocumentParser
@@ -32,7 +32,7 @@ class FileExtraction:
         self.allowed_extensions = [ext for format in self.allowed_formats for ext in FormatToExtensions[format]]
 
         format_options_config = {
-            InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
+            InputFormat.DOCX: WordFormatOption(),
         }
 
         self.doc_converter = DocumentConverter(
@@ -131,7 +131,7 @@ class FileExtraction:
         await file.seek(0)
         file_content = await file.read()
 
-        document_html: str = ""
+        document_html: str = "Couldn't process this document"
         try:
             if file_ext in self.non_convertible_extensions:
                 document_html = file_content.decode("utf-8")
@@ -162,11 +162,15 @@ class FileExtraction:
                     temp_file_path = temp_file.name
 
                 try:
-                    conv_results = self.doc_converter.convert(Path(temp_file_path))
-                    if not conv_results:
-                        logger.error(f"Docling conversion returned empty result for {file.filename}")
-                        raise HTTPException(status_code=500, detail="Document conversion failed (empty result)")
-                    document_html = conv_results.document.export_to_html()
+                    if file_ext == ".xlsx":
+                        output = xlsx2html(temp_file_path)
+                        document_html = output.read()
+                    else:
+                        conv_results = self.doc_converter.convert(Path(temp_file_path))
+                        if not conv_results:
+                            logger.error(f"Docling conversion returned empty result for {file.filename}")
+                            raise HTTPException(status_code=500, detail="Document conversion failed (empty result)")
+                        document_html = conv_results.document.export_to_html()
                 finally:
                     os.unlink(temp_file_path)
 

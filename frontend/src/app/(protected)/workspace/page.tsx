@@ -46,7 +46,7 @@ export default function Workspace({
 
   return (
     <div className="flex flex-col">
-      <header className="flex justify-between border-b border-b-gray-200 h-10">
+      <header className="@container flex justify-between border-b border-b-gray-200 h-10">
         {["both", "editor"].includes(mode) && <EditorTabs />}
         <DisplaySwitch
           className="ml-auto"

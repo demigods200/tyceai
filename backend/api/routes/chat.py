@@ -21,7 +21,7 @@ from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
-from utils.documents import extract_images
+from utils.documents import extract_images, extract_text_from_pdf
 from utils.files import TyceFile
 from utils.logger import CreditUsedLogger
 from utils.s3 import bucket
@@ -202,10 +202,13 @@ async def send_message(
         s3_key = f"{current_user.id}/{chat_request.document_name}"
         file_object = bucket.Object(s3_key).get()
         file = io.BytesIO(file_object.get("Body").read())
-        file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-        chat_request.document_context = await file_extraction_service.extract_html(
-            UploadFile(file=file, filename=chat_request.document_name)
-        )
+        upload_file = UploadFile(file=file, filename=chat_request.document_name)
+        if chat_request.document_name.endswith(".pdf"):
+            chat_request.document_context = await extract_text_from_pdf(upload_file)
+        else:
+            file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
+            file_extraction_service.extract_markdown_from_file
+            chat_request.document_context = await file_extraction_service.extract_html(upload_file)
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)
