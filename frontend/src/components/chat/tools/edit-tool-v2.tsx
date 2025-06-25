@@ -1,6 +1,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import type { ChatEdit } from "@/types/chat"
+import { IconArrowForward } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
@@ -12,12 +13,14 @@ import { cn } from "@/lib/utils"
 
 export default function EditToolV2({
   edits,
+  document_url,
   explanation,
   plan_explanation,
   isLast,
   isStreaming,
 }: {
   edits: ChatEdit[]
+  document_url: string
   plan_explanation: string
   explanation: string
   isLast: boolean
@@ -50,7 +53,11 @@ export default function EditToolV2({
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
           return (
-            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
+            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-2 rounded-2xl">
+              <div className="flex items-center gap-2 flex-1 min-w-0 mb-2">
+                <IconArrowForward className="size-4" />
+                <span className="text-sm text-gray-700 truncate">{document_url.split("/").at(-1)}</span>
+              </div>
               {oldNode && (
                 <EditorPreview
                   className={cn(

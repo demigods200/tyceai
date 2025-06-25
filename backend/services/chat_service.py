@@ -277,6 +277,7 @@ class ChatService:
                 metadata=completion_metadata,
             )
             async for w in response:
+                w.document_url = messages[-1].document_name or ""
                 if not w.plan:
                     continue
                 if w.plan and w.edits and w.edits[-1].content is None:
