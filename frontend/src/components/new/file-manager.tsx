@@ -72,7 +72,7 @@ export default function FileManager() {
       let content = ""
       if (!fileName) {
         content = JSON.stringify(gettingStarted)
-        fileName = "New Document(1)." + TyceFile.Document
+        fileName = "New Document." + TyceFile.Document
       } else {
         const response = await apiClient
           .post("document/convert", {

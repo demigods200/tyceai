@@ -9,7 +9,12 @@
         "marginLeft": 2.54,
         "marginRight": 2.54
       },
-      "content": []
+      "content": [
+        {
+          "type": "paragraph",
+          "content": []
+        }
+      ]
     }
   ]
 }
