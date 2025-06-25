@@ -549,7 +549,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             }}
             token={token}
             onPick={async (googleFiles) => {
-              initAttachments(googleFiles.map(file => file.name))
+              initAttachments(googleFiles.map((file) => file.name))
               const files = googleFiles.map(async (file) => {
                 const response = await apiClient.post("google/files/download", {
                   json: {

@@ -26,14 +26,14 @@ export default function Ruler() {
     rightIndent = 0 // in pts
 
   if (["paragraph", "heading"].includes(node.type.name)) {
-    ; ({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
+    ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
     // for paragraph and heading firstLineIndent is relative to leftIndent
     firstLineIndent += leftIndent
   }
 
   if (parentNode?.type.name === "listItem") {
     // list items needs special care for first line and left indent
-    ; ({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent, rightIndent } = parentNode.attrs)
+    ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent, rightIndent } = parentNode.attrs)
   }
 
   // We increment by 0.25
@@ -83,7 +83,7 @@ export default function Ruler() {
               style={{
                 left: cmToPixels(firstLineIndentBoundary * stopWidth) - 1,
               }}
-              onMouseDown={function(e) {
+              onMouseDown={function (e) {
                 e.stopPropagation()
                 const startX = e.clientX
                 const startLeft = cmToPixels(firstLineIndentBoundary * stopWidth)
@@ -132,7 +132,7 @@ export default function Ruler() {
               style={{
                 left: cmToPixels(leftIndentBoundary * stopWidth) - 0.75,
               }}
-              onMouseDown={function(e) {
+              onMouseDown={function (e) {
                 e.stopPropagation()
                 const startX = e.clientX
                 const startLeft = cmToPixels(leftIndentBoundary * stopWidth)
@@ -198,7 +198,7 @@ export default function Ruler() {
               style={{
                 right: cmToPixels(rightIndentBoundary * stopWidth) + 0.75,
               }}
-              onMouseDown={function(e) {
+              onMouseDown={function (e) {
                 e.stopPropagation()
                 const startX = e.clientX
                 const startRight = cmToPixels(rightIndentBoundary * stopWidth)

@@ -1,26 +1,34 @@
 import { useState } from "react"
+import { convertFileToFormat } from "@/services/allServices"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
-import { convertFileToFormat } from "@/services/allServices"
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../ui/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function OfficeFilePreview({ url, setUrl }: { url: string; setUrl: (url?: string) => void }) {
   const [activeTab, setActiveTab] = useState<"markdown" | "html">("markdown")
 
-  const { data: markdownContent, isLoading: isLoadingMarkdown, error: markdownError } = useQuery({
+  const {
+    data: markdownContent,
+    isLoading: isLoadingMarkdown,
+    error: markdownError,
+  } = useQuery({
     queryKey: ["preview-markdown", url],
     queryFn: () => convertFileToFormat(url, "markdown"),
     enabled: Boolean(url) && activeTab === "markdown",
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   })
 
-  const { data: htmlContent, isLoading: isLoadingHtml, error: htmlError } = useQuery({
+  const {
+    data: htmlContent,
+    isLoading: isLoadingHtml,
+    error: htmlError,
+  } = useQuery({
     queryKey: ["preview-html", url],
     queryFn: () => convertFileToFormat(url, "html"),
     enabled: Boolean(url) && activeTab === "html",
@@ -67,8 +75,7 @@ export default function OfficeFilePreview({ url, setUrl }: { url: string; setUrl
             <div className="max-w-none">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
-                className="prose max-w-none text-black prose-headings:text-black prose-strong:text-black prose-em:text-black prose-li:marker:text-black prose-a:text-blue-600 hover:prose-a:text-blue-800"
-              >
+                className="prose max-w-none text-black prose-headings:text-black prose-strong:text-black prose-em:text-black prose-li:marker:text-black prose-a:text-blue-600 hover:prose-a:text-blue-800">
                 {markdownContent}
               </ReactMarkdown>
             </div>

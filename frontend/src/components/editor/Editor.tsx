@@ -11,11 +11,9 @@ export default function Editor() {
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
 
-  const fileName = documentUrl?.split("/").pop().split(".")[0]
-
   let Component = (
     <div className="flex flex-col h-full relative editor">
-      <TiptapEditor fileName={fileName} />
+      <TiptapEditor />
       <AIEditNavigation />
     </div>
   )

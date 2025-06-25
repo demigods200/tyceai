@@ -71,10 +71,7 @@ export default function UploadProgress({
           <IconX />
         </Button>
       </div>
-      <DialogContent
-        className={cn(
-          "rounded-xl m-4 w-xl bg-white",
-        )}>
+      <DialogContent className={cn("rounded-xl m-4 w-xl bg-white")}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
             Uploading {fileProgress.length} File{fileProgress.length > 1 && "s"}

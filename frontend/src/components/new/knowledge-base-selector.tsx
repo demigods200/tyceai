@@ -112,8 +112,8 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                       if (file.isFolder) {
                         setSelectedFiles([])
                         setCurrentPath(currentPath.concat([file.name]))
-                      } else {
-                        // onFileSelect?.(file)
+                      } else if (!multiple) {
+                        onPick([file.path])
                       }
                     }}
                     onClick={(e) => {

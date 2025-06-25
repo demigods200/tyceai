@@ -20,10 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.models import EmbeddingChunk, KnowledgeBaseDocument
-from db.session import engine, get_db_session
+from db.session import get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
-    ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
@@ -607,24 +606,23 @@ I provided you with the full markdown contents of several documents that an exte
             # If error is 404, the file does not exist, which is good, continue.
 
         try:
-            async with session.begin():
-                # 1. Update the database record and check if the document exists
-                new_filename = new_key.split("/")[-1]
-                stmt_update = (
-                    update(KnowledgeBaseDocument)
-                    .where(KnowledgeBaseDocument.file_path == old_key_with_user)
-                    .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
-                )
-                update_result = await session.execute(stmt_update)
-                if update_result.rowcount == 0:
-                    raise HTTPException(status_code=404, detail="Original document not found.")
+            # 1. Update the database record and check if the document exists
+            new_filename = new_key.split("/")[-1]
+            stmt_update = (
+                update(KnowledgeBaseDocument)
+                .where(KnowledgeBaseDocument.file_path == old_key_with_user)
+                .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
+            )
+            update_result = await session.execute(stmt_update)
+            if update_result.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Original document not found.")
 
-                # 2. Copy the S3 object
-                copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
-                s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
+            # 2. Copy the S3 object
+            copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
+            s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
 
-                # 3. Delete the old S3 object
-                s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
+            # 3. Delete the old S3 object
+            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
 
             # Transaction commits automatically if no exceptions were raised
 

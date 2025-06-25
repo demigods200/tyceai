@@ -47,14 +47,14 @@ export function useFileManager({
       }
     },
     refetchInterval: (query) => {
-
       if (!pathname.startsWith("/files")) {
         return false
       }
 
       const state = queryClient.getQueryState<Record<string, number>[]>(["import", "progress"])
 
-      const importingFiles = state?.data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
+      const importingFiles =
+        state?.data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
       if (importingFiles.length) {
         return 2000
       }
