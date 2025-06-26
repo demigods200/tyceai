@@ -48,6 +48,35 @@ class GoogleDriveCreds(Base):
     refresh_token: Mapped[str] = mapped_column(nullable=False)
 
 
+class KnowledgeBaseDocument(Base):
+    __tablename__: str = "knowledge_base_documents"
+
+    # TODO: add user_id
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    file_path: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    file_name: Mapped[str] = mapped_column(Text, nullable=False)
+    # TODO: check if we need to chunk the TSVECTORs for long documents, for now keep 1 tsvector for whole document
+    fts: Mapped[str] = mapped_column(TSVECTOR, nullable=False)  # tsvector is pre-computed in app layer
+    last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
+
+    __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
+
+
+class EmbeddingChunk(Base):
+    __tablename__: str = "embedding_chunk"
+
+    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    knowledge_base_document_id: Mapped[int] = mapped_column(
+        ForeignKey("knowledge_base_documents.id", ondelete="CASCADE"), nullable=False
+    )
+    # NOTE: pdf files are processed as images, so we are not saving text `content` of each page
+    content: Mapped[str] = mapped_column(Text, nullable=True)
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
+    chunk_index: Mapped[int] = mapped_column(nullable=False)
+
+    __table_args__ = (Index("document_chunk_idx", "knowledge_base_document_id", "chunk_index", unique=True),)
+
+
 class IngestionStatus(enum.Enum):
     pending = "pending"
     ingesting = "ingesting"
@@ -55,12 +84,12 @@ class IngestionStatus(enum.Enum):
     success = "success"
 
 
-class KnowledgeBaseDocument(Base):
+class KnowledgeBaseDocumentNew(Base):
     """
     Metadata table that represents both files and folders in the knowledge base.
     """
 
-    __tablename__: str = "knowledge_base_document"
+    __tablename__: str = "knowledge_base_document_new"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -88,10 +117,10 @@ class KnowledgeBaseDocument(Base):
     )
 
 
-class Chunk(Base):
-    """Chunk which is a part of the document, it's used for hybrid search."""
+class ChunkNew(Base):
+    """Chunk which is a part of the document, it's used for hybrid search. This table is populated by the background ingestion job."""
 
-    __tablename__: str = "chunk"
+    __tablename__: str = "chunk_new"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     knowledge_base_document_id: Mapped[int] = mapped_column(
