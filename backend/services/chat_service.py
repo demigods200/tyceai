@@ -155,11 +155,12 @@ class ChatService:
                         attachments.append(att)
 
             if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
-                document_context = {
-                    "filepath": msg.document_name.split("/")[-1],
-                    "html_content": msg.document_context,
-                }
-                added_context = True
+                if msg.document_name and msg.document_context:
+                    document_context = {
+                        "filepath": msg.document_name.split("/")[-1],
+                        "html_content": msg.document_context,
+                    }
+                    added_context = True
 
             if msg.inline_context:
                 selection_from_document = msg.inline_context

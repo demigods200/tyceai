@@ -3,18 +3,11 @@ import useTabs from "@/hooks/use-tabs"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
-import { flushSync } from "react-dom"
 
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "../ui/context-menu"
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
@@ -40,8 +33,8 @@ export default function EditorTabs() {
   }, [])
 
   return (
-    <Tabs value={currentTab?.id} onValueChange={switchTab}>
-      <TabsList className="gap-0 p-0 h-full max-w-[96cqi] justify-start">
+    <Tabs className="flex-1" value={currentTab?.id} onValueChange={switchTab}>
+      <TabsList className="flex gap-0 p-0 h-full flex-1 grow-0 max-w-[96.5cqi] justify-start">
         {tabs.map((tab) => {
           const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
           const stem = fileName.split(".").slice(0, -1).join(".")
@@ -49,7 +42,7 @@ export default function EditorTabs() {
           return (
             <ContextMenu key={tab.id}>
               <TabsTrigger
-                className="group flex shrink text-sm text-ellipsis font-normal gap-2 p-2 select-none min-w-2 w-56 max-w-56 justify-center h-full border-0 border-r border-r-gray-200 data-[state=active]:border-r data-[state=active]:bg-transparent rounded-none overflow-clip animate-grow will-change-[max-width]"
+                className="group flex shrink text-sm text-ellipsis font-normal gap-2 p-2 select-none min-w-2 w-56 max-w-56 justify-center h-full border-0 border-r border-r-gray-200 data-[state=active]:border-r data-[state=active]:bg-transparent rounded-none overflow-clip animate-grow will-change-[max-width] border-b data-[state=inactive]:border-b-gray-200 data-[state=active]:border-b-white"
                 title={fileName}
                 value={tab.id}
                 asChild>
@@ -78,7 +71,7 @@ export default function EditorTabs() {
                     ) : (
                       <span
                         className={cn(
-                          "text-ellipsis overflow-clip",
+                          "text-ellipsis overflow-clip group-data-[state=active]:font-semibold",
                           "@min-[48px]:w-[calc(100cqi_-_32px_-_24px)]",
                           "@max-[64px]:group-data-[state=inactive]:w-[calc(100cqi_-_24px)]",
                           "@max-[30px]:group-data-[state=inactive]:hidden",
@@ -90,7 +83,7 @@ export default function EditorTabs() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="min-w-6 size-6 @max-[64px]:group-data-[state=inactive]:hidden"
+                      className="min-w-6 size-6 @max-[64px]:group-data-[state=inactive]:hidden group-data-[state=inactive]:opacity-0 group-data-[state=inactive]:group-hover:opacity-100"
                       onClick={() => {
                         closeTab(tab)
                         setIsRenaming(false)
@@ -101,23 +94,6 @@ export default function EditorTabs() {
                 </ContextMenuTrigger>
               </TabsTrigger>
               <ContextMenuContent className="bg-white">
-                {tab.id === currentTab.id && (
-                  <>
-                    <ContextMenuItem
-                      onClick={() => {
-                        flushSync(() => {
-                          setIsRenaming(true)
-                        })
-                        // HACK: we need this timeout for some reason otherwise input element doesn't get focus
-                        setTimeout(() => {
-                          ; (document.querySelector(`input[value="${stem}"]`) as HTMLElement)?.focus()
-                        }, 1)
-                      }}>
-                      Rename File
-                    </ContextMenuItem>
-                    <ContextMenuSeparator />
-                  </>
-                )}
                 <ContextMenuItem onClick={() => closeTab(tab)}>Close</ContextMenuItem>
                 <ContextMenuItem onClick={() => closeOther(tab)}>Close Other Tabs</ContextMenuItem>
                 <ContextMenuItem onClick={closeAll}>Close All</ContextMenuItem>
@@ -125,16 +101,18 @@ export default function EditorTabs() {
             </ContextMenu>
           )
         })}
-        <Button
-          variant="ghost"
-          size="icon"
-          className={clsx("min-w-8 size-8 ml-2")}
-          onClick={() => {
-            openTab(undefined)
-            setIsRenaming(false)
-          }}>
-          <IconPlus />
-        </Button>
+        <div className="flex items-center border-b border-b-gray-200 h-full flex-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={clsx("min-w-8 size-8 ml-1")}
+            onClick={() => {
+              openTab(undefined)
+              setIsRenaming(false)
+            }}>
+            <IconPlus />
+          </Button>
+        </div>
       </TabsList>
     </Tabs>
   )
