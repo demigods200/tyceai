@@ -85,7 +85,7 @@ class KnowledgeBaseService:
                     delay = base_delay * (2**attempt)
                     logger.warning(
                         f"LiteLLM embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
-                        f"Retrying in {delay} seconds..."
+                        + f"Retrying in {delay} seconds..."
                     )
                     time.sleep(delay)
                 else:

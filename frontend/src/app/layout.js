@@ -4,9 +4,9 @@ import "@/fonts/aptos"
 import "./globals.css"
 import "abortcontroller-polyfill"
 
+import PostHogProvider from "@/providers/posthog-provider"
 import QueryProvider from "@/providers/query-provider"
 
-import { PostHogProvider } from "@/components/PostHogProvider"
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 
 const inter = Inter({

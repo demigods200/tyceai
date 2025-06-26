@@ -45,7 +45,7 @@ export default function FilePreview({ url }: { url: string }) {
   if (url.endsWith(".pdf")) {
     return (
       <iframe
-        className="w-full min-h-[100%]"
+        className="w-full min-h-[100%] border border-transparent"
         src={data?.url}
         title={`Preview: ${url.split("/").at(-1)}`}
         aria-label={`File preview of ${url}`}>

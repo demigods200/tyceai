@@ -1,3 +1,4 @@
+import io
 import json
 import logging
 import os
@@ -7,9 +8,9 @@ from tempfile import NamedTemporaryFile
 
 from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
-from docling.pipeline.simple_pipeline import SimplePipeline
 from fastapi import HTTPException, UploadFile
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+from xlsx2html import xlsx2html
 
 from models.tiptap.node import Document
 from services.document_parser.parser import DocumentParser
@@ -25,14 +26,13 @@ class FileExtraction:
         # https://github.com/docling-project/docling/issues/802
         self.allowed_formats = [
             InputFormat.DOCX,
-            InputFormat.XLSX,
             InputFormat.PPTX,
             InputFormat.CSV,
         ]
         self.allowed_extensions = [ext for format in self.allowed_formats for ext in FormatToExtensions[format]]
 
         format_options_config = {
-            InputFormat.DOCX: WordFormatOption(pipeline_cls=SimplePipeline),
+            InputFormat.DOCX: WordFormatOption(),
         }
 
         self.doc_converter = DocumentConverter(
@@ -131,7 +131,8 @@ class FileExtraction:
         await file.seek(0)
         file_content = await file.read()
 
-        document_html: str = ""
+        document_html: str = "Couldn't process this document"
+        logger.warning(file_ext)
         try:
             if file_ext in self.non_convertible_extensions:
                 document_html = file_content.decode("utf-8")
@@ -143,7 +144,7 @@ class FileExtraction:
                     document_html = document.get_html()
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
-                    raise HTTPException(status_code=400, detail="Failed to parse Tiptap file content.")
+                    raise HTTPException(status_code=400, detail="Failed to parse Tyce file content.")
 
             # Using document parser and tiptap to html conversion to speed up extraction
             elif file_ext == ".docx":
@@ -154,6 +155,11 @@ class FileExtraction:
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse docx file content.")
+
+            elif file_ext == ".xlsx":
+                output = xlsx2html(io.BytesIO(file_content))
+                output.seek(0)
+                document_html = output.read()
 
             elif file_ext.lstrip(".") in self.allowed_extensions:
                 # Use a temporary file as Docling works with paths

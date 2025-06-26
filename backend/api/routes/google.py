@@ -101,14 +101,11 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 @router.post("/files/import")
 async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
     _ = await clear_progress(session, current_user)
-    google_mime_map = {
-        "application/vnd.google-apps.document": ".docx",
-        "application/vnd.google-apps.spreadsheet": ".xlsx",
-        "application/vnd.google-apps.presentation": ".pptx",
-    }
+
     for file in files:
-        if file.export:
-            file.path += google_mime_map[file.mime_type]
+        if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
+            ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
+            file.path += ext
 
     stmt = insert(FileImportProgress).values(
         [
@@ -142,14 +139,8 @@ async def download_files(
         raise Exception("Google Drive not authenticated")
 
     drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
-    content = drive_service.get_file(file.file_id, file.export)
-    content_type = "application/octet-stream"
-
-    if file.mime_type:
-        content_type = file.mime_type
-    if file.export:
-        content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
+    content = drive_service.get_file(file.file_id, file.mime_type)
+    content_type = GoogleDriveService.MIME_MAP.get(file.mime_type, file.mime_type)
     return Response(content.read(), media_type=content_type)
 
 

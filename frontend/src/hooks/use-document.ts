@@ -77,6 +77,9 @@ export default function useDocument(documentUrl: string) {
     if (!documentUrl) {
       editor.commands.setContent("")
       setDocumentStatus(undefined)
+      // if (tabs.length === 0) {
+      //   openTab(undefined)
+      // }
       return
     }
 

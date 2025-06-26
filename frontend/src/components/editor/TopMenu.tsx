@@ -7,6 +7,7 @@ import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useCurrentEditor, type JSONContent } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import {
   Menubar,
   MenubarContent,
@@ -24,7 +25,6 @@ import docxSerializer from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
-import KnowledgeBaseSelector from "../new/knowledge-base-selector"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import LinkForm from "./LinkForm"
 

@@ -266,16 +266,16 @@ class ChatService:
                 response_model=Edits,
                 metadata=completion_metadata,
             )
-            async for w in response:
-                w.document_url = messages[-1].document_name or ""
-                if not w.plan:
+            async for output in response:
+                output.document_url = messages[-1].document_name or ""
+                if not output.plan:
                     continue
-                if w.plan and w.edits and w.edits[-1].content is None:
+                if output.plan and output.edits and output.edits[-1].content is None:
                     # sometimes instructor resets content to None that causes flickering issue on frontend
                     continue
-                message["content"] = w.model_dump()
+                message["content"] = output.model_dump()
                 yield message
-            message["content"] = w.model_dump_json()
+            message["content"] = output.model_dump_json()
             return
 
         response = await acompletion(

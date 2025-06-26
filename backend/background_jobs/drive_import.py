@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 async def download_and_upload(
     sem: asyncio.Semaphore,
     user_id: str,
-    folder_id: str,
     drive_file: ImportedFile,
     drive_service: GoogleDriveService,
 ):
@@ -35,7 +34,7 @@ async def download_and_upload(
         s3_path = "/".join(drive_file.path.split("/")[:-1])  # folder path without filename
         filename = drive_file.path.split("/")[-1]
 
-        file = drive_service.get_file(drive_file.file_id, drive_file.mime_type, drive_file.export)
+        file = drive_service.get_file(drive_file.file_id, drive_file.mime_type)
         file.seek(0)
         upload_file = UploadFile(filename=filename, file=file)
 
@@ -48,7 +47,7 @@ async def download_and_upload(
             await session.execute(
                 update(FileImportProgress)
                 .where(
-                    FileImportProgress.file_id == folder_id,
+                    FileImportProgress.file_id == drive_file.file_id,
                     FileImportProgress.user_id == user_id,
                 )
                 .values(imported_files=FileImportProgress.imported_files + 1)
@@ -58,7 +57,7 @@ async def download_and_upload(
             await session.execute(
                 update(FileImportProgress)
                 .where(
-                    FileImportProgress.file_id == folder_id,
+                    FileImportProgress.file_id == drive_file.file_id,
                     FileImportProgress.user_id == user_id,
                 )
                 .values(failed_files=FileImportProgress.failed_files + 1)
@@ -80,7 +79,7 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
         sem = asyncio.Semaphore(5)
         async with asyncio.TaskGroup() as tg:
             for file in imported_files:
-                tg.create_task(download_and_upload(sem, user_id, file.file_id, file, drive_service))
+                tg.create_task(download_and_upload(sem, user_id, file, drive_service))
 
     except Exception as e:
         logger.error(f"Error during import from drive: {e}", exc_info=True)
