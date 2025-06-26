@@ -117,10 +117,10 @@ class KnowledgeBaseDocumentNew(Base):
     )
 
 
-class ChunkNew(Base):
+class Chunk(Base):
     """Chunk which is a part of the document, it's used for hybrid search. This table is populated by the background ingestion job."""
 
-    __tablename__: str = "chunk_new"
+    __tablename__: str = "chunk"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     knowledge_base_document_id: Mapped[int] = mapped_column(
