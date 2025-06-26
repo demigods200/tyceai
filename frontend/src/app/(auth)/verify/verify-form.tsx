@@ -48,8 +48,8 @@ export default function VerifyForm({ email }: { email: string }) {
         try {
           await apiClient.get("user/", {
             searchParams: {
-              promo_code: promoCode
-            }
+              promo_code: promoCode,
+            },
           })
         } catch (error) {
           console.error("Failed to create user in database:", error)

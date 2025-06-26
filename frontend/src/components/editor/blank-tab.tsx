@@ -2,10 +2,10 @@ import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import { IconFile, IconFolder } from "@tabler/icons-react"
 
-import KnowledgeBaseSelector from "../new/knowledge-base-selector"
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Button } from "../ui/button"
 
-export default function NewTab() {
+export default function BlankTab() {
   const [open, setOpen] = useState(false)
   const { openTab } = useTabs()
 

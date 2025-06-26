@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
 
-import ComposeMessage from "@/components/new/compose-message"
+import ComposeMessage from "@/components/chat/compose-message"
 import { cn } from "@/lib/utils"
 
 export default async function Home() {

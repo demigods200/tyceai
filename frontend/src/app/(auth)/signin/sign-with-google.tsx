@@ -32,8 +32,8 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
           try {
             await apiClient.get("user/", {
               searchParams: {
-                promo_code: promoCode
-              }
+                promo_code: promoCode,
+              },
             })
           } catch (error) {
             Sentry.captureException(error)

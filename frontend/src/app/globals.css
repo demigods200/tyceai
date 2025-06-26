@@ -26,7 +26,7 @@
   --animate-accordion-up: accordion-up 0.2s ease-out;
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
 
-  --animate-grow: grow .4s ease-out;
+  --animate-grow: grow 0.4s ease-out;
 
   @keyframes accordion-down {
     from {

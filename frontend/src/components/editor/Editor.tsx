@@ -5,9 +5,9 @@ import { useTabStore } from "@/stores/tab-store"
 
 import { TyceFile } from "@/lib/fileUtils"
 import AIEditNavigation from "./AIEditNavigation"
+import BlankTab from "./blank-tab"
 import FilePreview from "./FilePreview"
 import TiptapEditor from "./TiptapEditor"
-import NewTab from "./new-tab"
 
 export default function Editor() {
   const searchParams = useSearchParams()
@@ -22,7 +22,7 @@ export default function Editor() {
   )
 
   if (tabs.length === 0) {
-    Component = <NewTab />
+    Component = <BlankTab />
   }
 
   if (documentUrl && !documentUrl.endsWith(`.${TyceFile.Document}`)) {

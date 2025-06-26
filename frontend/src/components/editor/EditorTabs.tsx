@@ -3,7 +3,6 @@ import useTabs from "@/hooks/use-tabs"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
-import { flushSync } from "react-dom"
 
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"

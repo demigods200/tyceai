@@ -1,4 +1,4 @@
-import FileManager from "@/components/new/file-manager"
+import FileManager from "@/components/file-manager/file-manager"
 
 export default function Files() {
   return (
