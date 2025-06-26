@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { IconLoader2 } from "@tabler/icons-react"
+
 import { Button } from "../ui/button"
 import {
   Dialog,
@@ -71,8 +72,7 @@ export default function Rename({
       <DialogContent
         aria-describedby=""
         onClick={(e) => e.stopPropagation()}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
+        onDoubleClick={(e) => e.stopPropagation()}>
         <DialogHeader className="space-y-0">
           <DialogTitle>Rename</DialogTitle>
           <DialogDescription className="sr-only">Rename Operation</DialogDescription>
@@ -99,8 +99,7 @@ export default function Rename({
           <Button
             variant="primary"
             onClick={handleSubmit}
-            disabled={isSubmitting || !newName.trim() || newName === fileName}
-          >
+            disabled={isSubmitting || !newName.trim() || newName === fileName}>
             {isSubmitting ? (
               <>
                 <IconLoader2 className="mr-2 h-4 w-4 animate-spin" />

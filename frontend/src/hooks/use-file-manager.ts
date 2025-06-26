@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase, renameInKnowledgeBase } from "@/services/allServices"
+import {
+  deleteFileFromKnowledgeBase,
+  renameInKnowledgeBase,
+  S3FolderExtensions,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -224,7 +229,7 @@ export function useFileManager({
   const handleRename = async (oldPath: string, newName: string) => {
     try {
       // Find the file to determine if it's a folder
-      const fileToRename = files?.find(file => file.path === oldPath)
+      const fileToRename = files?.find((file) => file.path === oldPath)
       const isFolder = fileToRename?.isFolder || false
 
       // Extract the directory path and construct the new path
@@ -244,8 +249,8 @@ export function useFileManager({
                 path: newPath,
                 name: newName,
               }
-            : file
-        )
+            : file,
+        ),
       )
 
       // Refetch to ensure consistency
@@ -255,7 +260,7 @@ export function useFileManager({
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
 
       toast.success("Success", {
-        description: `${isFolder ? 'Folder' : 'File'} renamed to ${newName}`,
+        description: `${isFolder ? "Folder" : "File"} renamed to ${newName}`,
         dismissible: true,
       })
     } catch (error) {

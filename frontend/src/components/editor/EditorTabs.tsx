@@ -110,7 +110,7 @@ export default function EditorTabs() {
                         })
                         // HACK: we need this timeout for some reason otherwise input element doesn't get focus
                         setTimeout(() => {
-                          ; (document.querySelector(`input[value="${stem}"]`) as HTMLElement)?.focus()
+                          ;(document.querySelector(`input[value="${stem}"]`) as HTMLElement)?.focus()
                         }, 1)
                       }}>
                       Rename File
