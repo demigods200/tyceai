@@ -12,6 +12,8 @@ General steps:
 
 
 Step 2, data migration script:
+ideally it's as simple as triggering a /knowledge-base/document/upload endpoint for each file in the knowledge base.
+
 1. Migrate S3 files to flat structure
 2. Migrate to knowledge_base_document_new table
 3. Ingest chunks into Chunk table

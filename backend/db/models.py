@@ -124,7 +124,7 @@ class Chunk(Base):
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     knowledge_base_document_id: Mapped[int] = mapped_column(
-        ForeignKey("knowledge_base_document.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("knowledge_base_document_new.id", ondelete="CASCADE"), nullable=False
     )
     # NOTE: pdf files are processed as images, so we are not saving text `content` of each page but fts is computed
     content: Mapped[str] = mapped_column(Text, nullable=True)
