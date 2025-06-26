@@ -21,7 +21,7 @@ export default function Editor() {
     </div>
   )
 
-  if (tabs.length === 0) {
+  if (!documentUrl && tabs.length === 0) {
     Component = <BlankTab />
   }
 

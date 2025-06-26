@@ -3,6 +3,7 @@ import useTabs from "@/hooks/use-tabs"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
+import { flushSync } from "react-dom"
 
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
@@ -58,16 +59,19 @@ export default function EditorTabs() {
                       name={fileName}
                       className="min-w-4 size-4 @max-[36px]:group-data-[state=active]:hidden"
                     />
-                    {tab.id === currentTab.id && isRenaming ? (
+                    {isRenaming && tab.id === currentTab.id ? (
                       <input
                         className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
                         defaultValue={stem}
-                        onLoadedData={() => console.log("loaded")}
                         autoFocus
+                        onFocus={(e) => e.currentTarget.select()}
                         onBlur={(e) => onRename(tab, e.currentTarget.value)}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             onRename(tab, e.currentTarget.value)
+                          }
+                          if (e.key === "Escape") {
+                            setIsRenaming(false)
                           }
                         }}
                       />
@@ -97,8 +101,23 @@ export default function EditorTabs() {
                 </ContextMenuTrigger>
               </TabsTrigger>
               <ContextMenuContent className="bg-white">
-                <ContextMenuItem onClick={() => setIsRenaming(true)}>Rename File</ContextMenuItem>
-                <ContextMenuSeparator />
+                {tab.id === currentTab.id && (
+                  <>
+                    <ContextMenuItem
+                      onClick={() => {
+                        flushSync(() => {
+                          setIsRenaming(true)
+                        })
+                        // HACK: we need this timeout for some reason otherwise input element doesn't get focus
+                        setTimeout(() => {
+                          ; (document.querySelector(`input[value="${stem}"]`) as HTMLElement)?.focus()
+                        }, 1)
+                      }}>
+                      Rename File
+                    </ContextMenuItem>
+                    <ContextMenuSeparator />
+                  </>
+                )}
                 <ContextMenuItem onClick={() => closeTab(tab)}>Close</ContextMenuItem>
                 <ContextMenuItem onClick={() => closeOther(tab)}>Close Other Tabs</ContextMenuItem>
                 <ContextMenuItem onClick={closeAll}>Close All</ContextMenuItem>

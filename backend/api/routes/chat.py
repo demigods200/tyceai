@@ -207,7 +207,6 @@ async def send_message(
             chat_request.document_context = await extract_text_from_pdf(upload_file)
         else:
             file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-            file_extraction_service.extract_markdown_from_file
             chat_request.document_context = await file_extraction_service.extract_html(upload_file)
 
     try:
