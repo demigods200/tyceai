@@ -1,4 +1,4 @@
-import {  useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import useDocument from "@/hooks/use-document"
 import useTabs from "@/hooks/use-tabs"
@@ -6,8 +6,8 @@ import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useCurrentEditor, type JSONContent } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
-import { toast } from "sonner"
 
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import {
   Menubar,
   MenubarContent,
@@ -26,85 +26,49 @@ import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
-import { Input } from "../ui/input"
 import LinkForm from "./LinkForm"
 
-export default function TopMenu({ fileName }: { fileName?: string }) {
+export default function TopMenu() {
   const { editor } = useCurrentEditor()
-  const [inputValue, setInputValue] = useState(fileName ?? "New Document")
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const searchParams = useSearchParams()
   const documentUrl = searchParams.get("documentUrl")
-  const { documentStatus, renameDocument } = useDocument(documentUrl)
-  const { switchTab } = useTabs()
-  const inputRef = useRef(null)
+  const { documentStatus } = useDocument(documentUrl)
+  const [open, setOpen] = useState(false)
+  const { openTab } = useTabs()
 
-  const handleRenameConfirm = () => {
-    if (inputValue === fileName) {
-      return
-    }
-    if (inputValue === "") {
-      setInputValue(fileName)
-      toast.error("Document name cannot be empty")
-      return
-    }
-    renameDocument(inputValue)
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") {
-      e.preventDefault()
-      inputRef.current?.blur()
-    } else if (e.key === "Escape") {
-      setInputValue(fileName)
-      inputRef.current?.blur()
-    }
-  }
-
-  useEffect(() => {
-    setInputValue(fileName ?? "New Document")
-  }, [fileName])
-
+  const fileName = documentUrl?.split("/").at(-1) ?? "New Document.tc"
   const tableControls = getTableControls(editor)
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
-      <div className="flex gap-2 items-center px-2">
-        <div className="grid max-w-min min-w-0 hidden">
-          <span className="invisible h-8 px-2.5 py-1.5 col-1 row-1 text-lg font-normal leading-snug text-nowrap whitespace-pre">
-            {inputValue?.slice(0, 30)}
-          </span>
-          <Input
-            ref={inputRef}
-            className="col-1 row-1 h-8 px-2 text-lg text-ellipsis font-normal leading-snug focus-visible:ring-0 focus-visible:ring-opacity-0 focus-visible:ring-transparent bg-inherit border-transparent focus:border-1 focus:border-neutral-300 hover:border-1 hover:border-neutral-300"
-            value={inputValue}
-            title={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onBlur={handleRenameConfirm}
-            onKeyDown={handleKeyDown}
-            aria-label="Document name"
-          />
+      {["opening", "error"].includes(documentStatus?.status) ? (
+        <div
+          className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
+          aria-describedby="">
+          <div className="absolute inset-0" />
+          <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+            {documentStatus.status === "opening" && <IconLoader2 className="animate-spin" />}
+            {documentStatus.status === "error" && <IconCircleX />}
+            {documentStatus.message}
+          </p>
         </div>
-        {["opening", "error"].includes(documentStatus?.status) ? (
-          <div
-            className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
-            aria-describedby="">
-            <div className="absolute inset-0" />
-            <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
-              {documentStatus.status === "opening" && <IconLoader2 className="animate-spin" />}
-              {documentStatus.status === "error" && <IconCircleX />}
-              {documentStatus.message}
-            </p>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
 
       <div className="flex w-full justify-between">
         <Menubar className="border-0 rounded-none bg-inherit py-0">
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={() => switchTab(undefined)}>New Document</MenubarItem>
+              <MenubarItem onSelect={() => openTab(undefined)}>New</MenubarItem>
+              <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
+              <MenubarSeparator />
+              <MenubarItem
+                onSelect={() => {
+                  document.dispatchEvent(new CustomEvent("onrenamestart"))
+                }}>
+                Rename
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
@@ -398,6 +362,14 @@ export default function TopMenu({ fileName }: { fileName?: string }) {
           </MenubarMenu>
         </Menubar>
       </div>
+      <KnowledgeBaseSelector
+        open={open}
+        onOpenChange={setOpen}
+        onPick={async (selectedFiles) => {
+          openTab(selectedFiles.at(0))
+          setOpen(false)
+        }}
+      />
     </div>
   )
 }

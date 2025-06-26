@@ -4,9 +4,9 @@ import { use, useCallback, useEffect, useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
+import ComposeMessage from "@/components/chat/compose-message"
 import Editor from "@/components/editor/Editor"
 import EditorTabs from "@/components/editor/EditorTabs"
-import ComposeMessage from "@/components/new/compose-message"
 import { useOnboardingTour } from "@/components/new/onboarding-tour"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import ChatMessages from "./chat-messages"
@@ -46,7 +46,7 @@ export default function Workspace({
 
   return (
     <div className="flex flex-col">
-      <header className="flex justify-between border-b border-b-gray-200 h-10">
+      <header className="@container flex justify-between border-b border-b-gray-200 h-10">
         {["both", "editor"].includes(mode) && <EditorTabs />}
         <DisplaySwitch
           className="ml-auto"

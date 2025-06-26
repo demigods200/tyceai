@@ -6,7 +6,7 @@ from typing import Annotated
 import boto3
 import sentry_sdk
 import stripe
-from fastapi import Depends, Header, HTTPException, UploadFile, status
+from fastapi import Depends, Header, HTTPException, Request, UploadFile, status
 from gotrue import User
 from supabase import AuthApiError, create_async_client
 
@@ -21,6 +21,10 @@ logger = logging.getLogger(__name__)
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 stripe.api_version = settings.STRIPE_API_VERSION
+
+VALID_PROMO_CODES = {
+    "f6s2025": 500,  # credits
+}
 
 
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
@@ -113,11 +117,14 @@ async def upload_onboarding_documents(db_user):
 async def get_or_create_db_user(
     session: DatabaseSession,
     supabase_user: SupabaseUser,
+    request: Request,
 ) -> DBUserModel:
     """
-    Retrieves a user from the database based on the Supabase user's ID.
-    If the user does not exist, it creates a new user record.
+    FastAPI dependency that authenticates a Supabase user and returns
+    the corresponding user record from the local database, creating it if necessary.
     """
+    promo_code = request.query_params.get("promo_code")
+
     db_user = await session.get(DBUserModel, supabase_user.id)
     if db_user:
         # Update user's name if they changed in Supabase
@@ -129,7 +136,14 @@ async def get_or_create_db_user(
             await session.refresh(db_user)
         return db_user
     else:
-        logger.info(f"Creating new user on signup: {supabase_user.id}")
+        logger.info(f"Creating new user on signup: {supabase_user.id}, promo_code: {promo_code}")
+
+        credit_amount = settings.FREE_PRICE_CREDITS
+
+        if promo_code and promo_code in VALID_PROMO_CODES:
+            credit_amount = VALID_PROMO_CODES[promo_code]
+            logger.info(f"Valid promo code {promo_code} applied, granting {credit_amount} credits")
+
         db_user = DBUserModel(
             id=supabase_user.id,
             email=supabase_user.email,
@@ -146,7 +160,7 @@ async def get_or_create_db_user(
         )
         db_user.stripe_customer_id = customer.id
 
-        # Subscribe to free plan, the /stripe/webhook will assign CreditGrant
+        # Subscribe to free plan
         subscription = stripe.Subscription.create(
             customer=customer.id,
             items=[{"price": settings.STRIPE_FREE_PRICE_ID}],
@@ -158,7 +172,7 @@ async def get_or_create_db_user(
         period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
         credit = CreditGranted(
             user_id=db_user.id,
-            amount=settings.FREE_PRICE_CREDITS,
+            amount=credit_amount,
             grant_type=GrantType.free,
             credit_type=CreditType.chat,
             period_start=period_start,
@@ -177,12 +191,13 @@ async def get_or_create_db_user(
 async def get_db_user(
     session: DatabaseSession,
     supabase_user: SupabaseUser,
+    request: Request,
 ) -> DBUserModel:
     """
     FastAPI dependency that authenticates a Supabase user and returns
     the corresponding user record from the local database, creating it if necessary.
     """
-    return await get_or_create_db_user(session, supabase_user)
+    return await get_or_create_db_user(session, supabase_user, request)
 
 
 DBUser = Annotated[DBUserModel, Depends(get_db_user)]

@@ -32,6 +32,7 @@ import {
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
 
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Textarea } from "@/components/ui/textarea"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
@@ -42,7 +43,6 @@ import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
-import KnowledgeBaseSelector from "./knowledge-base-selector"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -249,8 +249,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
       }
 
       if (addDocumentContext || args.mode === "edit") {
-        payload.document_name = documentUrl.split("/").at(-1)
-        payload.document_context = getFormattedHTML(editor)
+        payload.document_name = documentUrl
+        // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
+        if (documentUrl.endsWith("." + TyceFile.Document)) {
+          payload.document_context = getFormattedHTML(editor)
+        }
       }
 
       if (inlineContext) {
@@ -549,6 +552,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             }}
             token={token}
             onPick={async (googleFiles) => {
+              initAttachments(googleFiles.map((file) => file.name))
               const files = googleFiles.map(async (file) => {
                 const response = await apiClient.post("google/files/download", {
                   json: {

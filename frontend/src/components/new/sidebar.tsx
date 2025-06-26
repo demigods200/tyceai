@@ -3,6 +3,7 @@
 import React, { useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
 import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -59,6 +60,7 @@ export default withSuspense(function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
+  const { openTab } = useTabs()
   const router = useRouter()
 
   const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
@@ -150,7 +152,10 @@ export default withSuspense(function Sidebar() {
       <SidebarHeader className="pb-0">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[46px] p-0 max-w-min">
+            <SidebarMenuButton
+              asChild
+              size="lg"
+              className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[46px] p-0 max-w-min">
               <Link href="/">
                 <TyceDiscreetIcon />
               </Link>
@@ -175,8 +180,9 @@ export default withSuspense(function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      const link = getDocumentLink()
-                      router.push(link)
+                      // const link = getDocumentLink()
+                      // router.push(link)
+                      openTab(undefined)
                     }}>
                     <IconFile />
                     Draft a Document
@@ -196,7 +202,9 @@ export default withSuspense(function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem id="documents-sidebar-item">
-              <SidebarMenuButton className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]" asChild>
+              <SidebarMenuButton
+                className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                asChild>
                 <Link href="/files">
                   <IconFolder />
                   Documents
@@ -232,8 +240,9 @@ export default withSuspense(function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        const link = getDocumentLink(doc.file_path)
-                        router.push(link)
+                        // const link = getDocumentLink(doc.file_path)
+                        // router.push(link)
+                        openTab(doc.file_path)
                       }}>
                       {doc.file_name.replace(".json", "")}
                     </SidebarMenuButton>

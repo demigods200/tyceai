@@ -1,6 +1,9 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import useTabs from "@/hooks/use-tabs"
+import { useTabStore } from "@/stores/tab-store"
 import type { ChatEdit } from "@/types/chat"
+import { IconArrowForward } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
@@ -12,12 +15,14 @@ import { cn } from "@/lib/utils"
 
 export default function EditToolV2({
   edits,
+  document_url,
   explanation,
   plan_explanation,
   isLast,
   isStreaming,
 }: {
   edits: ChatEdit[]
+  document_url: string
   plan_explanation: string
   explanation: string
   isLast: boolean
@@ -27,6 +32,8 @@ export default function EditToolV2({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
+  const { tabs } = useTabStore()
+  const { openTab, switchTab } = useTabs()
 
   return (
     <div
@@ -50,7 +57,21 @@ export default function EditToolV2({
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
           return (
-            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
+            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-2 rounded-2xl">
+              <Button
+                variant="link"
+                className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
+                onClick={() => {
+                  const tab = tabs.find((tab) => tab.url === document_url)
+                  if (tab) {
+                    switchTab(tab)
+                  } else {
+                    openTab(document_url)
+                  }
+                }}>
+                <IconArrowForward className="size-4" />
+                <span className="text-sm text-gray-700 truncate">{document_url.split("/").at(-1)}</span>
+              </Button>
               {oldNode && (
                 <EditorPreview
                   className={cn(

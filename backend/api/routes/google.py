@@ -1,9 +1,10 @@
+import asyncio
 from typing import Annotated
 from urllib.parse import unquote
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, select
+from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from background_jobs.drive_import import import_from_drive
@@ -11,8 +12,8 @@ from config import settings
 from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
+from scheduler import scheduler
 from services.google_drive import GoogleDriveService
-from utils.logger import logger
 from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
@@ -75,7 +76,11 @@ async def handle_auth_callback(
         host = "https://" + host
     url = f"{host}/google/callback"
     credentials = drive_service.get_credentials_from_code(code, url)
-    creds = GoogleDriveCreds(access_token=credentials.token, refresh_token=credentials.refresh_token, user_id=user_id)
+    creds = GoogleDriveCreds(
+        access_token=credentials.token,
+        refresh_token=credentials.refresh_token,
+        user_id=user_id,
+    )
     session.add(creds)
     await session.commit()
     return RedirectResponse(url=_next)
@@ -94,17 +99,36 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 
 
 @router.post("/files/import")
-async def import_files(files: list[ImportedFile], background_tasks: BackgroundTasks, current_user: SupabaseUser):
-    background_tasks.add_task(
-        import_from_drive,
-        current_user.id,
-        files,
+async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
+    _ = await clear_progress(session, current_user)
+
+    for file in files:
+        if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
+            ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
+            file.path += ext
+
+    stmt = insert(FileImportProgress).values(
+        [
+            {
+                "file_id": file.file_id,
+                "file_name": file.path.split("/")[-1],
+                "user_id": current_user.id,
+                "total_files": 1,
+            }
+            for file in files
+        ]
     )
+    _ = await session.execute(stmt)
+
+    def import_drive_job():
+        asyncio.run(import_from_drive(current_user.id, files))
+
+    _ = scheduler.add_job(import_drive_job)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
 @router.post("/files/download")
-async def import_files(
+async def download_files(
     file: ImportedFile,
     current_user: SupabaseUser,
     session: DatabaseSession,
@@ -115,14 +139,8 @@ async def import_files(
         raise Exception("Google Drive not authenticated")
 
     drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
-    content = drive_service.get_file(file.file_id, file.export)
-    content_type = "application/octet-stream"
-
-    if file.mime_type:
-        content_type = file.mime_type
-    if file.export:
-        content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-
+    content = drive_service.get_file(file.file_id, file.mime_type)
+    content_type = GoogleDriveService.MIME_MAP.get(file.mime_type, file.mime_type)
     return Response(content.read(), media_type=content_type)
 
 
@@ -142,8 +160,8 @@ async def clear_progress(
     current_user: SupabaseUser,
 ):
     stmt = delete(FileImportProgress).where(
-        FileImportProgress.imported_files == FileImportProgress.total_files,
+        FileImportProgress.imported_files + FileImportProgress.failed_files == FileImportProgress.total_files,
         FileImportProgress.user_id == current_user.id,
     )
-    await session.execute(stmt)
+    _ = await session.execute(stmt)
     return True

@@ -28,7 +28,20 @@ export const S3FolderExtensions = {
     TyceFile.DocumentTemplate,
   ],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
-  [S3Folder.DOCUMENTS]: ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "csv", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.DOCUMENTS]: [
+    "pdf",
+    "doc",
+    "docx",
+    "xls",
+    "xlsx",
+    "ppt",
+    "pptx",
+    "txt",
+    "md",
+    "csv",
+    TyceFile.Document,
+    TyceFile.DocumentTemplate,
+  ],
   [S3Folder.TEMPLATES]: ["docx", TyceFile.Document, TyceFile.DocumentTemplate],
 }
 
@@ -184,7 +197,7 @@ export async function convertFileToFormat(filePath: string, toFormat: "markdown"
 
   const response = await apiClient.post("document/convert-to-format", {
     body: formData,
-    searchParams: { toFormat }
+    searchParams: { toFormat },
   })
 
   return await response.text()

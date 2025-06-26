@@ -20,10 +20,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
 from db.models import EmbeddingChunk, KnowledgeBaseDocument
-from db.session import engine, get_db_session
+from db.session import get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
-    ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
@@ -42,11 +41,13 @@ logger = logging.getLogger(__name__)
 class KnowledgeBaseService:
     def __init__(
         self,
-        file_extraction: FileExtraction = FileExtraction(),
+        file_extraction: FileExtraction | None = None,
         k: int = 60,
         initial_doc_limit: int = 20,
         chunks_limit: int = 100,
     ):
+        if not file_extraction:
+            file_extraction = FileExtraction()
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic search method
@@ -84,7 +85,7 @@ class KnowledgeBaseService:
                     delay = base_delay * (2**attempt)
                     logger.warning(
                         f"LiteLLM embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
-                        f"Retrying in {delay} seconds..."
+                        + f"Retrying in {delay} seconds..."
                     )
                     time.sleep(delay)
                 else:
@@ -124,7 +125,7 @@ class KnowledgeBaseService:
                 endpoint_url=settings.s3_endpoint,
             )
 
-            s3_key = "/".join([user_id, path, file.filename])
+            s3_key = "/".join([str(user_id), path, file.filename])
             try:
                 _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
                 is_old = True
@@ -171,7 +172,7 @@ class KnowledgeBaseService:
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return "/".join(s3_key.split("/")[1:])
+            return "/".join(unique_key.split("/")[1:])
         except Exception as e:
             # Handle any other unexpected errors
             logger.error(e, exc_info=True)
@@ -536,7 +537,7 @@ I provided you with the full markdown contents of several documents that an exte
 
     async def list_documents(
         self,
-        user_id: str,
+        user_id: UUID,
         session: AsyncSession,
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
         order: OrderDirection = OrderDirection.DESC,
@@ -606,24 +607,23 @@ I provided you with the full markdown contents of several documents that an exte
             # If error is 404, the file does not exist, which is good, continue.
 
         try:
-            async with session.begin():
-                # 1. Update the database record and check if the document exists
-                new_filename = new_key.split("/")[-1]
-                stmt_update = (
-                    update(KnowledgeBaseDocument)
-                    .where(KnowledgeBaseDocument.file_path == old_key_with_user)
-                    .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
-                )
-                update_result = await session.execute(stmt_update)
-                if update_result.rowcount == 0:
-                    raise HTTPException(status_code=404, detail="Original document not found.")
+            # 1. Update the database record and check if the document exists
+            new_filename = new_key.split("/")[-1]
+            stmt_update = (
+                update(KnowledgeBaseDocument)
+                .where(KnowledgeBaseDocument.file_path == old_key_with_user)
+                .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
+            )
+            update_result = await session.execute(stmt_update)
+            if update_result.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Original document not found.")
 
-                # 2. Copy the S3 object
-                copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
-                s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
+            # 2. Copy the S3 object
+            copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
+            s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
 
-                # 3. Delete the old S3 object
-                s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
+            # 3. Delete the old S3 object
+            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
 
             # Transaction commits automatically if no exceptions were raised
 

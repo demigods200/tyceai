@@ -1,6 +1,7 @@
 import io
 import logging
 import zipfile
+from typing import Annotated
 
 import boto3
 from botocore.exceptions import ClientError
@@ -32,11 +33,11 @@ logger = logging.getLogger(__name__)
 
 @router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
-    current_user: SupabaseUser,
+    current_user: DBUser,
     request: Request,
+    path: Annotated[str, Form(...)],
+    file: Annotated[UploadFile, File(...)],
     force: bool = False,
-    path: str = Form(...),
-    file: UploadFile = File(...),
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
@@ -53,9 +54,7 @@ async def upload_knowledge_base_file(
 
 
 @router.delete("/{file_path:path}")
-async def delete_knowledge_base_file(
-    current_user: SupabaseUser, file_path: str, is_folder: bool, session: DatabaseSession
-):
+async def delete_knowledge_base_file(current_user: DBUser, file_path: str, is_folder: bool, session: DatabaseSession):
     """Delete a file from S3 and database atomically."""
     try:
         s3_key = f"{current_user.id}/{file_path}"
@@ -82,9 +81,9 @@ async def delete_knowledge_base_file(
             if is_folder:
                 # Delete all the files in the folder because you can't delete folder
                 bucket = s3_client.Bucket(settings.s3_bucket_name)
-                bucket.objects.filter(Prefix=s3_key).delete()
+                _ = bucket.objects.filter(Prefix=s3_key).delete()
             else:
-                s3_client.Object(bucket_name=settings.s3_bucket_name, key=s3_key).delete()
+                _ = s3_client.Object(bucket_name=settings.s3_bucket_name, key=s3_key).delete()
 
             # 4. If S3 deletion succeeds, commit the database transaction
             await session.commit()
@@ -103,7 +102,7 @@ async def delete_knowledge_base_file(
         # Ensure rollback on any other error
         try:
             await session.rollback()
-        except:
+        except Exception:
             logger.error(f"Failed to rollback database transaction: {str(e)}", exc_info=True)
         logger.error(f"Error deleting document: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
@@ -113,12 +112,15 @@ async def delete_knowledge_base_file(
 async def list_documents_endpoint(
     current_user: DBUser,
     session: DatabaseSession,
-    sort_by: ListDocumentsSortBy = Query(
-        default=ListDocumentsSortBy.LAST_OPENED_AT,
-        description="Field to sort documents by.",
-    ),
-    order: OrderDirection = Query(default=OrderDirection.DESC, description="Sort direction (asc or desc)."),
-    limit: int | None = Query(default=100, ge=1, le=1000, description="Maximum number of documents to return."),
+    sort_by: Annotated[
+        ListDocumentsSortBy,
+        Query(description="Field to sort documents by."),
+    ] = ListDocumentsSortBy.LAST_OPENED_AT,
+    order: Annotated[OrderDirection, Query(description="Sort direction (asc or desc).")] = OrderDirection.DESC,
+    limit: Annotated[
+        int | None,
+        Query(ge=1, le=1000, description="Maximum number of documents to return."),
+    ] = 100,
 ):
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
@@ -140,7 +142,11 @@ async def list_documents_endpoint(
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(request: SearchKnowledgeBaseRequest, current_user: SupabaseUser, session: DatabaseSession):
+async def search_documents(
+    request: SearchKnowledgeBaseRequest,
+    current_user: SupabaseUser,
+    session: DatabaseSession,
+):
     knowledge_base_service = KnowledgeBaseService()
     try:
         return await knowledge_base_service.search_documents(current_user.id, session, request)
@@ -152,7 +158,7 @@ async def search_documents(request: SearchKnowledgeBaseRequest, current_user: Su
 @router.post("/rename", response_model=str)
 async def rename_knowledge_base_file(
     request: RenameDocumentRequest,
-    current_user: SupabaseUser,
+    current_user: DBUser,
     session: DatabaseSession,
 ):
     """
@@ -162,7 +168,7 @@ async def rename_knowledge_base_file(
     try:
         await knowledge_base_service.rename_document(
             session=session,
-            user_id=current_user.id,
+            user_id=str(current_user.id),
             old_key=request.old_key,
             new_key=request.new_key,
             is_folder=request.is_folder,
@@ -177,7 +183,7 @@ async def rename_knowledge_base_file(
 
 
 @router.post("/download")
-async def download_document(request_body: DownloadDocumentRequest, current_user: SupabaseUser):
+async def download_document(request_body: DownloadDocumentRequest, current_user: DBUser):
     file_paths = request_body.keys
 
     if not file_paths:

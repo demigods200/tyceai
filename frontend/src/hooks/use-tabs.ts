@@ -1,33 +1,13 @@
-import { useEffect } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { create } from "zustand"
-
-type Tab = string
-
-const useTabStore = create<{
-  tabs: Tab[]
-  currentTab?: Tab
-  setTabs: (tabs: Tab[]) => void
-  setCurrentTab: (tab: Tab) => void
-}>((set) => ({
-  tabs: [],
-  setTabs: (tabs: Tab[]) => set({ tabs: [...new Set(tabs)] }),
-  setCurrentTab: (tab: Tab) => set({ currentTab: tab }),
-}))
+import { useTabStore, type Tab } from "@/stores/tab-store"
 
 export default function useTabs() {
-  const { tabs, currentTab, setCurrentTab, setTabs } = useTabStore()
+  const { tabs, currentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
   const searchParams = useSearchParams()
-  const currentDocument = searchParams.get("documentUrl")
   const router = useRouter()
 
-  useEffect(() => {
-    if (currentDocument) {
-      openTab(currentDocument)
-    }
-  }, [currentDocument])
-
-  function openTab(tab: Tab) {
+  function openTab(url: string) {
+    const tab = { id: crypto.randomUUID(), url }
     setTabs(tabs.concat([tab]))
     switchTab(tab)
   }
@@ -43,6 +23,10 @@ export default function useTabs() {
         switchTab(prevTab)
       } else if (nextTab) {
         switchTab(nextTab)
+      } else {
+        const params = new URLSearchParams(searchParams)
+        params.delete("documentUrl")
+        router.replace("/workspace?" + params.toString())
       }
     }
     setTabs(tabs.filter((t) => t !== tab))
@@ -52,14 +36,17 @@ export default function useTabs() {
     setTabs([])
   }
 
-  function switchTab(tab: Tab) {
+  function switchTab(tab: Tab | string) {
+    if (typeof tab === "string") {
+      tab = tabs.find((t) => t.id === tab)
+    }
     setCurrentTab(tab)
     const params = new URLSearchParams(searchParams)
     if (!params.get("mode")) {
       params.set("mode", "editor")
     }
-    if (tab) {
-      params.set("documentUrl", tab)
+    if (tab.url) {
+      params.set("documentUrl", tab.url)
     } else {
       params.delete("documentUrl")
     }
@@ -68,12 +55,11 @@ export default function useTabs() {
 
   function closeOther(tab: Tab) {
     setCurrentTab(tab)
+    switchTab(tab)
     setTabs([tab])
   }
 
   return {
-    tabs,
-    currentTab,
     openTab,
     closeTab,
     closeAll,
