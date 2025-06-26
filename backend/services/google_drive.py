@@ -29,6 +29,12 @@ class GoogleDriveService:
         "application/vnd.google-apps.presentation": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     }
 
+    EXTENSION_MAP = {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+    }
+
     SCOPES: list[str] = [
         "https://www.googleapis.com/auth/drive.file",
     ]

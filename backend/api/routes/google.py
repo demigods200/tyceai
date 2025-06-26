@@ -1,5 +1,4 @@
 import asyncio
-import mimetypes
 from typing import Annotated
 from urllib.parse import unquote
 
@@ -105,8 +104,7 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
 
     for file in files:
         if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
-            ext = mimetypes.guess_extension(office_mime)
-            assert ext is not None
+            ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
             file.path += ext
 
     stmt = insert(FileImportProgress).values(
