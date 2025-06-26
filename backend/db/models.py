@@ -6,7 +6,7 @@ from uuid import UUID
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import ARRAY, JSON, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
 from utils.constants import EMBEDDING_DIMENSION
 
@@ -48,33 +48,67 @@ class GoogleDriveCreds(Base):
     refresh_token: Mapped[str] = mapped_column(nullable=False)
 
 
-class KnowledgeBaseDocument(Base):
-    __tablename__: str = "knowledge_base_documents"
+class IngestionStatus(enum.Enum):
+    pending = "pending"
+    ingesting = "ingesting"
+    failed = "failed"
+    success = "success"
 
-    # TODO: add user_id
+
+class KnowledgeBaseDocument(Base):
+    """
+    Metadata table that represents both files and folders in the knowledge base.
+    """
+
+    __tablename__: str = "knowledge_base_document"
+
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
-    file_path: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
-    file_name: Mapped[str] = mapped_column(Text, nullable=False)
-    # TODO: check if we need to chunk the TSVECTORs for long documents, for now keep 1 tsvector for whole document
-    fts: Mapped[str] = mapped_column(TSVECTOR, nullable=False)  # tsvector is pre-computed in app layer
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
+
+    # Virtual path as seen by the user (e.g., "/reports/q1/final.docx" or "/reports/q1/"), s3_key is for actual path
+    # note, duplicates are allowed
+    virtual_path: Mapped[str] = mapped_column(Text, nullable=False)
+    # Actual S3 key where file is stored (/<user_id>/documents/<id>.<ext>), folders end with "/"
+    s3_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # SQL computed column - computed by database
+    is_folder: Mapped[bool] = column_property(func.right(s3_key, 1) == "/")
+    # ingestion status is null for folders
+    ingestion_status: Mapped[IngestionStatus] = mapped_column(
+        Enum(IngestionStatus), nullable=True, default=IngestionStatus.pending
+    )
+    # When file was last opened (None for folders or never opened files)
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
-    __table_args__ = (Index("knowledge_base_documents_fts_idx", "fts", postgresql_using="gin"),)
+    user: Mapped[User] = relationship("User")
+    chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
+
+    __table_args__ = (
+        # Index for efficient folder listing queries
+        Index("kb_doc_user_folder_query_idx", "user_id", "virtual_path"),
+    )
 
 
-class EmbeddingChunk(Base):
-    __tablename__: str = "embedding_chunk"
+class Chunk(Base):
+    """Chunk which is a part of the document, it's used for hybrid search."""
+
+    __tablename__: str = "chunk"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
     knowledge_base_document_id: Mapped[int] = mapped_column(
-        ForeignKey("knowledge_base_documents.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("knowledge_base_document.id", ondelete="CASCADE"), nullable=False
     )
-    # NOTE: pdf files are processed as images, so we are not saving text `content` of each page
+    # NOTE: pdf files are processed as images, so we are not saving text `content` of each page but fts is computed
     content: Mapped[str] = mapped_column(Text, nullable=True)
+    fts: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)  # tsvector is pre-computed in app layer
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
 
-    __table_args__ = (Index("document_chunk_idx", "knowledge_base_document_id", "chunk_index", unique=True),)
+    document: Mapped[KnowledgeBaseDocument] = relationship("KnowledgeBaseDocument", back_populates="chunks")
+
+    __table_args__ = (
+        Index("document_chunk_idx", "knowledge_base_document_id", "chunk_index", unique=True),
+        Index("document_chunk_fts_idx", "fts", postgresql_using="gin"),
+    )
 
 
 class Chat(Base):
