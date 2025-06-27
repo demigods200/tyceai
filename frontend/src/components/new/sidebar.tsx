@@ -214,9 +214,9 @@ export default withSuspense(function Sidebar() {
           </SidebarGroup>
         </SidebarMenu>
 
-        <Separator className="group-data-[state=collapsed]:hidden overflow-clip" />
+        <Separator className="group-data-[state=collapsed]:hidden" />
 
-        <SidebarGroup className="group-data-[state=collapsed]:hidden overflow-clip">
+        <SidebarGroup className="group-data-[state=collapsed]:hidden">
           <SidebarGroupLabel className="text-nowrap">Recent Documents</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -270,7 +270,7 @@ export default withSuspense(function Sidebar() {
 
         <Separator className="group-data-[state=collapsed]:hidden overflow-clip" />
 
-        <SidebarGroup className="group-data-[state=collapsed]:hidden overflow-clip">
+        <SidebarGroup className="group-data-[state=collapsed]:hidden">
           <SidebarGroupLabel className="text-nowrap">Recent Chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

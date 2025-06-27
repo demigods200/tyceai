@@ -130,11 +130,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
           old.map((oldFile) =>
             oldFile.name == response.file_name
               ? {
-                  name: response.file_name,
-                  original_url: response.original_url,
-                  processed_urls: response.processed_urls,
-                  status: "completed",
-                }
+                name: response.file_name,
+                original_url: response.original_url,
+                processed_urls: response.processed_urls,
+                status: "completed",
+              }
               : oldFile,
           ),
         )
@@ -144,7 +144,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           try {
             const data = await error.response.json()
             if (data.detail) errorMessage = data.detail
-          } catch {}
+          } catch { }
         }
         toast.error(errorMessage)
         setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -474,7 +474,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                   mode === "search" &&
-                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                  "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
                   setMode((old) => (old === "search" ? "auto" : "search"))
@@ -488,33 +488,35 @@ export default withSuspense(function ComposeMessage(props: Props) {
               <TooltipContent side="top">Search</TooltipContent>
             </Portal>
           </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                id="generate-toggle"
-                variant="outline"
-                disabled={pathname !== "/workspace"}
-                className={cn(
-                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  mode === "edit" &&
+          {documentUrl.endsWith("." + TyceFile.Document) && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  id="generate-toggle"
+                  variant="outline"
+                  disabled={pathname !== "/workspace"}
+                  className={cn(
+                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    mode === "edit" &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                )}
-                onClick={() => {
-                  if (mode !== "edit") {
-                    setAddDocumentContext(true)
-                  }
-                  setMode((old) => (old === "edit" ? "auto" : "edit"))
-                  textareaRef.current.focus()
-                }}>
-                <IconFileTextSpark />
-                <span>Generate</span>
-              </Button>
-            </TooltipTrigger>
-            <Portal>
-              <TooltipContent side="top">Generate</TooltipContent>
-            </Portal>
-          </Tooltip>
+                  )}
+                  onClick={() => {
+                    if (mode !== "edit") {
+                      setAddDocumentContext(true)
+                    }
+                    setMode((old) => (old === "edit" ? "auto" : "edit"))
+                    textareaRef.current.focus()
+                  }}>
+                  <IconFileTextSpark />
+                  <span>Generate</span>
+                </Button>
+              </TooltipTrigger>
+              <Portal>
+                <TooltipContent side="top">Generate</TooltipContent>
+              </Portal>
+            </Tooltip>
+          )}
         </TooltipProvider>
 
         <Button

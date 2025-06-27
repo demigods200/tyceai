@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+from bs4 import BeautifulSoup
 from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
 from fastapi import HTTPException, UploadFile
@@ -15,6 +16,7 @@ from xlsx2html import xlsx2html
 from models.tiptap.node import Document
 from services.document_parser.parser import DocumentParser
 from utils.files import TyceFile
+from utils.soup import cleanup_excel_soup
 
 logger = logging.getLogger(__name__)
 
@@ -159,7 +161,9 @@ class FileExtraction:
             elif file_ext == ".xlsx":
                 output = xlsx2html(io.BytesIO(file_content))
                 output.seek(0)
-                document_html = output.read()
+                soup = BeautifulSoup(output, features="lxml")
+                cleanup_excel_soup(soup)
+                document_html = str(soup.prettify(formatter=None))
 
             elif file_ext.lstrip(".") in self.allowed_extensions:
                 # Use a temporary file as Docling works with paths
