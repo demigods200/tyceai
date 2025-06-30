@@ -132,10 +132,10 @@ class Chunk(Base):
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
 
-    document: Mapped[KnowledgeBaseDocument] = relationship("KnowledgeBaseDocument", back_populates="chunks")
+    document: Mapped[KnowledgeBaseDocumentNew] = relationship("KnowledgeBaseDocumentNew", back_populates="chunks")
 
     __table_args__ = (
-        Index("document_chunk_idx", "knowledge_base_document_id", "chunk_index", unique=True),
+        Index("document_chunk_index", "knowledge_base_document_id", "chunk_index", unique=True),
         Index("document_chunk_fts_idx", "fts", postgresql_using="gin"),
     )
 
