@@ -2,6 +2,7 @@
 
 import { use, useCallback, useEffect, useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
+import clsx from "clsx"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
 import ComposeMessage from "@/components/chat/compose-message"
@@ -48,14 +49,16 @@ export default function Workspace({
     <div className="flex flex-col">
       <header className="@container flex justify-between h-10">
         {["both", "editor"].includes(mode) && <EditorTabs />}
-        <DisplaySwitch
-          className="ml-auto"
-          mode={mode}
-          setupSizes={(newMode) => {
-            const sizes = getDefaultSizes(newMode)
-            ref.current.setLayout(sizes)
-          }}
-        />
+        <div className={clsx(mode === "chat" && "border-b border-b-gray-200 flex-1 flex justify-end")}>
+          <DisplaySwitch
+            className="ml-auto"
+            mode={mode}
+            setupSizes={(newMode) => {
+              const sizes = getDefaultSizes(newMode)
+              ref.current.setLayout(sizes)
+            }}
+          />
+        </div>
       </header>
       <ResizablePanelGroup
         direction="horizontal"

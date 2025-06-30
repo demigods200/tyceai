@@ -22,9 +22,9 @@ export default function useDocument(documentUrl: string) {
   const [lastSaved, setLastSaved] = useState<number>() // seconds ago
   const queryClient = useQueryClient()
 
-  const [documentStatus, setDocumentStatus] = useState<{ status: "opening" | "loading" | "error"; message: string }>()
-
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
+  const documentStatus = useEditorStore((state) => state.documentStatus)
+  const setDocumentStatus = useEditorStore((state) => state.setDocumentStatus)
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
   const replaceTab = useTabStore((store) => store.replaceTab)
@@ -77,9 +77,6 @@ export default function useDocument(documentUrl: string) {
     if (!documentUrl) {
       editor.commands.setContent("")
       setDocumentStatus(undefined)
-      // if (tabs.length === 0) {
-      //   openTab(undefined)
-      // }
       return
     }
 
@@ -114,7 +111,6 @@ export default function useDocument(documentUrl: string) {
         documentContent = await documentResponse.json()
       }
       setLastSaved(0)
-      setDocumentStatus(undefined)
     } catch (error) {
       console.error("Error loading document:", error)
       let message = "There was some issue while loading document"
@@ -138,6 +134,7 @@ export default function useDocument(documentUrl: string) {
         }),
       )
 
+      setDocumentStatus({ status: "loaded" })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
@@ -156,6 +153,8 @@ export default function useDocument(documentUrl: string) {
       return
     }
 
+    replaceTab(newDocumentKey)
+
     if (documentUrl) {
       try {
         await apiClient.post("knowledge-base-document/rename", {
@@ -166,6 +165,7 @@ export default function useDocument(documentUrl: string) {
         })
         setLastSaved(0)
       } catch (error) {
+        replaceTab(documentUrl)
         console.log("Error renaming document: ", error)
         return
       }

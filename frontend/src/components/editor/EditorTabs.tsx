@@ -34,7 +34,7 @@ export default function EditorTabs() {
 
   return (
     <Tabs className="flex-1" value={currentTab?.id} onValueChange={switchTab}>
-      <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_85px)] justify-start">
+      <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
           const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
           const stem = fileName.split(".").slice(0, -1).join(".")
@@ -84,7 +84,8 @@ export default function EditorTabs() {
                       variant="ghost"
                       size="icon"
                       className="min-w-6 size-6 @max-[64px]:group-data-[state=inactive]:hidden group-data-[state=inactive]:opacity-0 group-data-[state=inactive]:group-hover:opacity-100"
-                      onClick={() => {
+                      onMouseDown={(e) => {
+                        e.stopPropagation()
                         closeTab(tab)
                         setIsRenaming(false)
                       }}>
@@ -105,7 +106,7 @@ export default function EditorTabs() {
           <Button
             variant="ghost"
             size="icon"
-            className={clsx("min-w-8 size-8 ml-1")}
+            className={clsx("min-w-8 size-8 mx-1")}
             onClick={() => {
               openTab(undefined)
               setIsRenaming(false)

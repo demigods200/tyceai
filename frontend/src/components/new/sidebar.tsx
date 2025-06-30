@@ -185,7 +185,7 @@ export default withSuspense(function Sidebar() {
                       openTab(undefined)
                     }}>
                     <IconFile />
-                    Draft a Document
+                    New Document
                   </Button>
                   <Button
                     variant="ghost"
