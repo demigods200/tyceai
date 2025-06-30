@@ -27,6 +27,7 @@ export default function useTabs() {
         const params = new URLSearchParams(searchParams)
         params.delete("documentUrl")
         router.replace("/workspace?" + params.toString())
+        setCurrentTab(undefined)
       }
     }
     setTabs(tabs.filter((t) => t !== tab))

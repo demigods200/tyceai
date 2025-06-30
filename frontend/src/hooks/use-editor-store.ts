@@ -27,5 +27,6 @@ export const useEditorStore = create<{
     set({
       editor: null,
       JSONContent: null,
+      documentStatus: undefined
     }),
 }))

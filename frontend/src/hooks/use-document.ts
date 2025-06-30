@@ -76,7 +76,6 @@ export default function useDocument(documentUrl: string) {
   async function loadDocument() {
     if (!documentUrl) {
       editor.commands.setContent("")
-      setDocumentStatus(undefined)
       return
     }
 
@@ -122,17 +121,9 @@ export default function useDocument(documentUrl: string) {
       setDocumentStatus({ status: "error", message })
     } finally {
       // Always set content (either loaded or empty) and finish loading
-      editor.commands.setContent(documentContent)
+      editor.commands.setContent(documentContent, false)
       // Reset state to erase old document history
-      editor.view.updateState(
-        EditorState.create({
-          doc: editor.state.doc,
-          schema: editor.state.schema,
-          plugins: editor.state.plugins,
-          selection: editor.state.selection,
-          storedMarks: editor.state.storedMarks,
-        }),
-      )
+      editor.view.updateState(EditorState.create(editor.state))
 
       setDocumentStatus({ status: "loaded" })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })

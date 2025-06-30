@@ -29,17 +29,22 @@ export default function EditToolV2({
   isStreaming: boolean
 }) {
   const editor = useEditorStore((state) => state.editor)
-  const { tabs } = useTabStore()
+  const { currentTab, tabs } = useTabStore()
   const { openTab, switchTab } = useTabs()
 
   function openOrSwitchTab() {
-    const tab = tabs.find((tab) => tab.url === document_url)
+    let url = document_url
+    if (!url.startsWith(S3Folder.DOCUMENTS)) {
+      url = undefined
+    }
+    if (currentTab && currentTab.url === url) {
+      return
+    }
+    const tab = tabs.find((tab) => tab.url === url)
     if (tab) {
       switchTab(tab)
-    } else if (document_url.startsWith(S3Folder.DOCUMENTS)) {
-      openTab(document_url)
     } else {
-      openTab(undefined)
+      openTab(url)
     }
   }
 
@@ -107,7 +112,9 @@ export default function EditToolV2({
             // wait for editor to be available and document to be loaded
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
-              if (!editor || documentStatus?.status !== "loaded") {
+              const { currentTab } = useTabStore.getState()
+              const isBlank = !currentTab.url
+              if (!editor || (!isBlank && documentStatus?.status !== "loaded")) {
                 return
               }
               clearInterval(interval)
