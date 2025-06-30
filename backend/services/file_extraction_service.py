@@ -159,8 +159,8 @@ class FileExtraction:
                     raise HTTPException(status_code=400, detail="Failed to parse docx file content.")
 
             elif file_ext == ".xlsx":
-                output = xlsx2html(io.BytesIO(file_content))
-                output.seek(0)
+                output = xlsx2html(io.BytesIO(file_content), sheet=-1)
+                _ = output.seek(0)
                 soup = BeautifulSoup(output, features="lxml")
                 cleanup_excel_soup(soup)
                 document_html = str(soup.prettify(formatter=None))
