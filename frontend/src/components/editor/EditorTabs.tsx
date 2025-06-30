@@ -34,7 +34,7 @@ export default function EditorTabs() {
 
   return (
     <Tabs className="flex-1" value={currentTab?.id} onValueChange={switchTab}>
-      <TabsList className="flex gap-0 p-0 h-full flex-1 grow-0 max-w-[96.5cqi] justify-start">
+      <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_85px)] justify-start">
         {tabs.map((tab) => {
           const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
           const stem = fileName.split(".").slice(0, -1).join(".")
@@ -71,7 +71,7 @@ export default function EditorTabs() {
                     ) : (
                       <span
                         className={cn(
-                          "text-ellipsis overflow-clip group-data-[state=active]:font-semibold",
+                          "text-ellipsis overflow-clip group-data-[state=active]:font-medium",
                           "@min-[48px]:w-[calc(100cqi_-_32px_-_24px)]",
                           "@max-[64px]:group-data-[state=inactive]:w-[calc(100cqi_-_24px)]",
                           "@max-[30px]:group-data-[state=inactive]:hidden",
