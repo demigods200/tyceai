@@ -274,7 +274,7 @@ class KnowledgeBaseService:
     async def upload_and_ingest_document_new(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile, force: bool
     ) -> str:
-        """Upload a document to S3 and ingest it into the knowledge base."""
+        """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
 
         if not file.filename:
             raise HTTPException(status_code=400, detail="File must have a filename.")
@@ -296,7 +296,7 @@ class KnowledgeBaseService:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
             file_content = await file.read()
 
-            # 1. Upload to S3
+            # 1. Create S3 client
             s3_client = boto3.client(
                 "s3",
                 aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -305,29 +305,31 @@ class KnowledgeBaseService:
                 endpoint_url=settings.s3_endpoint,
             )
 
-            s3_key = "/".join([str(user_id), folder_path, file.filename])
+            # 2. Set virtual path (user-facing path, can have duplicates)
             virtual_path = "/".join([folder_path, file.filename])
-            try:
-                _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
-                is_old = True
-            except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
-                is_old = False
+            file_ext = Path(file.filename).suffix
 
-            unique_key = s3_key
-            if is_old and not force:
-                file_path, ext = s3_key.rsplit(".", 1)
-                counter = 0
-                while True:
-                    counter += 1
-                    unique_key = f"{file_path} ({counter}).{ext}"
-                    try:
-                        _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=unique_key)
-                    except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
-                        break
+            # 3. Save to database first to get the document ID and S3 key
+            created_document_id, s3_key = await self._save_document_new(
+                document_id, user_id, virtual_path, folder_path, file_ext
+            )
 
             try:
-                s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, unique_key)
+                # 4. Upload to S3
+                s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
             except ClientError as e:
+                # If S3 upload fails, rollback the database record
+                try:
+                    async with get_db_session() as session:
+                        await session.execute(
+                            delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == created_document_id)
+                        )
+                        await session.commit()
+                except Exception as rollback_error:
+                    logger.error(
+                        f"Failed to rollback database record after S3 failure: {rollback_error}", exc_info=True
+                    )
+
                 error_code = e.response.get("Error", {}).get("Code", "Unknown")
                 if error_code == "NoSuchBucket":
                     raise HTTPException(status_code=503, detail="S3 bucket not found")
@@ -336,34 +338,39 @@ class KnowledgeBaseService:
                 else:
                     raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
+            # 5. Only after both DB and S3 operations succeed, schedule the background job
             file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
 
-            job_id = f"{unique_key}-ingestion"
+            job_id = f"{s3_key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
             next_run_time = datetime.now() + timedelta(seconds=5)
-            if is_old:
-                next_run_time = datetime.now() + timedelta(minutes=1)
 
             job = scheduler.add_job(
                 ingest_document_job_new,
-                args=(document_id, user_id, virtual_path, file_copy, unique_key),
+                args=(created_document_id, file_copy),
                 id=job_id,
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return "/".join(unique_key.split("/")[1:])
+            return virtual_path  # Return the user-facing path
+        except HTTPException:
+            raise
         except Exception as e:
             # Handle any other unexpected errors
             logger.error(e, exc_info=True)
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
-    async def _save_document_new(self, document_id: str | None, user_id: UUID, virtual_path: str, s3_key: str) -> int:
-        """Save document metadata to the new knowledge base document table."""
+    async def _save_document_new(
+        self, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str, file_ext: str
+    ) -> tuple[str, str]:
+        """Save document metadata to the new knowledge base document table and return document_id and s3_key."""
         async with get_db_session() as session:
             if document_id:
-                # For existing documents, use conflict resolution on primary key
+                # For existing documents, generate S3 key and use conflict resolution on primary key
+                s3_key = "/".join([str(user_id), folder_path, f"{document_id}{file_ext}"])
+
                 document_stmt = insert(KnowledgeBaseDocumentNew).values(
                     id=document_id,  # Explicitly set the ID
                     user_id=user_id,
@@ -381,27 +388,40 @@ class KnowledgeBaseService:
                         updated_at=datetime.now(),
                     ),
                 ).returning(KnowledgeBaseDocumentNew.id)
+
+                result = await session.execute(document_stmt)
+                created_document_id = result.scalar()
             else:
-                # For new documents, let database auto-generate ID
+                # For new documents, first insert to get auto-generated ID
                 document_stmt = (
                     insert(KnowledgeBaseDocumentNew)
                     .values(
                         user_id=user_id,
                         virtual_path=virtual_path,
-                        s3_key=s3_key,
+                        s3_key="",  # Temporary empty value
                         ingestion_status=IngestionStatus.pending,
                     )
                     .returning(KnowledgeBaseDocumentNew.id)
                 )
 
-            result = await session.execute(document_stmt)
-            document_id = result.scalar()
+                result = await session.execute(document_stmt)
+                created_document_id = result.scalar()
 
-            if not document_id:
+                # Generate S3 key using the new document ID
+                s3_key = "/".join([str(user_id), folder_path, f"{created_document_id}{file_ext}"])
+
+                # Update the record with the actual S3 key
+                await session.execute(
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == created_document_id)
+                    .values(s3_key=s3_key)
+                )
+
+            if not created_document_id:
                 raise HTTPException(status_code=500, detail="Failed to save document metadata")
 
-            logger.info(f"Document metadata saved for {s3_key}, document_id: {document_id}")
-            return document_id
+            logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
+            return str(created_document_id), s3_key
 
     async def _save_chunks_new(
         self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]
@@ -451,13 +471,21 @@ class KnowledgeBaseService:
                 )
                 raise
 
-    async def ingest_document_new(
-        self, document_id: str | None, user_id: UUID, virtual_path: str, file: UploadFile, s3_key: str
-    ) -> None:
-        """Process and ingest a document into the new knowledge base architecture."""
+    async def ingest_document_new(self, document_id: str, file: UploadFile) -> None:
+        """Process and ingest a document into the new knowledge base architecture.
+        The document metadata should already exist in the database."""
         file_ext = Path(file.filename).suffix.lower()
 
         try:
+            # Update document status to ingesting
+            async with get_db_session() as session:
+                await session.execute(
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id)
+                    .values(ingestion_status=IngestionStatus.ingesting)
+                )
+                await session.commit()
+
             if file_ext == ".pdf":  # as images
                 extracted_contents = await extract_images(file)
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
@@ -473,14 +501,22 @@ class KnowledgeBaseService:
                 splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
                 embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
 
-            document_id = await self._save_document_new(document_id, user_id, virtual_path, s3_key)
-            if not document_id:
-                logger.error(f"Invalid document_id: {document_id} - cannot save chunks")
-                return
             await self._save_chunks_new(document_id, splitted_chunks, embeddings)
 
         except Exception as e:
-            logger.error(f"Failed to ingest document {s3_key}: {e}", exc_info=True)
+            logger.error(f"Failed to ingest document {document_id}: {e}", exc_info=True)
+            # Update document status to failed
+            try:
+                async with get_db_session() as session:
+                    await session.execute(
+                        update(KnowledgeBaseDocumentNew)
+                        .where(KnowledgeBaseDocumentNew.id == document_id)
+                        .values(ingestion_status=IngestionStatus.failed)
+                    )
+                    await session.commit()
+            except Exception as status_update_error:
+                logger.error(f"Failed to update document status to failed: {status_update_error}", exc_info=True)
+
             sentry_sdk.capture_exception(e)
             raise
 
@@ -869,14 +905,12 @@ def ingest_document_job(file_copy: UploadFile, s3_key: str):
         # Don't re-raise here - let the job fail and potentially be retried by the scheduler
 
 
-def ingest_document_job_new(
-    document_id: str | None, user_id: UUID, virtual_path: str, file_copy: UploadFile, s3_key: str
-):
+def ingest_document_job_new(document_id: str, file_copy: UploadFile):
     """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
     try:
         knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document_new(document_id, user_id, virtual_path, file_copy, s3_key))
-        logger.info(f"Background ingestion job for {s3_key} completed successfully.")
+        asyncio.run(knowledge_base_service.ingest_document_new(document_id, file_copy))
+        logger.info(f"Background ingestion job for {document_id} completed successfully.")
     except Exception as e:
-        logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
+        logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)
         # Don't re-raise here - let the job fail and potentially be retried by the scheduler
