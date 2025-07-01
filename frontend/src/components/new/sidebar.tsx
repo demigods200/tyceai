@@ -110,21 +110,6 @@ export default withSuspense(function Sidebar() {
     setDisplayedChatCount((prevCount) => prevCount + ITEMS_PER_PAGE)
   }
 
-  const getDocumentLink = (filePath?: string): string => {
-    const params = new URLSearchParams(searchParams.toString())
-    if (!params.get("mode")) {
-      params.set("mode", "editor")
-    } else if (params.get("mode") === "chat") {
-      params.set("mode", "both")
-    }
-    if (filePath) {
-      params.set("documentUrl", filePath)
-    } else {
-      params.delete("documentUrl")
-    }
-    return `/workspace?${params.toString()}`
-  }
-
   const getChatLink = (chatId?: string): string => {
     const params = new URLSearchParams(searchParams.toString())
     if (!params.get("mode")) {
@@ -180,12 +165,10 @@ export default withSuspense(function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      // const link = getDocumentLink()
-                      // router.push(link)
                       openTab(undefined)
                     }}>
                     <IconFile />
-                    New Document
+                    Document
                   </Button>
                   <Button
                     variant="ghost"
