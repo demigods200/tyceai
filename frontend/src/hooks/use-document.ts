@@ -74,8 +74,10 @@ export default function useDocument(documentUrl: string) {
   }
 
   async function loadDocument() {
+    setDocumentStatus(undefined)
     if (!documentUrl) {
-      editor.commands.setContent("")
+      editor.commands.setContent("", true)
+      editor.view.updateState(EditorState.create(editor.state))
       return
     }
 
@@ -121,7 +123,7 @@ export default function useDocument(documentUrl: string) {
       setDocumentStatus({ status: "error", message })
     } finally {
       // Always set content (either loaded or empty) and finish loading
-      editor.commands.setContent(documentContent, false)
+      editor.commands.setContent(documentContent, true)
       // Reset state to erase old document history
       editor.view.updateState(EditorState.create(editor.state))
 
@@ -144,6 +146,7 @@ export default function useDocument(documentUrl: string) {
       return
     }
 
+    // instantly update tab name
     replaceTab(newDocumentKey)
 
     if (documentUrl) {
@@ -156,6 +159,7 @@ export default function useDocument(documentUrl: string) {
         })
         setLastSaved(0)
       } catch (error) {
+        // revert if rename fails
         replaceTab(documentUrl)
         console.log("Error renaming document: ", error)
         return
@@ -174,7 +178,6 @@ export default function useDocument(documentUrl: string) {
     const params = new URLSearchParams(location.search)
     params.set("documentUrl", newDocumentKey)
     router.replace(pathname + "?" + params.toString())
-    replaceTab(newDocumentKey)
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
