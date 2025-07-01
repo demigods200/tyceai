@@ -144,12 +144,13 @@ async def extract_images_from_pdf_bytes(pdf_bytes: bytes, draw_file_path: str | 
     return await extract_images(upload_file, draw_file_path)
 
 
-async def extract_text_from_pdf(pdf_file: UploadFile) -> str:
+async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | None = None) -> str:
     """Extracts text content from PDF bytes using pdfminer."""
     try:
+        await pdf_file.seek(0)
         pdf_content = await pdf_file.read()
         output_string = StringIO()
-        extract_text_to_fp(BytesIO(pdf_content), output_string)
+        extract_text_to_fp(BytesIO(pdf_content), output_string, output_type="text", page_numbers=page_numbers)
         return output_string.getvalue().strip()
     except Exception as e:
         logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)

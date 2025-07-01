@@ -53,6 +53,35 @@ async def upload_knowledge_base_file(
         raise HTTPException(status_code=500, detail="Unexpected error during upload")
 
 
+@router.post("/new", response_model=UploadKnowledgeBaseResponse)
+async def upload_knowledge_base_file_new(
+    current_user: DBUser,
+    request: Request,
+    path: Annotated[str, Form(...)],
+    file: Annotated[UploadFile, File(...)],
+    document_id: Annotated[str | None, Form()] = None,
+    force: bool = False,
+):
+    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
+    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+    if not file_extraction_service:
+        logger.error("FileExtraction service not found in app state during upload.")
+
+    kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+    try:
+        file_path = await kb_service.upload_and_ingest_document_new(
+            document_id=document_id,
+            user_id=current_user.id,
+            folder_path=path,
+            file=file,
+            force=force,
+        )
+        return {"file_path": file_path}
+    except Exception as e:
+        logger.error(f"Unexpected error: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Unexpected error during upload")
+
+
 @router.delete("/{file_path:path}")
 async def delete_knowledge_base_file(current_user: DBUser, file_path: str, is_folder: bool, session: DatabaseSession):
     """Delete a file from S3 and database atomically."""
