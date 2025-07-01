@@ -91,7 +91,7 @@ class KnowledgeBaseDocumentNew(Base):
 
     __tablename__: str = "knowledge_base_document_new"
 
-    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Virtual path as seen by the user (e.g., "/reports/q1/final.docx" or "/reports/q1/"), s3_key is for actual path
@@ -123,8 +123,8 @@ class Chunk(Base):
     __tablename__: str = "chunk"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
-    knowledge_base_document_id: Mapped[int] = mapped_column(
-        ForeignKey("knowledge_base_document_new.id", ondelete="CASCADE"), nullable=False
+    knowledge_base_document_id: Mapped[UUID] = mapped_column(
+        ForeignKey("knowledge_base_document_new.id", ondelete="CASCADE")
     )
     # NOTE: pdf files are processed as images, so we are not saving text `content` of each page but fts is computed
     content: Mapped[str] = mapped_column(Text, nullable=True)
