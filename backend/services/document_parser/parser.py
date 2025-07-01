@@ -19,6 +19,7 @@ class DocumentContext:
     theme: "theme | None"
     merge_styles: bool = True
     root: Page | None = None
+    table_grid: list[int] | None = None
     _list_context: dict[int, dict[int, int]] = field(default_factory=dict)
 
     def get_num_lvl(self, num_id: int, level: int):

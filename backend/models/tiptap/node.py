@@ -232,7 +232,7 @@ class OrderedList(CustomModel):
 class TableCellAttr(CustomModel):
     colspan: int = Field(default=1)
     rowspan: int = Field(default=1)
-    # colwidth: int | None = Field(default=None)
+    colwidth: list[int] | None = Field(default=None)
 
 
 class TableHeader(CustomModel):
@@ -266,7 +266,14 @@ class TableCell(CustomModel):
         return "".join(map(lambda x: x.get_html(), self.content))
 
     def get_html(self):
-        return f'<td rowspan="{self.attrs.rowspan}" colspan="{self.attrs.rowspan}">{"".join(map(lambda x: x.get_html(), self.content))}</td>'
+        html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}">{content}</td>'
+        content = "".join(map(lambda x: x.get_html(), self.content))
+        return html.format(
+            rowspan=self.attrs.rowspan,
+            colspan=self.attrs.colspan,
+            colwidth=",".join(map(str, self.attrs.colwidth)) if self.attrs.colwidth else "",
+            content=content,
+        )
 
 
 class TableRow(CustomModel):
@@ -368,6 +375,8 @@ class HorizontalRule(CustomModel):
 
 class Page(CustomModel):
     class Attrs(CustomModel):
+        pageHeight: float = Field(default=29.7)
+        pageWidth: float = Field(default=21)
         marginTop: float = Field(default=2.54)
         marginBottom: float = Field(default=2.54)
         marginLeft: float = Field(default=2.54)
