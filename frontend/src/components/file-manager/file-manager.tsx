@@ -6,7 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
-import { S3Folder, S3FolderExtensions } from "@/services/s3Service"
+import useTabs from "@/hooks/use-tabs"
+import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -26,30 +27,32 @@ import {
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
 import { toast } from "sonner"
 
+import gettingStarted from "@/components/file-manager/getting-started.json"
 import { Button } from "@/components/ui/button"
 import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
-import FilePreview from "../file-manager/file-preview"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
+import ImportProgress from "./import-progress"
 import UploadProgress from "./upload-progress"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
 export default function FileManager() {
   const pathname = usePathname()
+  const queryClient = useQueryClient()
   const currentPath = decodeURI(pathname).split("/")
   const searchParams = useSearchParams()
   currentPath.splice(0, 2, "documents")
@@ -57,6 +60,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+  const { openTab } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
       path: currentPath,
@@ -67,8 +71,8 @@ export default function FileManager() {
     mutationFn: async ({ fileName }: { fileName?: string }) => {
       let content = ""
       if (!fileName) {
-        content = ""
-        fileName = "New Document(1)." + TyceFile.Document
+        content = JSON.stringify(gettingStarted)
+        fileName = "New Document." + TyceFile.Document
       } else {
         const response = await apiClient
           .post("document/convert", {
@@ -78,12 +82,11 @@ export default function FileManager() {
         content = JSON.stringify(response.document)
       }
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
-      await handleFileUpload([file], currentPath, true)
-      if (fileName.endsWith("docx")) {
+      const { file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
+      if (fileName.endsWith(".docx")) {
         await handleDelete([currentPath.concat([fileName]).join("/")], removeFromSelected, true)
       }
-      const url = [...currentPath, file.name].join("/")
-      router.push(`/workspace?documentUrl=${url}&mode=editor`)
+      openTab(file_path)
     },
   })
 
@@ -95,8 +98,6 @@ export default function FileManager() {
       handleFileUpload(files, currentPath)
     },
   })
-
-  const [previewUrl, setPreviewUrl] = useState<string>()
 
   function removeFromSelected(path: string) {
     setSelectedFiles((old) => old.filter((oldPath) => oldPath !== path))
@@ -215,11 +216,12 @@ export default function FileManager() {
                   .filter((file) => file.sizeBytes < 1_00_00_000) // 10MB
                   .map((file) => ({
                     file_id: file.id,
-                    is_folder: file.type === "folder",
-                    export: file.mimeType.startsWith("application/vnd.google-apps"),
+                    mime_type: file.mimeType,
                     path: [...currentPath, file.name].join("/"),
                   }))
                 await apiClient.post("google/files/import", { json: filesToImport })
+                await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
+                await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
               }}
             />,
             document.body,
@@ -329,16 +331,11 @@ export default function FileManager() {
                       const fileParts = file.name.split(".")
                       const fileExtension = fileParts.pop()
 
-                      if (fileExtension === TyceFile.Document) {
-                        const params = new URLSearchParams()
-                        params.set("documentUrl", file.path)
-                        params.set("mode", "editor")
-                        router.push(`/workspace?${params.toString()}`)
-                      } else if (fileExtension === "docx") {
+                      if (fileExtension === "docx") {
                         mutate({ fileName: file.name })
                       } else {
-                        setPreviewUrl(file.path)
-                        console.log(`Cannot open file type: .${fileExtension}`)
+                        sessionStorage.setItem("noNewTab", "true")
+                        openTab(file.path)
                       }
                     }
                   }}
@@ -486,12 +483,14 @@ export default function FileManager() {
           </div>
         )}
       </main>
-      <UploadProgress
-        fileProgress={uploadProgress}
-        resetUploadProgress={resetFileProgress}
-        handleDelete={handleDelete}
-      />
-      <FilePreview url={previewUrl} setUrl={setPreviewUrl} />
+      <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
+        <ImportProgress />
+        <UploadProgress
+          fileProgress={uploadProgress}
+          resetUploadProgress={resetFileProgress}
+          handleDelete={handleDelete}
+        />
+      </div>
     </div>
   )
 }

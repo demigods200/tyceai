@@ -7,7 +7,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/s3Service"
+import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -32,6 +32,7 @@ import {
 import { createPortal } from "react-dom"
 import { toast } from "sonner"
 
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Textarea } from "@/components/ui/textarea"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
@@ -42,7 +43,6 @@ import { withSuspense } from "../shared/withSuspense"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
-import KnowledgeBaseSelector from "./knowledge-base-selector"
 
 const GoogleDrivePicker = dynamic(() => import("@/components/file-manager/GoogleDrivePicker"), { ssr: false })
 
@@ -130,11 +130,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
           old.map((oldFile) =>
             oldFile.name == response.file_name
               ? {
-                  name: response.file_name,
-                  original_url: response.original_url,
-                  processed_urls: response.processed_urls,
-                  status: "completed",
-                }
+                name: response.file_name,
+                original_url: response.original_url,
+                processed_urls: response.processed_urls,
+                status: "completed",
+              }
               : oldFile,
           ),
         )
@@ -144,7 +144,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
           try {
             const data = await error.response.json()
             if (data.detail) errorMessage = data.detail
-          } catch {}
+          } catch { }
         }
         toast.error(errorMessage)
         setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
@@ -249,8 +249,11 @@ export default withSuspense(function ComposeMessage(props: Props) {
       }
 
       if (addDocumentContext || args.mode === "edit") {
-        payload.document_name = documentUrl.split("/").at(-1)
-        payload.document_context = getFormattedHTML(editor)
+        payload.document_name = documentUrl
+        // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
+        if (documentUrl.endsWith("." + TyceFile.Document)) {
+          payload.document_context = getFormattedHTML(editor)
+        }
       }
 
       if (inlineContext) {
@@ -471,7 +474,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                   mode === "search" &&
-                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                  "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
                   setMode((old) => (old === "search" ? "auto" : "search"))
@@ -485,33 +488,35 @@ export default withSuspense(function ComposeMessage(props: Props) {
               <TooltipContent side="top">Search</TooltipContent>
             </Portal>
           </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                id="generate-toggle"
-                variant="outline"
-                disabled={pathname !== "/workspace"}
-                className={cn(
-                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  mode === "edit" &&
+          {documentUrl.endsWith("." + TyceFile.Document) && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  id="generate-toggle"
+                  variant="outline"
+                  disabled={pathname !== "/workspace"}
+                  className={cn(
+                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    mode === "edit" &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                )}
-                onClick={() => {
-                  if (mode !== "edit") {
-                    setAddDocumentContext(true)
-                  }
-                  setMode((old) => (old === "edit" ? "auto" : "edit"))
-                  textareaRef.current.focus()
-                }}>
-                <IconFileTextSpark />
-                <span>Generate</span>
-              </Button>
-            </TooltipTrigger>
-            <Portal>
-              <TooltipContent side="top">Generate</TooltipContent>
-            </Portal>
-          </Tooltip>
+                  )}
+                  onClick={() => {
+                    if (mode !== "edit") {
+                      setAddDocumentContext(true)
+                    }
+                    setMode((old) => (old === "edit" ? "auto" : "edit"))
+                    textareaRef.current.focus()
+                  }}>
+                  <IconFileTextSpark />
+                  <span>Generate</span>
+                </Button>
+              </TooltipTrigger>
+              <Portal>
+                <TooltipContent side="top">Generate</TooltipContent>
+              </Portal>
+            </Tooltip>
+          )}
         </TooltipProvider>
 
         <Button
@@ -549,6 +554,7 @@ export default withSuspense(function ComposeMessage(props: Props) {
             }}
             token={token}
             onPick={async (googleFiles) => {
+              initAttachments(googleFiles.map((file) => file.name))
               const files = googleFiles.map(async (file) => {
                 const response = await apiClient.post("google/files/download", {
                   json: {

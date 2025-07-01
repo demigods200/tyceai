@@ -1,6 +1,9 @@
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import useTabs from "@/hooks/use-tabs"
+import { S3Folder } from "@/services/allServices"
+import { useTabStore } from "@/stores/tab-store"
 import type { ChatEdit } from "@/types/chat"
+import { IconArrowForward } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
@@ -12,21 +15,38 @@ import { cn } from "@/lib/utils"
 
 export default function EditToolV2({
   edits,
+  document_url,
   explanation,
   plan_explanation,
   isLast,
   isStreaming,
 }: {
   edits: ChatEdit[]
+  document_url: string
   plan_explanation: string
   explanation: string
   isLast: boolean
   isStreaming: boolean
 }) {
   const editor = useEditorStore((state) => state.editor)
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const router = useRouter()
+  const { currentTab, tabs } = useTabStore()
+  const { openTab, switchTab } = useTabs()
+  let actualUrl = document_url
+  if (!actualUrl.startsWith(S3Folder.DOCUMENTS)) {
+    actualUrl = undefined
+  }
+
+  function openOrSwitchTab() {
+    if (currentTab && currentTab.url === actualUrl) {
+      return
+    }
+    const tab = tabs.find((tab) => tab.url === actualUrl)
+    if (tab) {
+      switchTab(tab)
+    } else {
+      openTab(actualUrl)
+    }
+  }
 
   return (
     <div
@@ -50,7 +70,14 @@ export default function EditToolV2({
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
           return (
-            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-4 rounded-2xl">
+            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-2 rounded-2xl">
+              <Button
+                variant="link"
+                className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
+                onClick={openOrSwitchTab}>
+                <IconArrowForward className="size-4" />
+                <span className="text-sm text-gray-700 truncate">{document_url.split("/").at(-1)}</span>
+              </Button>
               {oldNode && (
                 <EditorPreview
                   className={cn(
@@ -81,17 +108,21 @@ export default function EditToolV2({
           className="ml-auto"
           variant="primary"
           onClick={() => {
-            let tr = editor.state.tr
-            for (const edit of edits.toReversed()) {
-              tr = applyEditOperation(editor, edit, tr)
-            }
-            editor.view.dispatch(tr)
-
-            const params = new URLSearchParams(searchParams.toString())
-            if (params.get("mode") === "chat") {
-              params.set("mode", "both")
-              router.replace(pathname + "?" + params.toString())
-            }
+            openOrSwitchTab()
+            // wait for editor to be available and document to be loaded
+            let interval = setInterval(() => {
+              const { editor, documentStatus } = useEditorStore.getState()
+              const { currentTab } = useTabStore.getState()
+              if (!editor || currentTab.url !== actualUrl || (actualUrl && documentStatus?.status !== "loaded")) {
+                return
+              }
+              clearInterval(interval)
+              let tr = editor.state.tr
+              for (const edit of edits.toReversed()) {
+                tr = applyEditOperation(editor, edit, tr)
+              }
+              editor.view.dispatch(tr)
+            }, 10)
           }}>
           Apply
         </Button>

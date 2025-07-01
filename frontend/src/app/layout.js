@@ -4,9 +4,10 @@ import "@/fonts/aptos"
 import "./globals.css"
 import "abortcontroller-polyfill"
 
-import { PostHogProvider } from "@/components/PostHogProvider"
+import PostHogProvider from "@/providers/posthog-provider"
+import QueryProvider from "@/providers/query-provider"
+
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
-import QueryProvider from "@/lib/query-providers"
 
 const inter = Inter({
   subsets: ["latin"],

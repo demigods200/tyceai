@@ -88,4 +88,10 @@ class DocumentService:
         """Delegate to the file extraction service for conversion"""
         if not self.file_extraction:
             raise HTTPException(status_code=503, detail="File processing service unavailable")
-        return await self.file_extraction.convert_file_to_markdown(file)
+        return await self.file_extraction.extract_markdown_from_file(file)
+
+    async def convert_file_to_html(self, file: UploadFile) -> str:
+        """Delegate to the file extraction service for HTML conversion"""
+        if not self.file_extraction:
+            raise HTTPException(status_code=503, detail="File processing service unavailable")
+        return await self.file_extraction.extract_html(file)

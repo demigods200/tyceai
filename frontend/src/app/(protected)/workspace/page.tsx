@@ -2,10 +2,12 @@
 
 import { use, useCallback, useEffect, useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
+import clsx from "clsx"
 import { ImperativePanelGroupHandle } from "react-resizable-panels"
 
+import ComposeMessage from "@/components/chat/compose-message"
 import Editor from "@/components/editor/Editor"
-import ComposeMessage from "@/components/new/compose-message"
+import EditorTabs from "@/components/editor/EditorTabs"
 import { useOnboardingTour } from "@/components/new/onboarding-tour"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import ChatMessages from "./chat-messages"
@@ -45,19 +47,22 @@ export default function Workspace({
 
   return (
     <div className="flex flex-col">
-      <header className="border-b border-b-gray-200">
-        <DisplaySwitch
-          className="ml-auto p-3"
-          mode={mode}
-          setupSizes={(newMode) => {
-            const sizes = getDefaultSizes(newMode)
-            ref.current.setLayout(sizes)
-          }}
-        />
+      <header className="@container flex justify-between h-10">
+        {["both", "editor"].includes(mode) && <EditorTabs />}
+        <div className={clsx(mode === "chat" && "border-b border-b-gray-200 flex-1 flex justify-end")}>
+          <DisplaySwitch
+            className="ml-auto"
+            mode={mode}
+            setupSizes={(newMode) => {
+              const sizes = getDefaultSizes(newMode)
+              ref.current.setLayout(sizes)
+            }}
+          />
+        </div>
       </header>
       <ResizablePanelGroup
         direction="horizontal"
-        className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_65px)]"
+        className="[&>div]:transition-all [&>div]:h-[calc(100dvh_-_40px)]"
         ref={ref}>
         <ResizablePanel
           defaultSize={sizes[0]}

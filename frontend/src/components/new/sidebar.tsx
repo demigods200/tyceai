@@ -1,10 +1,11 @@
 "use client"
 
-import React, { useMemo, useState } from "react"
+import React, { useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import { IconFile, IconFolder, IconMessage2Search, IconPlus } from "@tabler/icons-react"
+import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
 import {
@@ -59,6 +60,7 @@ export default withSuspense(function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
+  const { openTab } = useTabs()
   const router = useRouter()
 
   const { data: allChats, isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
@@ -97,11 +99,8 @@ export default withSuspense(function Sidebar() {
     placeholderData: { documents: [] },
   })
 
-  const documentsToShow = useMemo(
-    () => documentsResponse.documents.slice(0, displayedDocCount),
-    [documentsResponse?.documents, displayedDocCount],
-  )
-  const chatsToShow = useMemo(() => allChats.slice(0, displayedChatCount), [allChats, displayedChatCount])
+  const documentsToShow = documentsResponse.documents.slice(0, displayedDocCount)
+  const chatsToShow = allChats.slice(0, displayedChatCount)
 
   const showMoreDocuments = () => {
     setDisplayedDocCount((prevCount) => prevCount + ITEMS_PER_PAGE)
@@ -109,21 +108,6 @@ export default withSuspense(function Sidebar() {
 
   const showMoreChats = () => {
     setDisplayedChatCount((prevCount) => prevCount + ITEMS_PER_PAGE)
-  }
-
-  const getDocumentLink = (filePath?: string): string => {
-    const params = new URLSearchParams(searchParams.toString())
-    if (!params.get("mode")) {
-      params.set("mode", "editor")
-    } else if (params.get("mode") === "chat") {
-      params.set("mode", "both")
-    }
-    if (filePath) {
-      params.set("documentUrl", filePath)
-    } else {
-      params.delete("documentUrl")
-    }
-    return `/workspace?${params.toString()}`
   }
 
   const getChatLink = (chatId?: string): string => {
@@ -150,10 +134,13 @@ export default withSuspense(function Sidebar() {
         setOpen(false)
         setOpenPopover(false)
       }}>
-      <SidebarHeader>
+      <SidebarHeader className="pb-0">
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg" className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[42px]">
+            <SidebarMenuButton
+              asChild
+              size="lg"
+              className="group-data-[collapsible=icon]:size-12! [&>svg]:size-[46px] p-0 max-w-min">
               <Link href="/">
                 <TyceDiscreetIcon />
               </Link>
@@ -162,15 +149,13 @@ export default withSuspense(function Sidebar() {
         </SidebarMenu>
       </SidebarHeader>
 
-      <Separator />
-
-      <SidebarContent>
+      <SidebarContent className="p-0.5 gap-0">
         <SidebarMenu>
           <SidebarGroup className="space-y-2">
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="justify-start h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6 bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
+                  <SidebarMenuButton className="justify-start h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px] bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
@@ -180,11 +165,10 @@ export default withSuspense(function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      const link = getDocumentLink()
-                      router.push(link)
+                      openTab(undefined)
                     }}>
                     <IconFile />
-                    Draft a Document
+                    Document
                   </Button>
                   <Button
                     variant="ghost"
@@ -201,7 +185,9 @@ export default withSuspense(function Sidebar() {
             </SidebarMenuItem>
 
             <SidebarMenuItem id="documents-sidebar-item">
-              <SidebarMenuButton className="h-10 my-1 group-data-[collapsible=icon]:size-10! [&>svg]:size-6" asChild>
+              <SidebarMenuButton
+                className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                asChild>
                 <Link href="/files">
                   <IconFolder />
                   Documents
@@ -211,9 +197,9 @@ export default withSuspense(function Sidebar() {
           </SidebarGroup>
         </SidebarMenu>
 
-        <Separator className="group-data-[state=collapsed]:hidden overflow-clip" />
+        <Separator className="group-data-[state=collapsed]:hidden" />
 
-        <SidebarGroup className="group-data-[state=collapsed]:hidden overflow-clip">
+        <SidebarGroup className="group-data-[state=collapsed]:hidden">
           <SidebarGroupLabel className="text-nowrap">Recent Documents</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -237,8 +223,9 @@ export default withSuspense(function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        const link = getDocumentLink(doc.file_path)
-                        router.push(link)
+                        // const link = getDocumentLink(doc.file_path)
+                        // router.push(link)
+                        openTab(doc.file_path)
                       }}>
                       {doc.file_name.replace(".json", "")}
                     </SidebarMenuButton>
@@ -266,7 +253,7 @@ export default withSuspense(function Sidebar() {
 
         <Separator className="group-data-[state=collapsed]:hidden overflow-clip" />
 
-        <SidebarGroup className="group-data-[state=collapsed]:hidden overflow-clip">
+        <SidebarGroup className="group-data-[state=collapsed]:hidden">
           <SidebarGroupLabel className="text-nowrap">Recent Chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

@@ -1,20 +1,51 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { IconChevronRight, IconDownload, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
+import useTabs from "@/hooks/use-tabs"
+import { deleteFileFromKnowledgeBase, TyceFile, uploadToKnowledgeBase } from "@/services/allServices"
+import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
+import { useMutation } from "@tanstack/react-query"
 
+import apiClient from "@/lib/ky"
 import { Button } from "../ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
 export default function SourcePreview({ children }) {
   const { download, isDownloading, variables } = useDownloadFile()
+  const [open, setOpen] = useState(false)
+  const { openTab } = useTabs()
+  const {
+    mutate,
+    isPending,
+    variables: openVariables,
+  } = useMutation({
+    mutationFn: async ({ filePath }: { filePath: string }) => {
+      if (!filePath.endsWith(".docx")) {
+        return openTab(filePath)
+      }
+      let content = ""
+      const response = await apiClient
+        .post("document/convert", {
+          json: { path: filePath },
+        })
+        .json<{ document: Record<string, unknown> }>()
+      content = JSON.stringify(response.document)
+      const fileName = filePath.split("/").at(-1).replace(".docx", `.${TyceFile.Document}`)
+      const fileLocation = filePath.split("/").slice(0, -1).join("/")
+      const file = new File([content], fileName, { type: "application/json" })
+      const { file_path } = await uploadToKnowledgeBase(file, fileLocation)
+      await deleteFileFromKnowledgeBase(filePath, false)
+      openTab(file_path)
+      setOpen(false)
+    },
+  })
 
   const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)
 
-  const getFilename = (path) => {
-    if (!path || typeof path !== "string") return "Invalid source"
+  const getFilename = (path: string) => {
+    if (!path) return "Invalid source"
     return path.split("/").pop()
   }
 
@@ -32,7 +63,7 @@ export default function SourcePreview({ children }) {
     }
   }, [children])
 
-  const handleAddSource = (sourcePath) => {
+  const handleAddSource = (sourcePath: string) => {
     const filename = getFilename(sourcePath)
     if (filename !== "Invalid source") {
       addPendingSource({ name: filename, path: sourcePath })
@@ -42,7 +73,7 @@ export default function SourcePreview({ children }) {
   }
 
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="cursor-pointer" asChild>
         <Button variant="link" className="font-bold gap-0 p-0 h-max">
           Sources <IconChevronRight />
@@ -73,6 +104,21 @@ export default function SourcePreview({ children }) {
                     onClick={() => handleAddSource(source)}>
                     <IconPlus className="h-4 w-4" />
                     <span>Add</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 gap-1 hover:bg-gray-300"
+                    onClick={() => {
+                      mutate({ filePath: source })
+                    }}
+                    aria-label={`Open ${getFilename(source)}`}>
+                    {isPending && openVariables.filePath === source ? (
+                      <IconLoader2 className="animate-spin size-4" />
+                    ) : (
+                      <IconFile className="size-4" />
+                    )}
+                    <span>Open</span>
                   </Button>
                   <Button
                     variant="ghost"

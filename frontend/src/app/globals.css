@@ -26,6 +26,8 @@
   --animate-accordion-up: accordion-up 0.2s ease-out;
   --animate-caret-blink: caret-blink 1.25s ease-out infinite;
 
+  --animate-grow: grow 0.4s ease-out;
+
   @keyframes accordion-down {
     from {
       height: 0;
@@ -51,6 +53,14 @@
     20%,
     50% {
       opacity: 0;
+    }
+  }
+  @keyframes grow {
+    from {
+      max-width: 0%;
+    }
+    to {
+      max-width: 100%;
     }
   }
 }
@@ -103,6 +113,11 @@
     --background-main: 0 0% 98% 100%;
     --background-navbar: 0 0% 98% 100%;
 
+    --scrollbar-color-thumb: var(--color-gray-200);
+    --scrollbar-color-track: transparent;
+    --scrollbar-width: thin;
+    --scrollbar-width-legacy: 10px;
+
     --glass-shadow:
       0px 4px 24px -1px rgba(0, 0, 0, 0.1), 8px 8px 44px 0px rgba(255, 255, 255, 0.15) inset,
       20px 24px 64px 0px rgba(182, 199, 213, 0.2) inset;
@@ -120,22 +135,24 @@
   }
 }
 
-@keyframes grow {
-  from {
-    top: 90%;
-    max-width: 264px;
-    max-height: 56px;
-    right: 10%;
-    transform: translate(57%, 0);
-    background-color: #0061fd;
+/* Modern browsers with `scrollbar-*` support */
+@supports (scrollbar-width: auto) {
+  * {
+    scrollbar-color: var(--scrollbar-color-thumb) var(--scrollbar-color-track);
+    scrollbar-width: var(--scrollbar-width);
   }
+}
 
-  to {
-    top: 20%;
-    max-width: 100%;
-    max-height: 100%;
-    right: 50%;
-    transform: translate(50%, -20%);
-    background-color: white;
+/* Legacy browsers with `::-webkit-scrollbar-*` support */
+@supports selector(::-webkit-scrollbar) {
+  .scroller::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-color-thumb);
+  }
+  .scroller::-webkit-scrollbar-track {
+    background: var(--scrollbar-color-track);
+  }
+  .scroller::-webkit-scrollbar {
+    max-width: var(--scrollbar-width-legacy);
+    max-height: var(--scrollbar-width-legacy);
   }
 }

@@ -15,6 +15,7 @@ export const S3Folder = {
 // allowed extensions for <input> upload
 export const S3FolderExtensions = {
   [S3Folder.CHAT_UPLOADS_ORIGINAL]: [
+    "pdf",
     "doc",
     "docx",
     "xls",
@@ -23,12 +24,24 @@ export const S3FolderExtensions = {
     "pptx",
     "txt",
     "md",
-    "pdf",
     TyceFile.Document,
     TyceFile.DocumentTemplate,
   ],
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
-  [S3Folder.DOCUMENTS]: ["md", "pdf", "docx", TyceFile.Document, TyceFile.DocumentTemplate],
+  [S3Folder.DOCUMENTS]: [
+    "pdf",
+    "doc",
+    "docx",
+    "xls",
+    "xlsx",
+    "ppt",
+    "pptx",
+    "txt",
+    "md",
+    "csv",
+    TyceFile.Document,
+    TyceFile.DocumentTemplate,
+  ],
   [S3Folder.TEMPLATES]: ["docx", TyceFile.Document, TyceFile.DocumentTemplate],
 }
 
@@ -152,4 +165,24 @@ export async function downloadFiles(keys: string[]) {
       json: { keys },
     })
     .blob()
+}
+
+export async function convertFileToFormat(filePath: string, toFormat: "markdown" | "html"): Promise<string> {
+  const { url } = await getDownloadUrl(filePath, true)
+
+  // Fetch the file content
+  const fileResponse = await fetch(url)
+  const fileBlob = await fileResponse.blob()
+
+  // Create FormData to send to conversion endpoint
+  const formData = new FormData()
+  const fileName = filePath.split("/").at(-1) || "file"
+  formData.append("file", fileBlob, fileName)
+
+  const response = await apiClient.post("document/convert-to-format", {
+    body: formData,
+    searchParams: { toFormat },
+  })
+
+  return await response.text()
 }

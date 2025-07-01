@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { S3Folder } from "@/services/s3Service"
+import { S3Folder } from "@/services/allServices"
+
 import * as Sentry from "@sentry/nextjs"
 import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 
 import { Button } from "@/components/ui/button"
 import LoadingOverlay from "@/components/ui/loading-overlay"
-import { apiClient } from "@/lib/http"
+import apiClient from "@/lib/ky"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
@@ -30,12 +31,11 @@ export default function SignWithGoogle({ children }: { children: React.ReactNode
         if (authType === "signup") {
           setLoadingSignup(true)
           try {
-            const params = new URLSearchParams()
-            if (promoCode) {
-              params.set("promo_code", promoCode)
-            }
-            const url = params.toString() ? `user/?${params.toString()}` : "user/"
-            await apiClient.get(url)
+            await apiClient.get("user/", {
+              searchParams: {
+                promo_code: promoCode,
+              },
+            })
           } catch (error) {
             Sentry.captureException(error)
             console.error("Failed to create user in database:", error)

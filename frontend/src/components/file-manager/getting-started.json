@@ -4,23 +4,15 @@
     {
       "type": "page",
       "attrs": {
-        "marginTop": 96,
-        "marginBottom": 96,
-        "marginLeft": 96,
-        "marginRight": 96
+        "marginTop": 2.54,
+        "marginBottom": 2.54,
+        "marginLeft": 2.54,
+        "marginRight": 2.54
       },
       "content": [
         {
-          "type": "heading",
-          "attrs": {
-            "level": 1
-          },
-          "content": [
-            {
-              "type": "text",
-              "text": "Getting Started with Tyce"
-            }
-          ]
+          "type": "paragraph",
+          "content": []
         }
       ]
     }

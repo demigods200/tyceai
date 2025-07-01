@@ -23,6 +23,18 @@ os.environ["OAUTHLIB_RELAX_TOKEN_SCOPE"] = "1"
 
 
 class GoogleDriveService:
+    MIME_MAP = {
+        "application/vnd.google-apps.document": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.google-apps.spreadsheet": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.google-apps.presentation": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    }
+
+    EXTENSION_MAP = {
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+    }
+
     SCOPES: list[str] = [
         "https://www.googleapis.com/auth/drive.file",
     ]
@@ -86,18 +98,15 @@ class GoogleDriveService:
         flow.fetch_token(code=code)
         return flow.credentials
 
-    def get_file(self, file_id: str, export: bool = False) -> BytesIO:
+    def get_file(self, file_id: str, mime_type: str = "") -> BytesIO:
         if not self.service or not self.credentials:
             raise ValueError("Service not initialized")
 
         if self.credentials.expired:
             self.credentials.refresh(Request())
 
-        if export:
-            request = self.service.files().export_media(
-                fileId=file_id,
-                mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            )
+        if office_mime := self.MIME_MAP.get(mime_type):
+            request = self.service.files().export_media(fileId=file_id, mimeType=office_mime)
         else:
             request = self.service.files().get_media(fileId=file_id)
         file = BytesIO()
@@ -126,13 +135,7 @@ class GoogleDriveService:
             if file.get("mimeType") == "application/vnd.google-apps.folder":
                 yield from self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")]))
             else:
-                is_google_doc = file.get("mimeType", "").startswith("application/vnd.google-apps")
                 filename = file.get("name", "")
-                if is_google_doc:
-                    filename += ".docx"
                 yield ImportedFile(
-                    path="/".join([path, filename]),
-                    file_id=file.get("id", ""),
-                    is_folder=False,
-                    export=is_google_doc,
+                    path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
                 )

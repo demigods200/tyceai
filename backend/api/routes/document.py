@@ -1,11 +1,13 @@
 import asyncio
 import logging
 from datetime import datetime, timezone
+from enum import Enum
 from io import BytesIO
 from typing import Annotated
 
 import boto3
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
+from fastapi.responses import PlainTextResponse
 
 from config import settings
 from models.document import (
@@ -82,9 +84,16 @@ async def convert_document(payload: ConvertDocumentRequest, current_user: Supaba
     return ImportDocumentResponse(document=parser.parse())
 
 
-@router.post("/convert-to-markdown")
-async def convert_file_to_markdown(file: Annotated[UploadFile, File()], request: Request) -> str:
-    """Convert an uploaded file (PDF, DOCX, MD) to markdown format."""
+class ConversionFormat(str, Enum):
+    MARKDOWN = "markdown"
+    HTML = "html"
+
+
+@router.post("/convert-to-format", response_class=PlainTextResponse)
+async def convert_file(
+    file: Annotated[UploadFile, File()], request: Request, toFormat: ConversionFormat = ConversionFormat.MARKDOWN
+) -> str:
+    """Convert an uploaded file to the specified format (markdown or html)."""
     # Retrieve the shared FileExtraction instance from app state
     file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
 
@@ -93,5 +102,12 @@ async def convert_file_to_markdown(file: Annotated[UploadFile, File()], request:
         raise HTTPException(status_code=503, detail="File processing service is unavailable.")
 
     document_service = DocumentService(file_extraction=file_extraction_service)
-    markdown_content = await document_service.convert_file_to_markdown(file)
-    return markdown_content
+
+    if toFormat == ConversionFormat.MARKDOWN:
+        content = await document_service.convert_file_to_markdown(file)
+    elif toFormat == ConversionFormat.HTML:
+        content = await document_service.convert_file_to_html(file)
+    else:
+        raise HTTPException(status_code=400, detail=f"Unsupported output format: {toFormat}")
+
+    return content

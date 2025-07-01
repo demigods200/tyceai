@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation"
 import type {
   AssistantMessage,
-  ChatEdit,
   ChatMessage,
   ErrorMessage,
   ToolMessage as ToolMessageType,

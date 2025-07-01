@@ -2,7 +2,6 @@ import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
 import { ChatEdit } from "@/types/chat"
 import { createNodeFromContent, Editor, JSONContent } from "@tiptap/core"
 import { Transaction } from "@tiptap/pm/state"
-import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
 import { DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
@@ -99,7 +98,7 @@ function removeAttributeFromHtml(htmlString: string, attributeName: string) {
  */
 export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Transaction = undefined) {
   const { state, view, schema } = editor
-  const { node_id, operation_type, content } = operation
+  let { node_id, operation_type, content } = operation
 
   // --- 1. Validate Node ID ---
   if (!node_id) {
@@ -109,7 +108,15 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Tran
   }
 
   // --- 2. Find Node by ID ---
-  const targetNodeInfo = findNodePosById(tr.doc, node_id)
+  let targetNodeInfo = findNodePosById(tr.doc, node_id)
+
+  if (!tr.doc.textContent) {
+    // if document is empty apply edit to first paragraph
+    const firstParagraph = tr.doc.nodeAt(1)
+    targetNodeInfo = { node: firstParagraph, pos: 1 }
+    node_id = firstParagraph.attrs.id
+    operation_type = "replace"
+  }
 
   if (!targetNodeInfo) {
     console.error(`Node with ID "${node_id}" not found in the document.`)

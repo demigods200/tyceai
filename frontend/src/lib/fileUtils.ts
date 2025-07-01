@@ -1,4 +1,4 @@
-import { S3FolderExtensions } from "@/services/s3Service"
+import { S3FolderExtensions } from "@/services/allServices"
 
 export const TyceFile = {
   Document: "tc",
