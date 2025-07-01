@@ -272,8 +272,8 @@ class KnowledgeBaseService:
             raise
 
     async def upload_and_ingest_document_new(
-        self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile, force: bool
-    ) -> str:
+        self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
+    ) -> tuple[str, str]:
         """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
 
         if not file.filename:
@@ -354,7 +354,7 @@ class KnowledgeBaseService:
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return virtual_path  # Return the user-facing path
+            return created_document_id, virtual_path  # Return the user-facing path
         except HTTPException:
             raise
         except Exception as e:

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 
 class UploadKnowledgeBaseResponse(BaseModel):
+    document_id: str
     file_path: str
 
 
