@@ -26,6 +26,6 @@ export const useTabStore = create<TabStore>((set) => ({
   replaceTab: (url: string) =>
     set((store) => {
       const newTab = { id: store.currentTab?.id, url }
-      return { tabs: store.tabs.map((t) => (t.id === store.currentTab.id ? newTab : t)) }
+      return { currentTab: newTab, tabs: store.tabs.map((t) => (t.id === store.currentTab.id ? newTab : t)) }
     }),
 }))

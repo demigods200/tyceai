@@ -19,14 +19,15 @@ export default function useTabs() {
       const nextTab = tabs[index + 1]
       if (index === -1) {
         switchTab(tabs.at(-1))
-      } else if (prevTab) {
-        switchTab(prevTab)
       } else if (nextTab) {
         switchTab(nextTab)
+      } else if (prevTab) {
+        switchTab(prevTab)
       } else {
         const params = new URLSearchParams(searchParams)
         params.delete("documentUrl")
         router.replace("/workspace?" + params.toString())
+        setCurrentTab(undefined)
       }
     }
     setTabs(tabs.filter((t) => t !== tab))
@@ -46,11 +47,15 @@ export default function useTabs() {
       params.set("mode", "editor")
     }
     if (tab.url) {
-      params.set("documentUrl", tab.url)
+      if (tab.url !== params.get("documentUrl")) {
+        params.set("documentUrl", tab.url)
+      }
     } else {
       params.delete("documentUrl")
     }
-    router.replace("/workspace?" + params.toString())
+    if (params.toString() !== searchParams.toString()) {
+      router.replace("/workspace?" + params.toString())
+    }
   }
 
   function closeOther(tab: Tab) {

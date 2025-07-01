@@ -158,7 +158,7 @@ class FileExtraction:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse docx file content.")
 
-            elif file_ext == ".xlsx":
+            elif file_ext in {".xlsx", ".xls"}:
                 output = xlsx2html(io.BytesIO(file_content), sheet=-1)
                 _ = output.seek(0)
                 soup = BeautifulSoup(output, features="lxml")
