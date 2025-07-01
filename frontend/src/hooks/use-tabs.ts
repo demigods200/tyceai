@@ -45,6 +45,8 @@ export default function useTabs() {
     const params = new URLSearchParams(searchParams)
     if (!params.get("mode")) {
       params.set("mode", "editor")
+    } else if (params.get("mode") === "chat") {
+      params.set("mode", "both")
     }
     if (tab.url) {
       if (tab.url !== params.get("documentUrl")) {
