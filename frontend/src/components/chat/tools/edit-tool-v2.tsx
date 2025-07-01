@@ -31,20 +31,20 @@ export default function EditToolV2({
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
   const { openTab, switchTab } = useTabs()
+  let actualUrl = document_url
+  if (!actualUrl.startsWith(S3Folder.DOCUMENTS)) {
+    actualUrl = undefined
+  }
 
   function openOrSwitchTab() {
-    let url = document_url
-    if (!url.startsWith(S3Folder.DOCUMENTS)) {
-      url = undefined
-    }
-    if (currentTab && currentTab.url === url) {
+    if (currentTab && currentTab.url === actualUrl) {
       return
     }
-    const tab = tabs.find((tab) => tab.url === url)
+    const tab = tabs.find((tab) => tab.url === actualUrl)
     if (tab) {
       switchTab(tab)
     } else {
-      openTab(url)
+      openTab(actualUrl)
     }
   }
 
@@ -113,8 +113,7 @@ export default function EditToolV2({
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
               const { currentTab } = useTabStore.getState()
-              const isBlank = !currentTab.url
-              if (!editor || (!isBlank && documentStatus?.status !== "loaded")) {
+              if (!editor || currentTab.url !== actualUrl || (actualUrl && documentStatus?.status !== "loaded")) {
                 return
               }
               clearInterval(interval)
