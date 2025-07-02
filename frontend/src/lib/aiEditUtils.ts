@@ -297,6 +297,18 @@ export function rejectAIEdit(editor: Editor, pos: number, tr: Transaction = unde
   const changesNode = document.createElement("div")
   changesNode.innerHTML = node.attrs.deletion
 
+  if (changesNode.innerHTML && editor.$pos(pos).node.type.name === "tableCell") {
+    // Breakline get added within paragraph if it's inside tableCell
+    // TODO: this is happening inside applyEditOperation where we store content of old node in node.attrs.deletion
+    // Try to fix it from there later. Need more testing with that one
+    const children = Array.from(changesNode.firstElementChild.children)
+    for (const child of children) {
+      if (child?.tagName === "BR" && child.classList.contains("ProseMirror-trailingBreak")) {
+        child.remove()
+      }
+    }
+  }
+
   let content: Fragment | Node = Fragment.empty
   if (node.attrs.operation_type === "replace" && changesNode.innerHTML) {
     content = createNodeFromContent(changesNode.innerHTML, editor.view.state.schema)

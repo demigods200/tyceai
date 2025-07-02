@@ -52,10 +52,12 @@
   table {
     border-collapse: collapse;
     margin: 0;
-    overflow: hidden;
+    /* overflow: hidden; */
     /* Can be supported via tiptap attrs */
     table-layout: auto;
-    width: 100%;
+    height: 1px;
+    max-height: max-content;
+    width: 100% !important;
 
     td,
     th {
@@ -64,9 +66,10 @@
       min-width: 1em;
       position: relative;
       vertical-align: top;
+      height: 1px;
 
       > * {
-        margin-bottom: 0 !important;
+        margin-block: 0 !important;
       }
     }
 
@@ -101,8 +104,7 @@
   }
 
   .tableWrapper {
-    margin: 1.5rem 0;
-    overflow-x: auto;
+    overflow: visible;
   }
 
   &.resize-cursor {
