@@ -17,7 +17,6 @@ import Link from "@tiptap/extension-link"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
-import TableCell from "@tiptap/extension-table-cell"
 import TableHeader from "@tiptap/extension-table-header"
 import TableRow from "@tiptap/extension-table-row"
 import TextAlign from "@tiptap/extension-text-align"
@@ -111,7 +110,7 @@ export const readonlyExtension = [
   Table,
   TableRow,
   TableHeader,
-  TableCell,
+  ExtendedTableCell,
 ]
 
 export default tiptapExtensions
