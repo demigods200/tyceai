@@ -233,6 +233,8 @@ class TableCellAttr(CustomModel):
     colspan: int = Field(default=1)
     rowspan: int = Field(default=1)
     colwidth: list[int] | None = Field(default=None)
+    background: str | None = Field(default=None)
+    color: str | None = Field(default=None)
 
 
 class TableHeader(CustomModel):

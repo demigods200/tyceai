@@ -3,6 +3,7 @@ import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
+import ExtendedTableCell from "@/tiptap/extensions/ExtendedTableCell"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
@@ -72,7 +73,7 @@ const tiptapExtensions = [
   }),
   TableRow,
   TableHeader,
-  TableCell,
+  ExtendedTableCell,
   AIEdit,
   UniqueID,
 ]
