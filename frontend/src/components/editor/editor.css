@@ -52,11 +52,8 @@
   table {
     border-collapse: collapse;
     margin: 0;
-    /* overflow: hidden; */
     /* Can be supported via tiptap attrs */
     table-layout: auto;
-    height: 1px;
-    max-height: max-content;
     width: 100% !important;
 
     td,
