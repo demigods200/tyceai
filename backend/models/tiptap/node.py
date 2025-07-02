@@ -268,12 +268,20 @@ class TableCell(CustomModel):
         return "".join(map(lambda x: x.get_html(), self.content))
 
     def get_html(self):
-        html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}">{content}</td>'
+        html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}" style="{style}">{content}</td>'
+
+        styles: list[str] = []
+        if self.attrs.background:
+            styles.append(f"background: {self.attrs.background}")
+        if self.attrs.color:
+            styles.append(f"color: {self.attrs.color}")
+
         content = "".join(map(lambda x: x.get_html(), self.content))
         return html.format(
             rowspan=self.attrs.rowspan,
             colspan=self.attrs.colspan,
             colwidth=",".join(map(str, self.attrs.colwidth)) if self.attrs.colwidth else "",
+            style=";".join(styles),
             content=content,
         )
 
