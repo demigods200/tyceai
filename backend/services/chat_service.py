@@ -33,13 +33,15 @@ You will be given a task to create or update document content.
 
 Think thoroughly before creating edits for the document.
 
-Do not omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
 
 If user gives you any document as reference, Make sure to copy everything from given reference.
 
 DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
 
-DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST
+DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
+
+IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
 """.strip()
 
 
@@ -62,7 +64,7 @@ class ChatService:
             litellm.callbacks.append(custom_callback)
 
         self.instructor_client = instructor.from_litellm(
-            acompletion, mode=instructor.Mode.TOOLS
+            acompletion, mode=instructor.Mode.TOOLS, temperature=0.2
         )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
@@ -266,6 +268,7 @@ class ChatService:
                 timeout=300,
                 response_model=Edits,
                 metadata=completion_metadata,
+                temperature=0.2,
             )
             async for output in response:
                 output.document_url = messages[-1].document_name or ""
