@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     DEBUG: bool = ENVIRONMENT == "local"
 
     MODEL: str
+    TEMPERATURE: float = 0.5
     OPENAI_API_KEY: str
     ANTHROPIC_API_KEY: str
     COHERE_API_KEY: str
