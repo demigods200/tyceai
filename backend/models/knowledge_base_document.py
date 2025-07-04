@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import Enum
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -67,8 +68,28 @@ class DocumentListItemResponse(BaseModel):
         from_attributes = True  # Allow creating model from ORM object
 
 
+class DocumentListItemResponseV2(BaseModel):
+    """Represents a single document in a list response for v2 API."""
+
+    id: str  # UUID as string
+    virtual_path: str
+    file_name: str  # if folder then the name of the folder
+    is_folder: bool
+    ingestion_status: str | None  # "pending", "ingesting", "failed", "success", or None for folders
+    updated_at: datetime
+    created_at: datetime
+    last_opened_at: datetime | None
+
+    class Config:
+        from_attributes = True  # Allow creating model from ORM object
+
+
 class ListDocumentsResponse(BaseModel):
     documents: list[DocumentListItemResponse]
+
+
+class ListDocumentsResponseV2(BaseModel):
+    documents: list[DocumentListItemResponseV2]
 
 
 class RenameDocumentRequest(BaseModel):

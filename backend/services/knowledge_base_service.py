@@ -24,6 +24,9 @@ from db.models import Chunk, EmbeddingChunk, IngestionStatus, KnowledgeBaseDocum
 from db.session import get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
+    DocumentListItemResponseV2,
+    ListDocumentsResponse,
+    ListDocumentsResponseV2,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
@@ -215,7 +218,7 @@ class KnowledgeBaseService:
             logger.info(f"Document metadata saved for {s3_key}, document_id: {document_id}")
             return document_id
 
-    async def _save_chunks(self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
+    async def _save_chunks(self, document_id: int, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document and then insert new chunks
@@ -903,7 +906,7 @@ I provided you with the full markdown contents of several documents that an exte
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
         order: OrderDirection = OrderDirection.DESC,
         limit: int | None = None,
-    ):
+    ) -> ListDocumentsResponse:
         """Lists documents for a user with sorting, ordering, and limiting."""
         stmt = select(KnowledgeBaseDocument).where(
             KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"), KnowledgeBaseDocument.last_opened_at != None
@@ -923,6 +926,68 @@ I provided you with the full markdown contents of several documents that an exte
 
         # Convert ORM objects to Pydantic models
         documents_dto = [DocumentListItemResponse.model_validate(doc) for doc in documents_orm]
+
+        return documents_dto
+
+    async def list_documents_v2(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+        sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
+        order: OrderDirection = OrderDirection.DESC,
+        limit: int | None = None,
+        include_folders: bool = True,
+        include_pending: bool = True,
+    ) -> ListDocumentsResponseV2:
+        """Lists documents for a user with sorting, ordering, and limiting using v2 tables."""
+        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+
+        # Filter options
+        if not include_folders:
+            stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)
+
+        if not include_pending:
+            stmt = stmt.where(KnowledgeBaseDocumentNew.ingestion_status == IngestionStatus.success)
+
+        # Handle sorting - need to map sort_by to the correct column
+        if sort_by == ListDocumentsSortBy.FILE_NAME:
+            # For virtual_path, we'll sort by the virtual_path itself since file_name is derived
+            sort_column = KnowledgeBaseDocumentNew.virtual_path
+        else:
+            sort_column = getattr(KnowledgeBaseDocumentNew, sort_by.value)
+
+        if order == OrderDirection.DESC:
+            stmt = stmt.order_by(desc(sort_column))
+        else:
+            stmt = stmt.order_by(asc(sort_column))
+
+        if limit is not None:
+            stmt = stmt.limit(limit)
+
+        result = await session.execute(stmt)
+        documents_orm = result.scalars().all()
+
+        # Convert ORM objects to Pydantic models with derived file_name
+        documents_dto = []
+        for doc in documents_orm:
+            # Derive file_name from virtual_path
+            file_name = doc.virtual_path.split("/")[-1] if doc.virtual_path else ""
+            if doc.is_folder and not file_name:
+                # For folders, use the folder name (second to last part)
+                parts = doc.virtual_path.rstrip("/").split("/")
+                file_name = parts[-1] if parts else ""
+
+            doc_dict = {
+                "id": str(doc.id),
+                "virtual_path": doc.virtual_path,
+                "file_name": file_name,
+                "is_folder": doc.is_folder,
+                "ingestion_status": doc.ingestion_status.value if doc.ingestion_status else None,
+                "updated_at": doc.updated_at,
+                "created_at": doc.created_at,
+                "last_opened_at": doc.last_opened_at,
+            }
+            documents_dto.append(DocumentListItemResponseV2(**doc_dict))
 
         return documents_dto
 

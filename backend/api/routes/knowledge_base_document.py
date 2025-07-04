@@ -12,8 +12,10 @@ from db.session import DatabaseSession
 from models.knowledge_base_document import (
     CreateFolderRequestV2,
     CreateFolderResponseV2,
+    DocumentListItemResponseV2,
     DownloadDocumentRequest,
     ListDocumentsResponse,
+    ListDocumentsResponseV2,
     ListDocumentsSortBy,
     OrderDirection,
     RenameDocumentRequest,
@@ -239,6 +241,47 @@ async def list_documents_endpoint(
         return ListDocumentsResponse(documents=documents)
     except Exception as e:
         logger.error(f"Error listing documents: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to list documents")
+
+
+@router.get("/list-v2", response_model=ListDocumentsResponseV2)
+async def list_documents_endpoint_v2(
+    current_user: DBUser,
+    session: DatabaseSession,
+    sort_by: Annotated[
+        ListDocumentsSortBy,
+        Query(description="Field to sort documents by."),
+    ] = ListDocumentsSortBy.LAST_OPENED_AT,
+    order: Annotated[OrderDirection, Query(description="Sort direction (asc or desc).")] = OrderDirection.DESC,
+    limit: Annotated[
+        int | None,
+        Query(ge=1, le=1000, description="Maximum number of documents to return."),
+    ] = 100,
+    include_folders: Annotated[
+        bool,
+        Query(description="Whether to include folders in the results."),
+    ] = True,
+    include_pending: Annotated[
+        bool,
+        Query(description="Whether to include documents that are still being ingested."),
+    ] = True,
+):
+    """Lists documents for the current user with optional sorting, ordering, and limiting using v2 tables."""
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        documents = await knowledge_base_service.list_documents_v2(
+            user_id=current_user.id,
+            session=session,
+            sort_by=sort_by,
+            order=order,
+            limit=limit,
+            include_folders=include_folders,
+            include_pending=include_pending,
+        )
+
+        return ListDocumentsResponseV2(documents=documents)
+    except Exception as e:
+        logger.error(f"Error listing documents v2: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to list documents")
 
 
