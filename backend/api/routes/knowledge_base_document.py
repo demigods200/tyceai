@@ -18,6 +18,7 @@ from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
+    UploadKnowledgeBaseResponseV2,
 )
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
@@ -53,8 +54,8 @@ async def upload_knowledge_base_file(
         raise HTTPException(status_code=500, detail="Unexpected error during upload")
 
 
-@router.post("/new", response_model=UploadKnowledgeBaseResponse)
-async def upload_knowledge_base_file_new(
+@router.post("/v2", response_model=UploadKnowledgeBaseResponseV2)
+async def upload_knowledge_base_file_v2(
     current_user: DBUser,
     request: Request,
     path: Annotated[str, Form(...)],
