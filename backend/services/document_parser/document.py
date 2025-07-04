@@ -19,7 +19,7 @@ from models.tiptap.node import (
     Text,
 )
 from services.document_parser.registry import WordNSElement, namespaces, w, word_element
-from services.document_parser.units import twips_to_centimeters, twips_to_pt
+from services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 from utils.pydantic import CustomModel
 
 if TYPE_CHECKING:
@@ -291,16 +291,21 @@ class sectPr(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
         attrs = Page.Attrs()
-        if not hasattr(self, "pgMar"):
-            return attrs
-        margin_top = self.pgMar.get(f"{{{w}}}top", "0")
-        attrs.marginTop = twips_to_centimeters(float(margin_top))
-        margin_right = self.pgMar.get(f"{{{w}}}right", "0")
-        attrs.marginRight = twips_to_centimeters(float(margin_right))
-        margin_bottom = self.pgMar.get(f"{{{w}}}bottom", "0")
-        attrs.marginBottom = twips_to_centimeters(float(margin_bottom))
-        margin_left = self.pgMar.get(f"{{{w}}}left", "0")
-        attrs.marginLeft = twips_to_centimeters(float(margin_left))
+        if hasattr(self, "pgMar"):
+            margin_top = self.pgMar.get(f"{{{w}}}top", "0")
+            attrs.marginTop = twips_to_centimeters(float(margin_top))
+            margin_right = self.pgMar.get(f"{{{w}}}right", "0")
+            attrs.marginRight = twips_to_centimeters(float(margin_right))
+            margin_bottom = self.pgMar.get(f"{{{w}}}bottom", "0")
+            attrs.marginBottom = twips_to_centimeters(float(margin_bottom))
+            margin_left = self.pgMar.get(f"{{{w}}}left", "0")
+            attrs.marginLeft = twips_to_centimeters(float(margin_left))
+
+        if hasattr(self, "pgSz"):
+            page_width = self.pgSz.get(f"{{{w}}}w", "0")
+            attrs.pageWidth = twips_to_centimeters(float(page_width))
+            page_height = self.pgSz.get(f"{{{w}}}h", "0")
+            attrs.pageHeight = twips_to_centimeters(float(page_height))
         return attrs
 
 
@@ -315,19 +320,113 @@ class tbl(WordNSElement):
     def rows(self) -> list["tr"]:
         return filter(lambda x: isinstance(x, tr), self.getchildren())
 
+    @property
+    def table_grid(self) -> list[int]:
+        def grid_col_to_pixels(x: str) -> int:
+            return round(twips_to_pixels(float(x)))
+
+        return list(map(grid_col_to_pixels, self.xpath("w:tblGrid/w:gridCol/@w:w", namespaces=namespaces)))
+
+    @property
+    def properties(self):
+        if hasattr(self, "tblPr"):
+            assert isinstance(self.tblPr, tblPr)
+            return self.tblPr
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table = Table()
+        context.table_grid = self.table_grid
         for row in self.rows:
             table.content.append(row.to_tiptap(context))
+        context.table_grid = None
         return table
+
+
+@word_element
+class tblPr(WordNSElement):
+    @property
+    def width(self):
+        if not hasattr(self, "tblW"):
+            return
+        value = self.tblW.attrib.get(f"{{{w}}}w", "0")
+        if value.endswith("%"):
+            return value
+        value_type = self.tblW.attrib.get(f"{{{w}}}type", "")
+        match value_type:
+            case "pct":
+                return f"{float(value) / 50}%"
+            case "dxa":
+                return twips_to_pixels(float(value))
+            case _:
+                pass
+
+    @property
+    def look(self):
+        """
+        <w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>
+        """
+        # NOTE: don't where this can be used right now. Properly parse it later
+        if not hasattr(self, "tblLook"):
+            return
+        return {
+            "first_row": False,
+            "last_row": False,
+            "first_column": False,
+            "last_column": False,
+            "no_horizontal_banding": False,
+            "no_vertical_banding": False,
+        }
+
+    @property
+    def cell_margin(self):
+        if hasattr(self, "tblCellMar"):
+            return self.tblCellMar
+
+    @property
+    def left_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "left"):
+            return
+        return twips_to_pixels(float(self.cell_margin.left.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def right_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "right"):
+            return
+        return twips_to_pixels(float(self.cell_margin.right.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def top_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "top"):
+            return
+        return twips_to_pixels(float(self.cell_margin.top.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def bottom_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "bottom"):
+            return
+        return twips_to_pixels(float(self.cell_margin.bottom.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def style(self):
+        if hasattr(self, "tblStyle"):
+            return self.tblStyle.attrib.get(f"{{{w}}}val", "Normal")
+        return "Normal"
 
 
 @word_element
 class tr(WordNSElement):
     """
     Table Row
-    http://officeopenxml.com/WPtable.php
+    http://officeopenxml.com/WPtableRow.php
     """
 
     @property
@@ -337,8 +436,11 @@ class tr(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
-        for cell in self.cells:
-            table_row.content.append(cell.to_tiptap(context))
+        for idx, cell in enumerate(self.cells):
+            node = cell.to_tiptap(context)
+            if context.table_grid:
+                node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
+            table_row.content.append(node)
         return table_row
 
 
@@ -346,7 +448,7 @@ class tr(WordNSElement):
 class tc(WordNSElement):
     """
     Table Cell
-    http://officeopenxml.com/WPtable.php
+    http://officeopenxml.com/WPtableCell.php
     """
 
     @property
@@ -355,24 +457,24 @@ class tc(WordNSElement):
         return self.tcPr
 
     @property
-    def paragraph(self):
-        assert isinstance(self.p, p)
-        return self.p
+    def paragraphs(self) -> list[p]:
+        return self.xpath("w:p", namespaces=namespaces)  # pyright: ignore[reportAny]
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = TableCellAttr(colspan=self.properties.colspan, rowspan=self.properties.rowspan)
+        attrs = self.properties.to_tiptap(context)
         table_cell = TableCell(attrs=attrs)
-        if not hasattr(self, "paragraph"):
+        if not hasattr(self, "paragraphs"):
             return table_cell
-        node = self.paragraph.to_tiptap(context)
-        if isinstance(node, ListItem):
-            assert isinstance(self.paragraph.properties, pPr) and self.paragraph.properties.list is not None
-            num_id = self.paragraph.properties.list.num_id
-            level = self.paragraph.properties.list.level
-            context.handle_list_item(table_cell, num_id, level, node)
-        else:
-            table_cell.content.append(node)
+        for paragraph in self.paragraphs:
+            node = paragraph.to_tiptap(context)
+            if isinstance(node, ListItem):
+                assert isinstance(self.paragraph.properties, pPr) and self.paragraph.properties.list is not None
+                num_id = self.paragraph.properties.list.num_id
+                level = self.paragraph.properties.list.level
+                context.handle_list_item(table_cell, num_id, level, node)
+            else:
+                table_cell.content.append(node)
         return table_cell
 
 
@@ -410,10 +512,33 @@ class tcPr(WordNSElement):
                 return f"{int(value) / 50}%"
 
     @property
+    def color(self):
+        if not hasattr(self, "shd"):
+            return
+        value = self.shd.attrib.get(f"{{{w}}}color", "auto")
+        if value == "auto":
+            return None
+        return "#" + value
+        # <w:shd w:val="clear" w:color="auto" w:fill="D9D9D9" w:themeFill="background1" w:themeFillShade="D9"/>
+
+    @property
+    def background(self):
+        if not hasattr(self, "shd"):
+            return
+        value = self.shd.attrib.get(f"{{{w}}}fill", "auto")
+        if value == "auto":
+            return None
+        return "#" + value
+
+    @property
     def vertical_align(self):
         """It can be top, center or bottom"""
         if hasattr(self, "vAlign"):
             return self.vAlign.attrib.get(f"{{{w}}}val")
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        return TableCellAttr(colspan=self.colspan, rowspan=self.rowspan, background=self.background, color=self.color)
 
 
 @word_element

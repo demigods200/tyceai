@@ -3,6 +3,7 @@ import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
+import ExtendedTableCell from "@/tiptap/extensions/ExtendedTableCell"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
@@ -16,7 +17,6 @@ import Link from "@tiptap/extension-link"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
-import TableCell from "@tiptap/extension-table-cell"
 import TableHeader from "@tiptap/extension-table-header"
 import TableRow from "@tiptap/extension-table-row"
 import TextAlign from "@tiptap/extension-text-align"
@@ -72,7 +72,7 @@ const tiptapExtensions = [
   }),
   TableRow,
   TableHeader,
-  TableCell,
+  ExtendedTableCell,
   AIEdit,
   UniqueID,
 ]
@@ -110,7 +110,7 @@ export const readonlyExtension = [
   Table,
   TableRow,
   TableHeader,
-  TableCell,
+  ExtendedTableCell,
 ]
 
 export default tiptapExtensions

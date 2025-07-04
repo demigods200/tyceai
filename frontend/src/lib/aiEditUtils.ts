@@ -1,10 +1,10 @@
 import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
 import { ChatEdit } from "@/types/chat"
-import { createNodeFromContent, Editor, JSONContent } from "@tiptap/core"
+import { createNodeFromContent, Editor, elementFromString, JSONContent } from "@tiptap/core"
 import { Transaction } from "@tiptap/pm/state"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
-import { DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
+import { DOMSerializer, DOMParser, Fragment, Node, Schema } from "prosemirror-model"
 import { toast } from "sonner"
 
 function formatHTML(element: Element, level = 0) {
@@ -76,15 +76,14 @@ function removeAttributeFromHtml(htmlString: string, attributeName: string) {
   if (!htmlString || !htmlString.trim() || !attributeName) return htmlString || "" // Return original/empty if input is invalid
 
   try {
-    const parser = new DOMParser()
-    const doc = parser.parseFromString(htmlString, "text/html")
+    const doc = elementFromString(htmlString)
 
     // Find all elements with the specified attribute and remove it
     doc.querySelectorAll(`[${attributeName}]`).forEach((el) => {
       el.removeAttribute(attributeName)
     })
 
-    return doc.body.innerHTML
+    return doc.innerHTML
   } catch (error) {
     console.error(`Error removing attribute "${attributeName}" from HTML:`, error)
     return htmlString // Return original HTML as fallback on error
@@ -136,6 +135,14 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Tran
 
   const transaction = tr || state.tr
   const editId = generateAIEditId()
+
+  // this will normalize the content according to the schema and fix missing nodes
+  const serializer = DOMSerializer.fromSchema(editor.schema)
+  const parser = DOMParser.fromSchema(editor.schema)
+  const parsedDoc = parser.parse(elementFromString(content))
+  const parsedNode = parsedDoc.children.at(0).children.at(0)
+
+  content = (serializer.serializeNode(parsedNode) as HTMLElement).outerHTML
 
   let changes = ""
   let oldNode = document.getElementById(node_id)
@@ -296,6 +303,18 @@ export function rejectAIEdit(editor: Editor, pos: number, tr: Transaction = unde
 
   const changesNode = document.createElement("div")
   changesNode.innerHTML = node.attrs.deletion
+
+  if (changesNode.innerHTML && editor.$pos(pos).node.type.name === "tableCell") {
+    // Breakline get added within paragraph if it's inside tableCell
+    // TODO: this is happening inside applyEditOperation where we store content of old node in node.attrs.deletion
+    // Try to fix it from there later. Need more testing with that one
+    const children = Array.from(changesNode.firstElementChild.children)
+    for (const child of children) {
+      if (child?.tagName === "BR" && child.classList.contains("ProseMirror-trailingBreak")) {
+        child.remove()
+      }
+    }
+  }
 
   let content: Fragment | Node = Fragment.empty
   if (node.attrs.operation_type === "replace" && changesNode.innerHTML) {

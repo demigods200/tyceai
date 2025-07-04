@@ -31,7 +31,7 @@ export default function EditToolV2({
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
   const { openTab, switchTab } = useTabs()
-  let actualUrl = document_url
+  let actualUrl = document_url ?? "New Document.tc"
   if (!actualUrl.startsWith(S3Folder.DOCUMENTS)) {
     actualUrl = undefined
   }
