@@ -81,3 +81,12 @@ class RenameDocumentRequest(BaseModel):
 
 class DownloadDocumentRequest(BaseModel):
     keys: list[str]
+
+
+class CreateFolderRequestV2(BaseModel):
+    path: str = Field(..., description="Full path of the folder to create (e.g., 'documents/reports/Q1_2024')")
+
+
+class CreateFolderResponseV2(BaseModel):
+    folder_id: str
+    virtual_path: str

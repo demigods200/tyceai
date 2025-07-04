@@ -35,6 +35,7 @@ from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
 from utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from utils.s3 import bucket
 
 logger = logging.getLogger(__name__)
 
@@ -578,6 +579,116 @@ class KnowledgeBaseService:
         except Exception as e:
             logger.error(f"Error deleting from database for path {file_path}: {e}", exc_info=True)
             raise e
+
+    async def delete_document_v2(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
+        """Delete a document or folder from the new knowledge base tables by document_id."""
+        try:
+            # First, find the document by document_id
+            query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id == document_id
+            )
+            document_to_delete = await session.scalar(query)
+
+            if not document_to_delete:
+                raise HTTPException(status_code=404, detail="Document not found")
+
+            is_folder = document_to_delete.is_folder
+            s3_keys_to_delete = []
+
+            if is_folder:
+                # For folders, find all documents that start with the folder's virtual_path
+                virtual_path = document_to_delete.virtual_path
+                if not virtual_path.endswith("/"):
+                    virtual_path += "/"
+
+                # Find all documents in this folder
+                folder_query = select(KnowledgeBaseDocumentNew).where(
+                    KnowledgeBaseDocumentNew.user_id == user_id,
+                    KnowledgeBaseDocumentNew.virtual_path.startswith(virtual_path),
+                )
+                documents_in_folder = await session.execute(folder_query)
+                documents_list = documents_in_folder.scalars().all()
+
+                if documents_list:
+                    document_ids = [doc.id for doc in documents_list]
+                    s3_keys_to_delete = [doc.s3_key for doc in documents_list]
+
+                    # Delete the documents (chunks will cascade delete)
+                    delete_query = delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id.in_(document_ids))
+                    await session.execute(delete_query)
+            else:
+                # For single files, delete just this document
+                s3_keys_to_delete = [document_to_delete.s3_key]
+
+                # Delete the document (chunks will cascade delete)
+                delete_query = delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
+                await session.execute(delete_query)
+
+            return s3_keys_to_delete
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error deleting from database for document_id {document_id}: {e}", exc_info=True)
+            raise e
+
+    async def create_folder_v2(self, user_id: UUID, path: str) -> tuple[str, str]:
+        """Create a folder in the new knowledge base tables and S3."""
+        try:
+            # Ensure the path ends with "/" to indicate it's a folder
+            if not path.endswith("/"):
+                path += "/"
+
+            virtual_path = path  # The path already contains the full folder path
+
+            # Generate S3 key (includes user_id and ends with "/")
+            s3_key = f"{user_id}/{virtual_path}"
+
+            # Create folder entry in database
+            async with get_db_session() as session:
+                document_stmt = (
+                    insert(KnowledgeBaseDocumentNew)
+                    .values(
+                        user_id=user_id,
+                        virtual_path=virtual_path,
+                        s3_key=s3_key,
+                        ingestion_status=None,  # Folders don't get ingested
+                    )
+                    .returning(KnowledgeBaseDocumentNew.id)
+                )
+
+                result = await session.execute(document_stmt)
+                folder_id = result.scalar()
+
+                if not folder_id:
+                    raise HTTPException(status_code=500, detail="Failed to create folder metadata")
+
+                # Create folder in S3 using existing bucket utility
+                try:
+                    bucket.put_object(Key=s3_key)
+
+                    # Commit database transaction only after S3 operation succeeds
+                    await session.commit()
+
+                except ClientError as e:
+                    # If S3 creation fails, rollback the database transaction
+                    await session.rollback()
+                    error_code = e.response.get("Error", {}).get("Code", "Unknown")
+                    if error_code == "NoSuchBucket":
+                        raise HTTPException(status_code=503, detail="S3 bucket not found")
+                    elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                        raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+                    else:
+                        raise HTTPException(status_code=500, detail=f"Failed to create folder in S3: {str(e)}")
+
+                logger.info(f"Folder created successfully: folder_id={folder_id}, virtual_path={virtual_path}")
+                return str(folder_id), virtual_path
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Error creating folder at path {path}: {e}", exc_info=True)
+            raise HTTPException(status_code=500, detail=f"Unexpected error during folder creation: {str(e)}")
 
     async def get_document(self, session: AsyncSession, file_path: str):
         """Fetch a document from the database."""

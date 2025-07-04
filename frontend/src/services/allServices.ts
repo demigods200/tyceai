@@ -119,15 +119,17 @@ export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
+  documentId: string | null = null,
   force = false, // force doesn't rename files on conflicts it overwrites them
 ) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
+  formData.append("document_id", documentId)
   const abortController = new AbortController()
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
   const response = await apiClient
-    .post("knowledge-base-document/", {
+    .post("knowledge-base-document/v2", {
       searchParams: { force },
       body: formData,
       timeout: 30000,
@@ -142,6 +144,25 @@ export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
   return apiClient.delete(`knowledge-base-document/${encodeURIComponent(path)}`, {
     searchParams: { is_folder: isFolder },
   })
+}
+
+export function deleteFileFromKnowledgeBaseV2(documentId: string) {
+  return apiClient.delete(`knowledge-base-document/v2/${documentId}`)
+}
+
+export async function createFolderV2(path: string, folderName: string) {
+  const response = await apiClient.post("knowledge-base-document/v2/folder", {
+    json: {
+      path: path,
+      folder_name: folderName,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to create folder")
+  }
+
+  return response.json<{ folder_id: string; virtual_path: string }>()
 }
 
 export async function renameInKnowledgeBase(oldKey: string, newKey: string, isFolder: boolean = false) {
