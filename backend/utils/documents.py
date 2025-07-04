@@ -146,6 +146,7 @@ async def extract_images_from_pdf_bytes(pdf_bytes: bytes, draw_file_path: str | 
 
 async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | None = None) -> str:
     """Extracts text content from PDF bytes using pdfminer."""
+    # TODO: optimize this, e.g. whole pdf is read for every page...
     try:
         await pdf_file.seek(0)
         pdf_content = await pdf_file.read()

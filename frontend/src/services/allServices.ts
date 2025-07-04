@@ -119,13 +119,38 @@ export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
+  force = false, // force doesn't rename files on conflicts it overwrites them
+) {
+  const formData = new FormData()
+  formData.append("file", file)
+  formData.append("path", path)
+  const abortController = new AbortController()
+  onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
+  const response = await apiClient
+    .post("knowledge-base-document", {
+      searchParams: { force },
+      body: formData,
+      timeout: 30000,
+      signal: abortController.signal,
+    })
+    .json<{ file_path: string }>()
+  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
+  return response
+}
+
+export async function uploadToKnowledgeBaseV2(
+  file: File,
+  path: string,
+  onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId: string | null = null,
   force = false, // force doesn't rename files on conflicts it overwrites them
 ) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
-  formData.append("document_id", documentId)
+  if (documentId) {
+    formData.append("document_id", documentId)
+  }
   const abortController = new AbortController()
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
   const response = await apiClient
