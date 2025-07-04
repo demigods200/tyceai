@@ -64,7 +64,7 @@ class ChatService:
             litellm.callbacks.append(custom_callback)
 
         self.instructor_client = instructor.from_litellm(
-            acompletion, mode=instructor.Mode.TOOLS, temperature=0.2
+            acompletion, mode=instructor.Mode.TOOLS, temperature=settings.TEMPERATURE
         )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
@@ -268,7 +268,7 @@ class ChatService:
                 timeout=300,
                 response_model=Edits,
                 metadata=completion_metadata,
-                temperature=0.2,
+                temperature=settings.TEMPERATURE,
             )
             async for output in response:
                 output.document_url = messages[-1].document_name or ""
@@ -286,7 +286,7 @@ class ChatService:
             model=settings.MODEL,
             messages=formatted_messages,
             stream=True,
-            temperature=0.1,
+            temperature=settings.TEMPERATURE,
             tools=self.tools,
             tool_choice=openai_tool_choice,
             parallel_tool_calls=False,
@@ -491,7 +491,7 @@ Title:"""
             title_response = await acompletion(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": prompt}],
-                temperature=0.2,
+                temperature=0.4,
                 stream=False,
                 metadata=title_completion_metadata,
             )
