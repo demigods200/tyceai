@@ -123,7 +123,9 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 
 content_prompt = """
-# Available Attributes
+- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
+
+# Allowed Style Attributes
 
   | Style Attr    | Default         | Minimum |
   | ------------- | --------------- | ------- |
@@ -131,9 +133,9 @@ content_prompt = """
   | margin-top    | 10pt            | -       |
   | margin-bottom | 10pt            | -       |
   | text-align    | left            | -       |
-  | color         | from node before| -       |
-  | font-size     | from node before| -       |
-  | font-family   | from node before| -       |
+  | color         | N/A             | -       |
+  | font-size     | N/A             | -       |
+  | font-family   | N/A             | -       |
   | text-indent   | 0pt             | -       |
   | margin-left   | 0pt             | -       |
   | margin-right  | 0pt             | -       |
@@ -141,16 +143,16 @@ content_prompt = """
 
 # Allowed Attributes
 
-  | Tag                    | Attrs            | Style                                                                                                                     |
-  | ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
-  | p                      | N/A              | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-  | h1, h2, h3, h4, h5, h6 | N/A              | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-  | li                     | N/A              | padding-left, margin-left, margin-right, line-height, font-size, font-family, color                                       |
-  | span                   | N/A              | color, font-size, font-family                                                                                             |
-  | table                  | width            | N/A                                                                                                                       |
-  | tr                     | N/A              | N/A                                                                                                                       |
-  | td                     | colspan, rowspan | N/A                                                                                                                       |
-  | hr                     | N/A              | N/A                                                                                                                       |
+  | Tag                    | Attrs                      | Style                                                                                                                     |
+  | ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+  | p                      | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
+  | h1, h2, h3, h4, h5, h6 | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
+  | li                     | N/A                        | padding-left, margin-left, margin-right, line-height, font-size, font-family, color                                       |
+  | span                   | N/A                        | color, font-size, font-family                                                                                             |
+  | table                  | N/A                        | N/A                                                                                                                       |
+  | tr                     | N/A                        | N/A                                                                                                                       |
+  | td                     | colspan, rowspan, colwidth | color, background                                                                                                         |
+  | hr                     | N/A                        | N/A                                                                                                                       |
 
 # Rules
 
@@ -168,9 +170,8 @@ content_prompt = """
 - Always use margin-top and margin-bottom for spacing
 - Space the document well by using sensible spacing
 - Use hr to create horizontal line
-- Always match font-family with rest of the document or content before and content after
-- If you have to apply color, font-size and font-family to specific text use span tags and apply these attrs to span.
-- If you have to apply color, font-size and font-family to entire paragraph or heading apply these attrs to paragraph or heading.
+- If you have to apply color, font-size and font-family to specific text use span tags and apply these attributes to span.
+- If you have to apply color, font-size and font-family to entire paragraph or heading apply these attributes to paragraph or heading.
 """
 
 node_id_prompt = """
@@ -178,6 +179,7 @@ Node ID from existing flat html document
 - DO NOT create new node ids
 - We can only insert after. So pick node_id of a node after which the content can be inserted
 - If you are changing a paragraph inside list item, use the list as node id and include list item in generation
+- You cannot have multiple edits with same node_id
 """
 
 plan_prompt = """

@@ -1,9 +1,8 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
-import { IconFile, IconFolder } from "@tabler/icons-react"
+import { IconFileDescriptionFilled, IconFolderFilled } from "@tabler/icons-react"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
-import { Button } from "../ui/button"
 
 export default function BlankTab() {
   const [open, setOpen] = useState(false)
@@ -11,20 +10,18 @@ export default function BlankTab() {
 
   return (
     <div className="h-full flex flex-col items-center justify-center z-50 gap-6">
-      <Button
-        className="flex-col w-xs h-30 text-xl [&_svg]:size-8 border border-transparent hover:border-gray-200"
-        variant="secondary"
+      <button
+        className="w-xs relative flex flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all cursor-pointer bg-gradient-to-l from-white to-[#FCFCFD] hover:shadow-md"
         onClick={() => openTab(undefined)}>
-        <IconFile />
-        New Document
-      </Button>
-      <Button
-        className="flex-col w-xs h-30 text-xl [&_svg]:size-8 border border-transparent hover:border-gray-200"
-        variant="secondary"
+        <IconFileDescriptionFilled className="size-16 mb-6 text-white drop-shadow-lg" />
+        <h2 className="mb-1 text-base font-semibold text-[#08091b]">Draft a document</h2>
+      </button>
+      <button
+        className="w-xs relative flex flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all cursor-pointer bg-gradient-to-l from-white to-[#FCFCFD] hover:shadow-md"
         onClick={() => setOpen(true)}>
-        <IconFolder />
-        Open from Tyce
-      </Button>
+        <IconFolderFilled className="size-16 mb-6 text-white drop-shadow-lg" />
+        <h2 className="mb-1 text-base font-semibold text-[#08091b]">Open from Tyce</h2>
+      </button>
       <KnowledgeBaseSelector
         open={open}
         onOpenChange={setOpen}

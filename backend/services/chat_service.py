@@ -33,13 +33,15 @@ You will be given a task to create or update document content.
 
 Think thoroughly before creating edits for the document.
 
-Do not omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
 
 If user gives you any document as reference, Make sure to copy everything from given reference.
 
 DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
 
-DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST
+DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
+
+IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
 """.strip()
 
 
@@ -62,7 +64,7 @@ class ChatService:
             litellm.callbacks.append(custom_callback)
 
         self.instructor_client = instructor.from_litellm(
-            acompletion, mode=instructor.Mode.TOOLS
+            acompletion, mode=instructor.Mode.TOOLS, temperature=settings.TEMPERATURE
         )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
@@ -155,11 +157,12 @@ class ChatService:
                         attachments.append(att)
 
             if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
-                document_context = {
-                    "filepath": msg.document_name.split("/")[-1],
-                    "html_content": msg.document_context,
-                }
-                added_context = True
+                if msg.document_name and msg.document_context:
+                    document_context = {
+                        "filepath": msg.document_name.split("/")[-1],
+                        "html_content": msg.document_context,
+                    }
+                    added_context = True
 
             if msg.inline_context:
                 selection_from_document = msg.inline_context
@@ -265,6 +268,7 @@ class ChatService:
                 timeout=300,
                 response_model=Edits,
                 metadata=completion_metadata,
+                temperature=settings.TEMPERATURE,
             )
             async for output in response:
                 output.document_url = messages[-1].document_name or ""
@@ -282,7 +286,7 @@ class ChatService:
             model=settings.MODEL,
             messages=formatted_messages,
             stream=True,
-            temperature=0.1,
+            temperature=settings.TEMPERATURE,
             tools=self.tools,
             tool_choice=openai_tool_choice,
             parallel_tool_calls=False,
@@ -487,7 +491,7 @@ Title:"""
             title_response = await acompletion(
                 model="gpt-4o-mini",
                 messages=[{"role": "user", "content": prompt}],
-                temperature=0.2,
+                temperature=0.4,
                 stream=False,
                 metadata=title_completion_metadata,
             )

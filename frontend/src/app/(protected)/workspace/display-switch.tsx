@@ -38,7 +38,7 @@ const DisplaySwitch = React.forwardRef<
       data-mode={modeState}
       checked={false}
       className={cn(
-        "inline-flex cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=unchecked]:bg-input relative",
+        "inline-flex cursor-pointer items-center transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=unchecked]:bg-input relative focus-visible:outline-0",
         className,
       )}
       {...props}
@@ -48,7 +48,7 @@ const DisplaySwitch = React.forwardRef<
         size="icon"
         variant="secondary"
         className={cn(
-          "p-2 size-10 rounded-none bg-transparent text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+          "p-2 size-10 rounded-none bg-transparent text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors border-b border-b-gray-200",
           ["both", "editor"].includes(modeState) && "text-white bg-primary hover:bg-primary",
         )}
         onClick={() => {
@@ -74,7 +74,7 @@ const DisplaySwitch = React.forwardRef<
         asChild
         variant="secondary"
         className={cn(
-          "p-2 size-10 rounded-none bg-transparent text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors",
+          "p-2 size-10 rounded-none bg-transparent text-primary z-10 cursor-pointer hover:bg-primary/10 transition-colors border-b border-b-gray-200",
           ["both", "chat"].includes(modeState) && "text-white bg-primary hover:bg-primary",
         )}
         onClick={() => {

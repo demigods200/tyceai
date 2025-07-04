@@ -1,9 +1,13 @@
+import useTabs from "@/hooks/use-tabs"
 import { getDownloadUrl } from "@/services/allServices"
+import { useTabStore } from "@/stores/tab-store"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
 export default function FilePreview({ url }: { url: string }) {
   const fileName = url.split("/").at(-1)
+  const { tabs } = useTabStore()
+  const { openTab } = useTabs()
 
   const { data, error, isLoading } = useQuery({
     queryKey: ["preview", url],
@@ -22,6 +26,10 @@ export default function FilePreview({ url }: { url: string }) {
       </p>
     </div>
   )
+
+  if (tabs.length === 0) {
+    openTab(url)
+  }
 
   if (isLoading) {
     return (
@@ -45,7 +53,7 @@ export default function FilePreview({ url }: { url: string }) {
   if (url.endsWith(".pdf")) {
     return (
       <iframe
-        className="w-full min-h-[100%] border border-transparent"
+        className="w-full min-h-[100%]"
         src={data?.url}
         title={`Preview: ${url.split("/").at(-1)}`}
         aria-label={`File preview of ${url}`}>

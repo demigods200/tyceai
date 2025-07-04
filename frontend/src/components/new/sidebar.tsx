@@ -110,21 +110,6 @@ export default withSuspense(function Sidebar() {
     setDisplayedChatCount((prevCount) => prevCount + ITEMS_PER_PAGE)
   }
 
-  const getDocumentLink = (filePath?: string): string => {
-    const params = new URLSearchParams(searchParams.toString())
-    if (!params.get("mode")) {
-      params.set("mode", "editor")
-    } else if (params.get("mode") === "chat") {
-      params.set("mode", "both")
-    }
-    if (filePath) {
-      params.set("documentUrl", filePath)
-    } else {
-      params.delete("documentUrl")
-    }
-    return `/workspace?${params.toString()}`
-  }
-
   const getChatLink = (chatId?: string): string => {
     const params = new URLSearchParams(searchParams.toString())
     if (!params.get("mode")) {
@@ -180,12 +165,10 @@ export default withSuspense(function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      // const link = getDocumentLink()
-                      // router.push(link)
                       openTab(undefined)
                     }}>
                     <IconFile />
-                    Draft a Document
+                    Document
                   </Button>
                   <Button
                     variant="ghost"
@@ -214,9 +197,9 @@ export default withSuspense(function Sidebar() {
           </SidebarGroup>
         </SidebarMenu>
 
-        <Separator className="group-data-[state=collapsed]:hidden overflow-clip" />
+        <Separator className="group-data-[state=collapsed]:hidden" />
 
-        <SidebarGroup className="group-data-[state=collapsed]:hidden overflow-clip">
+        <SidebarGroup className="group-data-[state=collapsed]:hidden">
           <SidebarGroupLabel className="text-nowrap">Recent Documents</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
@@ -270,7 +253,7 @@ export default withSuspense(function Sidebar() {
 
         <Separator className="group-data-[state=collapsed]:hidden overflow-clip" />
 
-        <SidebarGroup className="group-data-[state=collapsed]:hidden overflow-clip">
+        <SidebarGroup className="group-data-[state=collapsed]:hidden">
           <SidebarGroupLabel className="text-nowrap">Recent Chats</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

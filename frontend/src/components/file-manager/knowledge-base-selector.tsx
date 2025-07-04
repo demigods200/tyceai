@@ -1,22 +1,13 @@
 import { Fragment, useState } from "react"
 import { useFileManager } from "@/hooks/use-file-manager"
 import { DialogProps } from "@radix-ui/react-dialog"
-import {
-  IconArrowDown,
-  IconArrowUp,
-  IconChevronsRight,
-  IconDots,
-  IconFolder,
-  IconRefresh,
-  IconSearch,
-} from "@tabler/icons-react"
+import { IconArrowDown, IconArrowUp, IconChevronsRight, IconDots, IconFolder, IconRefresh } from "@tabler/icons-react"
 
 import dayjs from "@/lib/dayjs"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../file-manager/FileTypeIcon"
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
-import { Input } from "../ui/input"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
@@ -46,12 +37,6 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
           <DialogHeader>
             <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
           </DialogHeader>
-          <div className="py-2">
-            <div className="relative">
-              <IconSearch className="absolute top-1/2 -translate-y-1/2 left-2 text-[#BDBDBD]" />
-              <Input type="search" placeholder="Search a folder or file" className="rounded-full pl-10" />
-            </div>
-          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
           <div className="flex flex-col gap-3 bg-white py-4 px-6 rounded-2xl">
