@@ -19,6 +19,8 @@ from models.knowledge_base_document import (
     ListDocumentsSortBy,
     OrderDirection,
     RenameDocumentRequest,
+    RenameDocumentRequestV2,
+    RenameDocumentResponseV2,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
@@ -323,6 +325,32 @@ async def rename_knowledge_base_file(
         raise http_exc
     except Exception as e:
         logger.error(f"Unexpected error in rename endpoint: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
+
+
+@router.post("/rename-v2", response_model=RenameDocumentResponseV2)
+async def rename_knowledge_base_file_v2(
+    request: RenameDocumentRequestV2,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """
+    Renames a knowledge base document file (including extension) or folder in S3 and updates the database record(s) using v2 tables.
+    """
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        await knowledge_base_service.rename_document_v2(
+            session=session,
+            user_id=current_user.id,
+            document_id=request.document_id,
+            new_virtual_path=request.new_virtual_path,
+        )
+        return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=request.new_virtual_path)
+    except HTTPException as http_exc:
+        # Re-raise HTTPExceptions raised by the service
+        raise http_exc
+    except Exception as e:
+        logger.error(f"Unexpected error in rename v2 endpoint: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
 
 

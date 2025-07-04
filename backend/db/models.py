@@ -95,9 +95,9 @@ class KnowledgeBaseDocumentNew(Base):
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
 
     # Virtual path as seen by the user (e.g., "/reports/q1/final.docx" or "/reports/q1/"), s3_key is for actual path
-    # note, duplicates are allowed
+    # note, duplicates are allowed for virtual_path, but not for s3_key
     virtual_path: Mapped[str] = mapped_column(Text, nullable=False)
-    # Actual S3 key where file is stored (/<user_id>/documents/<id>.<ext>), folders end with "/"
+    # Actual S3 key where file is stored (/<user_id>/documents/<id>), folders end with "/"
     s3_key: Mapped[str] = mapped_column(Text, nullable=False)
     # SQL computed column - computed by database
     is_folder: Mapped[bool] = column_property(func.right(s3_key, 1) == "/")

@@ -111,3 +111,15 @@ class CreateFolderRequestV2(BaseModel):
 class CreateFolderResponseV2(BaseModel):
     folder_id: str
     virtual_path: str
+
+
+class RenameDocumentRequestV2(BaseModel):
+    document_id: str = Field(..., description="The UUID of the document to rename")
+    new_virtual_path: str = Field(
+        ..., description="The new virtual path for the document (e.g., 'reports/report_v2.docx')"
+    )
+
+
+class RenameDocumentResponseV2(BaseModel):
+    document_id: str
+    new_virtual_path: str

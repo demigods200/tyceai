@@ -311,12 +311,9 @@ class KnowledgeBaseService:
 
             # 2. Set virtual path (user-facing path, can have duplicates)
             virtual_path = "/".join([folder_path, file.filename])
-            file_ext = Path(file.filename).suffix
 
             # 3. Save to database first to get the document ID and S3 key
-            created_document_id, s3_key = await self._save_document_new(
-                document_id, user_id, virtual_path, folder_path, file_ext
-            )
+            created_document_id, s3_key = await self._save_document_new(document_id, user_id, virtual_path, folder_path)
 
             try:
                 # 4. Upload to S3
@@ -367,13 +364,13 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
     async def _save_document_new(
-        self, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str, file_ext: str
+        self, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
     ) -> tuple[str, str]:
         """Save document metadata to the new knowledge base document table and return document_id and s3_key."""
         async with get_db_session() as session:
             if document_id:
-                # For existing documents, generate S3 key and use conflict resolution on primary key
-                s3_key = "/".join([str(user_id), folder_path, f"{document_id}{file_ext}"])
+                # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
+                s3_key = "/".join([str(user_id), folder_path, document_id])
 
                 document_stmt = insert(KnowledgeBaseDocumentNew).values(
                     id=document_id,  # Explicitly set the ID
@@ -411,8 +408,8 @@ class KnowledgeBaseService:
                 result = await session.execute(document_stmt)
                 created_document_id = result.scalar()
 
-                # Generate S3 key using the new document ID
-                s3_key = "/".join([str(user_id), folder_path, f"{created_document_id}{file_ext}"])
+                # Generate S3 key using the new document ID (no extension)
+                s3_key = "/".join([str(user_id), folder_path, str(created_document_id)])
 
                 # Update the record with the actual S3 key
                 await session.execute(
@@ -1067,6 +1064,59 @@ I provided you with the full markdown contents of several documents that an exte
             logger.error(
                 f"Unexpected error during rename from {old_key} to {new_key} for user {user_id}: {e}", exc_info=True
             )
+            raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
+
+    async def rename_document_v2(
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        document_id: str,
+        new_virtual_path: str,
+    ):
+        """
+        Renames a document in the v2 knowledge base architecture.
+        Only updates the virtual_path in the database - S3 key stays the same since it's based on document ID.
+        """
+        # 1. First, get the document to check if it exists and get current info
+        query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id == document_id
+        )
+        document = await session.scalar(query)
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found.")
+
+        # 2. Validate the new virtual path
+        if document.is_folder:
+            # For folders, ensure the new path ends with "/"
+            if not new_virtual_path.endswith("/"):
+                new_virtual_path += "/"
+        else:
+            # For files, validate filename is present
+            new_filename = Path(new_virtual_path).name
+            if not new_filename or not new_filename.split(".")[0]:
+                raise HTTPException(status_code=400, detail="New path must include a filename.")
+
+        try:
+            # 3. Update only the virtual_path in the database record
+            stmt_update = (
+                update(KnowledgeBaseDocumentNew)
+                .where(KnowledgeBaseDocumentNew.id == document_id)
+                .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+            )
+            update_result = await session.execute(stmt_update)
+
+            if update_result.rowcount == 0:
+                raise HTTPException(status_code=404, detail="Failed to update document in database.")
+
+            logger.info(
+                f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}'"
+            )
+
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error(f"Unexpected error during rename for document {document_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
 
 
