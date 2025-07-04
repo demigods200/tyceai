@@ -3,7 +3,7 @@ import logging
 import time
 from datetime import datetime, timedelta
 from io import BytesIO
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from uuid import UUID
 
 import boto3
@@ -15,7 +15,7 @@ from jinja2 import Template
 from litellm import embedding
 from openai import OpenAI
 from pypdf import PdfReader
-from sqlalchemy import asc, delete, desc, select, text, update
+from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -370,7 +370,10 @@ class KnowledgeBaseService:
         async with get_db_session() as session:
             if document_id:
                 # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
-                s3_key = "/".join([str(user_id), folder_path, document_id])
+                if folder_path:
+                    s3_key = str(PurePosixPath(str(user_id)) / folder_path / document_id)
+                else:
+                    s3_key = str(PurePosixPath(str(user_id)) / document_id)
 
                 document_stmt = insert(KnowledgeBaseDocumentNew).values(
                     id=document_id,  # Explicitly set the ID
@@ -409,7 +412,10 @@ class KnowledgeBaseService:
                 created_document_id = result.scalar()
 
                 # Generate S3 key using the new document ID (no extension)
-                s3_key = "/".join([str(user_id), folder_path, str(created_document_id)])
+                if folder_path:
+                    s3_key = str(PurePosixPath(str(user_id)) / folder_path / str(created_document_id))
+                else:
+                    s3_key = str(PurePosixPath(str(user_id)) / str(created_document_id))
 
                 # Update the record with the actual S3 key
                 await session.execute(
@@ -1098,20 +1104,58 @@ I provided you with the full markdown contents of several documents that an exte
                 raise HTTPException(status_code=400, detail="New path must include a filename.")
 
         try:
-            # 3. Update only the virtual_path in the database record
-            stmt_update = (
-                update(KnowledgeBaseDocumentNew)
-                .where(KnowledgeBaseDocumentNew.id == document_id)
-                .values(virtual_path=new_virtual_path, updated_at=datetime.now())
-            )
-            update_result = await session.execute(stmt_update)
+            if document.is_folder:
+                # For folders, we need to update the folder itself AND all documents inside it
+                old_folder_path = document.virtual_path
 
-            if update_result.rowcount == 0:
-                raise HTTPException(status_code=404, detail="Failed to update document in database.")
+                # Update the folder record
+                stmt_update_folder = (
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id)
+                    .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+                )
+                folder_result = await session.execute(stmt_update_folder)
 
-            logger.info(
-                f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}'"
-            )
+                if folder_result.rowcount == 0:
+                    raise HTTPException(status_code=404, detail="Failed to update folder in database.")
+
+                # Update all documents inside this folder
+                # Find all documents whose virtual_path starts with the old folder path
+                stmt_update_children = (
+                    update(KnowledgeBaseDocumentNew)
+                    .where(
+                        KnowledgeBaseDocumentNew.user_id == user_id,
+                        KnowledgeBaseDocumentNew.virtual_path.startswith(old_folder_path),
+                        KnowledgeBaseDocumentNew.id != document_id,  # Don't update the folder itself again
+                    )
+                    .values(
+                        virtual_path=func.replace(
+                            KnowledgeBaseDocumentNew.virtual_path, old_folder_path, new_virtual_path
+                        ),
+                        updated_at=datetime.now(),
+                    )
+                )
+                children_result = await session.execute(stmt_update_children)
+
+                logger.info(
+                    f"Successfully renamed folder {document_id} from '{old_folder_path}' to '{new_virtual_path}' "
+                    f"and updated {children_result.rowcount} child documents"
+                )
+            else:
+                # For files, just update the single record
+                stmt_update = (
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id)
+                    .values(virtual_path=new_virtual_path, updated_at=datetime.now())
+                )
+                update_result = await session.execute(stmt_update)
+
+                if update_result.rowcount == 0:
+                    raise HTTPException(status_code=404, detail="Failed to update document in database.")
+
+                logger.info(
+                    f"Successfully renamed document {document_id} from '{document.virtual_path}' to '{new_virtual_path}'"
+                )
 
         except HTTPException:
             raise

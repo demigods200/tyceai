@@ -127,7 +127,7 @@ export async function uploadToKnowledgeBase(
   const abortController = new AbortController()
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
   const response = await apiClient
-    .post("knowledge-base-document", {
+    .post("knowledge-base-document/", {
       searchParams: { force },
       body: formData,
       timeout: 30000,
