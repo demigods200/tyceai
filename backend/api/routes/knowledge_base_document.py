@@ -10,26 +10,18 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Respon
 from config import settings
 from db.session import DatabaseSession
 from models.knowledge_base_document import (
-    CreateFolderRequestV2,
-    CreateFolderResponseV2,
-    DocumentListItemResponseV2,
     DownloadDocumentRequest,
     ListDocumentsResponse,
-    ListDocumentsResponseV2,
     ListDocumentsSortBy,
     OrderDirection,
     RenameDocumentRequest,
-    RenameDocumentRequestV2,
-    RenameDocumentResponseV2,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
     UploadKnowledgeBaseResponse,
-    UploadKnowledgeBaseResponseV2,
 )
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
-from utils.s3 import bucket, s3
 from utils.users import DBUser, SupabaseUser
 
 """A `knowledge-base-document` is a file that is stored in the Knowledge Base - synced S3 and PostgresQL database."""
@@ -59,81 +51,6 @@ async def upload_knowledge_base_file(
     except Exception as e:
         logger.error(f"Unexpected error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Unexpected error during upload")
-
-
-@router.post("/v2", response_model=UploadKnowledgeBaseResponseV2)
-async def upload_knowledge_base_file_v2(
-    current_user: DBUser,
-    request: Request,
-    path: Annotated[str, Form(...)],
-    file: Annotated[UploadFile, File(...)],
-    document_id: Annotated[str | None, Form()] = None,
-):
-    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
-    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
-    if not file_extraction_service:
-        logger.error("FileExtraction service not found in app state during upload.")
-    logger.info(f"Uploading file to S3 and ingesting into the database: {path}")
-
-    kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
-    try:
-        document_id, virtual_path = await kb_service.upload_and_ingest_document_new(
-            document_id=document_id,
-            user_id=current_user.id,
-            folder_path=path,
-            file=file,
-        )
-        return {"document_id": document_id, "file_path": virtual_path}
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Unexpected error during upload")
-
-
-@router.delete("/v2/{document_id}")
-async def delete_knowledge_base_file_v2(current_user: DBUser, document_id: str, session: DatabaseSession):
-    """Delete a file from S3 and database atomically (v2 - uses new tables with document_id)."""
-    try:
-        # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
-        knowledge_base_service = KnowledgeBaseService()
-        s3_keys_to_delete = await knowledge_base_service.delete_document_v2(session, current_user.id, document_id)
-
-        # 2. Delete scheduled jobs if they exist
-        for s3_key in s3_keys_to_delete:
-            job_id = f"{s3_key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.pause_job(job_id)
-                scheduler.remove_job(job_id)
-
-        # 3. Delete from S3
-        try:
-            for s3_key in s3_keys_to_delete:
-                if s3_key.endswith("/"):  # is folder
-                    # Delete all the files in the folder because you can't delete folder
-                    _ = bucket.objects.filter(Prefix=s3_key).delete()
-                else:
-                    _ = s3.Object(bucket_name=bucket.name, key=s3_key).delete()
-
-            # 4. If S3 deletion succeeds, commit the database transaction
-            await session.commit()
-        except ClientError as e:
-            # If S3 deletion fails, rollback the database transaction
-            await session.rollback()
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to delete from S3, database operation rolled back: {str(e)}",
-            )
-
-        return Response(status_code=204)
-    except HTTPException:
-        raise
-    except Exception as e:
-        # Ensure rollback on any other error
-        try:
-            await session.rollback()
-        except Exception:
-            logger.error(f"Failed to rollback database transaction: {str(e)}", exc_info=True)
-        logger.error(f"Error deleting document: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
 @router.delete("/{file_path:path}")
@@ -191,28 +108,6 @@ async def delete_knowledge_base_file(current_user: DBUser, file_path: str, is_fo
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
-@router.post("/v2/folder", response_model=CreateFolderResponseV2)
-async def create_folder_v2(
-    request: CreateFolderRequestV2,
-    current_user: DBUser,
-):
-    """Create a folder in the knowledge base using v2 tables.
-    TODO: add recursive option to create parent folders if they don't exist."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        folder_id, virtual_path = await knowledge_base_service.create_folder_v2(
-            user_id=current_user.id,
-            path=request.path,
-        )
-
-        return CreateFolderResponseV2(folder_id=folder_id, virtual_path=virtual_path)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Unexpected error in create folder endpoint: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="An unexpected error occurred during folder creation.")
-
-
 @router.get("/list", response_model=ListDocumentsResponse)
 async def list_documents_endpoint(
     current_user: DBUser,
@@ -243,47 +138,6 @@ async def list_documents_endpoint(
         return ListDocumentsResponse(documents=documents)
     except Exception as e:
         logger.error(f"Error listing documents: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to list documents")
-
-
-@router.get("/list-v2", response_model=ListDocumentsResponseV2)
-async def list_documents_endpoint_v2(
-    current_user: DBUser,
-    session: DatabaseSession,
-    sort_by: Annotated[
-        ListDocumentsSortBy,
-        Query(description="Field to sort documents by."),
-    ] = ListDocumentsSortBy.LAST_OPENED_AT,
-    order: Annotated[OrderDirection, Query(description="Sort direction (asc or desc).")] = OrderDirection.DESC,
-    limit: Annotated[
-        int | None,
-        Query(ge=1, le=1000, description="Maximum number of documents to return."),
-    ] = 100,
-    include_folders: Annotated[
-        bool,
-        Query(description="Whether to include folders in the results."),
-    ] = True,
-    include_pending: Annotated[
-        bool,
-        Query(description="Whether to include documents that are still being ingested."),
-    ] = True,
-):
-    """Lists documents for the current user with optional sorting, ordering, and limiting using v2 tables."""
-    knowledge_base_service = KnowledgeBaseService()
-    try:
-        documents = await knowledge_base_service.list_documents_v2(
-            user_id=current_user.id,
-            session=session,
-            sort_by=sort_by,
-            order=order,
-            limit=limit,
-            include_folders=include_folders,
-            include_pending=include_pending,
-        )
-
-        return ListDocumentsResponseV2(documents=documents)
-    except Exception as e:
-        logger.error(f"Error listing documents v2: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to list documents")
 
 
@@ -325,32 +179,6 @@ async def rename_knowledge_base_file(
         raise http_exc
     except Exception as e:
         logger.error(f"Unexpected error in rename endpoint: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
-
-
-@router.post("/rename-v2", response_model=RenameDocumentResponseV2)
-async def rename_knowledge_base_file_v2(
-    request: RenameDocumentRequestV2,
-    current_user: DBUser,
-    session: DatabaseSession,
-):
-    """
-    Renames a knowledge base document file (including extension) or folder in S3 and updates the database record(s) using v2 tables.
-    """
-    knowledge_base_service = KnowledgeBaseService()
-    try:
-        await knowledge_base_service.rename_document_v2(
-            session=session,
-            user_id=current_user.id,
-            document_id=request.document_id,
-            new_virtual_path=request.new_virtual_path,
-        )
-        return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=request.new_virtual_path)
-    except HTTPException as http_exc:
-        # Re-raise HTTPExceptions raised by the service
-        raise http_exc
-    except Exception as e:
-        logger.error(f"Unexpected error in rename v2 endpoint: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
 
 

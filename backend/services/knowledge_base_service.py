@@ -941,7 +941,7 @@ I provided you with the full markdown contents of several documents that an exte
         limit: int | None = None,
         include_folders: bool = True,
         include_pending: bool = True,
-    ) -> ListDocumentsResponseV2:
+    ) -> list[DocumentListItemResponseV2]:
         """Lists documents for a user with sorting, ordering, and limiting using v2 tables."""
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
