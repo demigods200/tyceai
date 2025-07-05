@@ -101,7 +101,7 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
                     # Delete all the files in the folder because you can't delete folder
                     _ = bucket.objects.filter(Prefix=s3_key).delete()
                 else:
-                    _ = s3.Object(bucket_name=bucket.name, key=s3_key).delete()
+                    _ = bucket.Object(s3_key).delete()
 
             # 4. If S3 deletion succeeds, commit the database transaction
             await session.commit()

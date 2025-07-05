@@ -154,7 +154,7 @@ export async function uploadToKnowledgeBaseV2(
   const abortController = new AbortController()
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
   const response = await apiClient
-    .post("knowledge-base-document/v2", {
+    .post("kb-document", {
       searchParams: { force },
       body: formData,
       timeout: 30000,
@@ -172,11 +172,11 @@ export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
 }
 
 export function deleteFileFromKnowledgeBaseV2(documentId: string) {
-  return apiClient.delete(`knowledge-base-document/v2/${documentId}`)
+  return apiClient.delete(`kb-document/${documentId}`)
 }
 
 export async function createFolderV2(path: string, folderName: string) {
-  const response = await apiClient.post("knowledge-base-document/v2/folder", {
+  const response = await apiClient.post("kb-document/folder", {
     json: {
       path: path,
       folder_name: folderName,

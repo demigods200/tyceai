@@ -300,24 +300,15 @@ class KnowledgeBaseService:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
             file_content = await file.read()
 
-            # 1. Create S3 client
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
+            # 1. Set virtual path (user-facing path, can have duplicates)
+            virtual_path = str(Path(folder_path) / file.filename)
 
-            # 2. Set virtual path (user-facing path, can have duplicates)
-            virtual_path = "/".join([folder_path, file.filename])
-
-            # 3. Save to database first to get the document ID and S3 key
+            # 2. Save to database first to get the document ID and S3 key
             created_document_id, s3_key = await self._save_document_new(document_id, user_id, virtual_path, folder_path)
 
             try:
-                # 4. Upload to S3
-                s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, s3_key)
+                # 3. Upload to S3
+                bucket.put_object(Key=s3_key, Body=file_content)
             except ClientError as e:
                 # If S3 upload fails, rollback the database record
                 try:
@@ -648,7 +639,7 @@ class KnowledgeBaseService:
             virtual_path = path  # The path already contains the full folder path
 
             # Generate S3 key (includes user_id and ends with "/")
-            s3_key = f"{user_id}/{virtual_path}"
+            s3_key = str(PurePosixPath(str(user_id)) / virtual_path)
 
             # Create folder entry in database
             async with get_db_session() as session:
@@ -971,14 +962,10 @@ I provided you with the full markdown contents of several documents that an exte
         documents_orm = result.scalars().all()
 
         # Convert ORM objects to Pydantic models with derived file_name
-        documents_dto = []
+        documents = []
         for doc in documents_orm:
-            # Derive file_name from virtual_path
-            file_name = doc.virtual_path.split("/")[-1] if doc.virtual_path else ""
-            if doc.is_folder and not file_name:
-                # For folders, use the folder name (second to last part)
-                parts = doc.virtual_path.rstrip("/").split("/")
-                file_name = parts[-1] if parts else ""
+            # Derive file_name from virtual_path using pathlib
+            file_name = PurePosixPath(doc.virtual_path.rstrip("/")).name
 
             doc_dict = {
                 "id": str(doc.id),
@@ -990,9 +977,9 @@ I provided you with the full markdown contents of several documents that an exte
                 "created_at": doc.created_at,
                 "last_opened_at": doc.last_opened_at,
             }
-            documents_dto.append(DocumentListItemResponseV2(**doc_dict))
+            documents.append(DocumentListItemResponseV2(**doc_dict))
 
-        return documents_dto
+        return documents
 
     async def rename_document(
         self,

@@ -1,5 +1,6 @@
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -75,7 +76,7 @@ class DocumentListItemResponseV2(BaseModel):
     virtual_path: str
     file_name: str  # if folder then the name of the folder
     is_folder: bool
-    ingestion_status: str | None  # "pending", "ingesting", "failed", "success", or None for folders
+    ingestion_status: Literal["pending", "ingesting", "failed", "success"] | None  # None for folders
     updated_at: datetime
     created_at: datetime
     last_opened_at: datetime | None
