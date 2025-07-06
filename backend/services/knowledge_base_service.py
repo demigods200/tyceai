@@ -1339,6 +1339,10 @@ I provided you with the full markdown contents of several documents that an exte
                 # For folders, we need to update the folder itself AND all documents inside it
                 old_folder_path = document.virtual_path
 
+                # Ensure the old folder path ends with "/" for proper matching
+                if not old_folder_path.endswith("/"):
+                    old_folder_path += "/"
+
                 # Update the folder record
                 stmt_update_folder = (
                     update(KnowledgeBaseDocumentNew)
@@ -1351,17 +1355,17 @@ I provided you with the full markdown contents of several documents that an exte
                     raise HTTPException(status_code=404, detail="Failed to update folder in database.")
 
                 # Update all documents inside this folder
-                # Find all documents whose virtual_path starts with the old folder path
                 stmt_update_children = (
                     update(KnowledgeBaseDocumentNew)
                     .where(
                         KnowledgeBaseDocumentNew.user_id == user_id,
                         KnowledgeBaseDocumentNew.virtual_path.startswith(old_folder_path),
-                        KnowledgeBaseDocumentNew.id != document_id,  # Don't update the folder itself again
+                        KnowledgeBaseDocumentNew.id != document_id,
                     )
                     .values(
-                        virtual_path=func.replace(
-                            KnowledgeBaseDocumentNew.virtual_path, old_folder_path, new_virtual_path
+                        virtual_path=func.concat(
+                            new_virtual_path,
+                            func.substring(KnowledgeBaseDocumentNew.virtual_path, len(old_folder_path) + 1),
                         ),
                         updated_at=datetime.now(),
                     )
