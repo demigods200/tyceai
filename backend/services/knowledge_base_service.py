@@ -32,6 +32,7 @@ from models.knowledge_base_document import (
     RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
+    SearchKnowledgeBaseResponseV2,
 )
 from models.s3 import S3Folder
 from scheduler import scheduler
@@ -892,6 +893,204 @@ I provided you with the full markdown contents of several documents that an exte
         ranked_documents = reranked_documents[: query.max_num_documents]
 
         return SearchKnowledgeBaseResponse(documents=ranked_documents)
+
+    async def _fetch_documents_content_v2(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
+        """
+        Fetch full content for documents by aggregating their chunks.
+        For PDF files, content is set to empty string since they're processed as images.
+        """
+        if not closest_documents:
+            return []
+
+        document_ids = [doc["id"] for doc in closest_documents]
+
+        # Simple query to aggregate all chunks per document using v2 tables
+        content_query = text(
+            """
+            SELECT
+                d.id::text,
+                STRING_AGG(c.content, ' ' ORDER BY c.chunk_index) AS aggregated_content
+            FROM knowledge_base_document_new d
+            LEFT JOIN chunk c ON d.id = c.knowledge_base_document_id
+            WHERE d.id::text = ANY(:document_ids)
+            GROUP BY d.id
+        """
+        )
+
+        content_result = await session.execute(content_query, {"document_ids": document_ids})
+        content_mapping = {row.id: row.aggregated_content or "" for row in content_result.mappings()}
+
+        documents_with_content = []
+        for doc in closest_documents:
+            # PDF files are processed as images for the LLM, not as markdown, therefore we set content=""
+            is_pdf = doc["virtual_path"].lower().endswith(".pdf")
+            doc_content = "" if is_pdf else content_mapping.get(doc["id"], "")
+
+            documents_with_content.append(
+                {
+                    "file_path": doc["virtual_path"],
+                    "id": doc["id"],
+                    "score": doc["score"],
+                    "file_name": Path(doc["virtual_path"]).name,
+                    "content": doc_content,
+                }
+            )
+
+        return documents_with_content
+
+    def _semantic_chunks_cte(self) -> str:
+        """Build the semantic chunks CTE for finding closest chunks by embedding similarity."""
+        return """
+        SELECT
+            c.id as chunk_id,
+            d.id as doc_id,
+            d.virtual_path,
+            ROW_NUMBER() OVER (ORDER BY c.embedding <=> :query_embedding) AS rank
+        FROM chunk c
+        JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id
+        WHERE d.user_id = :user_id
+            AND d.ingestion_status = 'success'
+        ORDER BY c.embedding <=> :query_embedding
+        LIMIT :chunks_limit
+        """
+
+    def _keyword_chunks_cte(self) -> str:
+        """Build the keyword chunks CTE for finding best chunks by FTS ranking."""
+        return """
+        SELECT
+            c.id as chunk_id,
+            d.id as doc_id,
+            d.virtual_path,
+            ROW_NUMBER() OVER (ORDER BY ts_rank_cd(c.fts, query) DESC) AS rank
+        FROM chunk c
+        JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id,
+        plainto_tsquery('english', :query) query
+        WHERE c.fts @@ query
+            AND d.user_id = :user_id
+            AND d.ingestion_status = 'success'
+        ORDER BY ts_rank_cd(c.fts, query) DESC
+        LIMIT :chunks_limit
+        """
+
+    def _chunk_fusion_cte(self) -> str:
+        """Build the chunk-level RRF fusion CTE."""
+        return f"""
+        SELECT
+            COALESCE(s.chunk_id, k.chunk_id) as chunk_id,
+            COALESCE(s.doc_id, k.doc_id) as doc_id,
+            COALESCE(s.virtual_path, k.virtual_path) as virtual_path,
+            COALESCE(1.0 / ({self.k} + s.rank), 0.0) +
+            COALESCE(1.0 / ({self.k} + k.rank), 0.0) AS chunk_score
+        FROM semantic_chunks s
+        FULL OUTER JOIN keyword_chunks k ON s.chunk_id = k.chunk_id
+        ORDER BY chunk_score DESC
+        """
+
+    def _document_aggregation_cte(self) -> str:
+        """Aggregate chunk scores by document with AVG and MAX scores."""
+        return """
+        SELECT
+            doc_id,
+            virtual_path,
+            AVG(chunk_score) as avg_score,
+            MAX(chunk_score) as max_score
+        FROM fused_chunks
+        GROUP BY doc_id, virtual_path
+        """
+
+    def _document_union_cte(self) -> str:
+        """Build the document union CTE combining AVG and MAX ranked documents."""
+        return """
+        SELECT doc_id
+        FROM (
+            SELECT doc_id, ROW_NUMBER() OVER (ORDER BY avg_score DESC) as avg_rank
+            FROM document_scores
+        ) avg_ranked
+        WHERE avg_rank <= :initial_doc_limit
+        UNION
+        SELECT doc_id
+        FROM (
+            SELECT doc_id, ROW_NUMBER() OVER (ORDER BY max_score DESC) as max_rank
+            FROM document_scores
+        ) max_ranked
+        WHERE max_rank <= :initial_doc_limit
+        """
+
+    def _final_select(self) -> str:
+        """Build the final SELECT clause."""
+        return """
+        SELECT
+            fd.doc_id::text as id,
+            ds.virtual_path,
+            ds.avg_score as score
+        FROM final_documents fd
+        INNER JOIN document_scores ds ON fd.doc_id = ds.doc_id
+        ORDER BY ds.avg_score DESC
+        """
+
+    def _build_hybrid_search_query(self) -> str:
+        """Build the complete hybrid search query with chunk-level fusion."""
+        return f"""
+        WITH semantic_chunks AS ({self._semantic_chunks_cte()}),
+             keyword_chunks AS ({self._keyword_chunks_cte()}),
+             fused_chunks AS ({self._chunk_fusion_cte()}),
+             document_scores AS ({self._document_aggregation_cte()}),
+             final_documents AS ({self._document_union_cte()})
+        {self._final_select()}
+        """
+
+    async def search_documents_v2(
+        self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
+    ) -> SearchKnowledgeBaseResponseV2:
+        """
+        Hybrid search with chunking and re-ranking:
+        1) Fetch n relevant documents
+          (i) Fetch k closest semantic chunks to the query embedding
+          (ii) Fetch k closest keyword chunks to the query
+          (iii) Fuse/merge chunks with RRF -> multiple chunks per document with scores
+          (iv) Aggregate across chunks by document with AVG and MAX scores -> top documents
+        2) Fetch full document contents across all chunks from n documents
+        3) Rerank documents with LLM
+        """
+        try:
+            query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
+        except Exception as e:
+            logger.error(f"Failed to embed search query: {e}", exc_info=True)
+            raise HTTPException(
+                status_code=502, detail="Search service temporarily unavailable. Please try again later."
+            )
+
+        # Build the hybrid query using decomposed methods
+        hybrid_query = text(self._build_hybrid_search_query())
+        closest_documents_stmt = await session.execute(
+            hybrid_query,
+            {
+                "query": query.query_text,
+                "query_embedding": query_embedding,
+                "k": self.k,
+                "user_id": user_id,
+                "chunks_limit": self.chunks_limit,
+                "initial_doc_limit": self.initial_doc_limit,
+                "final_doc_limit": query.max_num_documents * 2,
+            },
+        )
+
+        closest_documents = closest_documents_stmt.mappings().all()
+
+        if not closest_documents:
+            logger.info("No documents found in hybrid search")
+            return SearchKnowledgeBaseResponseV2(documents=[])
+
+        documents_with_content = await self._fetch_documents_content_v2(session, closest_documents)
+
+        if not documents_with_content:
+            logger.info("No document content fetched")
+            return SearchKnowledgeBaseResponseV2(documents=[])
+
+        reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
+        ranked_documents = reranked_documents[: query.max_num_documents]
+
+        return SearchKnowledgeBaseResponseV2(documents=ranked_documents)
 
     async def list_documents(
         self,

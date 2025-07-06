@@ -16,12 +16,14 @@ from models.knowledge_base_document import (
     OrderDirection,
     RenameDocumentRequestV2,
     RenameDocumentResponseV2,
+    SearchKnowledgeBaseRequest,
+    SearchKnowledgeBaseResponseV2,
     UploadKnowledgeBaseResponseV2,
 )
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
-from utils.s3 import bucket, s3
+from utils.s3 import bucket
 from utils.users import DBUser
 
 router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes=False)
@@ -191,3 +193,18 @@ async def rename_knowledge_base_file(
     except Exception as e:
         logger.error(f"Unexpected error in rename endpoint: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
+
+
+@router.post("/search", response_model=SearchKnowledgeBaseResponseV2)
+async def search_documents(
+    request: SearchKnowledgeBaseRequest,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Search documents in the knowledge base using hybrid search with the new v2 architecture."""
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        return await knowledge_base_service.search_documents_v2(current_user.id, session, request)
+    except Exception as e:
+        logger.error(f"Error searching documents: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")

@@ -33,8 +33,20 @@ class KnowledgeBaseDocumentResponse(BaseModel):
     content: str
 
 
+class KnowledgeBaseDocumentResponseV2(BaseModel):
+    file_path: str
+    id: str
+    score: float
+    file_name: str
+    content: str
+
+
 class SearchKnowledgeBaseResponse(BaseModel):
     documents: list[KnowledgeBaseDocumentResponse]
+
+
+class SearchKnowledgeBaseResponseV2(BaseModel):
+    documents: list[KnowledgeBaseDocumentResponseV2]
 
 
 class RankedDocuments(BaseModel):
