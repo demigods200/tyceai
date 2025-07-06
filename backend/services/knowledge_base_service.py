@@ -300,34 +300,29 @@ class KnowledgeBaseService:
             # 1. Set virtual path (user-facing path, can have duplicates)
             virtual_path = str(Path(folder_path) / file.filename)
 
-            # 2. Save to database first to get the document ID and S3 key
-            created_document_id, s3_key = await self._save_document_new(document_id, user_id, virtual_path, folder_path)
+            # 2. Use a single transaction for both database and S3 operations
+            async with get_db_session() as session:
+                # Save document metadata (but don't commit yet)
+                created_document_id, s3_key = await self._save_document_new(
+                    session, document_id, user_id, virtual_path, folder_path
+                )
 
-            try:
-                # 3. Upload to S3
-                bucket.put_object(Key=s3_key, Body=file_content)
-            except ClientError as e:
-                # If S3 upload fails, rollback the database record
                 try:
-                    async with get_db_session() as session:
-                        await session.execute(
-                            delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == created_document_id)
-                        )
-                        await session.commit()
-                except Exception as rollback_error:
-                    logger.error(
-                        f"Failed to rollback database record after S3 failure: {rollback_error}", exc_info=True
-                    )
+                    # Upload to S3 - if this fails, the transaction will auto-rollback
+                    bucket.put_object(Key=s3_key, Body=file_content)
+                except ClientError as e:
+                    # Let the transaction auto-rollback by re-raising the exception
+                    error_code = e.response.get("Error", {}).get("Code", "Unknown")
+                    if error_code == "NoSuchBucket":
+                        raise HTTPException(status_code=503, detail="S3 bucket not found")
+                    elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                        raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+                    else:
+                        raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
-                error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                if error_code == "NoSuchBucket":
-                    raise HTTPException(status_code=503, detail="S3 bucket not found")
-                elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                    raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-                else:
-                    raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+                # If we reach here, both operations succeeded - transaction will auto-commit
 
-            # 5. Only after both DB and S3 operations succeed, schedule the background job
+            # 3. Only after both DB and S3 operations succeed, schedule the background job
             file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
 
             job_id = f"{s3_key}-ingestion"
@@ -352,71 +347,70 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
     async def _save_document_new(
-        self, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
+        self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
     ) -> tuple[str, str]:
         """Save document metadata to the new knowledge base document table and return document_id and s3_key."""
-        async with get_db_session() as session:
-            if document_id:
-                # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
-                if folder_path:
-                    s3_key = str(PurePosixPath(str(user_id)) / folder_path / document_id)
-                else:
-                    s3_key = str(PurePosixPath(str(user_id)) / document_id)
+        if document_id:
+            # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
+            if folder_path:
+                s3_key = str(PurePosixPath(str(user_id)) / folder_path / document_id)
+            else:
+                s3_key = str(PurePosixPath(str(user_id)) / document_id)
 
-                document_stmt = insert(KnowledgeBaseDocumentNew).values(
-                    id=document_id,  # Explicitly set the ID
+            document_stmt = insert(KnowledgeBaseDocumentNew).values(
+                id=document_id,  # Explicitly set the ID
+                user_id=user_id,
+                virtual_path=virtual_path,
+                s3_key=s3_key,
+                ingestion_status=IngestionStatus.pending,
+            )
+
+            document_stmt = document_stmt.on_conflict_do_update(
+                index_elements=[KnowledgeBaseDocumentNew.id],  # Conflict on primary key
+                set_=dict(
+                    s3_key=document_stmt.excluded.s3_key,
+                    virtual_path=document_stmt.excluded.virtual_path,
+                    ingestion_status=IngestionStatus.pending,
+                    updated_at=datetime.now(),
+                ),
+            ).returning(KnowledgeBaseDocumentNew.id)
+
+            result = await session.execute(document_stmt)
+            created_document_id = result.scalar()
+        else:
+            # For new documents, first insert to get auto-generated ID
+            document_stmt = (
+                insert(KnowledgeBaseDocumentNew)
+                .values(
                     user_id=user_id,
                     virtual_path=virtual_path,
-                    s3_key=s3_key,
+                    s3_key="",  # Temporary empty value
                     ingestion_status=IngestionStatus.pending,
                 )
+                .returning(KnowledgeBaseDocumentNew.id)
+            )
 
-                document_stmt = document_stmt.on_conflict_do_update(
-                    index_elements=[KnowledgeBaseDocumentNew.id],  # Conflict on primary key
-                    set_=dict(
-                        s3_key=document_stmt.excluded.s3_key,
-                        virtual_path=document_stmt.excluded.virtual_path,
-                        ingestion_status=IngestionStatus.pending,
-                        updated_at=datetime.now(),
-                    ),
-                ).returning(KnowledgeBaseDocumentNew.id)
+            result = await session.execute(document_stmt)
+            created_document_id = result.scalar()
 
-                result = await session.execute(document_stmt)
-                created_document_id = result.scalar()
+            # Generate S3 key using the new document ID (no extension)
+            if folder_path:
+                s3_key = str(PurePosixPath(str(user_id)) / folder_path / str(created_document_id))
             else:
-                # For new documents, first insert to get auto-generated ID
-                document_stmt = (
-                    insert(KnowledgeBaseDocumentNew)
-                    .values(
-                        user_id=user_id,
-                        virtual_path=virtual_path,
-                        s3_key="",  # Temporary empty value
-                        ingestion_status=IngestionStatus.pending,
-                    )
-                    .returning(KnowledgeBaseDocumentNew.id)
-                )
+                s3_key = str(PurePosixPath(str(user_id)) / str(created_document_id))
 
-                result = await session.execute(document_stmt)
-                created_document_id = result.scalar()
+            # Update the record with the actual S3 key
+            await session.execute(
+                update(KnowledgeBaseDocumentNew)
+                .where(KnowledgeBaseDocumentNew.id == created_document_id)
+                .values(s3_key=s3_key)
+            )
 
-                # Generate S3 key using the new document ID (no extension)
-                if folder_path:
-                    s3_key = str(PurePosixPath(str(user_id)) / folder_path / str(created_document_id))
-                else:
-                    s3_key = str(PurePosixPath(str(user_id)) / str(created_document_id))
+        if not created_document_id:
+            raise HTTPException(status_code=500, detail="Failed to save document metadata")
 
-                # Update the record with the actual S3 key
-                await session.execute(
-                    update(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.id == created_document_id)
-                    .values(s3_key=s3_key)
-                )
-
-            if not created_document_id:
-                raise HTTPException(status_code=500, detail="Failed to save document metadata")
-
-            logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
-            return str(created_document_id), s3_key
+        logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
+        return str(created_document_id), s3_key
 
     async def _save_chunks_new(
         self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]
