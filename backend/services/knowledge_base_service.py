@@ -25,6 +25,7 @@ from db.session import get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
     DocumentListItemResponseV2,
+    ListByPathItemResponse,
     ListDocumentsResponse,
     ListDocumentsResponseV2,
     ListDocumentsSortBy,
@@ -1172,6 +1173,57 @@ I provided you with the full markdown contents of several documents that an exte
             documents.append(DocumentListItemResponseV2(**doc_dict))
 
         return documents
+
+    async def list_by_path_v2(
+        self,
+        user_id: UUID,
+        session: AsyncSession,
+        path: str,
+        include_folders: bool = True,
+    ) -> list[ListByPathItemResponse]:
+        """Lists files and folders in a specific path (non-recursive)."""
+
+        query_path = PurePosixPath(path)
+
+        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+
+        # Filter documents that are children of this path
+        stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.startswith(f"{query_path}/"))
+
+        if not include_folders:
+            stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)
+
+        result = await session.execute(stmt)
+        documents = result.scalars().all()
+
+        items = []
+        for doc in documents:
+            doc_path = PurePosixPath(doc.virtual_path.rstrip("/"))
+
+            if doc_path == query_path:
+                continue
+
+            # Check if doc_path is exactly one level deeper than query_path
+            try:
+                relative_path = doc_path.relative_to(query_path)
+                if len(relative_path.parts) > 1:
+                    continue  # Skip nested items
+                item_name = str(relative_path)
+            except ValueError:
+                continue  # doc_path is not under query_path
+
+            items.append(
+                ListByPathItemResponse(
+                    name=item_name,
+                    path=doc.virtual_path,
+                    uploadDate=doc.updated_at.isoformat() if doc.updated_at else None,
+                    size=0,  # We don't store file size in the database
+                    isFolder=doc.is_folder,
+                    isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                )
+            )
+
+        return items
 
     async def rename_document(
         self,

@@ -11,6 +11,8 @@ from db.session import DatabaseSession
 from models.knowledge_base_document import (
     CreateFolderRequestV2,
     CreateFolderResponseV2,
+    ListByPathRequest,
+    ListByPathResponse,
     ListDocumentsResponseV2,
     ListDocumentsSortBy,
     OrderDirection,
@@ -166,6 +168,24 @@ async def list_documents(
         return ListDocumentsResponseV2(documents=documents)
     except Exception as e:
         logger.error(f"Error listing documents: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to list documents")
+
+
+@router.get("/list-by-path", response_model=ListByPathResponse)
+async def list_by_path(request: ListByPathRequest, current_user: DBUser, session: DatabaseSession):
+    """List files and folders in the specified path from the knowledge base (non-recursive)."""
+    try:
+        knowledge_base_service = KnowledgeBaseService()
+        documents = await knowledge_base_service.list_by_path_v2(
+            user_id=current_user.id,
+            session=session,
+            path=request.path,
+            include_folders=request.include_folders,
+        )
+
+        return ListByPathResponse(documents=documents)
+    except Exception as e:
+        logger.error(f"Error listing documents by path '{request.path}': {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to list documents")
 
 
