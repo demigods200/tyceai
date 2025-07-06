@@ -49,17 +49,13 @@ class KnowledgeBaseService:
         self,
         file_extraction: FileExtraction | None = None,
         k: int = 60,
-        initial_doc_limit: int = 20,
-        chunks_limit: int = 100,
+        chunks_limit: int = 50,
     ):
         if not file_extraction:
             file_extraction = FileExtraction()
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
-        self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic search method
-        self.initial_doc_limit = (
-            initial_doc_limit  # number of results to fetch from keyword and semantic search separately
-        )
+        self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
@@ -771,7 +767,7 @@ class KnowledgeBaseService:
 {{ query }}
 </query>
 
-I provided you with the full markdown contents of several documents that an external system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+I provided you with the full markdown contents of several documents that an external search system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
 
@@ -872,7 +868,7 @@ I provided you with the full markdown contents of several documents that an exte
                 "k": self.k,
                 "user_id": user_id + "/%",
                 "chunks_limit": self.chunks_limit,
-                "initial_doc_limit": self.initial_doc_limit,
+                "initial_doc_limit": 20,
                 "final_doc_limit": query.max_num_documents * 2,
             },
         )
@@ -939,7 +935,7 @@ I provided you with the full markdown contents of several documents that an exte
         return documents_with_content
 
     def _semantic_chunks_cte(self) -> str:
-        """Build the semantic chunks CTE for finding closest chunks by embedding similarity."""
+        """Find closest chunks by cosine distance."""
         return """
         SELECT
             c.id as chunk_id,
@@ -955,7 +951,7 @@ I provided you with the full markdown contents of several documents that an exte
         """
 
     def _keyword_chunks_cte(self) -> str:
-        """Build the keyword chunks CTE for finding best chunks by FTS ranking."""
+        """Find best chunks by based on Full Text Search."""
         return """
         SELECT
             c.id as chunk_id,
@@ -972,8 +968,8 @@ I provided you with the full markdown contents of several documents that an exte
         LIMIT :chunks_limit
         """
 
-    def _chunk_fusion_cte(self) -> str:
-        """Build the chunk-level RRF fusion CTE."""
+    def _chunk_fusion_rrf_cte(self) -> str:
+        """Fuse chunks from semantic and keyword search with RRF."""
         return f"""
         SELECT
             COALESCE(s.chunk_id, k.chunk_id) as chunk_id,
@@ -986,8 +982,9 @@ I provided you with the full markdown contents of several documents that an exte
         ORDER BY chunk_score DESC
         """
 
-    def _document_aggregation_cte(self) -> str:
-        """Aggregate chunk scores by document with AVG and MAX scores."""
+    def _document_scores_cte(self) -> str:
+        """Aggregate chunk scores by document with AVG and MAX scores.
+        AVG and MAX are independent of the length of the document."""
         return """
         SELECT
             doc_id,
@@ -999,7 +996,7 @@ I provided you with the full markdown contents of several documents that an exte
         """
 
     def _document_union_cte(self) -> str:
-        """Build the document union CTE combining AVG and MAX ranked documents."""
+        """Combine AVG and MAX ranked documents into a single set of top documents using UNION."""
         return """
         SELECT doc_id
         FROM (
@@ -1017,7 +1014,7 @@ I provided you with the full markdown contents of several documents that an exte
         """
 
     def _final_select(self) -> str:
-        """Build the final SELECT clause."""
+        """Select the final documents with their scores."""
         return """
         SELECT
             fd.doc_id::text as id,
@@ -1029,12 +1026,12 @@ I provided you with the full markdown contents of several documents that an exte
         """
 
     def _build_hybrid_search_query(self) -> str:
-        """Build the complete hybrid search query with chunk-level fusion."""
+        """Build the complete hybrid search query from CTEs."""
         return f"""
         WITH semantic_chunks AS ({self._semantic_chunks_cte()}),
              keyword_chunks AS ({self._keyword_chunks_cte()}),
-             fused_chunks AS ({self._chunk_fusion_cte()}),
-             document_scores AS ({self._document_aggregation_cte()}),
+             fused_chunks AS ({self._chunk_fusion_rrf_cte()}),
+             document_scores AS ({self._document_scores_cte()}),
              final_documents AS ({self._document_union_cte()})
         {self._final_select()}
         """
@@ -1070,8 +1067,10 @@ I provided you with the full markdown contents of several documents that an exte
                 "k": self.k,
                 "user_id": user_id,
                 "chunks_limit": self.chunks_limit,
-                "initial_doc_limit": self.initial_doc_limit,
-                "final_doc_limit": query.max_num_documents * 2,
+                "initial_doc_limit": max(
+                    3, query.max_num_documents * 2
+                ),  # number of documents to fetch from keyword and semantic search separately
+                "final_doc_limit": max(3, query.max_num_documents * 2),
             },
         )
 
