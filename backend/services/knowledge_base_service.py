@@ -1428,7 +1428,7 @@ I provided you with the full markdown contents of several documents that an exte
         found_ids = {str(doc.id) for doc in documents}
         missing_ids = set(document_ids) - found_ids
         if missing_ids:
-            logger.error(f"Some documents not found: {', '.join(missing_ids)}")
+            logger.error(f"Some documents not found: [{', '.join(missing_ids)}]")
 
         if len(documents) == 1:
             doc = documents[0]

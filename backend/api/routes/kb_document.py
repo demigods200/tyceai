@@ -1,4 +1,5 @@
 import logging
+from pathlib import Path
 from typing import Annotated
 
 from botocore.exceptions import ClientError
@@ -20,6 +21,7 @@ from models.knowledge_base_document import (
     SearchKnowledgeBaseResponseV2,
     UploadKnowledgeBaseResponseV2,
 )
+from models.s3 import S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
@@ -29,6 +31,49 @@ from utils.users import DBUser
 router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes=False)
 
 logger = logging.getLogger(__name__)
+
+
+def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOCUMENTS) -> str:
+    """
+    Validate and normalize a knowledge base path.
+
+    This function ensures that:
+    1. The path is within the allowed parent folder
+    2. No path traversal attacks (../, /)
+    3. Proper path normalization
+    """
+    if not path:
+        logger.error(f"Path is empty!")
+        return S3Folder.DOCUMENTS
+
+    path = path.strip()
+
+    # Check for absolute paths (security risk)
+    if path.startswith("/"):
+        raise HTTPException(
+            status_code=400, detail="Absolute paths are not allowed. Use relative paths within the documents folder."
+        )
+
+    # Normalize the path
+    try:
+        normalized_path = Path(path)
+        path_str = str(normalized_path)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=f"Invalid path format: {str(e)}")
+
+    # Check for path traversal attempts
+    if ".." in path_str:
+        raise HTTPException(
+            status_code=400, detail="Path traversal attempts (..) are not allowed for security reasons."
+        )
+
+    # Ensure path is within the allowed parent folder
+    if not path_str.startswith(allowed_parent_folder):
+        if path_str == "." or not path_str:
+            return allowed_parent_folder
+        raise HTTPException(status_code=400, detail=f"Path must be within the allowable folders!")
+
+    return path_str
 
 
 @router.post("/", response_model=UploadKnowledgeBaseResponseV2)
@@ -43,13 +88,15 @@ async def upload_knowledge_base_file(
     file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
     if not file_extraction_service:
         logger.error("FileExtraction service not found in app state during upload.")
-    logger.info(f"Uploading file to S3 and ingesting into the database: {path}")
+
+    validated_path = validate_documents_path(path)
+    logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
 
     kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
     document_id, virtual_path = await kb_service.upload_and_ingest_document_new(
         document_id=document_id,
         user_id=current_user.id,
-        folder_path=path,
+        folder_path=validated_path,
         file=file,
     )
     return {"document_id": document_id, "file_path": virtual_path}
@@ -62,10 +109,12 @@ async def create_folder(
 ):
     """Create a folder in the knowledge base.
     TODO: add recursive option to create parent folders if they don't exist."""
+    validated_path = validate_documents_path(request.path)
+
     knowledge_base_service = KnowledgeBaseService()
     folder_id, virtual_path = await knowledge_base_service.create_folder_v2(
         user_id=current_user.id,
-        path=request.path,
+        path=validated_path,
     )
 
     return CreateFolderResponseV2(folder_id=folder_id, virtual_path=virtual_path)
@@ -158,11 +207,13 @@ async def list_documents(
 @router.get("/list-by-path", response_model=ListByPathResponse)
 async def list_by_path(request: ListByPathRequest, current_user: DBUser, session: DatabaseSession):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
+    validated_path = validate_documents_path(request.path)
+
     knowledge_base_service = KnowledgeBaseService()
     documents = await knowledge_base_service.list_by_path_v2(
         user_id=current_user.id,
         session=session,
-        path=request.path,
+        path=validated_path,
         include_folders=request.include_folders,
     )
 
@@ -178,14 +229,16 @@ async def rename_knowledge_base_file(
     """
     Renames a knowledge base document file (including extension) or folder in S3 and updates the database record(s).
     """
+    validated_new_path = validate_documents_path(request.new_virtual_path)
+
     knowledge_base_service = KnowledgeBaseService()
     await knowledge_base_service.rename_document_v2(
         session=session,
         user_id=current_user.id,
         document_id=request.document_id,
-        new_virtual_path=request.new_virtual_path,
+        new_virtual_path=validated_new_path,
     )
-    return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=request.new_virtual_path)
+    return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=validated_new_path)
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponseV2)
