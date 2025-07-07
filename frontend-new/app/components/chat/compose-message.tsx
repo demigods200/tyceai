@@ -31,7 +31,7 @@ import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import GoogleDrivePicker from "@/components/file-manager/GoogleDrivePicker"
+import GoogleDrivePicker from "@/components/file-manager/GoogleDrivePicker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Textarea } from "@/components/ui/textarea"
 import { getFormattedHTML } from "@/lib/aiEditUtils"

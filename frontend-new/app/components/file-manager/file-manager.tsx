@@ -30,7 +30,7 @@ import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
-import GoogleDrivePicker from "@/components/file-manager/GoogleDrivePicker"
+import GoogleDrivePicker from "@/components/file-manager/GoogleDrivePicker.client"
 import { Button } from "@/components/ui/button"
 import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
