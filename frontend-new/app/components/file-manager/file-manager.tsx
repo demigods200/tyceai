@@ -47,8 +47,10 @@ import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ImportProgress from "./import-progress"
 import UploadProgress from "./upload-progress"
+import useUser from "@/hooks/use-user"
 
 export default function FileManager() {
+  const user = useUser()
   const location = useLocation()
   const pathname = location.pathname
   const queryClient = useQueryClient()
@@ -163,7 +165,16 @@ export default function FileManager() {
                   if (token) {
                     setShowGoogleDrive(true)
                   } else {
-                    window.location.assign("/drive?next=" + window.location.toString())
+                    const res = await apiClient
+                      .get("google/", { searchParams: { next: window.location.toString() }, credentials: "include" })
+                      .json<{ auth_url: string }>()
+                    // set cookies using js
+                    const expiry = dayjs().add(30, "minutes").toDate().toUTCString()
+                    const next = new URL(window.location.toString())
+                    next.searchParams.set("drive", "")
+                    document.cookie = `user_id=${user?.id}; expires=${expiry}; Path=/; SameSite=lax`
+                    document.cookie = `next=${next.toString()}; expires=${expiry}; Path=/; SameSite=lax`
+                    window.location.assign(res.auth_url)
                   }
                 }}>
                 <IconBrandGoogleDrive />
