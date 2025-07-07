@@ -634,6 +634,9 @@ class KnowledgeBaseService:
 
             # Generate S3 key (includes user_id and ends with "/")
             s3_key = str(PurePosixPath(str(user_id)) / virtual_path)
+            # PurePosixPath normalizes and removes trailing slashes, so we need to add it back for folders
+            if not s3_key.endswith("/"):
+                s3_key += "/"
 
             # Create folder entry in database
             async with get_db_session() as session:
