@@ -7,10 +7,11 @@ import tsconfigPaths from "vite-tsconfig-paths"
 const sentryConfig: SentryReactRouterBuildOptions = {
   org: "tyce-cs",
   project: "javascript-nextjs",
-  authToken: import.meta.env.SENTRY_AUTH_TOKEN,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
   reactComponentAnnotation: {
     enabled: true,
   },
+  telemetry: false
 }
 
 export default defineConfig((config) => ({
@@ -26,4 +27,5 @@ export default defineConfig((config) => ({
   define: {
     global: {},
   },
+  sentryConfig
 }))
