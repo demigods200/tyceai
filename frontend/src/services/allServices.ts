@@ -138,10 +138,72 @@ export async function uploadToKnowledgeBase(
   return response
 }
 
+export async function uploadToKnowledgeBaseV2(
+  file: File,
+  path: string,
+  onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
+  documentId: string | null = null,
+  force = false, // force doesn't rename files on conflicts it overwrites them
+) {
+  const formData = new FormData()
+  formData.append("file", file)
+  formData.append("path", path)
+  if (documentId) {
+    formData.append("document_id", documentId)
+  }
+  const abortController = new AbortController()
+  onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
+  const response = await apiClient
+    .post("kb-document", {
+      searchParams: { force },
+      body: formData,
+      timeout: 30000,
+      signal: abortController.signal,
+    })
+    .json<{ file_path: string }>()
+  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
+  return response
+}
+
 export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
   return apiClient.delete(`knowledge-base-document/${encodeURIComponent(path)}`, {
     searchParams: { is_folder: isFolder },
   })
+}
+
+export function deleteFileFromKnowledgeBaseV2(documentId: string) {
+  return apiClient.delete(`kb-document/${documentId}`)
+}
+
+export async function createFolderV2(path: string, folderName: string) {
+  const response = await apiClient.post("kb-document/folder", {
+    json: {
+      path: path,
+      folder_name: folderName,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to create folder")
+  }
+
+  return response.json<{ folder_id: string; virtual_path: string }>()
+}
+
+export async function renameInKnowledgeBase(oldKey: string, newKey: string, isFolder: boolean = false) {
+  const response = await apiClient.post("knowledge-base-document/rename", {
+    json: {
+      old_key: oldKey,
+      new_key: newKey,
+      is_folder: isFolder,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to rename file")
+  }
+
+  return response.text()
 }
 
 export async function getDownloadUrl(key: string, view = false) {

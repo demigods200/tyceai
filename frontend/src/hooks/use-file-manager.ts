@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from "react"
 import { usePathname } from "next/navigation"
-import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
+import {
+  deleteFileFromKnowledgeBase,
+  renameInKnowledgeBase,
+  S3FolderExtensions,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
@@ -221,6 +226,61 @@ export function useFileManager({
     }
   }
 
+  const handleRename = async (oldPath: string, newName: string) => {
+    try {
+      // Find the file to determine if it's a folder
+      const fileToRename = files?.find((file) => file.path === oldPath)
+      const isFolder = fileToRename?.isFolder || false
+
+      // Extract the directory path and construct the new path
+      const pathParts = oldPath.split("/")
+      const oldFileName = pathParts.pop()
+      const directoryPath = pathParts.join("/")
+      const newPath = directoryPath ? `${directoryPath}/${newName}` : newName
+
+      await renameInKnowledgeBase(oldPath, newPath, isFolder)
+
+      // Update the local state optimistically
+      queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
+        files.map((file) =>
+          file.path === oldPath
+            ? {
+                ...file,
+                path: newPath,
+                name: newName,
+              }
+            : file,
+        ),
+      )
+
+      // Refetch to ensure consistency
+      await refetchFiles()
+
+      // Invalidate related queries
+      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+
+      toast.success("Success", {
+        description: `${isFolder ? "Folder" : "File"} renamed to ${newName}`,
+        dismissible: true,
+      })
+    } catch (error) {
+      console.error("Error renaming file:", error)
+
+      let description = error.message
+      if (error.response) {
+        try {
+          const data = await error.response.json()
+          description = data.detail || description
+        } catch (e) {}
+      }
+
+      toast.error("Rename failed", {
+        description: description || "Could not rename the file.",
+        dismissible: true,
+      })
+    }
+  }
+
   const resetFileProgress = () => {
     setUploadProgress([])
   }
@@ -233,5 +293,6 @@ export function useFileManager({
     createFolder,
     handleFileUpload,
     handleDelete,
+    handleRename,
   }
 }
