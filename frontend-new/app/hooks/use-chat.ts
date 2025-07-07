@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import type { ChatMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
-import * as Sentry from "@sentry/react"
+import * as Sentry from "@sentry/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 
 import { applyPatch } from "@/lib/jsonpatch"

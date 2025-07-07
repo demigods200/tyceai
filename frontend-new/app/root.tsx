@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-router"
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router"
 
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
@@ -85,20 +86,41 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (isRouteErrorResponse(error)) {
     message = error.status === 404 ? "404" : "Error"
     details = error.status === 404 ? "The requested page could not be found." : error.statusText || details
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message
-    stack = error.stack
+  } else if (error && error instanceof Error) {
+    Sentry.captureException(error)
+    if (import.meta.env.DEV) {
+      details = error.message
+      stack = error.stack
+    }
+  }
+
+  if (import.meta.env.DEV) {
+    return (
+      <main className="pt-16 p-4 container mx-auto">
+        <h1>{message}</h1>
+        <p>{details}</p>
+        {stack && (
+          <pre className="w-full p-4 overflow-x-auto">
+            <code>{stack}</code>
+          </pre>
+        )}
+      </main>
+    )
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
-          <code>{stack}</code>
-        </pre>
-      )}
+    <main className="flex flex-col items-center justify-center min-h-screen">
+      <div className="bg-white shadow-lg rounded-xl p-8 flex flex-col items-center max-w-md w-full">
+        <h1 className="text-2xl font-bold mb-2 text-gray-800">Something went wrong</h1>
+        <p className="mb-6 text-center text-gray-600">
+          Our team has been notified. Please try again if the issue persists.
+        </p>
+        <button
+          className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded transition-colors font-medium"
+          onClick={() => window.location.reload()}>
+          Reload page
+        </button>
+      </div>
     </main>
   )
 }

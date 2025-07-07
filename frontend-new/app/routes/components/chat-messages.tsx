@@ -1,5 +1,3 @@
-"use client"
-
 import { useEffect, useRef, useState } from "react"
 import type { ChatMessage } from "@/types/chat"
 import { IconArrowDown } from "@tabler/icons-react"

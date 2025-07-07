@@ -1,5 +1,3 @@
-"use client"
-
 import { useMemo, useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"

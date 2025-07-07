@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import * as Sentry from "@sentry/react"
+import * as Sentry from "@sentry/react-router"
 import { type User } from "@supabase/auth-js"
 import { usePostHog } from "posthog-js/react"
 

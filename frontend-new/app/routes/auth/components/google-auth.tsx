@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { S3Folder } from "@/services/allServices"
-import * as Sentry from "@sentry/react"
+import * as Sentry from "@sentry/react-router"
 import { useLocation, useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"

@@ -1,5 +1,3 @@
-"use client"
-
 import React from "react"
 import * as Switch from "@radix-ui/react-switch"
 import { IconFile } from "@tabler/icons-react"

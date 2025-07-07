@@ -1,5 +1,3 @@
-"use client"
-
 import { Fragment, useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"

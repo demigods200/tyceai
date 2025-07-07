@@ -1,5 +1,3 @@
-"use client"
-
 import { S3Folder } from "@/services/allServices"
 import { generateSlug } from "random-word-slugs"
 

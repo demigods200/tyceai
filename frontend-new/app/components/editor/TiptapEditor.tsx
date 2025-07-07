@@ -1,5 +1,3 @@
-"use client"
-
 import { EditorConsumer, EditorContent, EditorContext, useEditor } from "@tiptap/react"
 
 import { cn } from "@/lib/utils"

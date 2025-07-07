@@ -1,7 +1,5 @@
-"use client"
-
 import { useState } from "react"
-import * as Sentry from "@sentry/react"
+import * as Sentry from "@sentry/react-router"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate } from "react-router"

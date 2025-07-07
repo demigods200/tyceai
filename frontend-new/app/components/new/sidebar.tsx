@@ -1,5 +1,3 @@
-"use client"
-
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"

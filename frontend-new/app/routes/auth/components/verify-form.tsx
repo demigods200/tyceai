@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { S3Folder } from "@/services/allServices"
 
-import * as Sentry from "@sentry/react"
+import * as Sentry from "@sentry/react-router"
 import { createClient } from "@/lib/supabase/client"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"

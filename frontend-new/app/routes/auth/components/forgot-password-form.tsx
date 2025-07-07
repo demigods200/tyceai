@@ -1,6 +1,4 @@
-"use client"
-
-import * as Sentry from "@sentry/react"
+import * as Sentry from "@sentry/react-router"
 import { createClient } from "@/lib/supabase/client"
 import { IconLoader2, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"

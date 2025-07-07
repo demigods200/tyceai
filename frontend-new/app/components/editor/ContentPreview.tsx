@@ -1,5 +1,3 @@
-"use client"
-
 import { useState } from "react"
 import { useCurrentEditor } from "@tiptap/react"
 

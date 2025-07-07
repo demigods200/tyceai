@@ -1,5 +1,3 @@
-"use client"
-
 import { Spinner } from "./spinner"
 
 const LoadingOverlay: React.FC<{ text?: string }> = ({ text = "Loading..." }) => {
