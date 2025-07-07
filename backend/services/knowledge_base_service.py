@@ -5,7 +5,7 @@ import time
 import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from uuid import UUID
 
 import boto3
@@ -356,9 +356,9 @@ class KnowledgeBaseService:
         if document_id:
             # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
             if folder_path:
-                s3_key = str(PurePosixPath(str(user_id)) / folder_path / document_id)
+                s3_key = str(Path(str(user_id)) / folder_path / document_id)
             else:
-                s3_key = str(PurePosixPath(str(user_id)) / document_id)
+                s3_key = str(Path(str(user_id)) / document_id)
 
             document_stmt = insert(KnowledgeBaseDocumentNew).values(
                 id=document_id,  # Explicitly set the ID
@@ -398,9 +398,9 @@ class KnowledgeBaseService:
 
             # Generate S3 key using the new document ID (no extension)
             if folder_path:
-                s3_key = str(PurePosixPath(str(user_id)) / folder_path / str(created_document_id))
+                s3_key = str(Path(str(user_id)) / folder_path / str(created_document_id))
             else:
-                s3_key = str(PurePosixPath(str(user_id)) / str(created_document_id))
+                s3_key = str(Path(str(user_id)) / str(created_document_id))
 
             # Update the record with the actual S3 key
             await session.execute(
@@ -633,8 +633,8 @@ class KnowledgeBaseService:
             virtual_path = path  # The path already contains the full folder path
 
             # Generate S3 key (includes user_id and ends with "/")
-            s3_key = str(PurePosixPath(str(user_id)) / virtual_path)
-            # PurePosixPath normalizes and removes trailing slashes, so we need to add it back for folders
+            s3_key = str(Path(str(user_id)) / virtual_path)
+            # Path normalizes and removes trailing slashes, so we need to add it back for folders
             if not s3_key.endswith("/"):
                 s3_key += "/"
 
@@ -1163,7 +1163,7 @@ I provided you with the full markdown contents of several documents that an exte
         documents = []
         for doc in documents_orm:
             # Derive file_name from virtual_path using pathlib
-            file_name = PurePosixPath(doc.virtual_path.rstrip("/")).name
+            file_name = Path(doc.virtual_path.rstrip("/")).name
 
             doc_dict = {
                 "id": str(doc.id),
@@ -1188,7 +1188,7 @@ I provided you with the full markdown contents of several documents that an exte
     ) -> list[ListByPathItemResponse]:
         """Lists files and folders in a specific path (non-recursive)."""
 
-        query_path = PurePosixPath(path)
+        query_path = Path(path)
 
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
@@ -1203,7 +1203,7 @@ I provided you with the full markdown contents of several documents that an exte
 
         items = []
         for doc in documents:
-            doc_path = PurePosixPath(doc.virtual_path.rstrip("/"))
+            doc_path = Path(doc.virtual_path.rstrip("/"))
 
             if doc_path == query_path:
                 continue
@@ -1437,7 +1437,7 @@ I provided you with the full markdown contents of several documents that an exte
                 s3_response = file_obj.get()
                 file_content = s3_response["Body"].read()
                 content_type = s3_response.get("ContentType", "application/octet-stream")
-                filename = PurePosixPath(doc.virtual_path).name
+                filename = Path(doc.virtual_path).name
 
                 return file_content, content_type, filename
             except Exception as e:
@@ -1452,7 +1452,7 @@ I provided you with the full markdown contents of several documents that an exte
                     file_obj = bucket.Object(doc.s3_key)
                     s3_response = file_obj.get()
                     file_content = s3_response["Body"].read()
-                    filename = PurePosixPath(doc.virtual_path).name
+                    filename = Path(doc.virtual_path).name
                     archive.writestr(filename, file_content)
                 except Exception as e:
                     logger.error(f"Error adding document {doc.id} to ZIP: {str(e)}", exc_info=True)
