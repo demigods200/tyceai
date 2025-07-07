@@ -94,7 +94,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     }
   }
 
-  if (import.meta.env.DEV) {
+  if (true) {
     return (
       <main className="pt-16 p-4 container mx-auto">
         <h1>{message}</h1>
