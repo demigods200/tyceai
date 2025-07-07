@@ -16,6 +16,25 @@ services:
           path: ./frontend/package-lock.json
     network_mode: host
 
+  frontend-new:
+    build:
+      context: frontend-new
+      dockerfile: local.Dockerfile
+    depends_on:
+      - backend
+    env_file:
+      - ./frontend-new/.env.local
+    volumes:
+      - ./frontend-new/.react-router:/app/.react-router
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend-new
+          target: /app
+        - action: rebuild
+          path: ./frontend-new/package-lock.json
+    network_mode: host
+
   backend:
     build:
       context: backend
