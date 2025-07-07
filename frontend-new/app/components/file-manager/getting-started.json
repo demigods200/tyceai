@@ -1,0 +1,20 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "page",
+      "attrs": {
+        "marginTop": 2.54,
+        "marginBottom": 2.54,
+        "marginLeft": 2.54,
+        "marginRight": 2.54
+      },
+      "content": [
+        {
+          "type": "paragraph",
+          "content": []
+        }
+      ]
+    }
+  ]
+}
