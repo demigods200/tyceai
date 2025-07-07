@@ -1,16 +1,14 @@
-import io
 import logging
-import zipfile
 from typing import Annotated
 
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 
-from config import settings
 from db.session import DatabaseSession
 from models.knowledge_base_document import (
     CreateFolderRequestV2,
     CreateFolderResponseV2,
+    DownloadDocumentRequestV2,
     ListByPathRequest,
     ListByPathResponse,
     ListDocumentsResponseV2,
@@ -48,17 +46,13 @@ async def upload_knowledge_base_file(
     logger.info(f"Uploading file to S3 and ingesting into the database: {path}")
 
     kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
-    try:
-        document_id, virtual_path = await kb_service.upload_and_ingest_document_new(
-            document_id=document_id,
-            user_id=current_user.id,
-            folder_path=path,
-            file=file,
-        )
-        return {"document_id": document_id, "file_path": virtual_path}
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Unexpected error during upload")
+    document_id, virtual_path = await kb_service.upload_and_ingest_document_new(
+        document_id=document_id,
+        user_id=current_user.id,
+        folder_path=path,
+        file=file,
+    )
+    return {"document_id": document_id, "file_path": virtual_path}
 
 
 @router.post("/folder", response_model=CreateFolderResponseV2)
@@ -68,19 +62,13 @@ async def create_folder(
 ):
     """Create a folder in the knowledge base.
     TODO: add recursive option to create parent folders if they don't exist."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        folder_id, virtual_path = await knowledge_base_service.create_folder_v2(
-            user_id=current_user.id,
-            path=request.path,
-        )
+    knowledge_base_service = KnowledgeBaseService()
+    folder_id, virtual_path = await knowledge_base_service.create_folder_v2(
+        user_id=current_user.id,
+        path=request.path,
+    )
 
-        return CreateFolderResponseV2(folder_id=folder_id, virtual_path=virtual_path)
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Unexpected error in create folder endpoint: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="An unexpected error occurred during folder creation.")
+    return CreateFolderResponseV2(folder_id=folder_id, virtual_path=virtual_path)
 
 
 @router.delete("/{document_id}")
@@ -154,39 +142,31 @@ async def list_documents(
 ):
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
-    try:
-        documents = await knowledge_base_service.list_documents_v2(
-            user_id=current_user.id,
-            session=session,
-            sort_by=sort_by,
-            order=order,
-            limit=limit,
-            include_folders=include_folders,
-            include_pending=include_pending,
-        )
+    documents = await knowledge_base_service.list_documents_v2(
+        user_id=current_user.id,
+        session=session,
+        sort_by=sort_by,
+        order=order,
+        limit=limit,
+        include_folders=include_folders,
+        include_pending=include_pending,
+    )
 
-        return ListDocumentsResponseV2(documents=documents)
-    except Exception as e:
-        logger.error(f"Error listing documents: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to list documents")
+    return ListDocumentsResponseV2(documents=documents)
 
 
 @router.get("/list-by-path", response_model=ListByPathResponse)
 async def list_by_path(request: ListByPathRequest, current_user: DBUser, session: DatabaseSession):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        documents = await knowledge_base_service.list_by_path_v2(
-            user_id=current_user.id,
-            session=session,
-            path=request.path,
-            include_folders=request.include_folders,
-        )
+    knowledge_base_service = KnowledgeBaseService()
+    documents = await knowledge_base_service.list_by_path_v2(
+        user_id=current_user.id,
+        session=session,
+        path=request.path,
+        include_folders=request.include_folders,
+    )
 
-        return ListByPathResponse(documents=documents)
-    except Exception as e:
-        logger.error(f"Error listing documents by path '{request.path}': {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to list documents")
+    return ListByPathResponse(documents=documents)
 
 
 @router.post("/rename", response_model=RenameDocumentResponseV2)
@@ -199,20 +179,13 @@ async def rename_knowledge_base_file(
     Renames a knowledge base document file (including extension) or folder in S3 and updates the database record(s).
     """
     knowledge_base_service = KnowledgeBaseService()
-    try:
-        await knowledge_base_service.rename_document_v2(
-            session=session,
-            user_id=current_user.id,
-            document_id=request.document_id,
-            new_virtual_path=request.new_virtual_path,
-        )
-        return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=request.new_virtual_path)
-    except HTTPException as http_exc:
-        # Re-raise HTTPExceptions raised by the service
-        raise http_exc
-    except Exception as e:
-        logger.error(f"Unexpected error in rename endpoint: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail="An unexpected error occurred during file renaming.")
+    await knowledge_base_service.rename_document_v2(
+        session=session,
+        user_id=current_user.id,
+        document_id=request.document_id,
+        new_virtual_path=request.new_virtual_path,
+    )
+    return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=request.new_virtual_path)
 
 
 @router.post("/search", response_model=SearchKnowledgeBaseResponseV2)
@@ -223,8 +196,31 @@ async def search_documents(
 ):
     """Search documents in the knowledge base using hybrid search with the new v2 architecture."""
     knowledge_base_service = KnowledgeBaseService()
-    try:
-        return await knowledge_base_service.search_documents_v2(current_user.id, session, request)
-    except Exception as e:
-        logger.error(f"Error searching documents: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Failed to search documents: {str(e)}")
+    return await knowledge_base_service.search_documents_v2(current_user.id, session, request)
+
+
+@router.post("/download")
+async def download_document(
+    request_body: DownloadDocumentRequestV2,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Download one or more documents by their IDs. Returns a single file or a ZIP archive."""
+    document_ids = request_body.document_ids
+
+    if not document_ids:
+        return Response()
+
+    knowledge_base_service = KnowledgeBaseService()
+    file_content, content_type, filename = await knowledge_base_service.download_documents_v2(
+        user_id=current_user.id,
+        session=session,
+        document_ids=document_ids,
+    )
+
+    headers = {"Content-Disposition": f"attachment; filename={filename}"}
+    return Response(
+        file_content,
+        media_type=content_type,
+        headers=headers,
+    )

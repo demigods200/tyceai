@@ -1,6 +1,8 @@
 import asyncio
+import io
 import logging
 import time
+import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path, PurePosixPath
@@ -1397,6 +1399,63 @@ I provided you with the full markdown contents of several documents that an exte
         except Exception as e:
             logger.error(f"Unexpected error during rename for document {document_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
+
+    async def download_documents_v2(
+        self, user_id: UUID, session: AsyncSession, document_ids: list[str]
+    ) -> tuple[bytes, str, str | None]:
+        """
+        Download one or more documents by their IDs.
+        Returns: (file_content, content_type, filename) for single file or (zip_content, "application/zip", "download.zip") for multiple files
+        """
+        if not document_ids:
+            raise HTTPException(status_code=400, detail="No document IDs provided")
+
+        query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.user_id == user_id,
+            KnowledgeBaseDocumentNew.id.in_(document_ids),
+            KnowledgeBaseDocumentNew.is_folder == False,
+        )
+        result = await session.execute(query)
+        documents = result.scalars().all()
+
+        if not documents:
+            raise HTTPException(status_code=404, detail="No documents found with the provided IDs")
+
+        # Check if all requested documents were found
+        found_ids = {str(doc.id) for doc in documents}
+        missing_ids = set(document_ids) - found_ids
+        if missing_ids:
+            logger.error(f"Some documents not found: {', '.join(missing_ids)}")
+
+        if len(documents) == 1:
+            doc = documents[0]
+            try:
+                file_obj = bucket.Object(doc.s3_key)
+                s3_response = file_obj.get()
+                file_content = s3_response["Body"].read()
+                content_type = s3_response.get("ContentType", "application/octet-stream")
+                filename = PurePosixPath(doc.virtual_path).name
+
+                return file_content, content_type, filename
+            except Exception as e:
+                logger.error(f"Error downloading document {doc.id}: {str(e)}", exc_info=True)
+                raise HTTPException(status_code=500, detail=f"Failed to download document: {str(e)}")
+
+        # Multiple files - create ZIP archive
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, mode="w") as archive:
+            for doc in documents:
+                try:
+                    file_obj = bucket.Object(doc.s3_key)
+                    s3_response = file_obj.get()
+                    file_content = s3_response["Body"].read()
+                    filename = PurePosixPath(doc.virtual_path).name
+                    archive.writestr(filename, file_content)
+                except Exception as e:
+                    logger.error(f"Error adding document {doc.id} to ZIP: {str(e)}", exc_info=True)
+                    continue
+
+        return buffer.getvalue(), "application/zip", "download.zip"
 
 
 def ingest_document_job(file_copy: UploadFile, s3_key: str):

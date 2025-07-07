@@ -117,6 +117,10 @@ class DownloadDocumentRequest(BaseModel):
     keys: list[str]
 
 
+class DownloadDocumentRequestV2(BaseModel):
+    document_ids: list[str] = Field(..., description="List of document IDs to download")
+
+
 class CreateFolderRequestV2(BaseModel):
     path: str = Field(..., description="Full path of the folder to create (e.g., 'documents/reports/Q1_2024')")
 
