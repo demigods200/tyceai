@@ -70,7 +70,7 @@ export function useChat() {
       throw Error("Can't find user session. Please login again.")
     }
 
-    const url = new URL(`${process.env.NEXT_PUBLIC_API_URL}/chat/${chatId}/send`)
+    const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
     url.searchParams.set("tool_choice", toolChoice)
 
     // Default EventSource API doesn't allow making POST requests

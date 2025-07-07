@@ -9,7 +9,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      {process.env.NODE_ENV === "development" && <ReactQueryDevtools buttonPosition="bottom-right" />}
+      {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-right" />}
     </QueryClientProvider>
   )
 }

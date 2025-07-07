@@ -153,7 +153,7 @@ export default function TopMenu() {
                     }}>
                     Microsoft Word (.docx)
                   </MenubarItem>
-                  {process.env.NODE_ENV === "development" && (
+                  {import.meta.env.DEV && (
                     <>
                       <MenubarItem
                         onSelect={() => {

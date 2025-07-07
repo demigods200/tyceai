@@ -25,7 +25,7 @@ export default function Generate() {
           onSubmit={async (e) => {
             e.preventDefault()
             const formData = new FormData(e.currentTarget)
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/ai/generate`, {
+            const response = await fetch(`${import.meta.env.VITE_API_URL}/ai/generate`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
