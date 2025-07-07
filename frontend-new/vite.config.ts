@@ -11,12 +11,15 @@ const sentryConfig: SentryReactRouterBuildOptions = {
   reactComponentAnnotation: {
     enabled: true,
   },
-  telemetry: false
+  telemetry: false,
 }
 
 export default defineConfig((config) => ({
   server: {
     allowedHosts: [".tyce.ai"],
+  },
+  ssr: {
+    noExternal: ["html-diff-ts"],
   },
   plugins: [tailwindcss(), reactRouter(), tsconfigPaths(), sentryReactRouter(sentryConfig, config)],
   resolve: {
@@ -27,5 +30,5 @@ export default defineConfig((config) => ({
   define: {
     global: {},
   },
-  sentryConfig
+  sentryConfig,
 }))

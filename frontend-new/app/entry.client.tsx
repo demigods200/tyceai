@@ -12,7 +12,7 @@ Sentry.init({
     enableLogs: true
   },
   integrations: [
-    Sentry.browserTracingIntegration(),
+    Sentry.reactRouterTracingIntegration(),
     Sentry.consoleLoggingIntegration({ levels: ["log", "error", "warn"] }),
   ],
 })
