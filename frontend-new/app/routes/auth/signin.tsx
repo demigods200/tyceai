@@ -2,13 +2,13 @@ import { Link, redirect } from "react-router"
 
 import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
-import { createClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
 import type { Route } from "./+types/signin"
 import GoogleAuth from "./components/google-auth"
 import SigninForm from "./components/signin-form"
 
-export async function clientLoader() {
-  const supabase = createClient()
+export async function loader({ request }: Route.LoaderArgs) {
+  const { supabase } = createClient(request)
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
 

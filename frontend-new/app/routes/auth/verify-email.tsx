@@ -6,10 +6,10 @@ import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import VerifyForm from "./components/verify-form"
 import { Link, redirect, useLocation } from "react-router"
-import { createClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
 
-export async function clientLoader(args : Route.ClientLoaderArgs) {
-  const supabase = createClient()
+export async function loader({ request } : Route.LoaderArgs) {
+  const { supabase } = createClient(request)
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
 
@@ -17,7 +17,7 @@ export async function clientLoader(args : Route.ClientLoaderArgs) {
     throw redirect("/")
   }
 
-  const email = new URL(args.request.url).searchParams.get("email")
+  const email = new URL(request.url).searchParams.get("email")
 
   if (!email) {
     throw redirect("/signup")

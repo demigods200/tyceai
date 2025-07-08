@@ -3,12 +3,12 @@ import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
 import { redirect } from "react-router"
 
 import ComposeMessage from "@/components/chat/compose-message"
-import { createClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
 import { cn } from "@/lib/utils"
 import type { Route } from "./+types"
 
-export async function clientLoader() {
-  const supabase = createClient()
+export async function loader({ request }: Route.LoaderArgs) {
+  const { supabase } = createClient(request)
   const userResponse = await supabase.auth.getSession()
   const userInfo = userResponse.data.session?.user
   if (!userInfo) {
