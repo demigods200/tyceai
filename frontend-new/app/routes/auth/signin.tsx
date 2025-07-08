@@ -1,4 +1,4 @@
-import { Link, redirect } from "react-router"
+import { Link, useNavigate } from "react-router"
 
 import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
@@ -11,13 +11,16 @@ export async function clientLoader() {
   const supabase = createClient()
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
-
-  if (userInfo) {
-    throw redirect("/")
-  }
+  return { userInfo }
 }
 
-export default function SignIn(_props: Route.ComponentProps) {
+export default function SignIn({ loaderData }: Route.ComponentProps) {
+  const navigate = useNavigate()
+
+  if (loaderData.userInfo) {
+    return navigate("/")
+  }
+
   return (
     <div className="w-full md:w-1/2 flex flex-col p-10 md:p-16">
       <div className="flex flex-col max-w-lg mx-auto justify-center min-h-screen relative -top-30">

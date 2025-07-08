@@ -5,29 +5,29 @@ import { IconArrowLeft } from "@tabler/icons-react"
 import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
 import VerifyForm from "./components/verify-form"
-import { Link, redirect, useLocation } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 import { createClient } from "@/lib/supabase/client"
 
-export async function clientLoader(args : Route.ClientLoaderArgs) {
+export async function clientLoader() {
   const supabase = createClient()
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
-
-  if (userInfo) {
-    throw redirect("/")
-  }
-
-  const email = new URL(args.request.url).searchParams.get("email")
-
-  if (!email) {
-    throw redirect("/signup")
-  }
+  return { userInfo }
 }
 
-export default function VerifyEmail(_props: Route.ComponentProps) {
+export default function VerifyEmail({ loaderData }: Route.ComponentProps) {
+  const navigate = useNavigate()
   const location = useLocation()
   const searchParams = new URLSearchParams(location.search)
-  const email = searchParams.get("email")!
+  const email = searchParams.get("email")
+
+  if (loaderData.userInfo) {
+    return navigate("/")
+  }
+
+  if (!email) {
+    return navigate("/signup")
+  }
 
   return (
     <div className="w-full md:w-1/2 flex flex-col p-10 md:p-16">
