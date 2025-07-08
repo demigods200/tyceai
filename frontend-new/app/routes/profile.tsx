@@ -1,17 +1,18 @@
 import { IconLock, IconLogout, IconUserCircle } from "@tabler/icons-react"
-import { Form, useNavigate } from "react-router"
+import { Form, redirect, useNavigate } from "react-router"
 
 import CreditsDisplay from "@/components/profile/CreditsDisplay"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { createClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
+import { createClient as createClientClientSide } from "@/lib/supabase/client"
 import type { Route } from "./+types/profile"
 
-export async function clientAction({ request }: Route.ClientActionArgs) {
+export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData()
-  const supabase = createClient()
+  const { supabase } = createClient(request)
   const firstName = formData.get("firstName")
   const lastName = formData.get("lastName")
   await supabase.auth.updateUser({
@@ -21,19 +22,19 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
   })
 }
 
-export async function clientLoader() {
-  const supabase = createClient()
+export async function loader({ request }: Route.LoaderArgs) {
+  const { supabase } = createClient(request)
   const userResponse = await supabase.auth.getSession()
   const userInfo = userResponse.data.session?.user
+  if (!userInfo) {
+    throw redirect("/signin")
+  }
   return { userInfo }
 }
 
 export default function Profile({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate()
   const { userInfo } = loaderData
-  if (!userInfo) {
-    return navigate("/signin")
-  }
   const [firstName, lastName] = userInfo.user_metadata?.name?.split(" ") ?? ["", ""]
 
   return (
@@ -57,7 +58,7 @@ export default function Profile({ loaderData }: Route.ComponentProps) {
           variant="ghost"
           className="text-neutral-500 text-base [&_svg]:size-5"
           onClick={async () => {
-            const supabase = createClient()
+            const supabase = createClientClientSide()
             await supabase.auth.signOut()
             navigate("/signin")
           }}>

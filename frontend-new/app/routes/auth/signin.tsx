@@ -1,26 +1,23 @@
-import { Link, useNavigate } from "react-router"
+import { Link, redirect } from "react-router"
 
 import TyceIcon from "@/components/shared/tyce-icon"
 import { Button } from "@/components/ui/button"
-import { createClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
 import type { Route } from "./+types/signin"
 import GoogleAuth from "./components/google-auth"
 import SigninForm from "./components/signin-form"
 
-export async function clientLoader() {
-  const supabase = createClient()
+export async function loader({ request }: Route.LoaderArgs) {
+  const { supabase } = createClient(request)
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
-  return { userInfo }
+
+  if (userInfo) {
+    throw redirect("/")
+  }
 }
 
-export default function SignIn({ loaderData }: Route.ComponentProps) {
-  const navigate = useNavigate()
-
-  if (loaderData.userInfo) {
-    return navigate("/")
-  }
-
+export default function SignIn(_props: Route.ComponentProps) {
   return (
     <div className="w-full md:w-1/2 flex flex-col p-10 md:p-16">
       <div className="flex flex-col max-w-lg mx-auto justify-center min-h-screen relative -top-30">

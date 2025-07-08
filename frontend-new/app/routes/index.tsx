@@ -1,33 +1,30 @@
 import useTabs from "@/hooks/use-tabs"
 import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
-import { useNavigate } from "react-router"
+import { redirect } from "react-router"
 
 import ComposeMessage from "@/components/chat/compose-message"
-import { createClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
 import { cn } from "@/lib/utils"
 import type { Route } from "./+types"
 
-export async function clientLoader() {
-  const supabase = createClient()
+export async function loader({ request }: Route.LoaderArgs) {
+  const { supabase } = createClient(request)
   const userResponse = await supabase.auth.getSession()
   const userInfo = userResponse.data.session?.user
-  return { userInfo }
-}
-
-export default function Home({ loaderData }: Route.ComponentProps) {
-  const { userInfo } = loaderData
-  const { openTab } = useTabs()
-  const navigate = useNavigate()
-
   if (!userInfo) {
-    return navigate("/signin")
+    throw redirect("/signin")
   }
-
   let salutation = "Hello"
   const name = userInfo.user_metadata?.name?.split(" ")?.at(0) ?? ""
   if (name) {
     salutation += ` ${name}`
   }
+  return { salutation }
+}
+
+export default function Home({ loaderData }: Route.ComponentProps) {
+  const { salutation } = loaderData
+  const { openTab } = useTabs()
 
   const features = [
     {
