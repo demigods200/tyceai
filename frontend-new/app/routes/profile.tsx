@@ -1,5 +1,5 @@
 import { IconLock, IconLogout, IconUserCircle } from "@tabler/icons-react"
-import { Form, useNavigate } from "react-router"
+import { Form, redirect, useNavigate } from "react-router"
 
 import CreditsDisplay from "@/components/profile/CreditsDisplay"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -25,15 +25,15 @@ export async function clientLoader() {
   const supabase = createClient()
   const userResponse = await supabase.auth.getSession()
   const userInfo = userResponse.data.session?.user
+  if (!userInfo) {
+    throw redirect("/signin")
+  }
   return { userInfo }
 }
 
 export default function Profile({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate()
   const { userInfo } = loaderData
-  if (!userInfo) {
-    return navigate("/signin")
-  }
   const [firstName, lastName] = userInfo.user_metadata?.name?.split(" ") ?? ["", ""]
 
   return (
