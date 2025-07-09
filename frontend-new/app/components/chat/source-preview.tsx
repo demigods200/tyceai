@@ -1,12 +1,10 @@
 import { useMemo, useState } from "react"
+import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useTabs from "@/hooks/use-tabs"
-import { deleteFileFromKnowledgeBase, TyceFile, uploadToKnowledgeBase } from "@/services/allServices"
 import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
-import { useMutation } from "@tanstack/react-query"
 
-import apiClient from "@/lib/ky"
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
@@ -14,28 +12,9 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
   const { download, isDownloading, variables } = useDownloadFile()
   const [open, setOpen] = useState(false)
   const { openTab } = useTabs()
-  const {
-    mutate,
-    isPending,
-    variables: openVariables,
-  } = useMutation({
-    mutationFn: async ({ filePath }: { filePath: string }) => {
-      if (!filePath.endsWith(".docx")) {
-        return openTab(filePath)
-      }
-      let content = ""
-      const response = await apiClient
-        .post("document/convert", {
-          json: { path: filePath },
-        })
-        .json<{ document: Record<string, unknown> }>()
-      content = JSON.stringify(response.document)
-      const fileName = filePath.split("/").at(-1)!.replace(".docx", `.${TyceFile.Document}`)
-      const fileLocation = filePath.split("/").slice(0, -1).join("/")
-      const file = new File([content], fileName, { type: "application/json" })
-      const { file_path } = await uploadToKnowledgeBase(file, fileLocation)
-      await deleteFileFromKnowledgeBase(filePath, false)
-      openTab(file_path)
+  const { openDocxFile, isOpening, docxPath } = useDocxFile({
+    callback(filePath) {
+      openTab(filePath)
       setOpen(false)
     },
   })
@@ -108,10 +87,14 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
                     onClick={() => {
-                      mutate({ filePath: source })
+                      if (source.endsWith(".docx")) {
+                        openDocxFile(source)
+                      } else {
+                        openTab(source)
+                      }
                     }}
                     aria-label={`Open ${getFilename(source)}`}>
-                    {isPending && openVariables.filePath === source ? (
+                    {isOpening && docxPath === source ? (
                       <IconLoader2 className="animate-spin size-4" />
                     ) : (
                       <IconFile className="size-4" />

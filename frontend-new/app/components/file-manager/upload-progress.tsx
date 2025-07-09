@@ -1,9 +1,10 @@
 import { useState } from "react"
+import type { UploadProgress } from "@/types/s3"
 import { IconCheck, IconChevronUp, IconCircleX, IconLoader2, IconTrash, IconX } from "@tabler/icons-react"
 
 import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
-import FileTypeIcon from "../file-manager/FileTypeIcon"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import {
   Dialog,

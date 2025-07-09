@@ -1,4 +1,4 @@
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
@@ -85,11 +85,26 @@ export default function FontFamilySelector() {
     return null
   }
 
-  const selectedFont =
-    editor.getAttributes("textStyle")?.fontFamily ||
-    editor.getAttributes("paragraph")?.fontFamily ||
-    editor.getAttributes("listItem")?.fontFamily ||
-    "Times New Roman"
+  const selectedFont = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const font: string =
+        editor.getAttributes("textStyle")?.fontFamily ||
+        editor.getAttributes("paragraph")?.fontFamily ||
+        editor.getAttributes("listItem")?.fontFamily ||
+        "Times New Roman"
+      // trim '"' from both sides
+      let start = 0,
+        end = undefined
+      if (font.startsWith('"')) {
+        start = 1
+      }
+      if (font.endsWith('"')) {
+        end = -1
+      }
+      return font.slice(start, end)
+    },
+  })
 
   return (
     <Select

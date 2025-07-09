@@ -21,7 +21,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
-import TyceDiscreetIcon from "../shared/tyce-discreet"
+import TyceDiscreetIcon from "../icons/tyce-discreet"
 import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"

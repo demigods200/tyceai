@@ -1,9 +1,9 @@
 import { IconArrowLeft } from "@tabler/icons-react"
+import { Link, useLocation, useNavigate } from "react-router"
 
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import ResetPasswordForm from "./components/reset-password-form"
-import { Link, useLocation, useNavigate } from "react-router"
 
 export default function ResetPassword() {
   const navigate = useNavigate()

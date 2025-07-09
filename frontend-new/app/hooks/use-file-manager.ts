@@ -248,7 +248,7 @@ export function useFileManager({
     files,
     resetFileProgress,
     uploadProgress,
-    isLoading: isFetching && !files?.length,
+    isLoading: isFetching && !files.length,
     createFolder,
     handleFileUpload,
     handleDelete,

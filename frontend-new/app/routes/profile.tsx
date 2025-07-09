@@ -1,13 +1,13 @@
 import { IconLock, IconLogout, IconUserCircle } from "@tabler/icons-react"
 import { Form, redirect, useNavigate } from "react-router"
 
-import CreditsDisplay from "@/components/profile/CreditsDisplay"
+import CreditsDisplay from "@/components/profile/credits-display"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { createClient } from "@/lib/supabase/server"
 import { createClient as createClientClientSide } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/server"
 import type { Route } from "./+types/profile"
 
 export async function action({ request }: Route.ActionArgs) {

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
-import FileTypeIcon from "../file-manager/FileTypeIcon"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import {
   Dialog,

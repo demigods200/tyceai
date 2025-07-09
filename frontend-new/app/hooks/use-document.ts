@@ -7,7 +7,7 @@ import { EditorState } from "@tiptap/pm/state"
 import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
 import dayjs from "dayjs"
 import ky, { HTTPError } from "ky"
-import { useLocation, useNavigate } from "react-router"
+import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
@@ -15,7 +15,7 @@ import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import useTabs from "./use-tabs"
 
-export default function useDocument(documentUrl: string) {
+export default function useDocument() {
   const { editor } = useCurrentEditor()
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const [isSaving, setIsSaving] = useState(false)
@@ -28,19 +28,17 @@ export default function useDocument(documentUrl: string) {
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
   const replaceTab = useTabStore((store) => store.replaceTab)
-  const currentTab = useTabStore((store) => store.currentTab)
   const tabs = useTabStore((store) => store.tabs)
   const { openTab } = useTabs()
 
-  const navigate = useNavigate()
-  const location = useLocation()
-  const pathname = location.pathname
+  const [searchParams, setSearchParams] = useSearchParams()
+  let documentUrl = searchParams.get("documentUrl") ?? ""
 
   const saveDocument = async (contentString: string) => {
     if (isSaving) return
     setIsSaving(true)
+    const { currentTab } = useTabStore.getState()
 
-    const params = new URLSearchParams(location.search)
     let force = true
 
     // lazy initialize document
@@ -61,17 +59,12 @@ export default function useDocument(documentUrl: string) {
       const { file_path } = await uploadToKnowledgeBase(file, documentPath.join("/"), undefined, force)
       if (currentTab) {
         replaceTab(file_path)
+        const params = new URLSearchParams(location.search)
+        params.set("documentUrl", file_path)
+        setSearchParams(params, { replace: true })
       } else {
         openTab(file_path)
       }
-      params.set("documentUrl", file_path)
-      navigate(
-        {
-          pathname,
-          search: params.toString(),
-        },
-        { replace: true },
-      )
       setLastSaved(0)
     } catch (error) {
       console.log(error)
@@ -182,15 +175,10 @@ export default function useDocument(documentUrl: string) {
       setLastSaved(0)
       setIsSaving(false)
     }
+
     const params = new URLSearchParams(location.search)
     params.set("documentUrl", newDocumentKey)
-    navigate(
-      {
-        pathname,
-        search: params.toString(),
-      },
-      { replace: true },
-    )
+    setSearchParams(params, { replace: true })
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
@@ -271,6 +259,7 @@ export default function useDocument(documentUrl: string) {
     documentUrl,
     documentStatus,
     isSaving,
+    saveDocument,
     renameDocument,
     lastSaved: dayjs.duration(-lastSaved, "seconds").humanize(true),
   }

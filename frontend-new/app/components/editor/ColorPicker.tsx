@@ -1,7 +1,7 @@
 import { PopoverTrigger } from "@radix-ui/react-popover"
 import { IconTextColor } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
-import * as ReactColor  from "react-color"
+import * as ReactColor from "react-color"
 
 import { Popover, PopoverContent } from "../ui/popover"
 import { Toggle } from "../ui/toggle"

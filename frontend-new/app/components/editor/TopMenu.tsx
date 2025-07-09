@@ -6,7 +6,6 @@ import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
 import { useCurrentEditor } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
-import { useSearchParams } from "react-router"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import {
@@ -32,9 +31,7 @@ import LinkForm from "./LinkForm"
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
-  const [searchParams] = useSearchParams()
-  const documentUrl = searchParams.get("documentUrl") ?? ""
-  const { documentStatus } = useDocument(documentUrl)
+  const { documentUrl, documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
   const { openTab } = useTabs()
 
@@ -380,6 +377,7 @@ export default function TopMenu() {
       <KnowledgeBaseSelector
         open={open}
         onOpenChange={setOpen}
+        convertDocx
         onPick={async (selectedFiles) => {
           openTab(selectedFiles.at(0))
           setOpen(false)

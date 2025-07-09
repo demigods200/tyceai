@@ -1,7 +1,7 @@
 import type { ToolMessage as ToolMessageType } from "@/types/chat"
 
-import TyceIcon from "@/components/shared/tyce-icon"
-import KnowledgeBaseTool from "./KnowledgeBaseTool"
+import TyceIcon from "@/components/icons/tyce-icon"
+import KnowledgeBaseTool from "./knowledge-base-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   knowledge_base_tool: KnowledgeBaseTool,

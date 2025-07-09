@@ -14,7 +14,7 @@ export default function CreditsDisplay({ userId }: { userId: string }) {
     queryKey: ["credit-summary", userId],
     queryFn: async () => {
       return apiClient
-        .get(`/credit/summary/${userId}?credit_type=${creditType}`)
+        .get(`credit/summary/${userId}`, { searchParams: { credit_type: creditType } })
         .json<{ credits_granted: number; credits_used: number }>()
     },
   })

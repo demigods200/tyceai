@@ -70,7 +70,7 @@ export default function Workspace(_props: Route.ComponentProps) {
           maxSize={mode === "both" ? MAX_EDITOR_SIZE : 100}>
           <Editor />
         </ResizablePanel>
-        <ResizableHandle />
+        <ResizableHandle className={mode !== "both" ? "hidden" : undefined} />
         <ResizablePanel
           id="chat"
           order={2}

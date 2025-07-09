@@ -1,20 +1,20 @@
 services:
-  frontend:
-    build:
-      context: frontend
-      dockerfile: Dockerfile
-    depends_on:
-      - backend
-    env_file:
-      - ./frontend/.env.local
-    develop:
-      watch:
-        - action: sync
-          path: ./frontend
-          target: /app
-        - action: rebuild
-          path: ./frontend/package-lock.json
-    network_mode: host
+  # frontend:
+  #   build:
+  #     context: frontend
+  #     dockerfile: Dockerfile
+  #   depends_on:
+  #     - backend
+  #   env_file:
+  #     - ./frontend/.env.local
+  #   develop:
+  #     watch:
+  #       - action: sync
+  #         path: ./frontend
+  #         target: /app
+  #       - action: rebuild
+  #         path: ./frontend/package-lock.json
+  #   network_mode: host
 
   frontend-new:
     build:

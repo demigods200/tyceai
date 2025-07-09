@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/react-router"
-import { createClient } from "@/lib/supabase/client"
 import { IconLoader2, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { createClient } from "@/lib/supabase/client"
 
 export default function ForgotPasswordForm() {
   const { mutate, error, isPending, isError } = useMutation({

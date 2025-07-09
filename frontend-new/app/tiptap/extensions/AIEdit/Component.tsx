@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react"
 import { IconCheck, IconX } from "@tabler/icons-react"
-import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
+import { DOMParser } from "@tiptap/pm/model"
+import { elementFromString, NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 
 import { Button } from "@/components/ui/button"
 import { acceptAIEdit, rejectAIEdit } from "@/lib/aiEditUtils"
@@ -10,7 +11,12 @@ export default function Component(props: NodeViewProps) {
   const { getPos, editor, updateAttributes, node } = props
   const ref = useRef<React.ComponentRef<"div">>(null)
 
-  const showInline = node.attrs.operation_type === "replace" && node.attrs.changes.startsWith("<p")
+  const parser = DOMParser.fromSchema(editor.schema)
+  const parsedDoc = parser.parse(elementFromString(node.attrs.addition))
+
+  // whether edit has more than one node
+  const hasMoreNodes = (parsedDoc.content.content.at(0)?.content.content.length ?? 0) > 0
+  const showInline = node.attrs.operation_type === "replace" && !hasMoreNodes && node.attrs.changes.startsWith("<p")
   const isListItem = showInline && editor.$pos(getPos()).node.type.name === "listItem"
 
   useLayoutEffect(() => {

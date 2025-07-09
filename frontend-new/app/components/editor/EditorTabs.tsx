@@ -5,7 +5,7 @@ import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 
 import { cn } from "@/lib/utils"
-import FileTypeIcon from "../file-manager/FileTypeIcon"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"

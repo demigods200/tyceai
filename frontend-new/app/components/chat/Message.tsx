@@ -6,15 +6,16 @@ import type {
   UserMessage,
 } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
-import { IconArrowForward, IconFile, IconQuote } from "@tabler/icons-react"
+import { IconArrowForward, IconQuote } from "@tabler/icons-react"
 import { useNavigate } from "react-router"
 
+import TyceIcon from "@/components/icons/tyce-icon"
 import { cn } from "@/lib/utils"
-import TyceIcon from "../shared/tyce-icon"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
-import ChatMarkdown from "./ChatMarkdown"
-import SourcePreview from "./SourcePreview"
+import ChatMarkdown from "./chat-markdown"
+import SourcePreview from "./source-preview"
 import ToolMessage from "./tools"
 import EditToolV2 from "./tools/edit-tool-v2"
 
@@ -121,14 +122,17 @@ function UserMessage({
 
         {attachmentFiles && attachmentFiles.length > 0 && (
           <div className="w-full flex flex-wrap gap-2 pt-4">
-            {attachmentFiles.map((file, index) => (
-              <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <IconFile className="size-4" />
-                  <span className="text-xs text-gray-700 truncate">{file.split("/").at(-1)}</span>
+            {attachmentFiles.map((file, index) => {
+              const fileName = file.split("/").at(-1)!
+              return (
+                <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <FileTypeIcon name={fileName} className="size-4" />
+                    <span className="text-xs text-gray-700 truncate">{fileName}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </div>

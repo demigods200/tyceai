@@ -1,6 +1,6 @@
 import { Link, redirect } from "react-router"
 
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/server"
 import type { Route } from "./+types/signin"

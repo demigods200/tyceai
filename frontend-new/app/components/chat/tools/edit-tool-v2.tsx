@@ -8,7 +8,7 @@ import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { cn } from "@/lib/utils"

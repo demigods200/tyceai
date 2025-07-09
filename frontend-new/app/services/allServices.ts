@@ -1,3 +1,5 @@
+import type { S3File, UploadProgress } from "@/types/s3"
+
 import apiClient from "@/lib/ky"
 
 export const TyceFile = {

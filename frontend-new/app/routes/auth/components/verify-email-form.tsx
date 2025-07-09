@@ -1,17 +1,16 @@
 import { useState } from "react"
 import { S3Folder } from "@/services/allServices"
-
 import * as Sentry from "@sentry/react-router"
-import { createClient } from "@/lib/supabase/client"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { REGEXP_ONLY_DIGITS } from "input-otp"
+import { useLocation, useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp"
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import apiClient from "@/lib/ky"
-import { useLocation, useNavigate } from "react-router"
+import { createClient } from "@/lib/supabase/client"
 
 const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
