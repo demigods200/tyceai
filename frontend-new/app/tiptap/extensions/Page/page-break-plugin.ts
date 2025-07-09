@@ -4,19 +4,18 @@ import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
 type BreakPoint = {
-    pos: number
-    pageNo: number
+  pos: number
+  pageNo: number
 }
 
 type PageProps = {
-    pageWidth: number
-    pageHeight: number
-    marginTop: number
-    marginBottom: number
-    marginLeft: number
-    marginRight: number
+  pageWidth: number
+  pageHeight: number
+  marginTop: number
+  marginBottom: number
+  marginLeft: number
+  marginRight: number
 }
-
 
 function findBreaks(_editor: Editor, doc: Node) {
   const breakPoints: BreakPoint[] = []

@@ -30,12 +30,12 @@ type ToolMessageProps = ToolMessageType & {
 type Props<T extends ChatMessage["role"]> = T extends "assistant"
   ? AssistantMessageProps
   : T extends "user"
-  ? UserMessage
-  : T extends "tool"
-  ? ToolMessageProps
-  : T extends "error"
-  ? ErrorMessage
-  : never
+    ? UserMessage
+    : T extends "tool"
+      ? ToolMessageProps
+      : T extends "error"
+        ? ErrorMessage
+        : never
 
 export default function Message<T extends ChatMessage["role"]>(
   props: Props<T> & { messageType: "chat" | "edit"; isStreaming: boolean },

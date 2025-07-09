@@ -1,8 +1,8 @@
 import { Fragment, useState } from "react"
+import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
-import useDocxFile from "@/hooks/use-docx-file"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
@@ -39,8 +39,8 @@ import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
-import FileTypeIcon from "../icons/file-type-icon"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
@@ -73,7 +73,7 @@ export default function FileManager() {
       const fileName = "New Document." + TyceFile.Document
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
       const { file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
-      await queryClient.invalidateQueries({ queryKey: ["files", currentPath ]})
+      await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
       openTab(file_path)
     },
   })

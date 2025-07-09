@@ -1,14 +1,13 @@
-import type { Route } from "./+types/verify-email"
-
 import { IconArrowLeft } from "@tabler/icons-react"
+import { Link, redirect, useLocation } from "react-router"
 
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
-import VerifyForm from "./components/verify-email-form"
-import { Link, redirect, useLocation } from "react-router"
 import { createClient } from "@/lib/supabase/server"
+import type { Route } from "./+types/verify-email"
+import VerifyForm from "./components/verify-email-form"
 
-export async function loader({ request } : Route.LoaderArgs) {
+export async function loader({ request }: Route.LoaderArgs) {
   const { supabase } = createClient(request)
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user

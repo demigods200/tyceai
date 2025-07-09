@@ -9,7 +9,7 @@ Sentry.init({
   tracesSampleRate: 1.0, // Capture 100% of the transactions
   sendDefaultPii: true,
   _experiments: {
-    enableLogs: true
+    enableLogs: true,
   },
   integrations: [
     Sentry.reactRouterTracingIntegration(),

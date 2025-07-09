@@ -25,7 +25,7 @@ export default function useDocxFile(props: Props) {
       const file = new File([content], fileName, { type: "application/json" })
       const { file_path } = await uploadToKnowledgeBase(file, fileLocation)
       await deleteFileFromKnowledgeBase(filePath, false)
-      await queryClient.invalidateQueries({ queryKey: ["files", filePath.split("/").slice(0, -1) ]})
+      await queryClient.invalidateQueries({ queryKey: ["files", filePath.split("/").slice(0, -1)] })
       props.callback(file_path)
     },
   })

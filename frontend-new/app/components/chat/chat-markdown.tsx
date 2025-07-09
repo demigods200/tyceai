@@ -9,8 +9,8 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       remarkPlugins={[remarkGfm]}
       className="prose text-black prose-li:marker:text-black"
       components={{
-        ol: ({ _node, ...props }) => <ol {...props} className={cn(props.className, "list-outside")} />,
-        p: ({ _node, ...props }) => (
+        ol: ({ node: _, ...props }) => <ol {...props} className={cn(props.className, "list-outside")} />,
+        p: ({ node: _, ...props }) => (
           <p
             {...props}
             className={cn(

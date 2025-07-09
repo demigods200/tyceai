@@ -1,10 +1,10 @@
 import { IconArrowLeft } from "@tabler/icons-react"
+import { Link } from "react-router"
 
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import type { Route } from "./+types/forgot-password"
 import ForgotPasswordForm from "./components/forgot-password-form"
-import { Link } from "react-router"
 
 export default function ForgotPassword(_props: Route.ComponentProps) {
   return (

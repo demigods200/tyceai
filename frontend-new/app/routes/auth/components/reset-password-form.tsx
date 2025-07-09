@@ -1,11 +1,11 @@
 import { useState } from "react"
-import { createClient } from "@/lib/supabase/client"
 import { IconEye, IconEyeOff, IconLoader2, IconLockPassword } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
+import { useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { useNavigate } from "react-router"
+import { createClient } from "@/lib/supabase/client"
 
 export default function ResetPasswordForm() {
   const navigate = useNavigate()

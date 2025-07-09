@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react"
+import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
+import useTabs from "@/hooks/use-tabs"
 import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
-import useDocxFile from "@/hooks/use-docx-file"
-import useTabs from "@/hooks/use-tabs"
 
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
   const { download, isDownloading, variables } = useDownloadFile()
@@ -16,7 +16,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     callback(filePath) {
       openTab(filePath)
       setOpen(false)
-    }
+    },
   })
 
   const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)

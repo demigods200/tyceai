@@ -94,7 +94,7 @@ export default function Component(props: NodeViewProps) {
             showInline && "bg-[#fbfbfb] rounded-b-2xl border-black/10 border-t-[#FBFBFB]",
             showInline && "group-hover:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)]",
             showInline &&
-            "group-focus-within:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] group-focus-within:border-blue-300",
+              "group-focus-within:shadow-[0px_10px_20px_rgba(0,_0,_0,_0.05)] group-focus-within:border-blue-300",
             "@max-[200px]:mt-2 @max-[200px]:rounded-t-2xl @max-[200px]:shadow-neutral-400 @max-[200px]:border-neutral-200",
           )}>
           <Button
