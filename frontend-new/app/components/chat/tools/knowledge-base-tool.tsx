@@ -2,7 +2,7 @@ import type { ToolMessage } from "@/types/chat"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { cn } from "@/lib/utils"
 
 export type ToolMessageProps = ToolMessage & {

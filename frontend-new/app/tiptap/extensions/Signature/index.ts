@@ -37,20 +37,6 @@ const Signature = Node.create({
       },
     }
   },
-  addCommands() {
-    return {
-      /** @returns {import("@tiptap/core").Command} */
-      addSignature:
-        (attrs) =>
-        ({ commands, state }) => {
-          const pos = state.doc.resolve(state.selection.to).pos
-          return commands.insertContentAt(pos, {
-            type: "signature",
-            attrs,
-          })
-        },
-    }
-  },
 })
 
 export default Signature

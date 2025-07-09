@@ -2,7 +2,9 @@ import { Fragment, useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
+import useDocxFile from "@/hooks/use-docx-file"
 import useTabs from "@/hooks/use-tabs"
+import useUser from "@/hooks/use-user"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import {
   IconArrowDown,
@@ -30,14 +32,14 @@ import { useLocation, useNavigate } from "react-router"
 import { toast } from "sonner"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
-import GoogleDrivePicker from "@/components/file-manager/GoogleDrivePicker.client"
+import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
 import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
-import FileTypeIcon from "../file-manager/FileTypeIcon"
+import FileTypeIcon from "../icons/file-type-icon"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { ScrollArea } from "../ui/scroll-area"
@@ -45,7 +47,6 @@ import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ImportProgress from "./import-progress"
 import UploadProgress from "./upload-progress"
-import useUser from "@/hooks/use-user"
 
 export default function FileManager() {
   const user = useUser()
@@ -66,28 +67,19 @@ export default function FileManager() {
       sort,
     })
   const navigate = useNavigate()
-  // const router = useRouter()
-  const { mutate, isPending, variables } = useMutation({
-    mutationFn: async ({ fileName }: { fileName?: string }) => {
-      let content = ""
-      if (!fileName) {
-        content = JSON.stringify(gettingStarted)
-        fileName = "New Document." + TyceFile.Document
-      } else {
-        const response = await apiClient
-          .post("document/convert", {
-            json: { path: [...currentPath, fileName].join("/") },
-          })
-          .json<{ document: Record<string, unknown> }>()
-        content = JSON.stringify(response.document)
-      }
+  const { mutate, isPending } = useMutation({
+    mutationFn: async () => {
+      const content = JSON.stringify(gettingStarted)
+      const fileName = "New Document." + TyceFile.Document
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
       const { file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
-      if (fileName.endsWith(".docx")) {
-        await handleDelete([currentPath.concat([fileName]).join("/")], removeFromSelected, true)
-      }
+      await queryClient.invalidateQueries({ queryKey: ["files", currentPath ]})
       openTab(file_path)
     },
+  })
+
+  const { openDocxFile, docxPath } = useDocxFile({
+    callback: openTab,
   })
 
   const { download, isDownloading } = useDownloadFile()
@@ -198,7 +190,7 @@ export default function FileManager() {
                 variant="ghost"
                 className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                 disabled={isPending}
-                onClick={() => mutate({})}>
+                onClick={() => mutate()}>
                 {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
                 New File
               </Button>
@@ -338,16 +330,10 @@ export default function FileManager() {
                     if (file.isFolder) {
                       setSelectedFiles([])
                       navigate("/files/" + currentPath.slice(1).concat([file.name]).join("/"))
+                    } else if (file.name.endsWith(".docx")) {
+                      openDocxFile(file.path)
                     } else {
-                      const fileParts = file.name.split(".")
-                      const fileExtension = fileParts.pop()
-
-                      if (fileExtension === "docx") {
-                        mutate({ fileName: file.name })
-                      } else {
-                        sessionStorage.setItem("noNewTab", "true")
-                        openTab(file.path)
-                      }
+                      openTab(file.path)
                     }
                   }}
                   onClick={(e) => {
@@ -390,7 +376,7 @@ export default function FileManager() {
                           ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                           : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
                       )}>
-                      {file.name === variables?.fileName ? (
+                      {file.path === docxPath ? (
                         <IconLoader2 className="animate-spin" />
                       ) : file.isFolder ? (
                         <IconFolder />

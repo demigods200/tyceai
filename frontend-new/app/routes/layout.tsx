@@ -1,7 +1,7 @@
 import { Outlet } from "react-router"
 
 import Sidebar from "@/components/new/sidebar"
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import type { Route } from "./+types/layout"

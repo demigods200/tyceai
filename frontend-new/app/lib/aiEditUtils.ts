@@ -140,9 +140,9 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Tran
   const serializer = DOMSerializer.fromSchema(editor.schema)
   const parser = DOMParser.fromSchema(editor.schema)
   const parsedDoc = parser.parse(elementFromString(content))
-  const parsedNode = parsedDoc.children.at(0)!.children.at(0)!
+  const parsedNode = parsedDoc.children.at(0)!
 
-  content = (serializer.serializeNode(parsedNode) as HTMLElement).outerHTML
+  content = (serializer.serializeNode(parsedNode) as HTMLElement).innerHTML
 
   let changes = ""
   let oldNode = document.getElementById(node_id)

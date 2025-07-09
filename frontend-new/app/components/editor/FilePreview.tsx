@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import useTabs from "@/hooks/use-tabs"
 import { getDownloadUrl } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
@@ -27,9 +28,11 @@ export default function FilePreview({ url }: { url: string }) {
     </div>
   )
 
-  if (tabs.length === 0) {
-    openTab(url)
-  }
+  useEffect(() => {
+    if (tabs.length === 0) {
+      openTab(url)
+    }
+  }, [])
 
   if (isLoading) {
     return (

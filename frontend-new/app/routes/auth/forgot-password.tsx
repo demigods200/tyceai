@@ -1,6 +1,6 @@
 import { IconArrowLeft } from "@tabler/icons-react"
 
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import type { Route } from "./+types/forgot-password"
 import ForgotPasswordForm from "./components/forgot-password-form"

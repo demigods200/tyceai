@@ -1,19 +1,25 @@
+import type { Editor } from "@tiptap/core"
+import type { Node } from "@tiptap/pm/model"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
-/**
- * @typedef {Object} breakPoint
- * @property {number} pos
- * @property {number} pageNo
- */
+type BreakPoint = {
+    pos: number
+    pageNo: number
+}
 
-/**
- * @param {import("@tiptap/core").Editor} editor
- * @param {import("@tiptap/pm/model").Node} doc
- */
-function findBreaks(_editor, doc) {
-  /** @type breakPoint[] */
-  const breakPoints = []
+type PageProps = {
+    pageWidth: number
+    pageHeight: number
+    marginTop: number
+    marginBottom: number
+    marginLeft: number
+    marginRight: number
+}
+
+
+function findBreaks(_editor: Editor, doc: Node) {
+  const breakPoints: BreakPoint[] = []
   let height = 0
 
   const { marginTop, marginBottom, pageHeight } = doc.child(0).attrs // page attrs
@@ -40,17 +46,7 @@ function findBreaks(_editor, doc) {
   return breakPoints
 }
 
-/**
- * @param {breakPoint} breakPoint
- * @param {Object} pageProps
- * @param {number} pageProps.pageWidth
- * @param {number} pageProps.pageHeight
- * @param {number} pageProps.marginTop
- * @param {number} pageProps.marginBottom
- * @param {number} pageProps.marginLeft
- * @param {number} pageProps.marginRight
- */
-function createPageBreak(breakPoint, { pageWidth, marginTop, marginBottom }) {
+function createPageBreak(breakPoint: BreakPoint, { pageWidth, marginTop, marginBottom }: PageProps) {
   return () => {
     const pageBreak = document.createElement("span")
     pageBreak.id = `pageBreak-${breakPoint.pageNo}`
@@ -68,13 +64,13 @@ function createPageBreak(breakPoint, { pageWidth, marginTop, marginBottom }) {
 
 export const pageBreakPluginKey = new PluginKey("pageBreak")
 
-export const pageBreakPlugin = (editor) =>
+export const pageBreakPlugin = (editor: Editor) =>
   new Plugin({
     key: pageBreakPluginKey,
     state: {
       init(_config, editorState) {
         const decors = findBreaks(editor, editorState.doc).map((breakPoint, index) =>
-          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, editorState.doc.child(0).attrs), {
+          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, editorState.doc.child(0).attrs as PageProps), {
             key: `page-${index}`,
             side: -1,
           }),
@@ -89,7 +85,7 @@ export const pageBreakPlugin = (editor) =>
         //   return old
         // }
         const decors = findBreaks(editor, tr.doc).map((breakPoint, index) =>
-          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, tr.doc.child(0).attrs), {
+          Decoration.widget(breakPoint.pos, createPageBreak(breakPoint, tr.doc.child(0).attrs as PageProps), {
             key: `page-${index}`,
             side: -1,
           }),
@@ -102,7 +98,7 @@ export const pageBreakPlugin = (editor) =>
     },
     props: {
       decorations(state) {
-        return this.getState(state).decorations
+        return this.getState(state)?.decorations
       },
     },
   })

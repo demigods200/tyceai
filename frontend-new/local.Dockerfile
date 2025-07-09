@@ -1,7 +1,7 @@
 FROM node:20-alpine
 COPY . /app
 WORKDIR /app
-RUN npm ci
+RUN npm i
 
 # FROM node:20-alpine AS production-dependencies-env
 # COPY ./package.json package-lock.json /app/

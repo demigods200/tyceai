@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react"
 import Shepherd, { type Step, type StepOptions, type Tour } from "shepherd.js"
 
 import "shepherd.js/dist/css/shepherd.css"
-import "./shepherd-custom.css"
+import "./onboarding-custom.css"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 

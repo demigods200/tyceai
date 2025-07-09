@@ -3,7 +3,7 @@ import { IconCheck, IconChevronUp, IconCircleX, IconLoader2, IconTrash, IconX } 
 
 import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
-import FileTypeIcon from "../file-manager/FileTypeIcon"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import {
   Dialog,
@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
+import type { UploadProgress } from "@/types/s3"
 
 export default function UploadProgress({
   fileProgress,

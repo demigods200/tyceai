@@ -2,9 +2,9 @@ import type { Route } from "./+types/verify-email"
 
 import { IconArrowLeft } from "@tabler/icons-react"
 
-import TyceIcon from "@/components/shared/tyce-icon"
+import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
-import VerifyForm from "./components/verify-form"
+import VerifyForm from "./components/verify-email-form"
 import { Link, redirect, useLocation } from "react-router"
 import { createClient } from "@/lib/supabase/server"
 

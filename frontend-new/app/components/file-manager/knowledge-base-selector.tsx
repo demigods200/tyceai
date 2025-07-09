@@ -1,11 +1,20 @@
 import { Fragment, useState } from "react"
 import { useFileManager } from "@/hooks/use-file-manager"
+import useDocxFile from "@/hooks/use-docx-file"
 import type { DialogProps } from "@radix-ui/react-dialog"
-import { IconArrowDown, IconArrowUp, IconChevronsRight, IconDots, IconFolder, IconRefresh } from "@tabler/icons-react"
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconChevronsRight,
+  IconDots,
+  IconFolder,
+  IconLoader2,
+  IconRefresh,
+} from "@tabler/icons-react"
 
 import dayjs from "@/lib/dayjs"
 import { cn } from "@/lib/utils"
-import FileTypeIcon from "../file-manager/FileTypeIcon"
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 import { Skeleton } from "../ui/skeleton"
@@ -13,14 +22,20 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
   multiple?: boolean
+  convertDocx?: boolean
   onPick: (files: string[]) => void
 } & DialogProps
 
-export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Props) {
+export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, ...props }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileManager({ path: currentPath, sort })
+  const { openDocxFile, docxPath } = useDocxFile({
+    callback(filePath) {
+      onPick([filePath])
+    },
+  })
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
@@ -100,7 +115,11 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                         setSelectedFiles([])
                         setCurrentPath(currentPath.concat([file.name]))
                       } else if (!multiple) {
-                        onPick([file.path])
+                        if (file.path.endsWith(".docx") && convertDocx) {
+                          openDocxFile(file.path)
+                        } else {
+                          onPick([file.path])
+                        }
                       }
                     }}
                     onClick={(e) => {
@@ -146,7 +165,13 @@ export default function KnowledgeBaseSelector({ multiple, onPick, ...props }: Pr
                             ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                             : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
                         )}>
-                        {file.isFolder ? <IconFolder /> : <FileTypeIcon name={file.name} />}
+                        {file.path === docxPath ? (
+                          <IconLoader2 className="animate-spin" />
+                        ) : file.isFolder ? (
+                          <IconFolder />
+                        ) : (
+                          <FileTypeIcon name={file.name} />
+                        )}
                       </Button>
                       <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
                     </div>
