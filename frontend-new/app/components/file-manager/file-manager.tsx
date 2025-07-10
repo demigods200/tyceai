@@ -25,7 +25,7 @@ import {
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useDropzone } from "react-dropzone"
 import { useLocation, useNavigate } from "react-router"
@@ -155,16 +155,7 @@ export default function FileManager() {
                   if (token) {
                     setShowGoogleDrive(true)
                   } else {
-                    const res = await apiClient
-                      .get("google/", { searchParams: { next: window.location.toString() }, credentials: "include" })
-                      .json<{ auth_url: string }>()
-                    // set cookies using js
-                    const expiry = dayjs().add(30, "minutes").toDate().toUTCString()
-                    const next = new URL(window.location.toString())
-                    next.searchParams.set("drive", "")
-                    document.cookie = `user_id=${user?.id}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
-                    document.cookie = `next=${next.toString()}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
-                    window.location.assign(res.auth_url)
+                    window.location.assign("/drive?next=" + window.location.toString())
                   }
                 }}>
                 <IconBrandGoogleDrive />
@@ -197,7 +188,7 @@ export default function FileManager() {
             </PopoverContent>
           </Popover>
         </div>
-        {showGoogleDrive &&
+        {showGoogleDrive && !isServer &&
           createPortal(
             <GoogleDrivePicker
               title="Select File/Folder to Import"

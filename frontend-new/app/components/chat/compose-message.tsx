@@ -420,19 +420,7 @@ export default function ComposeMessage(props: Props) {
                       if (token) {
                         setPicker("drive")
                       } else {
-                        const res = await apiClient
-                          .get("google/", {
-                            searchParams: { next: window.location.toString() },
-                            credentials: "include",
-                          })
-                          .json<{ auth_url: string }>()
-                        // set cookies using js
-                        const expiry = dayjs().add(30, "minutes").toDate().toUTCString()
-                        const next = new URL(window.location.toString())
-                        next.searchParams.set("drive", "")
-                        document.cookie = `user_id=${user?.id}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
-                        document.cookie = `next=${next.toString()}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
-                        window.location.assign(res.auth_url)
+                        window.location.assign("/drive?next=" + window.location.toString())
                       }
                     }}>
                     <IconBrandGoogleDrive />
