@@ -40,7 +40,7 @@ export default function useTabs() {
   function updateSearch(tab: Tab, params: URLSearchParams) {
     if (!params.get("mode")) {
       params.set("mode", "editor")
-    } else if (params.get("mode") === "chat") {
+    } else if (params.get("mode") === "chat" && tabs.length > 1) {
       params.set("mode", "both")
     }
     if (tab.url) {

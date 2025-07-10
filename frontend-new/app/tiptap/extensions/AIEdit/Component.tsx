@@ -15,7 +15,7 @@ export default function Component(props: NodeViewProps) {
   const parsedDoc = parser.parse(elementFromString(node.attrs.addition))
 
   // whether edit has more than one node
-  const hasMoreNodes = (parsedDoc.content.content.at(0)?.content.content.length ?? 0) > 0
+  const hasMoreNodes = (parsedDoc.content.content.at(0)?.content.content.length ?? 0) > 1
   const showInline = node.attrs.operation_type === "replace" && !hasMoreNodes && node.attrs.changes.startsWith("<p")
   const isListItem = showInline && editor.$pos(getPos()).node.type.name === "listItem"
 

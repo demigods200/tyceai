@@ -43,6 +43,7 @@ import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
+import { isServer } from "@tanstack/react-query"
 
 type Attachment = {
   name: string
@@ -429,8 +430,8 @@ export default function ComposeMessage(props: Props) {
                         const expiry = dayjs().add(30, "minutes").toDate().toUTCString()
                         const next = new URL(window.location.toString())
                         next.searchParams.set("drive", "")
-                        document.cookie = `user_id=${user?.id}; expires=${expiry}; Path=/; SameSite=lax`
-                        document.cookie = `next=${next.toString()}; expires=${expiry}; Path=/; SameSite=lax`
+                        document.cookie = `user_id=${user?.id}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
+                        document.cookie = `next=${next.toString()}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
                         window.location.assign(res.auth_url)
                       }
                     }}>
@@ -555,7 +556,7 @@ export default function ComposeMessage(props: Props) {
           )}
         </Button>
       </div>
-      {picker === "drive" &&
+      {picker === "drive" && !isServer &&
         createPortal(
           <GoogleDrivePicker
             title="Select file to attach"
