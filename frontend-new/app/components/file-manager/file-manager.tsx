@@ -162,8 +162,8 @@ export default function FileManager() {
                     const expiry = dayjs().add(30, "minutes").toDate().toUTCString()
                     const next = new URL(window.location.toString())
                     next.searchParams.set("drive", "")
-                    document.cookie = `user_id=${user?.id}; expires=${expiry}; Path=/; SameSite=lax`
-                    document.cookie = `next=${next.toString()}; expires=${expiry}; Path=/; SameSite=lax`
+                    document.cookie = `user_id=${user?.id}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
+                    document.cookie = `next=${next.toString()}; expires=${expiry}; path=/; samesite=lax; domain:.tyce.ai`
                     window.location.assign(res.auth_url)
                   }
                 }}>
