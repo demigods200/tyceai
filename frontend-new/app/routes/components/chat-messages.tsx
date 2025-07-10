@@ -93,17 +93,21 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
               }
             }
             let messageType: "chat" | "edit" = "chat"
+            let parsedContent = message.content
 
-            try {
-              if (typeof message.content === "object") {
-                messageType = "edit"
-              } else {
-                const content = JSON.parse(message.content)
-                if (typeof content === "object" && content.plan) {
-                  message.content = content
+            if (message.role === "assistant") {
+              try {
+                if (typeof message.content === "object") {
+                  messageType = "edit"
+                } else {
+                  const content = JSON.parse(message.content)
+                  if (typeof content === "object" && content.plan) {
+                    messageType = "edit"
+                    parsedContent = content
+                  }
                 }
-              }
-            } catch {}
+              } catch {}
+            }
 
             return (
               // @ts-expect-error why?
@@ -111,6 +115,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                 key={message.id}
                 {...message}
                 {...props}
+                content={parsedContent}
                 messageType={messageType}
                 isLast={isLast}
                 isStreaming={isStreaming}
