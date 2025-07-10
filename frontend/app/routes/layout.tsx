@@ -1,0 +1,36 @@
+import { Outlet } from "react-router"
+
+import TyceIcon from "@/components/icons/tyce-icon"
+import Sidebar from "@/components/new/sidebar"
+import { Button } from "@/components/ui/button"
+import { SidebarProvider } from "@/components/ui/sidebar"
+import type { Route } from "./+types/layout"
+
+export default function MasterLayout(_props: Route.ComponentProps) {
+  return (
+    <>
+      <div className="fixed bg-white inset-0 z-[9999] pointer-events-none lg:hidden flex flex-col items-center justify-center gap-4">
+        <div className="flex flex-col items-center">
+          <h4 className="font-semibold text-xl">Tyce works on desktop only</h4>
+          <p className="font-normal text-base">Please try again on a computer</p>
+        </div>
+        <p className="font-normal text-base mt-4">Mobile app coming soon...</p>
+
+        <Button size="icon" className="size-10 mb-6 bg-primary [&_svg]:scale-140 pointer-events-none">
+          <TyceIcon fill="white" />
+        </Button>
+        <a href="https://tyce.ai" className="font-normal text-base text-primary underline pointer-events-auto">
+          Visit tyce.ai
+        </a>
+      </div>
+      <SidebarProvider defaultOpen={false}>
+        <div className="flex h-screen w-screen relative pointer-events-none overflow-hidden lg:pointer-events-auto lg:overflow-auto">
+          <Sidebar />
+          <main className="ml-[var(--sidebar-width-icon)] w-[calc(100%_-_var(--sidebar-width-icon))] h-full">
+            <Outlet />
+          </main>
+        </div>
+      </SidebarProvider>
+    </>
+  )
+}
