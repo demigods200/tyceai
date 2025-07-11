@@ -23,6 +23,8 @@ export default function EditorTabs() {
   }
 
   function onRename(tab: Tab, name: string) {
+    const ext = tab.url?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
+    name += "." + ext
     const evt = new CustomEvent("onrenameend", { detail: { tab, name } })
     document.dispatchEvent(evt)
     setIsRenaming(false)
