@@ -1,38 +1,21 @@
 services:
-  # frontend:
-  #   build:
-  #     context: frontend
-  #     dockerfile: Dockerfile
-  #   depends_on:
-  #     - backend
-  #   env_file:
-  #     - ./frontend/.env.local
-  #   develop:
-  #     watch:
-  #       - action: sync
-  #         path: ./frontend
-  #         target: /app
-  #       - action: rebuild
-  #         path: ./frontend/package-lock.json
-  #   network_mode: host
-
-  frontend-new:
+  frontend:
     build:
-      context: frontend-new
+      context: frontend
       dockerfile: local.Dockerfile
     depends_on:
       - backend
     env_file:
-      - ./frontend-new/.env.local
+      - ./frontend/.env.local
     volumes:
-      - ./frontend-new/.react-router:/app/.react-router
+      - ./frontend/.react-router:/app/.react-router
     develop:
       watch:
         - action: sync
-          path: ./frontend-new
+          path: ./frontend
           target: /app
         - action: rebuild
-          path: ./frontend-new/package-lock.json
+          path: ./frontend/package-lock.json
     network_mode: host
 
   backend:

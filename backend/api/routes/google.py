@@ -1,12 +1,14 @@
 import asyncio
 from typing import Annotated
+from urllib.parse import unquote
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from background_jobs.drive_import import import_from_drive
+from config import settings
 from db.models import FileImportProgress, GoogleDriveCreds
 from db.session import DatabaseSession, get_db
 from models.drive import ImportedFile
@@ -18,16 +20,42 @@ router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
 
 
 @router.get("/")
-async def get_auth_url(request: Request):
+async def get_auth_url(
+    request: Request,
+    current_user: SupabaseUser,
+    referer: Annotated[str | None, Header()] = None,
+    _next: Annotated[str | None, Query(alias="next")] = None,
+):
     host = request.url.hostname or ""
     if port := request.url.port:
         host = "http://" + host + ":" + str(port)
     else:
         host = "https://" + host
     path = f"{host}/google/callback"
+    if _next:
+        _next = unquote(str(request.url).split("next=")[1])
     drive_service = GoogleDriveService()
     auth_url = drive_service.get_auth_url(path)
-    return {"auth_url": auth_url}
+    response = RedirectResponse(url=auth_url)
+    response.set_cookie(
+        "user_id",
+        current_user.id,
+        expires=1800,
+        secure=settings.ENVIRONMENT != "local",
+        samesite="lax",
+        httponly=True,
+        domain="tyce.ai" if settings.ENVIRONMENT != "local" else None,
+    )
+    response.set_cookie(
+        "next",
+        _next or referer or "",
+        expires=1800,
+        secure=settings.ENVIRONMENT != "local",
+        samesite="lax",
+        httponly=True,
+        domain="tyce.ai" if settings.ENVIRONMENT != "local" else None,
+    )  # expire after a 30 minutes
+    return response
 
 
 @router.get("/callback")

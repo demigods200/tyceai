@@ -69,7 +69,7 @@ class Settings(BaseSettings):
                 "https://app.tyce.ai",
             ]
         elif self.ENVIRONMENT == "dev":
-            return ["https://dev.tyce.ai", "https://dev-new.tyce.ai", "http://localhost:3000"]
+            return ["https://dev.tyce.ai", "http://localhost:3000"]
         else:
             return [
                 "http://localhost:3000",

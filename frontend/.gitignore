@@ -13,9 +13,9 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
+# React Router
+/.react-router/
+/build/
 
 # production
 /build
@@ -31,9 +31,6 @@ yarn-error.log*
 
 # env files (can opt-in for commiting if needed)
 .env*
-
-# vercel
-.vercel
 
 # typescript
 *.tsbuildinfo
