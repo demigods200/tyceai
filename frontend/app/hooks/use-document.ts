@@ -88,7 +88,7 @@ export default function useDocument() {
     }
 
     if (tabs.length === 0) {
-      openTab(documentUrl)
+      openTab(documentUrl, false)
     }
 
     setDocumentStatus({

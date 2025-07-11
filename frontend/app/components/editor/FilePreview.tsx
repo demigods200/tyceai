@@ -30,7 +30,7 @@ export default function FilePreview({ url }: { url: string }) {
 
   useEffect(() => {
     if (tabs.length === 0) {
-      openTab(url)
+      openTab(url, false)
     }
   }, [])
 
