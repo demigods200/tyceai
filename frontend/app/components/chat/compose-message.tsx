@@ -3,7 +3,6 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import useUser from "@/hooks/use-user"
 import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import type { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
@@ -26,6 +25,7 @@ import {
   IconPlus,
   IconUpload,
 } from "@tabler/icons-react"
+import { isServer } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
@@ -35,7 +35,6 @@ import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.cli
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Textarea } from "@/components/ui/textarea"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import dayjs from "@/lib/dayjs"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -43,7 +42,6 @@ import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
-import { isServer } from "@tanstack/react-query"
 
 type Attachment = {
   name: string
@@ -74,7 +72,6 @@ export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
   const [attachments, setAttachments] = useState<Attachment[]>([])
-  const user = useUser()
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -544,7 +541,8 @@ export default function ComposeMessage(props: Props) {
           )}
         </Button>
       </div>
-      {picker === "drive" && !isServer &&
+      {picker === "drive" &&
+        !isServer &&
         createPortal(
           <GoogleDrivePicker
             title="Select file to attach"

@@ -38,7 +38,7 @@ export default function EditToolV2({
 
   function openOrSwitchTab() {
     if (currentTab && currentTab.url === actualUrl) {
-      return
+      return switchTab(currentTab)
     }
     const tab = tabs.find((tab) => tab.url === actualUrl)
     if (tab) {

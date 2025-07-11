@@ -7,10 +7,14 @@ export default function useTabs() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  function openTab(url: string | undefined) {
+  /**
+   * @param switchMode decides whether we should change mode to focus editor or not
+  by default it's true. We only set it to false when loading initial page
+   */
+  function openTab(url: string | undefined, switchMode = true) {
     const tab = { id: crypto.randomUUID(), url }
     setTabs(tabs.concat([tab]))
-    switchTab(tab)
+    switchTab(tab, switchMode)
   }
 
   function closeTab(tab: Tab) {
@@ -37,10 +41,10 @@ export default function useTabs() {
     setTabs([])
   }
 
-  function updateSearch(tab: Tab, params: URLSearchParams) {
+  function updateSearch(tab: Tab, params: URLSearchParams, switchMode: boolean) {
     if (!params.get("mode")) {
       params.set("mode", "editor")
-    } else if (params.get("mode") === "chat" && tabs.length > 1) {
+    } else if (params.get("mode") === "chat" && switchMode) {
       params.set("mode", "both")
     }
     if (tab.url) {
@@ -53,15 +57,19 @@ export default function useTabs() {
     return params
   }
 
-  function switchTab(tab: Tab | string) {
+  /**
+   * @param switchMode decides whether we should change mode to focus editor or not
+  by default it's true. We only set it to false when loading initial page
+   */
+  function switchTab(tab: Tab | string, switchMode = true) {
     if (typeof tab === "string") {
       tab = tabs.find((t) => t.id === tab)!
     }
     if (location.pathname === "/workspace") {
-      setSearchParams((params) => updateSearch(tab, params))
+      setSearchParams((params) => updateSearch(tab, params, switchMode))
     } else {
       const params = new URLSearchParams(searchParams)
-      updateSearch(tab, params)
+      updateSearch(tab, params, switchMode)
       navigate({ pathname: "/workspace", search: params.toString() })
     }
     setCurrentTab(tab)

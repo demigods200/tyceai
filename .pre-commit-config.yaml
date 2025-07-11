@@ -3,7 +3,7 @@ default_install_hook_types: [pre-commit, pre-push]
 repos:
   # General hooks for all files
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.5.0
+    rev: v5.0.0
     hooks:
       - id: trailing-whitespace
       - id: end-of-file-fixer
@@ -31,29 +31,25 @@ repos:
         pass_filenames: false
         types: [python]
 
-  # Frontend hooks
   - repo: local
     hooks:
       - id: frontend-lint-fix
-        name: Frontend ESLint Fix
+        name: Frontend Oxlint Fix
         entry: bash -c 'cd frontend && npm run lint:fix'
-        files: ^frontend/.*\.(js|jsx|ts|tsx)$
+        files: frontend/
         language: system
         pass_filenames: false
-        types: [javascript]
 
       - id: frontend-format
         name: Frontend Prettier
         entry: bash -c 'cd frontend && npm run format'
-        files: ^frontend/.*\.(js|jsx|ts|tsx|json|css|md)$
+        files: frontend/
         language: system
         pass_filenames: false
-        types: [javascript]
 
       - id: frontend-lint
-        name: Frontend ESLint Check
+        name: Frontend Oxlint Check
         entry: bash -c 'cd frontend && npm run lint'
-        files: ^frontend/.*\.(js|jsx|ts|tsx)$
+        files: frontend/
         language: system
         pass_filenames: false
-        types: [javascript]
