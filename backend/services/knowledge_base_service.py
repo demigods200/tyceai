@@ -354,12 +354,7 @@ class KnowledgeBaseService:
     ) -> tuple[str, str]:
         """Save document metadata to the new knowledge base document table and return document_id and s3_key."""
         if document_id:
-            # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
-            if folder_path:
-                s3_key = str(Path(str(user_id)) / folder_path / document_id)
-            else:
-                s3_key = str(Path(str(user_id)) / document_id)
-
+            s3_key = f"{S3Folder.DOCUMENTS.value}/{document_id}"
             document_stmt = insert(KnowledgeBaseDocumentNew).values(
                 id=document_id,  # Explicitly set the ID
                 user_id=user_id,
@@ -387,7 +382,7 @@ class KnowledgeBaseService:
                 .values(
                     user_id=user_id,
                     virtual_path=virtual_path,
-                    s3_key="",  # Temporary empty value
+                    s3_key=None,  # Temporary empty value
                     ingestion_status=IngestionStatus.pending,
                 )
                 .returning(KnowledgeBaseDocumentNew.id)
@@ -396,13 +391,8 @@ class KnowledgeBaseService:
             result = await session.execute(document_stmt)
             created_document_id = result.scalar()
 
-            # Generate S3 key using the new document ID (no extension)
-            if folder_path:
-                s3_key = str(Path(str(user_id)) / folder_path / str(created_document_id))
-            else:
-                s3_key = str(Path(str(user_id)) / str(created_document_id))
-
             # Update the record with the actual S3 key
+            s3_key = f"{S3Folder.DOCUMENTS.value}/{created_document_id}"
             await session.execute(
                 update(KnowledgeBaseDocumentNew)
                 .where(KnowledgeBaseDocumentNew.id == created_document_id)
@@ -632,20 +622,13 @@ class KnowledgeBaseService:
 
             virtual_path = path  # The path already contains the full folder path
 
-            # Generate S3 key (includes user_id and ends with "/")
-            s3_key = str(Path(str(user_id)) / virtual_path)
-            # Path normalizes and removes trailing slashes, so we need to add it back for folders
-            if not s3_key.endswith("/"):
-                s3_key += "/"
-
-            # Create folder entry in database
             async with get_db_session() as session:
                 document_stmt = (
                     insert(KnowledgeBaseDocumentNew)
                     .values(
                         user_id=user_id,
                         virtual_path=virtual_path,
-                        s3_key=s3_key,
+                        s3_key=None,  # folders are not stored in S3
                         ingestion_status=None,  # Folders don't get ingested
                     )
                     .returning(KnowledgeBaseDocumentNew.id)
@@ -657,26 +640,8 @@ class KnowledgeBaseService:
                 if not folder_id:
                     raise HTTPException(status_code=500, detail="Failed to create folder metadata")
 
-                # Create folder in S3 using existing bucket utility
-                try:
-                    bucket.put_object(Key=s3_key)
-
-                    # Commit database transaction only after S3 operation succeeds
-                    await session.commit()
-
-                except ClientError as e:
-                    # If S3 creation fails, rollback the database transaction
-                    await session.rollback()
-                    error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                    if error_code == "NoSuchBucket":
-                        raise HTTPException(status_code=503, detail="S3 bucket not found")
-                    elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                        raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-                    else:
-                        raise HTTPException(status_code=500, detail=f"Failed to create folder in S3: {str(e)}")
-
-                logger.info(f"Folder created successfully: folder_id={folder_id}, virtual_path={virtual_path}")
-                return str(folder_id), virtual_path
+            logger.info(f"Folder created successfully: folder_id={folder_id}, virtual_path={virtual_path}")
+            return str(folder_id), virtual_path
 
         except HTTPException:
             raise

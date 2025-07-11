@@ -94,11 +94,12 @@ class KnowledgeBaseDocumentNew(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
 
-    # Virtual path as seen by the user (e.g., "/reports/q1/final.docx" or "/reports/q1/"), s3_key is for actual path
+    # Virtual path is a path as seen by the user in the application
+    # (e.g., "/reports/q1/final.docx" for a file or "/reports/q1/" for a folder as folders should end with "/")
     # note, duplicates are allowed for virtual_path, but not for s3_key
     virtual_path: Mapped[str] = mapped_column(Text, nullable=False)
-    # Actual S3 key where file is stored (/<user_id>/documents/<id>), folders end with "/"
-    s3_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # Actual S3 key where file is stored (S3Folder.DOCUMENTS/<id>), folders are not stored in S3 so folders are null
+    s3_key: Mapped[str] = mapped_column(Text, nullable=True)
     # SQL computed column - computed by database
     is_folder: Mapped[bool] = column_property(func.right(s3_key, 1) == "/")
     # ingestion status is null for folders

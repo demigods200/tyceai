@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -23,3 +24,7 @@ class ImportDocumentResponse(BaseModel):
 
 class ConvertDocumentRequest(BaseModel):
     path: str
+
+
+class ConvertDocumentRequestV2(BaseModel):
+    document_id: UUID

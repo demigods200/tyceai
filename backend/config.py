@@ -90,8 +90,7 @@ class Settings(BaseSettings):
 
     @property
     def s3_bucket_name(self) -> str:
-        prefix = self.ENVIRONMENT
-        return f"{prefix}-{self.S3_BUCKET_NAME_PREFIX}-documents"
+        return f"{self.S3_BUCKET_NAME_PREFIX}-{self.ENVIRONMENT}"
 
     @property
     def database_url(self) -> str:

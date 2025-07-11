@@ -16,6 +16,7 @@ from sqlalchemy.orm import joinedload
 from db.models import Chat, ChatMessage
 from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
 from tools.knowledge_base import knowledge_base_tool
@@ -111,7 +112,6 @@ async def upload_chat_attachment(
 
     original_s3_key = ""
     processed_s3_keys: list[str] = []
-    base_processed_path = f"{current_user.id}/chat/processed"
     file_ext = Path(file.filename).suffix.lower()
 
     file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
@@ -120,7 +120,7 @@ async def upload_chat_attachment(
         file_content = await file.read()
         await file.seek(0)
 
-        original_s3_key = f"{current_user.id}/chat/original/{file.filename}"
+        original_s3_key = f"{S3Folder.ATTACHMENTS_ORIGINAL.value}/{file.filename}"
         original_content_type = (
             file.content_type or mimetypes.guess_type(file.filename)[0] or "application/octet-stream"
         )
@@ -139,7 +139,7 @@ async def upload_chat_attachment(
             processed_extension = ".html"
 
         for content in processed_contents:
-            processed_s3_key = f"{base_processed_path}/{str(uuid.uuid4())}{processed_extension}"
+            processed_s3_key = f"{S3Folder.ATTACHMENTS_EXTRACTED.value}/{file.filename}"
             processed_content_type = mimetypes.guess_type(f"file{processed_extension}")[0]
             if not processed_content_type:
                 processed_content_type = "application/octet-stream" if isinstance(content, bytes) else "text/plain"

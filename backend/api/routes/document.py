@@ -6,12 +6,17 @@ from io import BytesIO
 from typing import Annotated
 
 import boto3
+from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse
+from sqlalchemy import select
 
 from config import settings
+from db.models import KnowledgeBaseDocumentNew
+from db.session import DatabaseSession
 from models.document import (
     ConvertDocumentRequest,
+    ConvertDocumentRequestV2,
     GenerateDocumentRequest,
     GenerateDocumentResponse,
     ImportDocumentResponse,
@@ -20,6 +25,7 @@ from services.document_parser.parser import DocumentParser
 from services.document_service import DocumentService
 from services.file_extraction_service import FileExtraction
 from utils.files import TyceFile
+from utils.s3 import bucket
 from utils.users import SupabaseUser
 
 router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False)
@@ -68,6 +74,7 @@ async def import_document(file: Annotated[UploadFile, File()]) -> ImportDocument
     return ImportDocumentResponse(document=parser.parse())
 
 
+# DEPRECATED
 @router.post("/convert")
 async def convert_document(payload: ConvertDocumentRequest, current_user: SupabaseUser) -> ImportDocumentResponse:
     s3_client = boto3.client(
@@ -80,6 +87,38 @@ async def convert_document(payload: ConvertDocumentRequest, current_user: Supaba
 
     file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{payload.path}")
     content = file.get("Body").read()
+    parser = DocumentParser(BytesIO(content))
+    return ImportDocumentResponse(document=parser.parse())
+
+
+@router.post("/convert-v2")
+async def convert_document_v2(
+    payload: ConvertDocumentRequestV2, current_user: SupabaseUser, session: DatabaseSession
+) -> ImportDocumentResponse:
+    """Convert a document using the new knowledge base structure with document ID."""
+    document_exists_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == payload.document_id)
+    document_exists = await session.scalar(document_exists_query)
+
+    if not document_exists:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    if str(document_exists.user_id) != str(current_user.id):
+        raise HTTPException(status_code=403, detail="Access denied: You don't have permission to access this document")
+
+    if document_exists.is_folder:
+        raise HTTPException(status_code=400, detail="Cannot convert folder - only files can be converted")
+
+    if not document_exists.s3_key:
+        raise HTTPException(status_code=400, detail="Document has no associated S3 file")
+
+    try:
+        s3_object = bucket.Object(document_exists.s3_key)
+        file_response = s3_object.get()
+        content = file_response["Body"].read()
+    except ClientError as e:
+        logger.error(f"Error downloading document {payload.document_id} from S3: {e}")
+        raise HTTPException(status_code=500, detail="Failed to download document from storage")
+
     parser = DocumentParser(BytesIO(content))
     return ImportDocumentResponse(document=parser.parse())
 

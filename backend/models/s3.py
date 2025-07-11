@@ -7,15 +7,33 @@ from utils.files import TyceFile
 
 
 class S3Folder(str, Enum):
-    CHAT_UPLOADS_ORIGINAL = "chat-uploads-original"
-    CHAT_UPLOADS_MARKDOWN = "chat-uploads-markdown"
+    """
+    S3 Bucket Structure:
+    1 local localstack bucket and 2 buckets in S3 (for dev and prod environments).
+
+    tyce-<environment>/
+        ├── documents/
+        │   ├── <document_id>
+        │   └── <document_id>
+        ├── attachments-original/
+        │   ├── <attachment_name>.<ext>    # implemented right now!
+        │   └── <attachment_id>            # to be implemented later!
+        ├── attachments-extracted/
+        │   ├── <attachment_name>.md       # implemented right now!
+        │   └── <attachment_id>.md         # to be implemented later!
+        └── misc/
+            └── onboarding/
+    """
+
     DOCUMENTS = "documents"
-    TEMPLATES = "templates"
+    ATTACHMENTS_ORIGINAL = "attachments-original"
+    ATTACHMENTS_EXTRACTED = "attachments-extracted"
+    MISC = "misc"
 
     @classmethod
     def get_extensions(cls, folder: str) -> list[str]:
         extensions = {
-            cls.CHAT_UPLOADS_ORIGINAL: [
+            cls.ATTACHMENTS_ORIGINAL: [
                 "pdf",
                 "doc",
                 "docx",
@@ -26,9 +44,8 @@ class S3Folder(str, Enum):
                 "txt",
                 "md",
                 TyceFile.Document,
-                TyceFile.DocumentTemplate,
             ],
-            cls.CHAT_UPLOADS_MARKDOWN: ["md"],
+            cls.ATTACHMENTS_EXTRACTED: ["md"],
             cls.DOCUMENTS: [
                 "pdf",
                 "doc",
@@ -41,9 +58,20 @@ class S3Folder(str, Enum):
                 "md",
                 "csv",
                 TyceFile.Document,
-                TyceFile.DocumentTemplate,
             ],
-            cls.TEMPLATES: [TyceFile.Document, TyceFile.DocumentTemplate],
+            cls.MISC: [
+                "pdf",
+                "doc",
+                "docx",
+                "xls",
+                "xlsx",
+                "ppt",
+                "pptx",
+                "txt",
+                "md",
+                "csv",
+                TyceFile.Document,
+            ],
         }
         return extensions.get(folder, [])
 
