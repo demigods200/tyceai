@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
+import { flushSync } from "react-dom"
 
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
@@ -13,13 +14,17 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 export default function EditorTabs() {
   const { tabs, currentTab } = useTabStore((state) => state)
   const { closeAll, closeTab, closeOther, openTab, switchTab } = useTabs()
+  const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
 
   function onRenameStart() {
     setIsRenaming(true)
+    setTimeout(() => ref.current?.focus(), 1)
   }
 
   function onRename(tab: Tab, name: string) {
+    const ext = tab.url?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
+    name += "." + ext
     const evt = new CustomEvent("onrenameend", { detail: { tab, name } })
     document.dispatchEvent(evt)
     setIsRenaming(false)
@@ -37,7 +42,6 @@ export default function EditorTabs() {
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
           const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
-          const stem = fileName.split(".").slice(0, -1).join(".")
 
           return (
             <ContextMenu key={tab.id}>
@@ -55,8 +59,11 @@ export default function EditorTabs() {
                     {isRenaming && tab.id === currentTab?.id ? (
                       <input
                         className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
-                        defaultValue={stem}
-                        autoFocus
+                        defaultValue={(currentTab?.url?.split("/").at(-1) ?? "New Document.tc")
+                          .split(".")
+                          .slice(0, -1)
+                          .join(".")}
+                        ref={ref}
                         onFocus={(e) => e.currentTarget.select()}
                         onBlur={(e) => onRename(tab, e.currentTarget.value)}
                         onKeyDown={(e) => {
@@ -94,7 +101,18 @@ export default function EditorTabs() {
                   </div>
                 </ContextMenuTrigger>
               </TabsTrigger>
-              <ContextMenuContent className="bg-white">
+              <ContextMenuContent className="bg-white" onCloseAutoFocus={(e) => e.preventDefault()}>
+                <ContextMenuItem
+                  onClick={() => {
+                    if (tab.id !== currentTab?.id) {
+                      flushSync(() => {
+                        switchTab(tab)
+                      })
+                    }
+                    onRenameStart()
+                  }}>
+                  Rename
+                </ContextMenuItem>
                 <ContextMenuItem onClick={() => closeTab(tab)}>Close</ContextMenuItem>
                 <ContextMenuItem onClick={() => closeOther(tab)}>Close Other Tabs</ContextMenuItem>
                 <ContextMenuItem onClick={closeAll}>Close All</ContextMenuItem>

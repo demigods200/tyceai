@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import useRename from "@/hooks/use-rename"
 import useTabs from "@/hooks/use-tabs"
 import { getDownloadUrl } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
@@ -9,6 +10,8 @@ export default function FilePreview({ url }: { url: string }) {
   const fileName = url.split("/").at(-1)
   const { tabs } = useTabStore()
   const { openTab } = useTabs()
+  // initialize rename event listener for non-tc files
+  useRename()
 
   const { data, error, isLoading } = useQuery({
     queryKey: ["preview", url],
