@@ -1,4 +1,4 @@
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
@@ -6,13 +6,20 @@ import { Toggle } from "@/components/ui/toggle"
 export default function FontSizeSelector() {
   const { editor } = useCurrentEditor()
 
+  const fontSize = useEditorState({
+    editor,
+    selector: (context) => {
+      return context.editor?.getAttributes("textStyle").fontSize?.toString() || "12"
+    },
+  })
+
   if (!editor) {
     return null
   }
 
   return (
     <Select
-      value={editor.getAttributes("textStyle").fontSize?.toString() || "12"}
+      value={fontSize}
       onValueChange={(fontSize) => {
         editor.chain().focus().setFontSize(parseInt(fontSize)).run()
       }}>
