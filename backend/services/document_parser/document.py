@@ -469,9 +469,9 @@ class tc(WordNSElement):
         for paragraph in self.paragraphs:
             node = paragraph.to_tiptap(context)
             if isinstance(node, ListItem):
-                assert isinstance(self.paragraph.properties, pPr) and self.paragraph.properties.list is not None
-                num_id = self.paragraph.properties.list.num_id
-                level = self.paragraph.properties.list.level
+                assert isinstance(paragraph.properties, pPr) and paragraph.properties.list is not None
+                num_id = paragraph.properties.list.num_id
+                level = paragraph.properties.list.level
                 context.handle_list_item(table_cell, num_id, level, node)
             else:
                 table_cell.content.append(node)
