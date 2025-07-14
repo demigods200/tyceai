@@ -3,7 +3,7 @@ import logging
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any, Callable, Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import instructor
 import litellm
@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage, UsagePurpose
+from db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from tools.knowledge_base import knowledge_base_tool
@@ -80,6 +80,34 @@ class ChatService:
             + "DO NOT use emojis"
         )
         return system_prompt
+
+    async def get_document_content(
+        self,
+        document_id: UUID,
+    ) -> tuple[str, bytes | None]:
+        async with self.session_maker() as session:
+            query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.id == document_id,
+                KnowledgeBaseDocumentNew.user_id == self.current_user.id,
+                KnowledgeBaseDocumentNew.is_folder == False,
+            )
+            document = await session.scalar(query)
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found or you don't have access to it")
+
+        document_name = Path(document.virtual_path).name
+        document_bytes = None
+        if document.s3_key:
+            try:
+                s3_object = bucket.Object(document.s3_key)
+                file_response = s3_object.get()
+                document_bytes = file_response["Body"].read()
+            except Exception as e:
+                logger.error(f"Error fetching document content for {document_id}: {e}")
+                raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
+
+        return document_name, document_bytes
 
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead

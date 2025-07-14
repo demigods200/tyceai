@@ -15,7 +15,7 @@ from sqlalchemy.orm import joinedload
 
 from db.models import Chat, ChatMessage
 from db.session import AsyncSessionLocal, DatabaseSession
-from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessageV2
 from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
@@ -180,7 +180,7 @@ async def upload_chat_attachment(
 async def send_message(
     request: Request,
     chat_id: str,
-    chat_request: UserMessage,
+    chat_request: UserMessageV2,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
@@ -197,16 +197,20 @@ async def send_message(
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
-    if chat_request.document_name and not chat_request.document_name.endswith(TyceFile.Document):
-        s3_key = f"{current_user.id}/{chat_request.document_name}"
-        file_object = bucket.Object(s3_key).get()
-        file = io.BytesIO(file_object.get("Body").read())
-        upload_file = UploadFile(file=file, filename=chat_request.document_name)
-        if chat_request.document_name.endswith(".pdf"):
-            chat_request.document_context = await extract_text_from_pdf(upload_file)
+    if chat_request.document_id and not chat_request.document_name.endswith(TyceFile.Document):
+        logger.info(
+            f"chat_request.document_id: {chat_request.document_id}, document_name: {chat_request.document_name}"
+        )
+        file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
+        document_name, document_bytes = await chat_service.get_document_content(chat_request.document_id)
+        upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
+        if document_name.endswith(".pdf"):
+            document_context = await extract_text_from_pdf(upload_file)
         else:
-            file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-            chat_request.document_context = await file_extraction_service.extract_html(upload_file)
+            document_context = await file_extraction_service.extract_html(upload_file)
+
+        chat_request.document_name = document_name
+        chat_request.document_context = document_context
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)

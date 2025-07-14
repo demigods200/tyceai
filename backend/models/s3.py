@@ -19,8 +19,8 @@ class S3Folder(str, Enum):
         │   ├── <attachment_name>.<ext>    # implemented right now!
         │   └── <attachment_id>            # to be implemented later!
         ├── attachments-extracted/
-        │   ├── <attachment_name>.md       # implemented right now!
-        │   └── <attachment_id>.md         # to be implemented later!
+        │   ├── <attachment_name>.{md,html,jpg}       # implemented right now!
+        │   └── <attachment_id>.{md,html,jpg}         # to be implemented later!
         └── misc/
             └── onboarding/
     """

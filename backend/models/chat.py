@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -91,6 +92,20 @@ class UserMessage(BaseModel):
     inline_context: str | None = None
 
 
+class UserMessageV2(BaseModel):
+    role: Literal["user"] = "user"
+    content: str
+    attachments: list[str] | None = None  # list of original paths in S3
+    attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
+
+    # === current document context ===
+    document_name: str | None = None
+    document_id: UUID | None = None
+    document_context: str | None = None  # Only for Tyce documents, None for others
+    # === current document context ===
+    inline_context: str | None = None
+
+
 class AssistantMessage(BaseModel):
     role: Literal["assistant"] = "assistant"
     content: str | None = None
@@ -107,7 +122,7 @@ class ToolMessage(BaseModel):
 # SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
-ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
+ChatRequest = Annotated[UserMessage | UserMessageV2 | ToolMessage, Field(discriminator="role")]
 
 
 class UpdateChatMessageRequest(BaseModel):
