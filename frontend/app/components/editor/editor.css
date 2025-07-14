@@ -5,7 +5,7 @@
  * TODO: Verify these styles with Office Word. Most of it is same but still verify it for accuracy
  */
 
-.ProseMirror {
+#tiptap-editor .ProseMirror {
   font-family: "Times New Roman", Times, serif;
 
   * {

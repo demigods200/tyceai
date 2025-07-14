@@ -96,7 +96,7 @@ function UserMessage({
   return (
     <div data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
       <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
-        <div>{content}</div>
+        <ChatMarkdown>{content}</ChatMarkdown>
         {document_name && (
           <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
             <IconArrowForward className="size-4" />
