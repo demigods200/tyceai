@@ -10,7 +10,6 @@ from models.knowledge_base_document import (
     CreateFolderRequestV2,
     CreateFolderResponseV2,
     DownloadDocumentRequestV2,
-    ListByPathRequest,
     ListByPathResponse,
     ListDocumentsResponseV2,
     ListDocumentsSortBy,
@@ -204,16 +203,21 @@ async def list_documents(
 
 
 @router.get("/list-by-path", response_model=ListByPathResponse)
-async def list_by_path(request: ListByPathRequest, current_user: DBUser, session: DatabaseSession):
+async def list_by_path(
+    current_user: DBUser,
+    session: DatabaseSession,
+    path: Annotated[str, Query(description="The folder path to list")],
+    include_folders: Annotated[bool, Query(description="Whether to include folders")] = True,
+):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
-    validated_path = validate_documents_path(request.path)
+    validated_path = validate_documents_path(path)
 
     knowledge_base_service = KnowledgeBaseService()
     documents = await knowledge_base_service.list_by_path_v2(
         user_id=current_user.id,
         session=session,
         path=validated_path,
-        include_folders=request.include_folders,
+        include_folders=include_folders,
     )
 
     return ListByPathResponse(documents=documents)

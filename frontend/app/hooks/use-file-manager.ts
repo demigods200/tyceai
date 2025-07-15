@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react"
-import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
-import type { S3File, UploadProgress } from "@/types/s3"
+import {
+  createKnowledgeBaseFolder,
+  deleteDocumentById,
+  listDocumentsByPath,
+  S3FolderExtensions,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
+import type { ListByPathItem, S3File, UploadProgress } from "@/types/s3"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import { useLocation } from "react-router"
@@ -8,7 +14,6 @@ import { toast } from "sonner"
 
 import dayjs from "@/lib/dayjs"
 import { validateFiles } from "@/lib/fileUtils"
-import apiClient from "@/lib/ky"
 
 export function useFileManager({
   path,
@@ -21,6 +26,7 @@ export function useFileManager({
   const location = useLocation()
   const pathname = location.pathname
   const queryClient = useQueryClient()
+
   const {
     data: files = [],
     isFetching,
@@ -29,24 +35,27 @@ export function useFileManager({
     queryKey: ["files", path],
     queryFn: async () => {
       try {
-        const fullPath = path ?? []
-        const response = await apiClient.get<S3File[]>("s3/list", {
-          searchParams: {
-            folder: fullPath.join("/"),
-            include_folders: "true",
-            recursive: "false",
-          },
-        })
+        const fullPath = path.join("/")
+        const response = await listDocumentsByPath(fullPath, true)
 
-        if (response.status !== 200) throw new Error("Failed to fetch files")
-
-        return sorter(await response.json())
+        // Transform the response to match the expected S3File format
+        const transformedFiles = response.documents.map((item) => ({
+          name: item.name,
+          path: item.path, // virtual_path
+          document_id: item.document_id,
+          uploadDate: item.uploadDate ? dayjs.utc(item.uploadDate).toISOString() : "",
+          size: item.size.toString(),
+          isFolder: item.isFolder,
+          isIngested: item.isIngested,
+        }))
+        return sorter(transformedFiles)
       } catch (error) {
         console.error("Error fetching files:", error)
         toast.error("Error", {
           description: "Failed to load files. Please try again later.",
           dismissible: true,
         })
+        return []
       }
     },
     refetchInterval: (query) => {
@@ -110,12 +119,8 @@ export function useFileManager({
   }
 
   const createFolder = async (name: string) => {
-    const fullPath = [...path, name]
-    await apiClient.post("s3/", {
-      json: {
-        name: fullPath.join("/"),
-      },
-    })
+    const fullPath = [...path, name].join("/")
+    await createKnowledgeBaseFolder(fullPath)
     refetchFiles()
   }
 
@@ -205,27 +210,31 @@ export function useFileManager({
     }
   }
 
-  const handleDelete = async (paths: string[], callback?: (path: string) => void, silent = false) => {
+  const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      const filesToDelete = files.filter((file) => paths.includes(file.path))
+      console.log("documentIds: ", documentIds)
+      const filesToDelete = files.filter((file) => file.document_id && documentIds.includes(file.document_id))
+      console.log("filesToDelete: ", filesToDelete)
       for (const fileToDelete of filesToDelete) {
-        const response = await deleteFileFromKnowledgeBase(fileToDelete.path, fileToDelete.isFolder)
+        const response = await deleteDocumentById(fileToDelete.document_id!)
         if (!response.ok) throw new Error("Failed to delete file")
         if (callback) {
-          callback(fileToDelete.path)
+          callback(fileToDelete.document_id!)
         }
         queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
-          files.filter((file) => file.path !== fileToDelete.path),
+          files.filter((file) => file.document_id !== fileToDelete.document_id),
         )
         await queryClient.invalidateQueries({
           queryKey: ["documents", "list"],
         })
-        setUploadProgress((prev) => prev.filter((f) => !paths.includes(f.path)))
       }
+
+      const fileNamesToDelete = filesToDelete.map((file) => file.name)
+      setUploadProgress((prev) => prev.filter((f) => !fileNamesToDelete.includes(f.name)))
 
       if (!silent) {
         toast.success("Success", {
-          description: `File${filesToDelete.length > 0 ? "s" : ""} deleted successfully`,
+          description: `File${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
           dismissible: true,
         })
       }

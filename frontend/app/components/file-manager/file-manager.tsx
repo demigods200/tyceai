@@ -418,14 +418,14 @@ export default function FileManager() {
                             disabled={isDownloading}
                             onClick={(e) => {
                               e.stopPropagation()
-                              download([file.path])
+                              download([file.document_id])
                             }}>
                             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
                             Download
                           </Button>
                         )}
                         <DeleteConfirmation
-                          paths={[file.path]}
+                          paths={[file.document_id]}
                           handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
                           <Button
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"

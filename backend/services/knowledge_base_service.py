@@ -1186,6 +1186,7 @@ I provided you with the full markdown contents of several documents that an exte
                 ListByPathItemResponse(
                     name=item_name,
                     path=doc.virtual_path,
+                    document_id=str(doc.id),
                     uploadDate=doc.updated_at.isoformat() if doc.updated_at else None,
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,
