@@ -1,15 +1,7 @@
 import { IconPlus, IconTrash } from "@tabler/icons-react"
 import { Editor } from "@tiptap/core"
-import { useEditorState } from "@tiptap/react"
 
-export function getTableControls(editor: Editor) {
-  const isTable = useEditorState({
-    editor,
-    selector(context) {
-      return context.editor.isActive("table")
-    },
-  })
-
+export function getTableControls(editor: Editor, isTable: boolean) {
   const tableActions = [
     null,
     {
