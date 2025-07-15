@@ -19,6 +19,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ hardBreak: false, code: false, codeBlock: false }).extend({
+        priority: 200,
         addKeyboardShortcuts() {
           return {
             Enter: () => true, // Enter key is handled by us to send message
