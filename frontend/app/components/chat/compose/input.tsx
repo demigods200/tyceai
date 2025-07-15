@@ -1,0 +1,68 @@
+import { useEffect } from "react"
+import Placeholder from "@tiptap/extension-placeholder"
+import { EditorContent, useEditor } from "@tiptap/react"
+import StarterKit from "@tiptap/starter-kit"
+
+import "./input.css"
+
+type Props = {
+  value: string
+  onValueChange: (value: string) => void
+  placeholder?: string
+  onKeyDown?: (e: KeyboardEvent) => void
+}
+
+export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder }: Props) {
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({ hardBreak: false }).extend({
+        addKeyboardShortcuts() {
+          return {
+            Enter: () => true, // Enter key is handled by us to send message
+            "Shift-Enter": () =>
+              // Shift-Enter will behave as Enter
+              this.editor.commands.first(({ commands }) => [
+                () => commands.newlineInCode(),
+                () => commands.splitListItem("listItem"),
+                () => commands.createParagraphNear(),
+                () => commands.liftEmptyBlock(),
+                () => commands.splitBlock(),
+              ]),
+          }
+        },
+      }),
+      Placeholder.configure({
+        placeholder,
+      }),
+    ],
+    immediatelyRender: false,
+    onUpdate(props) {
+      onValueChange(props.editor.getHTML())
+    },
+    editorProps: {
+      attributes: {
+        id: "rich-compose",
+        class: "focus:outline-hidden compose",
+      },
+      handleKeyDown(_view, event) {
+        onKeyDown?.(event)
+      },
+    },
+  })
+
+  useEffect(() => {
+    if (!editor) {
+      return
+    }
+
+    const pos = editor.state.selection.anchor
+    editor?.chain().setContent(value, false, { preserveWhitespace: "full" }).setTextSelection(pos).run()
+  }, [editor, value])
+
+  return (
+    <EditorContent
+      className="px-3 py-2 min-h-[3lh] max-h-[10lh] overflow-scroll min-w-full text-sm text-black prose prose-li:my-0 prose-p:my-1 prose-headings:mb-2 prose-headings:mt-0 prose-ul:mt-0 prose-ol:mt-0 relative prose-li:marker:text-black"
+      editor={editor}
+    />
+  )
+}
