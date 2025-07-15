@@ -5,6 +5,9 @@ import StarterKit from "@tiptap/starter-kit"
 
 import "./input.css"
 
+import DOMPurify from "dompurify"
+import { marked } from "marked"
+
 type Props = {
   value: string
   onValueChange: (value: string) => void
@@ -15,7 +18,7 @@ type Props = {
 export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder }: Props) {
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ hardBreak: false }).extend({
+      StarterKit.configure({ hardBreak: false, code: false, codeBlock: false }).extend({
         addKeyboardShortcuts() {
           return {
             Enter: () => true, // Enter key is handled by us to send message
@@ -43,6 +46,15 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       attributes: {
         id: "rich-compose",
         class: "focus:outline-hidden compose",
+      },
+      handlePaste(view, event, _slice) {
+        if (!event.clipboardData || event.clipboardData.getData("text/html")) {
+          return false
+        }
+        const markdown = event.clipboardData.getData("text/plain")
+        const html = marked(markdown, { async: false })
+        const cleanHTML = DOMPurify.sanitize(html)
+        return view.pasteHTML(cleanHTML)
       },
       handleKeyDown(_view, event) {
         onKeyDown?.(event)
