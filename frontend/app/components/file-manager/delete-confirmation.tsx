@@ -11,13 +11,15 @@ import {
 } from "../ui/dialog"
 
 export default function DeleteConfirmation({
-  paths,
+  documentIds,
+  filenames,
   children,
   handleDelete,
 }: {
-  paths: string[]
+  documentIds: string[]
+  filenames: string[]
   children: React.ReactNode
-  handleDelete: (paths: string[]) => Promise<void>
+  handleDelete: (documentIds: string[]) => Promise<void>
 }) {
   return (
     <Dialog>
@@ -29,16 +31,16 @@ export default function DeleteConfirmation({
           <DialogDescription className="sr-only">Confirm Delete Operations</DialogDescription>
         </DialogHeader>
 
-        {paths.length === 1 ? (
+        {documentIds.length === 1 ? (
           <div className="gap-2 px-4">
-            Are you sure you want to delete <b>{paths[0].split("/").slice(1).join("/")}</b>?
+            Delete <b>{filenames[0]}</b>?
           </div>
         ) : (
           <div className="grid gap-2 px-4">
-            Are you sure you want to delete following files:
+            Delete following files:
             <ul className="list-disc list-inside">
-              {paths.map((path) => (
-                <li key={path}>{path.split("/").slice(1).join("/")}</li>
+              {documentIds.map((documentId) => (
+                <li key={documentId}>{filenames[documentIds.indexOf(documentId)]}</li>
               ))}
             </ul>
           </div>
@@ -49,7 +51,7 @@ export default function DeleteConfirmation({
             <Button variant="secondary">Cancel</Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button variant="primary" onClick={() => handleDelete(paths)}>
+            <Button variant="primary" onClick={() => handleDelete(documentIds)}>
               Delete
             </Button>
           </DialogClose>

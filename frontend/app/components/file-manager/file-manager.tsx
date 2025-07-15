@@ -89,8 +89,8 @@ export default function FileManager() {
     },
   })
 
-  function removeFromSelected(path: string) {
-    setSelectedFiles((old) => old.filter((oldPath) => oldPath !== path))
+  function removeFromSelected(documentId: string) {
+    setSelectedFiles((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
 
   return (
@@ -307,10 +307,10 @@ export default function FileManager() {
             {!isLoading &&
               files.map((file, i) => (
                 <div
-                  key={file.path + file.name}
+                  key={file.document_id}
                   className={cn(
                     "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                    selectedFiles.includes(file.path) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                    selectedFiles.includes(file.document_id) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                   )}
                   onDoubleClick={async (e) => {
                     e.preventDefault()
@@ -329,30 +329,30 @@ export default function FileManager() {
                   onClick={(e) => {
                     e.preventDefault()
                     if (!e.shiftKey && !e.metaKey) {
-                      if (selectedFiles.includes(file.path)) {
-                        removeFromSelected(file.path)
+                      if (selectedFiles.includes(file.document_id)) {
+                        removeFromSelected(file.document_id)
                       } else {
-                        setSelectedFiles([file.path])
+                        setSelectedFiles([file.document_id])
                       }
                     }
                     if (e.metaKey) {
-                      if (selectedFiles.includes(file.path)) {
-                        removeFromSelected(file.path)
+                      if (selectedFiles.includes(file.document_id)) {
+                        removeFromSelected(file.document_id)
                       } else {
-                        setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
+                        setSelectedFiles((oldFiles) => oldFiles.concat([file.document_id]))
                       }
                     }
                     if (e.shiftKey) {
                       const lastSelectedFile = selectedFiles.at(-1)
                       if (lastSelectedFile) {
                         setSelectedFiles((oldFiles) => {
-                          const index = files.findIndex((file) => file.path === lastSelectedFile)
+                          const index = files.findIndex((file) => file.document_id === lastSelectedFile)
                           let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
-                          return oldFiles.concat(fileSlice.map((file) => file.path))
+                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.document_id))
+                          return oldFiles.concat(fileSlice.map((file) => file.document_id))
                         })
                       } else {
-                        setSelectedFiles([file.path])
+                        setSelectedFiles([file.document_id])
                       }
                     }
                   }}>
@@ -425,8 +425,9 @@ export default function FileManager() {
                           </Button>
                         )}
                         <DeleteConfirmation
-                          paths={[file.document_id]}
-                          handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
+                          documentIds={[file.document_id]}
+                          filenames={[file.name]}
+                          handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
                           <Button
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
                             variant="ghost"
@@ -454,7 +455,12 @@ export default function FileManager() {
               <IconX />
             </Button>
             {selectedFiles.length} item{selectedFiles.length > 1 && "s"} selected
-            <DeleteConfirmation paths={selectedFiles} handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
+            <DeleteConfirmation
+              documentIds={selectedFiles}
+              filenames={selectedFiles.map(
+                (documentId) => files.find((file) => file.document_id === documentId)?.name || "",
+              )}
+              handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
               <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
                 <IconTrash />
               </Button>

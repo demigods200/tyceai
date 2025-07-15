@@ -1,7 +1,6 @@
 <context-about-project>
-I have a monorepo project with a React Router framework in /frontend-new folder and a Python 3.12 FastAPI in /backend folder.
-Frontend uses Typescript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication. Authentication supports email and Google auth.
-Frontend is deployed on DigitalOcean App Platform.
+I have a monorepo project with a React Router framework in /frontend folder and a Python 3.12 FastAPI in /backend folder.
+Frontend uses Typescript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication. Authentication supports email and Google auth. Frontend is deployed on DigitalOcean App Platform.
 Backend uses `uv` as package manager, FastAPI with Pydantic, SQLAlchemy for database ORM, pgvector extension for vector search, I write API tests with Postman.
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed PostgreSQL deployed on DigitalOcean, object storage is on AWS S3. Using Github for code collaboration, Sentry for error tracking and logs, PostHog for product analytics.
 We are early stage startup, there are 2 developers including myself, so I need to be fast but at the same time make reasonable trade-offs between quality and speed, and be aware of the trade-offs.
