@@ -6,13 +6,19 @@ import {
   IconCut,
   IconSelectAll,
 } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { getTableControls } from "@/lib/tiptap"
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "../ui/context-menu"
 
 export default function EditorContextMenu() {
   const { editor } = useCurrentEditor()
+  const isTable = useEditorState({
+    editor,
+    selector(context) {
+      return context.editor?.isActive("table")
+    },
+  })
 
   if (!editor) {
     return
@@ -61,7 +67,7 @@ export default function EditorContextMenu() {
     },
   ]
 
-  const tableActions = getTableControls(editor)
+  const tableActions = getTableControls(editor, isTable ?? false)
 
   return (
     <ContextMenuContent className="bg-white">
@@ -75,7 +81,7 @@ export default function EditorContextMenu() {
           <ContextMenuSeparator key={idx} />
         ),
       )}
-      {editor.isActive("table") &&
+      {isTable &&
         tableActions.map((action, idx) =>
           action ? (
             <ContextMenuItem key={action.label} onClick={action.onClick} inset={!action.icon}>

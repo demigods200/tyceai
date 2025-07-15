@@ -1,5 +1,5 @@
 import { IconAlignCenter, IconAlignJustified, IconAlignLeft, IconAlignRight } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Toggle } from "../ui/toggle"
@@ -26,7 +26,13 @@ const alignments = [
 
 export default function AlignmentMenu() {
   const { editor } = useCurrentEditor()
-  const currentAlignment = alignments.find((alignment) => editor?.isActive({ textAlign: alignment.value }))
+  const currentAlignment = useEditorState({
+    editor,
+    selector(context) {
+      return alignments.find((alignment) => context.editor?.isActive({ textAlign: alignment.value }))
+    },
+  })
+
   const Icon = currentAlignment?.icon ?? IconAlignLeft
 
   return (

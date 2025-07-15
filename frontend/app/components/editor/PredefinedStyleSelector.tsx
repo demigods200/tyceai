@@ -1,4 +1,4 @@
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
@@ -54,26 +54,27 @@ const styles = [
 
 export default function PredefinedStyleSelector() {
   const { editor } = useCurrentEditor()
-
-  if (!editor) {
-    return null
-  }
-
-  let style = "Paragraph"
-  if (editor.isActive("heading")) {
-    style = "Heading " + editor.getAttributes("heading").level
-  }
+  const style = useEditorState({
+    editor,
+    selector(context) {
+      let style = "Paragraph"
+      if (context.editor?.isActive("heading")) {
+        style = "Heading " + context.editor.getAttributes("heading").level
+      }
+      return style
+    },
+  })
 
   return (
     <Select
-      value={style}
+      value={style ?? ""}
       onValueChange={(style) => {
         const node = styles.find((s) => s.label === style)
         if (node && node.type === "heading") {
-          editor.chain().focus().setHeading(node.attrs).selectParentNode().unsetAllMarks().run()
+          editor?.chain().focus().setHeading(node.attrs).selectParentNode().unsetAllMarks().run()
         }
         if (node?.type === "paragraph") {
-          editor.chain().focus().setParagraph().selectParentNode().unsetAllMarks().run()
+          editor?.chain().focus().setParagraph().selectParentNode().unsetAllMarks().run()
         }
       }}>
       <Toggle
