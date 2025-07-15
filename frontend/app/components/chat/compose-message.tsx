@@ -31,6 +31,8 @@ import { isServer } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import TurndownService from "turndown"
+// @ts-expect-error types not available
+import * as gfmPlugin from "turndown-plugin-gfm"
 
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
@@ -90,7 +92,6 @@ export default function ComposeMessage(props: Props) {
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
   const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
-  const textareaRef = useRef<React.ComponentRef<"textarea">>(null)
   const { attachments, setAttachments, initAttachments } = useAttachmentStore((state) => state)
   const { addAttachments } = useAttachments()
 
@@ -221,7 +222,7 @@ export default function ComposeMessage(props: Props) {
     return () => {
       delete window.onSendComposeMessage
     }
-  }, [onSend])
+  }, [])
 
   return (
     <div
@@ -321,8 +322,9 @@ export default function ComposeMessage(props: Props) {
           }
           if (!props.isLoading && !e.shiftKey && e.key === "Enter" && message.trim()) {
             // we are using turndown package to convert tiptap html to markdown and feeding it to LLM
-            // tiptap v3 has markdown support but we need to migrate first
+            // tiptap v3 will have markdown support in future then we can remove this
             const turndownService = new TurndownService()
+            turndownService.use(gfmPlugin.gfm)
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
               onSend({ message: markdown, mode: mode ?? "auto", attachments })
@@ -421,7 +423,7 @@ export default function ComposeMessage(props: Props) {
                 )}
                 onClick={() => {
                   setMode((old) => (old === "search" ? "auto" : "search"))
-                  textareaRef.current?.focus()
+                  document.getElementById("rich-compose")?.focus()
                 }}>
                 <IconBook />
                 <span>Search</span>
@@ -448,7 +450,7 @@ export default function ComposeMessage(props: Props) {
                     setAddDocumentContext(true)
                   }
                   setMode((old) => (old === "edit" ? "auto" : "edit"))
-                  textareaRef.current?.focus()
+                  document.getElementById("rich-compose")?.focus()
                 }}>
                 <IconFileTextSpark />
                 <span>Generate</span>

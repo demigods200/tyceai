@@ -35,7 +35,7 @@ const suggestion: Omit<SuggestionOptions<SuggestionItem, MentionNodeAttrs>, "edi
 
     return {
       onStart: (props) => {
-        const component = new ReactRenderer(SuggestionPopup, {
+        component = new ReactRenderer(SuggestionPopup, {
           props,
           editor: props.editor,
         })
