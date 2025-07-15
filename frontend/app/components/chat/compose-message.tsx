@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { useAttachmentStore } from "@/stores/attachment-store"
 import type { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -26,14 +28,14 @@ import {
   IconUpload,
 } from "@tabler/icons-react"
 import { isServer } from "@tanstack/react-query"
-import { HTTPError } from "ky"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
-import { toast } from "sonner"
+import TurndownService from "turndown"
+// @ts-expect-error types not available
+import * as gfmPlugin from "turndown-plugin-gfm"
 
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
-import { Textarea } from "@/components/ui/textarea"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
@@ -42,6 +44,7 @@ import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
+import ComposeInput from "./compose/input"
 
 type Attachment = {
   name: string
@@ -71,7 +74,6 @@ export default function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
-  const [attachments, setAttachments] = useState<Attachment[]>([])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -90,7 +92,8 @@ export default function ComposeMessage(props: Props) {
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
   const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
-  const textareaRef = useRef<React.ComponentRef<"textarea">>(null)
+  const { attachments, setAttachments, initAttachments } = useAttachmentStore((state) => state)
+  const { addAttachments } = useAttachments()
 
   function listener(e: CustomEvent<typeof inlineContext>) {
     setInlineContext(e.detail)
@@ -99,56 +102,6 @@ export default function ComposeMessage(props: Props) {
   useEffect(() => {
     setAddDocumentContext(pageMode === "both")
   }, [pageMode])
-
-  function initAttachments(files: string[]) {
-    const newUploadingAttachments = files.map((file) => ({
-      name: file,
-      status: "uploading" as const,
-      original_url: null,
-      processed_urls: null,
-    }))
-
-    setAttachments((old) => {
-      const existingFiles = old.map((attch) => attch.name)
-      return old.concat(newUploadingAttachments.filter((newAttch) => !existingFiles.includes(newAttch.name)))
-    })
-  }
-
-  const addAttachments = useCallback(async (files: File[]) => {
-    initAttachments(files.map((file) => file.name))
-
-    for (const file of files) {
-      const formData = new FormData()
-      formData.set("file", file)
-      try {
-        const response = await apiClient
-          .post(`chat/upload`, { body: formData, timeout: 60000 })
-          .json<{ file_name: string; original_url: string; processed_urls: string[] }>()
-        setAttachments((old) =>
-          old.map((oldFile) =>
-            oldFile.name == response.file_name
-              ? {
-                  name: response.file_name,
-                  original_url: response.original_url,
-                  processed_urls: response.processed_urls,
-                  status: "completed",
-                }
-              : oldFile,
-          ),
-        )
-      } catch (error) {
-        let errorMessage = "Failed to upload file"
-        if (error instanceof HTTPError && error.response) {
-          try {
-            const data = await error.response.json()
-            if (data.detail) errorMessage = data.detail
-          } catch {}
-        }
-        toast.error(errorMessage)
-        setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
-      }
-    }
-  }, [])
 
   useEffect(() => {
     document.addEventListener("inlinecontext", listener as EventListener)
@@ -215,76 +168,61 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = useCallback(
-    async (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => {
-      if (props.isLoading) {
-        return
+  const onSend = async (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => {
+    if (props.isLoading) {
+      return
+    }
+
+    const searchParams = new URLSearchParams(location.search)
+    let chatId = searchParams.get("chatId")
+
+    if (!chatId) {
+      const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
+      chatId = chat.id
+      if (pathname !== "/workspace") {
+        sessionStorage.setItem("message", JSON.stringify(args))
+        return navigate(`/workspace?chatId=${chat.id}&mode=chat`)
+      } else {
+        const params = new URLSearchParams(searchParams.toString())
+        params.set("chatId", chat.id)
+        navigate(pathname + "?" + params.toString(), { replace: true })
       }
+    }
 
-      let chatId = searchParams.get("chatId")
+    // at this point chatId exists
 
-      if (!chatId) {
-        const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
-        chatId = chat.id
-        if (pathname !== "/workspace") {
-          sessionStorage.setItem("message", JSON.stringify(args))
-          return navigate(`/workspace?chatId=${chat.id}&mode=chat`)
-        } else {
-          const params = new URLSearchParams(searchParams.toString())
-          params.set("chatId", chat.id)
-          navigate(pathname + "?" + params.toString(), { replace: true })
-        }
+    const payload: UserMessage = {
+      id: crypto.randomUUID(),
+      role: "user" as const,
+      content: args.message,
+      attachments: args.attachments.map(({ original_url }) => original_url!),
+      attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
+    }
+
+    if (addDocumentContext || args.mode === "edit") {
+      payload.document_name = documentUrl
+      // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
+      if (documentUrl.endsWith("." + TyceFile.Document) && editor) {
+        payload.document_context = getFormattedHTML(editor)
       }
+    }
 
-      // at this point chatId exists
+    if (inlineContext) {
+      payload.inline_context = inlineContext.context
+    }
 
-      const payload: UserMessage = {
-        id: crypto.randomUUID(),
-        role: "user" as const,
-        content: args.message,
-        attachments: args.attachments.map(({ original_url }) => original_url!),
-        attachments_processed: Object.fromEntries(
-          args.attachments.map((a) => [a.original_url, a.processed_urls || []]),
-        ),
-      }
-
-      if (addDocumentContext || args.mode === "edit") {
-        payload.document_name = documentUrl
-        // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-        if (documentUrl.endsWith("." + TyceFile.Document) && editor) {
-          payload.document_context = getFormattedHTML(editor)
-        }
-      }
-
-      if (inlineContext) {
-        payload.inline_context = inlineContext.context
-      }
-
-      props.sendMessage?.(chatId, payload, args.mode)
-      setMessage("")
-      setAttachments([])
-      setInlineContext(undefined)
-    },
-    [
-      props,
-      searchParams,
-      pathname,
-      addDocumentContext,
-      editor,
-      inlineContext,
-      setMessage,
-      setAttachments,
-      setInlineContext,
-      documentUrl,
-    ],
-  )
+    props.sendMessage?.(chatId, payload, args.mode)
+    setMessage("")
+    setAttachments([])
+    setInlineContext(undefined)
+  }
 
   useEffect(() => {
     window.onSendComposeMessage = onSend
     return () => {
       delete window.onSendComposeMessage
     }
-  }, [onSend])
+  }, [])
 
   return (
     <div
@@ -374,19 +312,27 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
-      <Textarea
-        rows={2}
-        ref={textareaRef}
+      <ComposeInput
         value={message}
-        onChange={(e) => setMessage(e.currentTarget.value)}
+        onValueChange={setMessage}
+        placeholder={props.placeholder}
         onKeyDown={(e) => {
+          if (!e.isTrusted) {
+            return
+          }
           if (!props.isLoading && !e.shiftKey && e.key === "Enter" && message.trim()) {
-            onSend({ message: message.trim(), mode: mode ?? "auto", attachments })
-            e.preventDefault()
+            // we are using turndown package to convert tiptap html to markdown and feeding it to LLM
+            // tiptap v3 will have markdown support in future then we can remove this
+            const turndownService = new TurndownService()
+            turndownService.use(gfmPlugin.gfm)
+            const markdown = turndownService.turndown(message).trim()
+            if (markdown) {
+              onSend({ message: markdown, mode: mode ?? "auto", attachments })
+              e.preventDefault()
+            }
           }
         }}
-        className="border-none resize-none focus-visible:ring-transparent min-h-min mt-1"
-        placeholder={props.placeholder}></Textarea>
+      />
 
       <div className="flex items-center gap-1 py-1 px-1.5">
         <TooltipProvider>
@@ -477,7 +423,7 @@ export default function ComposeMessage(props: Props) {
                 )}
                 onClick={() => {
                   setMode((old) => (old === "search" ? "auto" : "search"))
-                  textareaRef.current?.focus()
+                  document.getElementById("rich-compose")?.focus()
                 }}>
                 <IconBook />
                 <span>Search</span>
@@ -487,35 +433,33 @@ export default function ComposeMessage(props: Props) {
               <TooltipContent side="top">Search</TooltipContent>
             </Portal>
           </Tooltip>
-          {documentUrl.endsWith("." + TyceFile.Document) && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  size="sm"
-                  id="generate-toggle"
-                  variant="outline"
-                  disabled={pathname !== "/workspace"}
-                  className={cn(
-                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                    mode === "edit" &&
-                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                  )}
-                  onClick={() => {
-                    if (mode !== "edit") {
-                      setAddDocumentContext(true)
-                    }
-                    setMode((old) => (old === "edit" ? "auto" : "edit"))
-                    textareaRef.current?.focus()
-                  }}>
-                  <IconFileTextSpark />
-                  <span>Generate</span>
-                </Button>
-              </TooltipTrigger>
-              <Portal>
-                <TooltipContent side="top">Generate</TooltipContent>
-              </Portal>
-            </Tooltip>
-          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="sm"
+                id="generate-toggle"
+                variant="outline"
+                disabled={pathname !== "/workspace" || !documentUrl.endsWith("." + TyceFile.Document)}
+                className={cn(
+                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                  mode === "edit" &&
+                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                )}
+                onClick={() => {
+                  if (mode !== "edit") {
+                    setAddDocumentContext(true)
+                  }
+                  setMode((old) => (old === "edit" ? "auto" : "edit"))
+                  document.getElementById("rich-compose")?.focus()
+                }}>
+                <IconFileTextSpark />
+                <span>Generate</span>
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent side="top">Generate</TooltipContent>
+            </Portal>
+          </Tooltip>
         </TooltipProvider>
 
         <Button
