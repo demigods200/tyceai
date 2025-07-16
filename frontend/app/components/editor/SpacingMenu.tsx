@@ -1,6 +1,6 @@
 import * as Checkbox from "@radix-ui/react-checkbox"
 import { IconCheck, IconLineHeight } from "@tabler/icons-react"
-import { useCurrentEditor, type Editor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState, type Editor } from "@tiptap/react"
 
 import { Button } from "../ui/button"
 import {
@@ -104,15 +104,23 @@ export default function SpacingMenu() {
   if (!editor) {
     return null
   }
-  const resolvedPos = editor.state.selection.$anchor
-  let { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
-  let nodeType = resolvedPos.parent.type.name
-  if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
-    ;({ beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.node(resolvedPos.depth - 1).attrs)
-    nodeType = "list item"
-  }
-  const beforeSuffix = beforeSpacing ? "Remove" : "Add"
-  const afterSuffix = afterSpacing ? "Remove" : "Add"
+
+  const { beforeSuffix, afterSuffix, nodeType, lineSpacing, beforeSpacing, afterSpacing } = useEditorState({
+    editor,
+    selector(context) {
+      const resolvedPos = context.editor.state.selection.$anchor
+      let { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
+      let nodeType = resolvedPos.parent.type.name
+      if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
+        ;({ beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.node(resolvedPos.depth - 1).attrs)
+        nodeType = "list item"
+      }
+      const beforeSuffix = beforeSpacing ? "Remove" : "Add"
+      const afterSuffix = afterSpacing ? "Remove" : "Add"
+      return { beforeSuffix, afterSuffix, nodeType, lineSpacing, beforeSpacing, afterSpacing }
+    },
+  })
+
   const lineHeights = { 1: "Single", 1.15: undefined, 1.5: undefined, 2: "Double" }
 
   return (

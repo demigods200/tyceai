@@ -5,7 +5,7 @@
  * TODO: Verify these styles with Office Word. Most of it is same but still verify it for accuracy
  */
 
-.ProseMirror {
+#tiptap-editor .ProseMirror {
   font-family: "Times New Roman", Times, serif;
 
   * {
@@ -107,6 +107,12 @@
   &.resize-cursor {
     cursor: ew-resize;
     cursor: col-resize;
+  }
+
+  td li {
+    /* FIXME: Right now we don't support list indentation inside table cells */
+    padding-left: 10px !important;
+    margin-left: 30px !important;
   }
 
   ol {

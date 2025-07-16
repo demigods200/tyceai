@@ -40,7 +40,7 @@ export default function TopMenu() {
   }
 
   const fileName = documentUrl?.split("/").at(-1) ?? "New Document.tc"
-  const tableControls = getTableControls(editor)
+  const tableControls = getTableControls(editor, editor.isActive("table"))
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
@@ -79,6 +79,7 @@ export default function TopMenu() {
                     <input
                       type="file"
                       accept=".docx"
+                      title=""
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
                         const formData = new FormData()
@@ -103,6 +104,7 @@ export default function TopMenu() {
                       type="file"
                       accept={`.${TyceFile.Document}`}
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
+                      title=""
                       onChange={async (e) => {
                         const file = e.target.files?.item(0)
                         if (!file) {
@@ -119,6 +121,7 @@ export default function TopMenu() {
                       type="file"
                       accept=".html,.htm"
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
+                      title=""
                       onChange={async (e) => {
                         const file = e.target.files?.item(0)
                         if (!file) {

@@ -88,7 +88,7 @@ export default function useDocument() {
     }
 
     if (tabs.length === 0) {
-      openTab(documentUrl)
+      openTab(documentUrl, false)
     }
 
     setDocumentStatus({
@@ -133,11 +133,10 @@ export default function useDocument() {
   }
 
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    const newName = `${e.detail.name}.${TyceFile.Document}`
-    let newDocumentKey = `${S3Folder.DOCUMENTS}/${newName}`
+    let newDocumentKey = `${S3Folder.DOCUMENTS}/${e.detail.name}`
     if (documentUrl) {
       const pathParts = documentUrl.split("/")
-      pathParts.splice(-1, 1, newName)
+      pathParts.splice(-1, 1, e.detail.name)
       newDocumentKey = pathParts.join("/")
     }
     const newDocumentName = newDocumentKey.split("/").at(-1)!
@@ -161,7 +160,7 @@ export default function useDocument() {
       } catch (error) {
         // revert if rename fails
         replaceTab(documentUrl)
-        console.log("Error renaming document: ", error)
+        console.error("Error renaming document: ", error)
         return
       }
     } else {

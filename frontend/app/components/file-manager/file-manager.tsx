@@ -4,7 +4,6 @@ import useDownloadFile from "@/hooks/use-download-file"
 import { useFileManager } from "@/hooks/use-file-manager"
 import useGoogleToken from "@/hooks/use-google-token"
 import useTabs from "@/hooks/use-tabs"
-import useUser from "@/hooks/use-user"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import {
   IconArrowDown,
@@ -49,7 +48,6 @@ import ImportProgress from "./import-progress"
 import UploadProgress from "./upload-progress"
 
 export default function FileManager() {
-  const user = useUser()
   const location = useLocation()
   const pathname = location.pathname
   const queryClient = useQueryClient()
@@ -188,7 +186,8 @@ export default function FileManager() {
             </PopoverContent>
           </Popover>
         </div>
-        {showGoogleDrive && !isServer &&
+        {showGoogleDrive &&
+          !isServer &&
           createPortal(
             <GoogleDrivePicker
               title="Select File/Folder to Import"
