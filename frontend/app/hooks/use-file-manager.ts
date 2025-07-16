@@ -6,7 +6,7 @@ import {
   S3FolderExtensions,
   uploadToKnowledgeBase,
 } from "@/services/allServices"
-import type { ListByPathItem, S3File, UploadProgress } from "@/types/s3"
+import type { S3File, UploadProgress } from "@/types/s3"
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import { useLocation } from "react-router"
@@ -42,7 +42,7 @@ export function useFileManager({
         const transformedFiles = response.documents.map((item) => ({
           name: item.name,
           path: item.path, // virtual_path
-          document_id: item.document_id,
+          documentId: item.document_id,
           uploadDate: item.uploadDate ? dayjs.utc(item.uploadDate).toISOString() : "",
           size: item.size.toString(),
           isFolder: item.isFolder,
@@ -213,16 +213,16 @@ export function useFileManager({
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
       console.log("documentIds: ", documentIds)
-      const filesToDelete = files.filter((file) => file.document_id && documentIds.includes(file.document_id))
+      const filesToDelete = files.filter((file) => file.documentId && documentIds.includes(file.documentId))
       console.log("filesToDelete: ", filesToDelete)
       for (const fileToDelete of filesToDelete) {
-        const response = await deleteDocumentById(fileToDelete.document_id!)
+        const response = await deleteDocumentById(fileToDelete.documentId)
         if (!response.ok) throw new Error("Failed to delete file")
         if (callback) {
-          callback(fileToDelete.document_id!)
+          callback(fileToDelete.documentId)
         }
         queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
-          files.filter((file) => file.document_id !== fileToDelete.document_id),
+          files.filter((file) => file.documentId !== fileToDelete.documentId),
         )
         await queryClient.invalidateQueries({
           queryKey: ["documents", "list"],

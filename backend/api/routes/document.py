@@ -95,7 +95,7 @@ async def convert_document(payload: ConvertDocumentRequest, current_user: Supaba
 async def convert_document_v2(
     payload: ConvertDocumentRequestV2, current_user: SupabaseUser, session: DatabaseSession
 ) -> ImportDocumentResponse:
-    """Convert a document using the new knowledge base structure with document ID."""
+    """Convert a DOCX document to Tyce document."""
     document_exists_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == payload.document_id)
     document_exists = await session.scalar(document_exists_query)
 

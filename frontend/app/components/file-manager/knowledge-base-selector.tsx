@@ -31,9 +31,9 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileManager({ path: currentPath, sort })
-  const { openDocxFile, docxPath } = useDocxFile({
-    callback(filePath) {
-      onPick([filePath])
+  const { openDocxFile, docxDocumentId, docxPath } = useDocxFile({
+    callback(documentId) {
+      onPick([documentId])
     },
   })
 
@@ -104,10 +104,10 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
               {!isLoading &&
                 files.map((file, i) => (
                   <div
-                    key={file.path + file.name}
+                    key={file.documentId}
                     className={cn(
                       "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                      selectedFiles.includes(file.path) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                      selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                     )}
                     onDoubleClick={(e) => {
                       e.preventDefault()
@@ -116,9 +116,9 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                         setCurrentPath(currentPath.concat([file.name]))
                       } else if (!multiple) {
                         if (file.path.endsWith(".docx") && convertDocx) {
-                          openDocxFile(file.path)
+                          openDocxFile({ documentId: file.documentId, filePath: file.path })
                         } else {
-                          onPick([file.path])
+                          onPick([file.documentId])
                         }
                       }
                     }}
@@ -128,30 +128,30 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                         return
                       }
                       if (!e.shiftKey && !e.metaKey) {
-                        if (selectedFiles.includes(file.path)) {
-                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+                        if (selectedFiles.includes(file.documentId)) {
+                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
                         } else {
-                          setSelectedFiles([file.path])
+                          setSelectedFiles([file.documentId])
                         }
                       }
                       if (e.metaKey) {
-                        if (selectedFiles.includes(file.path)) {
-                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.path))
+                        if (selectedFiles.includes(file.documentId)) {
+                          setSelectedFiles((oldFiles) => oldFiles.filter((fl) => fl !== file.documentId))
                         } else {
-                          setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
+                          setSelectedFiles((oldFiles) => oldFiles.concat([file.documentId]))
                         }
                       }
                       if (e.shiftKey) {
                         const lastSelectedFile = selectedFiles.at(-1)
                         if (lastSelectedFile) {
                           setSelectedFiles((oldFiles) => {
-                            const index = files.findIndex((file) => file.path === lastSelectedFile)
+                            const index = files.findIndex((file) => file.documentId === lastSelectedFile)
                             let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                            fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
-                            return oldFiles.concat(fileSlice.map((file) => file.path))
+                            fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
+                            return oldFiles.concat(fileSlice.map((file) => file.documentId))
                           })
                         } else {
-                          setSelectedFiles([file.path])
+                          setSelectedFiles([file.documentId])
                         }
                       }
                     }}>
@@ -165,7 +165,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                             ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
                             : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
                         )}>
-                        {file.path === docxPath ? (
+                        {file.documentId === docxDocumentId ? (
                           <IconLoader2 className="animate-spin" />
                         ) : file.isFolder ? (
                           <IconFolder />

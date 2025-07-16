@@ -101,7 +101,7 @@ class KnowledgeBaseDocumentNew(Base):
     # Actual S3 key where file is stored (S3Folder.DOCUMENTS/<id>), folders are not stored in S3 so folders are null
     s3_key: Mapped[str] = mapped_column(Text, nullable=True)
     # SQL computed column - computed by database
-    is_folder: Mapped[bool] = column_property(func.right(s3_key, 1) == "/")
+    is_folder: Mapped[bool] = column_property(func.right(virtual_path, 1) == "/")
     # ingestion status is null for folders
     ingestion_status: Mapped[IngestionStatus] = mapped_column(
         Enum(IngestionStatus), nullable=True, default=IngestionStatus.pending

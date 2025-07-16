@@ -76,7 +76,7 @@ export default function FileManager() {
     },
   })
 
-  const { openDocxFile, docxPath } = useDocxFile({
+  const { openDocxFile, docxDocumentId, docxPath } = useDocxFile({
     callback: openTab,
   })
 
@@ -307,10 +307,10 @@ export default function FileManager() {
             {!isLoading &&
               files.map((file, i) => (
                 <div
-                  key={file.document_id}
+                  key={file.documentId}
                   className={cn(
                     "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                    selectedFiles.includes(file.document_id) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                    selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                   )}
                   onDoubleClick={async (e) => {
                     e.preventDefault()
@@ -321,38 +321,38 @@ export default function FileManager() {
                       setSelectedFiles([])
                       navigate("/files/" + currentPath.slice(1).concat([file.name]).join("/"))
                     } else if (file.name.endsWith(".docx")) {
-                      openDocxFile(file.path)
+                      openDocxFile({ documentId: file.documentId, filePath: file.path })
                     } else {
-                      openTab(file.path)
+                      openTab(file.documentId)
                     }
                   }}
                   onClick={(e) => {
                     e.preventDefault()
                     if (!e.shiftKey && !e.metaKey) {
-                      if (selectedFiles.includes(file.document_id)) {
-                        removeFromSelected(file.document_id)
+                      if (selectedFiles.includes(file.documentId)) {
+                        removeFromSelected(file.documentId)
                       } else {
-                        setSelectedFiles([file.document_id])
+                        setSelectedFiles([file.documentId])
                       }
                     }
                     if (e.metaKey) {
-                      if (selectedFiles.includes(file.document_id)) {
-                        removeFromSelected(file.document_id)
+                      if (selectedFiles.includes(file.documentId)) {
+                        removeFromSelected(file.documentId)
                       } else {
-                        setSelectedFiles((oldFiles) => oldFiles.concat([file.document_id]))
+                        setSelectedFiles((oldFiles) => oldFiles.concat([file.documentId]))
                       }
                     }
                     if (e.shiftKey) {
                       const lastSelectedFile = selectedFiles.at(-1)
                       if (lastSelectedFile) {
                         setSelectedFiles((oldFiles) => {
-                          const index = files.findIndex((file) => file.document_id === lastSelectedFile)
+                          const index = files.findIndex((file) => file.documentId === lastSelectedFile)
                           let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.document_id))
-                          return oldFiles.concat(fileSlice.map((file) => file.document_id))
+                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
+                          return oldFiles.concat(fileSlice.map((file) => file.documentId))
                         })
                       } else {
-                        setSelectedFiles([file.document_id])
+                        setSelectedFiles([file.documentId])
                       }
                     }
                   }}>
@@ -418,14 +418,14 @@ export default function FileManager() {
                             disabled={isDownloading}
                             onClick={(e) => {
                               e.stopPropagation()
-                              download([file.document_id])
+                              download([file.documentId])
                             }}>
                             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
                             Download
                           </Button>
                         )}
                         <DeleteConfirmation
-                          documentIds={[file.document_id]}
+                          documentIds={[file.documentId]}
                           filenames={[file.name]}
                           handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
                           <Button
@@ -458,7 +458,7 @@ export default function FileManager() {
             <DeleteConfirmation
               documentIds={selectedFiles}
               filenames={selectedFiles.map(
-                (documentId) => files.find((file) => file.document_id === documentId)?.name || "",
+                (documentId) => files.find((file) => file.documentId === documentId)?.name || "",
               )}
               handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
               <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
