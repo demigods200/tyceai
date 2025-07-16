@@ -48,7 +48,7 @@ class LLMJSONSchemaGenerator(GenerateJsonSchema):
 
 
 class CustomModel(BaseModel):
-    def merge_with(self, other: Self):
+    def merge_with(self, other: "CustomModel"):
         """
         Merge attrs with other model attrs
         """

@@ -193,7 +193,7 @@ const Indentation = Extension.create({
               return parseFloat(element.style.marginLeft)
             },
             renderHTML: (attributes) => {
-              if (!attributes.leftIndent) {
+              if (!attributes.firstLineIndent) {
                 return {}
               }
 

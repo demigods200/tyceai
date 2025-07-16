@@ -81,8 +81,9 @@ class body(WordNSElement):
                     assert isinstance(child.properties, pPr) and child.properties.list is not None
                     num_id = child.properties.list.num_id
                     level = child.properties.list.level
-                    context.handle_list_item(page, num_id, level, node)
+                    context.handle_list_item(num_id, level, node, page)
                 else:
+                    context.clear_list_cache(0)
                     page.content.append(node)
         return page
 
@@ -472,7 +473,7 @@ class tc(WordNSElement):
                 assert isinstance(paragraph.properties, pPr) and paragraph.properties.list is not None
                 num_id = paragraph.properties.list.num_id
                 level = paragraph.properties.list.level
-                context.handle_list_item(table_cell, num_id, level, node)
+                context.handle_list_item(num_id, level, node, table_cell)
             else:
                 table_cell.content.append(node)
         return table_cell
