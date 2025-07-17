@@ -206,11 +206,19 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
           </DialogClose>
-          <DialogClose asChild>
-            <Button variant="primary" onClick={() => onPick(selectedFiles)}>
-              Select
-            </Button>
-          </DialogClose>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!multiple) {
+                const filePath = selectedFiles.at(0)
+                if (filePath && filePath.endsWith(".docx") && convertDocx) {
+                  return openDocxFile(filePath)
+                }
+              }
+              onPick(selectedFiles)
+            }}>
+            Select
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
