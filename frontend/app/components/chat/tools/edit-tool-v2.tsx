@@ -57,6 +57,7 @@ export default function EditToolV2({
       {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
+          // NOTE: for backward compatibility of old messages that do not have `content_to_remove`
           if (!edit.content_to_remove) {
             let oldNode = document.getElementById(edit.node_id)
             if (!oldNode && editor) {
