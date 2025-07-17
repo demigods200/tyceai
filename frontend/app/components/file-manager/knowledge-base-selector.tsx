@@ -33,6 +33,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
   const { files, isLoading } = useFileManager({ path: currentPath, sort })
   const { openDocxFile, docxPath } = useDocxFile({
     callback(filePath) {
+      onOpenChange(false)
       onPick([filePath])
     },
   })
@@ -118,6 +119,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                         if (file.path.endsWith(".docx") && convertDocx) {
                           openDocxFile(file.path)
                         } else {
+                          onOpenChange(false)
                           onPick([file.path])
                         }
                       }
@@ -215,6 +217,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                   return openDocxFile(filePath)
                 }
               }
+              onOpenChange(false)
               onPick(selectedFiles)
             }}>
             Select

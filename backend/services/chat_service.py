@@ -10,6 +10,7 @@ import litellm
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
+from lxml import etree, html
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -260,6 +261,8 @@ class ChatService:
         }
 
         if tool_choice == "edit":
+            assert messages[-1].document_context is not None
+            html_doc = html.fromstring(messages[-1].document_context)
             # use different system prompt for edit
             formatted_messages[0]["content"] = EDIT_SYS_PROMPT
             response = self.instructor_client.create_partial(
@@ -272,6 +275,11 @@ class ChatService:
             )
             async for output in response:
                 output.document_url = messages[-1].document_name or ""
+                for edit in output.edits or []:
+                    if edit.old_content is not None and edit.old_content == "":
+                        # get old content of node from passed html context
+                        node = html_doc.get_element_by_id(edit.node_id)
+                        edit.old_content = etree.tostring(node, pretty_print=True).decode().strip()
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:
