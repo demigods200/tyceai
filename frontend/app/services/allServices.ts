@@ -242,3 +242,21 @@ export async function convertFileToFormat(filePath: string, toFormat: "markdown"
 
   return await response.text()
 }
+
+export async function getDocumentDownloadUrl(documentId: string): Promise<{ url: string }> {
+  const response = await apiClient.get(`kb-document/${documentId}/download-url`, {
+    searchParams: { view: "true" },
+  })
+  return await response.json()
+}
+
+export async function getDocumentMetadata(documentId: string): Promise<{
+  id: string
+  virtual_path: string
+  is_folder: boolean
+  created_at: string | null
+  updated_at: string | null
+}> {
+  const response = await apiClient.get(`kb-document/${documentId}/metadata`)
+  return await response.json()
+}

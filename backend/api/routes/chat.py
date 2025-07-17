@@ -14,11 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from db.models import Chat, ChatMessage
-from db.session import AsyncSessionLocal, DatabaseSession
+from db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessageV2
 from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
+from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images, extract_text_from_pdf
@@ -197,19 +198,25 @@ async def send_message(
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
-    if chat_request.document_id and not chat_request.document_name.endswith(TyceFile.Document):
-        logger.info(
-            f"chat_request.document_id: {chat_request.document_id}, document_name: {chat_request.document_name}"
-        )
+    # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
+    if chat_request.document_id and not chat_request.document_url.endswith(TyceFile.Document):
+        logger.info(f"chat_request.document_id: {chat_request.document_id}, document_url: {chat_request.document_url}")
         file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-        document_name, document_bytes = await chat_service.get_document_content(chat_request.document_id)
+        kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+        async with get_db_session() as session:
+            document_url, document_bytes = await kb_service.get_document_content_v2(
+                user_id=current_user.id,
+                session=session,
+                document_id=str(chat_request.document_id),
+            )
+        document_name = document_url.split("/").at(-1)
         upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
-        if document_name.endswith(".pdf"):
+        if document_url.endswith(".pdf"):
             document_context = await extract_text_from_pdf(upload_file)
         else:
             document_context = await file_extraction_service.extract_html(upload_file)
 
-        chat_request.document_name = document_name
+        chat_request.document_url = document_url
         chat_request.document_context = document_context
 
     try:

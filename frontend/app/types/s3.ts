@@ -1,7 +1,7 @@
 export type S3File = {
   name: string
   path: string // aka virtual_path
-  document_id: string // UUID for files and folders
+  documentId: string // UUID for files and folders
   uploadDate: string
   size: string
   isFolder: boolean

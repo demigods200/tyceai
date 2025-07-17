@@ -4,6 +4,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { useTabStore } from "@/stores/tab-store"
 import type { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -83,7 +84,12 @@ export default function ComposeMessage(props: Props) {
     searchParams.has("drive") ? "drive" : undefined,
   )
 
-  const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
+  const { tabs, currentTab } = useTabStore((state) => state)
+  const { documentId, documentUrl = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}` } = currentTab ?? {
+    documentId: undefined,
+    documentUrl: `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`,
+  }
+  console.log("documentUrl: ", documentUrl)
   const pageMode = searchParams.get("mode")
   const editor = useEditorStore((state) => state.editor)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
@@ -249,9 +255,10 @@ export default function ComposeMessage(props: Props) {
       }
 
       if (addDocumentContext || args.mode === "edit") {
-        payload.document_name = documentUrl
-        // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-        if (documentUrl.endsWith("." + TyceFile.Document) && editor) {
+        payload.document_id = documentId
+        payload.document_url = documentUrl
+        // only attach context when tyce file is opened and we have editor content
+        if (documentUrl?.endsWith("." + TyceFile.Document) && editor) {
           payload.document_context = getFormattedHTML(editor)
         }
       }
@@ -275,6 +282,7 @@ export default function ComposeMessage(props: Props) {
       setMessage,
       setAttachments,
       setInlineContext,
+      documentId,
       documentUrl,
     ],
   )
@@ -487,7 +495,7 @@ export default function ComposeMessage(props: Props) {
               <TooltipContent side="top">Search</TooltipContent>
             </Portal>
           </Tooltip>
-          {documentUrl.endsWith("." + TyceFile.Document) && (
+          {documentUrl?.endsWith("." + TyceFile.Document) && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

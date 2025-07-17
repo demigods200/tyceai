@@ -1,5 +1,8 @@
+import { getDocumentMetadata, S3Folder } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
+
+import { TyceFile } from "@/lib/fileUtils"
 
 export default function useTabs() {
   const { tabs, currentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
@@ -9,10 +12,23 @@ export default function useTabs() {
 
   /**
    * @param switchMode decides whether we should change mode to focus editor or not
-  by default it's true. We only set it to false when loading initial page
+   * by default it's true. We only set it to false when loading initial page
    */
-  function openTab(url: string | undefined, switchMode = true) {
-    const tab = { id: crypto.randomUUID(), url }
+  async function openTab(documentId: string | undefined, switchMode = true) {
+    let documentUrl = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
+
+    // Fetch documentUrl from backend if we have a documentId
+    if (documentId) {
+      try {
+        const metadata = await getDocumentMetadata(documentId)
+        documentUrl = metadata.virtual_path
+      } catch (error) {
+        console.error("Failed to fetch document metadata:", error)
+        // Fall back to default documentUrl if fetch fails
+      }
+    }
+
+    const tab = { id: crypto.randomUUID(), documentId, documentUrl }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
   }
@@ -28,7 +44,7 @@ export default function useTabs() {
         switchTab(prevTab)
       } else {
         setSearchParams((params) => {
-          params.delete("documentUrl")
+          params.delete("documentId")
           return params
         })
         setCurrentTab(undefined)
@@ -47,19 +63,19 @@ export default function useTabs() {
     } else if (params.get("mode") === "chat" && switchMode) {
       params.set("mode", "both")
     }
-    if (tab.url) {
-      if (tab.url !== params.get("documentUrl")) {
-        params.set("documentUrl", tab.url)
+    if (tab.documentId) {
+      if (tab.documentId !== params.get("documentId")) {
+        params.set("documentId", tab.documentId)
       }
     } else {
-      params.delete("documentUrl")
+      params.delete("documentId")
     }
     return params
   }
 
   /**
    * @param switchMode decides whether we should change mode to focus editor or not
-  by default it's true. We only set it to false when loading initial page
+   * by default it's true. We only set it to false when loading initial page
    */
   function switchTab(tab: Tab | string, switchMode = true) {
     if (typeof tab === "string") {

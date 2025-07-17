@@ -655,6 +655,52 @@ class KnowledgeBaseService:
         result = await session.scalar(query)
         return result
 
+    async def get_document_by_id_v2(
+        self, user_id: UUID, session: AsyncSession, document_id: str
+    ) -> KnowledgeBaseDocumentNew | None:
+        """Get a document by its ID and validate user access."""
+        query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id
+        )
+        return await session.scalar(query)
+
+    async def update_last_opened_v2(self, user_id: UUID, session: AsyncSession, document_id: str):
+        """Update the last_opened_at timestamp for a document."""
+        update_stmt = (
+            update(KnowledgeBaseDocumentNew)
+            .where(KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id)
+            .values(last_opened_at=datetime.now())
+        )
+        await session.execute(update_stmt)
+        await session.commit()
+
+    async def get_document_content_v2(
+        self, user_id: UUID, session: AsyncSession, document_id: str
+    ) -> tuple[str, bytes | None]:
+        """Get document name and content bytes by document ID."""
+        query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.id == document_id,
+            KnowledgeBaseDocumentNew.user_id == user_id,
+            KnowledgeBaseDocumentNew.is_folder == False,
+        )
+        document = await session.scalar(query)
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found or you don't have access to it")
+
+        document_url = document.virtual_path
+        document_bytes = None
+        if document.s3_key:
+            try:
+                s3_object = bucket.Object(document.s3_key)
+                file_response = s3_object.get()
+                document_bytes = file_response["Body"].read()
+            except Exception as e:
+                logger.error(f"Error fetching document content for {document_id}: {e}")
+                raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
+
+        return document_url, document_bytes
+
     async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
         """
         Fetch full content for documents by aggregating their chunks.

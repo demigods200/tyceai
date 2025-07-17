@@ -81,34 +81,6 @@ class ChatService:
         )
         return system_prompt
 
-    async def get_document_content(
-        self,
-        document_id: UUID,
-    ) -> tuple[str, bytes | None]:
-        async with self.session_maker() as session:
-            query = select(KnowledgeBaseDocumentNew).where(
-                KnowledgeBaseDocumentNew.id == document_id,
-                KnowledgeBaseDocumentNew.user_id == self.current_user.id,
-                KnowledgeBaseDocumentNew.is_folder == False,
-            )
-            document = await session.scalar(query)
-
-        if not document:
-            raise HTTPException(status_code=404, detail="Document not found or you don't have access to it")
-
-        document_name = Path(document.virtual_path).name
-        document_bytes = None
-        if document.s3_key:
-            try:
-                s3_object = bucket.Object(document.s3_key)
-                file_response = s3_object.get()
-                document_bytes = file_response["Body"].read()
-            except Exception as e:
-                logger.error(f"Error fetching document content for {document_id}: {e}")
-                raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
-
-        return document_name, document_bytes
-
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
         try:
@@ -145,7 +117,7 @@ class ChatService:
 </attachments>
 {%- endif %}
 {%- if document_context %}
-<current_document path="{{document_context.filepath}}">
+<current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
     {{ document_context.html_content }}
 </current_document>
 {%- endif %}
@@ -184,10 +156,11 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
-                if msg.document_name and msg.document_context:
+            if not added_context and hasattr(msg, "document_url") and hasattr(msg, "document_context"):
+                if msg.document_url and msg.document_context:
                     document_context = {
-                        "filepath": msg.document_name.split("/")[-1],
+                        "id": msg.document_id,
+                        "filepath": msg.document_url,
                         "html_content": msg.document_context,
                     }
                     added_context = True
@@ -299,7 +272,8 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_url = messages[-1].document_name or ""
+                output.document_id = messages[-1].document_id or ""
+                output.document_url = messages[-1].document_url or ""
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:
@@ -431,7 +405,8 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                document_name=chat_request.document_name,
+                document_id=chat_request.document_id,
+                document_url=chat_request.document_url,
                 document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,

@@ -1,6 +1,7 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
 import useTabs from "@/hooks/use-tabs"
+import { useTabStore } from "@/stores/tab-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
@@ -31,15 +32,16 @@ import LinkForm from "./LinkForm"
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
-  const { documentUrl, documentStatus } = useDocument()
+  const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
   const { openTab } = useTabs()
+  const currentTab = useTabStore((store) => store.currentTab)
 
   if (!editor) {
     return null
   }
 
-  const fileName = documentUrl?.split("/").at(-1) ?? "New Document.tc"
+  const fileName = currentTab?.documentUrl?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
   const tableControls = getTableControls(editor)
 
   return (

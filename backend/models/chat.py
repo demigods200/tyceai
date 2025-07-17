@@ -99,8 +99,8 @@ class UserMessageV2(BaseModel):
     attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
 
     # === current document context ===
-    document_name: str | None = None
-    document_id: UUID | None = None
+    document_id: str | None = None
+    document_url: str | None = None
     document_context: str | None = None  # Only for Tyce documents, None for others
     # === current document context ===
     inline_context: str | None = None
@@ -213,6 +213,7 @@ class Edit(BaseModel):
 
 class Edits(BaseModel):
     document_url: str = Field(description="URL of document to edit")
+    document_id: str = Field(description="ID (as UUID) of document to edit")
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
         description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"

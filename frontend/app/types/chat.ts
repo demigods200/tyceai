@@ -20,7 +20,8 @@ export interface UserMessage extends BaseMessage {
   role: "user"
   attachments?: string[]
   attachments_processed?: Record<string, string[]> | null
-  document_name?: string
+  document_url?: string
+  document_id?: string
   document_context?: string
   inline_context?: string
   isStreaming?: boolean

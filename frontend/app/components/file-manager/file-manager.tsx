@@ -70,9 +70,9 @@ export default function FileManager() {
       const content = JSON.stringify(gettingStarted)
       const fileName = "New Document." + TyceFile.Document
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
-      const { file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
+      const { document_id, file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
-      openTab(file_path)
+      openTab(document_id)
     },
   })
 

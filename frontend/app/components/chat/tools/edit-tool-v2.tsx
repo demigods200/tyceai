@@ -1,6 +1,5 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useTabs from "@/hooks/use-tabs"
-import { S3Folder } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
 import type { ChatEdit } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
@@ -16,6 +15,7 @@ import { cn } from "@/lib/utils"
 export default function EditToolV2({
   edits,
   document_url,
+  document_id,
   explanation,
   plan_explanation,
   isLast,
@@ -23,6 +23,7 @@ export default function EditToolV2({
 }: {
   edits: ChatEdit[]
   document_url: string | undefined
+  document_id: string | undefined
   plan_explanation: string
   explanation: string
   isLast: boolean
@@ -31,20 +32,18 @@ export default function EditToolV2({
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
   const { openTab, switchTab } = useTabs()
-  let actualUrl: string | undefined = document_url ?? "New Document.tc"
-  if (!actualUrl.startsWith(S3Folder.DOCUMENTS)) {
-    actualUrl = undefined
-  }
+  let actualId: string | undefined = document_id
+  let actualFileName: string | undefined = document_url ? document_url.split("/").at(-1) : "New Document.tc"
 
   function openOrSwitchTab() {
-    if (currentTab && currentTab.url === actualUrl) {
+    if (currentTab && currentTab.documentId === actualId) {
       return switchTab(currentTab)
     }
-    const tab = tabs.find((tab) => tab.url === actualUrl)
+    const tab = tabs.find((tab) => tab.documentId === actualId)
     if (tab) {
       switchTab(tab)
     } else {
-      openTab(actualUrl)
+      openTab(actualId)
     }
   }
 
@@ -76,7 +75,7 @@ export default function EditToolV2({
                 className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
                 onClick={openOrSwitchTab}>
                 <IconArrowForward className="size-4" />
-                <span className="text-sm text-gray-700 truncate">{document_url?.split("/").at(-1)}</span>
+                <span className="text-sm text-gray-700 truncate">{actualFileName}</span>
               </Button>
               {oldNode && (
                 <EditorPreview
@@ -113,7 +112,7 @@ export default function EditToolV2({
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
               const { currentTab } = useTabStore.getState()
-              if (!editor || currentTab?.url !== actualUrl || (actualUrl && documentStatus?.status !== "loaded")) {
+              if (!editor || currentTab?.documentId !== actualId || (actualId && documentStatus?.status !== "loaded")) {
                 return
               }
               clearInterval(interval)

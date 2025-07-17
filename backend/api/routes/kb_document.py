@@ -280,3 +280,105 @@ async def download_document(
         media_type=content_type,
         headers=headers,
     )
+
+
+@router.get("/{document_id}/metadata")
+async def get_document_metadata(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    knowledge_base_service = KnowledgeBaseService()
+    document = await knowledge_base_service.get_document_by_id_v2(
+        user_id=current_user.id,
+        session=session,
+        document_id=document_id,
+    )
+
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    return {
+        "id": str(document.id),
+        "virtual_path": document.virtual_path,
+        "is_folder": document.is_folder,
+        "created_at": document.created_at.isoformat() if document.created_at else None,
+        "updated_at": document.updated_at.isoformat() if document.updated_at else None,
+    }
+
+
+@router.get("/{document_id}/download-url")
+async def get_document_download_url(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+    view: bool = True,  # Default to view=true for content access
+):
+    """Get a presigned URL to download document content directly from S3."""
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        # Get document metadata and validate access
+        document = await knowledge_base_service.get_document_by_id_v2(
+            user_id=current_user.id,
+            session=session,
+            document_id=document_id,
+        )
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        if document.is_folder:
+            raise HTTPException(status_code=400, detail="Cannot get content URL for a folder")
+
+        if not document.s3_key:
+            raise HTTPException(status_code=400, detail="Document has no associated S3 file")
+
+        # Generate presigned URL (reusing your existing S3 logic)
+        import mimetypes
+
+        import boto3
+
+        from config import settings
+
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+
+        params = {
+            "Bucket": settings.s3_bucket_name,
+            "Key": document.s3_key,
+        }
+
+        # Only add Content-Disposition for downloads, not for viewing
+        if not view:
+            filename = Path(document.virtual_path).name
+            params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+
+        content_type, _ = mimetypes.guess_type(document.virtual_path)
+        if content_type:
+            params["ResponseContentType"] = content_type
+
+        url = s3_client.generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+
+        # Update last_opened_at
+        await knowledge_base_service.update_last_opened_v2(
+            user_id=current_user.id,
+            session=session,
+            document_id=document_id,
+        )
+
+        return {"url": url}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting document download URL: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to get document download URL: {str(e)}")
