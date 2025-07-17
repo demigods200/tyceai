@@ -33,7 +33,7 @@ export default function TopMenu() {
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const { documentUrl, documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openTab } = useTabs()
+  const { openTab, openInPlace } = useTabs()
 
   if (!editor) {
     return null
@@ -381,8 +381,11 @@ export default function TopMenu() {
         open={open}
         onOpenChange={setOpen}
         convertDocx
-        onPick={async (selectedFiles) => {
-          openTab(selectedFiles.at(0))
+        onPick={(selectedFiles) => {
+          const url = selectedFiles.at(0)
+          if (url) {
+            openInPlace(url)
+          }
           setOpen(false)
         }}
       />
