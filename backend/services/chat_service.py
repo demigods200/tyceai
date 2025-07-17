@@ -279,7 +279,7 @@ class ChatService:
             async for output in response:
                 output.document_url = messages[-1].document_name or ""
                 for edit in output.edits or []:
-                    if edit.content_to_remove is not None and edit.content_to_remove == "":
+                    if edit.content_to_remove == "":
                         # get old content of node from passed html context
                         node = html_doc.get_element_by_id(edit.node_id)
                         edit.content_to_remove = etree.tostring(node).decode().strip()
