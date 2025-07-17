@@ -100,8 +100,6 @@ class DocumentContext:
         num_styles = ListItem.Attrs()
         if hasattr(num_level, "properties"):
             num_styles.merge_with(num_level.properties.to_tiptap(self))
-        num_styles.absoluteLeftIndent = num_styles.leftIndent or 0
-        num_styles.absoluteRightIndent = num_styles.rightIndent or 0
         if num_styles.firstLineIndent:
             num_styles.absoluteFirstLineIndent = (num_styles.leftIndent or 0) + num_styles.firstLineIndent
         return num_styles

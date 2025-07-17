@@ -160,22 +160,17 @@ class ListItem(CustomModel):
     def get_html(self):
         return f"<li style=\"{self.attrs.get_html()}\">{''.join(map(lambda x: x.get_html(), self.content))}</li>"
 
-    def normalize_indentation(
-        self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
-    ):
+    def normalize_indentation(self, absolute_first_line: float = 0):
         """
         Convert absolute indentation to relative
         """
-        self.attrs.leftIndent = self.attrs.absoluteLeftIndent - absolute_left
-        self.attrs.rightIndent = self.attrs.absoluteRightIndent - absolute_right
         self.attrs.firstLineIndent = self.attrs.absoluteFirstLineIndent - absolute_first_line
+        absolute_first_line += self.attrs.leftIndent or 0
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
-                node.normalize_indentation(
-                    absolute_left=2 * self.attrs.firstLineIndent - self.attrs.leftIndent,
-                    absolute_right=self.attrs.rightIndent,
-                    absolute_first_line=self.attrs.leftIndent + absolute_first_line,
-                )
+                node.normalize_indentation(absolute_first_line=absolute_first_line)
+            elif node.type == "paragraph":
+                node.attrs.rightIndent = self.attrs.rightIndent
 
 
 class ListAttrs(CustomModel):
@@ -199,11 +194,9 @@ class BulletList(CustomModel):
     def get_html(self):
         return f'<ul start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ul>'
 
-    def normalize_indentation(
-        self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
-    ):
+    def normalize_indentation(self, absolute_first_line: float = 0):
         for item in self.content:
-            item.normalize_indentation(absolute_left, absolute_right, absolute_first_line)
+            item.normalize_indentation(absolute_first_line)
 
 
 class OrderedList(CustomModel):
@@ -222,11 +215,9 @@ class OrderedList(CustomModel):
     def get_html(self):
         return f'<ol start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ol>'
 
-    def normalize_indentation(
-        self, absolute_left: float = 0, absolute_right: float = 0, absolute_first_line: float = 0
-    ):
+    def normalize_indentation(self, absolute_first_line: float = 0):
         for item in self.content:
-            item.normalize_indentation(absolute_left, absolute_right, absolute_first_line)
+            item.normalize_indentation(absolute_first_line)
 
 
 class TableCellAttr(CustomModel):

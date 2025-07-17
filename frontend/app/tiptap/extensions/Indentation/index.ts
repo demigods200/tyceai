@@ -10,7 +10,7 @@ type ApplyIndentArg = {
   firstLineIndent?: number
 }
 
-function applyIndent(tr: Transaction, pos: number, { leftIndent, rightIndent, firstLineIndent }: ApplyIndentArg) {
+function setIndentAttr(tr: Transaction, pos: number, { leftIndent, rightIndent, firstLineIndent }: ApplyIndentArg) {
   if (leftIndent !== undefined) {
     tr = tr.setNodeAttribute(pos, "leftIndent", leftIndent)
   }
@@ -30,19 +30,17 @@ function parseIndent(marginLeft: string, paddingLeft: string) {
   const indents: Record<string, number | undefined> = { marginLeft: undefined, paddingLeft: undefined }
   const marginMatch = marginLeft.match(/calc\(0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
   if (marginMatch) {
+    indents.marginLeft = parseFloat(marginMatch.at(1)!)
     if (marginMatch.at(2) === "px") {
-      indents.marginLeft = pxToPoints(parseFloat(marginMatch.at(1)!))
-    } else {
-      indents.marginLeft = parseFloat(marginMatch.at(1)!)
+      indents.marginLeft = pxToPoints(indents.marginLeft)
     }
   }
 
   const paddingMatch = paddingLeft.match(/calc\(-0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
   if (paddingMatch) {
+    indents.paddingLeft = parseFloat(paddingMatch.at(1)!)
     if (paddingMatch.at(2) === "px") {
-      indents.paddingLeft = pxToPoints(parseFloat(paddingMatch.at(1)!))
-    } else {
-      indents.paddingLeft = parseFloat(paddingMatch.at(1)!)
+      indents.paddingLeft = pxToPoints(indents.paddingLeft)
     }
     indents.paddingLeft = indents.marginLeft || 0 - indents.paddingLeft
   }
@@ -88,7 +86,9 @@ const Indentation = Extension.create({
   },
 
   addGlobalAttributes() {
-    // these attrs are in points
+    // List Item cannot have right indent otherwise all the nested lists will be squished
+    // So we apply right indent on the paragraph that's inside the List Item
+    // These attrs are in points
     return [
       {
         types: ["paragraph", "heading"],
@@ -203,19 +203,6 @@ const Indentation = Extension.create({
               }
             },
           },
-          rightIndent: {
-            default: 0,
-            parseHTML: (element) => element.style.marginRight && parseFloat(element.style.marginRight),
-            renderHTML: (attributes) => {
-              if (!attributes.rightIndent) {
-                return {}
-              }
-
-              return {
-                style: `margin-right: ${attributes.rightIndent}pt`,
-              }
-            },
-          },
         },
       },
     ]
@@ -227,26 +214,27 @@ const Indentation = Extension.create({
           return chain()
             .command(({ state, tr }) => {
               let { from, to, $anchor } = state.selection
-              if (from === to) {
-                let pos = $anchor.before()
-                const node = state.doc.nodeAt(pos)
+
+              function applyIndents(node: Node | null, pos: number) {
                 if (["paragraph", "heading", "listItem"].includes(node?.type.name ?? "")) {
                   const parentNode = state.doc.nodeAt(pos - 1)
                   if (parentNode?.type.name === "listItem") {
+                    // set right indent of paragraph
+                    tr = setIndentAttr(tr, pos, { rightIndent: options.rightIndent })
                     pos--
                   }
-                  tr = applyIndent(tr, pos, options)
+                  tr = setIndentAttr(tr, pos, options)
                 }
+              }
+
+              if (from === to) {
+                let pos = $anchor.before()
+                const node = state.doc.nodeAt(pos)
+                applyIndents(node, pos)
                 return true
               }
               state.doc.nodesBetween(from, to, (node, pos) => {
-                if (["paragraph", "heading", "listItem"].includes(node.type.name)) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
-                  if (parentNode?.type.name === "listItem") {
-                    pos--
-                  }
-                  tr = applyIndent(tr, pos, options)
-                }
+                applyIndents(node, pos)
               })
               return true
             })
@@ -292,7 +280,7 @@ const Indentation = Extension.create({
           }
 
           const tr = newState.tr
-          applyIndents(tr, tr.doc)
+          normalizeIndents(tr, tr.doc)
           return tr
         },
       }),
@@ -300,7 +288,7 @@ const Indentation = Extension.create({
   },
 })
 
-function applyIndents(
+function normalizeIndents(
   tr: Transaction,
   node: Node,
   { firstLineIndent = 0, rightIndent = 0, leftIndent = 0 }: ApplyIndentArg = {},
@@ -319,7 +307,7 @@ function applyIndents(
       tr.setNodeAttribute(absPos, "absoluteLeftIndent", leftIndent)
       // tr.setNodeAttribute(absPos, "absoluteRightIndent", absRight)
 
-      applyIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
+      normalizeIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
 
       firstLineIndent -= node.attrs.firstLineIndent
       leftIndent -= node.attrs.leftIndent

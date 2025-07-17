@@ -37,7 +37,7 @@ export default function Ruler() {
 
   if (parentNode?.type.name === "listItem") {
     // list items needs special care for first line and left indent
-    ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent, rightIndent } = parentNode.attrs)
+    ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent /* rightIndent */ } = parentNode.attrs)
   }
 
   // We increment by 0.25
