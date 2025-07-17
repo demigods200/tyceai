@@ -1,19 +1,34 @@
 import { useEffect } from "react"
 import useTabs from "@/hooks/use-tabs"
-import { getDownloadUrl } from "@/services/allServices"
+import { getDocumentDownloadUrl, getDocumentMetadata } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
-export default function FilePreview({ url }: { url: string }) {
-  const fileName = url.split("/").at(-1)
+export default function FilePreview({ documentId }: { documentId: string }) {
   const { tabs } = useTabStore()
   const { openTab } = useTabs()
 
-  const { data, error, isLoading } = useQuery({
-    queryKey: ["preview", url],
-    queryFn: () => getDownloadUrl(url, true),
-    enabled: Boolean(url),
+  const {
+    data: metadata,
+    isLoading: isLoadingMetadata,
+    error: metadataError,
+  } = useQuery({
+    queryKey: ["document-metadata", documentId],
+    queryFn: () => getDocumentMetadata(documentId),
+    enabled: Boolean(documentId),
+  })
+
+  const fileName = metadata?.virtual_path.split("/").at(-1) || "Unknown file"
+
+  const {
+    data,
+    error: previewError,
+    isLoading: isLoadingPreview,
+  } = useQuery({
+    queryKey: ["preview", documentId],
+    queryFn: () => getDocumentDownloadUrl(documentId),
+    enabled: Boolean(documentId),
   })
 
   const ErrorComponent = (
@@ -30,11 +45,11 @@ export default function FilePreview({ url }: { url: string }) {
 
   useEffect(() => {
     if (tabs.length === 0) {
-      openTab(url, false)
+      openTab(documentId, false)
     }
   }, [])
 
-  if (isLoading) {
+  if (isLoadingMetadata || isLoadingPreview) {
     return (
       <div
         className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
@@ -48,18 +63,18 @@ export default function FilePreview({ url }: { url: string }) {
     )
   }
 
-  if (error) {
+  if (previewError) {
     return ErrorComponent
   }
 
   // Handle pdf
-  if (url.endsWith(".pdf")) {
+  if (fileName?.endsWith(".pdf")) {
     return (
       <iframe
         className="w-full min-h-[100%]"
         src={data?.url}
-        title={`Preview: ${url.split("/").at(-1)}`}
-        aria-label={`File preview of ${url}`}>
+        title={`Preview: ${fileName}`}
+        aria-label={`File preview of ${fileName}`}>
         {ErrorComponent}
       </iframe>
     )

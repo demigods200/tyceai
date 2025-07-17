@@ -1,6 +1,7 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
+import type { DocumentItemV2 } from "@/types/s3"
 import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -27,16 +28,8 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Separator } from "../ui/separator"
 
-interface DocumentListItem {
-  file_path: string
-  file_name: string
-  updated_at: string
-  created_at: string
-  last_opened_at: string
-}
-
-interface ListDocumentsResponse {
-  documents: DocumentListItem[]
+interface ListDocumentsResponseV2 {
+  documents: DocumentItemV2[]
 }
 
 interface ChatListItem {
@@ -79,18 +72,20 @@ export default function Sidebar() {
     data: documentsResponse = { documents: [] },
     isLoading: isLoadingDocuments,
     error: documentsError,
-  } = useQuery<ListDocumentsResponse>({
+  } = useQuery<ListDocumentsResponseV2>({
     queryKey: ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
     queryFn: () =>
       apiClient
-        .get("knowledge-base-document/list", {
+        .get("kb-document/list", {
           searchParams: {
-            sortBy: "last_opened_at",
+            sort_by: "last_opened_at",
             order: "desc",
             limit: 100,
+            include_folders: false,
+            include_pending: true,
           },
         })
-        .json<ListDocumentsResponse>(),
+        .json<ListDocumentsResponseV2>(),
     enabled: !!user,
     placeholderData: { documents: [] },
   })
@@ -215,13 +210,11 @@ export default function Sidebar() {
               {!isLoadingDocuments &&
                 !documentsError &&
                 documentsToShow.map((doc) => (
-                  <SidebarMenuItem key={doc.file_path}>
+                  <SidebarMenuItem key={doc.id}>
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        // const link = getDocumentLink(doc.file_path)
-                        // router.push(link)
-                        openTab(doc.file_path)
+                        openTab(doc.id)
                       }}>
                       {doc.file_name.replace(".json", "")}
                     </SidebarMenuButton>

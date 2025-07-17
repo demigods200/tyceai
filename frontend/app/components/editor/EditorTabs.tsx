@@ -36,7 +36,7 @@ export default function EditorTabs() {
     <Tabs className="flex-1" value={currentTab?.id ?? ""} onValueChange={switchTab}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
-          const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
+          const fileName = tab.documentUrl?.split("/").at(-1) ?? "New Document.tc"
           const stem = fileName.split(".").slice(0, -1).join(".")
 
           return (

@@ -89,7 +89,6 @@ export default function ComposeMessage(props: Props) {
     documentId: undefined,
     documentUrl: `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`,
   }
-  console.log("documentUrl: ", documentUrl)
   const pageMode = searchParams.get("mode")
   const editor = useEditorStore((state) => state.editor)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)

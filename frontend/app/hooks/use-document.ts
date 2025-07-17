@@ -49,8 +49,6 @@ export default function useDocument() {
     }
 
     try {
-      console.log("currentTab: ", currentTab, "documentUrl: ", currentTab?.documentUrl)
-      console.log("documentId: ", documentId)
       const documentUrl = currentTab?.documentUrl ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
       const fileName = documentUrl.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
