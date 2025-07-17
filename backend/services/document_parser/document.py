@@ -5,6 +5,7 @@ from lxml.objectify import ObjectifiedElement
 
 from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
 from models.tiptap.node import (
+    Block,
     BlockStyleAttrs,
     Document,
     HardBreak,
@@ -20,7 +21,6 @@ from models.tiptap.node import (
 )
 from services.document_parser.registry import WordNSElement, namespaces, w, word_element
 from services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
-from utils.pydantic import CustomModel
 
 if TYPE_CHECKING:
     from services.document_parser.parser import DocumentContext
@@ -130,8 +130,6 @@ class p(WordNSElement):
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content)
             list_attrs = ListItem.Attrs.from_(attrs)
-            list_attrs.absoluteLeftIndent = list_attrs.leftIndent
-            list_attrs.absoluteRightIndent = list_attrs.rightIndent
             if list_attrs.firstLineIndent:
                 list_attrs.absoluteFirstLineIndent = list_attrs.leftIndent or 0 + list_attrs.firstLineIndent
             return ListItem(attrs=list_attrs, content=[paragraph])
@@ -548,7 +546,7 @@ class sdt(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        tiptap: list[CustomModel] = []
+        tiptap: list[Block] = []
         for node in self.sdtContent.getchildren():
             assert isinstance(node, WordNSElement)
             if tiptap_node := node.to_tiptap(context):

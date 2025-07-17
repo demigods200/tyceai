@@ -37,6 +37,10 @@ class DocumentContext:
         if list_node:
             return list_node
 
+        # starting another list on same level should clear the old level cache for that level
+        # so that we don't append items in old list
+        level_dict = {}
+
         abstract_num = self.numbering.get_by_id(num_id)
         if abstract_num is None:
             raise Exception("Invalid abstract_num")
