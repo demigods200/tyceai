@@ -61,6 +61,6 @@ export interface ChatStore {
 export type ChatEdit = {
   node_id: string
   operation_type: "insert" | "delete" | "replace"
-  old_content: string
+  content_to_remove: string
   content: string
 }

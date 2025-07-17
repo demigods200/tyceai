@@ -97,13 +97,15 @@ class ChatService:
 
                 return content.decode("utf-8")
             except bucket.meta.client.exceptions.NoSuchKey:
-                raise HTTPException(status_code=404, detail=f"File not found: {key}")
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File not found: {key}")
 
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except Exception as e:
             print(f"Error processing file content: {str(e)}")
-            raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {str(e)}"
+            )
 
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
         prompt_template = Template(
@@ -261,7 +263,8 @@ class ChatService:
         }
 
         if tool_choice == "edit":
-            assert messages[-1].document_context is not None
+            if messages[-1].document_context is None:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST)
             html_doc = html.fromstring(messages[-1].document_context)
             # use different system prompt for edit
             formatted_messages[0]["content"] = EDIT_SYS_PROMPT
@@ -276,10 +279,10 @@ class ChatService:
             async for output in response:
                 output.document_url = messages[-1].document_name or ""
                 for edit in output.edits or []:
-                    if edit.old_content is not None and edit.old_content == "":
+                    if edit.content_to_remove is not None and edit.content_to_remove == "":
                         # get old content of node from passed html context
                         node = html_doc.get_element_by_id(edit.node_id)
-                        edit.old_content = etree.tostring(node, pretty_print=True).decode().strip()
+                        edit.content_to_remove = etree.tostring(node).decode().strip()
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:

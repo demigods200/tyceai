@@ -57,7 +57,7 @@ export default function EditToolV2({
       {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
-          if (!edit.old_content) {
+          if (!edit.content_to_remove) {
             let oldNode = document.getElementById(edit.node_id)
             if (!oldNode && editor) {
               // ProseMirror doesn't allow attaching attrs to table dom element
@@ -68,7 +68,7 @@ export default function EditToolV2({
                 oldNode = serializer.serializeNode(tableNode.node) as HTMLElement
               }
             }
-            edit.old_content = oldNode?.outerHTML ?? ""
+            edit.content_to_remove = oldNode?.outerHTML ?? ""
           }
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
@@ -81,14 +81,14 @@ export default function EditToolV2({
                 <IconArrowForward className="size-4" />
                 <span className="text-sm text-gray-700 truncate">{document_url?.split("/").at(-1)}</span>
               </Button>
-              {edit.old_content && (
+              {edit.content_to_remove && (
                 <EditorPreview
                   className={cn(
                     "max-w-[100cqi] px-6 rounded-xl [*]:border [*]:border-transparent",
                     ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
                     edit.operation_type === "replace" && "rounded-b-none",
                   )}>
-                  {edit.old_content}
+                  {edit.content_to_remove}
                 </EditorPreview>
               )}
               {newContent && (
