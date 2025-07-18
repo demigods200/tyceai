@@ -4,7 +4,7 @@ import { ptToTwips } from "../utils"
 
 export const heading1: IBaseParagraphStyleOptions = {
   run: {
-    size: "20pt",
+    size: 20 * 2, // docx uses half-points font size
     color: "000000",
   },
   paragraph: {
@@ -19,7 +19,7 @@ export const heading1: IBaseParagraphStyleOptions = {
 export const heading2: IBaseParagraphStyleOptions = {
   basedOn: "heading1",
   run: {
-    size: "16pt",
+    size: 16 * 2,
   },
   paragraph: {
     spacing: {
@@ -32,7 +32,7 @@ export const heading2: IBaseParagraphStyleOptions = {
 export const heading3: IBaseParagraphStyleOptions = {
   basedOn: "heading2",
   run: {
-    size: "14pt",
+    size: 14 * 2,
   },
   paragraph: {
     spacing: {
@@ -45,7 +45,7 @@ export const heading3: IBaseParagraphStyleOptions = {
 export const heading4: IBaseParagraphStyleOptions = {
   basedOn: "heading3",
   run: {
-    size: "12pt",
+    size: 12 * 2,
   },
   paragraph: {
     spacing: {
@@ -58,7 +58,7 @@ export const heading4: IBaseParagraphStyleOptions = {
 export const heading5: IBaseParagraphStyleOptions = {
   basedOn: "heading4",
   run: {
-    size: "11pt",
+    size: 11 * 2,
   },
   paragraph: {
     spacing: {

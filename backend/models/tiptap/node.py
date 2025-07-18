@@ -138,7 +138,7 @@ class ListItem(CustomModel):
     class Attrs(BlockStyleAttrs):
         absoluteLeftIndent: float | int = Field(default=0)
         absoluteRightIndent: float | int = Field(default=0)
-        absoluteFirstLineIndent: float | int = Field(default=None)
+        absoluteFirstLineIndent: float | int = Field(default=0)
 
     type: Literal["listItem"] = Field(default="listItem")
     attrs: Attrs = Field(default=Attrs())
