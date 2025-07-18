@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { deleteFileFromKnowledgeBase, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import type { S3File, UploadProgress } from "@/types/s3"
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
@@ -68,7 +68,6 @@ export function useFileManager({
       }
       return false
     },
-    placeholderData: keepPreviousData,
   })
 
   const sorter = useCallback(
