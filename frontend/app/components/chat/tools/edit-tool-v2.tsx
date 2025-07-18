@@ -57,15 +57,19 @@ export default function EditToolV2({
       {plan_explanation}
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
-          let oldNode = document.getElementById(edit.node_id)
-          if (!oldNode && editor) {
-            // ProseMirror doesn't allow attaching attrs to table dom element
-            // So we have to create the old html from the schema
-            const serializer = DOMSerializer.fromSchema(editor.schema)
-            const tableNode = editor.$doc.querySelector("table", { id: edit.node_id })
-            if (tableNode) {
-              oldNode = serializer.serializeNode(tableNode.node) as HTMLElement
+          // NOTE: for backward compatibility of old messages that do not have `content_to_remove`
+          if (!edit.content_to_remove) {
+            let oldNode = document.getElementById(edit.node_id)
+            if (!oldNode && editor) {
+              // ProseMirror doesn't allow attaching attrs to table dom element
+              // So we have to create the old html from the schema
+              const serializer = DOMSerializer.fromSchema(editor.schema)
+              const tableNode = editor.$doc.querySelector("table", { id: edit.node_id })
+              if (tableNode) {
+                oldNode = serializer.serializeNode(tableNode.node) as HTMLElement
+              }
             }
+            edit.content_to_remove = oldNode?.outerHTML ?? ""
           }
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
@@ -78,14 +82,14 @@ export default function EditToolV2({
                 <IconArrowForward className="size-4" />
                 <span className="text-sm text-gray-700 truncate">{document_url?.split("/").at(-1)}</span>
               </Button>
-              {oldNode && (
+              {edit.content_to_remove && (
                 <EditorPreview
                   className={cn(
                     "max-w-[100cqi] px-6 rounded-xl [*]:border [*]:border-transparent",
                     ["replace", "delete"].includes(edit.operation_type) && "bg-red-200",
                     edit.operation_type === "replace" && "rounded-b-none",
                   )}>
-                  {oldNode.outerHTML}
+                  {edit.content_to_remove}
                 </EditorPreview>
               )}
               {newContent && (
