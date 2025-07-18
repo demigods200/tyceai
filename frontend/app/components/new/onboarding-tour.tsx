@@ -52,7 +52,7 @@ export function useOnboardingTour() {
               limit: 100,
               include_folders: false,
             },
-            timeout: 5000, // in milliseconds
+            timeout: 7000, // in milliseconds
           })
           .json<{ documents: Array<{ id: string; file_name: string; virtual_path: string }> }>()
 

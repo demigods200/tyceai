@@ -156,11 +156,11 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if not added_context and hasattr(msg, "document_url") and hasattr(msg, "document_context"):
-                if msg.document_url and msg.document_context:
+            if not added_context and hasattr(msg, "document") and hasattr(msg, "document_context"):
+                if msg.document and msg.document_context:
                     document_context = {
                         "id": msg.document_id,
-                        "filepath": msg.document_url,
+                        "filepath": msg.document.virtual_path,
                         "html_content": msg.document_context,
                     }
                     added_context = True
@@ -273,7 +273,6 @@ class ChatService:
             )
             async for output in response:
                 output.document_id = messages[-1].document_id or ""
-                output.document_url = messages[-1].document_url or ""
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:
@@ -406,7 +405,6 @@ class ChatService:
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
                 document_id=chat_request.document_id,
-                document_url=chat_request.document_url,
                 document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
@@ -420,7 +418,7 @@ class ChatService:
                 .where(ChatMessage.chat_id == chat_id)
                 .order_by(ChatMessage.created_at)
                 .options(
-                    joinedload(ChatMessage.chat)
+                    joinedload(ChatMessage.chat), joinedload(ChatMessage.document)
                 )  # Re-join chat to get potentially updated chat attributes like name
             )
             result = await session.scalars(stmt)

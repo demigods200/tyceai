@@ -167,8 +167,12 @@ class ChatMessage(Base):
     # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
     #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
     attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
-    document_id: Mapped[str | None] = mapped_column(nullable=True)  # not linked to KB's document_id
-    document_url: Mapped[str | None] = mapped_column(nullable=True)  # KB's virtual_path
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("knowledge_base_document_new.id", ondelete="SET NULL"), nullable=True
+    )
+    document: Mapped[KnowledgeBaseDocumentNew | None] = relationship(
+        "KnowledgeBaseDocumentNew"
+    )  # set up relationship to access document's virtual_path
     document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
     # TODO: add tool_choice column

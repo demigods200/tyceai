@@ -73,12 +73,26 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
         select(ChatMessage)
         .where(ChatMessage.chat_id == chat_id)
         .order_by(ChatMessage.created_at)
-        .options(joinedload(ChatMessage.chat))
+        .options(joinedload(ChatMessage.chat), joinedload(ChatMessage.document))
     )
     result = await session.scalars(stmt)
     chat_messages = result.all()
     if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    for msg in chat_messages:
+        logger.info(
+            "ChatMessage(id=%s, role=%s, content=%r, created_at=%s, tool_calls=%s, document_id=%s)",
+            getattr(msg, "id", None),
+            getattr(msg, "role", None),
+            (
+                (getattr(msg, "content", None))
+                if getattr(msg, "content", None) and len(str(getattr(msg, "content", ""))) > 200
+                else getattr(msg, "content", None)
+            ),
+            getattr(msg, "created_at", None),
+            getattr(msg, "tool_calls", None),
+            getattr(msg, "document_id", None),
+        )
     return chat_messages
 
 
@@ -199,8 +213,11 @@ async def send_message(
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
-    if chat_request.document_id and not chat_request.document_url.endswith(TyceFile.Document):
-        logger.info(f"chat_request.document_id: {chat_request.document_id}, document_url: {chat_request.document_url}")
+    if (
+        chat_request.document_id
+        and chat_request.document_virtual_path
+        and not chat_request.document_virtual_path.endswith(TyceFile.Document)
+    ):
         file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
         kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
         async with get_db_session() as session:
@@ -216,7 +233,6 @@ async def send_message(
         else:
             document_context = await file_extraction_service.extract_html(upload_file)
 
-        chat_request.document_url = document_url
         chat_request.document_context = document_context
 
     try:

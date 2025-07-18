@@ -100,7 +100,7 @@ class UserMessageV2(BaseModel):
 
     # === current document context ===
     document_id: str | None = None
-    document_url: str | None = None
+    document_virtual_path: str | None = None  # Not present in the db directly!
     document_context: str | None = None  # Only for Tyce documents, None for others
     # === current document context ===
     inline_context: str | None = None
@@ -212,7 +212,6 @@ class Edit(BaseModel):
 
 
 class Edits(BaseModel):
-    document_url: str = Field(description="URL of document to edit")
     document_id: str = Field(description="ID (as UUID) of document to edit")
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(

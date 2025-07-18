@@ -255,7 +255,7 @@ export default function ComposeMessage(props: Props) {
 
       if (addDocumentContext || args.mode === "edit") {
         payload.document_id = documentId
-        payload.document_url = documentUrl
+        payload.document_virtual_path = documentUrl
         // only attach context when tyce file is opened and we have editor content
         if (documentUrl?.endsWith("." + TyceFile.Document) && editor) {
           payload.document_context = getFormattedHTML(editor)
