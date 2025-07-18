@@ -44,10 +44,10 @@ export default function FilePreview({ documentId }: { documentId: string }) {
   )
 
   useEffect(() => {
-    if (tabs.length === 0) {
-      openTab(documentId, false)
+    if (tabs.length === 0 && metadata) {
+      openTab(documentId, metadata.virtual_path, false)
     }
-  }, [])
+  }, [metadata])
 
   if (isLoadingMetadata || isLoadingPreview) {
     return (

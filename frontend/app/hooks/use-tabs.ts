@@ -1,4 +1,4 @@
-import { getDocumentMetadata, S3Folder } from "@/services/allServices"
+import { S3Folder } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 
@@ -14,21 +14,10 @@ export default function useTabs() {
    * @param switchMode decides whether we should change mode to focus editor or not
    * by default it's true. We only set it to false when loading initial page
    */
-  async function openTab(documentId: string | undefined, switchMode = true) {
-    let documentUrl = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
+  function openTab(documentId: string | undefined, documentUrl?: string, switchMode = true) {
+    const finalDocumentUrl = documentUrl ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
 
-    // Fetch documentUrl from backend if we have a documentId
-    if (documentId) {
-      try {
-        const metadata = await getDocumentMetadata(documentId)
-        documentUrl = metadata.virtual_path
-      } catch (error) {
-        console.error("Failed to fetch document metadata:", error)
-        // Fall back to default documentUrl if fetch fails
-      }
-    }
-
-    const tab = { id: crypto.randomUUID(), documentId, documentUrl }
+    const tab = { id: crypto.randomUUID(), documentId, documentUrl: finalDocumentUrl }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
   }

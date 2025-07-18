@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { getDocumentDownloadUrl, S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
+import { getDocumentDownloadUrl, getDocumentMetadata, S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
@@ -91,7 +91,14 @@ export default function useDocument() {
     }
 
     if (tabs.length === 0) {
-      openTab(documentId, false)
+      try {
+        const metadata = await getDocumentMetadata(documentId)
+        openTab(documentId, metadata.virtual_path, false)
+      } catch (error) {
+        console.error("Failed to fetch document metadata:", error)
+        setDocumentStatus({ status: "error", message: "Cannot find document metadata." })
+        return
+      }
     }
 
     setDocumentStatus({
@@ -115,7 +122,11 @@ export default function useDocument() {
       let message = "There was some issue while loading document"
       if (error instanceof HTTPError) {
         if (error.response.status === 404) {
-          message = `Cannot find document with ID ${documentId}`
+          const fileName = tabs
+            .find((tab) => tab.id === documentId)
+            ?.documentUrl?.split("/")
+            .at(-1)
+          message = `Cannot find document with ID ${fileName}`
         }
       }
       setDocumentStatus({ status: "error", message })

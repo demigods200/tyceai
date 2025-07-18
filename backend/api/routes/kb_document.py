@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 from pathlib import Path
 from typing import Annotated
 
@@ -312,7 +313,7 @@ async def get_document_download_url(
     document_id: str,
     current_user: DBUser,
     session: DatabaseSession,
-    view: bool = True,  # Default to view=true for content access
+    view: bool = True,  # false for download
 ):
     """Get a presigned URL to download document content directly from S3."""
     knowledge_base_service = KnowledgeBaseService()
@@ -333,23 +334,9 @@ async def get_document_download_url(
         if not document.s3_key:
             raise HTTPException(status_code=400, detail="Document has no associated S3 file")
 
-        # Generate presigned URL (reusing your existing S3 logic)
-        import mimetypes
-
-        import boto3
-
-        from config import settings
-
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
-
+        s3_client = bucket.meta.client
         params = {
-            "Bucket": settings.s3_bucket_name,
+            "Bucket": bucket.name,
             "Key": document.s3_key,
         }
 
