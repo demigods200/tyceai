@@ -68,9 +68,11 @@ export default function Ruler() {
                   key={idx}>
                   {(idx + 6) % (1 / stopWidth) === 0 && idx !== leftMarginBoundary && (
                     <span className="absolute top-0 z-10 text-[10px]">
-                      {idx < leftMarginBoundary
-                        ? (leftMarginBoundary - idx) * stopWidth
-                        : (idx - leftMarginBoundary) * stopWidth}
+                      {Math.ceil(
+                        idx < leftMarginBoundary
+                          ? (leftMarginBoundary - idx) * stopWidth
+                          : (idx - leftMarginBoundary) * stopWidth,
+                      )}
                     </span>
                   )}
                   <Separator
