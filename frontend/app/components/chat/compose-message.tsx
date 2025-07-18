@@ -87,7 +87,6 @@ export default function ComposeMessage(props: Props) {
 
   const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
   const pageMode = searchParams.get("mode")
-  const editor = useEditorStore((state) => state.editor)
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
@@ -201,6 +200,8 @@ export default function ComposeMessage(props: Props) {
 
     if (addDocumentContext || args.mode === "edit") {
       payload.document_name = documentUrl
+      // use latest editor from store
+      const { editor } = useEditorStore.getState()
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
       if (documentUrl.endsWith("." + TyceFile.Document) && editor) {
         payload.document_context = getFormattedHTML(editor)
