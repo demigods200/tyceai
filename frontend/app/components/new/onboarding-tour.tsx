@@ -1,10 +1,13 @@
-import { useEffect, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useLocation, useNavigate } from "react-router"
 import Shepherd, { type Step, type StepOptions, type Tour } from "shepherd.js"
 
 import "shepherd.js/dist/css/shepherd.css"
 import "./onboarding-custom.css"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+
+import apiClient from "@/lib/ky"
 
 declare global {
   interface Window {
@@ -14,8 +17,71 @@ declare global {
 }
 
 const ONBOARDING_STORAGE_KEY = "onboarding"
+const ONBOARDING_DOCUMENT_NAME = "Get Started.tc"
 
 export function useOnboardingTour() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const searchParams = new URLSearchParams(location.search)
+  const currentDocumentId = searchParams.get("documentId")
+  const isMobile = useIsMobile()
+  const [isLoadingOnboardingDoc, setIsLoadingOnboardingDoc] = useState(false)
+  const [shouldStartOnboarding, setShouldStartOnboarding] = useState(false)
+
+  // make sure it runs on client side
+  useEffect(() => {
+    const isOnboarding = localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true"
+    setShouldStartOnboarding(isOnboarding)
+  }, [])
+
+  useEffect(() => {
+    if (!shouldStartOnboarding || isMobile || currentDocumentId) return
+
+    const findAndNavigateToOnboardingDoc = async () => {
+      setIsLoadingOnboardingDoc(true)
+
+      // Wait for backend to create the onboarding document
+      await new Promise((resolve) => setTimeout(resolve, 3000))
+
+      try {
+        const response = await apiClient
+          .get("kb-document/list", {
+            searchParams: {
+              sort_by: "created_at",
+              order: "asc",
+              limit: 100,
+              include_folders: false,
+            },
+            timeout: 5000, // in milliseconds
+          })
+          .json<{ documents: Array<{ id: string; file_name: string; virtual_path: string }> }>()
+
+        const onboardingDoc = response.documents.find((doc) => doc.virtual_path.endsWith(ONBOARDING_DOCUMENT_NAME))
+
+        if (onboardingDoc) {
+          const params = new URLSearchParams(searchParams)
+          params.set("documentId", onboardingDoc.id)
+          params.set("mode", "both")
+          navigate(`/workspace?${params.toString()}`, { replace: true })
+        } else {
+          console.error("Failed to find onboarding document!")
+          localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+          setShouldStartOnboarding(false)
+          navigate("/workspace?mode=both", { replace: true })
+        }
+      } catch (error) {
+        console.error("Error to find onboarding document:", error)
+        localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+        setShouldStartOnboarding(false)
+        navigate("/workspace?mode=both", { replace: true })
+      } finally {
+        setIsLoadingOnboardingDoc(false)
+      }
+    }
+
+    findAndNavigateToOnboardingDoc()
+  }, [shouldStartOnboarding, isMobile, currentDocumentId, navigate, searchParams])
+
   const steps = useMemo(
     () => [
       {
@@ -247,8 +313,6 @@ export function useOnboardingTour() {
     [],
   )
 
-  const isMobile = useIsMobile()
-
   useEffect(() => {
     if (isMobile) {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
@@ -257,10 +321,13 @@ export function useOnboardingTour() {
   }, [isMobile])
 
   useEffect(() => {
-    const shouldStartOnboarding = localStorage.getItem(ONBOARDING_STORAGE_KEY) === "true"
-
-    // Don't start if onboarding not needed or tour already exists and is active
-    if (!shouldStartOnboarding || (window.shepherdTour && window.shepherdTour.isActive())) {
+    if (
+      !shouldStartOnboarding ||
+      isMobile ||
+      (window.shepherdTour && window.shepherdTour.isActive()) ||
+      isLoadingOnboardingDoc ||
+      !currentDocumentId
+    ) {
       return
     }
 
@@ -304,5 +371,10 @@ export function useOnboardingTour() {
     })
 
     tour.start()
-  }, [steps, tourOptions])
+  }, [steps, tourOptions, shouldStartOnboarding, isMobile, isLoadingOnboardingDoc, currentDocumentId])
+
+  // Return loading state for workspace to handle
+  return {
+    isSettingUpOnboarding: shouldStartOnboarding && !isMobile && isLoadingOnboardingDoc && !currentDocumentId,
+  }
 }

@@ -332,7 +332,7 @@ class KnowledgeBaseService:
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
-            next_run_time = datetime.now() + timedelta(seconds=5)
+            next_run_time = datetime.now() + timedelta(seconds=2)
 
             job = scheduler.add_job(
                 ingest_document_job_new,
@@ -777,7 +777,6 @@ class KnowledgeBaseService:
 <query>
 {{ query }}
 </query>
-
 I provided you with the full markdown contents of several documents that an external search system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
