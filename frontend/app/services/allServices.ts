@@ -260,3 +260,24 @@ export async function getDocumentMetadata(documentId: string): Promise<{
   const response = await apiClient.get(`kb-document/${documentId}/metadata`)
   return await response.json()
 }
+
+export async function renameDocument(
+  documentId: string,
+  newVirtualPath: string,
+): Promise<{
+  document_id: string
+  new_virtual_path: string
+}> {
+  const response = await apiClient.post("kb-document/rename", {
+    json: {
+      document_id: documentId,
+      new_virtual_path: newVirtualPath,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to rename document")
+  }
+
+  return await response.json()
+}

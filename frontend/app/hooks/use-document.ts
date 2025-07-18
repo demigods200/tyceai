@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { getDocumentDownloadUrl, getDocumentMetadata, S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
+import {
+  getDocumentDownloadUrl,
+  getDocumentMetadata,
+  renameDocument as renameDocumentService,
+  S3Folder,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
@@ -143,22 +149,24 @@ export default function useDocument() {
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
     const newName = `${e.detail.name}.${TyceFile.Document}`
 
-    if (!documentId) {
-      // Document doesn't exist yet, will be created on save with the new name
+    if (!e.detail.tab.documentId) {
+      // TODO: Implement rename API when documentId does not exist yet
       return
     }
 
     try {
-      // TODO: Implement rename API call for new backend
-      // await apiClient.post("kb-document/rename", {
-      //   json: {
-      //     document_id: documentId,
-      //     new_virtual_path: `documents/${newName}`,
-      //   },
-      // })
+      const currentVirtualPath = e.detail.tab.documentUrl
+      const pathParts = currentVirtualPath.split("/")
+      pathParts[pathParts.length - 1] = newName // Replace the last part (filename) with new name
+      const newVirtualPath = pathParts.join("/")
+
+      await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
+      replaceTab(e.detail.tab.documentId, newVirtualPath)
+
       setLastSaved(0)
     } catch (error) {
       console.log("Error renaming document: ", error)
+      toast.error("Failed to rename document")
       return
     }
 
