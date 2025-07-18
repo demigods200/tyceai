@@ -21,7 +21,7 @@ export interface UserMessage extends BaseMessage {
   attachments?: string[]
   attachments_processed?: Record<string, string[]> | null
   document_id?: string
-  document_virtual_path?: string
+  document?: { virtual_path: string }
   document_context?: string
   inline_context?: string
   isStreaming?: boolean

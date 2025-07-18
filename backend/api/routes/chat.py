@@ -79,20 +79,6 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
     chat_messages = result.all()
     if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    for msg in chat_messages:
-        logger.info(
-            "ChatMessage(id=%s, role=%s, content=%r, created_at=%s, tool_calls=%s, document_id=%s)",
-            getattr(msg, "id", None),
-            getattr(msg, "role", None),
-            (
-                (getattr(msg, "content", None))
-                if getattr(msg, "content", None) and len(str(getattr(msg, "content", ""))) > 200
-                else getattr(msg, "content", None)
-            ),
-            getattr(msg, "created_at", None),
-            getattr(msg, "tool_calls", None),
-            getattr(msg, "document_id", None),
-        )
     return chat_messages
 
 
