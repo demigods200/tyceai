@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
+import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
 import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
@@ -182,6 +183,15 @@ export default function useDocument() {
   }
 
   function onEditorCreate({ editor }: EditorEvents["create"]) {
+    const params = new URLSearchParams(location.search)
+    const tr = applyUniqueIds(editor.state.tr, editor.state.tr.doc)
+    if (!params.has("documentUrl")) {
+      // only prevent save for unsaved documents
+      tr.setMeta("preventSave", true)
+    }
+    editor.view.dispatch(tr)
+    // calling update here manually because editor events are not bound yet
+    onEditorUpdate({ transaction: tr, editor })
     const content = editor.getJSON()
     setEditor(editor)
     setEditorJSONContent(content)
