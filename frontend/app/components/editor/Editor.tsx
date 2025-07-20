@@ -23,7 +23,7 @@ export default function Editor() {
     Component = <BlankTab />
   }
 
-  if (documentId && currentTab?.documentUrl && !currentTab.documentUrl.endsWith(`.${TyceFile.Document}`)) {
+  if (documentId && currentTab?.documentPath && !currentTab.documentPath.endsWith(`.${TyceFile.Document}`)) {
     Component = (
       <div className="relative h-full">
         <FilePreview documentId={documentId} />

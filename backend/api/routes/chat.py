@@ -207,14 +207,14 @@ async def send_message(
         file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
         kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
         async with get_db_session() as session:
-            document_url, document_bytes = await kb_service.get_document_content_v2(
+            document_path, document_bytes = await kb_service.get_document_content_v2(
                 user_id=current_user.id,
                 session=session,
                 document_id=str(chat_request.document_id),
             )
-        document_name = document_url.split("/").at(-1)
+        document_name = document_path.split("/")[-1]
         upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
-        if document_url.endswith(".pdf"):
+        if document_path.endswith(".pdf"):
             document_context = await extract_text_from_pdf(upload_file)
         else:
             document_context = await file_extraction_service.extract_html(upload_file)

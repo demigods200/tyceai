@@ -93,7 +93,7 @@ class UserMessage(BaseModel):
 
 
 class KBDocument(BaseModel):
-    virtual_path: str
+    virtual_path: str  # Same thing as `documentPath` in frontend
 
 
 class UserMessageV2(BaseModel):

@@ -9,42 +9,44 @@ export default function useRename() {
   const queryClient = useQueryClient()
 
   const replaceTab = useTabStore((store) => store.replaceTab)
-  const [searchParams, setSearchParams] = useSearchParams()
-  let documentUrl = searchParams.get("documentUrl") ?? ""
+  const [searchParams] = useSearchParams()
+  let documentId = searchParams.get("documentId") ?? ""
 
-  // This is same logic as useDocument hook without tc file support
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    if (!documentUrl) {
-      throw Error("Cannot rename non-existent file")
+    if (!documentId) {
+      throw Error("Cannot rename non-existent document")
     }
-    const pathParts = documentUrl.split("/")
-    pathParts.splice(-1, 1, e.detail.name)
-    const newDocumentKey = pathParts.join("/")
 
-    if (newDocumentKey === documentUrl) {
+    const currentPath = e.detail.tab.documentPath
+    if (!currentPath) {
+      throw Error("Cannot rename document without a path")
+    }
+
+    const pathParts = currentPath.split("/")
+    pathParts.splice(-1, 1, e.detail.name)
+    const newDocumentPath = pathParts.join("/")
+
+    if (newDocumentPath === currentPath) {
       return
     }
 
-    // instantly update tab name
-    replaceTab(newDocumentKey)
+    // Instantly update tab path
+    replaceTab(documentId, newDocumentPath)
 
     try {
-      await apiClient.post("knowledge-base-document/rename", {
+      await apiClient.post("kb-document/rename", {
         json: {
-          old_key: documentUrl,
-          new_key: newDocumentKey,
+          document_id: documentId,
+          new_virtual_path: newDocumentPath,
         },
       })
     } catch (error) {
-      // revert if rename fails
-      replaceTab(documentUrl)
+      // Revert if rename fails
+      replaceTab(documentId, currentPath)
       console.error("Error renaming document: ", error)
       return
     }
 
-    const params = new URLSearchParams(location.search)
-    params.set("documentUrl", newDocumentKey)
-    setSearchParams(params, { replace: true })
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
@@ -53,5 +55,5 @@ export default function useRename() {
     return () => {
       document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)
     }
-  }, [])
+  }, [documentId])
 }

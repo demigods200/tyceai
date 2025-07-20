@@ -87,9 +87,9 @@ export default function ComposeMessage(props: Props) {
   )
 
   const { tabs, currentTab } = useTabStore((state) => state)
-  const { documentId, documentUrl = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}` } = currentTab ?? {
+  const { documentId, documentPath = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}` } = currentTab ?? {
     documentId: undefined,
-    documentUrl: `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`,
+    documentPath: `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`,
   }
   const pageMode = searchParams.get("mode")
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
@@ -205,11 +205,11 @@ export default function ComposeMessage(props: Props) {
 
     if (addDocumentContext || args.mode === "edit") {
       payload.document_id = documentId
-      payload.document = { virtual_path: documentUrl }
+      payload.document = { virtual_path: documentPath }
       // use latest editor from store
       const { editor } = useEditorStore.getState()
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-      if (documentUrl.endsWith("." + TyceFile.Document) && editor) {
+      if (documentPath.endsWith("." + TyceFile.Document) && editor) {
         payload.document_context = getFormattedHTML(editor)
       }
     }
@@ -266,7 +266,7 @@ export default function ComposeMessage(props: Props) {
           )}>
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
-            {documentUrl.split("/").at(-1)}
+            {documentPath.split("/").at(-1)}
           </Button>
           <Button
             size="icon"
@@ -446,7 +446,7 @@ export default function ComposeMessage(props: Props) {
                 size="sm"
                 id="generate-toggle"
                 variant="outline"
-                disabled={pathname !== "/workspace" || !documentUrl.endsWith("." + TyceFile.Document)}
+                disabled={pathname !== "/workspace" || !documentPath.endsWith("." + TyceFile.Document)}
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                   mode === "edit" &&

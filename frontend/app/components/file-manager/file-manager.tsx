@@ -58,7 +58,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { openTab } = useTabs()
+  const { openTab, openById } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
       path: currentPath,
@@ -72,12 +72,12 @@ export default function FileManager() {
       const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
       const { document_id, file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
-      openTab(document_id)
+      openTab(document_id, file_path)
     },
   })
 
   const { openDocxFile, docxDocumentId, docxPath } = useDocxFile({
-    callback: openTab,
+    callback: openById,
   })
 
   const { download, isDownloading } = useDownloadFile()
@@ -92,6 +92,8 @@ export default function FileManager() {
   function removeFromSelected(documentId: string) {
     setSelectedFiles((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
+
+  console.log("selectedFiles", selectedFiles)
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
@@ -323,7 +325,7 @@ export default function FileManager() {
                     } else if (file.name.endsWith(".docx")) {
                       openDocxFile({ documentId: file.documentId, filePath: file.path })
                     } else {
-                      openTab(file.documentId)
+                      openTab(file.documentId, file.path)
                     }
                   }}
                   onClick={(e) => {

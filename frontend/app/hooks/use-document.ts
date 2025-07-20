@@ -55,11 +55,11 @@ export default function useDocument() {
     }
 
     try {
-      const documentUrl = currentTab?.documentUrl ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
-      const fileName = documentUrl.split("/").at(-1)!
+      const documentPath = currentTab?.documentPath ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
+      const fileName = documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
 
-      const { document_id: newDocumentId } = await uploadToKnowledgeBase(
+      const { document_id: newDocumentId, file_path: newDocumentPath } = await uploadToKnowledgeBase(
         file,
         "documents",
         undefined,
@@ -71,7 +71,7 @@ export default function useDocument() {
         params.set("documentId", newDocumentId)
         setSearchParams(params, { replace: true })
       } else {
-        openTab(newDocumentId)
+        openTab(newDocumentId, newDocumentPath)
       }
       documentId = newDocumentId
       setLastSaved(0)
@@ -130,7 +130,7 @@ export default function useDocument() {
         if (error.response.status === 404) {
           const fileName = tabs
             .find((tab) => tab.documentId === documentId)
-            ?.documentUrl?.split("/")
+            ?.documentPath?.split("/")
             .at(-1)
           message = `Cannot find document with ID ${fileName}`
         }
@@ -155,7 +155,7 @@ export default function useDocument() {
     }
 
     try {
-      const currentVirtualPath = e.detail.tab.documentUrl
+      const currentVirtualPath = e.detail.tab.documentPath
       const pathParts = currentVirtualPath.split("/")
       pathParts[pathParts.length - 1] = newName // Replace the last part (filename) with new name
       const newVirtualPath = pathParts.join("/")

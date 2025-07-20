@@ -49,7 +49,7 @@ export default function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
-  const { openTab } = useTabs()
+  const { openNewTab, openById } = useTabs()
   const navigate = useNavigate()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
@@ -156,7 +156,7 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      openTab(undefined)
+                      openNewTab()
                     }}>
                     <IconFile />
                     Document
@@ -214,7 +214,7 @@ export default function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        openTab(doc.id)
+                        openById(doc.id)
                       }}>
                       {doc.file_name.replace(".json", "")}
                     </SidebarMenuButton>

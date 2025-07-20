@@ -1,6 +1,7 @@
-import { S3Folder } from "@/services/allServices"
+import { getDocumentMetadata, S3Folder } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { toast } from "sonner"
 
 import { TyceFile } from "@/lib/fileUtils"
 
@@ -11,15 +12,37 @@ export default function useTabs() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   /**
-   * @param switchMode decides whether we should change mode to focus editor or not
-   * by default it's true. We only set it to false when loading initial page
+   * Creates a new document tab without creating the document in the DB
    */
-  function openTab(documentId: string | undefined, documentUrl?: string, switchMode = true) {
-    const finalDocumentUrl = documentUrl ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
-
-    const tab = { id: crypto.randomUUID(), documentId, documentUrl: finalDocumentUrl }
+  function openNewTab(switchMode = true) {
+    const documentPath = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
+    const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
+  }
+
+  /**
+   * Opens an existing document tab with known path
+   */
+  function openTab(documentId: string, documentPath: string, switchMode = true) {
+    const tab = { id: crypto.randomUUID(), documentId, documentPath }
+    setTabs(tabs.concat([tab]))
+    switchTab(tab, switchMode)
+  }
+
+  /**
+   * Opens an existing document by fetching its metadata first
+   */
+  async function openById(documentId: string, switchMode = true) {
+    try {
+      const metadata = await getDocumentMetadata(documentId)
+      openTab(documentId, metadata.virtual_path, switchMode)
+    } catch (error) {
+      console.error("Failed to fetch document metadata:", error)
+      // Fallback: open new tab
+      openNewTab(switchMode)
+      toast.error("Failed to fetch document!")
+    }
   }
 
   function openInPlace(documentId: string) {
@@ -94,7 +117,9 @@ export default function useTabs() {
   }
 
   return {
+    openNewTab,
     openTab,
+    openById,
     openInPlace,
     closeTab,
     closeAll,

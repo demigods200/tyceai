@@ -31,7 +31,7 @@ export default function EditToolV2({
 }) {
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
-  const { openTab, switchTab } = useTabs()
+  const { openById, switchTab } = useTabs()
   let actualId: string | undefined = document_id
   let actualFileName: string | undefined = document_url ? document_url.split("/").at(-1) : "New Document.tc"
 
@@ -43,7 +43,7 @@ export default function EditToolV2({
     if (tab) {
       switchTab(tab)
     } else {
-      openTab(actualId)
+      openById(actualId!)
     }
   }
 

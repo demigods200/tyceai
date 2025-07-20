@@ -34,14 +34,14 @@ export default function TopMenu() {
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openTab, openInPlace } = useTabs()
+  const { openNewTab, openInPlace } = useTabs()
   const currentTab = useTabStore((store) => store.currentTab)
 
   if (!editor) {
     return null
   }
 
-  const fileName = currentTab?.documentUrl?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
+  const fileName = currentTab?.documentPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
   const tableControls = getTableControls(editor, editor.isActive("table"))
 
   return (
@@ -64,7 +64,7 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={() => openTab(undefined)}>New</MenubarItem>
+              <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
               <MenubarSeparator />
               <MenubarItem

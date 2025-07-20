@@ -688,7 +688,7 @@ class KnowledgeBaseService:
         if not document:
             raise HTTPException(status_code=404, detail="Document not found or you don't have access to it")
 
-        document_url = document.virtual_path
+        document_path = document.virtual_path
         document_bytes = None
         if document.s3_key:
             try:
@@ -699,7 +699,7 @@ class KnowledgeBaseService:
                 logger.error(f"Error fetching document content for {document_id}: {e}")
                 raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
 
-        return document_url, document_bytes
+        return document_path, document_bytes
 
     async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
         """
