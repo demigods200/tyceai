@@ -279,6 +279,8 @@ class ChatService:
             )
             async for output in response:
                 output.document_id = messages[-1].document_id or ""
+                output.document_path = messages[-1].document.virtual_path or ""
+
                 for edit in output.edits or []:
                     if html_doc and edit.content_to_remove == "":
                         # get old content of node from passed html context

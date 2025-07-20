@@ -201,6 +201,7 @@ async def send_message(
     # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
     if (
         chat_request.document_id
+        and chat_request.document
         and chat_request.document.virtual_path
         and not chat_request.document.virtual_path.endswith(TyceFile.Document)
     ):
