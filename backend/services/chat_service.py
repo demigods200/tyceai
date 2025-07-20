@@ -264,9 +264,9 @@ class ChatService:
         }
 
         if tool_choice == "edit":
-            if messages[-1].document_context is None:
-                raise HTTPException(status.HTTP_400_BAD_REQUEST)
-            html_doc = html.fromstring(messages[-1].document_context)
+            html_doc = None
+            if messages[-1].document_context is not None:
+                html_doc = html.fromstring(messages[-1].document_context)
             # use different system prompt for edit
             formatted_messages[0]["content"] = EDIT_SYS_PROMPT
             response = self.instructor_client.create_partial(
@@ -280,7 +280,7 @@ class ChatService:
             async for output in response:
                 output.document_id = messages[-1].document_id or ""
                 for edit in output.edits or []:
-                    if edit.content_to_remove == "":
+                    if html_doc and edit.content_to_remove == "":
                         # get old content of node from passed html context
                         node = html_doc.get_element_by_id(edit.node_id)
                         edit.content_to_remove = etree.tostring(node).decode().strip()
