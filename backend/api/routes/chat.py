@@ -201,8 +201,8 @@ async def send_message(
     # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
     if (
         chat_request.document_id
-        and chat_request.document_virtual_path
-        and not chat_request.document_virtual_path.endswith(TyceFile.Document)
+        and chat_request.document.virtual_path
+        and not chat_request.document.virtual_path.endswith(TyceFile.Document)
     ):
         file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
         kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)

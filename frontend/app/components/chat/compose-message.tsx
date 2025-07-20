@@ -204,6 +204,7 @@ export default function ComposeMessage(props: Props) {
     }
 
     if (addDocumentContext || args.mode === "edit") {
+      payload.document_id = documentId
       payload.document = { virtual_path: documentUrl }
       // use latest editor from store
       const { editor } = useEditorStore.getState()

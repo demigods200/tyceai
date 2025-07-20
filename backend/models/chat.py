@@ -92,6 +92,10 @@ class UserMessage(BaseModel):
     inline_context: str | None = None
 
 
+class KBDocument(BaseModel):
+    virtual_path: str
+
+
 class UserMessageV2(BaseModel):
     role: Literal["user"] = "user"
     content: str
@@ -100,7 +104,7 @@ class UserMessageV2(BaseModel):
 
     # === current document context ===
     document_id: str | None = None
-    document_virtual_path: str | None = None  # Not present in the db directly!
+    document: KBDocument | None = None
     document_context: str | None = None  # Only for Tyce documents, None for others
     # === current document context ===
     inline_context: str | None = None
