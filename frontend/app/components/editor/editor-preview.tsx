@@ -24,5 +24,9 @@ export default function EditorPreview({ children, ...props }: Props) {
     editor.state.doc.check()
   }, [children])
 
-  return <EditorContent {...props} editor={editor} />
+  return (
+    <div className="editor-ui contents">
+      <EditorContent className="editor-ui" {...props} editor={editor} />
+    </div>
+  )
 }

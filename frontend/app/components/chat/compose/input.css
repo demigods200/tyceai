@@ -1,0 +1,16 @@
+.compose.ProseMirror {
+  span[data-type="mention"] {
+    color: color-mix(in oklab, var(--color-primary) 90%, transparent);
+    background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
+    border-radius: 4px;
+    padding: 4px;
+  }
+}
+
+.compose.ProseMirror p.is-editor-empty:first-child::before {
+  color: var(--color-neutral-500);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

@@ -5,6 +5,7 @@ from lxml.objectify import ObjectifiedElement
 
 from models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
 from models.tiptap.node import (
+    Block,
     BlockStyleAttrs,
     Document,
     HardBreak,
@@ -20,7 +21,6 @@ from models.tiptap.node import (
 )
 from services.document_parser.registry import WordNSElement, namespaces, w, word_element
 from services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
-from utils.pydantic import CustomModel
 
 if TYPE_CHECKING:
     from services.document_parser.parser import DocumentContext
@@ -81,8 +81,9 @@ class body(WordNSElement):
                     assert isinstance(child.properties, pPr) and child.properties.list is not None
                     num_id = child.properties.list.num_id
                     level = child.properties.list.level
-                    context.handle_list_item(page, num_id, level, node)
+                    context.handle_list_item(num_id, level, node, page)
                 else:
+                    context.clear_list_cache(0)
                     page.content.append(node)
         return page
 
@@ -129,8 +130,6 @@ class p(WordNSElement):
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content)
             list_attrs = ListItem.Attrs.from_(attrs)
-            list_attrs.absoluteLeftIndent = list_attrs.leftIndent
-            list_attrs.absoluteRightIndent = list_attrs.rightIndent
             if list_attrs.firstLineIndent:
                 list_attrs.absoluteFirstLineIndent = list_attrs.leftIndent or 0 + list_attrs.firstLineIndent
             return ListItem(attrs=list_attrs, content=[paragraph])
@@ -469,10 +468,10 @@ class tc(WordNSElement):
         for paragraph in self.paragraphs:
             node = paragraph.to_tiptap(context)
             if isinstance(node, ListItem):
-                assert isinstance(self.paragraph.properties, pPr) and self.paragraph.properties.list is not None
-                num_id = self.paragraph.properties.list.num_id
-                level = self.paragraph.properties.list.level
-                context.handle_list_item(table_cell, num_id, level, node)
+                assert isinstance(paragraph.properties, pPr) and paragraph.properties.list is not None
+                num_id = paragraph.properties.list.num_id
+                level = paragraph.properties.list.level
+                context.handle_list_item(num_id, level, node, table_cell)
             else:
                 table_cell.content.append(node)
         return table_cell
@@ -547,7 +546,7 @@ class sdt(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        tiptap: list[CustomModel] = []
+        tiptap: list[Block] = []
         for node in self.sdtContent.getchildren():
             assert isinstance(node, WordNSElement)
             if tiptap_node := node.to_tiptap(context):

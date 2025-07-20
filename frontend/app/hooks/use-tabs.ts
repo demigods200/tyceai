@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { TyceFile } from "@/lib/fileUtils"
 
 export default function useTabs() {
-  const { tabs, currentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
+  const { tabs, currentTab, replaceTab, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -20,6 +20,13 @@ export default function useTabs() {
     const tab = { id: crypto.randomUUID(), documentId, documentUrl: finalDocumentUrl }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
+  }
+
+  function openInPlace(documentId: string) {
+    replaceTab(documentId)
+    const params = new URLSearchParams(searchParams)
+    updateSearch(documentId, params, false)
+    navigate({ pathname: "/workspace", search: params.toString() })
   }
 
   function closeTab(tab: Tab) {
@@ -46,15 +53,15 @@ export default function useTabs() {
     setTabs([])
   }
 
-  function updateSearch(tab: Tab, params: URLSearchParams, switchMode: boolean) {
+  function updateSearch(documentId: string | undefined, params: URLSearchParams, switchMode: boolean) {
     if (!params.get("mode")) {
       params.set("mode", "editor")
     } else if (params.get("mode") === "chat" && switchMode) {
       params.set("mode", "both")
     }
-    if (tab.documentId) {
-      if (tab.documentId !== params.get("documentId")) {
-        params.set("documentId", tab.documentId)
+    if (documentId) {
+      if (documentId !== params.get("documentId")) {
+        params.set("documentId", documentId)
       }
     } else {
       params.delete("documentId")
@@ -71,10 +78,10 @@ export default function useTabs() {
       tab = tabs.find((t) => t.id === tab)!
     }
     if (location.pathname === "/workspace") {
-      setSearchParams((params) => updateSearch(tab, params, switchMode))
+      setSearchParams((params) => updateSearch(tab.documentId, params, switchMode))
     } else {
       const params = new URLSearchParams(searchParams)
-      updateSearch(tab, params, switchMode)
+      updateSearch(tab.documentId, params, switchMode)
       navigate({ pathname: "/workspace", search: params.toString() })
     }
     setCurrentTab(tab)
@@ -88,6 +95,7 @@ export default function useTabs() {
 
   return {
     openTab,
+    openInPlace,
     closeTab,
     closeAll,
     closeOther,

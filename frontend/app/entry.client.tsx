@@ -1,7 +1,10 @@
+import { Buffer } from "buffer"
 import { startTransition, StrictMode } from "react"
 import * as Sentry from "@sentry/react-router"
 import { hydrateRoot } from "react-dom/client"
 import { HydratedRouter } from "react-router/dom"
+
+import "abortcontroller-polyfill"
 
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN,
@@ -16,6 +19,8 @@ Sentry.init({
     Sentry.consoleLoggingIntegration({ levels: ["log", "error", "warn"] }),
   ],
 })
+
+globalThis.Buffer = Buffer
 
 startTransition(() => {
   hydrateRoot(

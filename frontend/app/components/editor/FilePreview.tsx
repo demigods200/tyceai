@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import useRename from "@/hooks/use-rename"
 import useTabs from "@/hooks/use-tabs"
 import { getDocumentDownloadUrl, getDocumentMetadata } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
@@ -8,6 +9,8 @@ import { useQuery } from "@tanstack/react-query"
 export default function FilePreview({ documentId }: { documentId: string }) {
   const { tabs } = useTabStore()
   const { openTab } = useTabs()
+  // initialize rename event listener for non-tc files
+  useRename()
 
   const {
     data: metadata,

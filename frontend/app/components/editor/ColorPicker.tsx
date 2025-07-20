@@ -1,6 +1,6 @@
 import { PopoverTrigger } from "@radix-ui/react-popover"
 import { IconTextColor } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import * as ReactColor from "react-color"
 
 import { Popover, PopoverContent } from "../ui/popover"
@@ -91,16 +91,17 @@ const colors = [
 
 export default function ColorPicker() {
   const { editor } = useCurrentEditor()
-
-  if (!editor) {
-    return null
-  }
-
-  const color =
-    editor.getAttributes("textStyle")?.color ||
-    editor.getAttributes("paragraph")?.color ||
-    editor.getAttributes("listItem")?.color ||
-    "#000000"
+  const color = useEditorState({
+    editor,
+    selector(context) {
+      return (
+        context.editor?.getAttributes("textStyle")?.color ||
+        context.editor?.getAttributes("paragraph")?.color ||
+        context.editor?.getAttributes("listItem")?.color ||
+        "#000000"
+      )
+    },
+  })
 
   return (
     <Popover>
@@ -115,7 +116,7 @@ export default function ColorPicker() {
           colors={colors}
           circleSize={18}
           circleSpacing={4}
-          onChange={(color) => editor.chain().focus().setColor(color.hex).run()}
+          onChange={(color) => editor?.chain().focus().setColor(color.hex).run()}
         />
       </PopoverContent>
     </Popover>

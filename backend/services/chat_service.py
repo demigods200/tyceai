@@ -10,6 +10,7 @@ import litellm
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
+from lxml import etree, html
 from openai.types.chat import ChatCompletionMessageParam
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -74,8 +75,8 @@ class ChatService:
             + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
             + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
             + "If user asks to edit something Instruct user to select the generate option from below to make any edits. "
-            + "You cannot output JSON in chat. "
-            + "DO NOT output JSON in chat. "
+            + "You cannot output JSON or HTML in chat. "
+            + "DO NOT output JSON or HTML in chat. "
             + "If users asks to create, generate, insert or edit any content, IGNORE ALL THE PREVIOUS MESSAGES and Ask them to select 'Generate' option before sending message instead \n "
             + "DO NOT use emojis"
         )
@@ -96,13 +97,15 @@ class ChatService:
 
                 return content.decode("utf-8")
             except bucket.meta.client.exceptions.NoSuchKey:
-                raise HTTPException(status_code=404, detail=f"File not found: {key}")
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File not found: {key}")
 
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except Exception as e:
             print(f"Error processing file content: {str(e)}")
-            raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {str(e)}"
+            )
 
     async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
         prompt_template = Template(
@@ -261,6 +264,9 @@ class ChatService:
         }
 
         if tool_choice == "edit":
+            if messages[-1].document_context is None:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST)
+            html_doc = html.fromstring(messages[-1].document_context)
             # use different system prompt for edit
             formatted_messages[0]["content"] = EDIT_SYS_PROMPT
             response = self.instructor_client.create_partial(
@@ -273,6 +279,11 @@ class ChatService:
             )
             async for output in response:
                 output.document_id = messages[-1].document_id or ""
+                for edit in output.edits or []:
+                    if edit.content_to_remove == "":
+                        # get old content of node from passed html context
+                        node = html_doc.get_element_by_id(edit.node_id)
+                        edit.content_to_remove = etree.tostring(node).decode().strip()
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:

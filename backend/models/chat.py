@@ -208,6 +208,7 @@ plan_prompt = """
 class Edit(BaseModel):
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
     node_id: str = Field(description=node_id_prompt)
+    content_to_remove: str = Field(description="always empty string")
     content: str = Field(description=content_prompt)
 
 

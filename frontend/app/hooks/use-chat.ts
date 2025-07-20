@@ -3,6 +3,7 @@ import type { ChatMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { useQueryClient } from "@tanstack/react-query"
+import { useNavigate } from "react-router"
 
 import { applyPatch } from "@/lib/jsonpatch"
 import { createClient } from "@/lib/supabase/client"
@@ -11,6 +12,7 @@ export function useChat() {
   const [isLoading, setLoading] = useState(false)
   const queryClient = useQueryClient()
   const controller = useRef(new AbortController())
+  const navigate = useNavigate()
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function patchMessage(id: string, patches: any[]) {
@@ -67,7 +69,8 @@ export function useChat() {
     const supabase = createClient()
     const session = await supabase.auth.getSession()
     if (!session.data.session) {
-      throw Error("Can't find user session. Please login again.")
+      console.log("Can't find user session. Redirecting back to login page.")
+      return navigate("/signin")
     }
 
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)

@@ -150,7 +150,7 @@ export default function useDocument() {
     const newName = `${e.detail.name}.${TyceFile.Document}`
 
     if (!e.detail.tab.documentId) {
-      // TODO: Implement rename API when documentId does not exist yet
+      // TODO: Implement when documentId does not exist yet
       return
     }
 
@@ -160,8 +160,14 @@ export default function useDocument() {
       pathParts[pathParts.length - 1] = newName // Replace the last part (filename) with new name
       const newVirtualPath = pathParts.join("/")
 
-      await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
-      replaceTab(e.detail.tab.documentId, newVirtualPath)
+      try {
+        await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
+        replaceTab(e.detail.tab.documentId, newVirtualPath)
+      } catch (error) {
+        console.error("Error renaming document: ", error)
+        toast.error("Failed to rename document")
+        return
+      }
 
       setLastSaved(0)
     } catch (error) {

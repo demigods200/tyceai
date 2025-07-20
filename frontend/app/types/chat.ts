@@ -59,4 +59,9 @@ export interface ChatStore {
   clearError: () => void
 }
 
-export type ChatEdit = { node_id: string; operation_type: "insert" | "delete" | "replace"; content: string }
+export type ChatEdit = {
+  node_id: string
+  operation_type: "insert" | "delete" | "replace"
+  content_to_remove: string
+  content: string
+}

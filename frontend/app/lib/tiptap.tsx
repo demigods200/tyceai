@@ -1,7 +1,7 @@
 import { IconPlus, IconTrash } from "@tabler/icons-react"
 import { Editor } from "@tiptap/core"
 
-export function getTableControls(editor: Editor) {
+export function getTableControls(editor: Editor, isTable: boolean) {
   const tableActions = [
     null,
     {
@@ -57,7 +57,7 @@ export function getTableControls(editor: Editor) {
     },
   ]
 
-  if (editor.isActive("table")) {
+  if (isTable) {
     const { colspan, rowspan } = editor.getAttributes("tableCell") ?? editor.getAttributes("tableHeader") ?? {}
     let selectedCells = 0
     editor.state.selection.content().content.descendants((node) => {
@@ -79,5 +79,6 @@ export function getTableControls(editor: Editor) {
       })
     }
   }
+
   return tableActions
 }

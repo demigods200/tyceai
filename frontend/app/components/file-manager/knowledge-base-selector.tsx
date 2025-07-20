@@ -31,8 +31,9 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileManager({ path: currentPath, sort })
-  const { openDocxFile, docxDocumentId, docxPath } = useDocxFile({
+  const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
+      onOpenChange(false)
       onPick([documentId])
     },
   })
@@ -118,6 +119,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                         if (file.path.endsWith(".docx") && convertDocx) {
                           openDocxFile({ documentId: file.documentId, filePath: file.path })
                         } else {
+                          onOpenChange(false)
                           onPick([file.documentId])
                         }
                       }
@@ -206,11 +208,23 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
           </DialogClose>
-          <DialogClose asChild>
-            <Button variant="primary" onClick={() => onPick(selectedFiles)}>
-              Select
-            </Button>
-          </DialogClose>
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!multiple) {
+                const selectedDocumentId = selectedFiles.at(0)
+                if (selectedDocumentId) {
+                  const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
+                  if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
+                    return openDocxFile({ documentId: selectedFile.documentId, filePath: selectedFile.path })
+                  }
+                }
+              }
+              onOpenChange(false)
+              onPick(selectedFiles)
+            }}>
+            Select
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
