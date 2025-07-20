@@ -7,7 +7,6 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
-import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -58,13 +57,6 @@ export default function TiptapEditor({ children, className }: { children?: React
   const editor = useEditor({
     extensions: tiptapExtensions,
     immediatelyRender: false,
-    onCreate: (props) => {
-      const tr = applyUniqueIds(props.editor.state.tr, props.editor.state.tr.doc)
-      if (tr) {
-        tr.setMeta("preventSave", true)
-        props.editor.view.dispatch(tr)
-      }
-    },
     editorProps: {
       attributes: {
         class: "focus:outline-hidden max-w-full h-full",
