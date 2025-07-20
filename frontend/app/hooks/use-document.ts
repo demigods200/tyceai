@@ -147,17 +147,16 @@ export default function useDocument() {
   }
 
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    const newName = `${e.detail.name}.${TyceFile.Document}`
-
     if (!e.detail.tab.documentId) {
       // TODO: Implement when documentId does not exist yet
+      console.error("documentId does not exist yet")
       return
     }
 
     try {
       const currentVirtualPath = e.detail.tab.documentPath
       const pathParts = currentVirtualPath.split("/")
-      pathParts[pathParts.length - 1] = newName // Replace the last part (filename) with new name
+      pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
       const newVirtualPath = pathParts.join("/")
 
       try {

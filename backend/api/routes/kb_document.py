@@ -355,12 +355,13 @@ async def get_document_download_url(
             ExpiresIn=300,  # URL expires in 5 minutes
         )
 
-        # Update last_opened_at
-        await knowledge_base_service.update_last_opened_v2(
-            user_id=current_user.id,
-            session=session,
-            document_id=document_id,
-        )
+        if view:
+            logger.info(f"Updating last_opened_at for document: {document_id}")
+            await knowledge_base_service.update_last_opened_v2(
+                user_id=current_user.id,
+                session=session,
+                document_id=document_id,
+            )
 
         return {"url": url}
 

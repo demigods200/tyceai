@@ -672,7 +672,6 @@ class KnowledgeBaseService:
             .values(last_opened_at=datetime.now())
         )
         await session.execute(update_stmt)
-        await session.commit()
 
     async def get_document_content_v2(
         self, user_id: UUID, session: AsyncSession, document_id: str
@@ -1142,9 +1141,10 @@ I provided you with the full markdown contents of several documents that an exte
         include_pending: bool = True,
     ) -> list[DocumentListItemResponseV2]:
         """Lists documents for a user with sorting, ordering, and limiting using v2 tables."""
-        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+        stmt = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.last_opened_at != None
+        )
 
-        # Filter options
         if not include_folders:
             stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)
 
