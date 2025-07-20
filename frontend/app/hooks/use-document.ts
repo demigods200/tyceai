@@ -129,7 +129,7 @@ export default function useDocument() {
       if (error instanceof HTTPError) {
         if (error.response.status === 404) {
           const fileName = tabs
-            .find((tab) => tab.id === documentId)
+            .find((tab) => tab.documentId === documentId)
             ?.documentUrl?.split("/")
             .at(-1)
           message = `Cannot find document with ID ${fileName}`
