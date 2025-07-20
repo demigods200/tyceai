@@ -59,11 +59,13 @@ export default function TiptapEditor({ children, className }: { children?: React
     extensions: tiptapExtensions,
     immediatelyRender: false,
     onCreate: (props) => {
+      const params = new URLSearchParams(location.search)
       const tr = applyUniqueIds(props.editor.state.tr, props.editor.state.tr.doc)
-      if (tr) {
+      if (!params.has("documentUrl")) {
+        // only prevent save for unsaved documents
         tr.setMeta("preventSave", true)
-        props.editor.view.dispatch(tr)
       }
+      props.editor.view.dispatch(tr)
     },
     editorProps: {
       attributes: {
