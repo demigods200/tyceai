@@ -1,6 +1,10 @@
 import { create } from "zustand"
 
-export type Tab = { id: string; url: string | undefined }
+export type Tab = {
+  id: string
+  documentId: string | undefined
+  documentPath: string
+}
 
 export type TabState = {
   tabs: Tab[]
@@ -10,7 +14,7 @@ export type TabState = {
 export type TabActions = {
   setTabs: (tabs: Tab[]) => void
   setCurrentTab: (tab: Tab | undefined) => void
-  replaceTab: (url: string) => void
+  replaceTab: (documentId: string, newdocumentPath?: string) => void
 }
 
 export type TabStore = TabState & TabActions
@@ -20,13 +24,17 @@ const defaultState: TabState = {
   currentTab: undefined,
 }
 
-export const useTabStore = create<TabStore>((set) => ({
+export const useTabStore = create<TabStore>((set, get) => ({
   ...defaultState,
   setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
   setCurrentTab: (tab: Tab | undefined) => set(() => ({ currentTab: tab })),
-  replaceTab: (url: string) =>
+  replaceTab: (documentId: string, newdocumentPath?: string) =>
     set((store) => {
-      const newTab = { id: store.currentTab!.id, url }
+      const newTab = {
+        id: store.currentTab!.id,
+        documentId,
+        documentPath: newdocumentPath || store.currentTab!.documentPath,
+      }
       return { currentTab: newTab, tabs: store.tabs.map((t) => (t.id === store.currentTab!.id ? newTab : t)) }
     }),
 }))

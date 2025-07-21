@@ -17,12 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage, UsagePurpose
+from db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
+from models.s3 import S3Folder
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from utils.files import TyceFile
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
 from utils.users import SupabaseUser
@@ -120,7 +122,7 @@ class ChatService:
 </attachments>
 {%- endif %}
 {%- if document_context %}
-<current_document path="{{document_context.filepath}}">
+<current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
     {{ document_context.html_content }}
 </current_document>
 {%- endif %}
@@ -159,10 +161,11 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
-                if msg.document_name and msg.document_context:
+            if not added_context and hasattr(msg, "document") and hasattr(msg, "document_context"):
+                if msg.document and msg.document_context:
                     document_context = {
-                        "filepath": msg.document_name.split("/")[-1],
+                        "id": msg.document_id,
+                        "filepath": msg.document.virtual_path,
                         "html_content": msg.document_context,
                     }
                     added_context = True
@@ -277,7 +280,10 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_url = messages[-1].document_name or ""
+                output.document_id = messages[-1].document_id or None
+                if not output.document_id:
+                    output.document_path = f"{S3Folder.DOCUMENTS}/New Document.{TyceFile.Document}"
+
                 for edit in output.edits or []:
                     if html_doc and edit.content_to_remove == "":
                         # get old content of node from passed html context
@@ -414,7 +420,7 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                document_name=chat_request.document_name,
+                document_id=chat_request.document_id,
                 document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
@@ -428,7 +434,7 @@ class ChatService:
                 .where(ChatMessage.chat_id == chat_id)
                 .order_by(ChatMessage.created_at)
                 .options(
-                    joinedload(ChatMessage.chat)
+                    joinedload(ChatMessage.chat), joinedload(ChatMessage.document)
                 )  # Re-join chat to get potentially updated chat attributes like name
             )
             result = await session.scalars(stmt)

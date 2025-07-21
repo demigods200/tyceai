@@ -14,10 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from db.models import Chat, ChatMessage
-from db.session import AsyncSessionLocal, DatabaseSession
-from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from db.session import AsyncSessionLocal, DatabaseSession, get_db_session
+from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessageV2
+from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
+from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.documents import extract_images, extract_text_from_pdf
@@ -71,7 +73,7 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
         select(ChatMessage)
         .where(ChatMessage.chat_id == chat_id)
         .order_by(ChatMessage.created_at)
-        .options(joinedload(ChatMessage.chat))
+        .options(joinedload(ChatMessage.chat), joinedload(ChatMessage.document))
     )
     result = await session.scalars(stmt)
     chat_messages = result.all()
@@ -111,7 +113,6 @@ async def upload_chat_attachment(
 
     original_s3_key = ""
     processed_s3_keys: list[str] = []
-    base_processed_path = f"{current_user.id}/chat/processed"
     file_ext = Path(file.filename).suffix.lower()
 
     file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
@@ -120,7 +121,7 @@ async def upload_chat_attachment(
         file_content = await file.read()
         await file.seek(0)
 
-        original_s3_key = f"{current_user.id}/chat/original/{file.filename}"
+        original_s3_key = f"{S3Folder.ATTACHMENTS_ORIGINAL.value}/{file.filename}"
         original_content_type = (
             file.content_type or mimetypes.guess_type(file.filename)[0] or "application/octet-stream"
         )
@@ -139,7 +140,7 @@ async def upload_chat_attachment(
             processed_extension = ".html"
 
         for content in processed_contents:
-            processed_s3_key = f"{base_processed_path}/{str(uuid.uuid4())}{processed_extension}"
+            processed_s3_key = f"{S3Folder.ATTACHMENTS_EXTRACTED.value}/{file.filename}"
             processed_content_type = mimetypes.guess_type(f"file{processed_extension}")[0]
             if not processed_content_type:
                 processed_content_type = "application/octet-stream" if isinstance(content, bytes) else "text/plain"
@@ -180,7 +181,7 @@ async def upload_chat_attachment(
 async def send_message(
     request: Request,
     chat_id: str,
-    chat_request: UserMessage,
+    chat_request: UserMessageV2,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
@@ -197,16 +198,29 @@ async def send_message(
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
-    if chat_request.document_name and not chat_request.document_name.endswith(TyceFile.Document):
-        s3_key = f"{current_user.id}/{chat_request.document_name}"
-        file_object = bucket.Object(s3_key).get()
-        file = io.BytesIO(file_object.get("Body").read())
-        upload_file = UploadFile(file=file, filename=chat_request.document_name)
-        if chat_request.document_name.endswith(".pdf"):
-            chat_request.document_context = await extract_text_from_pdf(upload_file)
+    # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
+    if (
+        chat_request.document_id
+        and chat_request.document
+        and chat_request.document.virtual_path
+        and not chat_request.document.virtual_path.endswith(TyceFile.Document)
+    ):
+        file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
+        kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+        async with get_db_session() as session:
+            document_path, document_bytes = await kb_service.get_document_content_v2(
+                user_id=current_user.id,
+                session=session,
+                document_id=str(chat_request.document_id),
+            )
+        document_name = document_path.split("/")[-1]
+        upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
+        if document_path.endswith(".pdf"):
+            document_context = await extract_text_from_pdf(upload_file)
         else:
-            file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-            chat_request.document_context = await file_extraction_service.extract_html(upload_file)
+            document_context = await file_extraction_service.extract_html(upload_file)
+
+        chat_request.document_context = document_context
 
     try:
         chat_messages = await chat_service.create_user_message(chat_id, chat_request)

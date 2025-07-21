@@ -1,4 +1,5 @@
 import logging
+import mimetypes
 from pathlib import Path
 from typing import Annotated
 
@@ -10,7 +11,6 @@ from models.knowledge_base_document import (
     CreateFolderRequestV2,
     CreateFolderResponseV2,
     DownloadDocumentRequestV2,
-    ListByPathRequest,
     ListByPathResponse,
     ListDocumentsResponseV2,
     ListDocumentsSortBy,
@@ -138,11 +138,10 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
         # 3. Delete from S3
         try:
             for s3_key in s3_keys_to_delete:
-                if s3_key.endswith("/"):  # is folder
-                    # Delete all the files in the folder because you can't delete folder
-                    _ = bucket.objects.filter(Prefix=s3_key).delete()
-                else:
-                    _ = bucket.Object(s3_key).delete()
+                # folders have None values, folders are not stored in S3
+                if s3_key is None:
+                    continue
+                _ = bucket.Object(s3_key).delete()
 
             # 4. If S3 deletion succeeds, commit the database transaction
             await session.commit()
@@ -205,16 +204,21 @@ async def list_documents(
 
 
 @router.get("/list-by-path", response_model=ListByPathResponse)
-async def list_by_path(request: ListByPathRequest, current_user: DBUser, session: DatabaseSession):
+async def list_by_path(
+    current_user: DBUser,
+    session: DatabaseSession,
+    path: Annotated[str, Query(description="The folder path to list")],
+    include_folders: Annotated[bool, Query(description="Whether to include folders")] = True,
+):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
-    validated_path = validate_documents_path(request.path)
+    validated_path = validate_documents_path(path)
 
     knowledge_base_service = KnowledgeBaseService()
     documents = await knowledge_base_service.list_by_path_v2(
         user_id=current_user.id,
         session=session,
         path=validated_path,
-        include_folders=request.include_folders,
+        include_folders=include_folders,
     )
 
     return ListByPathResponse(documents=documents)
@@ -277,3 +281,92 @@ async def download_document(
         media_type=content_type,
         headers=headers,
     )
+
+
+@router.get("/{document_id}/metadata")
+async def get_document_metadata(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    knowledge_base_service = KnowledgeBaseService()
+    document = await knowledge_base_service.get_document_by_id_v2(
+        user_id=current_user.id,
+        session=session,
+        document_id=document_id,
+    )
+
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    return {
+        "id": str(document.id),
+        "virtual_path": document.virtual_path,
+        "is_folder": document.is_folder,
+        "created_at": document.created_at.isoformat() if document.created_at else None,
+        "updated_at": document.updated_at.isoformat() if document.updated_at else None,
+    }
+
+
+@router.get("/{document_id}/download-url")
+async def get_document_download_url(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+    view: bool = True,  # false for download
+):
+    """Get a presigned URL to download document content directly from S3."""
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        # Get document metadata and validate access
+        document = await knowledge_base_service.get_document_by_id_v2(
+            user_id=current_user.id,
+            session=session,
+            document_id=document_id,
+        )
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        if document.is_folder:
+            raise HTTPException(status_code=400, detail="Cannot get content URL for a folder")
+
+        if not document.s3_key:
+            raise HTTPException(status_code=400, detail="Document has no associated S3 file")
+
+        s3_client = bucket.meta.client
+        params = {
+            "Bucket": bucket.name,
+            "Key": document.s3_key,
+        }
+
+        # Only add Content-Disposition for downloads, not for viewing
+        if not view:
+            filename = Path(document.virtual_path).name
+            params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+
+        content_type, _ = mimetypes.guess_type(document.virtual_path)
+        if content_type:
+            params["ResponseContentType"] = content_type
+
+        url = s3_client.generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+
+        if view:
+            logger.info(f"Updating last_opened_at for document: {document_id}")
+            await knowledge_base_service.update_last_opened_v2(
+                user_id=current_user.id,
+                session=session,
+                document_id=document_id,
+            )
+
+        return {"url": url}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting document download URL: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to get document download URL: {str(e)}")

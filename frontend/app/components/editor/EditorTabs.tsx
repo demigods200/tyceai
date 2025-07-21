@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
   const { tabs, currentTab } = useTabStore((state) => state)
-  const { closeAll, closeTab, closeOther, openTab, switchTab } = useTabs()
+  const { closeAll, closeTab, closeOther, openNewTab, switchTab } = useTabs()
   const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
 
@@ -23,7 +23,7 @@ export default function EditorTabs() {
   }
 
   function onRename(tab: Tab, name: string) {
-    const ext = tab.url?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
+    const ext = tab.documentPath?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
     name += "." + ext
     const evt = new CustomEvent("onrenameend", { detail: { tab, name } })
     document.dispatchEvent(evt)
@@ -41,7 +41,7 @@ export default function EditorTabs() {
     <Tabs className="flex-1" value={currentTab?.id ?? ""} onValueChange={switchTab}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
-          const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
+          const fileName = tab.documentPath?.split("/").at(-1) ?? "New Document.tc"
 
           return (
             <ContextMenu key={tab.id}>
@@ -59,7 +59,7 @@ export default function EditorTabs() {
                     {isRenaming && tab.id === currentTab?.id ? (
                       <input
                         className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
-                        defaultValue={(currentTab?.url?.split("/").at(-1) ?? "New Document.tc")
+                        defaultValue={(currentTab?.documentPath?.split("/").at(-1) ?? "New Document.tc")
                           .split(".")
                           .slice(0, -1)
                           .join(".")}
@@ -126,7 +126,7 @@ export default function EditorTabs() {
             size="icon"
             className={clsx("min-w-8 size-8 mx-1")}
             onClick={() => {
-              openTab(undefined)
+              openNewTab()
               setIsRenaming(false)
             }}>
             <IconPlus />

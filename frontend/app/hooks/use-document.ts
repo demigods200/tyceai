@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
+import {
+  getDocumentDownloadUrl,
+  getDocumentMetadata,
+  renameDocument as renameDocumentService,
+  S3Folder,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { useQueryClient } from "@tanstack/react-query"
@@ -13,7 +19,6 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { TyceFile } from "@/lib/fileUtils"
-import apiClient from "@/lib/ky"
 import useTabs from "./use-tabs"
 
 export default function useDocument() {
@@ -33,7 +38,7 @@ export default function useDocument() {
   const { openTab } = useTabs()
 
   const [searchParams, setSearchParams] = useSearchParams()
-  let documentUrl = searchParams.get("documentUrl") ?? ""
+  let documentId = searchParams.get("documentId") ?? ""
 
   const saveDocument = async (contentString: string) => {
     if (isSaving) return
@@ -43,29 +48,33 @@ export default function useDocument() {
     let force = true
 
     // lazy initialize document
-    if (!documentUrl) {
+    if (!documentId) {
       force = false
       const newDocumentName = "New Document." + TyceFile.Document
-      const newDocumentKey = `${S3Folder.DOCUMENTS}/${newDocumentName}`
       sessionStorage.setItem("initialSave", "true")
-      documentUrl = newDocumentKey
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
 
     try {
-      const documentPath = documentUrl.split("/")
-      const fileName = documentPath.pop()!
+      const documentPath = currentTab?.documentPath ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
+      const fileName = documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
 
-      const { file_path } = await uploadToKnowledgeBase(file, documentPath.join("/"), undefined, force)
+      const { document_id: newDocumentId, file_path: newDocumentPath } = await uploadToKnowledgeBase(
+        file,
+        "documents",
+        undefined,
+        documentId || undefined,
+      )
       if (currentTab) {
-        replaceTab(file_path)
+        replaceTab(newDocumentId)
         const params = new URLSearchParams(location.search)
-        params.set("documentUrl", file_path)
+        params.set("documentId", newDocumentId)
         setSearchParams(params, { replace: true })
       } else {
-        openTab(file_path)
+        openTab(newDocumentId, newDocumentPath)
       }
+      documentId = newDocumentId
       setLastSaved(0)
     } catch (error) {
       console.log(error)
@@ -76,7 +85,7 @@ export default function useDocument() {
 
   async function loadDocument() {
     setDocumentStatus(undefined)
-    if (!documentUrl) {
+    if (!documentId) {
       editor?.commands.setContent("", true)
       editor?.view.updateState(EditorState.create(editor.state))
       return
@@ -89,26 +98,28 @@ export default function useDocument() {
     }
 
     if (tabs.length === 0) {
-      openTab(documentUrl, false)
+      try {
+        const metadata = await getDocumentMetadata(documentId)
+        openTab(documentId, metadata.virtual_path, false)
+      } catch (error) {
+        console.error("Failed to fetch document metadata:", error)
+        setDocumentStatus({ status: "error", message: "Cannot find document metadata." })
+        return
+      }
     }
 
     setDocumentStatus({
       status,
-      message: `Opening ${documentUrl.split("/").at(-1)}`,
+      message: `Opening document...`,
     })
-    // Default to empty document - will be used in all error cases
+
     let documentContent = ""
 
     try {
-      // Try to load existing document
-      const documentUrlResponse = await apiClient
-        .get("s3/get-download-url", { searchParams: { key: documentUrl } })
-        .json<{ url: string }>()
-
-      // Only proceed if we got a successful response
-      const { url } = documentUrlResponse
+      // Get presigned URL and fetch content directly from S3
+      const { url } = await getDocumentDownloadUrl(documentId)
       const documentResponse = await ky(url)
-      // Only use the loaded content if the fetch was successful
+
       if (documentResponse.ok) {
         documentContent = await documentResponse.json()
       }
@@ -118,14 +129,17 @@ export default function useDocument() {
       let message = "There was some issue while loading document"
       if (error instanceof HTTPError) {
         if (error.response.status === 404) {
-          message = `Cannot find ${documentUrl.split("/").at(-1)} in your files`
+          const fileName = tabs
+            .find((tab) => tab.documentId === documentId)
+            ?.documentPath?.split("/")
+            .at(-1)
+          message = `Cannot find document with ID ${fileName}`
         }
       }
       setDocumentStatus({ status: "error", message })
     } finally {
       // Always set content (either loaded or empty) and finish loading
       editor?.commands.setContent(documentContent, true)
-      // Reset state to erase old document history
       editor?.view.updateState(EditorState.create(editor.state))
 
       setDocumentStatus({ status: "loaded" })
@@ -134,58 +148,42 @@ export default function useDocument() {
   }
 
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    let newDocumentKey = `${S3Folder.DOCUMENTS}/${e.detail.name}`
-    if (documentUrl) {
-      const pathParts = documentUrl.split("/")
-      pathParts.splice(-1, 1, e.detail.name)
-      newDocumentKey = pathParts.join("/")
-    }
-    const newDocumentName = newDocumentKey.split("/").at(-1)!
-
-    if (newDocumentKey === documentUrl) {
+    if (!e.detail.tab.documentId) {
+      // TODO: Implement when documentId does not exist yet
+      console.error("documentId does not exist yet")
       return
     }
 
-    // instantly update tab name
-    replaceTab(newDocumentKey)
+    try {
+      const currentVirtualPath = e.detail.tab.documentPath
+      const pathParts = currentVirtualPath.split("/")
+      pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
+      const newVirtualPath = pathParts.join("/")
 
-    if (documentUrl) {
       try {
-        await apiClient.post("knowledge-base-document/rename", {
-          json: {
-            old_key: documentUrl,
-            new_key: newDocumentKey,
-          },
-        })
-        setLastSaved(0)
+        await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
+        replaceTab(e.detail.tab.documentId, newVirtualPath)
       } catch (error) {
-        // revert if rename fails
-        replaceTab(documentUrl)
         console.error("Error renaming document: ", error)
+        toast.error("Failed to rename document")
         return
       }
-    } else {
-      // document doesn't exist, create it
-      setIsSaving(true)
-      const contentJSONWithoutEdits = rejectAIEditsInJSON(editor!)
-      const contentString = JSON.stringify(contentJSONWithoutEdits)
 
-      const file = new File([contentString], newDocumentName, { type: "application/json" })
-      await uploadToKnowledgeBase(file, S3Folder.DOCUMENTS)
       setLastSaved(0)
-      setIsSaving(false)
+    } catch (error) {
+      console.log("Error renaming document: ", error)
+      toast.error("Failed to rename document")
+      return
     }
 
-    const params = new URLSearchParams(location.search)
-    params.set("documentUrl", newDocumentKey)
-    setSearchParams(params, { replace: true })
+    // No need to update search params since we're using document IDs
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
   function onEditorCreate({ editor }: EditorEvents["create"]) {
     const params = new URLSearchParams(location.search)
     const tr = applyUniqueIds(editor.state.tr, editor.state.tr.doc)
-    if (!params.has("documentUrl")) {
+    if (!params.has("documentId")) {
       // only prevent save for unsaved documents
       tr.setMeta("preventSave", true)
     }
@@ -262,10 +260,10 @@ export default function useDocument() {
         clearTimeout(timeoutRef.current)
       }
     }
-  }, [documentUrl])
+  }, [documentId])
 
   return {
-    documentUrl,
+    documentId,
     documentStatus,
     isSaving,
     saveDocument,

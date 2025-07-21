@@ -1,4 +1,10 @@
-import type { S3File, UploadProgress } from "@/types/s3"
+import type {
+  CreateFolderResponse,
+  ListByPathResponse,
+  S3File,
+  UploadKnowledgeBaseResponseV2,
+  UploadProgress,
+} from "@/types/s3"
 
 import apiClient from "@/lib/ky"
 
@@ -117,33 +123,63 @@ export async function deleteFileFromS3(file: S3File) {
   return apiClient.delete("s3/delete", { searchParams: { key: file.path, is_folder: file.isFolder } })
 }
 
+export async function listDocumentsByPath(path: string, includefolders = true): Promise<ListByPathResponse> {
+  const response = await apiClient.get("kb-document/list-by-path", {
+    searchParams: {
+      path: path,
+      include_folders: includefolders,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to fetch files")
+  }
+
+  return response.json<ListByPathResponse>()
+}
+
 export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
-  force = false, // force doesn't rename files on conflicts it overwrites them
-) {
+  documentId?: string, // if null then new document, else update existing document
+): Promise<UploadKnowledgeBaseResponseV2> {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
+  if (documentId) {
+    formData.append("document_id", documentId)
+  }
+
   const abortController = new AbortController()
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
+
   const response = await apiClient
-    .post("knowledge-base-document/", {
-      searchParams: { force },
+    .post("kb-document/", {
       body: formData,
       timeout: 30000,
       signal: abortController.signal,
     })
-    .json<{ file_path: string }>()
+    .json<UploadKnowledgeBaseResponseV2>()
+
   onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
   return response
 }
 
-export function deleteFileFromKnowledgeBase(path: string, isFolder: boolean) {
-  return apiClient.delete(`knowledge-base-document/${encodeURIComponent(path)}`, {
-    searchParams: { is_folder: isFolder },
+export async function deleteDocumentById(documentId: string) {
+  return apiClient.delete(`kb-document/${documentId}`)
+}
+
+export async function createKnowledgeBaseFolder(path: string): Promise<CreateFolderResponse> {
+  const response = await apiClient.post("kb-document/folder", {
+    json: { path },
   })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to create folder")
+  }
+
+  return response.json<CreateFolderResponse>()
 }
 
 export async function getDownloadUrl(key: string, view = false) {
@@ -161,12 +197,28 @@ export async function getDownloadUrl(key: string, view = false) {
   return response.json<{ url: string }>()
 }
 
-export async function downloadFiles(keys: string[]) {
-  return apiClient
-    .post("knowledge-base-document/download", {
-      json: { keys },
-    })
-    .blob()
+export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob; filename: string }> {
+  const response = await apiClient.post("kb-document/download", {
+    json: { document_ids: documentIds },
+  })
+
+  const contentDisposition = response.headers.get("content-disposition")
+  let filename = "download"
+  if (contentDisposition) {
+    const filenameMatch = contentDisposition.match(/filename=([^;]+)/)
+    if (filenameMatch) {
+      filename = filenameMatch[1].replace(/['"]/g, "")
+    }
+  }
+
+  // Fallback for multiple files
+  if (documentIds.length > 1) {
+    filename = "download.zip"
+  }
+
+  const blob = await response.blob()
+
+  return { blob, filename }
 }
 
 export async function convertFileToFormat(filePath: string, toFormat: "markdown" | "html"): Promise<string> {
@@ -187,4 +239,43 @@ export async function convertFileToFormat(filePath: string, toFormat: "markdown"
   })
 
   return await response.text()
+}
+
+export async function getDocumentDownloadUrl(documentId: string): Promise<{ url: string }> {
+  const response = await apiClient.get(`kb-document/${documentId}/download-url`, {
+    searchParams: { view: "true" },
+  })
+  return await response.json()
+}
+
+export async function getDocumentMetadata(documentId: string): Promise<{
+  id: string
+  virtual_path: string
+  is_folder: boolean
+  created_at: string | null
+  updated_at: string | null
+}> {
+  const response = await apiClient.get(`kb-document/${documentId}/metadata`)
+  return await response.json()
+}
+
+export async function renameDocument(
+  documentId: string,
+  newVirtualPath: string,
+): Promise<{
+  document_id: string
+  new_virtual_path: string
+}> {
+  const response = await apiClient.post("kb-document/rename", {
+    json: {
+      document_id: documentId,
+      new_virtual_path: newVirtualPath,
+    },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to rename document")
+  }
+
+  return await response.json()
 }

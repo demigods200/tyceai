@@ -1,4 +1,5 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -91,6 +92,24 @@ class UserMessage(BaseModel):
     inline_context: str | None = None
 
 
+class KBDocument(BaseModel):
+    virtual_path: str  # Same thing as `documentPath` in frontend
+
+
+class UserMessageV2(BaseModel):
+    role: Literal["user"] = "user"
+    content: str
+    attachments: list[str] | None = None  # list of original paths in S3
+    attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
+
+    # === current document context ===
+    document_id: str | None = None
+    document: KBDocument | None = None
+    document_context: str | None = None  # Only for Tyce documents, None for others
+    # === current document context ===
+    inline_context: str | None = None
+
+
 class AssistantMessage(BaseModel):
     role: Literal["assistant"] = "assistant"
     content: str | None = None
@@ -107,7 +126,7 @@ class ToolMessage(BaseModel):
 # SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
-ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
+ChatRequest = Annotated[UserMessage | UserMessageV2 | ToolMessage, Field(discriminator="role")]
 
 
 class UpdateChatMessageRequest(BaseModel):
@@ -198,7 +217,8 @@ class Edit(BaseModel):
 
 
 class Edits(BaseModel):
-    document_url: str = Field(description="URL of document to edit")
+    document_id: str = Field(description="ID (as UUID) of current document which will be edited")
+    document_path: str = Field(description="Filepath of current document which will be edited")
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
         description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"

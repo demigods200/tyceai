@@ -142,14 +142,10 @@ class RenameDocumentResponseV2(BaseModel):
     new_virtual_path: str
 
 
-class ListByPathRequest(BaseModel):
-    path: str = Field(..., description="The folder path to list (e.g., 'documents' or 'documents/reports')")
-    include_folders: bool = Field(default=True, description="Whether to include folders in the results")
-
-
 class ListByPathItemResponse(BaseModel):
     name: str
     path: str
+    document_id: str  # UUID str for files and folders
     uploadDate: str | None  # ISO string or None for folders, this is last updated date actually
     size: int
     isFolder: bool

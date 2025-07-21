@@ -11,10 +11,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
   const { download, isDownloading, variables } = useDownloadFile()
   const [open, setOpen] = useState(false)
-  const { openTab } = useTabs()
+  const { openById } = useTabs()
   const { openDocxFile, isOpening, docxPath } = useDocxFile({
-    callback(filePath) {
-      openTab(filePath)
+    callback(documentId) {
+      openById(documentId)
       setOpen(false)
     },
   })
@@ -90,7 +90,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                       if (source.endsWith(".docx")) {
                         openDocxFile(source)
                       } else {
-                        openTab(source)
+                        openById(source)
                       }
                     }}
                     aria-label={`Open ${getFilename(source)}`}>

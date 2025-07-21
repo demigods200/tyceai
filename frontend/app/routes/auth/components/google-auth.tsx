@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react"
-import { S3Folder } from "@/services/allServices"
 import * as Sentry from "@sentry/react-router"
 import { useLocation, useNavigate } from "react-router"
 
@@ -7,8 +6,6 @@ import { Button } from "@/components/ui/button"
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
-
-const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
 export default function GoogleAuth({ children }: { children: React.ReactNode }) {
   // Supports both Google Signin and Signup
@@ -29,6 +26,7 @@ export default function GoogleAuth({ children }: { children: React.ReactNode }) 
         if (authType === "signup") {
           setLoadingSignup(true)
           try {
+            console.log("Creating user in database in google-auth.tsx...")
             await apiClient.get("user/", {
               searchParams: {
                 promo_code: promoCode,
@@ -40,8 +38,10 @@ export default function GoogleAuth({ children }: { children: React.ReactNode }) 
           }
 
           localStorage.setItem("onboarding", "true")
-          navigate(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
+          await new Promise((resolve) => setTimeout(resolve, 200))
+          navigate("/workspace?mode=both") // onboarding document will be opened in /workspace
         } else {
+          console.log("Navigating to / after signin...")
           navigate("/")
         }
       }

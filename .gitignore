@@ -2,3 +2,6 @@
 tmp/
 s3/local-tyce-documents/*
 !s3/local-tyce-documents/.gitkeep
+
+s3/tyce-local/*
+!s3/tyce-local/.gitkeep

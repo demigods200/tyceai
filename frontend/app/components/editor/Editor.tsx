@@ -9,8 +9,8 @@ import TiptapEditor from "./TiptapEditor"
 
 export default function Editor() {
   const [searchParams] = useSearchParams()
-  const documentUrl = searchParams.get("documentUrl")
-  const { tabs } = useTabStore()
+  const documentId = searchParams.get("documentId")
+  const { tabs, currentTab } = useTabStore()
 
   let Component = (
     <div className="flex flex-col h-full relative editor">
@@ -19,14 +19,14 @@ export default function Editor() {
     </div>
   )
 
-  if (!documentUrl && tabs.length === 0) {
+  if (!documentId && tabs.length === 0) {
     Component = <BlankTab />
   }
 
-  if (documentUrl && !documentUrl.endsWith(`.${TyceFile.Document}`)) {
+  if (documentId && currentTab?.documentPath && !currentTab.documentPath.endsWith(`.${TyceFile.Document}`)) {
     Component = (
       <div className="relative h-full">
-        <FilePreview url={documentUrl} />
+        <FilePreview documentId={documentId} />
       </div>
     )
   }

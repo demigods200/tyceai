@@ -332,7 +332,7 @@ class KnowledgeBaseService:
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
-            next_run_time = datetime.now() + timedelta(seconds=5)
+            next_run_time = datetime.now() + timedelta(seconds=2)
 
             job = scheduler.add_job(
                 ingest_document_job_new,
@@ -354,12 +354,7 @@ class KnowledgeBaseService:
     ) -> tuple[str, str]:
         """Save document metadata to the new knowledge base document table and return document_id and s3_key."""
         if document_id:
-            # For existing documents, generate S3 key and use conflict resolution on primary key (no extension)
-            if folder_path:
-                s3_key = str(Path(str(user_id)) / folder_path / document_id)
-            else:
-                s3_key = str(Path(str(user_id)) / document_id)
-
+            s3_key = f"{S3Folder.DOCUMENTS.value}/{document_id}"
             document_stmt = insert(KnowledgeBaseDocumentNew).values(
                 id=document_id,  # Explicitly set the ID
                 user_id=user_id,
@@ -387,7 +382,7 @@ class KnowledgeBaseService:
                 .values(
                     user_id=user_id,
                     virtual_path=virtual_path,
-                    s3_key="",  # Temporary empty value
+                    s3_key=None,  # Temporary empty value
                     ingestion_status=IngestionStatus.pending,
                 )
                 .returning(KnowledgeBaseDocumentNew.id)
@@ -396,13 +391,8 @@ class KnowledgeBaseService:
             result = await session.execute(document_stmt)
             created_document_id = result.scalar()
 
-            # Generate S3 key using the new document ID (no extension)
-            if folder_path:
-                s3_key = str(Path(str(user_id)) / folder_path / str(created_document_id))
-            else:
-                s3_key = str(Path(str(user_id)) / str(created_document_id))
-
             # Update the record with the actual S3 key
+            s3_key = f"{S3Folder.DOCUMENTS.value}/{created_document_id}"
             await session.execute(
                 update(KnowledgeBaseDocumentNew)
                 .where(KnowledgeBaseDocumentNew.id == created_document_id)
@@ -632,20 +622,13 @@ class KnowledgeBaseService:
 
             virtual_path = path  # The path already contains the full folder path
 
-            # Generate S3 key (includes user_id and ends with "/")
-            s3_key = str(Path(str(user_id)) / virtual_path)
-            # Path normalizes and removes trailing slashes, so we need to add it back for folders
-            if not s3_key.endswith("/"):
-                s3_key += "/"
-
-            # Create folder entry in database
             async with get_db_session() as session:
                 document_stmt = (
                     insert(KnowledgeBaseDocumentNew)
                     .values(
                         user_id=user_id,
                         virtual_path=virtual_path,
-                        s3_key=s3_key,
+                        s3_key=None,  # folders are not stored in S3
                         ingestion_status=None,  # Folders don't get ingested
                     )
                     .returning(KnowledgeBaseDocumentNew.id)
@@ -657,26 +640,8 @@ class KnowledgeBaseService:
                 if not folder_id:
                     raise HTTPException(status_code=500, detail="Failed to create folder metadata")
 
-                # Create folder in S3 using existing bucket utility
-                try:
-                    bucket.put_object(Key=s3_key)
-
-                    # Commit database transaction only after S3 operation succeeds
-                    await session.commit()
-
-                except ClientError as e:
-                    # If S3 creation fails, rollback the database transaction
-                    await session.rollback()
-                    error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                    if error_code == "NoSuchBucket":
-                        raise HTTPException(status_code=503, detail="S3 bucket not found")
-                    elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                        raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-                    else:
-                        raise HTTPException(status_code=500, detail=f"Failed to create folder in S3: {str(e)}")
-
-                logger.info(f"Folder created successfully: folder_id={folder_id}, virtual_path={virtual_path}")
-                return str(folder_id), virtual_path
+            logger.info(f"Folder created successfully: folder_id={folder_id}, virtual_path={virtual_path}")
+            return str(folder_id), virtual_path
 
         except HTTPException:
             raise
@@ -689,6 +654,51 @@ class KnowledgeBaseService:
         query = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path).limit(1)
         result = await session.scalar(query)
         return result
+
+    async def get_document_by_id_v2(
+        self, user_id: UUID, session: AsyncSession, document_id: str
+    ) -> KnowledgeBaseDocumentNew | None:
+        """Get a document by its ID and validate user access."""
+        query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id
+        )
+        return await session.scalar(query)
+
+    async def update_last_opened_v2(self, user_id: UUID, session: AsyncSession, document_id: str):
+        """Update the last_opened_at timestamp for a document."""
+        update_stmt = (
+            update(KnowledgeBaseDocumentNew)
+            .where(KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id)
+            .values(last_opened_at=datetime.now())
+        )
+        await session.execute(update_stmt)
+
+    async def get_document_content_v2(
+        self, user_id: UUID, session: AsyncSession, document_id: str
+    ) -> tuple[str, bytes | None]:
+        """Get document name and content bytes by document ID."""
+        query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.id == document_id,
+            KnowledgeBaseDocumentNew.user_id == user_id,
+            KnowledgeBaseDocumentNew.is_folder == False,
+        )
+        document = await session.scalar(query)
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found or you don't have access to it")
+
+        document_path = document.virtual_path
+        document_bytes = None
+        if document.s3_key:
+            try:
+                s3_object = bucket.Object(document.s3_key)
+                file_response = s3_object.get()
+                document_bytes = file_response["Body"].read()
+            except Exception as e:
+                logger.error(f"Error fetching document content for {document_id}: {e}")
+                raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
+
+        return document_path, document_bytes
 
     async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
         """
@@ -766,7 +776,6 @@ class KnowledgeBaseService:
 <query>
 {{ query }}
 </query>
-
 I provided you with the full markdown contents of several documents that an external search system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
@@ -1134,12 +1143,14 @@ I provided you with the full markdown contents of several documents that an exte
         """Lists documents for a user with sorting, ordering, and limiting using v2 tables."""
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
-        # Filter options
         if not include_folders:
             stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)
 
         if not include_pending:
             stmt = stmt.where(KnowledgeBaseDocumentNew.ingestion_status == IngestionStatus.success)
+
+        if sort_by == ListDocumentsSortBy.LAST_OPENED_AT:
+            stmt = stmt.where(KnowledgeBaseDocumentNew.last_opened_at != None)
 
         # Handle sorting - need to map sort_by to the correct column
         if sort_by == ListDocumentsSortBy.FILE_NAME:
@@ -1221,6 +1232,7 @@ I provided you with the full markdown contents of several documents that an exte
                 ListByPathItemResponse(
                     name=item_name,
                     path=doc.virtual_path,
+                    document_id=str(doc.id),
                     uploadDate=doc.updated_at.isoformat() if doc.updated_at else None,
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,

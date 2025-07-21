@@ -38,9 +38,9 @@ export default function BubbleMenu() {
             const { to } = editor.state.selection
             const slice = editor.state.selection.content()
             const context = serializer.serializeFragment(slice.content, { document })
-            const documentUrl = searchParams.get("documentUrl")
+            const documentId = searchParams.get("documentId")
             const event = new CustomEvent("inlinecontext", {
-              detail: { documentUrl, context: context.firstElementChild?.getHTML() },
+              detail: { documentId, context: context.firstElementChild?.getHTML() },
             })
             if (editor.state.selection instanceof CellSelection) {
               const elem = document.createElement("div")
