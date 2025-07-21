@@ -3,7 +3,7 @@ import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import { TyceFile } from "@/lib/fileUtils"
+import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useTabs() {
   const { tabs, currentTab, replaceTab, setCurrentTab, setTabs } = useTabStore((store) => store)
@@ -15,8 +15,7 @@ export default function useTabs() {
    * Creates a new document tab without creating the document in the DB
    */
   function openNewTab(switchMode = true) {
-    const documentPath = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
-    const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath }
+    const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
   }

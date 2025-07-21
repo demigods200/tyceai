@@ -10,6 +10,7 @@ import EditorPreview from "@/components/editor/editor-preview"
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
+import { NEW_DOCUMENT_ID } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 
 export default function EditToolV2({
@@ -35,8 +36,8 @@ export default function EditToolV2({
   let fileName = document_path.split("/").at(-1)
 
   function openOrSwitchTab() {
-    // 1. New document case (when document_id is falsy)
-    if (!document_id) {
+    // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
+    if (!document_id || document_id === NEW_DOCUMENT_ID) {
       // If current tab is already a new document, just switch to it
       if (currentTab && !currentTab.documentId) {
         return switchTab(currentTab)
@@ -126,11 +127,12 @@ export default function EditToolV2({
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
               const { currentTab } = useTabStore.getState()
-              if (
-                !editor ||
-                currentTab?.documentId !== document_id ||
-                (document_id && documentStatus?.status !== "loaded")
-              ) {
+
+              // For new documents, check if currentTab has no documentId
+              const isNewDocument = !document_id || document_id === NEW_DOCUMENT_ID
+              const isCorrectTab = isNewDocument ? !currentTab?.documentId : currentTab?.documentId === document_id
+
+              if (!editor || !isCorrectTab || (!isNewDocument && documentStatus?.status !== "loaded")) {
                 return
               }
               clearInterval(interval)

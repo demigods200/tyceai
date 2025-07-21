@@ -38,6 +38,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
+import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -87,9 +88,9 @@ export default function ComposeMessage(props: Props) {
   )
 
   const { tabs, currentTab } = useTabStore((state) => state)
-  const { documentId, documentPath = `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}` } = currentTab ?? {
+  const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = currentTab ?? {
     documentId: undefined,
-    documentPath: `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`,
+    documentPath: DEFAULT_DOCUMENT_PATH,
   }
   const pageMode = searchParams.get("mode")
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
