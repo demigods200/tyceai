@@ -3,9 +3,11 @@ import mimetypes
 from pathlib import Path
 from typing import Annotated
 
+import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 
+from config import settings
 from db.session import DatabaseSession
 from models.knowledge_base_document import (
     CreateFolderRequestV2,
@@ -334,9 +336,17 @@ async def get_document_download_url(
         if not document.s3_key:
             raise HTTPException(status_code=400, detail="Document has no associated S3 file")
 
-        s3_client = bucket.meta.client
+        # need to use a boto3.client instead of bucket because it didn't support CORS properly
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+
         params = {
-            "Bucket": bucket.name,
+            "Bucket": settings.s3_bucket_name,
             "Key": document.s3_key,
         }
 
