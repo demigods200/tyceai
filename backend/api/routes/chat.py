@@ -139,8 +139,14 @@ async def upload_chat_attachment(
             processed_contents.append(processed_content)
             processed_extension = ".html"
 
-        for content in processed_contents:
-            processed_s3_key = f"{S3Folder.ATTACHMENTS_EXTRACTED.value}/{file.filename}"
+        for idx, content in enumerate(processed_contents):
+            # For PDFs, we create multiple images so we need to include the index
+            if file_ext == ".pdf":
+                processed_s3_key = (
+                    f"{S3Folder.ATTACHMENTS_EXTRACTED.value}/{file.filename}_page_{idx + 1}{processed_extension}"
+                )
+            else:
+                processed_s3_key = f"{S3Folder.ATTACHMENTS_EXTRACTED.value}/{file.filename}{processed_extension}"
             processed_content_type = mimetypes.guess_type(f"file{processed_extension}")[0]
             if not processed_content_type:
                 processed_content_type = "application/octet-stream" if isinstance(content, bytes) else "text/plain"
@@ -266,12 +272,22 @@ async def send_message(
                 # taking content out before sending to user and db
                 content: str = tool_message.pop("content")
 
-                # modify tool content to only contain file_paths to reduce context length of conversation
+                # modify tool content to reduce context length while preserving document structure for frontend
                 is_search_tool = tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__
                 if is_search_tool:
-                    tool_message["content"] = json.dumps(
-                        list(map(lambda doc: doc["file_path"], json.loads(content)["documents"]))
-                    )
+                    full_content = json.loads(content)
+                    # Keep document structure but exclude document `content` to reduce context length of conversation!
+                    documents_for_frontend = []
+                    for doc in full_content["documents"]:
+                        documents_for_frontend.append(
+                            {
+                                "id": doc["id"],
+                                "file_path": doc["file_path"],
+                                "file_name": doc["file_name"],
+                                "score": doc["score"],
+                            }
+                        )
+                    tool_message["content"] = json.dumps({"documents": documents_for_frontend})
                     generated_messages.append(tool_message)
                 else:
                     generated_messages.append(tool_message)

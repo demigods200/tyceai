@@ -136,7 +136,7 @@ export default function ComposeMessage(props: Props) {
   useEffect(() => {
     if (pendingSources.length > 0) {
       const sourcesToProcess = structuredClone(pendingSources)
-      sourcesToProcess.forEach((source) => removePendingSource(source.path))
+      sourcesToProcess.forEach((source) => removePendingSource(source.id))
 
       initAttachments(sourcesToProcess.map((source) => source.name))
       sourcesToProcess.forEach(async (source) => {
@@ -148,26 +148,17 @@ export default function ComposeMessage(props: Props) {
             return
           }
 
-          const { url: downloadUrl } = await getDownloadUrl(source.path)
+          // Use document ID to download the file instead of file path
+          const response = await apiClient
+            .post("kb-document/download", {
+              json: { document_ids: [source.id] },
+            })
+            .blob()
 
-          if (!downloadUrl) {
-            throw new Error(`Failed to get download URL for ${source.path}`)
-          }
-
-          const response = await fetch(downloadUrl)
-          if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status} fetching from presigned URL for ${source.path}`)
-          }
-          const blob = await response.blob()
-          const fileType = blob.type || "application/octet-stream"
-          const file = new File([blob], source.name, { type: fileType })
-
+          const file = new File([response], source.name, { type: response.type })
           await addAttachments([file])
         } catch (error) {
-          console.error(
-            `Failed to get download URL, fetch, or add source ${source.name} from key ${source.path}:`,
-            error,
-          )
+          console.error(`Failed to download or add source ${source.name} with ID ${source.id}:`, error)
         }
       })
     }
