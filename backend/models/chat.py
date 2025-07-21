@@ -217,8 +217,8 @@ class Edit(BaseModel):
 
 
 class Edits(BaseModel):
-    document_id: str = Field(description="ID (as UUID) of document to edit")
-    document_path: str = Field(description="File path of the document to edit")
+    document_id: str = Field(description="ID (as UUID) of current document which will be edited")
+    document_path: str = Field(description="Filepath of current document which will be edited")
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
         description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"

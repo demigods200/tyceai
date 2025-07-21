@@ -183,7 +183,6 @@ export async function createKnowledgeBaseFolder(path: string): Promise<CreateFol
 }
 
 export async function getDownloadUrl(key: string, view = false) {
-  console.log("getDownloadUrl: ", key, view)
   const response = await apiClient.get("s3/get-download-url", {
     searchParams: {
       key,
@@ -199,7 +198,6 @@ export async function getDownloadUrl(key: string, view = false) {
 }
 
 export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob; filename: string }> {
-  console.log("downloadFiles: ", documentIds)
   const response = await apiClient.post("kb-document/download", {
     json: { document_ids: documentIds },
   })

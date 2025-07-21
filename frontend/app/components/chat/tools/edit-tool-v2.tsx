@@ -31,10 +31,21 @@ export default function EditToolV2({
 }) {
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
-  const { openById, switchTab } = useTabs()
+  const { openById, openNewTab, switchTab } = useTabs()
   let fileName = document_path.split("/").at(-1)
 
   function openOrSwitchTab() {
+    // 1. New document case (when document_id is falsy)
+    if (!document_id) {
+      // If current tab is already a new document, just switch to it
+      if (currentTab && !currentTab.documentId) {
+        return switchTab(currentTab)
+      }
+      // Otherwise open a new tab
+      return openNewTab()
+    }
+
+    // 2. Existing document case
     if (currentTab && currentTab.documentId === document_id) {
       return switchTab(currentTab)
     }
@@ -42,7 +53,7 @@ export default function EditToolV2({
     if (tab) {
       switchTab(tab)
     } else {
-      openById(document_id!)
+      openById(document_id)
     }
   }
 

@@ -3,7 +3,7 @@ import logging
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any, Callable, Literal
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import instructor
 import litellm
@@ -20,9 +20,11 @@ from config import settings
 from db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
+from models.s3 import S3Folder
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from utils.files import TyceFile
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
 from utils.users import SupabaseUser
@@ -278,8 +280,9 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_id = messages[-1].document_id or ""
-                output.document_path = messages[-1].document.virtual_path or ""
+                output.document_id = messages[-1].document_id or None
+                if not output.document_id:
+                    output.document_path = f"{S3Folder.DOCUMENTS}/New Document.{TyceFile.Document}"
 
                 for edit in output.edits or []:
                     if html_doc and edit.content_to_remove == "":
