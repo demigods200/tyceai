@@ -17,6 +17,28 @@ import DisplaySwitch from "./components/display-switch"
 const MIN_EDITOR_SIZE = 50
 const MAX_EDITOR_SIZE = 70
 
+export const links: Route.LinksFunction = () => [
+  {
+    rel: "preconnect",
+    href: "https://fonts.googleapis.com",
+  },
+  {
+    rel: "preconnect",
+    href: "https://fonts.gstatic.com",
+    crossOrigin: "anonymous",
+  },
+  {
+    // Cambria
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css?family=Cambria:400,700,400italic,700italic",
+  },
+  {
+    // Calibri
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css?family=Calibri:400,700,400italic,700italic",
+  },
+]
+
 export default function Workspace(_props: Route.ComponentProps) {
   const location = useLocation()
   const searchParams = new URLSearchParams(location.search)
