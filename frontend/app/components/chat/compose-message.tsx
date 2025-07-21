@@ -70,6 +70,9 @@ declare global {
   }
 }
 
+const turndownService = new TurndownService()
+turndownService.use(gfmPlugin.gfm)
+
 export default function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
@@ -328,8 +331,6 @@ export default function ComposeMessage(props: Props) {
           if (!props.isLoading && !e.shiftKey && e.key === "Enter" && message.trim()) {
             // we are using turndown package to convert tiptap html to markdown and feeding it to LLM
             // tiptap v3 will have markdown support in future then we can remove this
-            const turndownService = new TurndownService()
-            turndownService.use(gfmPlugin.gfm)
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
               onSend({ message: markdown, mode: mode ?? "auto", attachments })
@@ -478,7 +479,10 @@ export default function ComposeMessage(props: Props) {
             if (props.isLoading) {
               props.stopGeneration?.()
             } else {
-              onSend({ message, mode: mode ?? "auto", attachments })
+              const markdown = turndownService.turndown(message).trim()
+              if (markdown) {
+                onSend({ message: markdown, mode: mode ?? "auto", attachments })
+              }
             }
           }}>
           {props.isLoading ? (
