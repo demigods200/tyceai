@@ -2,7 +2,7 @@ import { useRef } from "react"
 import { IconCaretUpFilled } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 
-import { cmToPixels, cmToPoints, ptToPixels, pxToPoints } from "@/lib/docx/utils"
+import { cmToPixels, cmToPoints, ptToCentimeters, ptToPixels, pxToCentimeters, pxToPoints } from "@/lib/docx/utils"
 import { cn } from "@/lib/utils"
 import { Separator } from "../ui/separator"
 
@@ -46,6 +46,14 @@ export default function Ruler() {
   const rulerStart = 10 // in cm
   const leftBoundary = (rulerStart + 1) / stopWidth
 
+  /**
+   * @returns Cms
+   */
+  function toStopPoint(x: number) {
+    const diff = pxToCentimeters(x) % stopWidth
+    return pxToCentimeters(x) - diff
+  }
+
   return (
     <div className="w-full bg-[#F6F7F8]">
       <div
@@ -85,16 +93,17 @@ export default function Ruler() {
             data-active="false"
             onMouseDown={function (e) {
               e.stopPropagation()
-              const startX = e.clientX
+              const startX = toStopPoint(e.clientX)
               const startLeft = cmToPixels(marginLeft) + ptToPixels(firstLineIndent)
               let newPosition = startLeft
               document.body.style.cursor = "ew-resize"
               e.currentTarget.dataset.active = "true"
 
               const handleMouseMove = (moveEvent: MouseEvent) => {
-                const deltaX = moveEvent.clientX - startX
-                newPosition = Math.round(startLeft + deltaX)
+                const deltaX = toStopPoint(moveEvent.clientX) - startX
+                const tempPos = Math.max(0, toStopPoint(startLeft) + deltaX)
 
+                newPosition = cmToPixels(tempPos) + 1.5
                 // updating position of ui elements
                 hangingRef.current!.style.left = newPosition + "px"
               }
@@ -137,7 +146,7 @@ export default function Ruler() {
             }}
             onMouseDown={function (e) {
               e.stopPropagation()
-              const startX = e.clientX
+              const startX = toStopPoint(e.clientX)
               const startLeft = cmToPixels(marginLeft) + ptToPixels(leftIndent)
               const startHanging = cmToPixels(marginLeft) + ptToPixels(firstLineIndent)
               let newPosition = startLeft
@@ -146,10 +155,11 @@ export default function Ruler() {
               e.currentTarget.dataset.active = "true"
 
               const handleMouseMove = (moveEvent: MouseEvent) => {
-                const deltaX = moveEvent.clientX - startX
-                newPosition = Math.max(0, Math.round(startLeft + deltaX))
+                const deltaX = toStopPoint(moveEvent.clientX) - startX
+                const tempPos = Math.max(0, toStopPoint(startLeft) + deltaX)
+                newPosition = cmToPixels(tempPos) + 2
                 // when adjusting left indent you also need to update first line indent
-                hangingNewPos = Math.max(0, Math.round(startHanging + deltaX))
+                hangingNewPos = cmToPixels(Math.max(0, toStopPoint(startHanging) + deltaX)) + 2
                 if (parentNode?.type.name === "listItem") {
                   hangingNewPos = newPosition - ptToPixels(leftIndent) + ptToPixels(firstLineIndent)
                 }
@@ -203,18 +213,19 @@ export default function Ruler() {
             }}
             onMouseDown={function (e) {
               e.stopPropagation()
-              const startX = e.clientX
+              const startX = toStopPoint(e.clientX)
               const startRight = cmToPixels(marginRight) + ptToPixels(rightIndent)
               document.body.style.cursor = "ew-resize"
               let newPosition = startRight
               e.currentTarget.dataset.active = "true"
 
               const handleMouseMove = (moveEvent: MouseEvent) => {
-                const deltaX = startX - moveEvent.clientX
-                newPosition = Math.max(0, Math.round(startRight + deltaX))
+                const deltaX = startX - toStopPoint(moveEvent.clientX)
+                const tempPos = Math.max(0, toStopPoint(startRight) + deltaX)
+                newPosition = cmToPixels(tempPos) - 1 // 1px for guide line width
 
                 // updating position of ui elements
-                rightRef.current!.style.right = newPosition + 0.75 + "px"
+                rightRef.current!.style.right = newPosition + "px"
               }
 
               const handleMouseUp = () => {

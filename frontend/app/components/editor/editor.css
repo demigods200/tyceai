@@ -170,6 +170,7 @@ ul.ruler {
     display: inline-block;
     font-variant-numeric: tabular-nums;
     padding-right: 0.25cm;
+    height: 6px;
 
     &:before {
       content: "";
@@ -193,12 +194,10 @@ ul.ruler {
       }
 
       &[data-positive] {
-        background-color: red;
         counter-increment: stop-counter 1;
       }
 
       &[data-negative] {
-        background-color: green;
         counter-increment: stop-counter -1;
       }
     }
