@@ -18,6 +18,7 @@ import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
+import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import useTabs from "./use-tabs"
 
@@ -56,13 +57,13 @@ export default function useDocument() {
     }
 
     try {
-      const documentPath = currentTab?.documentPath ?? `${S3Folder.DOCUMENTS}/New Document.${TyceFile.Document}`
+      const documentPath = currentTab?.documentPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
 
       const { document_id: newDocumentId, file_path: newDocumentPath } = await uploadToKnowledgeBase(
         file,
-        "documents",
+        S3Folder.DOCUMENTS,
         undefined,
         documentId || undefined,
       )

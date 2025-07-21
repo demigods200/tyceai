@@ -20,11 +20,10 @@ from config import settings
 from db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
-from models.s3 import S3Folder
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
+from utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
-from utils.files import TyceFile
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
 from utils.users import SupabaseUser
@@ -280,15 +279,20 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_id = messages[-1].document_id or None
-                if not output.document_id:
-                    output.document_path = f"{S3Folder.DOCUMENTS}/New Document.{TyceFile.Document}"
+                output.document_id = messages[-1].document_id or NEW_DOCUMENT_ID
+                if output.document_id == NEW_DOCUMENT_ID:
+                    output.document_path = DEFAULT_DOCUMENT_PATH
 
                 for edit in output.edits or []:
                     if html_doc and edit.content_to_remove == "":
                         # get old content of node from passed html context
-                        node = html_doc.get_element_by_id(edit.node_id)
-                        edit.content_to_remove = etree.tostring(node).decode().strip()
+                        try:
+                            node = html_doc.get_element_by_id(edit.node_id)
+                            edit.content_to_remove = etree.tostring(node).decode().strip()
+                        except KeyError:
+                            logger.warning(f"Node with ID '{edit.node_id}' not found in HTML document context")
+                            # If node not found, keep content_to_remove as empty string
+                            edit.content_to_remove = ""
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:

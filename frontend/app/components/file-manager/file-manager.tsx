@@ -33,8 +33,8 @@ import { toast } from "sonner"
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
+import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
-import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
@@ -68,8 +68,7 @@ export default function FileManager() {
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
-      const fileName = "New Document." + TyceFile.Document
-      const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
+      const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const { document_id, file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
       openTab(document_id, file_path)
