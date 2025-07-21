@@ -1141,15 +1141,16 @@ I provided you with the full markdown contents of several documents that an exte
         include_pending: bool = True,
     ) -> list[DocumentListItemResponseV2]:
         """Lists documents for a user with sorting, ordering, and limiting using v2 tables."""
-        stmt = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.last_opened_at != None
-        )
+        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
         if not include_folders:
             stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)
 
         if not include_pending:
             stmt = stmt.where(KnowledgeBaseDocumentNew.ingestion_status == IngestionStatus.success)
+
+        if sort_by == ListDocumentsSortBy.LAST_OPENED_AT:
+            stmt = stmt.where(KnowledgeBaseDocumentNew.last_opened_at != None)
 
         # Handle sorting - need to map sort_by to the correct column
         if sort_by == ListDocumentsSortBy.FILE_NAME:

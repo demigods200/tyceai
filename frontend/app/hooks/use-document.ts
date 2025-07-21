@@ -183,7 +183,7 @@ export default function useDocument() {
   function onEditorCreate({ editor }: EditorEvents["create"]) {
     const params = new URLSearchParams(location.search)
     const tr = applyUniqueIds(editor.state.tr, editor.state.tr.doc)
-    if (!params.has("documentUrl")) {
+    if (!params.has("documentId")) {
       // only prevent save for unsaved documents
       tr.setMeta("preventSave", true)
     }

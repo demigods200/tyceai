@@ -211,9 +211,7 @@ export function useFileManager({
 
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      console.log("documentIds: ", documentIds)
       const filesToDelete = files.filter((file) => file.documentId && documentIds.includes(file.documentId))
-      console.log("filesToDelete: ", filesToDelete)
       for (const fileToDelete of filesToDelete) {
         const response = await deleteDocumentById(fileToDelete.documentId)
         if (!response.ok) throw new Error("Failed to delete file")

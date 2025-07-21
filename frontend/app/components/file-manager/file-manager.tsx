@@ -93,8 +93,6 @@ export default function FileManager() {
     setSelectedFiles((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
 
-  console.log("selectedFiles", selectedFiles)
-
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
       {/* Top Navigation Bar */}
