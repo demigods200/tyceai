@@ -14,7 +14,7 @@ export default function useDocxFile(props: Props) {
     mutationFn: async ({ documentId, filePath }: { documentId: string; filePath: string }) => {
       const response = await apiClient
         .post("document/convert-v2", {
-          json: { document_id: documentId, filePath: filePath },
+          json: { document_id: documentId },
         })
         .json<{ document: Record<string, unknown> }>()
       const content = JSON.stringify(response.document)
