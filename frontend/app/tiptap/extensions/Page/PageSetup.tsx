@@ -14,7 +14,10 @@ export default function PageSetup() {
       onSubmit={(e) => {
         e.preventDefault()
         const formData = new FormData(e.currentTarget)
-        const data = Object.fromEntries(formData.entries())
+        const data: Record<string, number> = {}
+        for (const [key, val] of formData.entries()) {
+          data[key] = +val.toString()
+        }
         editor?.chain().focus().updatePadding(data).run()
       }}>
       <DialogHeader>
