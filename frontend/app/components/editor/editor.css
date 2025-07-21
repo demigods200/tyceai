@@ -197,6 +197,10 @@ ul.ruler {
         counter-increment: stop-counter 1;
       }
 
+      &[data-zero]:after {
+        content: "";
+      }
+
       &[data-negative] {
         counter-increment: stop-counter -1;
       }

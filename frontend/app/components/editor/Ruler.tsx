@@ -73,6 +73,7 @@ export default function Ruler() {
               <li
                 className="stop"
                 data-negative={idx < leftBoundary || undefined}
+                data-zero={idx === leftBoundary - 4 || undefined}
                 data-positive={idx >= leftBoundary || undefined}
                 key={idx}
               />
@@ -90,14 +91,12 @@ export default function Ruler() {
             style={{
               left: cmToPixels(marginLeft) + ptToPixels(firstLineIndent),
             }}
-            data-active="false"
             onMouseDown={function (e) {
               e.stopPropagation()
               const startX = toStopPoint(e.clientX)
               const startLeft = cmToPixels(marginLeft) + ptToPixels(firstLineIndent)
               let newPosition = startLeft
               document.body.style.cursor = "ew-resize"
-              e.currentTarget.dataset.active = "true"
 
               const handleMouseMove = (moveEvent: MouseEvent) => {
                 const deltaX = toStopPoint(moveEvent.clientX) - startX
@@ -152,7 +151,6 @@ export default function Ruler() {
               let newPosition = startLeft
               let hangingNewPos = startHanging
               document.body.style.cursor = "ew-resize"
-              e.currentTarget.dataset.active = "true"
 
               const handleMouseMove = (moveEvent: MouseEvent) => {
                 const deltaX = toStopPoint(moveEvent.clientX) - startX
@@ -217,7 +215,6 @@ export default function Ruler() {
               const startRight = cmToPixels(marginRight) + ptToPixels(rightIndent)
               document.body.style.cursor = "ew-resize"
               let newPosition = startRight
-              e.currentTarget.dataset.active = "true"
 
               const handleMouseMove = (moveEvent: MouseEvent) => {
                 const deltaX = startX - toStopPoint(moveEvent.clientX)
