@@ -326,49 +326,6 @@ class KnowledgeBaseService:
             sentry_sdk.capture_exception(e)
             raise
 
-    async def ingest_documents_from_s3(self, session: AsyncSession, s3_folder_path: str) -> list[str]:
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
-        bucket = settings.s3_bucket_name
-        prefix = s3_folder_path if s3_folder_path.endswith("/") else f"{s3_folder_path}/"
-
-        objects_response = s3_client.list_objects_v2(Bucket=bucket, Prefix=prefix)
-        if "Contents" not in objects_response:
-            print(f"No documents found in bucket {bucket} under {s3_folder_path}")
-            return []
-        print(f"Ingesting {len(objects_response['Contents'])} documents from {s3_folder_path}")
-
-        doc_file_paths: list[str] = []
-        for obj in objects_response["Contents"]:
-            key = obj["Key"]
-            if key.endswith("/"):  # skip folders
-                continue
-
-            try:
-                # Download file from S3 into memory
-                response = s3_client.get_object(Bucket=bucket, Key=key)
-                file_content = response["Body"].read()
-
-                # Create UploadFile object from S3 file
-                file = UploadFile(
-                    filename=key.split("/")[-1],
-                    file=BytesIO(file_content),  # Get just the filename from the S3 key
-                )
-
-                await self.ingest_document(file, key)
-                doc_file_paths.append(key)
-                print(f"Successfully ingested document from S3 key: {key}")
-            except Exception as e:
-                print(f"Failed to ingest document {key}: {str(e)}")
-                continue
-
-        return doc_file_paths
-
     async def delete_document(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
         """Delete a document or folder from the knowledge base tables by document_id."""
         try:
