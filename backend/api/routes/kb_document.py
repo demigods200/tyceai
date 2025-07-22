@@ -110,13 +110,14 @@ async def create_folder(
     current_user: DBUser,
 ):
     """Create a folder in the knowledge base.
-    TODO: add recursive option to create parent folders if they don't exist."""
+    If recursive=True, creates all parent folders if they don't exist."""
     validated_path = validate_documents_path(request.path)
 
     knowledge_base_service = KnowledgeBaseService()
     folder_id, virtual_path = await knowledge_base_service.create_folder_v2(
         user_id=current_user.id,
         path=validated_path,
+        recursive=request.recursive,
     )
 
     return CreateFolderResponseV2(folder_id=folder_id, virtual_path=virtual_path)

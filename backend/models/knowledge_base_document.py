@@ -123,6 +123,7 @@ class DownloadDocumentRequestV2(BaseModel):
 
 class CreateFolderRequestV2(BaseModel):
     path: str = Field(..., description="Full path of the folder to create (e.g., 'documents/reports/Q1_2024')")
+    recursive: bool = Field(False, description="If True, creates all parent folders if they don't exist")
 
 
 class CreateFolderResponseV2(BaseModel):

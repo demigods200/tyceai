@@ -170,9 +170,12 @@ export async function deleteDocumentById(documentId: string) {
   return apiClient.delete(`kb-document/${documentId}`)
 }
 
-export async function createKnowledgeBaseFolder(path: string): Promise<CreateFolderResponse> {
+export async function createKnowledgeBaseFolder(
+  path: string,
+  recursive: boolean = false,
+): Promise<CreateFolderResponse> {
   const response = await apiClient.post("kb-document/folder", {
-    json: { path },
+    json: { path, recursive },
   })
 
   if (response.status !== 200) {

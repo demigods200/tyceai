@@ -173,13 +173,20 @@ export function useFileManager({
 
     for (const file of validFiles) {
       try {
-        // @ts-expect-error path only exist when using drag and drop
-        let extraPath: string = file.path?.split("/").slice(0, -1).join("/") ?? ""
-        if (extraPath.startsWith(".")) {
-          extraPath = extraPath.slice(1)
+        let extraPath: string = "" // to preserve folder structure when uploading
+
+        // For folder uploads (webkitdirectory)
+        if ((file as any).webkitRelativePath) {
+          // Extract folder path: "my-folder/subfolder/file.txt" → "my-folder/subfolder"
+          extraPath = (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
         }
-        const filePath = currentPath + extraPath
-        await uploadToKnowledgeBase(file, filePath, progressHandler)
+        // For drag & drop
+        else if ((file as any).path) {
+          extraPath = (file as any).path.split("/").slice(0, -1).join("/")
+        }
+
+        const pathToUpload = currentPath + (extraPath ? "/" + extraPath : "")
+        await uploadToKnowledgeBase(file, pathToUpload, progressHandler)
         filesUploaded += 1
       } catch (error) {
         setUploadProgress((prev) => prev.filter((f) => f.name !== file.name))
