@@ -22,7 +22,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
-from db.models import Chunk, EmbeddingChunk, IngestionStatus, KnowledgeBaseDocument, KnowledgeBaseDocumentNew
+from db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from db.session import get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
@@ -94,98 +94,6 @@ class KnowledgeBaseService:
                     logger.error(f"LiteLLM embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
 
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
-
-    async def _save_document_with_tsvector(self, s3_key: str, file_name: str, text_content: str) -> int:
-        """Save document metadata with computed FTS to the database."""
-        async with get_db_session() as session:
-            # Compute TSVECTOR for full document
-            # TODO: extend to multi-lingual support
-            fts_result = await session.execute(
-                text("SELECT to_tsvector('english', :content)"), {"content": text_content}
-            )
-            computed_fts = fts_result.scalar()
-
-            document_stmt = insert(KnowledgeBaseDocument).values(
-                file_path=s3_key,
-                file_name=file_name,
-                fts=computed_fts,
-            )
-
-            document_stmt = document_stmt.on_conflict_do_update(
-                index_elements=[KnowledgeBaseDocument.file_path],
-                # added updated_at manually because onupdate values don't work with ON CONFLICT DO UPDATE
-                set_=dict(
-                    file_name=document_stmt.excluded.file_name,
-                    fts=document_stmt.excluded.fts,
-                    updated_at=datetime.now(),
-                ),
-            ).returning(KnowledgeBaseDocument.id)
-
-            result = await session.execute(document_stmt)
-            document_id = result.scalar()
-
-            if not document_id:
-                raise HTTPException(status_code=500, detail="Failed to save document metadata")
-
-            logger.info(f"Document metadata saved for {s3_key}, document_id: {document_id}")
-            return document_id
-
-    async def _save_chunks(self, document_id: int, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
-        async with get_db_session() as session:
-            try:
-                # Delete existing chunks for this document and then insert new chunks
-                await session.execute(
-                    delete(EmbeddingChunk).where(EmbeddingChunk.knowledge_base_document_id == document_id)
-                )
-
-                if contents and embeddings:
-                    chunk_rows = [
-                        {
-                            "knowledge_base_document_id": document_id,
-                            "content": content_chunk,  # This can now be None for PDFs
-                            "embedding": embedding_chunk,
-                            "chunk_index": i,
-                        }
-                        for i, (content_chunk, embedding_chunk) in enumerate(zip(contents, embeddings))
-                    ]
-
-                    await session.execute(insert(EmbeddingChunk).values(chunk_rows))
-
-            except Exception as e:
-                logger.error(f"Failed to ingest chunks for document_id {document_id}: {e}", exc_info=True)
-                raise
-                # TODO: Retry chunks later
-
-    async def ingest_document(self, file: UploadFile, s3_key: str) -> None:
-        """Process and ingest a document into the knowledge base."""
-        file_ext = Path(file.filename).suffix.lower()
-
-        try:
-            if file_ext == ".pdf":  # as images
-                extracted_contents = await extract_images(file)
-                base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
-
-                text_content = await extract_text_from_pdf(file)
-                # For PDFs, we don't save the base64 content in chunks since we don't use it in search
-                splitted_chunks = [None] * len(embeddings)
-            else:  # as markdown
-                extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
-                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
-                splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-                splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-                embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
-                text_content = extracted_markdown
-
-            document_id = await self._save_document_with_tsvector(s3_key, file.filename, text_content)
-            if not document_id:
-                logger.error(f"Invalid document_id: {document_id} - cannot save chunks")
-                return
-            await self._save_chunks(document_id, splitted_chunks, embeddings)
-
-        except Exception as e:
-            logger.error(f"Failed to ingest document {s3_key}: {e}", exc_info=True)
-            raise
 
     async def upload_and_ingest_document(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
@@ -611,12 +519,6 @@ class KnowledgeBaseService:
         except Exception as e:
             logger.error(f"Failed to create folder {virtual_path}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
-
-    async def get_document(self, session: AsyncSession, file_path: str):
-        """Fetch a document from the database."""
-        query = select(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path).limit(1)
-        result = await session.scalar(query)
-        return result
 
     async def get_document_by_id(
         self, user_id: UUID, session: AsyncSession, document_id: str
