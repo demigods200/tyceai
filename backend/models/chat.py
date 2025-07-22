@@ -180,6 +180,7 @@ content_prompt = """
 - Use hr to create horizontal line
 - If you have to apply color, font-size and font-family to specific text use span tags and apply these attributes to span.
 - If you have to apply color, font-size and font-family to entire paragraph or heading apply these attributes to paragraph or heading.
+- DO NOT apply style to ul or ol, instead apply those styles to li
 """
 
 node_id_prompt = """
