@@ -41,7 +41,7 @@ async def download_and_upload(
         kb_service = KnowledgeBaseService()
         session = async_sessionmaker(engine, expire_on_commit=False)()
         try:
-            await kb_service.upload_and_ingest_document_new(
+            await kb_service.upload_and_ingest_document(
                 document_id=None,
                 user_id=UUID(user_id),
                 folder_path=s3_path,

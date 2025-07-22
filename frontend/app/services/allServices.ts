@@ -1,10 +1,4 @@
-import type {
-  CreateFolderResponse,
-  ListByPathResponse,
-  S3File,
-  UploadKnowledgeBaseResponseV2,
-  UploadProgress,
-} from "@/types/s3"
+import type { CreateFolderResponse, ListByPathResponse, UploadKnowledgeBaseResponse, UploadProgress } from "@/types/s3"
 
 import apiClient from "@/lib/ky"
 
@@ -58,23 +52,6 @@ export const getAllowedExtensions = (folder: string) => {
   return S3FolderExtensions[folder] || []
 }
 
-// Low-level S3 operations
-export async function getPresignedUrls(file: File, path: string) {
-  const response = await apiClient.post("s3/get-upload-url", {
-    json: {
-      file_path: [path, file.name].join("/"),
-      content_type: file.type,
-    },
-  })
-
-  if (response.status !== 200) {
-    console.error("Failed to get presigned URLs: ", response)
-    throw new Error("Failed to get presigned URLs")
-  }
-
-  return response.json<{ file_path: string; presigned_url: string }>()
-}
-
 export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -104,25 +81,6 @@ export async function uploadToPresignedUrl(presignedUrl: string, file: File, onP
   })
 }
 
-export async function uploadFileToS3(
-  file: File,
-  path: string,
-  onProgress: (fileName: string, args: Partial<UploadProgress>) => void,
-) {
-  try {
-    const { presigned_url, file_path } = await getPresignedUrls(file, path)
-    await uploadToPresignedUrl(presigned_url, file, (progress) => onProgress?.(file.name, { progress }))
-    return file_path
-  } catch (error) {
-    console.error("Upload error:", error)
-    throw error // Re-throw to let the component handle the error
-  }
-}
-
-export async function deleteFileFromS3(file: S3File) {
-  return apiClient.delete("s3/delete", { searchParams: { key: file.path, is_folder: file.isFolder } })
-}
-
 export async function listDocumentsByPath(path: string, includefolders = true): Promise<ListByPathResponse> {
   const response = await apiClient.get("kb-document/list-by-path", {
     searchParams: {
@@ -143,7 +101,7 @@ export async function uploadToKnowledgeBase(
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document
-): Promise<UploadKnowledgeBaseResponseV2> {
+): Promise<UploadKnowledgeBaseResponse> {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -160,7 +118,7 @@ export async function uploadToKnowledgeBase(
       timeout: 30000,
       signal: abortController.signal,
     })
-    .json<UploadKnowledgeBaseResponseV2>()
+    .json<UploadKnowledgeBaseResponse>()
 
   onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
   return response
@@ -185,21 +143,6 @@ export async function createKnowledgeBaseFolder(
   return response.json<CreateFolderResponse>()
 }
 
-export async function getDownloadUrl(key: string, view = false) {
-  const response = await apiClient.get("s3/get-download-url", {
-    searchParams: {
-      key,
-      view,
-    },
-  })
-
-  if (response.status !== 200) {
-    throw new Error("Failed to get download URL")
-  }
-
-  return response.json<{ url: string }>()
-}
-
 export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob; filename: string }> {
   const response = await apiClient.post("kb-document/download", {
     json: { document_ids: documentIds },
@@ -222,26 +165,6 @@ export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob
   const blob = await response.blob()
 
   return { blob, filename }
-}
-
-export async function convertFileToFormat(filePath: string, toFormat: "markdown" | "html"): Promise<string> {
-  const { url } = await getDownloadUrl(filePath, true)
-
-  // Fetch the file content
-  const fileResponse = await fetch(url)
-  const fileBlob = await fileResponse.blob()
-
-  // Create FormData to send to conversion endpoint
-  const formData = new FormData()
-  const fileName = filePath.split("/").at(-1) || "file"
-  formData.append("file", fileBlob, fileName)
-
-  const response = await apiClient.post("document/convert-to-format", {
-    body: formData,
-    searchParams: { toFormat },
-  })
-
-  return await response.text()
 }
 
 export async function getDocumentDownloadUrl(documentId: string): Promise<{ url: string }> {

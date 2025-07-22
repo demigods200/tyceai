@@ -1,10 +1,10 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models.knowledge_base_document import KnowledgeBaseDocumentResponseV2, SearchKnowledgeBaseRequest
+from models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from services.knowledge_base_service import KnowledgeBaseService
 
 
-def format_document(document: KnowledgeBaseDocumentResponseV2):
+def format_document(document: KnowledgeBaseDocumentResponse):
     return f"File Path: {" / ".join(document.file_path.split(" / ")[1:])}\n" + document.content
 
 
@@ -20,7 +20,7 @@ async def knowledge_base_tool(query_text: str, max_num_documents: int, user_id: 
     :param AsyncSession session: current database session
     """
     service = KnowledgeBaseService()
-    result = await service.search_documents_v2(
+    result = await service.search_documents(
         user_id=user_id,
         session=session,
         query=SearchKnowledgeBaseRequest(query_text=query_text, max_num_documents=max_num_documents),

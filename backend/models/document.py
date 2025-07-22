@@ -23,8 +23,4 @@ class ImportDocumentResponse(BaseModel):
 
 
 class ConvertDocumentRequest(BaseModel):
-    path: str
-
-
-class ConvertDocumentRequestV2(BaseModel):
     document_id: UUID

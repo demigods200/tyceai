@@ -16,7 +16,6 @@ from db.models import KnowledgeBaseDocumentNew
 from db.session import DatabaseSession
 from models.document import (
     ConvertDocumentRequest,
-    ConvertDocumentRequestV2,
     GenerateDocumentRequest,
     GenerateDocumentResponse,
     ImportDocumentResponse,
@@ -74,26 +73,9 @@ async def import_document(file: Annotated[UploadFile, File()]) -> ImportDocument
     return ImportDocumentResponse(document=parser.parse())
 
 
-# DEPRECATED
 @router.post("/convert")
-async def convert_document(payload: ConvertDocumentRequest, current_user: SupabaseUser) -> ImportDocumentResponse:
-    s3_client = boto3.client(
-        "s3",
-        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-        region_name=settings.AWS_REGION,
-        endpoint_url=settings.s3_endpoint,
-    )
-
-    file = s3_client.get_object(Bucket=settings.s3_bucket_name, Key=f"{current_user.id}/{payload.path}")
-    content = file.get("Body").read()
-    parser = DocumentParser(BytesIO(content))
-    return ImportDocumentResponse(document=parser.parse())
-
-
-@router.post("/convert-v2")
-async def convert_document_v2(
-    payload: ConvertDocumentRequestV2, current_user: SupabaseUser, session: DatabaseSession
+async def convert_document(
+    payload: ConvertDocumentRequest, current_user: SupabaseUser, session: DatabaseSession
 ) -> ImportDocumentResponse:
     """Convert a DOCX document to Tyce document."""
     document_exists_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == payload.document_id)

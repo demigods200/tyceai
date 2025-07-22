@@ -49,6 +49,7 @@ class GoogleDriveCreds(Base):
 
 
 class KnowledgeBaseDocument(Base):
+    # DEPRECATED TABLE
     __tablename__: str = "knowledge_base_documents"
 
     # TODO: add user_id
@@ -63,6 +64,7 @@ class KnowledgeBaseDocument(Base):
 
 
 class EmbeddingChunk(Base):
+    # DEPRECATED TABLE
     __tablename__: str = "embedding_chunk"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)

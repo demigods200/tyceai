@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 
-from api.routes import ai, chat, credit, document, google, hello, kb_document, knowledge_base_document, s3, stripe, user
+from api.routes import ai, chat, credit, document, google, hello, kb_document, stripe, user
 from config import settings
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
@@ -73,8 +73,6 @@ app.include_router(user.router)
 app.include_router(hello.router)
 app.include_router(chat.router)
 app.include_router(document.router)
-app.include_router(s3.router)
-app.include_router(knowledge_base_document.router)
 app.include_router(kb_document.router)
 app.include_router(ai.router)
 app.include_router(google.router)

@@ -8,7 +8,7 @@ import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, Ic
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
-type KnowledgeBaseDocumentV2 = {
+type KnowledgeBaseDocument = {
   file_path: string
   id: string
   score: number
@@ -16,8 +16,8 @@ type KnowledgeBaseDocumentV2 = {
   // content: string  // content is not provided to reduce context length of conversation!
 }
 
-type SearchKnowledgeBaseResponseV2 = {
-  documents: KnowledgeBaseDocumentV2[]
+type SearchKnowledgeBaseResponse = {
+  documents: KnowledgeBaseDocument[]
 }
 
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
@@ -42,7 +42,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
       const parsed = JSON.parse(children)
 
       if (parsed && typeof parsed === "object" && Array.isArray(parsed.documents)) {
-        return parsed.documents as KnowledgeBaseDocumentV2[]
+        return parsed.documents as KnowledgeBaseDocument[]
       }
 
       return []
@@ -52,7 +52,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     }
   }, [children])
 
-  const handleAddSource = (document: KnowledgeBaseDocumentV2) => {
+  const handleAddSource = (document: KnowledgeBaseDocument) => {
     if (document.file_name && document.id) {
       addPendingSource({ name: document.file_name, id: document.id })
     } else {
@@ -60,7 +60,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     }
   }
 
-  const handleOpen = (document: KnowledgeBaseDocumentV2) => {
+  const handleOpen = (document: KnowledgeBaseDocument) => {
     if (document.file_name.endsWith(".docx")) {
       openDocxFile({ documentId: document.id, filePath: document.file_path })
     } else {
@@ -68,7 +68,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     }
   }
 
-  const handleDownload = (document: KnowledgeBaseDocumentV2) => {
+  const handleDownload = (document: KnowledgeBaseDocument) => {
     download([document.id])
   }
 

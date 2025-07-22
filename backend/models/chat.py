@@ -1,5 +1,4 @@
 from typing import Annotated, Literal
-from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -82,21 +81,11 @@ class ToolCall(BaseModel):
     function: FunctionCall
 
 
-class UserMessage(BaseModel):
-    role: Literal["user"] = "user"
-    content: str
-    attachments: list[str] | None = None  # list of original paths in S3
-    attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
-    document_name: str | None = None
-    document_context: str | None = None
-    inline_context: str | None = None
-
-
 class KBDocument(BaseModel):
     virtual_path: str  # Same thing as `documentPath` in frontend
 
 
-class UserMessageV2(BaseModel):
+class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
     attachments: list[str] | None = None  # list of original paths in S3
@@ -126,7 +115,7 @@ class ToolMessage(BaseModel):
 # SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
-ChatRequest = Annotated[UserMessage | UserMessageV2 | ToolMessage, Field(discriminator="role")]
+ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
 
 
 class UpdateChatMessageRequest(BaseModel):

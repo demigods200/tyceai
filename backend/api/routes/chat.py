@@ -15,7 +15,7 @@ from sqlalchemy.orm import joinedload
 
 from db.models import Chat, ChatMessage
 from db.session import AsyncSessionLocal, DatabaseSession, get_db_session
-from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessageV2
+from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
@@ -187,7 +187,7 @@ async def upload_chat_attachment(
 async def send_message(
     request: Request,
     chat_id: str,
-    chat_request: UserMessageV2,
+    chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
@@ -214,7 +214,7 @@ async def send_message(
         file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
         kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
         async with get_db_session() as session:
-            document_path, document_bytes = await kb_service.get_document_content_v2(
+            document_path, document_bytes = await kb_service.get_document_content(
                 user_id=current_user.id,
                 session=session,
                 document_id=str(chat_request.document_id),

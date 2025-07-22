@@ -13,7 +13,7 @@ export default function useDocxFile(props: Props) {
   const { mutate, isPending, variables } = useMutation({
     mutationFn: async ({ documentId, filePath }: { documentId: string; filePath: string }) => {
       const response = await apiClient
-        .post("document/convert-v2", {
+        .post("document/convert", {
           json: { document_id: documentId },
         })
         .json<{ document: Record<string, unknown> }>()
