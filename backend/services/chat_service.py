@@ -20,6 +20,8 @@ from config import settings
 from db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
@@ -555,15 +557,14 @@ Title:"""
 
                 # TODO: refactor image extraction to be done during Ingestion to KB instead
                 # Download PDF from S3
-                s3_key = f"{self.current_user.id}/{file_path.lstrip(' / ')}"
+                s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"])
                 s3_obj = bucket.Object(s3_key).get()
 
                 pdf_bytes = s3_obj["Body"].read()
-                logger.info(f"Extracting images from PDF: {file_path}")
                 filename = file_path.split("/")[-1]
                 images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
                 # Save each image to a temp S3 folder under the user id and populate pdf_images
-                temp_folder = f"{self.current_user.id}/temp/{file_name}/"
+                temp_folder = f"{S3Folder.MISC}/temp/{file_name}/"
                 image_paths = []
                 for idx, img_bytes in enumerate(images):
                     image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"

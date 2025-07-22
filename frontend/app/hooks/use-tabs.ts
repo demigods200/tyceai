@@ -1,4 +1,4 @@
-import { getDocumentMetadata, S3Folder } from "@/services/allServices"
+import { getDocumentMetadata } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
