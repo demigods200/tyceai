@@ -115,7 +115,7 @@ class ToolMessage(BaseModel):
 # SystemMessage of role="system" is added by the backend as first message in the chat history
 Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
-ChatRequest = Annotated[UserMessage | UserMessage | ToolMessage, Field(discriminator="role")]
+ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
 
 
 class UpdateChatMessageRequest(BaseModel):
