@@ -712,6 +712,8 @@ class KnowledgeBaseService:
 
             return str(folder_id)
 
+        except HTTPException:
+            raise
         except Exception as e:
             logger.error(f"Failed to create folder {virtual_path}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
