@@ -654,11 +654,24 @@ class KnowledgeBaseService:
             target_path += "/"
 
         path_obj = Path(target_path.rstrip("/"))
+
+        # Safety check: ensure the path is actually under the documents folder
+        if not path_obj.is_relative_to(S3Folder.DOCUMENTS):
+            raise HTTPException(status_code=400, detail=f"Path '{target_path}' is not within the documents folder")
+
         folders_to_create = []
+        max_iterations = 20  # Safety limit to prevent infinite loops
+        iterations = 0
 
         # Build list of all folder paths that need to exist
         current_path = path_obj
         while current_path != Path(S3Folder.DOCUMENTS):
+            iterations += 1
+            if iterations > max_iterations:
+                raise HTTPException(
+                    status_code=400, detail=f"Path depth too deep or invalid path structure: {target_path}"
+                )
+
             folder_virtual_path = str(current_path) + "/"
             folders_to_create.append(folder_virtual_path)
             current_path = current_path.parent
@@ -700,14 +713,8 @@ class KnowledgeBaseService:
             return str(folder_id)
 
         except Exception as e:
-            # Check if it was created by concurrent process
-            existing_folder = await session.scalar(existing_folder_query)
-            if existing_folder:
-                logger.debug(f"Folder {virtual_path} was created concurrently")
-                return str(existing_folder.id)
-            else:
-                logger.error(f"Failed to create folder {virtual_path}: {e}")
-                raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
+            logger.error(f"Failed to create folder {virtual_path}: {e}")
+            raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
 
     async def get_document(self, session: AsyncSession, file_path: str):
         """Fetch a document from the database."""
