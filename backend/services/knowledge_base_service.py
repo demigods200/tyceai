@@ -283,11 +283,14 @@ class KnowledgeBaseService:
         if not file.filename:
             raise HTTPException(status_code=400, detail="File must have a filename.")
 
-        if not S3Folder.validate_extension(file.filename, S3Folder.DOCUMENTS):
+        # In case folder upload (webkitdirectory) the filename is a full path
+        actual_filename = Path(file.filename).name
+
+        if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS):
             allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS)
             raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
 
-        if file.filename.endswith(".pdf"):
+        if actual_filename.endswith(".pdf"):
             reader = PdfReader(file.file)
             num_pages = len(reader.pages)
             if num_pages > MAX_COHERE_BATCH_SIZE:
@@ -301,10 +304,13 @@ class KnowledgeBaseService:
             file_content = await file.read()
 
             # 1. Set virtual path (user-facing path, can have duplicates)
-            virtual_path = str(Path(folder_path) / file.filename)
+            virtual_path = str(Path(folder_path) / actual_filename)
 
             # 2. Use a single transaction for both database and S3 operations
             async with get_db_session() as session:
+                # Ensure parent folders exist in the database
+                await self._create_folders_recursive(session, user_id, folder_path)
+
                 # Save document metadata (but don't commit yet)
                 created_document_id, s3_key = await self._save_document_new(
                     session, document_id, user_id, virtual_path, folder_path
@@ -326,7 +332,7 @@ class KnowledgeBaseService:
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
+            file_copy = UploadFile(filename=actual_filename, file=BytesIO(file_content))
 
             job_id = f"{s3_key}-ingestion"
             if scheduler.get_job(job_id):
@@ -613,41 +619,104 @@ class KnowledgeBaseService:
             logger.error(f"Error deleting from database for document_id {document_id}: {e}", exc_info=True)
             raise e
 
-    async def create_folder_v2(self, user_id: UUID, path: str) -> tuple[str, str]:
-        """Create a folder in the new knowledge base tables and S3."""
-        try:
-            # Ensure the path ends with "/" to indicate it's a folder
-            if not path.endswith("/"):
-                path += "/"
+    async def create_folder_v2(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
+        # Ensure the path ends with "/" to indicate it's a folder
+        if not path.endswith("/"):
+            path += "/"
 
-            virtual_path = path  # The path already contains the full folder path
+        async with get_db_session() as session:
+            if recursive:
+                # Create all folders in the path (including the target folder)
+                await self._create_folders_recursive(session, user_id, path)
 
-            async with get_db_session() as session:
-                document_stmt = (
-                    insert(KnowledgeBaseDocumentNew)
-                    .values(
-                        user_id=user_id,
-                        virtual_path=virtual_path,
-                        s3_key=None,  # folders are not stored in S3
-                        ingestion_status=None,  # Folders don't get ingested
-                    )
-                    .returning(KnowledgeBaseDocumentNew.id)
+                # Get the target folder ID (it was just created)
+                folder_query = select(KnowledgeBaseDocumentNew).where(
+                    KnowledgeBaseDocumentNew.user_id == user_id,
+                    KnowledgeBaseDocumentNew.virtual_path == path,
+                    KnowledgeBaseDocumentNew.is_folder == True,
+                )
+                folder = await session.scalar(folder_query)
+                if folder:
+                    return str(folder.id), path
+                else:
+                    raise HTTPException(status_code=500, detail="Failed to create folder")
+            else:
+                folder_id = await self._create_single_folder(session, user_id, path)
+                return folder_id, path
+
+    async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
+        """Create all folders in the path recursively, including the target folder."""
+        if not target_path or target_path == S3Folder.DOCUMENTS or target_path == f"{S3Folder.DOCUMENTS}/":
+            return
+
+        # Ensure target_path ends with "/" for folder
+        if not target_path.endswith("/"):
+            target_path += "/"
+
+        path_obj = Path(target_path.rstrip("/"))
+
+        # Safety check: ensure the path is actually under the documents folder
+        if not path_obj.is_relative_to(S3Folder.DOCUMENTS):
+            raise HTTPException(status_code=400, detail=f"Path '{target_path}' is not within the documents folder")
+
+        folders_to_create = []
+        max_iterations = 20  # Safety limit to prevent infinite loops
+        iterations = 0
+
+        # Build list of all folder paths that need to exist
+        current_path = path_obj
+        while current_path != Path(S3Folder.DOCUMENTS):
+            iterations += 1
+            if iterations > max_iterations:
+                raise HTTPException(
+                    status_code=400, detail=f"Path depth too deep or invalid path structure: {target_path}"
                 )
 
-                result = await session.execute(document_stmt)
-                folder_id = result.scalar()
+            folder_virtual_path = str(current_path) + "/"
+            folders_to_create.append(folder_virtual_path)
+            current_path = current_path.parent
 
-                if not folder_id:
-                    raise HTTPException(status_code=500, detail="Failed to create folder metadata")
+        folders_to_create.reverse()
+        for folder_virtual_path in folders_to_create:
+            await self._create_single_folder(session, user_id, folder_virtual_path)
 
-            logger.info(f"Folder created successfully: folder_id={folder_id}, virtual_path={virtual_path}")
-            return str(folder_id), virtual_path
+    async def _create_single_folder(self, session: AsyncSession, user_id: UUID, virtual_path: str) -> str:
+        """Create a single folder if it doesn't exist. Returns folder_id."""
+        existing_folder_query = select(KnowledgeBaseDocumentNew).where(
+            KnowledgeBaseDocumentNew.user_id == user_id,
+            KnowledgeBaseDocumentNew.virtual_path == virtual_path,
+            KnowledgeBaseDocumentNew.is_folder == True,
+        )
+        existing_folder = await session.scalar(existing_folder_query)
+
+        if existing_folder:
+            return str(existing_folder.id)
+
+        try:
+            folder_stmt = (
+                insert(KnowledgeBaseDocumentNew)
+                .values(
+                    user_id=user_id,
+                    virtual_path=virtual_path,
+                    s3_key=None,  # folders are not stored in S3
+                    ingestion_status=None,  # Folders don't get ingested
+                )
+                .returning(KnowledgeBaseDocumentNew.id)
+            )
+
+            result = await session.execute(folder_stmt)
+            folder_id = result.scalar()
+
+            if not folder_id:
+                raise HTTPException(status_code=500, detail="Failed to create folder")
+
+            return str(folder_id)
 
         except HTTPException:
             raise
         except Exception as e:
-            logger.error(f"Error creating folder at path {path}: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Unexpected error during folder creation: {str(e)}")
+            logger.error(f"Failed to create folder {virtual_path}: {e}")
+            raise HTTPException(status_code=500, detail=f"Failed to create folder: {e}")
 
     async def get_document(self, session: AsyncSession, file_path: str):
         """Fetch a document from the database."""
