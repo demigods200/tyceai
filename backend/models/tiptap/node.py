@@ -164,7 +164,7 @@ class ListItem(CustomModel):
         """
         Convert absolute indentation to relative
         """
-        self.attrs.firstLineIndent = self.attrs.absoluteFirstLineIndent - absolute_first_line
+        self.attrs.firstLineIndent = (self.attrs.absoluteFirstLineIndent or 0) - absolute_first_line
         absolute_first_line += self.attrs.leftIndent or 0
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
