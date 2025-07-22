@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import type { DocumentItemV2 } from "@/types/s3"
+import type { DocumentItem } from "@/types/s3"
 import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -28,8 +28,8 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Separator } from "../ui/separator"
 
-interface ListDocumentsResponseV2 {
-  documents: DocumentItemV2[]
+interface ListDocumentsResponse {
+  documents: DocumentItem[]
 }
 
 interface ChatListItem {
@@ -72,7 +72,7 @@ export default function Sidebar() {
     data: documentsResponse = { documents: [] },
     isLoading: isLoadingDocuments,
     error: documentsError,
-  } = useQuery<ListDocumentsResponseV2>({
+  } = useQuery<ListDocumentsResponse>({
     queryKey: ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
     queryFn: () =>
       apiClient
@@ -85,7 +85,7 @@ export default function Sidebar() {
             include_pending: true,
           },
         })
-        .json<ListDocumentsResponseV2>(),
+        .json<ListDocumentsResponse>(),
     enabled: !!user,
     placeholderData: { documents: [] },
   })

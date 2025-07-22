@@ -26,16 +26,13 @@ from db.models import Chunk, EmbeddingChunk, IngestionStatus, KnowledgeBaseDocum
 from db.session import get_db_session
 from models.knowledge_base_document import (
     DocumentListItemResponse,
-    DocumentListItemResponseV2,
     ListByPathItemResponse,
     ListDocumentsResponse,
-    ListDocumentsResponseV2,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
-    SearchKnowledgeBaseResponseV2,
 )
 from models.s3 import S3Folder
 from scheduler import scheduler
@@ -97,91 +94,6 @@ class KnowledgeBaseService:
                     logger.error(f"LiteLLM embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
 
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
-
-    async def upload_and_ingest_document(self, user_id: UUID, force: bool, path: str, file: UploadFile) -> str:
-        """Upload a document to S3 and ingest it into the knowledge base."""
-
-        if not file.filename:
-            raise HTTPException(status_code=400, detail="File must have a filename.")
-
-        if not S3Folder.validate_extension(file.filename, S3Folder.DOCUMENTS):
-            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS)
-            raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
-
-        if file.filename.endswith(".pdf"):
-            reader = PdfReader(file.file)
-            num_pages = len(reader.pages)
-            if num_pages > MAX_COHERE_BATCH_SIZE:
-                raise HTTPException(
-                    status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
-                )
-            file.file.seek(0)
-
-        try:
-            # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
-            file_content = await file.read()
-
-            # 1. Upload to S3
-            s3_client = boto3.client(
-                "s3",
-                aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                region_name=settings.AWS_REGION,
-                endpoint_url=settings.s3_endpoint,
-            )
-
-            s3_key = "/".join([str(user_id), path, file.filename])
-            try:
-                _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=s3_key)
-                is_old = True
-            except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
-                is_old = False
-
-            unique_key = s3_key
-            if is_old and not force:
-                file_path, ext = s3_key.rsplit(".", 1)
-                counter = 0
-                while True:
-                    counter += 1
-                    unique_key = f"{file_path} ({counter}).{ext}"
-                    try:
-                        _ = s3_client.head_object(Bucket=settings.s3_bucket_name, Key=unique_key)
-                    except (s3_client.exceptions.NoSuchKey, s3_client.exceptions.ClientError):
-                        break
-
-            try:
-                s3_client.upload_fileobj(BytesIO(file_content), settings.s3_bucket_name, unique_key)
-            except ClientError as e:
-                error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                if error_code == "NoSuchBucket":
-                    raise HTTPException(status_code=503, detail="S3 bucket not found")
-                elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                    raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-                else:
-                    raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
-
-            file_copy = UploadFile(filename=file.filename, file=BytesIO(file_content))
-
-            job_id = f"{unique_key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.remove_job(job_id)
-
-            next_run_time = datetime.now() + timedelta(seconds=5)
-            if is_old:
-                next_run_time = datetime.now() + timedelta(minutes=1)
-
-            job = scheduler.add_job(
-                ingest_document_job,
-                args=(file_copy, unique_key),
-                id=job_id,
-                next_run_time=next_run_time,
-            )
-            logger.warning(f"triggered job at {datetime.now()}")
-            return "/".join(unique_key.split("/")[1:])
-        except Exception as e:
-            # Handle any other unexpected errors
-            logger.error(e, exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
     async def _save_document_with_tsvector(self, s3_key: str, file_name: str, text_content: str) -> int:
         """Save document metadata with computed FTS to the database."""
@@ -275,7 +187,7 @@ class KnowledgeBaseService:
             logger.error(f"Failed to ingest document {s3_key}: {e}", exc_info=True)
             raise
 
-    async def upload_and_ingest_document_new(
+    async def upload_and_ingest_document(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
     ) -> tuple[str, str]:
         """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
@@ -312,7 +224,7 @@ class KnowledgeBaseService:
                 await self._create_folders_recursive(session, user_id, folder_path)
 
                 # Save document metadata (but don't commit yet)
-                created_document_id, s3_key = await self._save_document_new(
+                created_document_id, s3_key = await self._save_document(
                     session, document_id, user_id, virtual_path, folder_path
                 )
 
@@ -341,7 +253,7 @@ class KnowledgeBaseService:
             next_run_time = datetime.now() + timedelta(seconds=2)
 
             job = scheduler.add_job(
-                ingest_document_job_new,
+                ingest_document_job,
                 args=(created_document_id, file_copy),
                 id=job_id,
                 next_run_time=next_run_time,
@@ -355,10 +267,10 @@ class KnowledgeBaseService:
             logger.error(e, exc_info=True)
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
-    async def _save_document_new(
+    async def _save_document(
         self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
     ) -> tuple[str, str]:
-        """Save document metadata to the new knowledge base document table and return document_id and s3_key."""
+        """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
             s3_key = f"{S3Folder.DOCUMENTS.value}/{document_id}"
             document_stmt = insert(KnowledgeBaseDocumentNew).values(
@@ -411,10 +323,8 @@ class KnowledgeBaseService:
         logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
         return str(created_document_id), s3_key
 
-    async def _save_chunks_new(
-        self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]
-    ) -> None:
-        """Save document chunks with embeddings and FTS to the new chunk table."""
+    async def _save_chunks(self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
+        """Save document chunks with embeddings and FTS to the chunk table."""
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document
@@ -459,8 +369,8 @@ class KnowledgeBaseService:
                 )
                 raise
 
-    async def ingest_document_new(self, document_id: str, file: UploadFile) -> None:
-        """Process and ingest a document into the new knowledge base architecture.
+    async def ingest_document(self, document_id: str, file: UploadFile) -> None:
+        """Process and ingest a document into the knowledge base architecture.
         The document metadata should already exist in the database."""
         file_ext = Path(file.filename).suffix.lower()
 
@@ -489,7 +399,7 @@ class KnowledgeBaseService:
                 splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
                 embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
 
-            await self._save_chunks_new(document_id, splitted_chunks, embeddings)
+            await self._save_chunks(document_id, splitted_chunks, embeddings)
 
         except Exception as e:
             logger.error(f"Failed to ingest document {document_id}: {e}", exc_info=True)
@@ -551,24 +461,8 @@ class KnowledgeBaseService:
 
         return doc_file_paths
 
-    async def delete_document(self, session: AsyncSession, file_path: str, is_folder: bool):
-        """Delete a document or folder from the database."""
-        try:
-            if is_folder:
-                # Ensure the path acts as a prefix
-                if not file_path.endswith("/"):
-                    file_path += "/"
-                query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path.startswith(file_path))
-            else:
-                query = delete(KnowledgeBaseDocument).where(KnowledgeBaseDocument.file_path == file_path)
-
-            result = await session.execute(query)
-        except Exception as e:
-            logger.error(f"Error deleting from database for path {file_path}: {e}", exc_info=True)
-            raise e
-
-    async def delete_document_v2(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
-        """Delete a document or folder from the new knowledge base tables by document_id."""
+    async def delete_document(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
+        """Delete a document or folder from the knowledge base tables by document_id."""
         try:
             # First, find the document by document_id
             query = select(KnowledgeBaseDocumentNew).where(
@@ -619,7 +513,7 @@ class KnowledgeBaseService:
             logger.error(f"Error deleting from database for document_id {document_id}: {e}", exc_info=True)
             raise e
 
-    async def create_folder_v2(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
+    async def create_folder(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
         # Ensure the path ends with "/" to indicate it's a folder
         if not path.endswith("/"):
             path += "/"
@@ -724,7 +618,7 @@ class KnowledgeBaseService:
         result = await session.scalar(query)
         return result
 
-    async def get_document_by_id_v2(
+    async def get_document_by_id(
         self, user_id: UUID, session: AsyncSession, document_id: str
     ) -> KnowledgeBaseDocumentNew | None:
         """Get a document by its ID and validate user access."""
@@ -733,7 +627,7 @@ class KnowledgeBaseService:
         )
         return await session.scalar(query)
 
-    async def update_last_opened_v2(self, user_id: UUID, session: AsyncSession, document_id: str):
+    async def update_last_opened(self, user_id: UUID, session: AsyncSession, document_id: str):
         """Update the last_opened_at timestamp for a document."""
         update_stmt = (
             update(KnowledgeBaseDocumentNew)
@@ -742,7 +636,7 @@ class KnowledgeBaseService:
         )
         await session.execute(update_stmt)
 
-    async def get_document_content_v2(
+    async def get_document_content(
         self, user_id: UUID, session: AsyncSession, document_id: str
     ) -> tuple[str, bytes | None]:
         """Get document name and content bytes by document ID."""
@@ -768,57 +662,6 @@ class KnowledgeBaseService:
                 raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
 
         return document_path, document_bytes
-
-    async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
-        """
-        Fetch full content for documents by aggregating their chunks.
-        For PDF files, content is set to empty string since they're processed as images.
-
-        Args:
-            session: Database session
-            closest_documents: List of documents from hybrid search with id, file_path, score, file_name
-
-        Returns:
-            List of documents with aggregated content added
-        """
-        if not closest_documents:
-            return []
-
-        document_ids = [doc["id"] for doc in closest_documents]
-
-        # Simple query to aggregate all chunks per document
-        content_query = text(
-            """
-            SELECT
-                d.id,
-                STRING_AGG(ec.content, ' ' ORDER BY ec.chunk_index) AS aggregated_content
-            FROM knowledge_base_documents d
-            LEFT JOIN embedding_chunk ec ON d.id = ec.knowledge_base_document_id
-            WHERE d.id = ANY(:document_ids)
-            GROUP BY d.id
-        """
-        )
-
-        content_result = await session.execute(content_query, {"document_ids": document_ids})
-        content_mapping = {row.id: row.aggregated_content or "" for row in content_result.mappings()}
-
-        documents_with_content = []
-        for doc in closest_documents:
-            # PDF files are processed as images for the LLM, not as markdown, therefore we set content=""
-            is_pdf = doc["file_name"].lower().endswith(".pdf")
-            doc_content = "" if is_pdf else content_mapping.get(doc["id"], "")
-
-            documents_with_content.append(
-                {
-                    "file_path": doc["file_path"],
-                    "id": doc["id"],
-                    "score": doc["score"],
-                    "file_name": doc["file_name"],
-                    "content": doc_content,
-                }
-            )
-
-        return documents_with_content
 
     async def _llm_rerank_documents(self, documents: list[dict], query_text: str) -> list[dict]:
         """
@@ -869,106 +712,7 @@ I provided you with the full markdown contents of several documents that an exte
 
         return ranked_documents
 
-    async def search_documents(
-        self, user_id: str, session: AsyncSession, query: SearchKnowledgeBaseRequest
-    ) -> SearchKnowledgeBaseResponse:
-        """
-        Hybrid search with chunking and re-ranking:
-        1) Fetch n relevant documents
-          (i) Fetch k closest chunks to the query embedding
-          (ii) Fetch documents from the k chunks
-          (iii) Fetch documents based on keyword search
-          (iv) Fuse/merge results with RRF
-        2) Fetch full document contents across all chunks from n documents
-        3) Rerank documents with LLM
-        """
-        try:
-            query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
-        except Exception as e:
-            logger.error(f"Failed to embed search query: {e}", exc_info=True)
-            raise HTTPException(
-                status_code=502, detail="Search service temporarily unavailable. Please try again later."
-            )
-
-        # TODO: Add weight to semantic vs. keyword search
-        hybrid_query = text(
-            """
-            WITH semantic_chunks AS (
-                SELECT d.file_path,
-                    ec.embedding <=> :query_embedding AS distance
-                FROM embedding_chunk ec
-                JOIN knowledge_base_documents d ON ec.knowledge_base_document_id = d.id
-                WHERE d.file_path LIKE :user_id
-                ORDER BY ec.embedding <=> :query_embedding
-                LIMIT :chunks_limit
-            ),
-            semantic_search AS (
-                SELECT file_path,
-                    RANK() OVER (ORDER BY MIN(distance)) AS rank
-                FROM semantic_chunks
-                GROUP BY file_path
-                ORDER BY MIN(distance)
-                LIMIT :initial_doc_limit
-            ),
-            keyword_search AS (
-                SELECT file_path,
-                    RANK() OVER (ORDER BY ts_rank_cd(fts, query) DESC) AS rank
-                FROM knowledge_base_documents, plainto_tsquery('english', :query) query
-                WHERE fts @@ query AND file_path LIKE :user_id
-                ORDER BY ts_rank_cd(fts, query) DESC
-                LIMIT :initial_doc_limit
-            ),
-            ranked_results AS (
-                SELECT
-                    COALESCE(semantic_search.file_path, keyword_search.file_path) AS file_path,
-                    COALESCE(1.0 / (:k + semantic_search.rank), 0.0) +
-                    COALESCE(1.0 / (:k + keyword_search.rank), 0.0) AS score
-                FROM semantic_search
-                FULL OUTER JOIN keyword_search ON semantic_search.file_path = keyword_search.file_path
-                ORDER BY score DESC
-                LIMIT :final_doc_limit
-            )
-            SELECT
-                r.file_path,
-                d.id,
-                r.score,
-                d.file_name
-            FROM ranked_results r
-            JOIN knowledge_base_documents d ON r.file_path = d.file_path
-            ORDER BY r.score DESC
-        """
-        )
-        closest_documents_stmt = await session.execute(
-            hybrid_query,
-            {
-                "query": query.query_text,
-                "query_embedding": query_embedding,
-                "k": self.k,
-                "user_id": user_id + "/%",
-                "chunks_limit": self.chunks_limit,
-                "initial_doc_limit": 20,
-                "final_doc_limit": query.max_num_documents * 2,
-            },
-        )
-
-        closest_documents = closest_documents_stmt.mappings().all()
-
-        if not closest_documents:
-            logger.info("No documents found in hybrid search")
-            return SearchKnowledgeBaseResponse(documents=[])
-
-        documents_with_content = await self._fetch_documents_content(session, closest_documents)
-
-        if not documents_with_content:
-            logger.info("No document content fetched")
-            return SearchKnowledgeBaseResponse(documents=[])
-
-        reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
-        ranked_documents = reranked_documents[: query.max_num_documents]
-
-        return SearchKnowledgeBaseResponse(documents=ranked_documents)
-
-    async def _fetch_documents_content_v2(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
+    async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
         """
         Fetch full content for documents by aggregating their chunks.
         For PDF files, content is set to empty string since they're processed as images.
@@ -978,7 +722,7 @@ I provided you with the full markdown contents of several documents that an exte
 
         document_ids = [doc["id"] for doc in closest_documents]
 
-        # Simple query to aggregate all chunks per document using v2 tables
+        # Simple query to aggregate all chunks per document
         content_query = text(
             """
             SELECT
@@ -1114,9 +858,9 @@ I provided you with the full markdown contents of several documents that an exte
         {self._final_select()}
         """
 
-    async def search_documents_v2(
+    async def search_documents(
         self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
-    ) -> SearchKnowledgeBaseResponseV2:
+    ) -> SearchKnowledgeBaseResponse:
         """
         Hybrid search with chunking and re-ranking:
         1) Fetch n relevant documents
@@ -1156,18 +900,18 @@ I provided you with the full markdown contents of several documents that an exte
 
         if not closest_documents:
             logger.info("No documents found in hybrid search")
-            return SearchKnowledgeBaseResponseV2(documents=[])
+            return SearchKnowledgeBaseResponse(documents=[])
 
-        documents_with_content = await self._fetch_documents_content_v2(session, closest_documents)
+        documents_with_content = await self._fetch_documents_content(session, closest_documents)
 
         if not documents_with_content:
             logger.info("No document content fetched")
-            return SearchKnowledgeBaseResponseV2(documents=[])
+            return SearchKnowledgeBaseResponse(documents=[])
 
         reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
         ranked_documents = reranked_documents[: query.max_num_documents]
 
-        return SearchKnowledgeBaseResponseV2(documents=ranked_documents)
+        return SearchKnowledgeBaseResponse(documents=ranked_documents)
 
     async def list_documents(
         self,
@@ -1176,40 +920,10 @@ I provided you with the full markdown contents of several documents that an exte
         sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
         order: OrderDirection = OrderDirection.DESC,
         limit: int | None = None,
-    ) -> ListDocumentsResponse:
-        """Lists documents for a user with sorting, ordering, and limiting."""
-        stmt = select(KnowledgeBaseDocument).where(
-            KnowledgeBaseDocument.file_path.startswith(f"{user_id}/"), KnowledgeBaseDocument.last_opened_at != None
-        )
-
-        sort_column = getattr(KnowledgeBaseDocument, sort_by.value)
-        if order == OrderDirection.DESC:
-            stmt = stmt.order_by(desc(sort_column))
-        else:
-            stmt = stmt.order_by(asc(sort_column))
-
-        if limit is not None:
-            stmt = stmt.limit(limit)
-
-        result = await session.execute(stmt)
-        documents_orm = result.scalars().all()
-
-        # Convert ORM objects to Pydantic models
-        documents_dto = [DocumentListItemResponse.model_validate(doc) for doc in documents_orm]
-
-        return documents_dto
-
-    async def list_documents_v2(
-        self,
-        user_id: UUID,
-        session: AsyncSession,
-        sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
-        order: OrderDirection = OrderDirection.DESC,
-        limit: int | None = None,
         include_folders: bool = True,
         include_pending: bool = True,
-    ) -> list[DocumentListItemResponseV2]:
-        """Lists documents for a user with sorting, ordering, and limiting using v2 tables."""
+    ) -> list[DocumentListItemResponse]:
+        """Lists documents for a user with sorting, ordering, and limiting."""
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
         if not include_folders:
@@ -1255,11 +969,11 @@ I provided you with the full markdown contents of several documents that an exte
                 "created_at": doc.created_at,
                 "last_opened_at": doc.last_opened_at,
             }
-            documents.append(DocumentListItemResponseV2(**doc_dict))
+            documents.append(DocumentListItemResponse(**doc_dict))
 
         return documents
 
-    async def list_by_path_v2(
+    async def list_by_path(
         self,
         user_id: UUID,
         session: AsyncSession,
@@ -1314,90 +1028,11 @@ I provided you with the full markdown contents of several documents that an exte
     async def rename_document(
         self,
         session: AsyncSession,
-        user_id: str,
-        old_key: str,
-        new_key: str,
-        is_folder: bool,
-    ):
-        """
-        Renames a document both in the database and S3 storage atomically.
-        """
-        old_key_with_user = str(Path(user_id) / Path(old_key))
-        new_key_with_user = str(Path(user_id) / Path(new_key))
-
-        new_filename = Path(new_key).name
-        if not new_filename or not new_filename.split(".")[0]:
-            raise HTTPException(status_code=400, detail="New key must include a filename.")
-
-        old_ext = Path(old_key).suffix
-        new_ext = Path(new_key).suffix
-        if old_ext != new_ext:
-            raise HTTPException(status_code=400, detail="File extension cannot be changed during rename.")
-
-        s3_client = boto3.client(
-            "s3",
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
-            endpoint_url=settings.s3_endpoint,
-        )
-
-        try:
-            s3_client.head_object(Bucket=settings.s3_bucket_name, Key=new_key_with_user)
-            # If head_object succeeds, the file exists
-            raise HTTPException(status_code=409, detail=f"A file with the name '{new_key}' already exists.")
-        except ClientError as e:
-            if e.response["Error"]["Code"] != "404":
-                logger.error(f"Error checking S3 object existence for {new_key_with_user}: {e}", exc_info=True)
-                raise HTTPException(status_code=500, detail="Failed to check file existence.")
-            # If error is 404, the file does not exist, which is good, continue.
-
-        try:
-            # 1. Update the database record and check if the document exists
-            new_filename = new_key.split("/")[-1]
-            stmt_update = (
-                update(KnowledgeBaseDocument)
-                .where(KnowledgeBaseDocument.file_path == old_key_with_user)
-                .values(file_path=new_key_with_user, file_name=new_filename, updated_at=datetime.now())
-            )
-            update_result = await session.execute(stmt_update)
-            if update_result.rowcount == 0:
-                raise HTTPException(status_code=404, detail="Original document not found.")
-
-            # 2. Copy the S3 object
-            copy_source = {"Bucket": settings.s3_bucket_name, "Key": old_key_with_user}
-            s3_client.copy_object(CopySource=copy_source, Bucket=settings.s3_bucket_name, Key=new_key_with_user)
-
-            # 3. Delete the old S3 object
-            s3_client.delete_object(Bucket=settings.s3_bucket_name, Key=old_key_with_user)
-
-            # Transaction commits automatically if no exceptions were raised
-
-        except HTTPException:
-            raise
-        except ClientError as e:
-            # Catch S3 ClientErrors that occurred during copy/delete
-            logger.error(
-                f"S3 error during rename from {old_key_with_user} to {new_key_with_user} after DB update attempt: {e}",
-                exc_info=True,
-            )
-            # DB transaction was already rolled back by session.begin()
-            raise HTTPException(status_code=500, detail=f"Failed to rename file in S3: {str(e)}")
-        except Exception as e:
-            logger.error(
-                f"Unexpected error during rename from {old_key} to {new_key} for user {user_id}: {e}", exc_info=True
-            )
-            raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
-
-    async def rename_document_v2(
-        self,
-        session: AsyncSession,
         user_id: UUID,
         document_id: str,
         new_virtual_path: str,
     ):
         """
-        Renames a document in the v2 knowledge base architecture.
         Only updates the virtual_path in the database - S3 key stays the same since it's based on document ID.
         """
         # 1. First, get the document to check if it exists and get current info
@@ -1484,7 +1119,7 @@ I provided you with the full markdown contents of several documents that an exte
             logger.error(f"Unexpected error during rename for document {document_id}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="Failed to rename document due to an internal error.")
 
-    async def download_documents_v2(
+    async def download_documents(
         self, user_id: UUID, session: AsyncSession, document_ids: list[str]
     ) -> tuple[bytes, str, str | None]:
         """
@@ -1542,22 +1177,11 @@ I provided you with the full markdown contents of several documents that an exte
         return buffer.getvalue(), "application/zip", "download.zip"
 
 
-def ingest_document_job(file_copy: UploadFile, s3_key: str):
+def ingest_document_job(document_id: str, file_copy: UploadFile):
     """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
     try:
         knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(file_copy, s3_key))
-        logger.info(f"Background ingestion job for {s3_key} completed successfully.")
-    except Exception as e:
-        logger.error(f"Background ingestion job for {s3_key} failed: {e}", exc_info=True)
-        # Don't re-raise here - let the job fail and potentially be retried by the scheduler
-
-
-def ingest_document_job_new(document_id: str, file_copy: UploadFile):
-    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document_new(document_id, file_copy))
+        asyncio.run(knowledge_base_service.ingest_document(document_id, file_copy))
         logger.info(f"Background ingestion job for {document_id} completed successfully.")
     except Exception as e:
         logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)

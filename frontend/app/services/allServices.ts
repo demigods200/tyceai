@@ -2,7 +2,7 @@ import type {
   CreateFolderResponse,
   ListByPathResponse,
   S3File,
-  UploadKnowledgeBaseResponseV2,
+  UploadKnowledgeBaseResponse,
   UploadProgress,
 } from "@/types/s3"
 
@@ -143,7 +143,7 @@ export async function uploadToKnowledgeBase(
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document
-): Promise<UploadKnowledgeBaseResponseV2> {
+): Promise<UploadKnowledgeBaseResponse> {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -160,7 +160,7 @@ export async function uploadToKnowledgeBase(
       timeout: 30000,
       signal: abortController.signal,
     })
-    .json<UploadKnowledgeBaseResponseV2>()
+    .json<UploadKnowledgeBaseResponse>()
 
   onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
   return response

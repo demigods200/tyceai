@@ -101,7 +101,7 @@ async def upload_onboarding_documents(db_user):
         upload_file = UploadFile(filename=filename, file=BytesIO(file_content))
 
         try:
-            document_id, virtual_path = await kb_service.upload_and_ingest_document_new(
+            document_id, virtual_path = await kb_service.upload_and_ingest_document(
                 document_id=None,
                 user_id=user_id,
                 folder_path=folder_path,

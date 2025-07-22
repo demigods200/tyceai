@@ -16,8 +16,7 @@ export type UploadProgress = {
   abortController?: AbortController
 }
 
-// New types for the kb-document API v2
-export type DocumentItemV2 = {
+export type DocumentItem = {
   id: string // UUID as string
   virtual_path: string
   file_name: string
@@ -47,7 +46,7 @@ export type CreateFolderResponse = {
   virtual_path: string
 }
 
-export type UploadKnowledgeBaseResponseV2 = {
+export type UploadKnowledgeBaseResponse = {
   document_id: string
   file_path: string
 }

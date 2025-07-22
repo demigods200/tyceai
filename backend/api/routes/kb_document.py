@@ -10,18 +10,18 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Respon
 from config import settings
 from db.session import DatabaseSession
 from models.knowledge_base_document import (
-    CreateFolderRequestV2,
-    CreateFolderResponseV2,
-    DownloadDocumentRequestV2,
+    CreateFolderRequest,
+    CreateFolderResponse,
+    DownloadDocumentRequest,
     ListByPathResponse,
-    ListDocumentsResponseV2,
+    ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
-    RenameDocumentRequestV2,
-    RenameDocumentResponseV2,
+    RenameDocumentRequest,
+    RenameDocumentResponse,
     SearchKnowledgeBaseRequest,
-    SearchKnowledgeBaseResponseV2,
-    UploadKnowledgeBaseResponseV2,
+    SearchKnowledgeBaseResponse,
+    UploadKnowledgeBaseResponse,
 )
 from models.s3 import S3Folder
 from scheduler import scheduler
@@ -78,7 +78,7 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     return path_str
 
 
-@router.post("/", response_model=UploadKnowledgeBaseResponseV2)
+@router.post("/", response_model=UploadKnowledgeBaseResponse)
 async def upload_knowledge_base_file(
     current_user: DBUser,
     request: Request,
@@ -95,7 +95,7 @@ async def upload_knowledge_base_file(
     logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
 
     kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
-    document_id, virtual_path = await kb_service.upload_and_ingest_document_new(
+    document_id, virtual_path = await kb_service.upload_and_ingest_document(
         document_id=document_id,
         user_id=current_user.id,
         folder_path=validated_path,
@@ -104,9 +104,9 @@ async def upload_knowledge_base_file(
     return {"document_id": document_id, "file_path": virtual_path}
 
 
-@router.post("/folder", response_model=CreateFolderResponseV2)
+@router.post("/folder", response_model=CreateFolderResponse)
 async def create_folder(
-    request: CreateFolderRequestV2,
+    request: CreateFolderRequest,
     current_user: DBUser,
 ):
     """Create a folder in the knowledge base.
@@ -114,13 +114,13 @@ async def create_folder(
     validated_path = validate_documents_path(request.path)
 
     knowledge_base_service = KnowledgeBaseService()
-    folder_id, virtual_path = await knowledge_base_service.create_folder_v2(
+    folder_id, virtual_path = await knowledge_base_service.create_folder(
         user_id=current_user.id,
         path=validated_path,
         recursive=request.recursive,
     )
 
-    return CreateFolderResponseV2(folder_id=folder_id, virtual_path=virtual_path)
+    return CreateFolderResponse(folder_id=folder_id, virtual_path=virtual_path)
 
 
 @router.delete("/{document_id}")
@@ -129,7 +129,7 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
     try:
         # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
         knowledge_base_service = KnowledgeBaseService()
-        s3_keys_to_delete = await knowledge_base_service.delete_document_v2(session, current_user.id, document_id)
+        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
 
         # 2. Delete scheduled jobs if they exist
         for s3_key in s3_keys_to_delete:
@@ -169,7 +169,7 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
-@router.get("/list", response_model=ListDocumentsResponseV2)
+@router.get("/list", response_model=ListDocumentsResponse)
 async def list_documents(
     current_user: DBUser,
     session: DatabaseSession,
@@ -193,7 +193,7 @@ async def list_documents(
 ):
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
-    documents = await knowledge_base_service.list_documents_v2(
+    documents = await knowledge_base_service.list_documents(
         user_id=current_user.id,
         session=session,
         sort_by=sort_by,
@@ -203,7 +203,7 @@ async def list_documents(
         include_pending=include_pending,
     )
 
-    return ListDocumentsResponseV2(documents=documents)
+    return ListDocumentsResponse(documents=documents)
 
 
 @router.get("/list-by-path", response_model=ListByPathResponse)
@@ -217,7 +217,7 @@ async def list_by_path(
     validated_path = validate_documents_path(path)
 
     knowledge_base_service = KnowledgeBaseService()
-    documents = await knowledge_base_service.list_by_path_v2(
+    documents = await knowledge_base_service.list_by_path(
         user_id=current_user.id,
         session=session,
         path=validated_path,
@@ -227,9 +227,9 @@ async def list_by_path(
     return ListByPathResponse(documents=documents)
 
 
-@router.post("/rename", response_model=RenameDocumentResponseV2)
+@router.post("/rename", response_model=RenameDocumentResponse)
 async def rename_knowledge_base_file(
-    request: RenameDocumentRequestV2,
+    request: RenameDocumentRequest,
     current_user: DBUser,
     session: DatabaseSession,
 ):
@@ -239,29 +239,29 @@ async def rename_knowledge_base_file(
     validated_new_path = validate_documents_path(request.new_virtual_path)
 
     knowledge_base_service = KnowledgeBaseService()
-    await knowledge_base_service.rename_document_v2(
+    await knowledge_base_service.rename_document(
         session=session,
         user_id=current_user.id,
         document_id=request.document_id,
         new_virtual_path=validated_new_path,
     )
-    return RenameDocumentResponseV2(document_id=request.document_id, new_virtual_path=validated_new_path)
+    return RenameDocumentResponse(document_id=request.document_id, new_virtual_path=validated_new_path)
 
 
-@router.post("/search", response_model=SearchKnowledgeBaseResponseV2)
+@router.post("/search", response_model=SearchKnowledgeBaseResponse)
 async def search_documents(
     request: SearchKnowledgeBaseRequest,
     current_user: DBUser,
     session: DatabaseSession,
 ):
-    """Search documents in the knowledge base using hybrid search with the new v2 architecture."""
+    """Search documents in the knowledge base using hybrid search."""
     knowledge_base_service = KnowledgeBaseService()
-    return await knowledge_base_service.search_documents_v2(current_user.id, session, request)
+    return await knowledge_base_service.search_documents(current_user.id, session, request)
 
 
 @router.post("/download")
 async def download_document(
-    request_body: DownloadDocumentRequestV2,
+    request_body: DownloadDocumentRequest,
     current_user: DBUser,
     session: DatabaseSession,
 ):
@@ -272,7 +272,7 @@ async def download_document(
         return Response()
 
     knowledge_base_service = KnowledgeBaseService()
-    file_content, content_type, filename = await knowledge_base_service.download_documents_v2(
+    file_content, content_type, filename = await knowledge_base_service.download_documents(
         user_id=current_user.id,
         session=session,
         document_ids=document_ids,
@@ -293,7 +293,7 @@ async def get_document_metadata(
     session: DatabaseSession,
 ):
     knowledge_base_service = KnowledgeBaseService()
-    document = await knowledge_base_service.get_document_by_id_v2(
+    document = await knowledge_base_service.get_document_by_id(
         user_id=current_user.id,
         session=session,
         document_id=document_id,
@@ -322,7 +322,7 @@ async def get_document_download_url(
     knowledge_base_service = KnowledgeBaseService()
     try:
         # Get document metadata and validate access
-        document = await knowledge_base_service.get_document_by_id_v2(
+        document = await knowledge_base_service.get_document_by_id(
             user_id=current_user.id,
             session=session,
             document_id=document_id,
@@ -368,7 +368,7 @@ async def get_document_download_url(
 
         if view:
             logger.info(f"Updating last_opened_at for document: {document_id}")
-            await knowledge_base_service.update_last_opened_v2(
+            await knowledge_base_service.update_last_opened(
                 user_id=current_user.id,
                 session=session,
                 document_id=document_id,
