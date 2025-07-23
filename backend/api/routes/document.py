@@ -68,7 +68,6 @@ async def generate_document(
 
 @router.post("/import")
 async def import_document(file: Annotated[UploadFile, File()]) -> ImportDocumentResponse:
-    logger.warning(f"file size {file.size}")
     parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
 
