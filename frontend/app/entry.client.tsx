@@ -1,4 +1,3 @@
-import { Buffer } from "buffer"
 import { startTransition, StrictMode } from "react"
 import * as Sentry from "@sentry/react-router"
 import { hydrateRoot } from "react-dom/client"
@@ -19,8 +18,6 @@ Sentry.init({
     Sentry.consoleLoggingIntegration({ levels: ["log", "error", "warn"] }),
   ],
 })
-
-globalThis.Buffer = Buffer
 
 startTransition(() => {
   hydrateRoot(

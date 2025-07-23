@@ -24,7 +24,7 @@ export default function AIEditNavigation() {
     if (!dom) {
       return
     }
-    dom.scrollIntoView({ block: "start" })
+    dom.scrollIntoView({ behavior: "smooth", block: "start" })
     dom.focus()
   }
 
