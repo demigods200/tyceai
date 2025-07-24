@@ -132,8 +132,14 @@ export default function useDocument() {
       setDocumentStatus({ status: "error", message })
     } finally {
       // Always set content (either loaded or empty) and finish loading
-      editor?.commands.setContent(documentContent, true)
-      editor?.view.updateState(EditorState.create(editor.state))
+      if (editor?.commands) {
+        editor.commands.setContent(documentContent, true)
+      }
+
+      // Only update state if editor and its view are available
+      if (editor?.view && editor.state) {
+        editor.view.updateState(EditorState.create(editor.state))
+      }
 
       setDocumentStatus({ status: "loaded" })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
@@ -164,7 +170,7 @@ export default function useDocument() {
 
       setLastSaved(0)
     } catch (error) {
-      console.log("Error renaming document: ", error)
+      console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
       return
     }
@@ -180,9 +186,14 @@ export default function useDocument() {
       // only prevent save for unsaved documents
       tr.setMeta("preventSave", true)
     }
-    editor.view.dispatch(tr)
-    // calling update here manually because editor events are not bound yet
-    onEditorUpdate({ transaction: tr, editor })
+
+    // Only dispatch if editor view is available
+    if (editor.view) {
+      editor.view.dispatch(tr)
+      // calling update here manually because editor events are not bound yet
+      onEditorUpdate({ transaction: tr, editor })
+    }
+
     const content = editor.getJSON()
     setEditor(editor)
     setEditorJSONContent(content)
@@ -252,9 +263,11 @@ export default function useDocument() {
       setLastSaved((last) => last + 10)
     }, 10_000) // update every 10s
     return () => {
-      editor.off("create", onEditorCreate)
-      editor.off("update", onEditorUpdate)
-      editor.off("destroy", onEditorDestroy)
+      if (editor) {
+        editor.off("create", onEditorCreate)
+        editor.off("update", onEditorUpdate)
+        editor.off("destroy", onEditorDestroy)
+      }
       document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)
       clearInterval(interval)
       if (timeoutRef.current) {

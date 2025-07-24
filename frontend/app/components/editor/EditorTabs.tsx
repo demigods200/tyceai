@@ -44,7 +44,6 @@ export default function EditorTabs() {
       onValueChange={(tabId) => {
         const tab = tabs.find((t) => t.id === tabId)
         if (tab) {
-          console.log("EditorTabs onValueChange setting currentTab to ", tab)
           switchTab(tab)
         }
       }}>

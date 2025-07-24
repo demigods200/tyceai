@@ -16,7 +16,6 @@ export default function useTabs() {
    */
   function openNewTab(switchMode = true) {
     const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
-    console.log("openNewTab", tab)
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
     updateSearch(undefined, searchParams, switchMode)
@@ -27,7 +26,6 @@ export default function useTabs() {
    */
   async function openById(documentId: string, switchMode = true) {
     try {
-      console.log("openById", documentId, switchMode)
       const metadata = await getDocumentMetadata(documentId)
 
       const tab = {
@@ -58,7 +56,6 @@ export default function useTabs() {
   }
 
   function closeTab(tab: Tab) {
-    console.log("closeTab", tab)
     if (currentTab === tab) {
       const index = tabs.indexOf(tab)
       const prevTab = tabs[index - 1]
@@ -84,7 +81,6 @@ export default function useTabs() {
   }
 
   function updateSearch(documentId: string | undefined, params: URLSearchParams, switchMode: boolean) {
-    console.log("updateSearch()", documentId, params, switchMode)
     if (!params.get("mode")) {
       params.set("mode", "editor")
     } else if (params.get("mode") === "chat" && switchMode) {
@@ -105,7 +101,6 @@ export default function useTabs() {
    * by default it's true. We only set it to false when loading initial page
    */
   function switchTab(tab: Tab, switchMode = true) {
-    console.log("switchTab", tab)
     setCurrentTab(tab)
 
     if (location.pathname === "/workspace") {
