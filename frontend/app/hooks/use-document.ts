@@ -59,12 +59,11 @@ export default function useDocument() {
       const documentPath = currentTab?.documentPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
-
-      console.log("uploading to knowledge base in saveDocument! ", currentTab?.documentId)
+      const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
       const { document_id: newDocumentId, file_path: newDocumentPath } = await uploadToKnowledgeBase(
         file,
-        S3Folder.DOCUMENTS,
+        folderPath,
         undefined,
         currentTab?.documentId || undefined,
       )

@@ -180,7 +180,7 @@ export default function FileManager() {
                 disabled={isPending}
                 onClick={() => mutate()}>
                 {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
-                New File
+                New Document
               </Button>
             </PopoverContent>
           </Popover>
