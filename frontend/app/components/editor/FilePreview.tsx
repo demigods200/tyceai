@@ -9,7 +9,7 @@ export default function FilePreview({ documentId }: { documentId: string }) {
   useRename()
 
   // Get file name from tab path (should already be loaded by now)
-  const fileName = currentTab?.documentPath.split("/").at(-1) || "Unknown file"
+  const fileName = currentTab?.documentPath.split("/").at(-1) || "Loading..."
 
   const {
     data,

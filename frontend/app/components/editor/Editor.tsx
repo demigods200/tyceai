@@ -1,3 +1,5 @@
+import { useEffect } from "react"
+import useTabs from "@/hooks/use-tabs"
 import { useTabStore } from "@/stores/tab-store"
 import { useSearchParams } from "react-router"
 
@@ -11,6 +13,13 @@ export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
   const { tabs, currentTab } = useTabStore()
+  const { openById } = useTabs()
+
+  useEffect(() => {
+    if (documentId && !currentTab?.documentId && tabs.length === 0) {
+      openById(documentId, false)
+    }
+  }, [])
 
   if (!documentId && tabs.length === 0) {
     return <BlankTab />
