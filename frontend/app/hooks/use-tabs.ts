@@ -6,15 +6,13 @@ import { toast } from "sonner"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useTabs() {
-  const { tabs, currentTab, isLoading, replaceCurrentTab, setCurrentTab, setTabs, setIsLoading } = useTabStore(
-    (store) => store,
-  )
+  const { tabs, currentTab, replaceCurrentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   /**
-   * Creates a new document tab without creating the document in the DB
+   * Creates a new empty document tab without creating the document in the DB
    */
   function openNewTab(switchMode = true) {
     const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
@@ -28,7 +26,6 @@ export default function useTabs() {
    * Opens an existing document by fetching its metadata first
    */
   async function openById(documentId: string, switchMode = true) {
-    setIsLoading(true)
     try {
       console.log("openById", documentId, switchMode)
       const metadata = await getDocumentMetadata(documentId)
@@ -46,14 +43,18 @@ export default function useTabs() {
       // Fallback: open new tab
       openNewTab(switchMode)
       toast.error("Failed to fetch document!")
-    } finally {
-      setIsLoading(false)
     }
   }
 
-  function openInPlace(documentId: string) {
-    replaceCurrentTab(documentId)
-    setSearchParams((params) => updateSearch(documentId, params, false))
+  async function openInPlace(documentId: string) {
+    try {
+      const metadata = await getDocumentMetadata(documentId)
+      replaceCurrentTab(documentId, metadata.virtual_path)
+      setSearchParams((params) => updateSearch(documentId, params, false))
+    } catch (error) {
+      console.error("Failed to fetch document metadata:", error)
+      toast.error("Failed to fetch document!")
+    }
   }
 
   function closeTab(tab: Tab) {
@@ -105,7 +106,6 @@ export default function useTabs() {
    */
   function switchTab(tab: Tab, switchMode = true) {
     console.log("switchTab", tab)
-    setIsLoading(true)
     setCurrentTab(tab)
 
     if (location.pathname === "/workspace") {
@@ -115,11 +115,6 @@ export default function useTabs() {
       updateSearch(tab.documentId, params, switchMode)
       navigate({ pathname: "/workspace", search: params.toString() })
     }
-
-    // Use setTimeout to ensure search params have updated before setting isLoading to false
-    setTimeout(() => {
-      setIsLoading(false)
-    }, 0)
   }
 
   function closeOther(tab: Tab) {

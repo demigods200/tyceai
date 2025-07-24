@@ -43,7 +43,7 @@ export default function useDocument() {
   const saveDocument = async (contentString: string) => {
     if (isSaving) return
     setIsSaving(true)
-    const { currentTab } = useTabStore.getState()
+    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
     let force = true
 
@@ -69,7 +69,7 @@ export default function useDocument() {
         currentTab?.documentId || undefined,
       )
       if (currentTab) {
-        replaceCurrentTab(newDocumentId)
+        replaceCurrentTab(newDocumentId, newDocumentPath)
         const params = new URLSearchParams(location.search)
         params.set("documentId", newDocumentId)
         setSearchParams(params, { replace: true })
@@ -86,6 +86,7 @@ export default function useDocument() {
 
   async function loadDocument() {
     setDocumentStatus(undefined)
+    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
     // Only clear editor if we're sure this is a new document (no documentId and no currentTab)
     if (!currentTab?.documentId) {
@@ -243,7 +244,7 @@ export default function useDocument() {
       if (!currentTab?.documentPath.endsWith(`.${TyceFile.Document}`)) {
         console.error("documentPath in useDocument() DOESN'T END WITH .tc!!!")
       }
-      return
+      // return
     }
 
     initDocument()

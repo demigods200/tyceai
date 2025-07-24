@@ -10,14 +10,13 @@ import TiptapEditor from "./TiptapEditor"
 export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
-  const { tabs, currentTab, isLoading } = useTabStore()
+  const { tabs, currentTab } = useTabStore()
 
   console.log("Editor.tsx", {
     documentId,
     currentTabId: currentTab?.id,
     currentTabDocumentId: currentTab?.documentId,
     currentTabPath: currentTab?.documentPath,
-    isLoading,
     totalTabs: tabs.length,
   })
 
@@ -57,7 +56,6 @@ export default function Editor() {
       documentId,
       currentTabDocumentId: currentTab?.documentId,
       currentTabPath: currentTab?.documentPath,
-      isLoading,
     })
     return (
       <div className="flex items-center justify-center h-full">
