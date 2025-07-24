@@ -1,4 +1,4 @@
-import { getDocumentMetadata, S3Folder } from "@/services/allServices"
+import { getDocumentMetadata } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -6,25 +6,16 @@ import { toast } from "sonner"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useTabs() {
-  const { tabs, currentTab, replaceTab, setCurrentTab, setTabs } = useTabStore((store) => store)
+  const { tabs, currentTab, replaceCurrentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   /**
-   * Creates a new document tab without creating the document in the DB
+   * Creates a new empty document tab without creating the document in the DB
    */
   function openNewTab(switchMode = true) {
     const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
-    setTabs(tabs.concat([tab]))
-    switchTab(tab, switchMode)
-  }
-
-  /**
-   * Opens an existing document tab with known path
-   */
-  function openTab(documentId: string, documentPath: string, switchMode = true) {
-    const tab = { id: crypto.randomUUID(), documentId, documentPath }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
   }
@@ -35,7 +26,15 @@ export default function useTabs() {
   async function openById(documentId: string, switchMode = true) {
     try {
       const metadata = await getDocumentMetadata(documentId)
-      openTab(documentId, metadata.virtual_path, switchMode)
+
+      const tab = {
+        id: crypto.randomUUID(),
+        documentId,
+        documentPath: metadata.virtual_path,
+      }
+
+      setTabs(tabs.concat([tab]))
+      switchTab(tab, switchMode)
     } catch (error) {
       console.error("Failed to fetch document metadata:", error)
       // Fallback: open new tab
@@ -44,11 +43,15 @@ export default function useTabs() {
     }
   }
 
-  function openInPlace(documentId: string) {
-    replaceTab(documentId)
-    const params = new URLSearchParams(searchParams)
-    updateSearch(documentId, params, false)
-    navigate({ pathname: "/workspace", search: params.toString() })
+  async function openInPlace(documentId: string) {
+    try {
+      const metadata = await getDocumentMetadata(documentId)
+      replaceCurrentTab(documentId, metadata.virtual_path)
+      setSearchParams((params) => updateSearch(documentId, params, false))
+    } catch (error) {
+      console.error("Failed to fetch document metadata:", error)
+      toast.error("Failed to fetch document!")
+    }
   }
 
   function closeTab(tab: Tab) {
@@ -61,11 +64,11 @@ export default function useTabs() {
       } else if (prevTab) {
         switchTab(prevTab)
       } else {
+        setCurrentTab(undefined)
         setSearchParams((params) => {
           params.delete("documentId")
           return params
         })
-        setCurrentTab(undefined)
       }
     }
     setTabs(tabs.filter((t) => t !== tab))
@@ -73,6 +76,7 @@ export default function useTabs() {
 
   function closeAll() {
     setTabs([])
+    setCurrentTab(undefined)
   }
 
   function updateSearch(documentId: string | undefined, params: URLSearchParams, switchMode: boolean) {
@@ -95,10 +99,9 @@ export default function useTabs() {
    * @param switchMode decides whether we should change mode to focus editor or not
    * by default it's true. We only set it to false when loading initial page
    */
-  function switchTab(tab: Tab | string, switchMode = true) {
-    if (typeof tab === "string") {
-      tab = tabs.find((t) => t.id === tab)!
-    }
+  function switchTab(tab: Tab, switchMode = true) {
+    setCurrentTab(tab)
+
     if (location.pathname === "/workspace") {
       setSearchParams((params) => updateSearch(tab.documentId, params, switchMode))
     } else {
@@ -106,7 +109,6 @@ export default function useTabs() {
       updateSearch(tab.documentId, params, switchMode)
       navigate({ pathname: "/workspace", search: params.toString() })
     }
-    setCurrentTab(tab)
   }
 
   function closeOther(tab: Tab) {
@@ -117,7 +119,6 @@ export default function useTabs() {
 
   return {
     openNewTab,
-    openTab,
     openById,
     openInPlace,
     closeTab,

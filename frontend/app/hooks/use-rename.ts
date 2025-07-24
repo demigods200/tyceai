@@ -8,7 +8,7 @@ import apiClient from "@/lib/ky"
 export default function useRename() {
   const queryClient = useQueryClient()
 
-  const replaceTab = useTabStore((store) => store.replaceTab)
+  const replaceCurrentTab = useTabStore((store) => store.replaceCurrentTab)
   const [searchParams] = useSearchParams()
   let documentId = searchParams.get("documentId") ?? ""
 
@@ -31,7 +31,7 @@ export default function useRename() {
     }
 
     // Instantly update tab path
-    replaceTab(documentId, newDocumentPath)
+    replaceCurrentTab(documentId, newDocumentPath)
 
     try {
       await apiClient.post("kb-document/rename", {
@@ -42,7 +42,7 @@ export default function useRename() {
       })
     } catch (error) {
       // Revert if rename fails
-      replaceTab(documentId, currentPath)
+      replaceCurrentTab(documentId, currentPath)
       console.error("Error renaming document: ", error)
       return
     }

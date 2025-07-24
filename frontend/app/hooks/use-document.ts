@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import {
   getDocumentDownloadUrl,
-  getDocumentMetadata,
   renameDocument as renameDocumentService,
   S3Folder,
   uploadToKnowledgeBase,
@@ -34,22 +33,22 @@ export default function useDocument() {
   const setDocumentStatus = useEditorStore((state) => state.setDocumentStatus)
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
-  const replaceTab = useTabStore((store) => store.replaceTab)
-  const tabs = useTabStore((store) => store.tabs)
-  const { openTab } = useTabs()
+  const replaceCurrentTab = useTabStore((store) => store.replaceCurrentTab)
+  const currentTab = useTabStore((store) => store.currentTab)
+  const { openById } = useTabs()
 
   const [searchParams, setSearchParams] = useSearchParams()
-  let documentId = searchParams.get("documentId") ?? ""
+  const documentId = searchParams.get("documentId") ?? ""
 
   const saveDocument = async (contentString: string) => {
     if (isSaving) return
     setIsSaving(true)
-    const { currentTab } = useTabStore.getState()
+    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
     let force = true
 
     // lazy initialize document
-    if (!documentId) {
+    if (!currentTab?.documentId) {
       force = false
       const newDocumentName = "New Document." + TyceFile.Document
       sessionStorage.setItem("initialSave", "true")
@@ -60,22 +59,22 @@ export default function useDocument() {
       const documentPath = currentTab?.documentPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
+      const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
       const { document_id: newDocumentId, file_path: newDocumentPath } = await uploadToKnowledgeBase(
         file,
-        S3Folder.DOCUMENTS,
+        folderPath,
         undefined,
-        documentId || undefined,
+        currentTab?.documentId || undefined,
       )
       if (currentTab) {
-        replaceTab(newDocumentId)
+        replaceCurrentTab(newDocumentId, newDocumentPath)
         const params = new URLSearchParams(location.search)
         params.set("documentId", newDocumentId)
         setSearchParams(params, { replace: true })
       } else {
-        openTab(newDocumentId, newDocumentPath)
+        openById(newDocumentId)
       }
-      documentId = newDocumentId
       setLastSaved(0)
     } catch (error) {
       console.log(error)
@@ -86,9 +85,15 @@ export default function useDocument() {
 
   async function loadDocument() {
     setDocumentStatus(undefined)
-    if (!documentId) {
-      editor?.commands.setContent("", true)
-      editor?.view.updateState(EditorState.create(editor.state))
+    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
+
+    // Only clear editor if we're sure this is a new document (no documentId and no currentTab)
+    if (!currentTab?.documentId) {
+      // Only clear if we don't have a tab or the tab doesn't have a documentId
+      if (!currentTab || !currentTab.documentId) {
+        editor?.commands.setContent("", true)
+        editor?.view.updateState(EditorState.create(editor.state))
+      }
       return
     }
 
@@ -96,17 +101,6 @@ export default function useDocument() {
     if (sessionStorage.getItem("initialSave")) {
       status = "loading"
       sessionStorage.removeItem("initialSave")
-    }
-
-    if (tabs.length === 0) {
-      try {
-        const metadata = await getDocumentMetadata(documentId)
-        openTab(documentId, metadata.virtual_path, false)
-      } catch (error) {
-        console.error("Failed to fetch document metadata:", error)
-        setDocumentStatus({ status: "error", message: "Cannot find document metadata." })
-        return
-      }
     }
 
     setDocumentStatus({
@@ -118,7 +112,7 @@ export default function useDocument() {
 
     try {
       // Get presigned URL and fetch content directly from S3
-      const { url } = await getDocumentDownloadUrl(documentId)
+      const { url } = await getDocumentDownloadUrl(currentTab?.documentId)
       const documentResponse = await ky(url)
 
       if (documentResponse.ok) {
@@ -130,18 +124,21 @@ export default function useDocument() {
       let message = "There was some issue while loading document"
       if (error instanceof HTTPError) {
         if (error.response.status === 404) {
-          const fileName = tabs
-            .find((tab) => tab.documentId === documentId)
-            ?.documentPath?.split("/")
-            .at(-1)
-          message = `Cannot find document with ID ${fileName}`
+          const fileName = currentTab?.documentPath?.split("/").at(-1)
+          message = `Cannot find document ${fileName || currentTab?.documentId}`
         }
       }
       setDocumentStatus({ status: "error", message })
     } finally {
       // Always set content (either loaded or empty) and finish loading
-      editor?.commands.setContent(documentContent, true)
-      editor?.view.updateState(EditorState.create(editor.state))
+      if (editor?.commands) {
+        editor.commands.setContent(documentContent, true)
+      }
+
+      // Only update state if editor and its view are available
+      if (editor?.view && editor.state) {
+        editor.view.updateState(EditorState.create(editor.state))
+      }
 
       setDocumentStatus({ status: "loaded" })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
@@ -154,28 +151,22 @@ export default function useDocument() {
       console.error("documentId does not exist yet")
       return
     }
+    const currentVirtualPath = e.detail.tab.documentPath
+    const pathParts = currentVirtualPath.split("/")
+    pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
+    const newVirtualPath = pathParts.join("/")
+    replaceCurrentTab(e.detail.tab.documentId, newVirtualPath)
 
     try {
-      const currentVirtualPath = e.detail.tab.documentPath
-      const pathParts = currentVirtualPath.split("/")
-      pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
-      const newVirtualPath = pathParts.join("/")
-
-      try {
-        await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
-        replaceTab(e.detail.tab.documentId, newVirtualPath)
-      } catch (error) {
-        console.error("Error renaming document: ", error)
-        toast.error("Failed to rename document")
-        return
-      }
-
-      setLastSaved(0)
+      await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
     } catch (error) {
-      console.log("Error renaming document: ", error)
+      console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
+      replaceCurrentTab(e.detail.tab.documentId, currentVirtualPath)
       return
     }
+
+    setLastSaved(0)
 
     // No need to update search params since we're using document IDs
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
@@ -188,9 +179,14 @@ export default function useDocument() {
       // only prevent save for unsaved documents
       tr.setMeta("preventSave", true)
     }
-    editor.view.dispatch(tr)
-    // calling update here manually because editor events are not bound yet
-    onEditorUpdate({ transaction: tr, editor })
+
+    // Only dispatch if editor view is available
+    if (editor.view) {
+      editor.view.dispatch(tr)
+      // calling update here manually because editor events are not bound yet
+      onEditorUpdate({ transaction: tr, editor })
+    }
+
     const content = editor.getJSON()
     setEditor(editor)
     setEditorJSONContent(content)
@@ -252,19 +248,21 @@ export default function useDocument() {
       setLastSaved((last) => last + 10)
     }, 10_000) // update every 10s
     return () => {
-      editor.off("create", onEditorCreate)
-      editor.off("update", onEditorUpdate)
-      editor.off("destroy", onEditorDestroy)
+      if (editor) {
+        editor.off("create", onEditorCreate)
+        editor.off("update", onEditorUpdate)
+        editor.off("destroy", onEditorDestroy)
+      }
       document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)
       clearInterval(interval)
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current)
       }
     }
-  }, [documentId])
+  }, [currentTab?.documentId, currentTab?.id])
 
   return {
-    documentId,
+    documentId: currentTab?.documentId,
     documentStatus,
     isSaving,
     saveDocument,

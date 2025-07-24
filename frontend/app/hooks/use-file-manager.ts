@@ -82,11 +82,17 @@ export function useFileManager({
   const sorter = useCallback(
     function (files: S3File[] = []) {
       return files.sort((a, b) => {
+        // Prioritize folders over files
         if (a.isFolder && !b.isFolder) {
           return -1
         }
-        if (sort.updateDate && sortByUpdateDate(a, b, sort.updateDate)) {
-          return -1
+        if (!a.isFolder && b.isFolder) {
+          return 1
+        }
+
+        // Both are folders or both are files, sort by selected criteria
+        if (sort.updateDate) {
+          return sortByUpdateDate(a, b, sort.updateDate) ? -1 : 1
         }
         if (sort.name) {
           return sortByName(a, b, sort.name)
