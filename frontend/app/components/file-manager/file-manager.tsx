@@ -58,7 +58,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { openTab, openById } = useTabs()
+  const { openById } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
       path: currentPath,
@@ -71,7 +71,7 @@ export default function FileManager() {
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const { document_id, file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
-      openTab(document_id, file_path)
+      openById(document_id)
     },
   })
 
@@ -322,7 +322,7 @@ export default function FileManager() {
                     } else if (file.name.endsWith(".docx")) {
                       openDocxFile({ documentId: file.documentId, filePath: file.path })
                     } else {
-                      openTab(file.documentId, file.path)
+                      openById(file.documentId)
                     }
                   }}
                   onClick={(e) => {

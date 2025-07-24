@@ -1,28 +1,15 @@
-import { useEffect } from "react"
 import useRename from "@/hooks/use-rename"
-import useTabs from "@/hooks/use-tabs"
-import { getDocumentDownloadUrl, getDocumentMetadata } from "@/services/allServices"
+import { getDocumentDownloadUrl } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
 export default function FilePreview({ documentId }: { documentId: string }) {
-  const { tabs } = useTabStore()
-  const { openTab } = useTabs()
-  // initialize rename event listener for non-tc files
+  const { currentTab } = useTabStore()
   useRename()
 
-  const {
-    data: metadata,
-    isLoading: isLoadingMetadata,
-    error: metadataError,
-  } = useQuery({
-    queryKey: ["document-metadata", documentId],
-    queryFn: () => getDocumentMetadata(documentId),
-    enabled: Boolean(documentId),
-  })
-
-  const fileName = metadata?.virtual_path.split("/").at(-1) || "Unknown file"
+  // Get file name from tab path (should already be loaded by now)
+  const fileName = currentTab?.documentPath.split("/").at(-1) || "Unknown file"
 
   const {
     data,
@@ -35,9 +22,7 @@ export default function FilePreview({ documentId }: { documentId: string }) {
   })
 
   const ErrorComponent = (
-    <div
-      className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
-      aria-describedby="">
+    <div className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20">
       <div className="absolute inset-0" />
       <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
         <IconCircleX />
@@ -46,17 +31,9 @@ export default function FilePreview({ documentId }: { documentId: string }) {
     </div>
   )
 
-  useEffect(() => {
-    if (tabs.length === 0 && metadata) {
-      openTab(documentId, metadata.virtual_path, false)
-    }
-  }, [metadata])
-
-  if (isLoadingMetadata || isLoadingPreview) {
+  if (isLoadingPreview) {
     return (
-      <div
-        className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20"
-        aria-describedby="">
+      <div className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20">
         <div className="absolute inset-0" />
         <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
           <IconLoader2 className="animate-spin" />
@@ -77,7 +54,8 @@ export default function FilePreview({ documentId }: { documentId: string }) {
         className="w-full min-h-[100%]"
         src={data?.url}
         title={`Preview: ${fileName}`}
-        aria-label={`File preview of ${fileName}`}>
+        aria-label={`File preview of ${fileName}`}
+        allow="fullscreen">
         {ErrorComponent}
       </iframe>
     )
@@ -91,7 +69,8 @@ export default function FilePreview({ documentId }: { documentId: string }) {
         className="w-[100cqi] min-h-full"
         src={officeViewer + encodeURIComponent(data?.url ?? "")}
         title={`Preview: ${fileName}`}
-        aria-label={`File preview of ${fileName}`}>
+        aria-label={`File preview of ${fileName}`}
+        allow="fullscreen">
         {ErrorComponent}
       </iframe>
     </div>

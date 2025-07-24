@@ -10,26 +10,62 @@ import TiptapEditor from "./TiptapEditor"
 export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
-  const { tabs, currentTab } = useTabStore()
+  const { tabs, currentTab, isLoading } = useTabStore()
 
-  let Component = (
-    <div className="flex flex-col h-full relative editor">
-      <TiptapEditor />
-      <AIEditNavigation />
-    </div>
-  )
+  console.log("Editor.tsx", {
+    documentId,
+    currentTabId: currentTab?.id,
+    currentTabDocumentId: currentTab?.documentId,
+    currentTabPath: currentTab?.documentPath,
+    isLoading,
+    totalTabs: tabs.length,
+  })
 
   if (!documentId && tabs.length === 0) {
-    Component = <BlankTab />
+    return <BlankTab />
   }
 
-  if (documentId && currentTab?.documentPath && !currentTab.documentPath.endsWith(`.${TyceFile.Document}`)) {
-    Component = (
+  // Ensure we have consistent state before rendering
+  const shouldShowFilePreview =
+    documentId &&
+    currentTab?.documentId === documentId &&
+    currentTab?.documentPath &&
+    !currentTab.documentPath.endsWith(`.${TyceFile.Document}`)
+
+  const shouldShowTiptapEditor =
+    (documentId &&
+      currentTab?.documentId === documentId &&
+      currentTab?.documentPath &&
+      currentTab.documentPath.endsWith(`.${TyceFile.Document}`)) ||
+    (!documentId && currentTab && !currentTab.documentId)
+
+  if (shouldShowFilePreview) {
+    return (
       <div className="relative h-full">
         <FilePreview documentId={documentId} />
       </div>
     )
+  } else if (shouldShowTiptapEditor) {
+    return (
+      <div className="flex flex-col h-full relative editor">
+        <TiptapEditor />
+        <AIEditNavigation />
+      </div>
+    )
+  } else {
+    console.log("Waiting for consistent state...", {
+      documentId,
+      currentTabDocumentId: currentTab?.documentId,
+      currentTabPath: currentTab?.documentPath,
+      isLoading,
+    })
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-2"></div>
+          <p>Waiting for consistent state...</p>
+        </div>
+      </div>
+    )
   }
-
-  return Component
 }

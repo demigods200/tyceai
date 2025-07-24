@@ -38,7 +38,16 @@ export default function EditorTabs() {
   }, [])
 
   return (
-    <Tabs className="flex-1" value={currentTab?.id ?? ""} onValueChange={switchTab}>
+    <Tabs
+      className="flex-1"
+      value={currentTab?.id ?? ""}
+      onValueChange={(tabId) => {
+        const tab = tabs.find((t) => t.id === tabId)
+        if (tab) {
+          console.log("EditorTabs onValueChange setting currentTab to ", tab)
+          switchTab(tab)
+        }
+      }}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
           const fileName = tab.documentPath?.split("/").at(-1) ?? "New Document.tc"
