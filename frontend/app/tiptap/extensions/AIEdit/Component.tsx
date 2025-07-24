@@ -31,6 +31,7 @@ export default function Component(props: NodeViewProps) {
   return (
     <NodeViewWrapper
       tabIndex={0}
+      data-testid="edit-tool-preview"
       id={node.attrs["data-ai-edit-id"]}
       className={cn(
         "group relative border border-transparent scroll-mb-40 scroll-mt-48 transition-all z-0 [&_br.ProseMirror-trailingBreak]:hidden @container",
@@ -98,6 +99,7 @@ export default function Component(props: NodeViewProps) {
           )}>
           <Button
             variant="ghost"
+            data-testid="edit-tool-reject"
             className="tracking-tight text-[#EC6060] border border-[#F8D2D2] text-xs bg-white hover:bg-red-600 hover:text-white px-2 py-0 h-6 gap-1 [&_svg]:size-4"
             onClick={() => {
               const tr = rejectAIEdit(editor, getPos(), editor.state.tr)
@@ -108,6 +110,7 @@ export default function Component(props: NodeViewProps) {
           </Button>
           <Button
             variant="ghost"
+            data-testid="edit-tool-accept"
             className="tracking-tight bg-[#DFF7DF] text-[#3D663D] text-xs hover:bg-green-600 hover:text-white px-2 py-0 h-6 gap-1 [&_svg]:size-4"
             onClick={() => {
               const tr = acceptAIEdit(editor, getPos(), editor.state.tr)
