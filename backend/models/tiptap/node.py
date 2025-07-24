@@ -136,9 +136,9 @@ class Paragraph(CustomModel):
 
 class ListItem(CustomModel):
     class Attrs(BlockStyleAttrs):
-        absoluteLeftIndent: float | int = Field(default=0)
-        absoluteRightIndent: float | int = Field(default=0)
-        absoluteFirstLineIndent: float | int = Field(default=None)
+        absoluteLeftIndent: float | int | None = Field(default=None)
+        absoluteRightIndent: float | int | None = Field(default=None)
+        absoluteFirstLineIndent: float | int | None = Field(default=None)
 
     type: Literal["listItem"] = Field(default="listItem")
     attrs: Attrs = Field(default=Attrs())
@@ -164,7 +164,7 @@ class ListItem(CustomModel):
         """
         Convert absolute indentation to relative
         """
-        self.attrs.firstLineIndent = self.attrs.absoluteFirstLineIndent - absolute_first_line
+        self.attrs.firstLineIndent = (self.attrs.absoluteFirstLineIndent or 0) - absolute_first_line
         absolute_first_line += self.attrs.leftIndent or 0
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
