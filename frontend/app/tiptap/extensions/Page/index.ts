@@ -11,7 +11,7 @@ declare module "@tiptap/core" {
        * Update page margins
        * @example editor.commands.setMarkAndAttr()
        */
-      updatePadding: (padding: Record<string, any>) => ReturnType
+      updatePadding: (padding: Record<string, number>) => ReturnType
     }
   }
 }

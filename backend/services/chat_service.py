@@ -20,8 +20,11 @@ from config import settings
 from db.models import Chat, ChatMessage, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
+from utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
@@ -30,19 +33,18 @@ from utils.users import SupabaseUser
 logger = logging.getLogger(__name__)
 
 EDIT_SYS_PROMPT = """
-You will be given a task to create or update document content.
-
-Think thoroughly before creating edits for the document.
-
-DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
-
-If user gives you any document as reference, Make sure to copy everything from given reference.
-
-DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
-
-DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
-
-IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
+- You will be given a task to create or update document content.
+- You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
+- DO NOT generate text without tag. Always wrap text in some tag.
+- You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
+- Think thoroughly before creating edits for the document.
+- DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+- If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
+- DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
+- DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
+- IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
+- BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
+- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
 """.strip()
 
 
@@ -120,7 +122,7 @@ class ChatService:
 </attachments>
 {%- endif %}
 {%- if document_context %}
-<current_document path="{{document_context.filepath}}">
+<current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
     {{ document_context.html_content }}
 </current_document>
 {%- endif %}
@@ -159,10 +161,11 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
-                if msg.document_name and msg.document_context:
+            if not added_context and hasattr(msg, "document") and hasattr(msg, "document_context"):
+                if msg.document and msg.document_context:
                     document_context = {
-                        "filepath": msg.document_name.split("/")[-1],
+                        "id": msg.document_id,
+                        "filepath": msg.document.virtual_path,
                         "html_content": msg.document_context,
                     }
                     added_context = True
@@ -277,12 +280,20 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_url = messages[-1].document_name or ""
+                output.document_id = messages[-1].document_id or NEW_DOCUMENT_ID
+                if output.document_id == NEW_DOCUMENT_ID:
+                    output.document_path = DEFAULT_DOCUMENT_PATH
+
                 for edit in output.edits or []:
-                    if html_doc and edit.content_to_remove == "":
+                    if html_doc is not None and edit.content_to_remove is None:
                         # get old content of node from passed html context
-                        node = html_doc.get_element_by_id(edit.node_id)
-                        edit.content_to_remove = etree.tostring(node).decode().strip()
+                        try:
+                            node = html_doc.get_element_by_id(edit.node_id)
+                            edit.content_to_remove = etree.tostring(node).decode().strip()
+                        except KeyError:
+                            logger.warning(f"Node with ID '{edit.node_id}' not found in HTML document context")
+                            # If node not found, keep content_to_remove as empty string
+                            edit.content_to_remove = ""
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:
@@ -414,7 +425,7 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                document_name=chat_request.document_name,
+                document_id=chat_request.document_id,
                 document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
@@ -428,7 +439,7 @@ class ChatService:
                 .where(ChatMessage.chat_id == chat_id)
                 .order_by(ChatMessage.created_at)
                 .options(
-                    joinedload(ChatMessage.chat)
+                    joinedload(ChatMessage.chat), joinedload(ChatMessage.document)
                 )  # Re-join chat to get potentially updated chat attributes like name
             )
             result = await session.scalars(stmt)
@@ -545,15 +556,14 @@ Title:"""
 
                 # TODO: refactor image extraction to be done during Ingestion to KB instead
                 # Download PDF from S3
-                s3_key = f"{self.current_user.id}/{file_path.lstrip(' / ')}"
+                s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"])
                 s3_obj = bucket.Object(s3_key).get()
 
                 pdf_bytes = s3_obj["Body"].read()
-                logger.info(f"Extracting images from PDF: {file_path}")
                 filename = file_path.split("/")[-1]
                 images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
                 # Save each image to a temp S3 folder under the user id and populate pdf_images
-                temp_folder = f"{self.current_user.id}/temp/{file_name}/"
+                temp_folder = f"{S3Folder.MISC}/temp/{file_name}/"
                 image_paths = []
                 for idx, img_bytes in enumerate(images):
                     image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"

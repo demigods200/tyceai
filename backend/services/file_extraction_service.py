@@ -73,7 +73,7 @@ class FileExtraction:
             if file_ext in self.non_convertible_extensions:
                 document_markdown = file_content.decode("utf-8")
 
-            elif file_ext == f".{TyceFile.Document}" or file_ext == f".{TyceFile.DocumentTemplate}":
+            elif file_ext == f".{TyceFile.Document}":
                 try:
                     if file_content:
                         tiptap_json = json.loads(file_content.decode("utf-8"))
@@ -139,7 +139,7 @@ class FileExtraction:
             if file_ext in self.non_convertible_extensions:
                 document_html = file_content.decode("utf-8")
 
-            elif file_ext == f".{TyceFile.Document}" or file_ext == f".{TyceFile.DocumentTemplate}":
+            elif file_ext == f".{TyceFile.Document}":
                 try:
                     tiptap_json = json.loads(file_content.decode("utf-8"))
                     document = Document.model_validate(tiptap_json)

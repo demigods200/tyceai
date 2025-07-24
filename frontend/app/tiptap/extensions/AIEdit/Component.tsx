@@ -37,11 +37,10 @@ export default function Component(props: NodeViewProps) {
         "peer",
         "hover:not-[peer:hover]:z-20",
         "focus-within:z-1 focus-within:border-primary focus-visible:ring-transparent",
-        !showInline && "-mx-4",
         !isTableCell && "my-2 rounded-2xl ",
         isTableCell && "min-h-full",
         showInline && "border-neutral-300 hover:rounded-br-none focus-within:rounded-br-none",
-        isListItem && "inline-block max-w-full",
+        isListItem && "max-w-full",
       )}>
       {showInline ? (
         <div

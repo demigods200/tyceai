@@ -1,6 +1,7 @@
 import logging
 from datetime import datetime, timezone
 from io import BytesIO
+from pathlib import Path
 from typing import Annotated
 
 import boto3
@@ -74,14 +75,15 @@ async def upload_onboarding_documents(db_user):
         endpoint_url=settings.s3_endpoint,
     )
     bucket = settings.s3_bucket_name
-    onboarding_prefix = "onboarding/"
-    user_id = str(db_user.id)
+    onboarding_prefix = f"{S3Folder.MISC.value}/onboarding/"
+    user_id = db_user.id
     kb_service = KnowledgeBaseService()
 
     response = s3_client.list_objects_v2(Bucket=bucket, Prefix=onboarding_prefix)
 
     if "Contents" not in response:
         logger.error("No onboarding files found in S3")
+        sentry_sdk.capture_exception("No onboarding files found in S3")
         return
 
     for obj in response["Contents"]:
@@ -94,22 +96,20 @@ async def upload_onboarding_documents(db_user):
         file_content = response["Body"].read()
         filename = key.split("/")[-1]
         relative_path = key[len(onboarding_prefix) :]
-        # The path argument should be the folder path (relative to user root, without filename)
-        if "/" in relative_path:
-            path = f"{S3Folder.DOCUMENTS.value}/" + "/".join(relative_path.split("/")[:-1])
-        else:
-            path = f"{S3Folder.DOCUMENTS.value}"
+        folder_path = Path(S3Folder.DOCUMENTS.value) / relative_path
 
         upload_file = UploadFile(filename=filename, file=BytesIO(file_content))
 
         try:
-            await kb_service.upload_and_ingest_document(
+            document_id, virtual_path = await kb_service.upload_and_ingest_document(
+                document_id=None,
                 user_id=user_id,
-                force=True,
-                path=path,
+                folder_path=folder_path,
                 file=upload_file,
             )
-            logger.info(f"Uploaded and scheduled ingestion for onboarding file: {key} -> {user_id}/{path}/{filename}")
+            logger.info(
+                f"Uploaded and scheduled ingestion for onboarding file: {key} -> {document_id} ({virtual_path})"
+            )
         except Exception as e:
             logger.error(f"Failed to upload/ingest onboarding file {key} for user {user_id}: {e}", exc_info=True)
 

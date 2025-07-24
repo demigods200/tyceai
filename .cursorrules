@@ -1,7 +1,6 @@
 <context-about-project>
-I have a monorepo project with a Next.js in /frontend folder and a Python 3.12 FastAPI in /backend folder.
-Frontend uses App Router, Javascript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication. Authentication supports email and Google auth.
-Frontend is deployed on Vercel.
+I have a monorepo project with a React Router framework in /frontend folder and a Python 3.12 FastAPI in /backend folder.
+Frontend uses Typescript, Tailwind CSS, Shadcn UI, and Supabase Auth for authentication. Authentication supports email and Google auth. Frontend is deployed on DigitalOcean App Platform.
 Backend uses `uv` as package manager, FastAPI with Pydantic, SQLAlchemy for database ORM, pgvector extension for vector search, I write API tests with Postman.
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed PostgreSQL deployed on DigitalOcean, object storage is on AWS S3. Using Github for code collaboration, Sentry for error tracking and logs, PostHog for product analytics.
 We are early stage startup, there are 2 developers including myself, so I need to be fast but at the same time make reasonable trade-offs between quality and speed, and be aware of the trade-offs.
@@ -11,9 +10,9 @@ We use Stripe for payments, accepting credit cards for a monthly subscription of
 Our application should handle on the scale of 10s of thousands of registered users, and hundreds of active users at any given time.
 
 Some of the core frontend packages used with npm 10.8.2:
-"@tiptap/react": "^2.11.0",
-"next": "^15.3.0",
 "react": "^18.3.1",
+"react-router": "^7.5.3",
+"@tiptap/react": "^2.11.0",
 "tailwindcss": "^4.1.3"
 "radix-ui",
 "zustand": "^5.0.2",
@@ -21,6 +20,10 @@ Some of the core frontend packages used with npm 10.8.2:
 "ky": "^1.7.5"
 "@tanstack/react-query": "^5.72.0"
 "shepherd.js": "^14.5.0",
+"dayjs": "^1.11.13",
+
+Some of the devDependencies:
+"vite": "^6.3.3",
 
 Some of the core backend packages used with uv 0.5.25:
 "boto3>=1.36.11",
@@ -50,14 +53,12 @@ Some of the core backend packages used with uv 0.5.25:
 <coding-instructions>
 Follow these rules when writing code:
 - My local dev environment is on MacOS Sonoma, M2 MacBook Air 15 inch, 16GB RAM
-- Use Javascript instead of Typescript, but some files are implemented in Typescript in our codebase
+- Try to use Typescript instead of Javascript
 - line-length is 120 characters
 - Try to use server components by default and implement client components only when necessary
-- Utilize Next.js Image component for optimized images
 - Use CSS Modules or Tailwind CSS for styling
 - Do not write dark mode for CSS, we only have light mode
 - Implement proper error boundaries
-- Follow Next.js naming conventions for special files
 - Use environment variables for configuration
 - If you are introducing new files, make sure to specify potential file paths within this repository.
 - Try to use double quotes for strings instead of single quotes, and don't use semicolons at the end of the line

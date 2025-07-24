@@ -49,6 +49,7 @@ class GoogleDriveCreds(Base):
 
 
 class KnowledgeBaseDocument(Base):
+    # DEPRECATED TABLE
     __tablename__: str = "knowledge_base_documents"
 
     # TODO: add user_id
@@ -63,6 +64,7 @@ class KnowledgeBaseDocument(Base):
 
 
 class EmbeddingChunk(Base):
+    # DEPRECATED TABLE
     __tablename__: str = "embedding_chunk"
 
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
@@ -94,13 +96,14 @@ class KnowledgeBaseDocumentNew(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True)
 
-    # Virtual path as seen by the user (e.g., "/reports/q1/final.docx" or "/reports/q1/"), s3_key is for actual path
+    # Virtual path is a path as seen by the user in the application
+    # (e.g., "/reports/q1/final.docx" for a file or "/reports/q1/" for a folder as folders should end with "/")
     # note, duplicates are allowed for virtual_path, but not for s3_key
     virtual_path: Mapped[str] = mapped_column(Text, nullable=False)
-    # Actual S3 key where file is stored (/<user_id>/documents/<id>), folders end with "/"
-    s3_key: Mapped[str] = mapped_column(Text, nullable=False)
+    # Actual S3 key where file is stored (S3Folder.DOCUMENTS/<id>), folders are not stored in S3 so folders are null
+    s3_key: Mapped[str] = mapped_column(Text, nullable=True)
     # SQL computed column - computed by database
-    is_folder: Mapped[bool] = column_property(func.right(s3_key, 1) == "/")
+    is_folder: Mapped[bool] = column_property(func.right(virtual_path, 1) == "/")
     # ingestion status is null for folders
     ingestion_status: Mapped[IngestionStatus] = mapped_column(
         Enum(IngestionStatus), nullable=True, default=IngestionStatus.pending
@@ -166,7 +169,12 @@ class ChatMessage(Base):
     # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
     #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
     attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
-    document_name: Mapped[str | None] = mapped_column(nullable=True)  # S3 Key
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("knowledge_base_document_new.id", ondelete="SET NULL"), nullable=True
+    )
+    document: Mapped[KnowledgeBaseDocumentNew | None] = relationship(
+        "KnowledgeBaseDocumentNew"
+    )  # set up relationship to access document's virtual_path
     document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
     # TODO: add tool_choice column

@@ -9,15 +9,11 @@ export default function useDownloadFile() {
     ...rest
   } = useMutation({
     mutationFn: downloadFiles,
-    onSuccess(data: Blob, paths: string[]) {
-      const url = URL.createObjectURL(data)
+    onSuccess(data: { blob: Blob; filename: string }, documentIds: string[]) {
+      const url = URL.createObjectURL(data.blob)
       const link = document.createElement("a")
       link.href = url
-      if (paths.length > 1) {
-        link.download = "download.zip"
-      } else {
-        link.download = paths.at(0)?.split("/").at(-1)!
-      }
+      link.download = data.filename
       link.click()
     },
     onError(error) {

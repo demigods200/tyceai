@@ -58,17 +58,17 @@ services:
       - "4566:4566" # LocalStack Gateway
     environment:
       - DEBUG=${DEBUG:-0}
-      - BUCKET_NAME=local-tyce-documents
+      - BUCKET_NAME=tyce-local
       - LOCALSTACK_EXTRA_CORS_ALLOWED_ORIGINS=http://localhost:3000
     healthcheck:
-      test: ["CMD", "awslocal", "s3", "ls", "s3://local-tyce-documents"] # wait for bucket to be synced
+      test: ["CMD", "awslocal", "s3", "ls", "s3://tyce-local"] # wait for bucket to be synced
       interval: 5s
       timeout: 5s
       retries: 5
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
       - ./s3/init:/etc/localstack/init/ready.d
-      - ./s3/local-tyce-documents:/home/local-tyce-documents
+      - ./s3/tyce-local:/home/tyce-local
     network_mode: host
 
 volumes:

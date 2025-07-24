@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { S3Folder } from "@/services/allServices"
 import * as Sentry from "@sentry/react-router"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -11,8 +10,6 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import LoadingOverlay from "@/components/ui/loading-overlay"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
-
-const onboardingDocumentUrl = `${S3Folder.DOCUMENTS}/Get Started.tc`
 
 export default function VerifyForm({ email }: { email: string }) {
   const navigate = useNavigate()
@@ -57,8 +54,7 @@ export default function VerifyForm({ email }: { email: string }) {
       }
 
       localStorage.setItem("onboarding", "true")
-      // Redirect to workspace with onboarding document
-      navigate(`/workspace?mode=both&documentUrl=${encodeURIComponent(onboardingDocumentUrl)}`)
+      navigate("/workspace?mode=both") // onboarding document will be opened in /workspace
     },
     onError: (error) => {
       setLoadingSignup(false)

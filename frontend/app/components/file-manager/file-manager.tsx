@@ -33,8 +33,8 @@ import { toast } from "sonner"
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
+import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
-import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
@@ -58,7 +58,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { openTab } = useTabs()
+  const { openById } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
       path: currentPath,
@@ -68,16 +68,15 @@ export default function FileManager() {
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
-      const fileName = "New Document." + TyceFile.Document
-      const file = new File([content], fileName.replace(".docx", `.${TyceFile.Document}`), { type: "application/json" })
-      const { file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
+      const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
+      const { document_id, file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
-      openTab(file_path)
+      openById(document_id)
     },
   })
 
-  const { openDocxFile, docxPath } = useDocxFile({
-    callback: openTab,
+  const { openDocxFile, docxDocumentId, docxPath } = useDocxFile({
+    callback: openById,
   })
 
   const { download, isDownloading } = useDownloadFile()
@@ -89,8 +88,8 @@ export default function FileManager() {
     },
   })
 
-  function removeFromSelected(path: string) {
-    setSelectedFiles((old) => old.filter((oldPath) => oldPath !== path))
+  function removeFromSelected(documentId: string) {
+    setSelectedFiles((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
 
   return (
@@ -181,7 +180,7 @@ export default function FileManager() {
                 disabled={isPending}
                 onClick={() => mutate()}>
                 {isPending ? <IconLoader2 className="animate-spin" /> : <IconFile />}
-                New File
+                New Document
               </Button>
             </PopoverContent>
           </Popover>
@@ -307,10 +306,10 @@ export default function FileManager() {
             {!isLoading &&
               files.map((file, i) => (
                 <div
-                  key={file.path + file.name}
+                  key={file.documentId}
                   className={cn(
                     "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                    selectedFiles.includes(file.path) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                    selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                   )}
                   onDoubleClick={async (e) => {
                     e.preventDefault()
@@ -321,38 +320,38 @@ export default function FileManager() {
                       setSelectedFiles([])
                       navigate("/files/" + currentPath.slice(1).concat([file.name]).join("/"))
                     } else if (file.name.endsWith(".docx")) {
-                      openDocxFile(file.path)
+                      openDocxFile({ documentId: file.documentId, filePath: file.path })
                     } else {
-                      openTab(file.path)
+                      openById(file.documentId)
                     }
                   }}
                   onClick={(e) => {
                     e.preventDefault()
                     if (!e.shiftKey && !e.metaKey) {
-                      if (selectedFiles.includes(file.path)) {
-                        removeFromSelected(file.path)
+                      if (selectedFiles.includes(file.documentId)) {
+                        removeFromSelected(file.documentId)
                       } else {
-                        setSelectedFiles([file.path])
+                        setSelectedFiles([file.documentId])
                       }
                     }
                     if (e.metaKey) {
-                      if (selectedFiles.includes(file.path)) {
-                        removeFromSelected(file.path)
+                      if (selectedFiles.includes(file.documentId)) {
+                        removeFromSelected(file.documentId)
                       } else {
-                        setSelectedFiles((oldFiles) => oldFiles.concat([file.path]))
+                        setSelectedFiles((oldFiles) => oldFiles.concat([file.documentId]))
                       }
                     }
                     if (e.shiftKey) {
                       const lastSelectedFile = selectedFiles.at(-1)
                       if (lastSelectedFile) {
                         setSelectedFiles((oldFiles) => {
-                          const index = files.findIndex((file) => file.path === lastSelectedFile)
+                          const index = files.findIndex((file) => file.documentId === lastSelectedFile)
                           let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.path))
-                          return oldFiles.concat(fileSlice.map((file) => file.path))
+                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
+                          return oldFiles.concat(fileSlice.map((file) => file.documentId))
                         })
                       } else {
-                        setSelectedFiles([file.path])
+                        setSelectedFiles([file.documentId])
                       }
                     }
                   }}>
@@ -418,15 +417,16 @@ export default function FileManager() {
                             disabled={isDownloading}
                             onClick={(e) => {
                               e.stopPropagation()
-                              download([file.path])
+                              download([file.documentId])
                             }}>
                             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
                             Download
                           </Button>
                         )}
                         <DeleteConfirmation
-                          paths={[file.path]}
-                          handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
+                          documentIds={[file.documentId]}
+                          filenames={[file.name]}
+                          handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
                           <Button
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
                             variant="ghost"
@@ -454,7 +454,12 @@ export default function FileManager() {
               <IconX />
             </Button>
             {selectedFiles.length} item{selectedFiles.length > 1 && "s"} selected
-            <DeleteConfirmation paths={selectedFiles} handleDelete={(paths) => handleDelete(paths, removeFromSelected)}>
+            <DeleteConfirmation
+              documentIds={selectedFiles}
+              filenames={selectedFiles.map(
+                (documentId) => files.find((file) => file.documentId === documentId)?.name || "",
+              )}
+              handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
               <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
                 <IconTrash />
               </Button>
