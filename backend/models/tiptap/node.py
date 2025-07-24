@@ -136,9 +136,9 @@ class Paragraph(CustomModel):
 
 class ListItem(CustomModel):
     class Attrs(BlockStyleAttrs):
-        absoluteLeftIndent: float | int = Field(default=0)
-        absoluteRightIndent: float | int = Field(default=0)
-        absoluteFirstLineIndent: float | int = Field(default=0)
+        absoluteLeftIndent: float | int | None = Field(default=None)
+        absoluteRightIndent: float | int | None = Field(default=None)
+        absoluteFirstLineIndent: float | int | None = Field(default=None)
 
     type: Literal["listItem"] = Field(default="listItem")
     attrs: Attrs = Field(default=Attrs())

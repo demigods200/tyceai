@@ -42,18 +42,20 @@ class DocumentContext:
         level_dict = {}
 
         abstract_num = self.numbering.get_by_id(num_id)
-        if abstract_num is None:
-            raise Exception("Invalid abstract_num")
-        lvl = abstract_num.get_level(level)
-        level_start = self._list_start_context.get(f"{num_id}-{level}", 1)
-        level_start = max(lvl.start, level_start)
+        if abstract_num is not None:
+            lvl = abstract_num.get_level(level)
+            level_start = self._list_start_context.get(f"{num_id}-{level}", 1)
+            level_start = max(lvl.start, level_start)
 
-        list_node = BulletList() if lvl.type == "bullet" else OrderedList()
-        list_node.attrs.type = lvl.format
-        list_node.attrs.start = level_start
+            list_node = BulletList() if lvl.type == "bullet" else OrderedList()
+            list_node.attrs.type = lvl.format
+            list_node.attrs.start = level_start
+            self._list_start_context[f"{num_id}-{level}"] = level_start + 1
+        else:
+            list_node = BulletList()
+            list_node.attrs.type = "none"
+
         level_dict[num_id] = list_node
-
-        self._list_start_context[f"{num_id}-{level}"] = level_start + 1
         self._list_node_cache[level] = level_dict
 
         if level in self._list_level_cache:
