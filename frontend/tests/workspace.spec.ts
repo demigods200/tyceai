@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-test.describe("Chat", () => {
+test.describe("Send Chat Message", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("http://localhost:3000/workspace?mode=chat")
   })
