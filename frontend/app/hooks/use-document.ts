@@ -250,14 +250,6 @@ export default function useDocument() {
       throw Error("Editor is not initialized")
     }
 
-    if (currentTab?.documentId !== documentId) {
-      console.log("documentId mismatch in useDocument()", currentTab, documentId)
-      if (!currentTab?.documentPath.endsWith(`.${TyceFile.Document}`)) {
-        console.error("documentPath in useDocument() DOESN'T END WITH .tc!!!")
-      }
-      // return
-    }
-
     initDocument()
     const interval = setInterval(() => {
       setLastSaved((last) => last + 10)

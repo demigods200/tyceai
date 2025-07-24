@@ -18,7 +18,6 @@ export default function useTabs() {
     const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
-    updateSearch(undefined, searchParams, switchMode)
   }
 
   /**
