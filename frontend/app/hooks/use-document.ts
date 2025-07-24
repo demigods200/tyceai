@@ -151,28 +151,22 @@ export default function useDocument() {
       console.error("documentId does not exist yet")
       return
     }
+    const currentVirtualPath = e.detail.tab.documentPath
+    const pathParts = currentVirtualPath.split("/")
+    pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
+    const newVirtualPath = pathParts.join("/")
+    replaceCurrentTab(e.detail.tab.documentId, newVirtualPath)
 
     try {
-      const currentVirtualPath = e.detail.tab.documentPath
-      const pathParts = currentVirtualPath.split("/")
-      pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
-      const newVirtualPath = pathParts.join("/")
-
-      try {
-        await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
-        replaceCurrentTab(e.detail.tab.documentId, newVirtualPath)
-      } catch (error) {
-        console.error("Error renaming document: ", error)
-        toast.error("Failed to rename document")
-        return
-      }
-
-      setLastSaved(0)
+      await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
     } catch (error) {
       console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
+      replaceCurrentTab(e.detail.tab.documentId, currentVirtualPath)
       return
     }
+
+    setLastSaved(0)
 
     // No need to update search params since we're using document IDs
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
