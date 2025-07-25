@@ -38,8 +38,11 @@ export default function DeleteConfirmation({
       }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent aria-describedby="" onClick={(e) => e.stopPropagation()}>
-        <DialogHeader className="space-y-0">
+      <DialogContent
+        aria-describedby=""
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}>
+        <DialogHeader>
           <DialogTitle>Delete Confirmation</DialogTitle>
           <DialogDescription className="sr-only">Confirm Delete Operations</DialogDescription>
         </DialogHeader>

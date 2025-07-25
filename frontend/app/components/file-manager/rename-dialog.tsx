@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -36,8 +36,29 @@ export default function RenameDialog({
   onPopoverClose,
 }: RenameDialogProps) {
   const [open, setOpen] = useState(false)
-  const [newName, setNewName] = useState(currentName)
+
+  // Extract name and extension for files
+  const getNameAndExtension = (filename: string) => {
+    if (isFolder || !filename.includes(".")) {
+      return { name: filename, extension: "" }
+    }
+    const lastDotIndex = filename.lastIndexOf(".")
+    return {
+      name: filename.substring(0, lastDotIndex),
+      extension: filename.substring(lastDotIndex),
+    }
+  }
+
+  const { name: currentNameWithoutExt, extension } = getNameAndExtension(currentName)
+  const [newName, setNewName] = useState(currentNameWithoutExt)
   const queryClient = useQueryClient()
+
+  // Reset the input when dialog opens
+  useEffect(() => {
+    if (open) {
+      setNewName(currentNameWithoutExt)
+    }
+  }, [open, currentNameWithoutExt])
 
   const { mutate: renameDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
@@ -78,12 +99,14 @@ export default function RenameDialog({
       return
     }
 
-    if (trimmedName === currentName) {
+    if (trimmedName === currentNameWithoutExt) {
       setOpen(false)
       return
     }
 
-    renameDocument(trimmedName)
+    // For files, combine the new name with the original extension
+    const finalName = isFolder || !extension ? trimmedName : trimmedName + extension
+    renameDocument(finalName)
   }
 
   return (
@@ -97,15 +120,20 @@ export default function RenameDialog({
       }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent aria-describedby="" onClick={(e) => e.stopPropagation()}>
-        <DialogHeader className="space-y-0">
+      <DialogContent
+        aria-describedby=""
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}>
+        <DialogHeader>
           <DialogTitle>Rename {isFolder ? "Folder" : "File"}</DialogTitle>
-          {/* <DialogDescription className="sr-only">Confirm Delete Operations</DialogDescription> */}
+          <DialogDescription className="sr-only">Rename {isFolder ? "folder" : "file"} dialog</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid gap-2">
-            <Label htmlFor="name">New name</Label>
+        <form onSubmit={handleSubmit} className="px-4">
+          <div className="grid gap-4 mb-6">
+            <Label htmlFor="name">
+              {isFolder ? "New folder name" : `New name${extension ? ` (${extension} extension will be kept)` : ""}`}
+            </Label>
             <Input
               id="name"
               value={newName}
@@ -113,31 +141,23 @@ export default function RenameDialog({
               placeholder={`Enter ${isFolder ? "folder" : "file"} name`}
               disabled={isPending}
               autoFocus
-              onFocus={(e) => {
-                // Select filename without extension for files
-                if (!isFolder && currentName.includes(".")) {
-                  const lastDotIndex = currentName.lastIndexOf(".")
-                  e.target.setSelectionRange(0, lastDotIndex)
-                } else {
-                  e.target.select()
-                }
-              }}
+              onFocus={(e) => e.target.select()}
             />
           </div>
 
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <DialogClose asChild>
-              <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isPending}>
+              <Button type="button" variant="secondary" onClick={() => setOpen(false)} disabled={isPending}>
                 Cancel
               </Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button type="submit" disabled={isPending || !newName.trim()}>
+              <Button type="submit" variant="primary" disabled={isPending || !newName.trim()}>
                 {isPending ? <IconLoader2 className="animate-spin mr-2" /> : null}
                 Rename
               </Button>
             </DialogClose>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
