@@ -6,7 +6,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const authFile = path.join(__dirname, "../playwright/.auth/user.json")
 
 if (!process.env.TEST_USER_PASSWORD) {
-  throw Error("You need to setup password for test@tyce.ai in your environment variables")
+  throw Error("You need to setup password for test@tyce.ai in `TEST_USER_PASSWORD` environment variables")
 }
 
 setup("Login", async ({ page }) => {

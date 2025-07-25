@@ -1,18 +1,18 @@
 import { expect, test } from "@playwright/test"
 
-test.describe("Send Chat Message", () => {
+test.describe("send chat message", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("http://localhost:3000/workspace?mode=chat")
+    await page.goto("/workspace?mode=chat")
   })
 
-  test("Normal Conversation", async ({ page }) => {
+  test("normal conversation", async ({ page }) => {
     await page.locator("#rich-compose").fill("Hi")
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
     await expect(page.getByTestId("assistant-message")).toBeVisible()
   })
 
-  test("Search", async ({ page }) => {
+  test("search", async ({ page }) => {
     await page.locator("#rich-compose").fill("Do we have any contracts?")
     await page.getByRole("button", { name: "Search" }).click()
     await page.locator("#send-button").click()
@@ -22,12 +22,12 @@ test.describe("Send Chat Message", () => {
   })
 })
 
-test.describe("Generate (From Chat)", () => {
+test.describe("generate (from chat)", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("http://localhost:3000/workspace?mode=chat")
+    await page.goto("/workspace?mode=chat")
   })
 
-  test("Accept Edits", async ({ page }) => {
+  test("accept edits", async ({ page }) => {
     await page.locator("#rich-compose").fill("Can you add an anecdote?")
     await page.getByRole("button", { name: "Generate" }).click()
     await page.locator("#send-button").click()
@@ -40,7 +40,7 @@ test.describe("Generate (From Chat)", () => {
     await expect(page.getByTestId("edit-tool-preview")).toBeHidden()
   })
 
-  test("Reject Edits", async ({ page }) => {
+  test("reject edits", async ({ page }) => {
     await page.locator("#rich-compose").fill("Can you add an anecdote?")
     await page.getByRole("button", { name: "Generate" }).click()
     await page.locator("#send-button").click()
@@ -53,7 +53,7 @@ test.describe("Generate (From Chat)", () => {
     await expect(page.getByTestId("edit-tool-preview")).toBeHidden()
   })
 
-  test("Accept (Multiple) Edits", async ({ page }) => {
+  test("accept (multiple) edits", async ({ page }) => {
     await page.getByRole("button", { name: "Generate" }).click()
 
     // Initial 3 paragraph generation

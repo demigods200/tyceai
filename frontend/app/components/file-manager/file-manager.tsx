@@ -124,6 +124,7 @@ export default function FileManager() {
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
+                  data-testid="upload-folder"
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
                   // @ts-expect-error input element doesn't have types for this
@@ -136,6 +137,7 @@ export default function FileManager() {
               <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start relative">
                 <input
                   type="file"
+                  data-testid="upload-file"
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
                   onChange={(e) => handleFileUpload(e.target.files ?? [], currentPath)}
@@ -147,6 +149,7 @@ export default function FileManager() {
               </Button>
               <Button
                 variant="ghost"
+                data-testid="upload-from-google-drive"
                 className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                 onClick={async () => {
                   if (token) {
@@ -223,6 +226,7 @@ export default function FileManager() {
         {/* Document Table */}
         <div
           {...getRootProps({
+            role: "list",
             className:
               "flex flex-col relative rounded-2xl bg-white py-2 border border-zinc-200 gap-3 focus-visible:outline-none",
           })}>
@@ -306,6 +310,8 @@ export default function FileManager() {
             {!isLoading &&
               files.map((file, i) => (
                 <div
+                  role="listitem"
+                  aria-description={file.name}
                   key={file.documentId}
                   className={cn(
                     "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
@@ -404,6 +410,7 @@ export default function FileManager() {
                         <Button
                           variant="ghost"
                           size="icon"
+                          data-testid="file-options"
                           className="text-[#828282] size-5 px-2"
                           onClick={(e) => e.stopPropagation()}>
                           <IconDots className="size-5" />
@@ -428,6 +435,7 @@ export default function FileManager() {
                           filenames={[file.name]}
                           handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
                           <Button
+                            data-testid="delete-file"
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
                             variant="ghost"
                             disabled={isDownloading}

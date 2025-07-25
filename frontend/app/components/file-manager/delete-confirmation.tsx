@@ -51,7 +51,7 @@ export default function DeleteConfirmation({
             <Button variant="secondary">Cancel</Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button variant="primary" onClick={() => handleDelete(documentIds)}>
+            <Button data-testid="confirm-delete" variant="primary" onClick={() => handleDelete(documentIds)}>
               Delete
             </Button>
           </DialogClose>
