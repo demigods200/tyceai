@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query"
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
+
+// import { ReactQueryDevtools } from "@tanstack/react-query-devtools"
 
 import { getQueryClient } from "@/lib/query-client"
 
@@ -9,7 +10,7 @@ export default function QueryProvider({ children }: { children: React.ReactNode 
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-right" />}
+      {/* import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-right" /> */}
     </QueryClientProvider>
   )
 }

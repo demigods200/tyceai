@@ -60,6 +60,7 @@ export default function EditToolV2({
 
   return (
     <div
+      data-testid="edit-tool-message"
       className={cn(
         "@container flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
         isLast && "min-h-[calc(100dvh_-_350px)]",
@@ -118,6 +119,7 @@ export default function EditToolV2({
 
       {!isStreaming && edits?.length > 0 && (
         <Button
+          data-testid="edit-tool-apply"
           id="apply-edits-button"
           className="ml-auto"
           variant="primary"

@@ -1,6 +1,7 @@
 import { reactRouter } from "@react-router/dev/vite"
 import { sentryReactRouter, type SentryReactRouterBuildOptions } from "@sentry/react-router"
 import tailwindcss from "@tailwindcss/vite"
+import removeAttr from "remove-attr"
 import { defineConfig } from "vite"
 import tsconfigPaths from "vite-tsconfig-paths"
 
@@ -21,7 +22,18 @@ export default defineConfig((config) => ({
   ssr: {
     noExternal: ["html-diff-ts"],
   },
-  plugins: [tailwindcss(), reactRouter(), tsconfigPaths(), sentryReactRouter(sentryConfig, config)],
+  plugins: [
+    tailwindcss(),
+    reactRouter(),
+    tsconfigPaths(),
+    sentryReactRouter(sentryConfig, config),
+    // remove data-testid from production builds
+    process.env.NODE_ENV === "production" &&
+      removeAttr({
+        extensions: ["tsx"],
+        attributes: ["data-testid"],
+      }),
+  ],
   resolve: {
     alias: {
       "@tabler/icons-react": "@tabler/icons-react/dist/esm/icons/index.mjs",
