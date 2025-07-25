@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import instructor
 import litellm
+import sentry_sdk
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
@@ -548,30 +549,45 @@ Title:"""
         pdf_attachments: list[str] = []
         pdf_images: dict[str, list[str]] = {}  # { "pdf_path": ["image_path_1", "image_path_2", ...] }
         text_documents: list[str] = []
+        failed_pdfs: list[str] = []
 
         for doc in kb_docs:
             file_path = doc["file_path"]
             file_name = doc.get("file_name") or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
-                pdf_attachments.append(file_path)
+                try:
+                    pdf_attachments.append(file_path)
 
-                # TODO: refactor image extraction to be done during Ingestion to KB instead
-                # Download PDF from S3
-                s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"])
-                s3_obj = bucket.Object(s3_key).get()
+                    # TODO: refactor image extraction to be done during Ingestion to KB instead
+                    # Download PDF from S3
+                    s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"])
+                    s3_obj = bucket.Object(s3_key).get()
 
-                pdf_bytes = s3_obj["Body"].read()
-                filename = file_path.split("/")[-1]
-                images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
-                # Save each image to a temp S3 folder under the user id and populate pdf_images
-                temp_folder = f"{S3Folder.MISC}/temp/{file_name}/"
-                image_paths = []
-                for idx, img_bytes in enumerate(images):
-                    image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
-                    _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
-                    image_paths.append(image_s3_key)
+                    pdf_bytes = s3_obj["Body"].read()
+                    filename = file_path.split("/")[-1]
+                    images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
+                    # Save each image to a temp S3 folder under the user id and populate pdf_images
+                    temp_folder = f"{S3Folder.MISC}/temp/{file_name}/"
+                    image_paths = []
+                    for idx, img_bytes in enumerate(images):
+                        try:
+                            image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
+                            _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
+                            image_paths.append(image_s3_key)
+                        except Exception as e:
+                            logger.error(f"Failed to upload image {idx + 1} for PDF {file_name} to S3: {e}")
+                            continue
 
-                pdf_images[file_path] = image_paths
+                    pdf_images[file_path] = image_paths
+
+                except Exception as e:
+                    logger.error(f"Failed to process PDF document {file_name} from S3: {e}")
+                    # Remove from pdf_attachments if it was added and add to failed_pdfs
+                    if file_path in pdf_attachments:
+                        pdf_attachments.remove(file_path)
+                    failed_pdfs.append(file_name)
+                    sentry_sdk.capture_exception(e)
+                    continue
 
             else:
                 document_content = doc.get("content")
@@ -579,7 +595,14 @@ Title:"""
                     doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
                     text_documents.append(doc_str)
 
-        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search>"
+
+        text_content_str += " The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+
+        if failed_pdfs:
+            text_content_str += (
+                f"\n\nThe following documents were similar but couldn't be processed: {', '.join(failed_pdfs)}."
+            )
 
         return UserMessage(
             role="user",
