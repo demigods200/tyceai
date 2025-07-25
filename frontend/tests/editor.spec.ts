@@ -26,7 +26,7 @@ test.describe("editor tabs", () => {
     }
 
     // Close tabs randomly
-    for (let idx = tabs.length; idx > tabs.length; idx--) {
+    for (let idx = tabs.length; idx > 0; idx--) {
       const tab = tabs[idx]
       await page.getByTestId("close-tab").nth(tab).click()
       await expect(page.getByTestId("tab")).toHaveCount(idx - 1)
