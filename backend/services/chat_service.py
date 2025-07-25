@@ -567,7 +567,7 @@ Title:"""
                     filename = file_path.split("/")[-1]
                     images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
                     # Save each image to a temp S3 folder under the user id and populate pdf_images
-                    temp_folder = f"{S3Folder.MISC}/temp/{file_name}/"
+                    temp_folder = f"{S3Folder.MISC.value}/temp/{file_name}/"
                     image_paths = []
                     for idx, img_bytes in enumerate(images):
                         try:
