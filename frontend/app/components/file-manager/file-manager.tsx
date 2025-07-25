@@ -15,6 +15,7 @@ import {
   IconCloudUpload,
   IconDots,
   IconDownload,
+  IconEdit,
   IconFile,
   IconFolder,
   IconHome,
@@ -45,6 +46,7 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ImportProgress from "./import-progress"
+import RenameDialog from "./rename-dialog"
 import UploadProgress from "./upload-progress"
 
 export default function FileManager() {
@@ -58,6 +60,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+  const [openPopoverId, setOpenPopoverId] = useState<string | null>(null)
   const { openById } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
@@ -399,17 +402,36 @@ export default function FileManager() {
                       <span className="size-5 px-2.5" />
                     )}
 
-                    <Popover>
+                    <Popover
+                      open={openPopoverId === file.documentId}
+                      onOpenChange={(open) => setOpenPopoverId(open ? file.documentId : null)}>
                       <PopoverTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="text-[#828282] size-5 px-2"
-                          onClick={(e) => e.stopPropagation()}>
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setOpenPopoverId(file.documentId)
+                          }}>
                           <IconDots className="size-5" />
                         </Button>
                       </PopoverTrigger>
                       <PopoverContent align="end" className="flex flex-col w-40 p-1 rounded-xl">
+                        <RenameDialog
+                          documentId={file.documentId}
+                          currentName={file.name}
+                          currentPath={currentPath}
+                          isFolder={file.isFolder}
+                          onPopoverClose={() => setOpenPopoverId(null)}>
+                          <Button
+                            className="justify-start gap-4 p-2 rounded-xl"
+                            variant="ghost"
+                            onClick={(e) => e.stopPropagation()}>
+                            <IconEdit />
+                            Rename
+                          </Button>
+                        </RenameDialog>
                         {!file.isFolder && (
                           <Button
                             className="justify-start gap-4 p-2 rounded-xl"
@@ -418,6 +440,7 @@ export default function FileManager() {
                             onClick={(e) => {
                               e.stopPropagation()
                               download([file.documentId])
+                              setOpenPopoverId(null)
                             }}>
                             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
                             Download
@@ -426,12 +449,15 @@ export default function FileManager() {
                         <DeleteConfirmation
                           documentIds={[file.documentId]}
                           filenames={[file.name]}
-                          handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
+                          handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}
+                          onPopoverClose={() => setOpenPopoverId(null)}>
                           <Button
                             className="justify-start p-2 gap-4 rounded-xl text-red-600 hover:text-red-600"
                             variant="ghost"
                             disabled={isDownloading}
-                            onClick={(e) => e.stopPropagation()}>
+                            onClick={(e) => {
+                              e.stopPropagation()
+                            }}>
                             <IconTrash />
                             Delete
                           </Button>
