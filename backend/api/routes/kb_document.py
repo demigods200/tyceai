@@ -35,7 +35,7 @@ router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes
 logger = logging.getLogger(__name__)
 
 
-def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOCUMENTS) -> str:
+def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOCUMENTS.value) -> str:
     """
     Validate and normalize a knowledge base path.
 
@@ -46,7 +46,7 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     """
     if not path:
         logger.error(f"Path is empty!")
-        return S3Folder.DOCUMENTS
+        return S3Folder.DOCUMENTS.value
 
     path = path.strip()
 

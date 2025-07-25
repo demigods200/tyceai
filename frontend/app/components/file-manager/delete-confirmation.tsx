@@ -1,3 +1,5 @@
+import { useState } from "react"
+
 import { Button } from "../ui/button"
 import {
   Dialog,
@@ -15,18 +17,32 @@ export default function DeleteConfirmation({
   filenames,
   children,
   handleDelete,
+  onPopoverClose,
 }: {
   documentIds: string[]
   filenames: string[]
   children: React.ReactNode
   handleDelete: (documentIds: string[]) => Promise<void>
+  onPopoverClose?: () => void
 }) {
+  const [open, setOpen] = useState(false)
+
   return (
-    <Dialog>
+    <Dialog
+      open={open}
+      onOpenChange={(newOpen) => {
+        setOpen(newOpen)
+        if (!newOpen && onPopoverClose) {
+          onPopoverClose()
+        }
+      }}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
-      <DialogContent aria-describedby="" onClick={(e) => e.stopPropagation()}>
-        <DialogHeader className="space-y-0">
+      <DialogContent
+        aria-describedby=""
+        onClick={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}>
+        <DialogHeader>
           <DialogTitle>Delete Confirmation</DialogTitle>
           <DialogDescription className="sr-only">Confirm Delete Operations</DialogDescription>
         </DialogHeader>

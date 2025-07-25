@@ -59,7 +59,7 @@ class KnowledgeBaseService:
 
     @staticmethod
     def _get_document_s3_key(document_id: str) -> str:
-        return f"{S3Folder.DOCUMENTS}/{document_id}"
+        return f"{S3Folder.DOCUMENTS.value}/{document_id}"
 
     def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
@@ -109,8 +109,8 @@ class KnowledgeBaseService:
         # In case folder upload (webkitdirectory) the filename is a full path
         actual_filename = Path(file.filename).name
 
-        if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS):
-            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS)
+        if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS.value):
+            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS.value)
             raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
 
         if actual_filename.endswith(".pdf"):
@@ -408,7 +408,7 @@ class KnowledgeBaseService:
 
     async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
         """Create all folders in the path recursively, including the target folder."""
-        if not target_path or target_path == S3Folder.DOCUMENTS or target_path == f"{S3Folder.DOCUMENTS}/":
+        if not target_path or target_path == S3Folder.DOCUMENTS.value or target_path == f"{S3Folder.DOCUMENTS.value}/":
             return
 
         # Ensure target_path ends with "/" for folder
@@ -418,7 +418,7 @@ class KnowledgeBaseService:
         path_obj = Path(target_path.rstrip("/"))
 
         # Safety check: ensure the path is actually under the documents folder
-        if not path_obj.is_relative_to(S3Folder.DOCUMENTS):
+        if not path_obj.is_relative_to(S3Folder.DOCUMENTS.value):
             raise HTTPException(status_code=400, detail=f"Path '{target_path}' is not within the documents folder")
 
         folders_to_create = []
@@ -427,7 +427,7 @@ class KnowledgeBaseService:
 
         # Build list of all folder paths that need to exist
         current_path = path_obj
-        while current_path != Path(S3Folder.DOCUMENTS):
+        while current_path != Path(S3Folder.DOCUMENTS.value):
             iterations += 1
             if iterations > max_iterations:
                 raise HTTPException(
