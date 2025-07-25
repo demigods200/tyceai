@@ -42,6 +42,8 @@ E2E Testing:
 ```bash
 cd frontend
 npm test # to run tests in headless mode
+npm test -- --project=chromium # to run tests only on chromium
 npm test -- --headed # to run test with browser open
 npm test -- --ui # to open playwright ui that lets you run individual tests
+npm test -- --project=chromium --headed # to run test with chromium browser open
 ```
