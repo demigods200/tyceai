@@ -69,8 +69,6 @@ export default function RenameDialog({
         return
       }
 
-      console.log("renaming document ", documentId, " to ", newDocumentPath, "from ", oldDocumentPath)
-
       await apiClient.post("kb-document/rename", {
         json: {
           document_id: documentId,
