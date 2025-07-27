@@ -1,6 +1,7 @@
 import asyncio
 import io
 import logging
+import mimetypes
 import time
 import zipfile
 from datetime import datetime, timedelta
@@ -58,8 +59,8 @@ class KnowledgeBaseService:
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     @staticmethod
-    def _get_document_s3_key(document_id: str) -> str:
-        return f"{S3Folder.DOCUMENTS.value}/{document_id}"
+    def _get_document_s3_key(document_id: str, filename: str) -> str:
+        return f"{S3Folder.DOCUMENTS.value}/{document_id}.{Path(filename).suffix.lstrip('.').lower()}"
 
     def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
@@ -183,7 +184,7 @@ class KnowledgeBaseService:
     ) -> tuple[str, str]:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
-            s3_key = self._get_document_s3_key(document_id)
+            s3_key = self._get_document_s3_key(document_id, virtual_path)
             document_stmt = insert(KnowledgeBaseDocumentNew).values(
                 id=document_id,  # Explicitly set the ID
                 user_id=user_id,
@@ -221,7 +222,7 @@ class KnowledgeBaseService:
             created_document_id = result.scalar()
 
             # Update the record with the actual S3 key
-            s3_key = self._get_document_s3_key(created_document_id)
+            s3_key = self._get_document_s3_key(created_document_id, virtual_path)
             await session.execute(
                 update(KnowledgeBaseDocumentNew)
                 .where(KnowledgeBaseDocumentNew.id == created_document_id)
