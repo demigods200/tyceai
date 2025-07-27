@@ -1,7 +1,6 @@
 import asyncio
 import io
 import logging
-import mimetypes
 import time
 import zipfile
 from datetime import datetime, timedelta
