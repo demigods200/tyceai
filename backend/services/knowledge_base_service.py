@@ -59,7 +59,8 @@ class KnowledgeBaseService:
 
     @staticmethod
     def _get_document_s3_key(document_id: str, filename: str) -> str:
-        return f"{S3Folder.DOCUMENTS.value}/{document_id}.{Path(filename).suffix.lstrip('.').lower()}"
+        dot_extension = Path(filename).suffix.lower()
+        return f"{S3Folder.DOCUMENTS.value}/{document_id}{dot_extension}"
 
     def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
