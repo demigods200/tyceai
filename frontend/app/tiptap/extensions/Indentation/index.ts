@@ -213,7 +213,7 @@ const Indentation = Extension.create({
         return ({ chain }) => {
           return chain()
             .command(({ state, tr }) => {
-              let { from, to, $anchor } = state.selection
+              let { from, to, $anchor, $from, $to } = state.selection
 
               function applyIndents(node: Node | null, pos: number) {
                 if (["paragraph", "heading", "listItem"].includes(node?.type.name ?? "")) {
@@ -233,8 +233,14 @@ const Indentation = Extension.create({
                 applyIndents(node, pos)
                 return true
               }
-              state.doc.nodesBetween(from, to, (node, pos) => {
-                applyIndents(node, pos)
+
+              state.doc.slice(from, to, false).content.descendants((node, pos) => {
+                const absPos = from + pos - 1
+                const absNode = state.doc.nodeAt(absPos)
+                if (node.isText) {
+                  return applyIndents(absNode, absPos)
+                }
+                applyIndents(absNode, absPos)
               })
               return true
             })
@@ -299,19 +305,16 @@ function normalizeIndents(
     if (node.type.name === "listItem") {
       firstLineIndent += node.attrs.firstLineIndent
       leftIndent += node.attrs.leftIndent
-      // absRight += rightIndent
 
       const absPos = parentPos + pos + depth
 
       tr.setNodeAttribute(absPos, "absoluteFirstLineIndent", firstLineIndent)
       tr.setNodeAttribute(absPos, "absoluteLeftIndent", leftIndent)
-      // tr.setNodeAttribute(absPos, "absoluteRightIndent", absRight)
 
       normalizeIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
 
       firstLineIndent -= node.attrs.firstLineIndent
       leftIndent -= node.attrs.leftIndent
-      // absRight -= rightIndent
       return false
     }
     return ["orderedList", "bulletList", "page"].includes(node.type.name)

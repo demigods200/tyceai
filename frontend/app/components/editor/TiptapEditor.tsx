@@ -93,7 +93,12 @@ export default function TiptapEditor({ children, className }: { children?: React
             <ScrollArea className="h-[calc(100dvh_-_146px)]">
               <EditorConsumer>
                 {({ editor: currentEditor }) => (
-                  <EditorContent id="tiptap-editor" editor={currentEditor} className={cn("max-w-full", className)} />
+                  <EditorContent
+                    id="tiptap-editor"
+                    data-testid="editor"
+                    editor={currentEditor}
+                    className={cn("max-w-full", className)}
+                  />
                 )}
               </EditorConsumer>
             </ScrollArea>

@@ -54,6 +54,7 @@ export default function EditorTabs() {
           return (
             <ContextMenu key={tab.id}>
               <TabsTrigger
+                data-testid="tab"
                 className="group flex shrink text-sm text-ellipsis font-normal gap-2 p-2 select-none min-w-2 w-56 max-w-56 justify-center h-full border-0 border-r border-r-gray-200 data-[state=active]:border-r data-[state=active]:bg-transparent rounded-none overflow-clip animate-grow will-change-[max-width] border-b data-[state=inactive]:border-b-gray-200 data-[state=active]:border-b-white"
                 title={fileName}
                 value={tab.id}
@@ -96,6 +97,7 @@ export default function EditorTabs() {
                       </span>
                     )}
                     <Button
+                      data-testid="close-tab"
                       variant="ghost"
                       size="icon"
                       className="min-w-6 size-6 @max-[64px]:group-data-[state=inactive]:hidden group-data-[state=inactive]:opacity-0 group-data-[state=inactive]:group-hover:opacity-100"
@@ -130,6 +132,7 @@ export default function EditorTabs() {
         })}
         <div className="flex items-center border-b border-b-gray-200 h-full flex-1">
           <Button
+            data-testid="new-tab"
             variant="ghost"
             size="icon"
             className={clsx("min-w-8 size-8 mx-1")}

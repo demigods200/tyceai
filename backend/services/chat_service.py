@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, UsagePurpose
+from db.models import Chat, ChatMessage, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from models.s3 import S3Folder
@@ -34,19 +34,18 @@ from utils.users import SupabaseUser
 logger = logging.getLogger(__name__)
 
 EDIT_SYS_PROMPT = """
-You will be given a task to create or update document content.
-
-Think thoroughly before creating edits for the document.
-
-DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
-
-If user gives you any document as reference, Make sure to copy everything from given reference.
-
-DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
-
-DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
-
-IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
+- You will be given a task to create or update document content.
+- You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
+- DO NOT generate text without tag. Always wrap text in some tag.
+- You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
+- Think thoroughly before creating edits for the document.
+- DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+- If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
+- DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
+- DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
+- IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
+- BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
+- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
 """.strip()
 
 
@@ -287,7 +286,7 @@ class ChatService:
                     output.document_path = DEFAULT_DOCUMENT_PATH
 
                 for edit in output.edits or []:
-                    if html_doc and edit.content_to_remove == "":
+                    if html_doc is not None and edit.content_to_remove is None:
                         # get old content of node from passed html context
                         try:
                             node = html_doc.get_element_by_id(edit.node_id)

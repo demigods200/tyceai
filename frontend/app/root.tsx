@@ -1,3 +1,4 @@
+import { Buffer } from "buffer"
 import * as Sentry from "@sentry/react-router"
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router"
 
@@ -7,6 +8,8 @@ import PostHogProvider from "./providers/posthog-provider"
 import QueryProvider from "./providers/query-provider"
 
 import "./app.css"
+
+globalThis.Buffer = Buffer
 
 export const links: Route.LinksFunction = () => [
   // https://rsms.me/inter/#usage

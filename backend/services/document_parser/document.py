@@ -131,7 +131,7 @@ class p(WordNSElement):
             paragraph = Paragraph(content=node.content)
             list_attrs = ListItem.Attrs.from_(attrs)
             if list_attrs.firstLineIndent:
-                list_attrs.absoluteFirstLineIndent = list_attrs.leftIndent or 0 + list_attrs.firstLineIndent
+                list_attrs.absoluteFirstLineIndent = (list_attrs.leftIndent or 0) + list_attrs.firstLineIndent
             return ListItem(attrs=list_attrs, content=[paragraph])
         return node
 

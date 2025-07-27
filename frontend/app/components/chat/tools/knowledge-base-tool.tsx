@@ -15,6 +15,7 @@ export type ToolMessageProps = ToolMessage & {
 export default function KnowledgeBaseTool({ name, args, isLast, isStreaming }: ToolMessageProps) {
   return (
     <div
+      data-testid="knowledge-tool-message"
       className={cn(
         "flex items-start gap-4 w-full p-4 pb-0 bg-white backdrop-blur-sm",
         isLast && "min-h-[calc(100dvh_-_300px)]",

@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
+from pydantic.json_schema import SkipJsonSchema
 
 """
 Example List[Message] object with tool calling to illustrate the flow of the chat.
@@ -131,8 +132,6 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 
 content_prompt = """
-- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
-
 # Allowed Style Attributes
 
   | Style Attr    | Default         | Minimum |
@@ -141,9 +140,9 @@ content_prompt = """
   | margin-top    | 10pt            | -       |
   | margin-bottom | 10pt            | -       |
   | text-align    | left            | -       |
-  | color         | N/A             | -       |
-  | font-size     | N/A             | -       |
-  | font-family   | N/A             | -       |
+  | color         | from source node| -       |
+  | font-size     | from source node| -       |
+  | font-family   | from source node| -       |
   | text-indent   | 0pt             | -       |
   | margin-left   | 0pt             | -       |
   | margin-right  | 0pt             | -       |
@@ -180,6 +179,8 @@ content_prompt = """
 - Use hr to create horizontal line
 - If you have to apply color, font-size and font-family to specific text use span tags and apply these attributes to span.
 - If you have to apply color, font-size and font-family to entire paragraph or heading apply these attributes to paragraph or heading.
+- DO NOT apply style to ul or ol, instead apply those styles to li
+- DO NOT generate text without tag. Always wrap text in some tag.
 """
 
 node_id_prompt = """
@@ -201,7 +202,7 @@ plan_prompt = """
 class Edit(BaseModel):
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
     node_id: str = Field(description=node_id_prompt)
-    content_to_remove: str = Field(description="always empty string")
+    content_to_remove: SkipJsonSchema[str] = Field(default="")
     content: str = Field(description=content_prompt)
 
 
