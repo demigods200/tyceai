@@ -17,7 +17,7 @@ export default function FilePreview({ documentId }: { documentId: string }) {
     isLoading: isLoadingPreview,
   } = useQuery({
     queryKey: ["preview", documentId],
-    queryFn: () => getDocumentDownloadUrl(documentId),
+    queryFn: () => getDocumentDownloadUrl(documentId, true),
     enabled: Boolean(documentId),
   })
 

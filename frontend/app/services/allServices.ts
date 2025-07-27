@@ -167,9 +167,9 @@ export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob
   return { blob, filename }
 }
 
-export async function getDocumentDownloadUrl(documentId: string): Promise<{ url: string }> {
+export async function getDocumentDownloadUrl(documentId: string, view: boolean = true): Promise<{ url: string }> {
   const response = await apiClient.get(`kb-document/${documentId}/download-url`, {
-    searchParams: { view: "true" },
+    searchParams: { view: view.toString() },
   })
   return await response.json()
 }

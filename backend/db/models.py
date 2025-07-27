@@ -100,7 +100,8 @@ class KnowledgeBaseDocumentNew(Base):
     # (e.g., "/reports/q1/final.docx" for a file or "/reports/q1/" for a folder as folders should end with "/")
     # note, duplicates are allowed for virtual_path, but not for s3_key
     virtual_path: Mapped[str] = mapped_column(Text, nullable=False)
-    # Actual S3 key where file is stored (S3Folder.DOCUMENTS/<id>), folders are not stored in S3 so folders are null
+    # Actual S3 key where file is stored (S3Folder.DOCUMENTS/<id>.<extension>), folders are not stored in S3 so folders are null
+    # TODO: make s3_key computed column from id and virtual_path?
     s3_key: Mapped[str] = mapped_column(Text, nullable=True)
     # SQL computed column - computed by database
     is_folder: Mapped[bool] = column_property(func.right(virtual_path, 1) == "/")
