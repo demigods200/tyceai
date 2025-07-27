@@ -57,7 +57,7 @@ export function useChat() {
     // Cancel the query so it doesn't overwrite the data
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
     // Add the user message to the conversation history
-    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
+    // queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
     setTimeout(() => {
       const userNodes = document.querySelectorAll("[data-type='user']")
       const lastUserNode = userNodes.item(userNodes.length - 1)

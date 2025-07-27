@@ -1,32 +1,54 @@
 import io
-import json
 import logging
 import mimetypes
 import uuid
-from collections.abc import AsyncGenerator
+from copy import deepcopy
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
+from lxml import etree, html
+from pydantic_ai import Agent
+from pydantic_ai.messages import (
+    FinalResultEvent,
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+    ModelMessagesTypeAdapter,
+    PartDeltaEvent,
+    PartStartEvent,
+    RetryPromptPart,
+    TextPartDelta,
+    ThinkingPartDelta,
+    ToolCallPartDelta,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_core import from_json
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from db.models import Chat, ChatMessage
+from agent import agent
+from agent.context import Dependencies
+from agent.tools.edit import edit_tool
+from agent.tools.search import search_tool
+from db.models import Chat, ChatMessage, Message
 from db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
 from services.knowledge_base_service import KnowledgeBaseService
-from tools.knowledge_base import knowledge_base_tool
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
+from utils.custom_jsonpatch import CustomJsonPatch
 from utils.documents import extract_images, extract_text_from_pdf
 from utils.files import TyceFile
 from utils.logger import CreditUsedLogger
 from utils.s3 import bucket
-from utils.streaming import Streamer
+from utils.sqlalchemy import to_jsonable_dict
+from utils.streaming import sse_event
 from utils.users import DBUser, SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -75,10 +97,17 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
         .order_by(ChatMessage.created_at)
         .options(joinedload(ChatMessage.chat), joinedload(ChatMessage.document))
     )
+    stmt = (
+        select(Message)
+        .where(Message.chat_id == chat_id)
+        .order_by(Message.created_at)
+        .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
+    )
+
     result = await session.scalars(stmt)
     chat_messages = result.all()
-    if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    # if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
+    #     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat_messages
 
 
@@ -190,6 +219,7 @@ async def send_message(
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
+    session: DatabaseSession,
     tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
 ) -> StreamingResponse:
     """
@@ -204,7 +234,7 @@ async def send_message(
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
-    # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
+    # # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
     if (
         chat_request.document_id
         and chat_request.document
@@ -215,7 +245,7 @@ async def send_message(
         kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
         async with get_db_session() as session:
             document_path, document_bytes = await kb_service.get_document_content(
-                user_id=current_user.id,
+                user_id=uuid.UUID(current_user.id),
                 session=session,
                 document_id=str(chat_request.document_id),
             )
@@ -228,90 +258,137 @@ async def send_message(
 
         chat_request.document_context = document_context
 
-    try:
-        chat_messages = await chat_service.create_user_message(chat_id, chat_request)
-    except HTTPException as e:
-        raise e
-    except Exception as e:
-        logger.error(f"Error creating user message for chat {chat_id}: {e}", exc_info=True)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to process user message")
+    stmt = (
+        select(Message)
+        .where(Message.chat_id == chat_id)
+        .order_by(Message.created_at)
+        .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
+    )
 
-    async def event_generator() -> AsyncGenerator[list[dict[str, Any]], None]:
-        generated_messages: list[dict[str, Any]] = []
-        assistant_msg = None
+    data = await session.scalars(stmt)
+    message_history = ModelMessagesTypeAdapter.validate_python(map(to_jsonable_dict, data.all()))
 
-        messages = chat_messages.copy()
-        async for chunk in chat_service.generate_assistant_response(
-            messages=messages,
-            tool_choice=tool_choice,
-        ):
-            assistant_msg = chunk
-            yield [chunk]
-
-        if (
-            not chat_messages[0].chat.name
-            and assistant_msg
-            and (assistant_msg.get("content") or assistant_msg.get("tool_calls"))
-        ):
-            await chat_service.generate_and_save_chat_title(
-                chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
-            )
-
-        assert assistant_msg is not None
-        generated_messages.append(assistant_msg)
-
-        if assistant_msg.get("content") or assistant_msg.get("tool_calls"):
-            assistant_db_message = await chat_service.save_assistant_message(
-                chat_id, {"content": assistant_msg.get("content"), "tool_calls": assistant_msg.get("tool_calls")}
-            )
-            messages.append(assistant_db_message)
-
-        if tool_calls := assistant_msg.get("tool_calls"):
-            tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-            for tool_message in tool_messages:
-                # taking content out before sending to user and db
-                content: str = tool_message.pop("content")
-
-                # modify tool content to reduce context length while preserving document structure for frontend
-                is_search_tool = tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__
-                if is_search_tool:
-                    full_content = json.loads(content)
-                    # Keep document structure but exclude document `content` to reduce context length of conversation!
-                    documents_for_frontend = []
-                    for doc in full_content["documents"]:
-                        documents_for_frontend.append(
-                            {
-                                "id": doc["id"],
-                                "file_path": doc["file_path"],
-                                "file_name": doc["file_name"],
-                                "score": doc["score"],
-                            }
-                        )
-                    tool_message["content"] = json.dumps({"documents": documents_for_frontend})
-                    generated_messages.append(tool_message)
-                else:
-                    generated_messages.append(tool_message)
-
-                yield generated_messages
-
-                tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
-                messages.append(tool_db_message)
-
-                if is_search_tool:
-                    # NOTE: we are not saving this message in db (i.e. conversation)! because it contains
-                    # full contents of the documents and would stuff the context after subsequent messages
-                    user_message = await chat_service.build_user_message_from_kb_docs(
-                        kb_docs=json.loads(content)["documents"],
+    async def message_stream():
+        deps = Dependencies(
+            user_id=current_user.id,
+            db=AsyncSessionLocal(),
+            document_context=chat_request.document_context,
+            document_id=chat_request.document_id,
+            document_path=chat_request.document.virtual_path if chat_request.document else None,
+            inline_context=chat_request.inline_context,
+        )
+        result = agent.iter(chat_request.content, deps=deps, message_history=message_history)
+        last_message: dict[str, Any] = {}
+        async with result as run:
+            async for node in run:
+                if agent.is_user_prompt_node(node):
+                    if not node.user_prompt:
+                        continue
+                    part = UserPromptPart(node.user_prompt)
+                    message = Message(
+                        id=uuid.uuid4(),
+                        kind="request",
+                        parts=[to_jsonable_dict(part)],
+                        chat_id=chat_id,
+                        document_id=deps.document_id,
+                        document_context=deps.document_context,
+                        inline_context=deps.inline_context,
+                        attachments=chat_request.attachments,
+                        attachments_processed=chat_request.attachments_processed,
                     )
-                    messages.append(user_message)
+                    message_json = to_jsonable_dict(message)
+                    patch = CustomJsonPatch.from_diff({}, message_json)
+                    session.add(message)
+                    yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                    await session.commit()
+                elif agent.is_model_request_node(node):
+                    message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
+                    async with node.stream(run.ctx) as request_stream:
+                        part = None
+                        async for event in request_stream:
+                            match event:
+                                case PartStartEvent():
+                                    part = event.part
+                                    message.parts.append(to_jsonable_dict(part))
+                                case PartDeltaEvent():
+                                    match event.delta:
+                                        case TextPartDelta():
+                                            assert part is not None
+                                            part = event.delta.apply(part)
+                                            message.parts[-1] = to_jsonable_dict(part)
+                                        case ToolCallPartDelta():
+                                            assert part is not None
+                                            part = event.delta.apply(part)
+                                            message.parts[-1] = to_jsonable_dict(part)
+                                        case ThinkingPartDelta():
+                                            pass
+                                case FinalResultEvent():
+                                    pass
 
-                # separate assistant message for each tool_call
-                generated_messages.append(None)
-                async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
-                    generated_messages[-1] = chunk
-                    yield generated_messages
+                            if last_message.get("id") != str(message.id):
+                                last_message = {}
 
-                assistant_content = generated_messages[-1].get("content")
-                await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
+                            if message.parts[-1].get("args"):
+                                message.parts[-1]["args"] = from_json(
+                                    message.parts[-1]["args"], allow_partial="trailing-strings"
+                                )
 
-    return StreamingResponse(Streamer(request).stream_obj(event_generator()), media_type="text/event-stream")
+                                if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                    # Modifying edit tool arguments here
+                                    # adding document related details that doesn't need to be LLM-generated
+                                    message.parts[-1]["args"]["document_id"] = run.ctx.deps.user_deps.document_id
+                                    message.parts[-1]["args"]["document_path"] = run.ctx.deps.user_deps.document_path
+                                    html_doc = None
+                                    if run.ctx.deps.user_deps.document_context is not None:
+                                        html_doc = html.fromstring(run.ctx.deps.user_deps.document_context)
+                                    for edit in message.parts[-1]["args"].get("edits", []):
+                                        node_id = edit.get("node_id")
+                                        if node_id and html_doc is not None:
+                                            try:
+                                                node = html_doc.get_element_by_id(node_id)
+                                                edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                            except KeyError:
+                                                pass
+
+                            message_json = to_jsonable_dict(message)
+                            patch = CustomJsonPatch.from_diff(last_message, message_json)
+                            if not patch:
+                                continue
+                            last_message = to_jsonable_dict(message)
+                            yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                    session.add(message)
+                    await session.commit()
+                elif agent.is_call_tools_node(node):
+                    message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
+                    async with node.stream(run.ctx) as handle_stream:
+                        async for event in handle_stream:
+                            match event:
+                                case FunctionToolCallEvent():
+                                    pass
+                                case FunctionToolResultEvent():
+                                    match event.result:
+                                        case ToolReturnPart():
+                                            result = deepcopy(event.result)
+                                            if event.result.tool_name == search_tool.__name__:
+                                                assert isinstance(result.content, SearchKnowledgeBaseResponse)
+                                                for doc in result.content.documents:
+                                                    doc.content = ""
+                                            message.parts.append(to_jsonable_dict(result))
+                                        case RetryPromptPart():
+                                            message.parts.append(to_jsonable_dict(event.result))
+
+                            if last_message.get("id") != message.id:
+                                last_message = {}
+
+                            message_json = to_jsonable_dict(message)
+                            patch = CustomJsonPatch.from_diff(last_message, message_json)
+                            yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                            last_message = message_json.copy()
+                    if message.parts:
+                        session.add(message)
+                        await session.commit()
+                elif Agent.is_end_node(node):
+                    pass
+        yield sse_event(event="close")
+
+    return StreamingResponse(message_stream(), media_type="text/event-stream")

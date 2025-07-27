@@ -1,0 +1,36 @@
+from textwrap import dedent
+
+from pydantic_ai import Agent, RunContext, Tool
+
+from agent.context import Dependencies
+from agent.history_processor.embed_attachment_content import embed_attachment_content
+from agent.tools.edit import edit_tool
+from agent.tools.search import search_tool
+
+agent = Agent(
+    "openai:gpt-4.1",
+    deps_type=Dependencies,
+    history_processors=[embed_attachment_content],
+    tools=[
+        Tool(search_tool, takes_ctx=True, docstring_format="google"),
+        Tool(edit_tool, takes_ctx=True, docstring_format="google"),
+    ],
+)
+
+
+@agent.instructions
+def system_prompt(_ctx: RunContext[Dependencies]) -> str:
+    return dedent(
+        """
+        - Your name is Tyce. You help People to Research, Create and Edit Documents.
+        - You are an agent - please keep going until the user’s query is completely resolved, before ending your turn and yielding back to the user. Only terminate your turn when you are sure that the problem is solved.
+        - You MUST plan extensively BEFORE each function call, and reflect extensively on the outcomes of the previous function calls. DO NOT do this entire process by making function calls only, as this can impair your ability to solve the problem and think insightfully.
+        - If you are not sure about file or file content pertaining to the user’s request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
+        - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly.
+        - Use all the markdown formatting capabilities to make the response joy to read and easy to understand.
+        - Always make response readable by using lists, bullet points and paragraphs.
+        - You cannot output JSON or HTML.
+        - NEVER output JSON or HTML.
+        - NEVER use emojis
+        """
+    ).strip()

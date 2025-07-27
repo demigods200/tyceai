@@ -16,10 +16,6 @@ type KnowledgeBaseDocument = {
   // content: string  // content is not provided to reduce context length of conversation!
 }
 
-type SearchKnowledgeBaseResponse = {
-  documents: KnowledgeBaseDocument[]
-}
-
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
   const { download, isDownloading, variables } = useDownloadFile()
   const [open, setOpen] = useState(false)

@@ -2,7 +2,7 @@ import json
 import logging
 from collections.abc import AsyncGenerator
 from copy import deepcopy
-from typing import Any
+from typing import Any, Literal
 
 import sentry_sdk
 from fastapi import HTTPException, Request
@@ -48,3 +48,19 @@ class Streamer:
         finally:
             yield "event: close\n"
             yield "data: [DONE]\n\n"
+
+
+def sse_event(
+    *,
+    event: Literal["delta", "close"],
+    id: str = "",
+    data: Any = None,
+):
+    match event:
+        case "close":
+            data = "[DONE]"
+        case "delta":
+            if isinstance(data, dict):
+                data = json.dumps(data)
+
+    return f"id: {id}\n" + f"event: {event}\n" + f"data: {data}\n\n"

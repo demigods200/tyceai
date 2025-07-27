@@ -185,7 +185,7 @@ content_prompt = """
 
 node_id_prompt = """
 Node ID from existing flat html document
-- DO NOT create new node ids
+- DO NOT invent new node ids
 - We can only insert after. So pick node_id of a node after which the content can be inserted
 - If you are changing a paragraph inside list item, use the list as node id and include list item in generation
 - You cannot have multiple edits with same node_id

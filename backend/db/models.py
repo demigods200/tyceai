@@ -1,6 +1,8 @@
 import enum
+import uuid
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
@@ -184,6 +186,33 @@ class ChatMessage(Base):
 
     # for role="tool" message
     tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call
+
+
+class Message(Base):
+    __tablename__: str = "message"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[Literal["request", "response"]] = mapped_column(String)
+    model_name: Mapped[str | None] = mapped_column(default=None, nullable=True)
+    parts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+
+    # for kind="request" message, our custom added fields, i.e. not native to OpenAI API
+    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
+    # Stores processed outputs linked to the original S3 key
+    # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
+    #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
+    attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("knowledge_base_document_new.id", ondelete="SET NULL"), nullable=True
+    )
+    document: Mapped[KnowledgeBaseDocumentNew | None] = relationship(
+        "KnowledgeBaseDocumentNew"
+    )  # set up relationship to access document's virtual_path
+    document_context: Mapped[str | None] = mapped_column(nullable=True)
+    inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
+
+    chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
+    # chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
 
 class CreditType(enum.Enum):
