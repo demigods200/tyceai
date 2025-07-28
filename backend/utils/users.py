@@ -104,7 +104,7 @@ async def upload_onboarding_documents(db_user):
             document_id, virtual_path = await kb_service.upload_and_ingest_document(
                 document_id=None,
                 user_id=user_id,
-                folder_path=folder_path,
+                folder_path=str(folder_path),
                 file=upload_file,
             )
             logger.info(

@@ -39,6 +39,10 @@ stripe listen --forward-to localhost:8000/stripe/webhook
 ```
 
 E2E Testing:
+To install:
+`npx playwright install`
+
+To run:
 ```bash
 cd frontend
 npm test # to run tests in headless mode
