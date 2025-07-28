@@ -94,9 +94,11 @@ async def upload_onboarding_documents(db_user):
 
         response = s3_client.get_object(Bucket=bucket, Key=key)
         file_content = response["Body"].read()
-        filename = key.split("/")[-1]
-        relative_path = key[len(onboarding_prefix) :]
-        folder_path = Path(S3Folder.DOCUMENTS.value) / relative_path
+        key_path = Path(key)
+        onboarding_prefix_path = Path(onboarding_prefix)
+        filename = key_path.name
+        relative_path = key_path.relative_to(onboarding_prefix_path)
+        folder_path = str(Path(S3Folder.DOCUMENTS.value) / relative_path.parent)
 
         upload_file = UploadFile(filename=filename, file=BytesIO(file_content))
 
@@ -104,7 +106,7 @@ async def upload_onboarding_documents(db_user):
             document_id, virtual_path = await kb_service.upload_and_ingest_document(
                 document_id=None,
                 user_id=user_id,
-                folder_path=str(folder_path),
+                folder_path=folder_path,
                 file=upload_file,
             )
             logger.info(
