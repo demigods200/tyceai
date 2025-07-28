@@ -1,12 +1,7 @@
 from pydantic_ai import RunContext
-from pydantic_ai.tools import ToolDefinition
 
 from agent.context import Dependencies
 from models.chat import Edit
-
-
-def prepare_edit_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
-    pass
 
 
 def edit_tool(_ctx: RunContext[Dependencies], edits: list[Edit]):

@@ -6,10 +6,12 @@ from agent.context import Dependencies
 from agent.history_processor.embed_attachment_content import embed_attachment_content
 from agent.tools.edit import edit_tool
 from agent.tools.search import search_tool
+from config import settings
 
 agent = Agent(
     "openai:gpt-4.1",
     deps_type=Dependencies,
+    model_settings={"temperature": settings.TEMPERATURE},
     history_processors=[embed_attachment_content],
     tools=[
         Tool(search_tool, takes_ctx=True, docstring_format="google"),

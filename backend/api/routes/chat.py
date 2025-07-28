@@ -3,13 +3,14 @@ import logging
 import mimetypes
 import uuid
 from copy import deepcopy
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from lxml import etree, html
-from pydantic_ai import Agent
+from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.messages import (
     FinalResultEvent,
     FunctionToolCallEvent,
@@ -57,6 +58,35 @@ from utils.users import DBUser, SupabaseUser
 router = APIRouter(prefix="/chat", tags=["chat"], redirect_slashes=False)
 
 logger = logging.getLogger(__name__)
+
+format_lookup = {
+    "pdf": "application/pdf",
+    "txt": "text/plain",
+    "csv": "text/csv",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "html": "text/html",
+    "md": "text/markdown",
+    "xls": "application/vnd.ms-excel",
+    "mp3": "audio/mpeg",
+    "wav": "audio/wav",
+    "flac": "audio/flac",
+    "oga": "audio/ogg",
+    "aiff": "audio/aiff",
+    "aac": "audio/aac",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "gif": "image/gif",
+    "webp": "image/webp",
+    "mkv": "video/x-matroska",
+    "mov": "video/quicktime",
+    "mp4": "video/mp4",
+    "webm": "video/webm",
+    "flv": "video/x-flv",
+    "mpeg": "video/mpeg",
+    "wmv": "video/x-ms-wmv",
+    "three_gp": "video/3gpp",
+}
 
 
 @router.get("/")
@@ -266,7 +296,24 @@ async def send_message(
     )
 
     data = await session.scalars(stmt)
-    message_history = ModelMessagesTypeAdapter.validate_python(map(to_jsonable_dict, data.all()))
+    message_history: list[dict[str, Any]] = []
+    for row in data.all():
+        if row.kind != "request":
+            message_history.append(to_jsonable_dict(row))
+        for part in row.parts:
+            if part.get("part-kind") == "user-prompt":
+                if type(part["content"]) is str:
+                    part["content"] = [part["content"]]
+                if row.attachments_processed:
+                    for urls in row.attachments_processed.values():
+                        for url in urls:
+                            _, ext = url.split(".")
+                            media_type = format_lookup.get(ext, "")
+                            # fill up data in history_processor
+                            content = BinaryContent(data=b"", media_type=media_type, identifier=url)
+                            part["content"].append(asdict(content))
+        message_history.append(to_jsonable_dict(row))
+    message_history_processed = ModelMessagesTypeAdapter.validate_python(message_history)
 
     async def message_stream():
         deps = Dependencies(
@@ -277,7 +324,7 @@ async def send_message(
             document_path=chat_request.document.virtual_path if chat_request.document else None,
             inline_context=chat_request.inline_context,
         )
-        result = agent.iter(chat_request.content, deps=deps, message_history=message_history)
+        result = agent.iter(chat_request.content, deps=deps, message_history=message_history_processed)
         last_message: dict[str, Any] = {}
         async with result as run:
             async for node in run:
