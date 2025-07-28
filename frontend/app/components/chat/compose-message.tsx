@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
@@ -90,11 +90,8 @@ export default function ComposeMessage(props: Props) {
     searchParams.has("drive") ? "drive" : undefined,
   )
 
-  const { tabs, currentTab } = useTabStore((state) => state)
-  const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = currentTab ?? {
-    documentId: undefined,
-    documentPath: DEFAULT_DOCUMENT_PATH,
-  }
+  const { currentTab } = useTabStore((state) => state)
+  const { documentPath = DEFAULT_DOCUMENT_PATH } = currentTab ?? {}
   const pageMode = searchParams.get("mode")
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
@@ -170,6 +167,11 @@ export default function ComposeMessage(props: Props) {
   const onSend = async (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => {
     if (props.isLoading) {
       return
+    }
+
+    const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab ?? {
+      documentId: undefined,
+      documentPath: DEFAULT_DOCUMENT_PATH,
     }
 
     const searchParams = new URLSearchParams(location.search)
