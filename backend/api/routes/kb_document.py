@@ -228,18 +228,18 @@ async def list_by_path(
 
 
 @router.post("/rename", response_model=RenameDocumentResponse)
-async def rename_knowledge_base_file(
+async def rename_knowledge_base_document_or_folder(
     request: RenameDocumentRequest,
     current_user: DBUser,
     session: DatabaseSession,
 ):
     """
-    Renames a knowledge base document file (including extension) or folder in S3 and updates the database record(s).
+    Renames a knowledge base document file (including extension) or folder by updating the database record(s).
     """
     validated_new_path = validate_documents_path(request.new_virtual_path)
 
     knowledge_base_service = KnowledgeBaseService()
-    await knowledge_base_service.rename_document(
+    await knowledge_base_service.rename_document_or_folder(
         session=session,
         user_id=current_user.id,
         document_id=request.document_id,
@@ -367,7 +367,6 @@ async def get_document_download_url(
         )
 
         if view:
-            logger.info(f"Updating last_opened_at for document: {document_id}")
             await knowledge_base_service.update_last_opened(
                 user_id=current_user.id,
                 session=session,

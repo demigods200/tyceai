@@ -7,6 +7,7 @@ import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import {
   IconArrowDown,
+  IconArrowForward,
   IconArrowUp,
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -46,6 +47,7 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ImportProgress from "./import-progress"
+import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
 import UploadProgress from "./upload-progress"
 
@@ -61,6 +63,13 @@ export default function FileManager() {
   const token = useGoogleToken()
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null)
+  const [moveDialog, setMoveDialog] = useState<{
+    open: boolean
+    documentId: string
+    isFolder: boolean
+    path: string
+    name: string
+  } | null>(null)
   const { openById } = useTabs()
   const { files, createFolder, uploadProgress, handleFileUpload, handleDelete, isLoading, resetFileProgress } =
     useFileManager({
@@ -75,6 +84,38 @@ export default function FileManager() {
       const { document_id, file_path } = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
       openById(document_id)
+    },
+  })
+
+  const { mutate: moveDocumentOrFolder, isPending: isMoving } = useMutation({
+    mutationFn: async ({
+      documentId,
+      destinationFolder,
+      fileName,
+    }: {
+      documentId: string
+      destinationFolder: string
+      fileName: string
+    }) => {
+      const newVirtualPath = `${destinationFolder}/${fileName}`
+      await apiClient.post("kb-document/rename", {
+        json: {
+          document_id: documentId,
+          new_virtual_path: newVirtualPath,
+        },
+      })
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
+      const destinationPath = variables.destinationFolder.split("/")
+      queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
+
+      setMoveDialog(null)
+      toast.success("File moved successfully")
+    },
+    onError: (error) => {
+      console.error("Move failed:", error)
+      toast.error("Failed to move file")
     },
   })
 
@@ -439,6 +480,24 @@ export default function FileManager() {
                             Rename
                           </Button>
                         </RenameDialog>
+                        <Button
+                          className="justify-start gap-4 p-2 rounded-xl"
+                          variant="ghost"
+                          disabled={isMoving}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setMoveDialog({
+                              open: true,
+                              documentId: file.documentId,
+                              isFolder: file.isFolder,
+                              path: file.path,
+                              name: file.name,
+                            })
+                            setOpenPopoverId(null)
+                          }}>
+                          {isMoving ? <IconLoader2 className="animate-spin" /> : <IconArrowForward />}
+                          Move
+                        </Button>
                         {!file.isFolder && (
                           <Button
                             className="justify-start gap-4 p-2 rounded-xl"
@@ -517,6 +576,23 @@ export default function FileManager() {
           handleDelete={handleDelete}
         />
       </div>
+
+      {moveDialog && (
+        <MoveSelector
+          open={moveDialog.open}
+          onOpenChange={(open) => setMoveDialog(open ? moveDialog : null)}
+          sourceDocumentId={moveDialog.documentId}
+          sourceIsFolder={moveDialog.isFolder}
+          sourcePath={moveDialog.path}
+          onMove={(destinationFolder) => {
+            moveDocumentOrFolder({
+              documentId: moveDialog.documentId,
+              destinationFolder: destinationFolder,
+              fileName: moveDialog.name,
+            })
+          }}
+        />
+      )}
     </div>
   )
 }

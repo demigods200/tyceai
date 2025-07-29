@@ -592,7 +592,7 @@ Title:"""
                 try:
                     # TODO: refactor image extraction to be done during Ingestion to KB instead
                     # Download PDF from S3
-                    key = KnowledgeBaseService.get_document_s3_key(doc.id)
+                    key = KnowledgeBaseService.get_document_s3_key(doc.id, file_name)
                     s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
 
