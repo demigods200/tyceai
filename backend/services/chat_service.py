@@ -26,7 +26,6 @@ from config import settings
 from db.models import Chat, ChatMessage, Message, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
-from models.s3 import S3Folder
 from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
@@ -577,82 +576,52 @@ Title:"""
             # Don't raise an error here, failure here shouldn't break the chat flow
             logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
 
-    async def build_user_message_from_kb_docs(
-        self,
-        kb_docs: SearchKnowledgeBaseResponse,
-    ) -> UserMessage:
+    @staticmethod
+    async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) -> Sequence[UserContent]:
         """Build a user message from a list of knowledge base documents, including images of PDFs."""
-        pdf_attachments: list[str] = []
-        pdf_images: dict[str, list[str]] = {}  # { "pdf_path": ["image_path_1", "image_path_2", ...] }
-        text_documents: list[str] = []
-        failed_pdfs: list[str] = []
+        user_content: Sequence[UserContent] = []
+        user_content.append(
+            "Use these documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+        )
 
-        for doc in kb_docs:
-            file_path = doc["file_path"]
-            file_name = doc.get("file_name") or file_path.split("/")[-1]
+        for doc in kb_docs.documents:
+            file_path = doc.file_path
+            file_name = doc.file_name or file_path.split("/")[-1]
+            stem, _ = doc.file_name.rsplit(".", maxsplit=1)
             if file_name.lower().endswith(".pdf"):
                 try:
-                    pdf_attachments.append(file_path)
-
                     # TODO: refactor image extraction to be done during Ingestion to KB instead
                     # Download PDF from S3
-                    s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"])
-                    s3_obj = bucket.Object(s3_key).get()
-
+                    key = KnowledgeBaseService.get_document_s3_key(doc.id)
+                    s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
-                    filename = file_path.split("/")[-1]
-                    images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
-                    # Save each image to a temp S3 folder under the user id and populate pdf_images
-                    temp_folder = f"{S3Folder.MISC.value}/temp/{file_name}/"
-                    image_paths = []
+
+                    user_content.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
+
+                    images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
                     for idx, img_bytes in enumerate(images):
-                        try:
-                            image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
-                            _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
-                            image_paths.append(image_s3_key)
-                        except Exception as e:
-                            logger.error(f"Failed to upload image {idx + 1} for PDF {file_name} to S3: {e}")
-                            continue
-
-                    pdf_images[file_path] = image_paths
-
+                        user_content.append(f"This is {stem} [Page {idx + 1}].jpg")
+                        user_content.append(BinaryContent(data=img_bytes, media_type="image/jpeg"))
                 except Exception as e:
-                    logger.error(f"Failed to process PDF document {file_name} from S3: {e}")
-                    # Remove from pdf_attachments if it was added and add to failed_pdfs
-                    if file_path in pdf_attachments:
-                        pdf_attachments.remove(file_path)
-                    failed_pdfs.append(file_name)
-                    sentry_sdk.capture_exception(e)
-                    continue
-
+                    logger.error(e, exc_info=True)
+                    logger.error(f"Failed to process PDF document {file_path} from S3: {e}")
+                    user_content.append(f"{file_name} is similar but couldn't be processed")
+                    _ = sentry_sdk.capture_exception(e)
             else:
-                document_content = doc.get("content")
-                if document_content:
-                    doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
-                    text_documents.append(doc_str)
+                user_content.append(format_as_xml({"name": file_name, "content": doc.content}, root_tag="document"))
 
-        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search>"
-
-        text_content_str += " The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
-
-        if failed_pdfs:
-            text_content_str += (
-                f"\n\nThe following documents were similar but couldn't be processed: {', '.join(failed_pdfs)}."
-            )
-
-        return UserMessage(
-            role="user",
-            content=text_content_str,
-            attachments=pdf_attachments,
-            attachments_processed=pdf_images,
-        )
+        return user_content
 
     def attachments_to_content(self, urls: list[str]) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
         plain_text_content: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
         for url in urls:
             _, ext = url.rsplit(".", maxsplit=1)
-            media_type = self.format_lookup.get(ext, "")
+            media_type = self.format_lookup.get(ext.lower())
+            if not media_type:
+                logger.error(f"{media_type!r} is not supported as attachments")
+                _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
+                continue
             file = bucket.Object(url)
             content = file.get()
             data = content["Body"].read()
@@ -671,6 +640,7 @@ Title:"""
                     <name>...</name>
                     <content>...</content>
                 </attachment>
+                ...
             </attachments>
             """
             user_content.append(format_as_xml(plain_text_content, root_tag="attachments", item_tag="attachment"))

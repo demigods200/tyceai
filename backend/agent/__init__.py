@@ -29,8 +29,8 @@ def system_prompt(_ctx: RunContext[Dependencies]) -> str:
         - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly.
         - Use all the markdown formatting capabilities to make the response joy to read and easy to understand.
         - Always make response readable by using lists, bullet points and paragraphs.
-        - You cannot output JSON or HTML.
-        - NEVER output JSON or HTML.
+        - You cannot output HTML, CSS or JSON.
+        - NEVER output HTML, CSS or JSON.
         - NEVER use emojis
         """
     ).strip()

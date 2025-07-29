@@ -1,15 +1,15 @@
 import uuid
 
 from pydantic_ai import RunContext
+from pydantic_ai.messages import ToolReturn
 
 from agent.context import Dependencies
-from models.knowledge_base_document import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
+from models.knowledge_base_document import SearchKnowledgeBaseRequest
+from services.chat_service import ChatService
 from services.knowledge_base_service import KnowledgeBaseService
 
 
-async def search_tool(
-    ctx: RunContext[Dependencies], query_text: str, max_num_documents: int
-) -> SearchKnowledgeBaseResponse:
+async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_documents: int):
     """
     Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search will be based on the `query_text`. This information `query_text` is extracted from user's messages/conversation from the current chat thread/history. User can also specify how many documents they are searching for which will be the `max_num_documents` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply that they need to specify proper query to search information.
 
@@ -30,4 +30,5 @@ async def search_tool(
     for doc in result.documents:
         doc.file_path = "/".join(doc.file_path.split("/")[1:])
 
-    return result
+    user_content = await ChatService.build_user_message_from_kb_docs(result)
+    return ToolReturn(result, content=user_content)
