@@ -47,7 +47,7 @@ import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 import ImportProgress from "./import-progress"
-import MoveDestinationSelector from "./move-selector"
+import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
 import UploadProgress from "./upload-progress"
 
@@ -578,7 +578,7 @@ export default function FileManager() {
       </div>
 
       {moveDialog && (
-        <MoveDestinationSelector
+        <MoveSelector
           open={moveDialog.open}
           onOpenChange={(open) => setMoveDialog(open ? moveDialog : null)}
           sourceDocumentId={moveDialog.documentId}
