@@ -56,7 +56,7 @@ EDIT_SYS_PROMPT = """
 
 
 class ChatService:
-    format_lookup: dict[str, str] = {
+    ext_to_mime: dict[str, str] = {
         "pdf": "application/pdf",
         "txt": "text/plain",
         "csv": "text/csv",
@@ -587,7 +587,7 @@ Title:"""
         for doc in kb_docs.documents:
             file_path = doc.file_path
             file_name = doc.file_name or file_path.split("/")[-1]
-            stem, _ = doc.file_name.rsplit(".", maxsplit=1)
+            stem, _ = file_name.rsplit(".", maxsplit=1)
             if file_name.lower().endswith(".pdf"):
                 try:
                     # TODO: refactor image extraction to be done during Ingestion to KB instead
@@ -617,7 +617,7 @@ Title:"""
         plain_text_content: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
         for url in urls:
             _, ext = url.rsplit(".", maxsplit=1)
-            media_type = self.format_lookup.get(ext.lower())
+            media_type = self.ext_to_mime.get(ext.lower())
             if not media_type:
                 logger.error(f"{media_type!r} is not supported as attachments")
                 _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
@@ -646,7 +646,40 @@ Title:"""
             user_content.append(format_as_xml(plain_text_content, root_tag="attachments", item_tag="attachment"))
         return user_content
 
-    def prepare_user_message(self, chat_request: UserMessage) -> Sequence[UserContent]:
+    async def prepare_context(self, chat_request: UserMessage) -> UserContent | None:
+        # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
+        if not (
+            chat_request.document_id
+            and chat_request.document
+            and chat_request.document.virtual_path
+            and not chat_request.document.virtual_path.endswith(TyceFile.Document)
+        ):
+            return None
+        kb_service = KnowledgeBaseService()
+        async with self.session_maker() as session:
+            document_path, document_bytes = await kb_service.get_document_content(
+                user_id=uuid.UUID(self.current_user.id),
+                session=session,
+                document_id=str(chat_request.document_id),
+            )
+        if not document_bytes:
+            document_bytes = b""
+        document_name = document_path.split("/")[-1]
+        upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
+        if document_path.endswith(".pdf"):
+            return BinaryContent(data=document_bytes, media_type="application/pdf")
+        else:
+            context = await kb_service.file_extraction.extract_html(upload_file)
+            return format_as_xml(
+                {
+                    "id": chat_request.document_id,
+                    "filepath": chat_request.document.virtual_path if chat_request.document else None,
+                    "html_content": context,
+                },
+                root_tag="current_document",
+            )
+
+    def prepare_user_message(self, chat_request: UserMessage, context: UserContent | None) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
         user_content.append(chat_request.content)
         if chat_request.attachments_processed:
@@ -655,16 +688,8 @@ Title:"""
                     urls.append(key)
                 user_content.extend(self.attachments_to_content(urls))
 
-        if chat_request.document_context:
-            document_context = format_as_xml(
-                {
-                    "id": chat_request.document_id,
-                    "filepath": chat_request.document.virtual_path if chat_request.document else None,
-                    "html_content": chat_request.document_context,
-                },
-                root_tag="current_document",
-            )
-            user_content.append(document_context)
+        if context:
+            user_content.append(context)
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
@@ -681,7 +706,7 @@ Title:"""
                 message_history.append(to_jsonable_dict(row))
                 continue
             for part in row.parts:
-                if part.get("part-kind") == "user-prompt":
+                if part.get("part_kind") == "user-prompt":
                     if type(part["content"]) is str:  # pyright: ignore[reportAny]
                         part["content"] = [part["content"]]
                     if row.attachments_processed:
@@ -692,27 +717,3 @@ Title:"""
                             )
             message_history.append(to_jsonable_dict(row))
         return ModelMessagesTypeAdapter.validate_python(message_history[::-1])
-
-    async def fetch_document_context(self, chat_request: UserMessage):
-        # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
-        if (
-            chat_request.document_id
-            and chat_request.document
-            and chat_request.document.virtual_path
-            and not chat_request.document.virtual_path.endswith(TyceFile.Document)
-        ):
-            kb_service = KnowledgeBaseService()
-            async with self.session_maker() as session:
-                document_path, document_bytes = await kb_service.get_document_content(
-                    user_id=uuid.UUID(self.current_user.id),
-                    session=session,
-                    document_id=str(chat_request.document_id),
-                )
-            if not document_bytes:
-                document_bytes = b""
-            document_name = document_path.split("/")[-1]
-            upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
-            if document_path.endswith(".pdf"):
-                return await extract_text_from_pdf(upload_file)
-            else:
-                return await kb_service.file_extraction.extract_html(upload_file)

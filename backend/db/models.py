@@ -162,7 +162,7 @@ class ChatMessage(Base):
     role: Mapped[Literal["user", "assistant", "tool"]] = mapped_column(nullable=False)
     content: Mapped[str] = mapped_column(nullable=True)  # can be null for role="assistant" messages
     chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
-    chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
+    # chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
     # for role="user" message, our custom added fields, i.e. not native to OpenAI API
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
@@ -212,7 +212,7 @@ class Message(Base):
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
 
     chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
-    # chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
+    chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
 
 class CreditType(enum.Enum):

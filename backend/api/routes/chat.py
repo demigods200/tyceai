@@ -87,22 +87,17 @@ async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
 @router.get("/{chat_id}")
 async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: SupabaseUser):
     stmt = (
-        select(ChatMessage)
-        .where(ChatMessage.chat_id == chat_id)
-        .order_by(ChatMessage.created_at)
-        .options(joinedload(ChatMessage.chat), joinedload(ChatMessage.document))
-    )
-    stmt = (
         select(Message)
         .where(Message.chat_id == chat_id)
         .order_by(Message.created_at)
+        .options(joinedload(Message.chat), joinedload(Message.document))
         .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
     )
 
     result = await session.scalars(stmt)
     chat_messages = result.all()
-    # if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
-    #     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat_messages
 
 
@@ -227,8 +222,6 @@ async def send_message(
     Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
-    if context := await chat_service.fetch_document_context(chat_request):
-        chat_request.document_context = context
 
     stmt = (
         select(Message)
@@ -240,16 +233,19 @@ async def send_message(
     messages = await session.scalars(stmt)
 
     message_history = chat_service.prepare_message_history(messages.all())
-    user_message = chat_service.prepare_user_message(chat_request)
+    context = await chat_service.prepare_context(chat_request)
+    user_message = chat_service.prepare_user_message(chat_request, context)
+
+    document_context = chat_request.document_context
+    document_id = chat_request.document_id
+    document_path = chat_request.document.virtual_path if chat_request.document else None
+    inline_context = chat_request.inline_context
 
     async def message_stream():
         deps = Dependencies(
             user_id=current_user.id,
+            user_name=current_user.user_metadata.get("name"),
             db=AsyncSessionLocal(),
-            document_context=chat_request.document_context,
-            document_id=chat_request.document_id,
-            document_path=chat_request.document.virtual_path if chat_request.document else None,
-            inline_context=chat_request.inline_context,
         )
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
@@ -264,9 +260,9 @@ async def send_message(
                         kind="request",
                         parts=[to_jsonable_dict(part)],
                         chat_id=chat_id,
-                        document_id=deps.document_id,
-                        document_context=deps.document_context,
-                        inline_context=deps.inline_context,
+                        document_id=document_id,
+                        document_context=document_context,
+                        inline_context=inline_context,
                         attachments=chat_request.attachments,
                         attachments_processed=chat_request.attachments_processed,
                     )
@@ -311,11 +307,11 @@ async def send_message(
                                 if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
                                     # Modifying edit tool arguments here
                                     # adding document related details that doesn't need to be LLM-generated
-                                    message.parts[-1]["args"]["document_id"] = run.ctx.deps.user_deps.document_id
-                                    message.parts[-1]["args"]["document_path"] = run.ctx.deps.user_deps.document_path
+                                    message.parts[-1]["args"]["document_id"] = document_id
+                                    message.parts[-1]["args"]["document_path"] = document_path
                                     html_doc = None
-                                    if run.ctx.deps.user_deps.document_context is not None:
-                                        html_doc = html.fromstring(run.ctx.deps.user_deps.document_context)
+                                    if document_context is not None:
+                                        html_doc = html.fromstring(document_context)
                                     edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
                                     for edit in edits:  # pyright: ignore[reportAny]
                                         node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
