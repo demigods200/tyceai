@@ -8,4 +8,4 @@ N/A
 N/A
 
 ## Checklist
-- [ ] Developer can easily pull this and install everything
+- [ ] Developers can easily pull this and install everything
