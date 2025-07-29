@@ -1,6 +1,7 @@
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
+from pydantic.json_schema import SkipJsonSchema
 
 """
 Example List[Message] object with tool calling to illustrate the flow of the chat.
@@ -81,13 +82,21 @@ class ToolCall(BaseModel):
     function: FunctionCall
 
 
+class KBDocument(BaseModel):
+    virtual_path: str  # Same thing as `documentPath` in frontend
+
+
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     content: str
     attachments: list[str] | None = None  # list of original paths in S3
     attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
-    document_name: str | None = None
-    document_context: str | None = None
+
+    # === current document context ===
+    document_id: str | None = None
+    document: KBDocument | None = None
+    document_context: str | None = None  # Only for Tyce documents, None for others
+    # === current document context ===
     inline_context: str | None = None
 
 
@@ -123,8 +132,6 @@ class ChatAttachmentUploadResponse(BaseModel):
 
 
 content_prompt = """
-- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
-
 # Allowed Style Attributes
 
   | Style Attr    | Default         | Minimum |
@@ -133,9 +140,9 @@ content_prompt = """
   | margin-top    | 10pt            | -       |
   | margin-bottom | 10pt            | -       |
   | text-align    | left            | -       |
-  | color         | N/A             | -       |
-  | font-size     | N/A             | -       |
-  | font-family   | N/A             | -       |
+  | color         | from source node| -       |
+  | font-size     | from source node| -       |
+  | font-family   | from source node| -       |
   | text-indent   | 0pt             | -       |
   | margin-left   | 0pt             | -       |
   | margin-right  | 0pt             | -       |
@@ -172,6 +179,8 @@ content_prompt = """
 - Use hr to create horizontal line
 - If you have to apply color, font-size and font-family to specific text use span tags and apply these attributes to span.
 - If you have to apply color, font-size and font-family to entire paragraph or heading apply these attributes to paragraph or heading.
+- DO NOT apply style to ul or ol, instead apply those styles to li
+- DO NOT generate text without tag. Always wrap text in some tag.
 """
 
 node_id_prompt = """
@@ -193,12 +202,13 @@ plan_prompt = """
 class Edit(BaseModel):
     operation_type: str = Field(description="it could be one of the following: insert, delete, replace")
     node_id: str = Field(description=node_id_prompt)
-    content_to_remove: str = Field(description="always empty string")
+    content_to_remove: SkipJsonSchema[str] = Field(default="")
     content: str = Field(description=content_prompt)
 
 
 class Edits(BaseModel):
-    document_url: str = Field(description="URL of document to edit")
+    document_id: str = Field(description="ID (as UUID) of current document which will be edited")
+    document_path: str = Field(description="Filepath of current document which will be edited")
     plan: str = Field(description=plan_prompt)
     plan_explanation: str = Field(
         description="Tell the user what you are going to do. DO NOT mention anything about Node IDs, Attrs, Formulas, Hex Codes or HTML because it's internal data"

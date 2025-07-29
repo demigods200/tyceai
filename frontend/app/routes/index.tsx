@@ -24,14 +24,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { salutation } = loaderData
-  const { openTab } = useTabs()
+  const { openNewTab } = useTabs()
 
   const features = [
     {
       title: "Draft a document",
       description: "Create a document from scratch",
       icon: IconFileDescriptionFilled,
-      onClick: () => openTab(undefined),
+      onClick: () => openNewTab(),
       enabled: true,
     },
     {

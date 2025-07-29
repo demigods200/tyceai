@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDownloadUrl, S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
+import { useTabStore } from "@/stores/tab-store"
 import type { UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -37,6 +38,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
+import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -88,11 +90,12 @@ export default function ComposeMessage(props: Props) {
     searchParams.has("drive") ? "drive" : undefined,
   )
 
-  const documentUrl = searchParams.get("documentUrl") ?? "New Document." + TyceFile.Document
+  const { currentTab } = useTabStore((state) => state)
+  const { documentPath = DEFAULT_DOCUMENT_PATH } = currentTab ?? {}
   const pageMode = searchParams.get("mode")
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
-  const [inlineContext, setInlineContext] = useState<{ documentUrl: string; context: string }>()
+  const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
   const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
   const { attachments, setAttachments, initAttachments } = useAttachmentStore((state) => state)
   const { addAttachments } = useAttachments()
@@ -133,7 +136,7 @@ export default function ComposeMessage(props: Props) {
   useEffect(() => {
     if (pendingSources.length > 0) {
       const sourcesToProcess = structuredClone(pendingSources)
-      sourcesToProcess.forEach((source) => removePendingSource(source.path))
+      sourcesToProcess.forEach((source) => removePendingSource(source.id))
 
       initAttachments(sourcesToProcess.map((source) => source.name))
       sourcesToProcess.forEach(async (source) => {
@@ -145,26 +148,17 @@ export default function ComposeMessage(props: Props) {
             return
           }
 
-          const { url: downloadUrl } = await getDownloadUrl(source.path)
+          // Use document ID to download the file instead of file path
+          const response = await apiClient
+            .post("kb-document/download", {
+              json: { document_ids: [source.id] },
+            })
+            .blob()
 
-          if (!downloadUrl) {
-            throw new Error(`Failed to get download URL for ${source.path}`)
-          }
-
-          const response = await fetch(downloadUrl)
-          if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status} fetching from presigned URL for ${source.path}`)
-          }
-          const blob = await response.blob()
-          const fileType = blob.type || "application/octet-stream"
-          const file = new File([blob], source.name, { type: fileType })
-
+          const file = new File([response], source.name, { type: response.type })
           await addAttachments([file])
         } catch (error) {
-          console.error(
-            `Failed to get download URL, fetch, or add source ${source.name} from key ${source.path}:`,
-            error,
-          )
+          console.error(`Failed to download or add source ${source.name} with ID ${source.id}:`, error)
         }
       })
     }
@@ -175,10 +169,15 @@ export default function ComposeMessage(props: Props) {
       return
     }
 
+    const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab ?? {
+      documentId: undefined,
+      documentPath: DEFAULT_DOCUMENT_PATH,
+    }
+
     const searchParams = new URLSearchParams(location.search)
     let chatId = searchParams.get("chatId")
 
-    if (!documentUrl.endsWith("." + TyceFile.Document) && mode === "edit") {
+    if (!documentPath.endsWith("." + TyceFile.Document) && mode === "edit") {
       args.mode = "auto"
     }
 
@@ -206,11 +205,12 @@ export default function ComposeMessage(props: Props) {
     }
 
     if (addDocumentContext || args.mode === "edit") {
-      payload.document_name = documentUrl
+      payload.document_id = documentId
+      payload.document = { virtual_path: documentPath }
       // use latest editor from store
       const { editor } = useEditorStore.getState()
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-      if (documentUrl.endsWith("." + TyceFile.Document) && editor) {
+      if (documentPath.endsWith("." + TyceFile.Document) && editor) {
         payload.document_context = getFormattedHTML(editor)
       }
     }
@@ -267,7 +267,7 @@ export default function ComposeMessage(props: Props) {
           )}>
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
-            {documentUrl.split("/").at(-1)}
+            {documentPath.split("/").at(-1)}
           </Button>
           <Button
             size="icon"
@@ -445,11 +445,11 @@ export default function ComposeMessage(props: Props) {
                 size="sm"
                 id="generate-toggle"
                 variant="outline"
-                disabled={pathname !== "/workspace" || !documentUrl.endsWith("." + TyceFile.Document)}
+                disabled={pathname !== "/workspace" || !documentPath.endsWith("." + TyceFile.Document)}
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                   mode === "edit" &&
-                    documentUrl.endsWith(`.${TyceFile.Document}`) &&
+                    documentPath.endsWith(`.${TyceFile.Document}`) &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {

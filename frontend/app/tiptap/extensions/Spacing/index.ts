@@ -1,3 +1,4 @@
+import type { Node } from "@tiptap/pm/model"
 import { Extension } from "@tiptap/react"
 
 declare module "@tiptap/core" {
@@ -152,9 +153,8 @@ const Spacing = Extension.create({
           return chain()
             .command(({ state, tr }) => {
               let { from, to, $anchor } = state.selection
-              if (from === to) {
-                let pos = $anchor.before()
-                const node = state.doc.nodeAt(pos)
+
+              const applySpacing = (node: Node | null, pos: number) => {
                 if (this.options.types.includes(node?.type.name)) {
                   const parentNode = state.doc.nodeAt(pos - 1)
                   if (parentNode?.type.name === "listItem") {
@@ -167,21 +167,22 @@ const Spacing = Extension.create({
                     tr = tr.setNodeAttribute(pos, "afterSpacing", after)
                   }
                 }
+              }
+
+              if (from === to) {
+                let pos = $anchor.before()
+                const node = state.doc.nodeAt(pos)
+                applySpacing(node, pos)
                 return true
               }
-              state.doc.nodesBetween(from, to, (node, pos) => {
-                if (this.options.types.includes(node.type.name)) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
-                  if (parentNode?.type.name === "listItem") {
-                    pos--
-                  }
-                  if (before !== undefined) {
-                    tr = tr.setNodeAttribute(pos, "beforeSpacing", before)
-                  }
-                  if (after !== undefined) {
-                    tr = tr.setNodeAttribute(pos, "afterSpacing", after)
-                  }
+
+              state.doc.slice(from, to, false).content.descendants((node, pos) => {
+                const absPos = from + pos - 1
+                const absNode = state.doc.nodeAt(absPos)
+                if (node.isText) {
+                  return applySpacing(absNode, absPos)
                 }
+                applySpacing(absNode, absPos)
               })
               return true
             })
@@ -193,9 +194,8 @@ const Spacing = Extension.create({
           return chain()
             .command(({ state, tr }) => {
               let { from, to, $anchor } = state.selection
-              if (from === to) {
-                let pos = $anchor.before()
-                const node = state.doc.nodeAt(pos)
+
+              const applyLineSpacing = (node: Node | null, pos: number) => {
                 if (this.options.types.includes(node?.type.name)) {
                   const parentNode = state.doc.nodeAt(pos - 1)
                   if (parentNode?.type.name === "listItem") {
@@ -203,16 +203,22 @@ const Spacing = Extension.create({
                   }
                   tr = tr.setNodeAttribute(pos, "lineSpacing", space)
                 }
+              }
+
+              if (from === to) {
+                let pos = $anchor.before()
+                const node = state.doc.nodeAt(pos)
+                applyLineSpacing(node, pos)
                 return true
               }
-              state.doc.nodesBetween(from, to, (node, pos) => {
-                if (this.options.types.includes(node.type.name)) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
-                  if (parentNode?.type.name === "listItem") {
-                    pos--
-                  }
-                  tr = tr.setNodeAttribute(pos, "lineSpacing", space)
+
+              state.doc.slice(from, to, false).content.descendants((node, pos) => {
+                const absPos = from + pos - 1
+                const absNode = state.doc.nodeAt(absPos)
+                if (node.isText) {
+                  return applyLineSpacing(absNode, absPos)
                 }
+                applyLineSpacing(absNode, absPos)
               })
               return true
             })

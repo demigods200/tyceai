@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import instructor
 import litellm
+import sentry_sdk
 from fastapi import HTTPException, status
 from jinja2 import Template
 from litellm import acompletion
@@ -20,8 +21,11 @@ from config import settings
 from db.models import Chat, ChatMessage, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
+from models.s3 import S3Folder
+from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
+from utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
 from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
@@ -30,19 +34,18 @@ from utils.users import SupabaseUser
 logger = logging.getLogger(__name__)
 
 EDIT_SYS_PROMPT = """
-You will be given a task to create or update document content.
-
-Think thoroughly before creating edits for the document.
-
-DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
-
-If user gives you any document as reference, Make sure to copy everything from given reference.
-
-DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
-
-DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
-
-IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
+- You will be given a task to create or update document content.
+- You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
+- DO NOT generate text without tag. Always wrap text in some tag.
+- You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
+- Think thoroughly before creating edits for the document.
+- DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
+- If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
+- DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
+- DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
+- IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
+- BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
+- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
 """.strip()
 
 
@@ -120,7 +123,7 @@ class ChatService:
 </attachments>
 {%- endif %}
 {%- if document_context %}
-<current_document path="{{document_context.filepath}}">
+<current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
     {{ document_context.html_content }}
 </current_document>
 {%- endif %}
@@ -159,10 +162,11 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if not added_context and hasattr(msg, "document_name") and hasattr(msg, "document_context"):
-                if msg.document_name and msg.document_context:
+            if not added_context and hasattr(msg, "document") and hasattr(msg, "document_context"):
+                if msg.document and msg.document_context:
                     document_context = {
-                        "filepath": msg.document_name.split("/")[-1],
+                        "id": msg.document_id,
+                        "filepath": msg.document.virtual_path,
                         "html_content": msg.document_context,
                     }
                     added_context = True
@@ -277,12 +281,20 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_url = messages[-1].document_name or ""
+                output.document_id = messages[-1].document_id or NEW_DOCUMENT_ID
+                if output.document_id == NEW_DOCUMENT_ID:
+                    output.document_path = DEFAULT_DOCUMENT_PATH
+
                 for edit in output.edits or []:
-                    if html_doc and edit.content_to_remove == "":
+                    if html_doc is not None and edit.content_to_remove is None:
                         # get old content of node from passed html context
-                        node = html_doc.get_element_by_id(edit.node_id)
-                        edit.content_to_remove = etree.tostring(node).decode().strip()
+                        try:
+                            node = html_doc.get_element_by_id(edit.node_id)
+                            edit.content_to_remove = etree.tostring(node).decode().strip()
+                        except KeyError:
+                            logger.warning(f"Node with ID '{edit.node_id}' not found in HTML document context")
+                            # If node not found, keep content_to_remove as empty string
+                            edit.content_to_remove = ""
                 if not output.plan:
                     continue
                 if output.plan and output.edits and output.edits[-1].content is None:
@@ -414,7 +426,7 @@ class ChatService:
                 content=chat_request.content,
                 attachments=chat_request.attachments,
                 attachments_processed=chat_request.attachments_processed,
-                document_name=chat_request.document_name,
+                document_id=chat_request.document_id,
                 document_context=chat_request.document_context,
                 inline_context=chat_request.inline_context,
                 chat_id=chat_id,
@@ -428,7 +440,7 @@ class ChatService:
                 .where(ChatMessage.chat_id == chat_id)
                 .order_by(ChatMessage.created_at)
                 .options(
-                    joinedload(ChatMessage.chat)
+                    joinedload(ChatMessage.chat), joinedload(ChatMessage.document)
                 )  # Re-join chat to get potentially updated chat attributes like name
             )
             result = await session.scalars(stmt)
@@ -536,31 +548,45 @@ Title:"""
         pdf_attachments: list[str] = []
         pdf_images: dict[str, list[str]] = {}  # { "pdf_path": ["image_path_1", "image_path_2", ...] }
         text_documents: list[str] = []
+        failed_pdfs: list[str] = []
 
         for doc in kb_docs:
             file_path = doc["file_path"]
             file_name = doc.get("file_name") or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
-                pdf_attachments.append(file_path)
+                try:
+                    pdf_attachments.append(file_path)
 
-                # TODO: refactor image extraction to be done during Ingestion to KB instead
-                # Download PDF from S3
-                s3_key = f"{self.current_user.id}/{file_path.lstrip(' / ')}"
-                s3_obj = bucket.Object(s3_key).get()
+                    # TODO: refactor image extraction to be done during Ingestion to KB instead
+                    # Download PDF from S3
+                    s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"], file_name)
+                    s3_obj = bucket.Object(s3_key).get()
 
-                pdf_bytes = s3_obj["Body"].read()
-                logger.info(f"Extracting images from PDF: {file_path}")
-                filename = file_path.split("/")[-1]
-                images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
-                # Save each image to a temp S3 folder under the user id and populate pdf_images
-                temp_folder = f"{self.current_user.id}/temp/{file_name}/"
-                image_paths = []
-                for idx, img_bytes in enumerate(images):
-                    image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
-                    _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
-                    image_paths.append(image_s3_key)
+                    pdf_bytes = s3_obj["Body"].read()
+                    filename = file_path.split("/")[-1]
+                    images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
+                    # Save each image to a temp S3 folder under the user id and populate pdf_images
+                    temp_folder = f"{S3Folder.MISC.value}/temp/{file_name}/"
+                    image_paths = []
+                    for idx, img_bytes in enumerate(images):
+                        try:
+                            image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
+                            _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
+                            image_paths.append(image_s3_key)
+                        except Exception as e:
+                            logger.error(f"Failed to upload image {idx + 1} for PDF {file_name} to S3: {e}")
+                            continue
 
-                pdf_images[file_path] = image_paths
+                    pdf_images[file_path] = image_paths
+
+                except Exception as e:
+                    logger.error(f"Failed to process PDF document {file_name} from S3: {e}")
+                    # Remove from pdf_attachments if it was added and add to failed_pdfs
+                    if file_path in pdf_attachments:
+                        pdf_attachments.remove(file_path)
+                    failed_pdfs.append(file_name)
+                    sentry_sdk.capture_exception(e)
+                    continue
 
             else:
                 document_content = doc.get("content")
@@ -568,7 +594,14 @@ Title:"""
                     doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
                     text_documents.append(doc_str)
 
-        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search> The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search>"
+
+        text_content_str += " The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+
+        if failed_pdfs:
+            text_content_str += (
+                f"\n\nThe following documents were similar but couldn't be processed: {', '.join(failed_pdfs)}."
+            )
 
         return UserMessage(
             role="user",

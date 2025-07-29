@@ -67,6 +67,7 @@ function AssistantMessage({ content, toolResponseContent, isLast, isStreaming }:
 
   return (
     <div
+      data-testid="assistant-message"
       className={cn(
         "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white @container",
         toolResponseContent && "pt-0",
@@ -89,18 +90,18 @@ function UserMessage({
   content,
   inline_context,
   attachments: attachmentFiles,
-  document_name,
+  document,
   isLast,
   isStreaming,
 }: UserMessage) {
   return (
-    <div data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
+    <div data-testid="user-message" data-type="user" className={cn(isLast && "min-h-[calc(100dvh_-_240px)]")}>
       <div className="flex flex-col p-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
         <ChatMarkdown>{content}</ChatMarkdown>
-        {document_name && (
+        {document && (
           <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
             <IconArrowForward className="size-4" />
-            <span className="text-xs text-gray-700 truncate">{document_name.split("/").at(-1)}</span>
+            <span className="text-xs text-gray-700 truncate">{document.virtual_path.split("/").at(-1)}</span>
           </div>
         )}
 
@@ -147,7 +148,7 @@ function ErrorMessage({ error_code, error_message }: ErrorMessage) {
   const navigate = useNavigate()
   const isPaymentRequired = error_code === 402
   return (
-    <div className="flex flex-col gap-2 items-end my-2">
+    <div data-testid="error-message" className="flex flex-col gap-2 items-end my-2">
       {isPaymentRequired ? (
         <div className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-red-50 border border-red-200 max-w-xs w-full ml-auto">
           <p className="text-sm text-red-700 text-center">

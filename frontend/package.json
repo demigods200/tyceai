@@ -10,7 +10,8 @@
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "playwright test"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.1",
@@ -89,7 +90,6 @@
     "posthog-js": "^1.246.0",
     "posthog-node": "^4.17.2",
     "prosemirror-docx": "^0.2.0",
-    "random-word-slugs": "^0.1.7",
     "react": "^19.1.0",
     "react-color": "^2.19.3",
     "react-dom": "^19.1.0",
@@ -108,6 +108,8 @@
   },
   "devDependencies": {
     "@ianvs/prettier-plugin-sort-imports": "^4.4.2",
+    "remove-attr": "^0.0.15",
+    "@playwright/test": "^1.54.1",
     "@react-router/dev": "^7.5.3",
     "@tailwindcss/vite": "^4.1.4",
     "@tanstack/react-query-devtools": "^5.80.7",

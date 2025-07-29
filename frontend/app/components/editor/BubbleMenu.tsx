@@ -3,6 +3,7 @@ import { CellSelection } from "@tiptap/pm/tables"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
 import { useNavigate, useSearchParams } from "react-router"
 
+import { ptToPixels } from "@/lib/docx/utils"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 
@@ -18,7 +19,21 @@ export default function BubbleMenu() {
   return (
     <TiptapBubbleMenu
       editor={editor}
-      tippyOptions={{ appendTo: document.body, placement: "bottom", zIndex: 50 }}
+      tippyOptions={{
+        offset() {
+          const { $to } = editor.state.selection
+          if ($to.parentOffset === 0) {
+            // if only node's starting boundary is selected then we need to use node's beforeSpacing(marginTop)
+            // as offset so bubble menu is nearby actually selected node
+            const y = ptToPixels($to.node().attrs.beforeSpacing ?? 0) + 10
+            return [0, -y]
+          }
+          return [0, 10]
+        },
+        appendTo: document.body,
+        placement: "bottom",
+        zIndex: 50,
+      }}
       shouldShow={(props) => {
         if (props.from === 0 || props.from === props.to) {
           return false
@@ -38,9 +53,9 @@ export default function BubbleMenu() {
             const { to } = editor.state.selection
             const slice = editor.state.selection.content()
             const context = serializer.serializeFragment(slice.content, { document })
-            const documentUrl = searchParams.get("documentUrl")
+            const documentId = searchParams.get("documentId")
             const event = new CustomEvent("inlinecontext", {
-              detail: { documentUrl, context: context.firstElementChild?.getHTML() },
+              detail: { documentId, context: context.firstElementChild?.getHTML() },
             })
             if (editor.state.selection instanceof CellSelection) {
               const elem = document.createElement("div")

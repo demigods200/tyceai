@@ -1,6 +1,5 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useTabs from "@/hooks/use-tabs"
-import { S3Folder } from "@/services/allServices"
 import { useTabStore } from "@/stores/tab-store"
 import type { ChatEdit } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
@@ -11,18 +10,21 @@ import EditorPreview from "@/components/editor/editor-preview"
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
+import { NEW_DOCUMENT_ID } from "@/lib/constants"
 import { cn } from "@/lib/utils"
 
 export default function EditToolV2({
   edits,
-  document_url,
+  document_path,
+  document_id,
   explanation,
   plan_explanation,
   isLast,
   isStreaming,
 }: {
   edits: ChatEdit[]
-  document_url: string | undefined
+  document_path: string
+  document_id: string
   plan_explanation: string
   explanation: string
   isLast: boolean
@@ -30,26 +32,35 @@ export default function EditToolV2({
 }) {
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
-  const { openTab, switchTab } = useTabs()
-  let actualUrl: string | undefined = document_url ?? "New Document.tc"
-  if (!actualUrl.startsWith(S3Folder.DOCUMENTS)) {
-    actualUrl = undefined
-  }
+  const { openById, openNewTab, switchTab } = useTabs()
+  let fileName = document_path.split("/").at(-1)
 
   function openOrSwitchTab() {
-    if (currentTab && currentTab.url === actualUrl) {
+    // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
+    if (!document_id || document_id === NEW_DOCUMENT_ID) {
+      // If current tab is already a new document, just switch to it
+      if (currentTab && !currentTab.documentId) {
+        return switchTab(currentTab)
+      }
+      // Otherwise open a new tab
+      return openNewTab()
+    }
+
+    // 2. Existing document case
+    if (currentTab && currentTab.documentId === document_id) {
       return switchTab(currentTab)
     }
-    const tab = tabs.find((tab) => tab.url === actualUrl)
+    const tab = tabs.find((tab) => tab.documentId === document_id)
     if (tab) {
       switchTab(tab)
     } else {
-      openTab(actualUrl)
+      openById(document_id)
     }
   }
 
   return (
     <div
+      data-testid="edit-tool-message"
       className={cn(
         "@container flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
         isLast && "min-h-[calc(100dvh_-_350px)]",
@@ -80,7 +91,7 @@ export default function EditToolV2({
                 className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
                 onClick={openOrSwitchTab}>
                 <IconArrowForward className="size-4" />
-                <span className="text-sm text-gray-700 truncate">{document_url?.split("/").at(-1)}</span>
+                <span className="text-sm text-gray-700 truncate">{fileName}</span>
               </Button>
               {edit.content_to_remove && (
                 <EditorPreview
@@ -108,6 +119,7 @@ export default function EditToolV2({
 
       {!isStreaming && edits?.length > 0 && (
         <Button
+          data-testid="edit-tool-apply"
           id="apply-edits-button"
           className="ml-auto"
           variant="primary"
@@ -117,7 +129,12 @@ export default function EditToolV2({
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
               const { currentTab } = useTabStore.getState()
-              if (!editor || currentTab?.url !== actualUrl || (actualUrl && documentStatus?.status !== "loaded")) {
+
+              // For new documents, check if currentTab has no documentId
+              const isNewDocument = !document_id || document_id === NEW_DOCUMENT_ID
+              const isCorrectTab = isNewDocument ? !currentTab?.documentId : currentTab?.documentId === document_id
+
+              if (!editor || !isCorrectTab || (!isNewDocument && documentStatus?.status !== "loaded")) {
                 return
               }
               clearInterval(interval)

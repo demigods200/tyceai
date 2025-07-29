@@ -8,6 +8,7 @@ import ComposeMessage from "@/components/chat/compose-message"
 import Editor from "@/components/editor/Editor"
 import EditorTabs from "@/components/editor/EditorTabs"
 import { useOnboardingTour } from "@/components/new/onboarding-tour"
+import LoadingOverlay from "@/components/ui/loading-overlay"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import type { Route } from "./+types/workspace"
 import ChatMessages from "./components/chat-messages"
@@ -15,6 +16,28 @@ import DisplaySwitch from "./components/display-switch"
 
 const MIN_EDITOR_SIZE = 50
 const MAX_EDITOR_SIZE = 70
+
+export const links: Route.LinksFunction = () => [
+  {
+    rel: "preconnect",
+    href: "https://fonts.googleapis.com",
+  },
+  {
+    rel: "preconnect",
+    href: "https://fonts.gstatic.com",
+    crossOrigin: "anonymous",
+  },
+  {
+    // Cambria
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css?family=Cambria:400,700,400italic,700italic",
+  },
+  {
+    // Calibri
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css?family=Calibri:400,700,400italic,700italic",
+  },
+]
 
 export default function Workspace(_props: Route.ComponentProps) {
   const location = useLocation()
@@ -24,7 +47,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading, stopGeneration } = useChat()
 
-  useOnboardingTour()
+  const { isSettingUpOnboarding } = useOnboardingTour()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
     let sizes = [65, 35]
@@ -43,6 +66,10 @@ export default function Workspace(_props: Route.ComponentProps) {
     const sizes = getDefaultSizes(mode)
     ref.current?.setLayout(sizes)
   }, [mode, getDefaultSizes])
+
+  if (isSettingUpOnboarding) {
+    return <LoadingOverlay text="Setting up your account..." />
+  }
 
   return (
     <div className="flex flex-col">

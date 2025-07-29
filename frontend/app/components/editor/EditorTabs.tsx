@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
   const { tabs, currentTab } = useTabStore((state) => state)
-  const { closeAll, closeTab, closeOther, openTab, switchTab } = useTabs()
+  const { closeAll, closeTab, closeOther, openNewTab, switchTab } = useTabs()
   const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
 
@@ -23,7 +23,7 @@ export default function EditorTabs() {
   }
 
   function onRename(tab: Tab, name: string) {
-    const ext = tab.url?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
+    const ext = tab.documentPath?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
     name += "." + ext
     const evt = new CustomEvent("onrenameend", { detail: { tab, name } })
     document.dispatchEvent(evt)
@@ -38,14 +38,23 @@ export default function EditorTabs() {
   }, [])
 
   return (
-    <Tabs className="flex-1" value={currentTab?.id ?? ""} onValueChange={switchTab}>
+    <Tabs
+      className="flex-1"
+      value={currentTab?.id ?? ""}
+      onValueChange={(tabId) => {
+        const tab = tabs.find((t) => t.id === tabId)
+        if (tab) {
+          switchTab(tab)
+        }
+      }}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
-          const fileName = tab.url?.split("/").at(-1) ?? "New Document.tc"
+          const fileName = tab.documentPath?.split("/").at(-1) ?? "New Document.tc"
 
           return (
             <ContextMenu key={tab.id}>
               <TabsTrigger
+                data-testid="tab"
                 className="group flex shrink text-sm text-ellipsis font-normal gap-2 p-2 select-none min-w-2 w-56 max-w-56 justify-center h-full border-0 border-r border-r-gray-200 data-[state=active]:border-r data-[state=active]:bg-transparent rounded-none overflow-clip animate-grow will-change-[max-width] border-b data-[state=inactive]:border-b-gray-200 data-[state=active]:border-b-white"
                 title={fileName}
                 value={tab.id}
@@ -59,7 +68,7 @@ export default function EditorTabs() {
                     {isRenaming && tab.id === currentTab?.id ? (
                       <input
                         className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
-                        defaultValue={(currentTab?.url?.split("/").at(-1) ?? "New Document.tc")
+                        defaultValue={(currentTab?.documentPath?.split("/").at(-1) ?? "New Document.tc")
                           .split(".")
                           .slice(0, -1)
                           .join(".")}
@@ -88,6 +97,7 @@ export default function EditorTabs() {
                       </span>
                     )}
                     <Button
+                      data-testid="close-tab"
                       variant="ghost"
                       size="icon"
                       className="min-w-6 size-6 @max-[64px]:group-data-[state=inactive]:hidden group-data-[state=inactive]:opacity-0 group-data-[state=inactive]:group-hover:opacity-100"
@@ -122,11 +132,12 @@ export default function EditorTabs() {
         })}
         <div className="flex items-center border-b border-b-gray-200 h-full flex-1">
           <Button
+            data-testid="new-tab"
             variant="ghost"
             size="icon"
             className={clsx("min-w-8 size-8 mx-1")}
             onClick={() => {
-              openTab(undefined)
+              openNewTab()
               setIsRenaming(false)
             }}>
             <IconPlus />

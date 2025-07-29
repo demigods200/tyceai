@@ -1,27 +1,57 @@
+import { getDocumentMetadata } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { toast } from "sonner"
+
+import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useTabs() {
-  const { tabs, currentTab, replaceTab, setCurrentTab, setTabs } = useTabStore((store) => store)
+  const { tabs, currentTab, replaceCurrentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
 
   /**
-   * @param switchMode decides whether we should change mode to focus editor or not
-  by default it's true. We only set it to false when loading initial page
+   * Creates a new empty document tab without creating the document in the DB
    */
-  function openTab(url: string | undefined, switchMode = true) {
-    const tab = { id: crypto.randomUUID(), url }
+  function openNewTab(switchMode = true) {
+    const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
     setTabs(tabs.concat([tab]))
     switchTab(tab, switchMode)
   }
 
-  function openInPlace(url: string) {
-    replaceTab(url)
-    const params = new URLSearchParams(searchParams)
-    updateSearch(url, params, false)
-    navigate({ pathname: "/workspace", search: params.toString() })
+  /**
+   * Opens an existing document by fetching its metadata first
+   */
+  async function openById(documentId: string, switchMode = true) {
+    try {
+      const metadata = await getDocumentMetadata(documentId)
+
+      const tab = {
+        id: crypto.randomUUID(),
+        documentId,
+        documentPath: metadata.virtual_path,
+      }
+
+      setTabs(tabs.concat([tab]))
+      switchTab(tab, switchMode)
+    } catch (error) {
+      console.error("Failed to fetch document metadata:", error)
+      // Fallback: open new tab
+      openNewTab(switchMode)
+      toast.error("Failed to fetch document!")
+    }
+  }
+
+  async function openInPlace(documentId: string) {
+    try {
+      const metadata = await getDocumentMetadata(documentId)
+      replaceCurrentTab(documentId, metadata.virtual_path)
+      setSearchParams((params) => updateSearch(documentId, params, false))
+    } catch (error) {
+      console.error("Failed to fetch document metadata:", error)
+      toast.error("Failed to fetch document!")
+    }
   }
 
   function closeTab(tab: Tab) {
@@ -34,11 +64,11 @@ export default function useTabs() {
       } else if (prevTab) {
         switchTab(prevTab)
       } else {
+        setCurrentTab(undefined)
         setSearchParams((params) => {
-          params.delete("documentUrl")
+          params.delete("documentId")
           return params
         })
-        setCurrentTab(undefined)
       }
     }
     setTabs(tabs.filter((t) => t !== tab))
@@ -46,40 +76,39 @@ export default function useTabs() {
 
   function closeAll() {
     setTabs([])
+    setCurrentTab(undefined)
   }
 
-  function updateSearch(url: string | undefined, params: URLSearchParams, switchMode: boolean) {
+  function updateSearch(documentId: string | undefined, params: URLSearchParams, switchMode: boolean) {
     if (!params.get("mode")) {
       params.set("mode", "editor")
     } else if (params.get("mode") === "chat" && switchMode) {
       params.set("mode", "both")
     }
-    if (url) {
-      if (url !== params.get("documentUrl")) {
-        params.set("documentUrl", url)
+    if (documentId) {
+      if (documentId !== params.get("documentId")) {
+        params.set("documentId", documentId)
       }
     } else {
-      params.delete("documentUrl")
+      params.delete("documentId")
     }
     return params
   }
 
   /**
    * @param switchMode decides whether we should change mode to focus editor or not
-  by default it's true. We only set it to false when loading initial page
+   * by default it's true. We only set it to false when loading initial page
    */
-  function switchTab(tab: Tab | string, switchMode = true) {
-    if (typeof tab === "string") {
-      tab = tabs.find((t) => t.id === tab)!
-    }
+  function switchTab(tab: Tab, switchMode = true) {
+    setCurrentTab(tab)
+
     if (location.pathname === "/workspace") {
-      setSearchParams((params) => updateSearch(tab.url, params, switchMode))
+      setSearchParams((params) => updateSearch(tab.documentId, params, switchMode))
     } else {
       const params = new URLSearchParams(searchParams)
-      updateSearch(tab.url, params, switchMode)
+      updateSearch(tab.documentId, params, switchMode)
       navigate({ pathname: "/workspace", search: params.toString() })
     }
-    setCurrentTab(tab)
   }
 
   function closeOther(tab: Tab) {
@@ -89,7 +118,8 @@ export default function useTabs() {
   }
 
   return {
-    openTab,
+    openNewTab,
+    openById,
     openInPlace,
     closeTab,
     closeAll,

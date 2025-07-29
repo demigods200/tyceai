@@ -1,6 +1,7 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
 import useTabs from "@/hooks/use-tabs"
+import { useTabStore } from "@/stores/tab-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
@@ -31,15 +32,16 @@ import LinkForm from "./LinkForm"
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
-  const { documentUrl, documentStatus } = useDocument()
+  const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openTab, openInPlace } = useTabs()
+  const { openNewTab, openInPlace } = useTabs()
+  const currentTab = useTabStore((store) => store.currentTab)
 
   if (!editor) {
     return null
   }
 
-  const fileName = documentUrl?.split("/").at(-1) ?? "New Document.tc"
+  const fileName = currentTab?.documentPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
   const tableControls = getTableControls(editor, editor.isActive("table"))
 
   return (
@@ -62,7 +64,7 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={() => openTab(undefined)}>New</MenubarItem>
+              <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
               <MenubarSeparator />
               <MenubarItem
@@ -382,9 +384,9 @@ export default function TopMenu() {
         onOpenChange={setOpen}
         convertDocx
         onPick={(selectedFiles) => {
-          const url = selectedFiles.at(0)
-          if (url) {
-            openInPlace(url)
+          const documentId = selectedFiles.at(0)
+          if (documentId) {
+            openInPlace(documentId)
           }
           setOpen(false)
         }}
