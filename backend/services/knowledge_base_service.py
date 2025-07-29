@@ -890,7 +890,7 @@ I provided you with the full markdown contents of several documents that an exte
 
         return items
 
-    async def rename_document(
+    async def rename_document_or_folder(
         self,
         session: AsyncSession,
         user_id: UUID,
