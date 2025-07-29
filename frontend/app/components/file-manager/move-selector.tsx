@@ -37,9 +37,8 @@ export default function MoveDestinationSelector({
 
     // Prevent moving folder into its own children
     if (sourceIsFolder) {
-      const sourceFolderPath = sourcePath.replace(/\/[^/]*$/, "") // Remove filename
-      const targetPath = currentPath.slice(1).concat([file.name]).join("/")
-      return !targetPath.startsWith(sourceFolderPath + "/")
+      const targetPath = currentPath.concat([file.name]).join("/")
+      return !targetPath.startsWith(sourcePath + "/")
     }
 
     return true
