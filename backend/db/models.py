@@ -1,6 +1,4 @@
 import enum
-import uuid
-from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
@@ -195,6 +193,7 @@ class Message(Base):
     kind: Mapped[Literal["request", "response"]] = mapped_column(String)
     model_name: Mapped[str | None] = mapped_column(default=None, nullable=True)
     parts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    """ [Pydantic Reference](https://ai.pydantic.dev/api/messages/) """
 
     # for kind="request" message, our custom added fields, i.e. not native to OpenAI API
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)

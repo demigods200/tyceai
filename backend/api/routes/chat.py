@@ -1,21 +1,17 @@
-import io
 import logging
 import mimetypes
 import uuid
 from copy import deepcopy
-from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from lxml import etree, html
-from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.messages import (
     FinalResultEvent,
     FunctionToolCallEvent,
     FunctionToolResultEvent,
-    ModelMessagesTypeAdapter,
     PartDeltaEvent,
     PartStartEvent,
     RetryPromptPart,
@@ -35,17 +31,15 @@ from agent.context import Dependencies
 from agent.tools.edit import edit_tool
 from agent.tools.search import search_tool
 from db.models import Chat, ChatMessage, Message
-from db.session import AsyncSessionLocal, DatabaseSession, get_db_session
+from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
-from services.knowledge_base_service import KnowledgeBaseService
 from utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from utils.custom_jsonpatch import CustomJsonPatch
-from utils.documents import extract_images, extract_text_from_pdf
-from utils.files import TyceFile
+from utils.documents import extract_images
 from utils.logger import CreditUsedLogger
 from utils.s3 import bucket
 from utils.sqlalchemy import to_jsonable_dict
@@ -58,35 +52,6 @@ from utils.users import DBUser, SupabaseUser
 router = APIRouter(prefix="/chat", tags=["chat"], redirect_slashes=False)
 
 logger = logging.getLogger(__name__)
-
-format_lookup = {
-    "pdf": "application/pdf",
-    "txt": "text/plain",
-    "csv": "text/csv",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "html": "text/html",
-    "md": "text/markdown",
-    "xls": "application/vnd.ms-excel",
-    "mp3": "audio/mpeg",
-    "wav": "audio/wav",
-    "flac": "audio/flac",
-    "oga": "audio/ogg",
-    "aiff": "audio/aiff",
-    "aac": "audio/aac",
-    "jpeg": "image/jpeg",
-    "png": "image/png",
-    "gif": "image/gif",
-    "webp": "image/webp",
-    "mkv": "video/x-matroska",
-    "mov": "video/quicktime",
-    "mp4": "video/mp4",
-    "webm": "video/webm",
-    "flv": "video/x-flv",
-    "mpeg": "video/mpeg",
-    "wmv": "video/x-ms-wmv",
-    "three_gp": "video/3gpp",
-}
 
 
 @router.get("/")
@@ -244,7 +209,6 @@ async def upload_chat_attachment(
 
 @router.post("/{chat_id}/send")
 async def send_message(
-    request: Request,
     chat_id: str,
     chat_request: UserMessage,
     current_user: SupabaseUser,
@@ -263,30 +227,8 @@ async def send_message(
     Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
-
-    # # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
-    if (
-        chat_request.document_id
-        and chat_request.document
-        and chat_request.document.virtual_path
-        and not chat_request.document.virtual_path.endswith(TyceFile.Document)
-    ):
-        file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-        kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
-        async with get_db_session() as session:
-            document_path, document_bytes = await kb_service.get_document_content(
-                user_id=uuid.UUID(current_user.id),
-                session=session,
-                document_id=str(chat_request.document_id),
-            )
-        document_name = document_path.split("/")[-1]
-        upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
-        if document_path.endswith(".pdf"):
-            document_context = await extract_text_from_pdf(upload_file)
-        else:
-            document_context = await file_extraction_service.extract_html(upload_file)
-
-        chat_request.document_context = document_context
+    if context := await chat_service.fetch_document_context(chat_request):
+        chat_request.document_context = context
 
     stmt = (
         select(Message)
@@ -295,25 +237,10 @@ async def send_message(
         .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
     )
 
-    data = await session.scalars(stmt)
-    message_history: list[dict[str, Any]] = []
-    for row in data.all():
-        if row.kind != "request":
-            message_history.append(to_jsonable_dict(row))
-        for part in row.parts:
-            if part.get("part-kind") == "user-prompt":
-                if type(part["content"]) is str:
-                    part["content"] = [part["content"]]
-                if row.attachments_processed:
-                    for urls in row.attachments_processed.values():
-                        for url in urls:
-                            _, ext = url.split(".")
-                            media_type = format_lookup.get(ext, "")
-                            # fill up data in history_processor
-                            content = BinaryContent(data=b"", media_type=media_type, identifier=url)
-                            part["content"].append(asdict(content))
-        message_history.append(to_jsonable_dict(row))
-    message_history_processed = ModelMessagesTypeAdapter.validate_python(message_history)
+    messages = await session.scalars(stmt)
+
+    message_history = chat_service.prepare_message_history(messages.all())
+    user_message = chat_service.prepare_user_message(chat_request)
 
     async def message_stream():
         deps = Dependencies(
@@ -324,14 +251,14 @@ async def send_message(
             document_path=chat_request.document.virtual_path if chat_request.document else None,
             inline_context=chat_request.inline_context,
         )
-        result = agent.iter(chat_request.content, deps=deps, message_history=message_history_processed)
-        last_message: dict[str, Any] = {}
+        result = agent.iter(user_message, deps=deps, message_history=message_history)
+        last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:
             async for node in run:
                 if agent.is_user_prompt_node(node):
                     if not node.user_prompt:
                         continue
-                    part = UserPromptPart(node.user_prompt)
+                    part = UserPromptPart(chat_request.content)
                     message = Message(
                         id=uuid.uuid4(),
                         kind="request",
@@ -377,7 +304,8 @@ async def send_message(
 
                             if message.parts[-1].get("args"):
                                 message.parts[-1]["args"] = from_json(
-                                    message.parts[-1]["args"], allow_partial="trailing-strings"
+                                    message.parts[-1]["args"],  # pyright: ignore[reportAny]
+                                    allow_partial="trailing-strings",
                                 )
 
                                 if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
@@ -388,8 +316,9 @@ async def send_message(
                                     html_doc = None
                                     if run.ctx.deps.user_deps.document_context is not None:
                                         html_doc = html.fromstring(run.ctx.deps.user_deps.document_context)
-                                    for edit in message.parts[-1]["args"].get("edits", []):
-                                        node_id = edit.get("node_id")
+                                    edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                    for edit in edits:  # pyright: ignore[reportAny]
+                                        node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
                                         if node_id and html_doc is not None:
                                             try:
                                                 node = html_doc.get_element_by_id(node_id)
@@ -417,14 +346,17 @@ async def send_message(
                                         case ToolReturnPart():
                                             result = deepcopy(event.result)
                                             if event.result.tool_name == search_tool.__name__:
-                                                assert isinstance(result.content, SearchKnowledgeBaseResponse)
+                                                assert isinstance(
+                                                    result.content,  # pyright: ignore[reportAny]
+                                                    SearchKnowledgeBaseResponse,
+                                                )
                                                 for doc in result.content.documents:
                                                     doc.content = ""
                                             message.parts.append(to_jsonable_dict(result))
                                         case RetryPromptPart():
                                             message.parts.append(to_jsonable_dict(event.result))
 
-                            if last_message.get("id") != message.id:
+                            if last_message.get("id") != str(message.id):
                                 last_message = {}
 
                             message_json = to_jsonable_dict(message)
@@ -434,7 +366,7 @@ async def send_message(
                     if message.parts:
                         session.add(message)
                         await session.commit()
-                elif Agent.is_end_node(node):
+                elif agent.is_end_node(node):
                     pass
         yield sse_event(event="close")
 

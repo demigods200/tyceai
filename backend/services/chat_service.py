@@ -1,6 +1,9 @@
+import io
 import json
 import logging
-from collections.abc import AsyncGenerator
+import uuid
+from collections.abc import AsyncGenerator, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable, Literal
 from uuid import uuid4
@@ -8,17 +11,19 @@ from uuid import uuid4
 import instructor
 import litellm
 import sentry_sdk
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from jinja2 import Template
 from litellm import acompletion
 from lxml import etree, html
 from openai.types.chat import ChatCompletionMessageParam
+from pydantic_ai import BinaryContent, format_as_xml
+from pydantic_ai.messages import ModelMessagesTypeAdapter, UserContent
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from config import settings
-from db.models import Chat, ChatMessage, UsagePurpose
+from db.models import Chat, ChatMessage, Message, UsagePurpose
 from models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from models.s3 import S3Folder
@@ -26,9 +31,11 @@ from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
-from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from utils.documents import extract_images_from_pdf_bytes, extract_text_from_pdf, image_bytes_to_base64_uri
+from utils.files import TyceFile
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
+from utils.sqlalchemy import to_jsonable_dict
 from utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -50,6 +57,36 @@ EDIT_SYS_PROMPT = """
 
 
 class ChatService:
+    format_lookup: dict[str, str] = {
+        "pdf": "application/pdf",
+        "txt": "text/plain",
+        "csv": "text/csv",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "html": "text/html",
+        "md": "text/markdown",
+        "xls": "application/vnd.ms-excel",
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+        "flac": "audio/flac",
+        "oga": "audio/ogg",
+        "aiff": "audio/aiff",
+        "aac": "audio/aac",
+        "jpeg": "image/jpeg",
+        "jpg": "image/jpeg",
+        "png": "image/png",
+        "gif": "image/gif",
+        "webp": "image/webp",
+        "mkv": "video/x-matroska",
+        "mov": "video/quicktime",
+        "mp4": "video/mp4",
+        "webm": "video/webm",
+        "flv": "video/x-flv",
+        "mpeg": "video/mpeg",
+        "wmv": "video/x-ms-wmv",
+        "three_gp": "video/3gpp",
+    }
+
     def __init__(
         self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
     ):
@@ -609,3 +646,103 @@ Title:"""
             attachments=pdf_attachments,
             attachments_processed=pdf_images,
         )
+
+    def attachments_to_content(self, urls: list[str]) -> Sequence[UserContent]:
+        user_content: Sequence[UserContent] = []
+        plain_text_content: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
+        for url in urls:
+            _, ext = url.rsplit(".", maxsplit=1)
+            media_type = self.format_lookup.get(ext, "")
+            file = bucket.Object(url)
+            content = file.get()
+            data = content["Body"].read()
+            # OpenAI / Anthropic only supports images and pdfs as BinaryContent
+            # https://platform.openai.com/docs/guides/pdf-files?api-mode=responses
+            # https://docs.anthropic.com/en/docs/build-with-claude/files#working-with-other-file-formats
+            if media_type == "application/pdf" or media_type.startswith("image"):
+                user_content.append(BinaryContent(data=data, media_type=media_type, identifier=url))
+                continue
+            # So we attach rest as text part xml string
+            plain_text_content.append({"name": url, "content": data.decode()})
+        if plain_text_content:
+            """
+            <attachments>
+                <attachment>
+                    <name>...</name>
+                    <content>...</content>
+                </attachment>
+            </attachments>
+            """
+            user_content.append(format_as_xml(plain_text_content, root_tag="attachments", item_tag="attachment"))
+        return user_content
+
+    def prepare_user_message(self, chat_request: UserMessage) -> Sequence[UserContent]:
+        user_content: Sequence[UserContent] = []
+        user_content.append(chat_request.content)
+        if chat_request.attachments_processed:
+            for key, urls in chat_request.attachments_processed.items():
+                if key.endswith(".pdf"):
+                    urls.append(key)
+                user_content.extend(self.attachments_to_content(urls))
+
+        if chat_request.document_context:
+            document_context = format_as_xml(
+                {
+                    "id": chat_request.document_id,
+                    "filepath": chat_request.document.virtual_path if chat_request.document else None,
+                    "html_content": chat_request.document_context,
+                },
+                root_tag="current_document",
+            )
+            user_content.append(document_context)
+
+        if chat_request.inline_context:
+            inline_context = format_as_xml(
+                chat_request.inline_context,
+                root_tag="selection_from_document",
+            )
+            user_content.append(inline_context)
+        return user_content
+
+    def prepare_message_history(self, messages: Sequence[Message]):
+        message_history: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
+        for row in reversed(messages):
+            if row.kind != "request":
+                message_history.append(to_jsonable_dict(row))
+                continue
+            for part in row.parts:
+                if part.get("part-kind") == "user-prompt":
+                    if type(part["content"]) is str:  # pyright: ignore[reportAny]
+                        part["content"] = [part["content"]]
+                    if row.attachments_processed:
+                        for urls in row.attachments_processed.values():
+                            content = self.attachments_to_content(urls)
+                            part["content"].extend(  # pyright: ignore[reportUnusedCallResult]
+                                map(lambda x: asdict(x), content)  # pyright: ignore[reportArgumentType]
+                            )
+            message_history.append(to_jsonable_dict(row))
+        return ModelMessagesTypeAdapter.validate_python(message_history[::-1])
+
+    async def fetch_document_context(self, chat_request: UserMessage):
+        # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
+        if (
+            chat_request.document_id
+            and chat_request.document
+            and chat_request.document.virtual_path
+            and not chat_request.document.virtual_path.endswith(TyceFile.Document)
+        ):
+            kb_service = KnowledgeBaseService()
+            async with self.session_maker() as session:
+                document_path, document_bytes = await kb_service.get_document_content(
+                    user_id=uuid.UUID(self.current_user.id),
+                    session=session,
+                    document_id=str(chat_request.document_id),
+                )
+            if not document_bytes:
+                document_bytes = b""
+            document_name = document_path.split("/")[-1]
+            upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
+            if document_path.endswith(".pdf"):
+                return await extract_text_from_pdf(upload_file)
+            else:
+                return await kb_service.file_extraction.extract_html(upload_file)

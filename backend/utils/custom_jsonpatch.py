@@ -1,4 +1,4 @@
-from typing import override
+from typing import Any, Callable, override
 
 import jsonpatch
 
@@ -104,11 +104,11 @@ class CustomJsonPatch(jsonpatch.JsonPatch):
     @classmethod
     def from_diff(
         cls,
-        src,
-        dst,
-        optimization=True,
-        dumps=None,
-        pointer_cls=jsonpatch.JsonPointer,
+        src: dict[str, Any],
+        dst: dict[str, Any],
+        optimization: bool = True,
+        dumps: Callable[..., Any] | None = None,
+        pointer_cls: type[jsonpatch.JsonPointer] = jsonpatch.JsonPointer,
     ):
         """Creates JsonPatch instance based on comparison of two document
         objects. Json patch would be created for `src` argument against `dst`
@@ -141,3 +141,8 @@ class CustomJsonPatch(jsonpatch.JsonPatch):
         builder._compare_values("", None, src, dst)
         ops = list(builder.execute())
         return cls(ops, pointer_cls=pointer_cls)
+
+    @override
+    def to_string(self, dumps: Callable[..., Any] | None = None) -> str:
+        """Returns patch set as JSON string."""
+        return super().to_string(dumps)
