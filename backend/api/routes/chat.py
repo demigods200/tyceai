@@ -1,7 +1,6 @@
 import logging
 import mimetypes
 import uuid
-from copy import deepcopy
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -29,11 +28,9 @@ from sqlalchemy.orm import joinedload
 from agent import agent
 from agent.context import Dependencies
 from agent.tools.edit import edit_tool
-from agent.tools.search import search_tool
 from db.models import Chat, ChatMessage, Message
 from db.session import AsyncSessionLocal, DatabaseSession
 from models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
-from models.knowledge_base_document import SearchKnowledgeBaseResponse
 from models.s3 import S3Folder
 from services.chat_service import ChatService
 from services.file_extraction_service import FileExtraction
@@ -291,7 +288,7 @@ async def send_message(
                                             part = event.delta.apply(part)
                                             message.parts[-1] = to_jsonable_dict(part)
                                         case ThinkingPartDelta():
-                                            pass
+                                            raise NotImplementedError
                                 case FinalResultEvent():
                                     pass
 
@@ -340,15 +337,7 @@ async def send_message(
                                 case FunctionToolResultEvent():
                                     match event.result:
                                         case ToolReturnPart():
-                                            result = deepcopy(event.result)
-                                            if event.result.tool_name == search_tool.__name__:
-                                                assert isinstance(
-                                                    result.content,  # pyright: ignore[reportAny]
-                                                    SearchKnowledgeBaseResponse,
-                                                )
-                                                for doc in result.content.documents:
-                                                    doc.content = ""
-                                            message.parts.append(to_jsonable_dict(result))
+                                            message.parts.append(to_jsonable_dict(event.result))
                                         case RetryPromptPart():
                                             message.parts.append(to_jsonable_dict(event.result))
 
