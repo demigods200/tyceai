@@ -263,10 +263,7 @@ async def send_message(
                         attachments=chat_request.attachments,
                         attachments_processed=chat_request.attachments_processed,
                     )
-                    message_json = to_jsonable_dict(message)
-                    patch = CustomJsonPatch.from_diff({}, message_json)
                     session.add(message)
-                    yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
                     await session.commit()
                 elif agent.is_model_request_node(node):
                     message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)

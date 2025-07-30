@@ -48,9 +48,15 @@ export type RetryPromptPart = BasePart & {
   tool_call_id: string
 }
 
-export type ModelRequestPart = UserPromptPart | SystemPromptPart | ToolReturnPart | RetryPromptPart
+export type ErrorPart = BasePart & {
+  part_kind: "error"
+  content: Error
+}
+
+export type ModelRequestPart = UserPromptPart | SystemPromptPart | ToolReturnPart | RetryPromptPart | ErrorPart // This is our custom part to display errors
 
 export type ModelRequest = {
+  id: string
   kind: "request"
   instructions?: string
   parts: ModelRequestPart[]
@@ -79,6 +85,7 @@ export type ThinkingPart = {
 export type ModelResponsePart = TextPart | ToolCallPart | ThinkingPart
 
 export type ModelResponse = {
+  id: string
   kind: "response"
   usage: Usage
   /** The name of the model that generated the response. */
@@ -94,4 +101,13 @@ export type ModelResponse = {
   parts: ModelResponsePart[]
 }
 
-export type ModelMessage = ModelRequest | ModelResponse
+export type MessageMeta = {
+  attachments?: string[]
+  attachments_processed?: Record<string, string[]> | null
+  document_id?: string
+  document?: { virtual_path: string } // virtual_path in backend is same as `documentPath` in frontend
+  document_context?: string
+  inline_context?: string
+}
+
+export type ModelMessage = (ModelRequest | ModelResponse) & MessageMeta

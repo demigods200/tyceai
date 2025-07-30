@@ -12,7 +12,7 @@ export default function TextPart({ isLoading, isLast, content }: CommonProps & T
     <div
       data-testid="assistant-message"
       className={cn(
-        "flex items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white @container",
+        "flex items-start gap-4 px-4 bg-white rounded-2xl border-2 border-white @container",
         isLast && "min-h-[calc(100dvh_-_320px)]",
       )}>
       <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">

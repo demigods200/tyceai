@@ -30,7 +30,7 @@ from services.knowledge_base_service import KnowledgeBaseService
 from tools.knowledge_base import knowledge_base_tool
 from tools.utils import ToolDefinition, function_to_tool_schema
 from utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
-from utils.documents import extract_images_from_pdf_bytes, extract_text_from_pdf, image_bytes_to_base64_uri
+from utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from utils.files import TyceFile
 from utils.logger import TokenUsageLogger
 from utils.s3 import bucket
@@ -646,7 +646,7 @@ Title:"""
             user_content.append(format_as_xml(plain_text_content, root_tag="attachments", item_tag="attachment"))
         return user_content
 
-    async def prepare_context(self, chat_request: UserMessage) -> UserContent | None:
+    async def prepare_context(self, chat_request: UserMessage) -> UserContent:
         # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
         if not (
             chat_request.document_id
@@ -654,7 +654,7 @@ Title:"""
             and chat_request.document.virtual_path
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
-            return None
+            return ""
         kb_service = KnowledgeBaseService()
         async with self.session_maker() as session:
             document_path, document_bytes = await kb_service.get_document_content(
@@ -679,7 +679,7 @@ Title:"""
                 root_tag="current_document",
             )
 
-    def prepare_user_message(self, chat_request: UserMessage, context: UserContent | None) -> Sequence[UserContent]:
+    def prepare_user_message(self, chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
         user_content.append(chat_request.content)
         if chat_request.attachments_processed:
@@ -715,5 +715,7 @@ Title:"""
                             part["content"].extend(  # pyright: ignore[reportUnusedCallResult]
                                 map(lambda x: asdict(x), content)  # pyright: ignore[reportArgumentType]
                             )
-            message_history.append(to_jsonable_dict(row))
+            row = row.__dict__
+            row.pop("_sa_instance_state")
+            message_history.append(row)
         return ModelMessagesTypeAdapter.validate_python(message_history[::-1])

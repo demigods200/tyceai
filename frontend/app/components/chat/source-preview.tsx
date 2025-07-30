@@ -3,8 +3,9 @@ import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useTabs from "@/hooks/use-tabs"
-import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
+import { IconDownload, IconFile, IconLoader2, IconPlus } from "@tabler/icons-react"
 
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
@@ -71,8 +72,15 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="cursor-pointer" asChild>
-        <Button variant="link" className="font-bold gap-0 p-0 h-max">
-          Sources <IconChevronRight />
+        <Button variant="link" className="px-4 py-0 mt-1 h-max [&_svg]:size-4 text-gray-500">
+          {/* <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:grayscale">
+            {sources.map((document) => (
+              <div className="p-1 rounded-full border">
+                <FileTypeIcon name={document.file_name} />
+              </div>
+            ))}
+          </div> */}
+          Sources
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl gap-0" aria-describedby={undefined}>
@@ -86,7 +94,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                 key={document.id || index}
                 className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2">
                 <div className="flex items-center gap-3 overflow-hidden">
-                  <IconFileText className="h-5 w-5 text-gray-500 flex-shrink-0" />
+                  <FileTypeIcon name={document.file_name} className="h-5 w-5 text-gray-500 flex-shrink-0" />
                   <span className="text-sm text-gray-700 truncate" title={document.file_name}>
                     {document.file_name}
                   </span>

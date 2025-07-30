@@ -1,4 +1,5 @@
 import Markdown from "../chat-markdown"
+import ErrorPart from "./error-part"
 import TextPart from "./text-part"
 import ToolCallPart from "./tool-call"
 import ToolReturnPart from "./tool-return"
@@ -15,9 +16,11 @@ export default function PydanticMessage({ isLast, isLoading, ...props }: Props) 
         case "system-prompt":
           return <Markdown key={idx}>{part.content as string}</Markdown>
         case "user-prompt":
-          return <UserPrompt key={idx} {...part} isLast={isLast} isLoading={isLoading} />
+          return <UserPrompt key={idx} {...part} {...props} isLast={isLast} isLoading={isLoading} />
         case "tool-return":
           return <ToolReturnPart key={idx} {...part} isLast={isLast} isLoading={isLoading} />
+        case "error":
+          return <ErrorPart {...part} />
         // case "retry-prompt":
         //   return <RetryPrompt key={idx} {...part} />;
       }

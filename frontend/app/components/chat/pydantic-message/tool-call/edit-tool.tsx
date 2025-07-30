@@ -50,8 +50,8 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
     <div
       data-testid="edit-tool-message"
       className={cn(
-        "@container flex flex-col items-start gap-4 p-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
-        // isLast && "min-h-[calc(100dvh_-_350px)]",
+        "@container flex flex-col items-start gap-4 px-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
+        isLast && "min-h-[calc(100dvh_-_350px)]",
       )}>
       <div className="flex flex-col gap-2 w-full">
         {edits?.map((edit) => {
@@ -104,7 +104,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
         })}
       </div>
 
-      {!isLoading && edits?.length > 0 && (
+      {!(isLoading && isLast) && edits?.length > 0 && (
         <Button
           data-testid="edit-tool-apply"
           id="apply-edits-button"
