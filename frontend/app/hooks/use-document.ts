@@ -145,24 +145,22 @@ export default function useDocument() {
     }
   }
 
-  async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    if (!e.detail.tab.documentId) {
-      // TODO: Implement when documentId does not exist yet
-      console.error("documentId does not exist yet")
+  async function runRename(tab: Tab, name: string) {
+    if (!tab.documentId) {
       return
     }
-    const currentVirtualPath = e.detail.tab.documentPath
+    const currentVirtualPath = tab.documentPath
     const pathParts = currentVirtualPath.split("/")
-    pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
+    pathParts[pathParts.length - 1] = name // Replace the last part (filename) with new name
     const newVirtualPath = pathParts.join("/")
-    replaceCurrentTab(e.detail.tab.documentId, newVirtualPath)
+    replaceCurrentTab(tab.documentId, newVirtualPath)
 
     try {
-      await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
+      await renameDocumentService(tab.documentId, newVirtualPath)
     } catch (error) {
       console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
-      replaceCurrentTab(e.detail.tab.documentId, currentVirtualPath)
+      replaceCurrentTab(tab.documentId, currentVirtualPath)
       return
     }
 
@@ -170,6 +168,28 @@ export default function useDocument() {
 
     // No need to update search params since we're using document IDs
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+  }
+
+  async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
+    const { tab, name } = e.detail
+
+    if (tab.documentId) {
+      await runRename(tab, name)
+      return
+    }
+
+    // Case: Document ID does not exist yet
+    try {
+      await saveDocument("") // save to get a documentId
+      const { currentTab } = useTabStore.getState()
+      if (!currentTab?.documentId) {
+        console.error("There was an issue saving the document")
+        return
+      }
+      await runRename(currentTab, name)
+    } catch (err) {
+      console.error("There was an issue saving the document:", err)
+    }
   }
 
   function onEditorCreate({ editor }: EditorEvents["create"]) {
