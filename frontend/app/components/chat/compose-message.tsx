@@ -31,6 +31,7 @@ import {
 import { isServer } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { toast } from "sonner"
 import TurndownService from "turndown"
 // @ts-expect-error types not available
 import * as gfmPlugin from "turndown-plugin-gfm"
@@ -562,6 +563,7 @@ export default function ComposeMessage(props: Props) {
             addAttachments(files)
           } catch (error) {
             console.error("Failed to download documents from knowledge base:", error)
+            toast.error("Failed to download documents.")
           }
         }}
       />
