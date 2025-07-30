@@ -14,7 +14,7 @@ export type AttachmentState = {
 export type AttachmentActions = {
   setAttachments: (attachments: Attachment[] | ((attachments: Attachment[]) => Attachment[])) => void
   addAttachment: (attachment: Attachment) => void
-  initAttachments: (files: string[]) => void
+  initAttachments: (filenames: string[]) => void
 }
 
 export type AttachmentStore = AttachmentState & AttachmentActions
@@ -28,9 +28,9 @@ export const useAttachmentStore = create<AttachmentStore>((set) => ({
   addAttachment(attachment) {
     set((store) => ({ attachments: store.attachments.concat([attachment]) }))
   },
-  initAttachments: (files: string[]) => {
-    const attachments = files.map((file) => ({
-      name: file,
+  initAttachments: (filenames: string[]) => {
+    const attachments = filenames.map((filename) => ({
+      name: filename,
       status: "uploading" as const,
       original_url: null,
       processed_urls: null,
