@@ -40,7 +40,7 @@ export default function useDocument() {
   const [searchParams, setSearchParams] = useSearchParams()
   const documentId = searchParams.get("documentId") ?? ""
 
-  const saveDocument = async (contentString: string) => {
+  const saveDocument = async (contentString: string, documentName?: string) => {
     if (isSaving) return
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
@@ -50,14 +50,14 @@ export default function useDocument() {
     // lazy initialize document
     if (!currentTab?.documentId) {
       force = false
-      const newDocumentName = "New Document." + TyceFile.Document
+      const newDocumentName = (documentName || "New Document.") + TyceFile.Document
       sessionStorage.setItem("initialSave", "true")
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
 
     try {
       const documentPath = currentTab?.documentPath ?? DEFAULT_DOCUMENT_PATH
-      const fileName = documentPath.split("/").at(-1)!
+      const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
@@ -180,15 +180,9 @@ export default function useDocument() {
 
     // Case: Document ID does not exist yet
     try {
-      await saveDocument("") // save to get a documentId
-      const { currentTab } = useTabStore.getState()
-      if (!currentTab?.documentId) {
-        console.error("There was an issue saving the document")
-        return
-      }
-      await runRename(currentTab, name)
+      await saveDocument("", name);
     } catch (err) {
-      console.error("There was an issue saving the document:", err)
+      console.error("There was an issue creating the document:", err)
     }
   }
 
