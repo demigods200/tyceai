@@ -4,7 +4,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { getDocumentMetadata, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/tab-store"
 import type { UserMessage } from "@/types/chat"
@@ -31,6 +31,7 @@ import {
 import { isServer } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { toast } from "sonner"
 import TurndownService from "turndown"
 // @ts-expect-error types not available
 import * as gfmPlugin from "turndown-plugin-gfm"
@@ -210,7 +211,7 @@ export default function ComposeMessage(props: Props) {
       // use latest editor from store
       const { editor } = useEditorStore.getState()
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-      if (documentPath.endsWith("." + TyceFile.Document) && editor) {
+      if (!documentPath || documentPath.endsWith(`.${TyceFile.Document}`)) {
         payload.document_context = getFormattedHTML(editor)
       }
     }
@@ -537,17 +538,33 @@ export default function ComposeMessage(props: Props) {
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
         onPick={async (selectedFiles) => {
-          const files = [] as File[]
-          initAttachments(selectedFiles.map((file) => file.split("/").at(-1)!))
-          for (const file of selectedFiles) {
-            const content = await apiClient
-              .post("knowledge-base-document/download", {
-                json: { keys: [file] },
+          try {
+            // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
+            const metadataPromises = selectedFiles.map(async (documentId) => {
+              const metadata = await getDocumentMetadata(documentId)
+              const filename = metadata.virtual_path.split("/").pop() || `document-${documentId}`
+              return { documentId, filename }
+            })
+            const documentsInfo = await Promise.all(metadataPromises)
+
+            // Show loading state immediately with real filenames
+            initAttachments(documentsInfo.map(({ filename }) => filename))
+
+            const filePromises = documentsInfo.map(async ({ documentId, filename }) => {
+              const response = await apiClient.post("kb-document/download", {
+                json: { document_ids: [documentId] },
               })
-              .blob()
-            files.push(new File([content], file.split("/").at(-1)!, { type: content.type }))
+
+              const content = await response.blob()
+              return new File([content], filename, { type: content.type })
+            })
+            const files = await Promise.all(filePromises)
+
+            addAttachments(files)
+          } catch (error) {
+            console.error("Failed to download documents from knowledge base:", error)
+            toast.error("Failed to download documents.")
           }
-          addAttachments(files)
         }}
       />
     </div>

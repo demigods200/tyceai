@@ -4,6 +4,7 @@ import { createNodeFromContent, Editor, elementFromString } from "@tiptap/core"
 import { Transaction } from "@tiptap/pm/state"
 import DOMPurify from "dompurify"
 import diff from "html-diff-ts"
+import { nanoid } from "nanoid"
 import { DOMParser, DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
 import { toast } from "sonner"
 
@@ -30,11 +31,7 @@ function formatHTML(element: Element, level = 0) {
   return html
 }
 
-export const getFormattedHTML = (editor: Editor) => {
-  if (!editor) return ""
-
-  const serializer = DOMSerializer.fromSchema(editor.schema)
-
+export const getFormattedHTML = (editor?: Editor) => {
   let map = `<html-document-description>
 HTML Document Structure below in the following format:
 
@@ -45,6 +42,19 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 </html-document-description>
 <html-document-content>
 `
+  // Return dummy context with empty paragraph
+  if (!editor) {
+    const nodeId = nanoid(8)
+    map += `<div>
+    <!-- NodeId: ${nodeId} -->
+    <p id="${nodeId}"></p>
+</div>
+    `
+    map += "</html-document-content>"
+    return map
+  }
+
+  const serializer = DOMSerializer.fromSchema(editor.schema)
 
   // Get the page node which is the first child of doc
   const pageNode = editor.state.doc.firstChild

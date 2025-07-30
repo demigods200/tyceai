@@ -198,11 +198,11 @@ class ChatService:
                         att = await self._get_markdown_attachment_data(file_url, attachment_processed)
                         attachments.append(att)
 
-            if not added_context and hasattr(msg, "document") and hasattr(msg, "document_context"):
-                if msg.document and msg.document_context:
+            if not added_context and hasattr(msg, "document_context"):
+                if msg.document_context:
                     document_context = {
                         "id": msg.document_id,
-                        "filepath": msg.document.virtual_path,
+                        "filepath": msg.document.virtual_path if msg.document else None,
                         "html_content": msg.document_context,
                     }
                     added_context = True
