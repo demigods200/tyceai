@@ -45,10 +45,10 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
   // Return dummy context with empty paragraph
   if (!editor) {
     const nodeId = nanoid(8)
-    map += `<div pageheight="29.7" pagewidth="21" data-margin-top="96" data-margin-bottom="96" data-margin-left="96" data-margin-right="96">
+    map += `<div>
     <!-- NodeId: ${nodeId} -->
-    <p style="font-size: 12pt; line-height: 1.38; margin-top: 10pt; margin-bottom: 10pt; text-align: left" id="${nodeId}"></p>
-  </div>
+    <p id="${nodeId}"></p>
+</div>
     `
     map += "</html-document-content>"
     return map
