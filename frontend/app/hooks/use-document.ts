@@ -40,7 +40,7 @@ export default function useDocument() {
   const [searchParams, setSearchParams] = useSearchParams()
   const documentId = searchParams.get("documentId") ?? ""
 
-  const saveDocument = async (contentString: string) => {
+  const saveDocument = async (contentString: string, documentName?: string) => {
     if (isSaving) return
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
@@ -50,14 +50,14 @@ export default function useDocument() {
     // lazy initialize document
     if (!currentTab?.documentId) {
       force = false
-      const newDocumentName = "New Document." + TyceFile.Document
+      const newDocumentName = documentName  || ("New Document." + TyceFile.Document)
       sessionStorage.setItem("initialSave", "true")
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
 
     try {
       const documentPath = currentTab?.documentPath ?? DEFAULT_DOCUMENT_PATH
-      const fileName = documentPath.split("/").at(-1)!
+      const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
@@ -145,24 +145,22 @@ export default function useDocument() {
     }
   }
 
-  async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    if (!e.detail.tab.documentId) {
-      // TODO: Implement when documentId does not exist yet
-      console.error("documentId does not exist yet")
+  async function runRename(tab: Tab, name: string) {
+    if (!tab.documentId) {
       return
     }
-    const currentVirtualPath = e.detail.tab.documentPath
+    const currentVirtualPath = tab.documentPath
     const pathParts = currentVirtualPath.split("/")
-    pathParts[pathParts.length - 1] = e.detail.name // Replace the last part (filename) with new name
+    pathParts[pathParts.length - 1] = name // Replace the last part (filename) with new name
     const newVirtualPath = pathParts.join("/")
-    replaceCurrentTab(e.detail.tab.documentId, newVirtualPath)
+    replaceCurrentTab(tab.documentId, newVirtualPath)
 
     try {
-      await renameDocumentService(e.detail.tab.documentId, newVirtualPath)
+      await renameDocumentService(tab.documentId, newVirtualPath)
     } catch (error) {
       console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
-      replaceCurrentTab(e.detail.tab.documentId, currentVirtualPath)
+      replaceCurrentTab(tab.documentId, currentVirtualPath)
       return
     }
 
@@ -170,6 +168,22 @@ export default function useDocument() {
 
     // No need to update search params since we're using document IDs
     queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+  }
+
+  async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
+    const { tab, name } = e.detail
+
+    if (tab.documentId) {
+      await runRename(tab, name)
+      return
+    }
+
+    try {
+      await saveDocument("", name);
+    } catch (err) {
+      toast.error("There was an issue saving the document")
+      console.error("There was an issue saving the document:", err)
+    }
   }
 
   function onEditorCreate({ editor }: EditorEvents["create"]) {
