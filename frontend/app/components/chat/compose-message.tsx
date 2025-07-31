@@ -39,7 +39,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -170,10 +170,8 @@ export default function ComposeMessage(props: Props) {
       return
     }
 
-    const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab ?? {
-      documentId: undefined,
-      documentPath: DEFAULT_DOCUMENT_PATH,
-    }
+    const { documentId = NEW_DOCUMENT_ID, documentPath = DEFAULT_DOCUMENT_PATH } =
+      useTabStore.getState().currentTab ?? {}
 
     const searchParams = new URLSearchParams(location.search)
     let chatId = searchParams.get("chatId")
