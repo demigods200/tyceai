@@ -281,7 +281,7 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_id = str(messages[-1].document_id) or NEW_DOCUMENT_ID
+                output.document_id = str(messages[-1].document_id or NEW_DOCUMENT_ID)
                 output.document_path = (
                     messages[-1].document.virtual_path if messages[-1].document else DEFAULT_DOCUMENT_PATH
                 )
