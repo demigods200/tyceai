@@ -50,7 +50,7 @@ export default function useDocument() {
     // lazy initialize document
     if (!currentTab?.documentId) {
       force = false
-      const newDocumentName = documentName  || ("New Document." + TyceFile.Document)
+      const newDocumentName = documentName || ("New Document." + TyceFile.Document)
       sessionStorage.setItem("initialSave", "true")
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
@@ -179,7 +179,8 @@ export default function useDocument() {
     }
 
     try {
-      await saveDocument("", name);
+      const rawContent = editor?.getJSON()
+      await saveDocument(JSON.stringify(rawContent), name)
     } catch (err) {
       toast.error("There was an issue saving the document")
       console.error("There was an issue saving the document:", err)

@@ -4,6 +4,7 @@ import { useTabStore, type Tab } from "@/stores/tab-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 import { flushSync } from "react-dom"
+import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
@@ -23,9 +24,19 @@ export default function EditorTabs() {
   }
 
   function onRename(tab: Tab, name: string) {
+    const trimmedName = name.trim()
+    if (!trimmedName) {
+      toast.error("Name cannot be empty")
+      return
+    }
+    if (trimmedName.includes("/")) {
+      toast.error("Name cannot contain \"/\"")
+      return
+    }
+  
     const ext = tab.documentPath?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
-    name += "." + ext
-    const evt = new CustomEvent("onrenameend", { detail: { tab, name } })
+    const newFileName = `${trimmedName}.${ext}`
+    const evt = new CustomEvent("onrenameend", { detail: { tab, name: newFileName  } })
     document.dispatchEvent(evt)
     setIsRenaming(false)
   }

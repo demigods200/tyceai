@@ -96,6 +96,10 @@ export default function RenameDialog({
       toast.error("Name cannot be empty")
       return
     }
+    if (trimmedName.includes("/")) {
+      toast.error("Name cannot contain \"/\"")
+      return
+    }
 
     if (trimmedName === currentNameWithoutExt) {
       setOpen(false)
