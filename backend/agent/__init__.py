@@ -2,6 +2,7 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext, Tool
+from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from agent.context import Dependencies
 from agent.tools.edit import edit_tool
@@ -9,7 +10,7 @@ from agent.tools.search import search_tool
 from config import settings
 
 agent = Agent(
-    "openai:gpt-4.1",
+    OpenAIResponsesModel("gpt-4.1"),
     deps_type=Dependencies,
     model_settings={"temperature": settings.TEMPERATURE},
     tools=[
