@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react"
-import { useFileManager } from "@/hooks/use-file-manager"
+import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder } from "@tabler/icons-react"
@@ -18,17 +18,11 @@ type Props = {
   onMove: (newPath: string) => void
 } & DialogProps
 
-export default function MoveDestinationSelector({
-  sourceDocumentId,
-  sourceIsFolder,
-  sourcePath,
-  onMove,
-  ...props
-}: Props) {
+export default function MoveSelector({ sourceDocumentId, sourceIsFolder, sourcePath, onMove, ...props }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
   const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { files, isLoading } = useFileManager({ path: currentPath, sort })
+  const { files, isLoading } = useFileList({ path: currentPath, sort })
 
   // Filter to show only folders and exclude the source folder and its children
   const folders = files.filter((file) => {
