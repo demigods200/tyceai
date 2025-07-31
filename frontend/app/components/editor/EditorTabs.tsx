@@ -30,13 +30,13 @@ export default function EditorTabs() {
       return
     }
     if (trimmedName.includes("/")) {
-      toast.error("Name cannot contain \"/\"")
+      toast.error('Name cannot contain "/"')
       return
     }
-  
+
     const ext = tab.documentPath?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
     const newFileName = `${trimmedName}.${ext}`
-    const evt = new CustomEvent("onrenameend", { detail: { tab, name: newFileName  } })
+    const evt = new CustomEvent("onrenameend", { detail: { tab, name: newFileName } })
     document.dispatchEvent(evt)
     setIsRenaming(false)
   }
