@@ -14,8 +14,8 @@ agent = Agent(
     deps_type=Dependencies,
     model_settings={"temperature": settings.TEMPERATURE},
     tools=[
-        Tool(search_tool, takes_ctx=True, docstring_format="google"),
-        Tool(edit_tool, takes_ctx=True, docstring_format="google"),
+        Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google"),
+        Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
     ],
 )
 
