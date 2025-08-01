@@ -290,7 +290,6 @@ class KnowledgeBaseService:
                     .where(KnowledgeBaseDocumentNew.id == document_id)
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
-                await session.commit()
 
             if file_ext == ".pdf":  # as images
                 extracted_contents = await extract_images(file)
@@ -326,7 +325,6 @@ class KnowledgeBaseService:
                     .where(KnowledgeBaseDocumentNew.id == document_id)
                     .values(ingestion_status=status)
                 )
-                await session.commit()
         except Exception as status_update_error:
             logger.error(f"Failed to update document status to failed: {status_update_error}")
 
