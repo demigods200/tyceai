@@ -211,7 +211,7 @@ class Message(Base):
     document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
 
-    chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
+    chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id", ondelete="CASCADE"))
     chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
 

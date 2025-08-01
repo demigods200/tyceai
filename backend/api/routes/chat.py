@@ -277,11 +277,13 @@ async def send_message(
                                 case PartDeltaEvent():
                                     match event.delta:
                                         case TextPartDelta():
-                                            assert part is not None
+                                            if part is None:
+                                                raise Exception("Got PartDeltaEvent without PartStartEvent")
                                             part = event.delta.apply(part)
                                             message.parts[-1] = to_jsonable_dict(part)
                                         case ToolCallPartDelta():
-                                            assert part is not None
+                                            if part is None:
+                                                raise Exception("Got PartDeltaEvent without PartStartEvent")
                                             part = event.delta.apply(part)
                                             message.parts[-1] = to_jsonable_dict(part)
                                         case ThinkingPartDelta():

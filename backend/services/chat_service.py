@@ -587,21 +587,19 @@ Title:"""
         for doc in kb_docs.documents:
             file_path = doc.file_path
             file_name = doc.file_name or file_path.split("/")[-1]
-            stem, _ = file_name.rsplit(".", maxsplit=1)
             if file_name.lower().endswith(".pdf"):
                 try:
-                    # TODO: refactor image extraction to be done during Ingestion to KB instead
-                    # Download PDF from S3
                     key = KnowledgeBaseService.get_document_s3_key(doc.id, file_name)
                     s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
 
                     user_content.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
 
-                    images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
-                    for idx, img_bytes in enumerate(images):
-                        user_content.append(f"This is {stem} [Page {idx + 1}].jpg")
-                        user_content.append(BinaryContent(data=img_bytes, media_type="image/jpeg"))
+                    # stem, _ = file_name.rsplit(".", maxsplit=1)
+                    # images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
+                    # for idx, img_bytes in enumerate(images):
+                    #     user_content.append(f"This is {stem} [Page {idx + 1}].jpg")
+                    #     user_content.append(BinaryContent(data=img_bytes, media_type="image/jpeg"))
                 except Exception as e:
                     logger.error(e, exc_info=True)
                     logger.error(f"Failed to process PDF document {file_path} from S3: {e}")
