@@ -1,0 +1,278 @@
+import { useState } from "react"
+import useDocxFile from "@/hooks/use-docx-file"
+import useDownloadFile from "@/hooks/use-download-file"
+import { useFileList } from "@/hooks/use-file-list"
+import { useFileOperations } from "@/hooks/use-file-manager"
+import useTabs from "@/hooks/use-tabs"
+import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import {
+  IconArrowDown,
+  IconArrowUp,
+  IconCloudUpload,
+  IconDots,
+  IconDownload,
+  IconFolder,
+  IconLoader2,
+  IconRefresh,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react"
+import { useDropzone } from "react-dropzone"
+import { useNavigate } from "react-router"
+
+import dayjs from "@/lib/dayjs"
+import { cn } from "@/lib/utils"
+import DeleteConfirmation from "../file-manager/delete-confirmation"
+import FileTypeIcon from "../icons/file-type-icon"
+import { Button } from "../ui/button"
+import { ScrollArea } from "../ui/scroll-area"
+import { Skeleton } from "../ui/skeleton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
+import { FileActions } from "./file-action"
+
+type Props = {
+  path: string[]
+  selection?: string[]
+  setSelection?: React.Dispatch<React.SetStateAction<string[]>>
+}
+
+export default function FileList({ path, selection, setSelection }: Props) {
+  const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
+
+  const navigate = useNavigate()
+  const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    noClick: true,
+    onDrop(files) {
+      handleFileUpload(files, path)
+    },
+  })
+
+  const { openById } = useTabs()
+  const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
+  const { download, isDownloading } = useDownloadFile()
+  const { handleDelete, handleFileUpload } = useFileOperations(path)
+  const { files, isLoading } = useFileList({ path, sort })
+
+  function removeFromSelected(documentId: string) {
+    setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
+  }
+
+  return (
+    <main>
+      <div
+        {...getRootProps({
+          role: "list",
+          className:
+            "flex flex-col relative rounded-2xl bg-white py-2 border border-zinc-200 gap-3 focus-visible:outline-none",
+        })}>
+        <input {...getInputProps()} />
+        {isDragActive && (
+          <div className="absolute inset-0 bg-[#EAF2FF] bg-opacity-80 backdrop-blur-xs border border-dashed border-[#0061FD] flex flex-col gap-2 items-center justify-center text-[#0061FD] rounded-lg">
+            <IconCloudUpload />
+            <p className="text-sm">Drop your files here</p>
+          </div>
+        )}
+
+        {/* Table Header */}
+        <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
+          <Button
+            className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+            variant="link"
+            onClick={() => {
+              setSort((old) => ({ name: old.name === "desc" ? "asc" : "desc" }))
+            }}>
+            Name
+            {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+          </Button>
+          <Button
+            className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
+            variant="link"
+            onClick={() => {
+              setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
+            }}>
+            Last Updated
+            {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
+          </Button>
+          <div className="w-10"></div>
+        </div>
+
+        <ScrollArea className="h-[calc(100dvh_-_200px)] px-6" viewportClassName="[&>div]:h-full">
+          {isLoading &&
+            Array.from({ length: 5 })
+              .fill(null)
+              .map((_, idx) => (
+                <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>
+                  <div className="place-items-center flex align-center gap-6">
+                    <Button
+                      size="icon"
+                      variant="secondary"
+                      className="rounded-lg [&_svg]:size-5 pointer-events-none"
+                      asChild>
+                      <Skeleton className="rounded-md bg-neutral-300! select-none" />
+                    </Button>
+                    <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
+                  </div>
+                  <div className="text-[#828282]">
+                    <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
+                  </div>
+                  <div>
+                    <Button variant="ghost" size="icon" className="text-[#828282] size-5">
+                      <IconDots className="size-5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+          {!isLoading && files.length === 0 && !isDragActive && (
+            <div className="flex flex-col gap-2 items-center justify-center min-h-full">
+              <IconCloudUpload />
+              <p className="text-sm">Drag & Drop your files here</p>
+              <p className="text-sm">or</p>
+              <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
+                <input
+                  type="file"
+                  className="absolute inset-0 opacity-0 file:cursor-pointer"
+                  title=""
+                  onChange={(e) => handleFileUpload(e.target.files ?? [], path)}
+                  multiple
+                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                />
+                Upload File
+              </Button>
+            </div>
+          )}
+
+          {/* Table Rows */}
+          {!isLoading &&
+            files.map((file, i) => (
+              <div
+                role="listitem"
+                aria-description={file.name}
+                key={file.documentId}
+                className={cn(
+                  "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                  selection?.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                )}
+                onDoubleClick={async (e) => {
+                  e.preventDefault()
+                  if (e.metaKey || e.shiftKey || e.ctrlKey) {
+                    return
+                  }
+                  if (file.isFolder) {
+                    setSelection?.([])
+                    navigate("/files/" + path.slice(1).concat([file.name]).join("/"))
+                  } else if (file.name.endsWith(".docx")) {
+                    openDocxFile({ documentId: file.documentId, filePath: file.path })
+                  } else {
+                    openById(file.documentId)
+                  }
+                }}
+                onClick={(e) => {
+                  e.preventDefault()
+                  if (!selection || !setSelection) {
+                    return
+                  }
+                  if (!e.shiftKey && !e.metaKey) {
+                    if (selection.includes(file.documentId)) {
+                      removeFromSelected(file.documentId)
+                    } else {
+                      setSelection([file.documentId])
+                    }
+                  }
+                  if (e.metaKey) {
+                    if (selection.includes(file.documentId)) {
+                      removeFromSelected(file.documentId)
+                    } else {
+                      setSelection((oldFiles) => oldFiles.concat([file.documentId]))
+                    }
+                  }
+                  if (e.shiftKey) {
+                    const lastSelectedFile = selection.at(-1)
+                    if (lastSelectedFile) {
+                      setSelection((oldFiles) => {
+                        const index = files.findIndex((file) => file.documentId === lastSelectedFile)
+                        let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                        fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
+                        return oldFiles.concat(fileSlice.map((file) => file.documentId))
+                      })
+                    } else {
+                      setSelection([file.documentId])
+                    }
+                  }
+                }}>
+                <div className="place-items-center flex align-center gap-6 @container">
+                  <Button
+                    size="icon"
+                    variant="secondary"
+                    className={cn(
+                      "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
+                      file.isFolder
+                        ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
+                        : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
+                    )}>
+                    {file.path === docxPath ? (
+                      <IconLoader2 className="animate-spin" />
+                    ) : file.isFolder ? (
+                      <IconFolder />
+                    ) : (
+                      <FileTypeIcon name={file.name} />
+                    )}
+                  </Button>
+                  <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
+                    {file.name}
+                  </span>
+                </div>
+
+                <div className="text-[#08091B]">
+                  <Tooltip>
+                    <TooltipTrigger className="cursor-pointer">
+                      {!file.isFolder && dayjs().to(file.uploadDate)}
+                    </TooltipTrigger>
+                    <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
+                  </Tooltip>
+                </div>
+
+                <div className="flex gap-2 items-center">
+                  {file.isIngested === false ? (
+                    <Tooltip>
+                      <TooltipTrigger className="[&_svg]:size-5">
+                        <IconRefresh className="animate-spin direction-reverse" />
+                      </TooltipTrigger>
+                      <TooltipContent>Indexing file for search...</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <span className="size-5 px-2.5" />
+                  )}
+                  <FileActions file={file} path={path} onDelete={removeFromSelected} />
+                </div>
+              </div>
+            ))}
+        </ScrollArea>
+      </div>
+
+      {selection && selection.length > 0 && (
+        <div className="flex items-center gap-2 fixed bottom-0 mb-12 left-1/2 -translate-x-1/2 bg-primary text-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all">
+          <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => setSelection?.([])}>
+            <IconX />
+          </Button>
+          {selection.length} item{selection.length > 1 && "s"} selected
+          <DeleteConfirmation
+            documentIds={selection}
+            filenames={selection.map((documentId) => files.find((file) => file.documentId === documentId)?.name || "")}
+            handleDelete={(documentIds) => handleDelete(documentIds, removeFromSelected)}>
+            <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
+              <IconTrash />
+            </Button>
+          </DeleteConfirmation>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8 hover:text-primary"
+            disabled={isDownloading}
+            onClick={() => download(selection)}>
+            {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
+          </Button>
+        </div>
+      )}
+    </main>
+  )
+}

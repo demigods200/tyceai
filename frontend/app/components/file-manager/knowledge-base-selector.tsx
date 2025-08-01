@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
-import { useFileManager } from "@/hooks/use-file-manager"
+import { useFileList } from "@/hooks/use-file-list"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
   IconArrowDown,
@@ -30,7 +30,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { files, isLoading } = useFileManager({ path: currentPath, sort })
+  const { files, isLoading } = useFileList({ path: currentPath, sort })
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
