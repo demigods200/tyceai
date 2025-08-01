@@ -4,6 +4,7 @@ import logfire
 
 _ = logfire.configure(
     send_to_logfire="if-token-present",
+    service_name="backend",
     code_source=logfire.CodeSource(
         repository="https://github.com/TyceIO/tyce",
         revision="main",
