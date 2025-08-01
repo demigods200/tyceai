@@ -311,6 +311,7 @@ class KnowledgeBaseService:
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
             logger.error(f"Failed to ingest document {document_id}")
+            # Document has been deleted by the user, so we can ignore the ForeignKeyViolation
             if isinstance(e, IntegrityError) and isinstance(e.orig, ForeignKeyViolation):
                 logger.warning(f"Document {document_id} does not exist")
                 return
