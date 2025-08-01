@@ -43,7 +43,7 @@ export default function Message<T extends ChatMessage["role"]>(
   if (props.messageType === "edit") {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const edits = props.content as any
-    return <EditToolV2 {...edits} {...props} />
+    return <EditToolV2 {...props} {...edits} />
   }
   if (props.role === "user") {
     return <UserMessage {...props} />

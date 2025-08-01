@@ -3,7 +3,6 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import {
   getDocumentDownloadUrl,
   renameDocument as renameDocumentService,
-  S3Folder,
   uploadToKnowledgeBase,
 } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
@@ -18,7 +17,6 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
-import { TyceFile } from "@/lib/fileUtils"
 import useTabs from "./use-tabs"
 
 export default function useDocument() {
@@ -37,20 +35,15 @@ export default function useDocument() {
   const currentTab = useTabStore((store) => store.currentTab)
   const { openById } = useTabs()
 
-  const [searchParams, setSearchParams] = useSearchParams()
-  const documentId = searchParams.get("documentId") ?? ""
+  const [_, setSearchParams] = useSearchParams()
 
   const saveDocument = async (contentString: string, documentName?: string) => {
     if (isSaving) return
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
-    let force = true
-
     // lazy initialize document
     if (!currentTab?.documentId) {
-      force = false
-      const newDocumentName = documentName  || ("New Document." + TyceFile.Document)
       sessionStorage.setItem("initialSave", "true")
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
@@ -131,17 +124,13 @@ export default function useDocument() {
       setDocumentStatus({ status: "error", message })
     } finally {
       // Always set content (either loaded or empty) and finish loading
-      if (editor?.commands) {
+      if (editor) {
         editor.commands.setContent(documentContent, true)
-      }
-
-      // Only update state if editor and its view are available
-      if (editor?.view && editor.state) {
         editor.view.updateState(EditorState.create(editor.state))
       }
 
-      setDocumentStatus({ status: "loaded" })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+      setDocumentStatus({ status: "loaded" })
     }
   }
 
@@ -179,7 +168,8 @@ export default function useDocument() {
     }
 
     try {
-      await saveDocument("", name);
+      const rawContent = editor?.getJSON()
+      await saveDocument(JSON.stringify(rawContent), name)
     } catch (err) {
       toast.error("There was an issue saving the document")
       console.error("There was an issue saving the document:", err)
