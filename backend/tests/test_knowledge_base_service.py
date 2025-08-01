@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from fastapi import UploadFile
 
-from services.knowledge_base_service import KnowledgeBaseService
+from app.services.knowledge_base_service import KnowledgeBaseService
 
 
 @pytest.fixture

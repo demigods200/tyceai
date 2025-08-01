@@ -1,0 +1,62 @@
+from app.services.document_parser.document import numPr, pPr, rPr
+from app.services.document_parser.registry import WordNSElement, namespaces, w, word_element
+
+
+@word_element
+class styles(WordNSElement):
+    @property
+    def paragraph_defaults(self):
+        assert isinstance(self.docDefaults.pPrDefault.pPr, pPr)
+        return self.docDefaults.pPrDefault.pPr
+
+    @property
+    def run_defaults(self):
+        assert isinstance(self.docDefaults.rPrDefault.rPr, rPr)
+        return self.docDefaults.rPrDefault.rPr
+
+    @property
+    def predefined(self) -> list["style"]:
+        predefined_styles = filter(lambda x: isinstance(x, style), self.getchildren())
+        return predefined_styles
+
+    def get_by_id(self, style_id: str | None):
+        if match := self.xpath(f"w:style[@w:styleId='{style_id}']", namespaces=namespaces):
+            found_style = match[0]
+            assert isinstance(found_style, style)
+            return found_style
+
+
+@word_element
+class style(WordNSElement):
+    """http://officeopenxml.com/WPstyles.php"""
+
+    @property
+    def name(self):
+        return self.name.attrib.get(f"{{{w}}}val")
+
+    @property
+    def based_on(self):
+        return self.basedOn.attrib.get(f"{{{w}}}val")
+
+    @property
+    def type(self):
+        """Possible values: character, numbering, paragraph, table"""
+        return self.attrib.get(f"{{{w}}}type")
+
+    @property
+    def paragraph(self):
+        if hasattr(self, "pPr"):
+            assert isinstance(self.pPr, pPr)
+            return self.pPr
+
+    @property
+    def run(self):
+        if hasattr(self, "rPr"):
+            assert isinstance(self.rPr, rPr)
+            return self.rPr
+
+    @property
+    def list(self):
+        if hasattr(self, "numPr"):
+            assert isinstance(self.numPr, numPr)
+            return self.numPr

@@ -1,15 +1,14 @@
 from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
-from main import app
+from app.server import app
 
 client = TestClient(app)
 
-@pytest.mark.parametrize("filename", [
-    "simple_Word_document.docx",
-    "simple_Docs_document.docx"
-])
+
+@pytest.mark.parametrize("filename", ["simple_Word_document.docx", "simple_Docs_document.docx"])
 def test_document_import(filename):
     """Test document import with different DOCX files."""
     test_file_path = Path(__file__).parent / "fixtures" / filename
