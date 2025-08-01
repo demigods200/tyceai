@@ -653,7 +653,7 @@ Title:"""
             and chat_request.document.virtual_path
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
-            return ""
+            return chat_request.document_context or ""
         kb_service = KnowledgeBaseService()
         async with self.session_maker() as session:
             document_path, document_bytes = await kb_service.get_document_content(
@@ -712,7 +712,9 @@ Title:"""
                         for urls in row.attachments_processed.values():
                             content = self.attachments_to_content(urls)
                             part["content"].extend(  # pyright: ignore[reportUnusedCallResult]
-                                map(lambda x: asdict(x), content)  # pyright: ignore[reportArgumentType]
+                                map(
+                                    lambda x: x if type(x) is str else asdict(x), content
+                                )  # pyright: ignore[reportArgumentType]
                             )
             row = row.__dict__
             row.pop("_sa_instance_state")

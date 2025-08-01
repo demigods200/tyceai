@@ -253,6 +253,7 @@ export default function useDocument() {
     }, 10_000) // update every 10s
     return () => {
       if (editor) {
+        onEditorDestroy()
         editor.off("create", onEditorCreate)
         editor.off("update", onEditorUpdate)
         editor.off("destroy", onEditorDestroy)

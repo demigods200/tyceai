@@ -7,6 +7,7 @@ from app.models.chat import Edit
 def edit_tool(_ctx: RunContext[Dependencies], edits: list[Edit]):
     """
     - You will be given a task to create or update document content.
+    - Use html context whenever it's available instead of markdown.
     - You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
     - DO NOT generate text without tag. Always wrap text in some tag.
     - You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.

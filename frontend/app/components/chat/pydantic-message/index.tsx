@@ -12,13 +12,14 @@ type Props = CommonProps & ModelMessage
 export default function PydanticMessage({ isLast, isLoading, ...props }: Props) {
   if (props.kind === "request") {
     return props.parts?.map((part, idx) => {
+      const isLastPart = idx === props.parts.length - 1
       switch (part.part_kind) {
         case "system-prompt":
           return <Markdown key={idx}>{part.content as string}</Markdown>
         case "user-prompt":
-          return <UserPrompt key={idx} {...part} {...props} isLast={isLast} isLoading={isLoading} />
+          return <UserPrompt key={idx} {...part} {...props} isLast={isLast && isLastPart} isLoading={isLoading} />
         case "tool-return":
-          return <ToolReturnPart key={idx} {...part} isLast={isLast} isLoading={isLoading} />
+          return <ToolReturnPart key={idx} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
         case "error":
           return <ErrorPart {...part} />
         // case "retry-prompt":
@@ -28,11 +29,12 @@ export default function PydanticMessage({ isLast, isLoading, ...props }: Props) 
   }
 
   return props.parts?.map((part, idx) => {
+    const isLastPart = idx === props.parts.length - 1
     switch (part.part_kind) {
       case "text":
-        return <TextPart key={idx} {...part} isLast={isLast} isLoading={isLoading} />
+        return <TextPart key={idx} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
       case "tool-call":
-        return <ToolCallPart key={idx} {...part} isLast={isLast} isLoading={isLoading} />
+        return <ToolCallPart key={idx} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
     }
   })
 }
