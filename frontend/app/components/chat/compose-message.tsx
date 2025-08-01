@@ -170,8 +170,7 @@ export default function ComposeMessage(props: Props) {
       return
     }
 
-    const { documentId = NEW_DOCUMENT_ID, documentPath = DEFAULT_DOCUMENT_PATH } =
-      useTabStore.getState().currentTab ?? {}
+    const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab ?? {}
 
     const searchParams = new URLSearchParams(location.search)
     let chatId = searchParams.get("chatId")
