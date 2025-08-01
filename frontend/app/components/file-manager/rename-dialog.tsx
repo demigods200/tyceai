@@ -97,7 +97,7 @@ export default function RenameDialog({
       return
     }
     if (trimmedName.includes("/")) {
-      toast.error("Name cannot contain \"/\"")
+      toast.error('Name cannot contain "/"')
       return
     }
 
