@@ -15,9 +15,11 @@ from fastapi import HTTPException, UploadFile
 from jinja2 import Template
 from litellm import embedding
 from openai import OpenAI
+from psycopg.errors import ForeignKeyViolation
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import settings
@@ -271,14 +273,8 @@ class KnowledgeBaseService:
                     .where(KnowledgeBaseDocumentNew.id == document_id)
                     .values(ingestion_status=IngestionStatus.success)
                 )
-
-            except Exception as e:
-                logger.error(f"Failed to ingest chunks for document_id {document_id}: {e}", exc_info=True)
-                await session.execute(
-                    update(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(ingestion_status=IngestionStatus.failed)
-                )
+            except Exception:
+                logger.error(f"Failed to ingest chunks for document_id {document_id}")
                 raise
 
     async def ingest_document(self, document_id: str, file: UploadFile) -> None:
@@ -314,21 +310,25 @@ class KnowledgeBaseService:
             await self._save_chunks(document_id, splitted_chunks, embeddings)
 
         except Exception as e:
-            logger.error(f"Failed to ingest document {document_id}: {e}", exc_info=True)
-            # Update document status to failed
-            try:
-                async with get_db_session() as session:
-                    await session.execute(
-                        update(KnowledgeBaseDocumentNew)
-                        .where(KnowledgeBaseDocumentNew.id == document_id)
-                        .values(ingestion_status=IngestionStatus.failed)
-                    )
-                    await session.commit()
-            except Exception as status_update_error:
-                logger.error(f"Failed to update document status to failed: {status_update_error}", exc_info=True)
-
+            await self._update_document_status(document_id, IngestionStatus.failed)
+            logger.error(f"Failed to ingest document {document_id}")
+            if isinstance(e, IntegrityError) and isinstance(e.orig, ForeignKeyViolation):
+                logger.warning(f"Document {document_id} does not exist")
+                return
             sentry_sdk.capture_exception(e)
             raise
+
+    async def _update_document_status(self, document_id: str, status: IngestionStatus):
+        try:
+            async with get_db_session() as session:
+                await session.execute(
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id)
+                    .values(ingestion_status=status)
+                )
+                await session.commit()
+        except Exception as status_update_error:
+            logger.error(f"Failed to update document status to failed: {status_update_error}")
 
     async def delete_document(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
         """Delete a document or folder from the knowledge base tables by document_id."""
