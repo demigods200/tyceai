@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useEffect, useState } from "react"
 import * as Sentry from "@sentry/react-router"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -23,7 +23,7 @@ export default function VerifyForm({ email }: { email: string }) {
   const [loadingSignup, setLoadingSignup] = useState(false)
   const [showLoginHint, setShowLoginHint] = useState(false)
 
-  // Reveal hint after a delay (60s by default) and fade it in smoothly
+  // Reveal hint after a delay. We don't support a flow of sign-up for registered users, so just hint to users for now
   useEffect(() => {
     const timerId = setTimeout(() => setShowLoginHint(true), 20 * 1000)
     return () => clearTimeout(timerId)
@@ -142,9 +142,9 @@ export default function VerifyForm({ email }: { email: string }) {
             {isResending ? <IconLoader2 className="animate-spin" /> : "Resend Code"}
           </Button>
           <p
-            className={`mt-2 text-xs text-muted-foreground max-w-xs mx-auto transition-opacity duration-700 ease-in-out ${showLoginHint ? 'opacity-100' : 'opacity-0'}`}
-          >
-            If you don't receive the OTP within a few minutes, you might already have an account. Try logging in or use "Forgot password".
+            className={`mt-2 text-xs text-muted-foreground max-w-xs mx-auto transition-opacity duration-700 ease-in-out ${showLoginHint ? "opacity-100" : "opacity-0"}`}>
+            If you don't receive an email with a code within a few minutes, you might already have an account. Try
+            logging in or use "Forgot password".
           </p>
         </div>
       </form>

@@ -50,7 +50,7 @@ export default function useDocument() {
     // lazy initialize document
     if (!currentTab?.documentId) {
       force = false
-      const newDocumentName = documentName || ("New Document." + TyceFile.Document)
+      const newDocumentName = documentName || "New Document." + TyceFile.Document
       sessionStorage.setItem("initialSave", "true")
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
