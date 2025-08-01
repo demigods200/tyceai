@@ -281,9 +281,10 @@ class ChatService:
                 temperature=settings.TEMPERATURE,
             )
             async for output in response:
-                output.document_id = messages[-1].document_id or NEW_DOCUMENT_ID
-                if output.document_id == NEW_DOCUMENT_ID:
-                    output.document_path = DEFAULT_DOCUMENT_PATH
+                output.document_id = str(messages[-1].document_id or NEW_DOCUMENT_ID)
+                output.document_path = (
+                    messages[-1].document.virtual_path if messages[-1].document else DEFAULT_DOCUMENT_PATH
+                )
 
                 for edit in output.edits or []:
                     if html_doc is not None and edit.content_to_remove is None:
