@@ -113,4 +113,4 @@ class Settings(BaseSettings):
         return db_url
 
 
-settings = Settings()
+settings = Settings()  # pyright: ignore[reportCallIssue]

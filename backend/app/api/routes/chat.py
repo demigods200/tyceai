@@ -6,7 +6,6 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
-from jsonpatch import RemoveOperation
 from lxml import etree, html
 from pydantic_ai.messages import (
     FinalResultEvent,
@@ -100,11 +99,9 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
 
 
 @router.put("/{chat_id}/{message_id}")
-async def update_chat_message(
-    chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession, current_user: SupabaseUser
-):
+async def update_chat_message(chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession):
     message = await session.get(ChatMessage, message_id)
-    if not message or message.chat_id == chat_id or message.chat.user_id != current_user.id:
+    if not message or message.chat_id == chat_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     message.content = data.content
     await session.commit()
@@ -126,7 +123,7 @@ async def upload_chat_attachment(
         num_pages = len(reader.pages)
         if num_pages > MAX_PDF_ATTACHMENT_PAGES:
             raise HTTPException(status_code=400, detail=f"PDFs are supported up to {MAX_PDF_ATTACHMENT_PAGES} pages.")
-        file.file.seek(0)
+        _ = file.file.seek(0)
 
     original_s3_key = ""
     processed_s3_keys: list[str] = []

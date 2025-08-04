@@ -10,7 +10,7 @@ from app.agent.tools.search import search_tool
 from app.config import settings
 
 agent = Agent(
-    OpenAIResponsesModel("gpt-4.1"),
+    OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
     model_settings={"temperature": settings.TEMPERATURE},
     tools=[
