@@ -28,7 +28,7 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
         query=SearchKnowledgeBaseRequest(query_text=query_text, max_num_documents=max_num_documents),
     )
     for doc in result.documents:
-        doc.file_path = "/".join(doc.file_path.split("/")[1:])
+        doc.file_path = "/".join(doc.file_path.split("/"))
 
     user_content = await ChatService.build_user_message_from_kb_docs(result)
     for doc in result.documents:
