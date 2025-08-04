@@ -1,0 +1,382 @@
+import logging
+import mimetypes
+from pathlib import Path
+from typing import Annotated
+
+import boto3
+from botocore.exceptions import ClientError
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
+
+from app.config import settings
+from app.db.session import DatabaseSession
+from app.models.knowledge_base_document import (
+    CreateFolderRequest,
+    CreateFolderResponse,
+    DownloadDocumentRequest,
+    ListByPathResponse,
+    ListDocumentsResponse,
+    ListDocumentsSortBy,
+    OrderDirection,
+    RenameDocumentRequest,
+    RenameDocumentResponse,
+    SearchKnowledgeBaseRequest,
+    SearchKnowledgeBaseResponse,
+    UploadKnowledgeBaseResponse,
+)
+from app.models.s3 import S3Folder
+from app.scheduler import scheduler
+from app.services.file_extraction_service import FileExtraction
+from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.s3 import bucket
+from app.utils.users import DBUser
+
+router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes=False)
+
+logger = logging.getLogger(__name__)
+
+
+def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOCUMENTS.value) -> str:
+    """
+    Validate and normalize a knowledge base path.
+
+    This function ensures that:
+    1. The path is within the allowed parent folder
+    2. No path traversal attacks (../, /)
+    3. Proper path normalization
+    """
+    if not path:
+        logger.error(f"Path is empty!")
+        return S3Folder.DOCUMENTS.value
+
+    path = path.strip()
+
+    # Check for absolute paths (security risk)
+    if path.startswith("/"):
+        raise HTTPException(
+            status_code=400, detail="Absolute paths are not allowed. Use relative paths within the documents folder."
+        )
+
+    # Normalize the path
+    try:
+        normalized_path = Path(path)
+        path_str = str(normalized_path)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=f"Invalid path format: {str(e)}")
+
+    # Check for path traversal attempts
+    if ".." in path_str:
+        raise HTTPException(
+            status_code=400, detail="Path traversal attempts (..) are not allowed for security reasons."
+        )
+
+    # Ensure path is within the allowed parent folder
+    if not path_str.startswith(allowed_parent_folder):
+        if path_str == "." or not path_str:
+            return allowed_parent_folder
+        raise HTTPException(status_code=400, detail=f"Path must be within the allowable folders!")
+
+    return path_str
+
+
+@router.post("/", response_model=UploadKnowledgeBaseResponse)
+async def upload_knowledge_base_file(
+    current_user: DBUser,
+    request: Request,
+    path: Annotated[str, Form(...)],
+    file: Annotated[UploadFile, File(...)],
+    document_id: Annotated[str | None, Form()] = None,
+):
+    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
+    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
+    if not file_extraction_service:
+        logger.error("FileExtraction service not found in app state during upload.")
+
+    validated_path = validate_documents_path(path)
+    logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
+
+    kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+    document_id, virtual_path = await kb_service.upload_and_ingest_document(
+        document_id=document_id,
+        user_id=current_user.id,
+        folder_path=validated_path,
+        file=file,
+    )
+    return {"document_id": document_id, "file_path": virtual_path}
+
+
+@router.post("/folder", response_model=CreateFolderResponse)
+async def create_folder(
+    request: CreateFolderRequest,
+    current_user: DBUser,
+):
+    """Create a folder in the knowledge base.
+    If recursive=True, creates all parent folders if they don't exist."""
+    validated_path = validate_documents_path(request.path)
+
+    knowledge_base_service = KnowledgeBaseService()
+    folder_id, virtual_path = await knowledge_base_service.create_folder(
+        user_id=current_user.id,
+        path=validated_path,
+        recursive=request.recursive,
+    )
+
+    return CreateFolderResponse(folder_id=folder_id, virtual_path=virtual_path)
+
+
+@router.delete("/{document_id}")
+async def delete_knowledge_base_file(current_user: DBUser, document_id: str, session: DatabaseSession):
+    """Delete a file from S3 and database atomically."""
+    try:
+        # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
+        knowledge_base_service = KnowledgeBaseService()
+        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
+
+        # 2. Delete scheduled jobs if they exist
+        for s3_key in s3_keys_to_delete:
+            job_id = f"{s3_key}-ingestion"
+            if scheduler.get_job(job_id):
+                scheduler.pause_job(job_id)
+                scheduler.remove_job(job_id)
+
+        # 3. Delete from S3
+        try:
+            for s3_key in s3_keys_to_delete:
+                # folders have None values, folders are not stored in S3
+                if s3_key is None:
+                    continue
+                _ = bucket.Object(s3_key).delete()
+
+            # 4. If S3 deletion succeeds, commit the database transaction
+            await session.commit()
+        except ClientError as e:
+            # If S3 deletion fails, rollback the database transaction
+            await session.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail=f"Failed to delete from S3, database operation rolled back: {str(e)}",
+            )
+
+        return Response(status_code=204)
+    except HTTPException:
+        raise
+    except Exception as e:
+        # Ensure rollback on any other error
+        try:
+            await session.rollback()
+        except Exception:
+            logger.error(f"Failed to rollback database transaction: {str(e)}", exc_info=True)
+        logger.error(f"Error deleting document: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
+
+
+@router.get("/list", response_model=ListDocumentsResponse)
+async def list_documents(
+    current_user: DBUser,
+    session: DatabaseSession,
+    sort_by: Annotated[
+        ListDocumentsSortBy,
+        Query(description="Field to sort documents by."),
+    ] = ListDocumentsSortBy.LAST_OPENED_AT,
+    order: Annotated[OrderDirection, Query(description="Sort direction (asc or desc).")] = OrderDirection.DESC,
+    limit: Annotated[
+        int | None,
+        Query(ge=1, le=1000, description="Maximum number of documents to return."),
+    ] = 100,
+    include_folders: Annotated[
+        bool,
+        Query(description="Whether to include folders in the results."),
+    ] = True,
+    include_pending: Annotated[
+        bool,
+        Query(description="Whether to include documents that are still being ingested."),
+    ] = True,
+):
+    """Lists documents for the current user with optional sorting, ordering, and limiting."""
+    knowledge_base_service = KnowledgeBaseService()
+    documents = await knowledge_base_service.list_documents(
+        user_id=current_user.id,
+        session=session,
+        sort_by=sort_by,
+        order=order,
+        limit=limit,
+        include_folders=include_folders,
+        include_pending=include_pending,
+    )
+
+    return ListDocumentsResponse(documents=documents)
+
+
+@router.get("/list-by-path", response_model=ListByPathResponse)
+async def list_by_path(
+    current_user: DBUser,
+    session: DatabaseSession,
+    path: Annotated[str, Query(description="The folder path to list")],
+    include_folders: Annotated[bool, Query(description="Whether to include folders")] = True,
+):
+    """List files and folders in the specified path from the knowledge base (non-recursive)."""
+    validated_path = validate_documents_path(path)
+
+    knowledge_base_service = KnowledgeBaseService()
+    documents = await knowledge_base_service.list_by_path(
+        user_id=current_user.id,
+        session=session,
+        path=validated_path,
+        include_folders=include_folders,
+    )
+
+    return ListByPathResponse(documents=documents)
+
+
+@router.post("/rename", response_model=RenameDocumentResponse)
+async def rename_knowledge_base_document_or_folder(
+    request: RenameDocumentRequest,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """
+    Renames a knowledge base document file (including extension) or folder by updating the database record(s).
+    """
+    validated_new_path = validate_documents_path(request.new_virtual_path)
+
+    knowledge_base_service = KnowledgeBaseService()
+    await knowledge_base_service.rename_document_or_folder(
+        session=session,
+        user_id=current_user.id,
+        document_id=request.document_id,
+        new_virtual_path=validated_new_path,
+    )
+    return RenameDocumentResponse(document_id=request.document_id, new_virtual_path=validated_new_path)
+
+
+@router.post("/search", response_model=SearchKnowledgeBaseResponse)
+async def search_documents(
+    request: SearchKnowledgeBaseRequest,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Search documents in the knowledge base using hybrid search."""
+    knowledge_base_service = KnowledgeBaseService()
+    return await knowledge_base_service.search_documents(current_user.id, session, request)
+
+
+@router.post("/download")
+async def download_document(
+    request_body: DownloadDocumentRequest,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Download one or more documents by their IDs. Returns a single file or a ZIP archive."""
+    document_ids = request_body.document_ids
+
+    if not document_ids:
+        return Response()
+
+    knowledge_base_service = KnowledgeBaseService()
+    file_content, content_type, filename = await knowledge_base_service.download_documents(
+        user_id=current_user.id,
+        session=session,
+        document_ids=document_ids,
+    )
+
+    headers = {"Content-Disposition": f"attachment; filename={filename}"}
+    return Response(
+        file_content,
+        media_type=content_type,
+        headers=headers,
+    )
+
+
+@router.get("/{document_id}/metadata")
+async def get_document_metadata(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    knowledge_base_service = KnowledgeBaseService()
+    document = await knowledge_base_service.get_document_by_id(
+        user_id=current_user.id,
+        session=session,
+        document_id=document_id,
+    )
+
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    return {
+        "id": str(document.id),
+        "virtual_path": document.virtual_path,
+        "is_folder": document.is_folder,
+        "created_at": document.created_at.isoformat() if document.created_at else None,
+        "updated_at": document.updated_at.isoformat() if document.updated_at else None,
+    }
+
+
+@router.get("/{document_id}/download-url")
+async def get_document_download_url(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+    view: bool = True,  # false for download
+):
+    """Get a presigned URL to download document content directly from S3."""
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        # Get document metadata and validate access
+        document = await knowledge_base_service.get_document_by_id(
+            user_id=current_user.id,
+            session=session,
+            document_id=document_id,
+        )
+
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        if document.is_folder:
+            raise HTTPException(status_code=400, detail="Cannot get content URL for a folder")
+
+        if not document.s3_key:
+            raise HTTPException(status_code=400, detail="Document has no associated S3 file")
+
+        # need to use a boto3.client instead of bucket because it didn't support CORS properly
+        s3_client = boto3.client(
+            "s3",
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.s3_endpoint,
+        )
+
+        params = {
+            "Bucket": settings.s3_bucket_name,
+            "Key": document.s3_key,
+        }
+
+        # Only add Content-Disposition for downloads, not for viewing
+        if not view:
+            filename = Path(document.virtual_path).name
+            params["ResponseContentDisposition"] = f'attachment; filename="{filename}"'
+
+        content_type, _ = mimetypes.guess_type(document.virtual_path)
+        if content_type:
+            params["ResponseContentType"] = content_type
+
+        url = s3_client.generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+
+        if view:
+            await knowledge_base_service.update_last_opened(
+                user_id=current_user.id,
+                session=session,
+                document_id=document_id,
+            )
+
+        return {"url": url}
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error getting document download URL: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to get document download URL: {str(e)}")

@@ -39,7 +39,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -202,15 +202,13 @@ export default function ComposeMessage(props: Props) {
       attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
-    if (addDocumentContext || args.mode === "edit") {
-      payload.document_id = documentId
-      payload.document = { virtual_path: documentPath }
-      // use latest editor from store
-      const { editor } = useEditorStore.getState()
-      // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-      if (!documentPath || documentPath.endsWith(`.${TyceFile.Document}`)) {
-        payload.document_context = getFormattedHTML(editor)
-      }
+    payload.document_id = documentId
+    payload.document = { virtual_path: documentPath }
+    // use latest editor from store
+    const { editor } = useEditorStore.getState()
+    // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
+    if (!documentPath || documentPath.endsWith(`.${TyceFile.Document}`)) {
+      payload.document_context = getFormattedHTML(editor)
     }
 
     if (inlineContext) {
