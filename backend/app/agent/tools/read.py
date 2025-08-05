@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import base64
 import uuid
+from io import BytesIO
 from pathlib import Path
 
-from fastapi import HTTPException
+from fastapi import HTTPException, UploadFile
 from pydantic_ai import AgentRunError, RunContext  # Optional, but not required for smoke
 from pydantic_ai.messages import TextPart, ToolReturn
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,30 +48,21 @@ async def read_document(
         Mapping with keys ``file_path`` and ``content`` (text or base64 string).
     """
     kb_service = KnowledgeBaseService()
-    if keep_style:
-        try:
-            document_path, document_bytes = await kb_service.get_document_content(
-                user_id=uuid.UUID(user_id), session=session, document_id=document_id
-            )
-        except HTTPException as e:
-            if e.status_code == 404:
-                return {"found": False}, None
-            else:
-                raise AgentRunError("Failed to fetch document content: " + e.detail)
-        content = await _decode_bytes(document_bytes)
-    else:
-        # Note: Does not work
-        document = await kb_service.get_document_by_id(
+    try:
+        document_path, document_bytes = await kb_service.get_document_content(
             user_id=uuid.UUID(user_id), session=session, document_id=document_id
         )
-        if not document:
+    except HTTPException as e:
+        if e.status_code == 404:
             return {"found": False}, None
-        if document.is_folder:
-            return {"found": False}, "Document is a folder, not a file"
+        else:
+            raise AgentRunError("Failed to fetch document content: " + e.detail)
 
-        s3_key = document.s3_key
-        document_path = document.virtual_path
-        content = await FileExtraction().extract_html(s3_key)
+    if keep_style:
+        content = await _decode_bytes(document_bytes)
+    else:
+        upload_file = UploadFile(filename=document_path, file=BytesIO(document_bytes))
+        content = await FileExtraction().extract_markdown_from_file(upload_file)
 
     return {
         "found": True,
@@ -79,7 +71,7 @@ async def read_document(
     }, content
 
 
-async def read_document_tool(ctx: RunContext[Dependencies], document_id: str, keep_style: bool = True):
+async def read_tool(ctx: RunContext[Dependencies], document_id: str, keep_style: bool = True):
     """Agent-friendly wrapper that matches the pattern of search_tool."""
 
     result, content = await read_document(
