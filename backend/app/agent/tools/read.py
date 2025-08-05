@@ -6,7 +6,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile
-from pydantic_ai import AgentRunError, RunContext  # Optional, but not required for smoke
+from pydantic_ai import AgentRunError, RunContext
 from pydantic_ai.messages import TextPart, ToolReturn
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,9 +61,12 @@ async def read_document(
     if keep_style:
         content = await _decode_bytes(document_bytes)
     else:
-        upload_file = UploadFile(filename=document_path, file=BytesIO(document_bytes))
+        upload_file = UploadFile(file=BytesIO(document_bytes), filename=Path(document_path).name)
         content = await FileExtraction().extract_markdown_from_file(upload_file)
 
+    # Trim to avoid polluting context
+    if len(content) > 1000:
+        content = content[:1000] + "..."
     return {
         "found": True,
         "file_path": document_path,
@@ -72,7 +75,29 @@ async def read_document(
 
 
 async def read_tool(ctx: RunContext[Dependencies], document_id: str, keep_style: bool = True):
-    """Agent-friendly wrapper that matches the pattern of search_tool."""
+    """
+    Read and retrieve the content of a specific document from the knowledge base.
+    This tool is to be triggered when you want to read a specific file and you already have the
+    document_id of the document you want to read.
+
+    The content can be returned in two formats:
+    - With styling preserved (keep_style=True): Returns the raw document content as-is
+    - Without styling (keep_style=False): Extracts and returns clean markdown content
+
+    Args:
+        document_id (str): The UUID string identifier of the document to read from the
+            knowledge base. This should be a valid document ID that exists in the system.
+        keep_style (bool, optional): Whether to preserve the original document styling.
+
+    Returns:
+        ToolReturn: A structured response containing:
+            - result: Dictionary with document metadata (found, file_path, file_name)
+            - content: List containing a TextPart with the document content as string
+
+    Note:
+        - Binary files (like images) will be returned as base64-encoded strings to prevent
+          data corruption
+    """
 
     result, content = await read_document(
         document_id=document_id,
