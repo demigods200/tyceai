@@ -6,6 +6,7 @@ from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
+from app.agent.tools.read_document import read_document_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
 
@@ -15,6 +16,7 @@ agent = Agent(
     model_settings={"temperature": settings.TEMPERATURE},
     tools=[
         Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google"),
+        Tool(read_document_tool, takes_ctx=True, strict=True, docstring_format="google"),
         Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
     ],
 )
