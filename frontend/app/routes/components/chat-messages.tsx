@@ -67,7 +67,12 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
           <div className="w-full p-4 rounded-2xl bg-red-300">There was some error loading your messages</div>
         ) : (
           messages?.map((message, index) => (
-            <PydanticMessage key={index} isLast={messages.length - 1 === index} isLoading={isStreaming} {...message} />
+            <PydanticMessage
+              key={message.id}
+              isLast={messages.length - 1 === index}
+              isLoading={isStreaming}
+              {...message}
+            />
           ))
         )}
       </div>

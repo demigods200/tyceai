@@ -200,6 +200,7 @@ async def upload_chat_attachment(
 @router.post("/{chat_id}/send")
 async def send_message(
     chat_id: str,
+    request: Request,
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
@@ -246,6 +247,9 @@ async def send_message(
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:
             async for node in run:
+                if await request.is_disconnected():
+                    # user pressed stop generation
+                    break
                 if agent.is_user_prompt_node(node):
                     if not node.user_prompt:
                         continue
@@ -268,6 +272,9 @@ async def send_message(
                     async with node.stream(run.ctx) as request_stream:
                         part = None
                         async for event in request_stream:
+                            if await request.is_disconnected():
+                                # user pressed stop generation
+                                break
                             match event:
                                 case PartStartEvent():
                                     part = event.part
@@ -330,6 +337,9 @@ async def send_message(
                     message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
                     async with node.stream(run.ctx) as handle_stream:
                         async for event in handle_stream:
+                            if await request.is_disconnected():
+                                # user pressed stop generation
+                                break
                             match event:
                                 case FunctionToolCallEvent():
                                     pass

@@ -1,3 +1,5 @@
+import { memo } from "react"
+
 import TyceIcon from "@/components/icons/tyce-icon"
 import Markdown from "../chat-markdown"
 import ErrorPart from "./error-part"
@@ -10,32 +12,34 @@ import UserPrompt from "./user-prompt"
 
 type Props = CommonProps & ModelMessage
 
-export default function PydanticMessage({ isLast, isLoading, ...props }: Props) {
+function PydanticMessage({ isLast, isLoading, ...props }: Props) {
   return (
     <>
       {props.kind === "request"
         ? props.parts?.map((part, idx) => {
             const isLastPart = idx === props.parts.length - 1
+            const key = `${props.id}-${idx}`
             switch (part.part_kind) {
               case "system-prompt":
-                return <Markdown key={idx}>{part.content as string}</Markdown>
+                return <Markdown key={key}>{part.content as string}</Markdown>
               case "user-prompt":
-                return <UserPrompt key={idx} {...part} {...props} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return <UserPrompt key={key} {...part} {...props} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "tool-return":
-                return <ToolReturnPart key={idx} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return <ToolReturnPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "error":
-                return <ErrorPart {...part} />
+                return <ErrorPart key={key} {...part} />
               // case "retry-prompt":
               //   return <RetryPrompt key={idx} {...part} />;
             }
           })
         : props.parts?.map((part, idx) => {
             const isLastPart = idx === props.parts.length - 1
+            const key = `${props.id}-${idx}`
             switch (part.part_kind) {
               case "text":
-                return <TextPart key={idx} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return <TextPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "tool-call":
-                return <ToolCallPart key={idx} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return <ToolCallPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
             }
           })}
       {isLoading && isLast && (
@@ -44,3 +48,5 @@ export default function PydanticMessage({ isLast, isLoading, ...props }: Props) 
     </>
   )
 }
+
+export default memo(PydanticMessage)
