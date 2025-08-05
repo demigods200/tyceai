@@ -64,6 +64,7 @@ Follow these rules when writing code:
 - Try to use double quotes for strings instead of single quotes, and don't use semicolons at the end of the line
 - Only write comments when it's hard to understand the code without them. Don't write comments for obvious docstrings or lines which are self-explanatory.
 - When picking a new package/library that's not part of the project, first acknowledge that you are picking it and mention any alternatives. Your first-choice package should be the one that is most compatible with the project.
+- No need to create alembic migration scripts, I generate them with a command.
 
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
 - Generally I prefer readability, simplicity and extensibility over performance and efficiency, but if you think there is a performance gain, then go for it.
