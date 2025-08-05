@@ -135,10 +135,6 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
           Apply
         </Button>
       )}
-
-      {isLoading && isLast && (
-        <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
-      )}
     </div>
   )
 }
