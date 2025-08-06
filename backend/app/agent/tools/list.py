@@ -11,7 +11,7 @@ from app.services.knowledge_base_service import KnowledgeBaseService
 
 async def list_tool(
     ctx: RunContext[Dependencies],
-    path: str = "documents",
+    path: str,
     depth: int = 0,
 ):
     """List documents and/or folders from the user's knowledge-base.

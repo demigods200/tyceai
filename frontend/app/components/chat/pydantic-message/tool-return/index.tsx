@@ -1,9 +1,12 @@
 import type { CommonProps, ToolReturnPart } from "../types"
+import ReadTool from "./read-tool"
 import SearchTool from "./search-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   search_tool: SearchTool,
+  read_tool: ReadTool,
   edit_tool: null,
+  list_tool: null,
 } as const
 
 type ToolName = keyof typeof TOOL_MESSAGE_COMPONENTS

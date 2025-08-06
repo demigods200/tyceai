@@ -8,9 +8,8 @@ from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.constants import AVG_CHARS_PER_PAGE, MAX_PDF_ATTACHMENT_PAGES
 from app.utils.documents import extract_images_from_pdf_bytes
-
-MAX_PAGES = 96
 
 
 async def read_tool(ctx: RunContext[Dependencies], document_id: str):
@@ -53,14 +52,17 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     document_path = Path(document_path)
     if document_path.suffix in (".pdf"):
         raw_images = await extract_images_from_pdf_bytes(document_bytes)
-        content = [BinaryContent(image_bytes, media_type="image/jpeg") for image_bytes in raw_images[:MAX_PAGES]]
+        content = [
+            BinaryContent(image_bytes, media_type="image/jpeg") for image_bytes in raw_images[:MAX_PDF_ATTACHMENT_PAGES]
+        ]
     else:
         upload_file = UploadFile(file=BytesIO(document_bytes), filename=Path(document_path).name)
         html_content = await kb_service.file_extraction.extract_html(upload_file)
 
         # Trim to avoid polluting context
-        if len(html_content) > MAX_PAGES * 1800:
-            html_content = html_content[: MAX_PAGES * 1800] + "..."
+        trim_length = MAX_PDF_ATTACHMENT_PAGES * AVG_CHARS_PER_PAGE
+        if len(html_content) > trim_length:
+            html_content = html_content[:trim_length] + "..."
         content = [html_content]
 
     result = {
