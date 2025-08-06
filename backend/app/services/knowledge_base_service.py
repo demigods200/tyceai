@@ -449,6 +449,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
 
                 splitted_chunks = []
+                # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
                 for i in range(len(extracted_contents)):
                     page_text = await extract_text_from_pdf(file, page_numbers=[i])
                     splitted_chunks.append(page_text)
@@ -878,14 +879,12 @@ I provided you with documents that have summaries and individual chunks from an 
         )
 
         chunk_rows = chunks_result.mappings().all()
-
         if not chunk_rows:
             logger.info("No chunks found in hybrid search")
             return SearchKnowledgeBaseResponse(documents=[])
 
         # Group chunks by document (done in SQL, just need to parse results)
         documents_with_chunks = self._parse_chunk_results(chunk_rows)
-
         if not documents_with_chunks:
             logger.info("No documents with chunks found")
             return SearchKnowledgeBaseResponse(documents=[])
@@ -901,7 +900,6 @@ I provided you with documents that have summaries and individual chunks from an 
             return []
 
         documents_map = {}
-
         for row in chunk_rows:
             doc_id = row.doc_id
 
@@ -912,16 +910,14 @@ I provided you with documents that have summaries and individual chunks from an 
                     "file_name": Path(row.virtual_path).name,
                     "summary": row.summary or "",
                     "chunks": [],
-                    "max_score": row.doc_score,  # Use doc_score from SQL
+                    "max_score": row.doc_score,
                 }
 
             # Add chunk content if it exists (PDF chunks might not have content)
             if row.content:
                 documents_map[doc_id]["chunks"].append(row.content)
 
-        # Convert to list (already sorted by SQL query)
         documents_list = list(documents_map.values())
-
         return documents_list
 
     async def list_documents(
