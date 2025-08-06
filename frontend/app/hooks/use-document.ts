@@ -252,6 +252,7 @@ export default function useDocument() {
       setLastSaved((last) => last + 10)
     }, 10_000) // update every 10s
     return () => {
+      onEditorDestroy()
       if (editor) {
         editor.off("create", onEditorCreate)
         editor.off("update", onEditorUpdate)
