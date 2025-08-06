@@ -12,10 +12,14 @@ _ = logfire.configure(
     ),
 )
 
-basicConfig(handlers=[logfire.LogfireLoggingHandler()], level="INFO")
+
 logfire.install_auto_tracing(modules=["app"], min_duration=0.1)
 
+from app.config import settings
 from app.server import app
+
+log_level = "INFO" if settings.ENVIRONMENT == "local" else "WARN"
+basicConfig(handlers=[logfire.LogfireLoggingHandler()], level=log_level)
 
 _ = logfire.instrument_fastapi(app)
 logfire.instrument_pydantic_ai()
