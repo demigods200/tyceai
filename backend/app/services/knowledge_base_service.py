@@ -28,6 +28,7 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
     DocumentListItemResponse,
+    KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
     ListDocumentsResponse,
     ListDocumentsSortBy,
@@ -237,7 +238,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             if chunk and chunk.strip():
                 try:
                     chunk_context = self.get_chunk_context(summary, chunk)
-                    contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk>{chunk}</chunk>"
+                    contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
                     contextualized_chunks.append(contextualized_chunk)
                 except Exception as e:
                     logger.warning(f"Failed to contextualize chunk: {e}")
@@ -687,24 +688,28 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
         return document_path, document_bytes
 
-    async def _llm_rerank_documents(self, documents: list[dict], query_text: str) -> list[dict]:
+    async def _llm_rerank_documents(
+        self, documents: list[dict], query_text: str
+    ) -> list[KnowledgeBaseDocumentResponse]:
         """
-        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents.
+        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents using chunks and summaries.
 
         Args:
-            documents: List of document mappings from the hybrid search
+            documents: List of document mappings with chunks and summaries from the hybrid search
             query_text: Original search query
 
         Returns:
-            Re-ranked list of documents
+            Re-ranked list of documents with chunks
         """
-        # TODO: re-rank on chunks instead of whole document, requires contextual retrieval
         prompt_template = Template(
             """
 <retrieved_documents>
 {%- for doc in documents %}
     <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
-        <content>{{ doc.content }}</content>
+        <summary>{{ doc.summary }}</summary>
+        {%- for chunk in doc.chunks %}
+        <chunk>{{ chunk }}</chunk>
+        {%- endfor %}
     </document>
 {%- endfor %}
 </retrieved_documents>
@@ -712,7 +717,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 <query>
 {{ query }}
 </query>
-I provided you with the full markdown contents of several documents that an external search system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and <chunk_content>...</chunk_content>. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
 
@@ -732,53 +737,24 @@ I provided you with the full markdown contents of several documents that an exte
         )
         ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
         doc_map = {str(doc["id"]): doc for doc in documents}
-        ranked_documents = [doc_map[doc_id] for doc_id in ranked_document_ids if doc_id in doc_map]
+
+        # Convert to the new response format
+        ranked_documents = []
+        for doc_id in ranked_document_ids:
+            if doc_id in doc_map:
+                doc = doc_map[doc_id]
+                ranked_documents.append(
+                    KnowledgeBaseDocumentResponse(
+                        file_path=doc["file_path"],
+                        id=doc["id"],
+                        score=doc["max_score"],
+                        file_name=doc["file_name"],
+                        summary=doc["summary"],
+                        chunks=doc["chunks"],
+                    )
+                )
 
         return ranked_documents
-
-    async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
-        """
-        Fetch full content for documents by aggregating their chunks.
-        For PDF files, content is set to empty string since they're processed as images.
-        """
-        if not closest_documents:
-            return []
-
-        document_ids = [doc["id"] for doc in closest_documents]
-
-        # Simple query to aggregate all chunks per document
-        content_query = text(
-            """
-            SELECT
-                d.id::text,
-                STRING_AGG(c.content, ' ' ORDER BY c.chunk_index) AS aggregated_content
-            FROM knowledge_base_document_new d
-            LEFT JOIN chunk c ON d.id = c.knowledge_base_document_id
-            WHERE d.id::text = ANY(:document_ids)
-            GROUP BY d.id
-        """
-        )
-
-        content_result = await session.execute(content_query, {"document_ids": document_ids})
-        content_mapping = {row.id: row.aggregated_content or "" for row in content_result.mappings()}
-
-        documents_with_content = []
-        for doc in closest_documents:
-            # PDF files are processed as images for the LLM, not as markdown, therefore we set content=""
-            is_pdf = doc["virtual_path"].lower().endswith(".pdf")
-            doc_content = "" if is_pdf else content_mapping.get(doc["id"], "")
-
-            documents_with_content.append(
-                {
-                    "file_path": doc["virtual_path"],
-                    "id": doc["id"],
-                    "score": doc["score"],
-                    "file_name": Path(doc["virtual_path"]).name,
-                    "content": doc_content,
-                }
-            )
-
-        return documents_with_content
 
     def _semantic_chunks_cte(self) -> str:
         """Find closest chunks by cosine distance."""
@@ -828,47 +804,33 @@ I provided you with the full markdown contents of several documents that an exte
         ORDER BY chunk_score DESC
         """
 
-    def _document_scores_cte(self) -> str:
-        """Aggregate chunk scores by document with AVG and MAX scores.
-        AVG and MAX are independent of the length of the document."""
+    def _top_documents_by_chunk_score_cte(self) -> str:
+        """Get top documents by max chunk score."""
         return """
         SELECT
             doc_id,
-            virtual_path,
-            AVG(chunk_score) as avg_score,
-            MAX(chunk_score) as max_score
+            MAX(chunk_score) as doc_score
         FROM fused_chunks
-        GROUP BY doc_id, virtual_path
-        """
-
-    def _document_union_cte(self) -> str:
-        """Combine AVG and MAX ranked documents into a single set of top documents using UNION."""
-        return """
-        SELECT doc_id
-        FROM (
-            SELECT doc_id, ROW_NUMBER() OVER (ORDER BY avg_score DESC) as avg_rank
-            FROM document_scores
-        ) avg_ranked
-        WHERE avg_rank <= :initial_doc_limit
-        UNION
-        SELECT doc_id
-        FROM (
-            SELECT doc_id, ROW_NUMBER() OVER (ORDER BY max_score DESC) as max_rank
-            FROM document_scores
-        ) max_ranked
-        WHERE max_rank <= :initial_doc_limit
+        GROUP BY doc_id
+        ORDER BY doc_score DESC
+        LIMIT :final_doc_limit
         """
 
     def _final_select(self) -> str:
-        """Select the final documents with their scores."""
+        """Select chunks from top documents, grouped by document with max score."""
         return """
         SELECT
-            fd.doc_id::text as id,
-            ds.virtual_path,
-            ds.avg_score as score
-        FROM final_documents fd
-        INNER JOIN document_scores ds ON fd.doc_id = ds.doc_id
-        ORDER BY ds.avg_score DESC
+            fc.doc_id::text as doc_id,
+            fc.virtual_path,
+            td.doc_score,
+            d.summary,
+            c.content,
+            c.chunk_index
+        FROM fused_chunks fc
+        INNER JOIN top_documents td ON fc.doc_id = td.doc_id
+        INNER JOIN knowledge_base_document_new d ON fc.doc_id = d.id
+        INNER JOIN chunk c ON fc.chunk_id = c.id
+        ORDER BY td.doc_score DESC, fc.doc_id, c.chunk_index
         """
 
     def _build_hybrid_search_query(self) -> str:
@@ -877,8 +839,7 @@ I provided you with the full markdown contents of several documents that an exte
         WITH semantic_chunks AS ({self._semantic_chunks_cte()}),
              keyword_chunks AS ({self._keyword_chunks_cte()}),
              fused_chunks AS ({self._chunk_fusion_rrf_cte()}),
-             document_scores AS ({self._document_scores_cte()}),
-             final_documents AS ({self._document_union_cte()})
+             top_documents AS ({self._top_documents_by_chunk_score_cte()})
         {self._final_select()}
         """
 
@@ -891,9 +852,8 @@ I provided you with the full markdown contents of several documents that an exte
           (i) Fetch k closest semantic chunks to the query embedding
           (ii) Fetch k closest keyword chunks to the query
           (iii) Fuse/merge chunks with RRF -> multiple chunks per document with scores
-          (iv) Aggregate across chunks by document with AVG and MAX scores -> top documents
-        2) Fetch full document contents across all chunks from n documents
-        3) Rerank documents with LLM
+        2) Return chunks directly with document information and summaries. document.score is the max-scoring chunk score.
+        3) Rerank documents with LLM using chunks and document summaries
         """
         try:
             query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
@@ -905,7 +865,7 @@ I provided you with the full markdown contents of several documents that an exte
 
         # Build the hybrid query using decomposed methods
         hybrid_query = text(self._build_hybrid_search_query())
-        closest_documents_stmt = await session.execute(
+        chunks_result = await session.execute(
             hybrid_query,
             {
                 "query": query.query_text,
@@ -913,29 +873,56 @@ I provided you with the full markdown contents of several documents that an exte
                 "k": self.k,
                 "user_id": user_id,
                 "chunks_limit": self.chunks_limit,
-                "initial_doc_limit": max(
-                    3, query.max_num_documents * 2
-                ),  # number of documents to fetch from keyword and semantic search separately
-                "final_doc_limit": max(3, query.max_num_documents * 2),
+                "final_doc_limit": max(3, query.max_num_documents * 2),  # number of top documents to fetch
             },
         )
 
-        closest_documents = closest_documents_stmt.mappings().all()
+        chunk_rows = chunks_result.mappings().all()
 
-        if not closest_documents:
-            logger.info("No documents found in hybrid search")
+        if not chunk_rows:
+            logger.info("No chunks found in hybrid search")
             return SearchKnowledgeBaseResponse(documents=[])
 
-        documents_with_content = await self._fetch_documents_content(session, closest_documents)
+        # Group chunks by document (done in SQL, just need to parse results)
+        documents_with_chunks = self._parse_chunk_results(chunk_rows)
 
-        if not documents_with_content:
-            logger.info("No document content fetched")
+        if not documents_with_chunks:
+            logger.info("No documents with chunks found")
             return SearchKnowledgeBaseResponse(documents=[])
 
-        reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
+        reranked_documents = await self._llm_rerank_documents(documents_with_chunks, query.query_text)
         ranked_documents = reranked_documents[: query.max_num_documents]
 
         return SearchKnowledgeBaseResponse(documents=ranked_documents)
+
+    def _parse_chunk_results(self, chunk_rows: list[dict]) -> list[dict]:
+        """Parse chunk results into documents with chunks. SQL already handles grouping and sorting."""
+        if not chunk_rows:
+            return []
+
+        documents_map = {}
+
+        for row in chunk_rows:
+            doc_id = row.doc_id
+
+            if doc_id not in documents_map:
+                documents_map[doc_id] = {
+                    "id": doc_id,
+                    "file_path": row.virtual_path,
+                    "file_name": Path(row.virtual_path).name,
+                    "summary": row.summary or "",
+                    "chunks": [],
+                    "max_score": row.doc_score,  # Use doc_score from SQL
+                }
+
+            # Add chunk content if it exists (PDF chunks might not have content)
+            if row.content:
+                documents_map[doc_id]["chunks"].append(row.content)
+
+        # Convert to list (already sorted by SQL query)
+        documents_list = list(documents_map.values())
+
+        return documents_list
 
     async def list_documents(
         self,
