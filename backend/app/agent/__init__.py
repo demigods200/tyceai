@@ -6,6 +6,7 @@ from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
+from app.agent.tools.list import list_tool
 from app.agent.tools.read import read_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
@@ -17,6 +18,7 @@ agent = Agent(
     tools=[
         Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google"),
         Tool(read_tool, takes_ctx=True, strict=True, docstring_format="google"),
+        Tool(list_tool, takes_ctx=True, strict=True, docstring_format="google"),
         Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
     ],
 )
