@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import io
 import logging
 import time
@@ -100,6 +101,150 @@ class KnowledgeBaseService:
                     logger.error(f"LiteLLM embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
 
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
+
+    async def _generate_document_summary(self, content: str, filename: str) -> str:
+        SUMMARY_PROMPT = f"""
+        You are analyzing a document titled '{filename}'.
+        <document_content>
+        {content}
+        </document_content>
+
+        Your task is to create a comprehensive summary that includes:
+        1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
+        2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if there is no structure.
+
+        The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.
+        """
+
+        try:
+            response = self.openai_client.chat.completions.create(
+                model="gpt-4.1-nano",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a document analysis assistant. Create comprehensive yet concise summaries.",
+                    },
+                    {"role": "user", "content": SUMMARY_PROMPT},
+                ],
+                max_tokens=2000,
+                temperature=settings.TEMPERATURE,
+            )
+            summary = response.choices[0].message.content
+            return summary
+
+        except Exception as e:
+            logger.error(f"Failed to generate summary for {filename}: {e}")
+            # Return a fallback summary if generation fails
+            return f"Document: {filename}\n\nContent summary unavailable due to processing error."
+
+    async def _generate_pdf_summary(self, file: UploadFile) -> str:
+        """
+        Generate a document summary for PDF using base64 encoding with gpt-4.1.
+
+        Args:
+            file: PDF file to analyze
+
+        Returns:
+            Summary string with table of contents
+        """
+        try:
+            # Read file content and encode to base64
+            file.file.seek(0)
+            pdf_content = await file.read()
+            file.file.seek(0)  # Reset for future use
+
+            base64_string = base64.b64encode(pdf_content).decode("utf-8")
+
+            response = self.openai_client.responses.create(
+                model="gpt-4.1-nano",
+                input=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "input_file",
+                                "filename": file.filename,
+                                "file_data": f"data:application/pdf;base64,{base64_string}",
+                            },
+                            {
+                                "type": "input_text",
+                                "text": f"""You are analyzing a PDF document titled '{file.filename}'.
+
+Your task is to create a comprehensive summary that includes:
+1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
+2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if it's a single page document for example.
+
+The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.""",
+                            },
+                        ],
+                    }
+                ],
+                max_output_tokens=2000,
+                temperature=settings.TEMPERATURE,
+            )
+
+            summary = response.output_text
+            return summary
+
+        except Exception as e:
+            logger.error(f"Failed to generate PDF summary for {file.filename}: {e}")
+            # Return a fallback summary if generation fails
+            return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
+
+    def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
+        """
+        Situate a chunk within the context of the document summary for better retrieval.
+        Uses document summary instead of full document content for efficiency.
+        """
+        prompt = f"""<document_summary>
+{doc_summary}
+</document_summary>
+
+<chunk>
+{chunk}
+</chunk>
+
+Please give a short succinct context to situate this chunk within the overall document for the purposes of improving search retrieval of the chunk. Try to keep as much of the meaning of the original chunk as possible, as well as the keywords used in the original chunk. Also include the "location" of the chunk in the original document in the beginning of the context, such as the page number or section/chapter name wrt table of contents of the document_summary if it exists.
+Answer only with the succinct content and nothing else. Don't mention the word 'chunk', just return the context."""
+
+        try:
+            response = self.openai_client.chat.completions.create(
+                model="gpt-4.1-nano",
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are a document analysis assistant. Provide concise contextual descriptions.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                max_tokens=1000,
+                temperature=settings.TEMPERATURE,
+            )
+            return response.choices[0].message.content.strip()
+
+        except Exception as e:
+            logger.error(f"Failed to situate context for chunk: {e}")
+            # Return the original chunk if contextualization fails
+            return chunk
+
+    def _contextualize_chunks(self, chunks: list[str], summary: str | None) -> list[str]:
+        """Apply contextual retrieval to chunks if summary is available."""
+        if not summary:
+            return chunks
+
+        contextualized_chunks = []
+        for chunk in chunks:
+            if chunk and chunk.strip():
+                try:
+                    chunk_context = self.get_chunk_context(summary, chunk)
+                    contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk>{chunk}</chunk>"
+                    contextualized_chunks.append(contextualized_chunk)
+                except Exception as e:
+                    logger.warning(f"Failed to contextualize chunk: {e}")
+                    contextualized_chunks.append(chunk)
+            else:
+                contextualized_chunks.append(chunk)
+        return contextualized_chunks
 
     async def upload_and_ingest_document(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
@@ -237,8 +382,10 @@ class KnowledgeBaseService:
         logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
         return str(created_document_id), s3_key
 
-    async def _save_chunks(self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
-        """Save document chunks with embeddings and FTS to the chunk table."""
+    async def _save_chunks(
+        self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray], summary: str | None = None
+    ) -> None:
+        """Save document chunks with embeddings and FTS to the chunk table, and optionally save document summary."""
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document
@@ -267,11 +414,15 @@ class KnowledgeBaseService:
 
                     await session.execute(insert(Chunk).values(chunk_rows))
 
-                # Update document status to success
+                # Update document status to success and save summary if provided
+                update_values = {"ingestion_status": IngestionStatus.success}
+                if summary is not None:
+                    update_values["summary"] = summary
+
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(ingestion_status=IngestionStatus.success)
+                    .values(**update_values)
                 )
             except Exception:
                 logger.error(f"Failed to ingest chunks for document_id {document_id}")
@@ -291,22 +442,31 @@ class KnowledgeBaseService:
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
 
-            if file_ext == ".pdf":  # as images
+            summary = None
+            if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
+
                 splitted_chunks = []
                 for i in range(len(extracted_contents)):
                     page_text = await extract_text_from_pdf(file, page_numbers=[i])
                     splitted_chunks.append(page_text)
+
+                summary = await self._generate_pdf_summary(file)
+                contextualized_chunks = self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
+
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
                 splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-                embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
 
-            await self._save_chunks(document_id, splitted_chunks, embeddings)
+                summary = await self._generate_document_summary(extracted_markdown, file.filename)
+                contextualized_chunks = self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
+
+            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)

@@ -12,7 +12,7 @@ _ = logfire.configure(
     ),
 )
 
-basicConfig(handlers=[logfire.LogfireLoggingHandler()])
+basicConfig(handlers=[logfire.LogfireLoggingHandler()], level="INFO")
 logfire.install_auto_tracing(modules=["app"], min_duration=0.1)
 
 from app.server import app
