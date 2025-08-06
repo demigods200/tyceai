@@ -59,8 +59,8 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
         html_content = await kb_service.file_extraction.extract_html(upload_file)
 
         # Trim to avoid polluting context
-        if len(html_content) > 1000:
-            html_content = html_content[:1000] + "..."
+        if len(html_content) > MAX_PAGES * 1800:
+            html_content = html_content[: MAX_PAGES * 1800] + "..."
         content = [html_content]
 
     result = {
