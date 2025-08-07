@@ -732,12 +732,6 @@ I provided you with documents that have summaries and individual chunks from an 
         )
 
         # TODO: restrict the context window size
-        user_request = ModelRequest.user_text_prompt(prompt)
-        user_request.instructions = (
-            "You are an AI Assistant. Follow user's instructions concisely and return valid JSON."
-        )
-
-        # TODO: restrict the context window size
         response = self.openai_client.beta.chat.completions.parse(
             model="gpt-4.1-mini",
             messages=[
