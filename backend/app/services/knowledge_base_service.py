@@ -1,7 +1,5 @@
 import asyncio
-import base64
 import io
-import json
 import logging
 import time
 import zipfile
@@ -16,9 +14,11 @@ from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from jinja2 import Template
 from litellm import embedding
+from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelRequest
+from pydantic_ai.models import ModelRequestParameters
 from pydantic_ai.settings import ModelSettings
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
@@ -61,13 +62,14 @@ class KnowledgeBaseService:
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
+        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
         return f"{S3Folder.DOCUMENTS.value}/{document_id}{dot_extension}"
 
-    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
+    def _embed_with_retry(self, max_retries: int = 2, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
         Helper method to call litellm embed API with retry logic.
         Args:
@@ -732,15 +734,16 @@ I provided you with documents that have summaries and individual chunks from an 
             "You are an AI Assistant. Follow user's instructions concisely and return valid JSON."
         )
 
-        response = await model_request(
+        # TODO: restrict the context window size
+        response = self.openai_client.beta.chat.completions.parse(
             model="gpt-4.1-mini",
-            messages=[user_request],
-            output_type=RankedDocuments,
-            model_settings=ModelSettings(
-                temperature=0.3,
-            ),
+            messages=[
+                {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
+                {"role": "user", "content": prompt},
+            ],
+            response_format=RankedDocuments,
         )
-        ranked_document_ids: list[str] = response.output
+        ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
         doc_map = {str(doc["id"]): doc for doc in documents}
 
         # Convert to the new response format
