@@ -21,7 +21,11 @@ test("fill up order form using meeting notes and prep", async ({ page }) => {
       path.join(__dirname, "files/Meeting Prep.docx"),
     ])
   await page.locator("#rich-compose").click()
-  await page.locator("#rich-compose").fill("Can you fill up the contract using given meeting notes and prep?")
+  await page
+    .locator("#rich-compose")
+    .fill(
+      "Can you generate edits to fill up the first page of the Order Form contract using given meeting notes and prep?",
+    )
   await page.getByRole("button", { name: "Generate" }).click()
   await page.locator("#send-button").click()
 

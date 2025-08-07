@@ -25,10 +25,10 @@ test.describe("editor tabs", () => {
       await expect(page.getByTestId("tab").nth(idx)).toHaveAttribute("data-state", "active")
     }
 
-    // Close tabs randomly
+    // Close tabs
     for (let idx = tabs.length; idx > 0; idx--) {
-      const tab = tabs[idx - 1]
-      await page.getByTestId("close-tab").nth(tab).click()
+      // Always close the last available tab to avoid index shifting issues
+      await page.getByTestId("close-tab").last().click()
       await expect(page.getByTestId("tab")).toHaveCount(idx - 1)
     }
   })
