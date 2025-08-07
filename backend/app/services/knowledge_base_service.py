@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import io
+import json
 import logging
 import time
 import zipfile
@@ -15,15 +16,16 @@ from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from jinja2 import Template
 from litellm import embedding
-from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
+from pydantic_ai.direct import model_request
+from pydantic_ai.messages import ModelRequest
+from pydantic_ai.settings import ModelSettings
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
@@ -59,7 +61,6 @@ class KnowledgeBaseService:
         self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
-        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
@@ -118,19 +119,20 @@ class KnowledgeBaseService:
         """
 
         try:
-            response = self.openai_client.chat.completions.create(
-                model="gpt-4.1-nano",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a document analysis assistant. Create comprehensive yet concise summaries.",
-                    },
-                    {"role": "user", "content": SUMMARY_PROMPT},
-                ],
-                max_tokens=2000,
-                temperature=settings.TEMPERATURE,
+            user_request = ModelRequest.user_text_prompt(SUMMARY_PROMPT)
+            user_request.instructions = (
+                "You are a document analysis assistant. Create comprehensive yet concise summaries."
             )
-            summary = response.choices[0].message.content
+
+            response = await model_request(
+                model="gpt-4.1-nano",
+                messages=[user_request],
+                model_settings=ModelSettings(
+                    max_tokens=2000,
+                    temperature=0.3,
+                ),
+            )
+            summary = response.parts[0].content
             return summary
 
         except Exception as e:
@@ -149,42 +151,38 @@ class KnowledgeBaseService:
             Summary string with table of contents
         """
         try:
-            # Read file content and encode to base64
+            # Extract text from PDF for analysis instead of using file input
             file.file.seek(0)
-            pdf_content = await file.read()
+            reader = PdfReader(file.file)
+            pdf_text = ""
+            for page in reader.pages:
+                pdf_text += page.extract_text() + "\n"
             file.file.seek(0)  # Reset for future use
 
-            base64_string = base64.b64encode(pdf_content).decode("utf-8")
+            prompt = f"""You are analyzing a PDF document titled '{file.filename}'.
 
-            response = self.openai_client.responses.create(
-                model="gpt-4.1-nano",
-                input=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "input_file",
-                                "filename": file.filename,
-                                "file_data": f"data:application/pdf;base64,{base64_string}",
-                            },
-                            {
-                                "type": "input_text",
-                                "text": f"""You are analyzing a PDF document titled '{file.filename}'.
+<document_content>
+{pdf_text[:20000]}  # Limit to first 20k characters to avoid token limits
+</document_content>
 
 Your task is to create a comprehensive summary that includes:
 1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
 2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if it's a single page document for example.
 
-The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.""",
-                            },
-                        ],
-                    }
-                ],
-                max_output_tokens=2000,
-                temperature=settings.TEMPERATURE,
+The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes."""
+
+            user_request = ModelRequest.user_text_prompt(prompt)
+
+            response = await model_request(
+                model="gpt-4.1-nano",
+                messages=[user_request],
+                model_settings=ModelSettings(
+                    max_tokens=2000,
+                    temperature=0.3,
+                ),
             )
 
-            summary = response.output_text
+            summary = response.parts[0].content
             return summary
 
         except Exception as e:
@@ -192,7 +190,7 @@ The summary will be used to help contextualize individual chunks of this documen
             # Return a fallback summary if generation fails
             return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
 
-    def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
+    async def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
         """
         Situate a chunk within the context of the document summary for better retrieval.
         Uses document summary instead of full document content for efficiency.
@@ -209,26 +207,27 @@ Please give a short succinct context to situate this chunk within the overall do
 Answer only with the succinct content and nothing else. Don't mention the word 'chunk', just return the context."""
 
         try:
-            response = self.openai_client.chat.completions.create(
-                model="gpt-4.1-nano",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are a document analysis assistant. Provide concise contextual descriptions.",
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                max_tokens=1000,
-                temperature=settings.TEMPERATURE,
+            user_request = ModelRequest.user_text_prompt(prompt)
+            user_request.instructions = (
+                "You are a document analysis assistant. Provide concise contextual descriptions."
             )
-            return response.choices[0].message.content.strip()
+
+            response = await model_request(
+                model="gpt-4.1-nano",
+                messages=[user_request],
+                model_settings=ModelSettings(
+                    max_tokens=1000,
+                    temperature=0.3,
+                ),
+            )
+            return response.parts[0].content.strip()
 
         except Exception as e:
             logger.error(f"Failed to situate context for chunk: {e}")
             # Return the original chunk if contextualization fails
             return chunk
 
-    def _contextualize_chunks(self, chunks: list[str], summary: str | None) -> list[str]:
+    async def _contextualize_chunks(self, chunks: list[str], summary: str | None) -> list[str]:
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
             return chunks
@@ -237,7 +236,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         for chunk in chunks:
             if chunk and chunk.strip():
                 try:
-                    chunk_context = self.get_chunk_context(summary, chunk)
+                    chunk_context = await self.get_chunk_context(summary, chunk)
                     contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
                     contextualized_chunks.append(contextualized_chunk)
                 except Exception as e:
@@ -455,7 +454,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                     splitted_chunks.append(page_text)
 
                 summary = await self._generate_pdf_summary(file)
-                contextualized_chunks = self._contextualize_chunks(splitted_chunks, summary)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
 
             else:  # as markdown
@@ -465,7 +464,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
 
                 summary = await self._generate_document_summary(extracted_markdown, file.filename)
-                contextualized_chunks = self._contextualize_chunks(splitted_chunks, summary)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
 
             await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
@@ -728,15 +727,20 @@ I provided you with documents that have summaries and individual chunks from an 
         )
 
         # TODO: restrict the context window size
-        response = self.openai_client.beta.chat.completions.parse(
-            model="gpt-4.1-mini",
-            messages=[
-                {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
-                {"role": "user", "content": prompt},
-            ],
-            response_format=RankedDocuments,
+        user_request = ModelRequest.user_text_prompt(prompt)
+        user_request.instructions = (
+            "You are an AI Assistant. Follow user's instructions concisely and return valid JSON."
         )
-        ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
+
+        response = await model_request(
+            model="gpt-4.1-mini",
+            messages=[user_request],
+            output_type=RankedDocuments,
+            model_settings=ModelSettings(
+                temperature=0.3,
+            ),
+        )
+        ranked_document_ids: list[str] = response.output
         doc_map = {str(doc["id"]): doc for doc in documents}
 
         # Convert to the new response format
