@@ -14,13 +14,15 @@ from app.utils.documents import extract_images_from_pdf_bytes
 
 async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     """
-    Read and retrieve the content of a specific document from the knowledge base.
-    This tool is to be triggered when you want to read a specific file and you already have the
-    document_id of the document you want to read.
+    READ **one** document's contents **when you ALREADY know its `document_id`.**
 
-    The content can be returned in two formats:
-    - With styling preserved (keep_style=True): Returns the raw document content as-is
-    - Without styling (keep_style=False): Extracts and returns clean markdown content
+    Use this tool when you want the exact details of a particular document.
+    Use it **only after** a previous `list` call (or other step) has returned
+    the exact `document_id` you want.
+
+    Never guess IDs and never call `read_document` just to “look around”.
+    For exploratory questions, pick `list` or `search` instead.
+
 
     Args:
         document_id (str): The UUID string identifier of the document to read from the
@@ -31,10 +33,16 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
             - result: Dictionary with document metadata (found, file_path, file_name)
             - content: List containing a TextPart with the document content as string
 
-    Note:
-        - Binary files (like images) will be returned as base64-encoded strings to prevent
-          data corruption
+    Notes:
+        - Binary assets (PDFs, images) are base-64 encoded to avoid corruption.
+        - Large files may be chunked by the caller; this tool always returns the
+        *entire* file.
+
+    Example:
+        User -> “Open the file with id 3ab1-4e6…”
+        Assistant -> read_document(document_id="3ab1-4e6…")
     """
+
     user_id = ctx.deps.user_id
     session = ctx.deps.db
 

@@ -13,15 +13,31 @@ async def list_tool(
     ctx: RunContext[Dependencies],
     path: str,
     depth: int = 0,
-):
-    """List documents and/or folders from the user's knowledge-base.
+) -> ToolReturn:
+    """
+    LIST the files / folders inside the knowledge-base directory tree.
+    ─────────────────────────────────────────────────────────────────────────────
+    Use when the user wants to see what exists in the knowledge base. This tool could
+    be triggered when the agent wants to see what files are available in the knowledge base.
+    This tool can be used to get the document_id of documents to be used with read tool.
+    Useful when you want to look for specific documents, or you want to see what documents
+    are available.
 
     Args:
-        path: Path within the KB to list. Root is "documents".
+        path (str) :
+            Folder path whose contents you need to enumerate. Root is at "documents/".
+
+        depth (int, optional) :
+            - 0 -> list *recursively* (full subtree).
+            - >0 -> limit recursion to that many nested levels.
 
     Returns:
-        ToolReturn: `result` key contains an `items` list where each item has the keys
-        defined by `ListByPathItemResponse` (name, type, document_id, etc.).
+        ToolReturn
+            - `result`: `{ "items": [ … ] }`, where each item includes:
+                - `name`        : str   - file/folder name
+                - `path`        : str   - absolute KB path
+                - `document_id` : str | None - UUID of the document or folder
+                - `extension`   : str   - file extension if a file, else "folder"
     """
 
     user_id = uuid.UUID(ctx.deps.user_id)
