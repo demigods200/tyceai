@@ -607,7 +607,8 @@ Title:"""
                     user_content.append(f"{file_name} is similar but couldn't be processed")
                     _ = sentry_sdk.capture_exception(e)
             else:
-                user_content.append(format_as_xml({"name": file_name, "content": doc.content}, root_tag="document"))
+                doc_info = {"name": file_name, "summary": doc.summary, "chunks": doc.chunks}
+                user_content.append(format_as_xml(doc_info, root_tag="document"))
 
         return user_content
 

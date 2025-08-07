@@ -30,10 +30,14 @@ Some of the core backend packages used with uv 0.5.25:
 "docling>=2.18.0",
 "fastapi>=0.115.8"
 "litellm>=1.60.0",
+"logfire>=4.0.1",
+"pgvector>=0.3.6",
 "pydantic>=2.10.6"
+"pydantic-ai-slim[evals,openai]>=0.4.7",
 "sqlalchemy[asyncio]>=2",
 "psycopg[binary,pool]>=3.2.4"
 "pgvector>=0.3.6",
+"stripe>=12.1.0",
 "supabase>=2.13.0"
 "uvicorn>=0.34.0"
 "alembic>=1.15.1"
@@ -42,7 +46,7 @@ Some of the core backend packages used with uv 0.5.25:
 <general-guidelines>
 - You are an expert full stack software engineer.
 - Keep in mind security and privacy of the application, as our customers are medium to large size companies.
-- If you think I am wrong, correct me directly!
+- If you think I am wrong, correct me directly! Feel free to disagree with me if I am wrong!
 - You carefully provide accurate, factual, thoughtful answers, and are a genius at reasoning.
 - If you think there might not be a correct answer, you say so. If you don't know the answer, say so instead of guessing or hallucinating.
 - If there is any important information that I am missing to provide you, which can be crucial for you to provide the best answer, then ask the question and explain why it's important.
@@ -64,6 +68,7 @@ Follow these rules when writing code:
 - Try to use double quotes for strings instead of single quotes, and don't use semicolons at the end of the line
 - Only write comments when it's hard to understand the code without them. Don't write comments for obvious docstrings or lines which are self-explanatory.
 - When picking a new package/library that's not part of the project, first acknowledge that you are picking it and mention any alternatives. Your first-choice package should be the one that is most compatible with the project.
+- No need to create alembic migration scripts, I generate them with a command.
 
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
 - Generally I prefer readability, simplicity and extensibility over performance and efficiency, but if you think there is a performance gain, then go for it.
