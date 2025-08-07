@@ -6,6 +6,7 @@ import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from textwrap import dedent
 from uuid import UUID
 
 import numpy as np
@@ -17,8 +18,7 @@ from litellm import embedding
 from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ModelRequest
-from pydantic_ai.models import ModelRequestParameters
+from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.settings import ModelSettings
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
@@ -107,7 +107,8 @@ class KnowledgeBaseService:
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
     async def _generate_document_summary(self, content: str, filename: str) -> str:
-        SUMMARY_PROMPT = f"""
+        SUMMARY_PROMPT = dedent(
+            f"""
         You are analyzing a document titled '{filename}'.
         <document_content>
         {content}
@@ -119,6 +120,7 @@ class KnowledgeBaseService:
 
         The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.
         """
+        )
 
         try:
             user_request = ModelRequest.user_text_prompt(SUMMARY_PROMPT)
@@ -144,7 +146,7 @@ class KnowledgeBaseService:
 
     async def _generate_pdf_summary(self, file: UploadFile) -> str:
         """
-        Generate a document summary for PDF using base64 encoding with gpt-4.1.
+        Generate a document summary for PDF using binary content with pydantic-ai.
 
         Args:
             file: PDF file to analyze
@@ -153,27 +155,26 @@ class KnowledgeBaseService:
             Summary string with table of contents
         """
         try:
-            # Extract text from PDF for analysis instead of using file input
             file.file.seek(0)
-            reader = PdfReader(file.file)
-            pdf_text = ""
-            for page in reader.pages:
-                pdf_text += page.extract_text() + "\n"
+            pdf_content = await file.read()
             file.file.seek(0)  # Reset for future use
 
-            prompt = f"""You are analyzing a PDF document titled '{file.filename}'.
-
-<document_content>
-{pdf_text[:20000]}  # Limit to first 20k characters to avoid token limits
-</document_content>
+            prompt_text = dedent(
+                f"""You are analyzing a PDF document titled '{file.filename}'.
 
 Your task is to create a comprehensive summary that includes:
 1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
 2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if it's a single page document for example.
 
 The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes."""
+            )
 
-            user_request = ModelRequest.user_text_prompt(prompt)
+            user_request = ModelRequest(
+                parts=[
+                    UserPromptPart(content=prompt_text),
+                    BinaryContent(data=pdf_content, media_type="application/pdf"),
+                ],
+            )
 
             response = await model_request(
                 model="gpt-4.1-nano",
@@ -197,7 +198,8 @@ The summary will be used to help contextualize individual chunks of this documen
         Situate a chunk within the context of the document summary for better retrieval.
         Uses document summary instead of full document content for efficiency.
         """
-        prompt = f"""<document_summary>
+        prompt = dedent(
+            f"""<document_summary>
 {doc_summary}
 </document_summary>
 
@@ -207,6 +209,7 @@ The summary will be used to help contextualize individual chunks of this documen
 
 Please give a short succinct context to situate this chunk within the overall document for the purposes of improving search retrieval of the chunk. Try to keep as much of the meaning of the original chunk as possible, as well as the keywords used in the original chunk. Also include the "location" of the chunk in the original document in the beginning of the context, such as the page number or section/chapter name wrt table of contents of the document_summary if it exists.
 Answer only with the succinct content and nothing else. Don't mention the word 'chunk', just return the context."""
+        )
 
         try:
             user_request = ModelRequest.user_text_prompt(prompt)
