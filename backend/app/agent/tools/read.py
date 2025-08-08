@@ -17,6 +17,7 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     READ **one** document's contents **when you ALREADY know its `document_id`.**
 
     Use this tool when you want the exact details of a particular document.
+    Useful when you want to see the exact styling and exact content of a document.
     Use it **only after** a previous `list` call (or other step) has returned
     the exact `document_id` you want.
 

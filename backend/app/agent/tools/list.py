@@ -20,8 +20,8 @@ async def list_tool(
     Use when the user wants to see what exists in the knowledge base. This tool could
     be triggered when the agent wants to see what files are available in the knowledge base.
     This tool can be used to get the document_id of documents to be used with read tool.
-    Useful when you want to look for specific documents, or you want to see what documents
-    are available.
+    Useful when you want to look for specific documents, or look for any documents that are
+    not found through searching.
 
     Args:
         path (str) :
