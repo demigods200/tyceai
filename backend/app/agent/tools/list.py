@@ -15,29 +15,44 @@ async def list_tool(
     depth: int = 0,
 ) -> ToolReturn:
     """
-    LIST the files / folders inside the knowledge-base directory tree.
-    ─────────────────────────────────────────────────────────────────────────────
-    Use when the user wants to see what exists in the knowledge base. This tool could
-    be triggered when the agent wants to see what files are available in the knowledge base.
-    This tool can be used to get the document_id of documents to be used with read tool.
-    Useful when you want to look for specific documents, or look for any documents that are
-    not found through searching.
+    Browse and enumerate files/folders in the knowledge base to discover candidates.
+    Use this tool to *find documents by metadata* (name, extension, modified date,
+    parent folder) and to obtain `document_id`s for a subsequent `read_document` call.
+
+    When to call this (choose `list_tool` over content `search`):
+    - The user wants to **see what exists** in a folder or the whole tree.
+    - The user asks to **open/inspect a specific file by name** but the path is unknown.
+    - You need the **newest/latest** file (e.g., most recent minutes, latest backup).
+    - You need all files of a **given type/extension** (PDFs, PNGs, .ipynb, .xlsx).
+    - The target is likely **binary** (slides/images/spreadsheets) where content search
+      is unreliable or unavailable.
+    - You must **confirm existence** of a file and retrieve its `document_id` to read.
 
     Args:
-        path (str) :
-            Folder path whose contents you need to enumerate. Root is at "documents/".
-
-        depth (int, optional) :
-            - 0 -> list *recursively* (full subtree).
-            - >0 -> limit recursion to that many nested levels.
+        path (str):
+            Folder path to enumerate, relative to the KB root "documents/".
+            If the exact folder is unknown, use "documents/" and filter results.
+        depth (int, optional):
+            0 -> list recursively (full subtree).
+            >0 -> limit recursion to that many nested levels.
 
     Returns:
         ToolReturn
-            - `result`: `{ "items": [ … ] }`, where each item includes:
-                - `name`        : str   - file/folder name
-                - `path`        : str   - absolute KB path
-                - `document_id` : str | None - UUID of the document or folder
-                - `extension`   : str   - file extension if a file, else "folder"
+            result: {
+              "items": [List of Documents]
+            }
+
+    Typical flows:
+    - "Find the most recent architecture minutes and open it" ->
+        1) list_tool(path="documents/teams/architecture/minutes/", depth=0)
+        2) pick item with latest modified_at -> read_document(document_id=...)
+    - "Do we have CHANGELOG_v2.4.0.md anywhere? Open it if found" ->
+        1) list_tool(path="documents/", depth=0) -> filter by name
+        2) read_document(document_id=...)
+    - "Show all PDFs in HR policies; then open the maternity leave policy" ->
+        1) list_tool(path="documents/HR/policies/", depth=2) -> filter extension=".pdf"
+        2) read_document(document_id=...)
+
     """
 
     user_id = uuid.UUID(ctx.deps.user_id)
@@ -57,6 +72,7 @@ async def list_tool(
             "path": item.path,
             "document_id": item.document_id,
             "extension": "folder" if item.isFolder else Path(item.path).suffix,
+            "modified_at": item.uploadDate,
         }
         for item in items
     ]

@@ -21,10 +21,6 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     Use it **only after** a previous `list` call (or other step) has returned
     the exact `document_id` you want.
 
-    Never guess IDs and never call `read_document` just to “look around”.
-    For exploratory questions, pick `list` or `search` instead.
-
-
     Args:
         document_id (str): The UUID string identifier of the document to read from the
             knowledge base. This should be a valid document ID that exists in the system.
