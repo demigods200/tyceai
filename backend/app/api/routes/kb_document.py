@@ -212,6 +212,7 @@ async def list_by_path(
     session: DatabaseSession,
     path: Annotated[str, Query(description="The folder path to list")],
     include_folders: Annotated[bool, Query(description="Whether to include folders")] = True,
+    depth: Annotated[int, Query(description="Max traversal depth. 0 = full tree")] = 1,
 ):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
     validated_path = validate_documents_path(path)
@@ -222,6 +223,7 @@ async def list_by_path(
         session=session,
         path=validated_path,
         include_folders=include_folders,
+        depth=depth,
     )
 
     return ListByPathResponse(documents=documents)
