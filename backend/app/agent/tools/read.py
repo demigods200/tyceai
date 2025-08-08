@@ -21,6 +21,10 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     Use it **only after** a previous `list` call (or other step) has returned
     the exact `document_id` you want.
 
+    Example:
+        User -> “Open the file with id 3ab1-4e6…”
+        Assistant -> read_document(document_id="3ab1-4e6…")
+
     Args:
         document_id (str): The UUID string identifier of the document to read from the
             knowledge base. This should be a valid document ID that exists in the system.
@@ -29,15 +33,6 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
         ToolReturn: A structured response containing:
             - result: Dictionary with document metadata (found, file_path, file_name)
             - content: List containing a TextPart with the document content as string
-
-    Notes:
-        - Binary assets (PDFs, images) are base-64 encoded to avoid corruption.
-        - Large files may be chunked by the caller; this tool always returns the
-        *entire* file.
-
-    Example:
-        User -> “Open the file with id 3ab1-4e6…”
-        Assistant -> read_document(document_id="3ab1-4e6…")
     """
 
     user_id = ctx.deps.user_id
@@ -58,7 +53,8 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     if document_path.suffix in (".pdf"):
         raw_images = await extract_images_from_pdf_bytes(document_bytes)
         content = [
-            BinaryContent(image_bytes, media_type="image/jpeg") for image_bytes in raw_images[:MAX_PDF_ATTACHMENT_PAGES]
+            BinaryContent(image_bytes, media_type="application/pdf")
+            for image_bytes in raw_images[:MAX_PDF_ATTACHMENT_PAGES]
         ]
     else:
         upload_file = UploadFile(file=BytesIO(document_bytes), filename=Path(document_path).name)

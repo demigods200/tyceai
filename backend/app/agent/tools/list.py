@@ -29,6 +29,17 @@ async def list_tool(
     - You can chain together different list tool calls with low depth to get the required files while avoiding listing the entire tree.
     - You must **confirm existence** of a file and retrieve its `document_id` to read.
 
+    Typical flows:
+    - "Find the most recent architecture minutes and open it" ->
+        1) list_tool(path="documents/teams/architecture/minutes/", depth=0)
+        2) pick item with latest modified_at -> read_document(document_id=...)
+    - "Do we have CHANGELOG_v2.4.0.md anywhere? Open it if found" ->
+        1) list_tool(path="documents/", depth=0) -> filter by name
+        2) read_document(document_id=...)
+    - "Show all PDFs in HR policies; then open the maternity leave policy" ->
+        1) list_tool(path="documents/HR/policies/", depth=1) -> filter extension=".pdf"
+        2) read_document(document_id=...)
+
     Args:
         path (str):
             Folder path to enumerate, relative to the KB root "documents/".
@@ -42,18 +53,6 @@ async def list_tool(
             result: {
               "items": [List of Documents]
             }
-
-    Typical flows:
-    - "Find the most recent architecture minutes and open it" ->
-        1) list_tool(path="documents/teams/architecture/minutes/", depth=0)
-        2) pick item with latest modified_at -> read_document(document_id=...)
-    - "Do we have CHANGELOG_v2.4.0.md anywhere? Open it if found" ->
-        1) list_tool(path="documents/", depth=0) -> filter by name
-        2) read_document(document_id=...)
-    - "Show all PDFs in HR policies; then open the maternity leave policy" ->
-        1) list_tool(path="documents/HR/policies/", depth=1) -> filter extension=".pdf"
-        2) read_document(document_id=...)
-
     """
 
     user_id = uuid.UUID(ctx.deps.user_id)
