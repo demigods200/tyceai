@@ -41,7 +41,7 @@ export default function TopMenu() {
     return null
   }
 
-  const fileName = currentTab?.documentPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
+  const fileName = currentTab?.metadata?.virtualPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
   const tableControls = getTableControls(editor, editor.isActive("table"))
 
   return (

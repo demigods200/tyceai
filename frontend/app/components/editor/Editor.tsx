@@ -1,6 +1,8 @@
 import { useEffect } from "react"
+import useDocumentMeta from "@/hooks/use-document-meta"
 import useTabs from "@/hooks/use-tabs"
 import { useTabStore } from "@/stores/tab-store"
+import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useSearchParams } from "react-router"
 
 import { TyceFile } from "@/lib/fileUtils"
@@ -14,52 +16,58 @@ export default function Editor() {
   const documentId = searchParams.get("documentId")
   const { tabs, currentTab } = useTabStore()
   const { openById } = useTabs()
+  const { isLoading, isError } = useDocumentMeta()
 
   useEffect(() => {
-    if (documentId && !currentTab?.documentId && tabs.length === 0) {
+    if (documentId && tabs.length === 0) {
       openById(documentId, false)
     }
   }, [])
 
-  if (!documentId && tabs.length === 0) {
+  if (tabs.length === 0) {
     return <BlankTab />
   }
 
-  // Ensure we have consistent state btw documentId and currentTab.documentId before rendering
-  const shouldShowFilePreview =
-    documentId &&
-    currentTab?.documentId === documentId &&
-    currentTab?.documentPath &&
-    !currentTab.documentPath.endsWith(`.${TyceFile.Document}`)
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center outline-0 inset-0 h-full bg-black/30 z-20">
+        <div className="absolute inset-0" />
+        <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+          {" "}
+          <IconLoader2 className="animate-spin" />
+          Opening Document
+        </p>
+      </div>
+    )
+  }
 
-  const shouldShowTiptapEditor =
-    (documentId &&
-      currentTab?.documentId === documentId &&
-      currentTab?.documentPath &&
-      currentTab.documentPath.endsWith(`.${TyceFile.Document}`)) ||
-    (!documentId && currentTab && !currentTab.documentId)
+  if (isError) {
+    return (
+      <div className="flex items-center justify-center outline-0 inset-0 h-full bg-black/30 z-20">
+        <div className="absolute inset-0" />
+        <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+          <IconCircleX />
+          Can&apos;t load document
+        </p>
+      </div>
+    )
+  }
+
+  const shouldShowFilePreview =
+    currentTab?.metadata && !currentTab?.metadata?.virtualPath?.endsWith(`.${TyceFile.Document}`)
 
   if (shouldShowFilePreview) {
     return (
       <div className="relative h-full">
-        <FilePreview documentId={documentId} />
-      </div>
-    )
-  } else if (shouldShowTiptapEditor) {
-    return (
-      <div className="flex flex-col h-full relative editor">
-        <TiptapEditor />
-        <AIEditNavigation />
-      </div>
-    )
-  } else {
-    return (
-      <div className="flex items-center justify-center h-full">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900 mx-auto mb-2"></div>
-          <p>Loading document...</p>
-        </div>
+        <FilePreview />
       </div>
     )
   }
+
+  return (
+    <div className="flex flex-col h-full relative editor">
+      <TiptapEditor />
+      <AIEditNavigation />
+    </div>
+  )
 }

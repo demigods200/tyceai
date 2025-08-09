@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import {
-  getDocumentDownloadUrl,
-  renameDocument as renameDocumentService,
-  uploadToKnowledgeBase,
-} from "@/services/allServices"
+import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { useQueryClient } from "@tanstack/react-query"
+import type { Node } from "@tiptap/pm/model"
 import { EditorState } from "@tiptap/pm/state"
-import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
+import { createNodeFromContent, useCurrentEditor, type EditorEvents } from "@tiptap/react"
 import dayjs from "dayjs"
 import ky, { HTTPError } from "ky"
 import { useSearchParams } from "react-router"
@@ -31,7 +28,7 @@ export default function useDocument() {
   const setDocumentStatus = useEditorStore((state) => state.setDocumentStatus)
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
-  const replaceCurrentTab = useTabStore((store) => store.replaceCurrentTab)
+  const replaceCurrentTab = useTabStore((store) => store.setDocumentMeta)
   const currentTab = useTabStore((store) => store.currentTab)
   const { openById } = useTabs()
 
@@ -49,24 +46,21 @@ export default function useDocument() {
     }
 
     try {
-      const documentPath = currentTab?.documentPath ?? DEFAULT_DOCUMENT_PATH
+      const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
-      const { document_id: newDocumentId, file_path: newDocumentPath } = await uploadToKnowledgeBase(
-        file,
-        folderPath,
-        undefined,
-        currentTab?.documentId || undefined,
-      )
+      const metadata = await uploadToKnowledgeBase(file, folderPath, undefined, currentTab?.documentId || undefined)
+      // set metadata for documentId
+      queryClient.setQueryData(["metadata", metadata.id], () => metadata)
       if (currentTab) {
-        replaceCurrentTab(newDocumentId, newDocumentPath)
+        replaceCurrentTab(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
-        params.set("documentId", newDocumentId)
+        params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
       } else {
-        openById(newDocumentId)
+        openById(metadata.id)
       }
       setLastSaved(0)
     } catch (error) {
@@ -80,13 +74,10 @@ export default function useDocument() {
     setDocumentStatus(undefined)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
-    // Only clear editor if we're sure this is a new document (no documentId and no currentTab)
+    // Only clear editor if we're sure this is a new document (no documentId)
     if (!currentTab?.documentId) {
-      // Only clear if we don't have a tab or the tab doesn't have a documentId
-      if (!currentTab || !currentTab.documentId) {
-        editor?.commands.setContent("", true)
-        editor?.view.updateState(EditorState.create(editor.state))
-      }
+      editor?.commands.setContent("", true)
+      editor?.view.updateState(EditorState.create(editor.state))
       return
     }
 
@@ -98,26 +89,26 @@ export default function useDocument() {
 
     setDocumentStatus({
       status,
-      message: `Opening document...`,
+      message: `Opening Document`,
     })
 
     let documentContent = ""
 
     try {
-      // Get presigned URL and fetch content directly from S3
-      const { url } = await getDocumentDownloadUrl(currentTab?.documentId)
-      const documentResponse = await ky(url)
+      if (currentTab.metadata) {
+        const documentResponse = await ky(currentTab.metadata.url)
 
-      if (documentResponse.ok) {
-        documentContent = await documentResponse.json()
+        if (documentResponse.ok) {
+          documentContent = await documentResponse.json()
+        }
+        setLastSaved(0)
       }
-      setLastSaved(0)
     } catch (error) {
       console.error("Error loading document:", error)
       let message = "There was some issue while loading document"
       if (error instanceof HTTPError) {
         if (error.response.status === 404) {
-          const fileName = currentTab?.documentPath?.split("/").at(-1)
+          const fileName = currentTab?.metadata?.virtualPath?.split("/").at(-1)
           message = `Cannot find document ${fileName || currentTab?.documentId}`
         }
       }
@@ -125,8 +116,8 @@ export default function useDocument() {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {
-        editor.commands.setContent(documentContent, true)
-        editor.view.updateState(EditorState.create(editor.state))
+        const doc = createNodeFromContent(documentContent, editor.state.schema) as Node
+        editor.view.updateState(EditorState.create({ ...editor.state, doc }))
       }
 
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
@@ -135,32 +126,37 @@ export default function useDocument() {
   }
 
   async function runRename(tab: Tab, name: string) {
-    if (!tab.documentId) {
+    if (!tab.metadata) {
       return
     }
-    const currentVirtualPath = tab.documentPath
+    const metadata = structuredClone(tab.metadata)
+    const currentVirtualPath = tab.metadata.virtualPath
     const pathParts = currentVirtualPath.split("/")
     pathParts[pathParts.length - 1] = name // Replace the last part (filename) with new name
     const newVirtualPath = pathParts.join("/")
-    replaceCurrentTab(tab.documentId, newVirtualPath)
+    replaceCurrentTab(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
 
     try {
-      await renameDocumentService(tab.documentId, newVirtualPath)
+      await renameDocumentService(tab.metadata.id, newVirtualPath)
+      setLastSaved(0)
+
+      // No need to update search params since we're using document IDs
+      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     } catch (error) {
       console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
-      replaceCurrentTab(tab.documentId, currentVirtualPath)
-      return
+      tab.metadata.virtualPath = newVirtualPath
+      replaceCurrentTab(tab.metadata.id, metadata)
     }
-
-    setLastSaved(0)
-
-    // No need to update search params since we're using document IDs
-    queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
   }
 
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
     const { tab, name } = e.detail
+
+    const oldName = tab.metadata?.virtualPath.split("/").at(-1)
+    if (oldName === name) {
+      return
+    }
 
     if (tab.documentId) {
       await runRename(tab, name)
@@ -177,15 +173,15 @@ export default function useDocument() {
   }
 
   function onEditorCreate({ editor }: EditorEvents["create"]) {
-    const params = new URLSearchParams(location.search)
+    const { currentTab } = useTabStore.getState()
     const tr = applyUniqueIds(editor.state.tr, editor.state.tr.doc)
-    if (!params.has("documentId")) {
+    if (!currentTab?.documentId) {
       // only prevent save for unsaved documents
       tr.setMeta("preventSave", true)
     }
 
-    // Only dispatch if editor view is available
-    if (editor.view) {
+    // Only dispatch if editor view is available and id is assigned
+    if (editor.view && tr.docChanged) {
       editor.view.dispatch(tr)
       // calling update here manually because editor events are not bound yet
       onEditorUpdate({ transaction: tr, editor })
@@ -264,7 +260,7 @@ export default function useDocument() {
         clearTimeout(timeoutRef.current)
       }
     }
-  }, [currentTab?.documentId, currentTab?.id])
+  }, [currentTab?.id])
 
   return {
     documentId: currentTab?.documentId,
