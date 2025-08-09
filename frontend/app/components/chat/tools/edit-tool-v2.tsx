@@ -33,7 +33,7 @@ export default function EditToolV2({
   const editor = useEditorStore((state) => state.editor)
   const { currentTab, tabs } = useTabStore()
   const { openById, openNewTab, switchTab } = useTabs()
-  let fileName = document_path.split("/").at(-1)
+  let fileName = document_path?.split("/").at(-1) ?? "New Document.tc"
 
   function openOrSwitchTab() {
     // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
