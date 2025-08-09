@@ -56,6 +56,6 @@ export type DocumentMetadata = {
   url: string
   virtualPath: string
   isFolder: boolean
-  createdAt: string | null
-  updatedAt: string | null
+  createdAt?: string
+  updatedAt?: string
 }

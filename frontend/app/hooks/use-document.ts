@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
+import { renameDocument as renameDocumentService, S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
 import { useQueryClient } from "@tanstack/react-query"
@@ -50,6 +50,12 @@ export default function useDocument() {
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
+      replaceCurrentTab(undefined, {
+        id: "",
+        isFolder: false,
+        url: "",
+        virtualPath: documentName ? `${S3Folder.DOCUMENTS}/${documentName}` : documentPath,
+      })
 
       const metadata = await uploadToKnowledgeBase(file, folderPath, undefined, currentTab?.documentId || undefined)
       // set metadata for documentId
@@ -64,6 +70,7 @@ export default function useDocument() {
       }
       setLastSaved(0)
     } catch (error) {
+      replaceCurrentTab(undefined, undefined)
       console.log(error)
       // Error handling is already done in the onError callback
     }
