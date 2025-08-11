@@ -28,7 +28,7 @@ export default function useDocument() {
   const setDocumentStatus = useEditorStore((state) => state.setDocumentStatus)
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
-  const replaceCurrentTab = useTabStore((store) => store.setDocumentMeta)
+  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
   const currentTab = useTabStore((store) => store.currentTab)
   const { openById } = useTabs()
 
@@ -50,7 +50,7 @@ export default function useDocument() {
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
-      replaceCurrentTab(undefined, {
+      setDocumentMeta(undefined, {
         id: "",
         isFolder: false,
         url: "",
@@ -61,7 +61,7 @@ export default function useDocument() {
       // set metadata for documentId
       queryClient.setQueryData(["metadata", metadata.id], () => metadata)
       if (currentTab) {
-        replaceCurrentTab(metadata.id, metadata)
+        setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
@@ -70,7 +70,7 @@ export default function useDocument() {
       }
       setLastSaved(0)
     } catch (error) {
-      replaceCurrentTab(undefined, undefined)
+      setDocumentMeta(undefined, undefined)
       console.log(error)
       // Error handling is already done in the onError callback
     }
@@ -85,7 +85,7 @@ export default function useDocument() {
     if (!currentTab?.documentId) {
       editor?.commands.setContent("", true)
       editor?.view.updateState(EditorState.create(editor.state))
-      return
+      return setDocumentStatus({ status: "loaded" })
     }
 
     let status: "opening" | "loading" = "opening"
@@ -127,8 +127,8 @@ export default function useDocument() {
         editor.view.updateState(EditorState.create({ ...editor.state, doc }))
       }
 
-      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
       setDocumentStatus({ status: "loaded" })
+      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
 
@@ -141,7 +141,7 @@ export default function useDocument() {
     const pathParts = currentVirtualPath.split("/")
     pathParts[pathParts.length - 1] = name // Replace the last part (filename) with new name
     const newVirtualPath = pathParts.join("/")
-    replaceCurrentTab(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
+    setDocumentMeta(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
 
     try {
       await renameDocumentService(tab.metadata.id, newVirtualPath)
@@ -153,7 +153,7 @@ export default function useDocument() {
       console.error("Error renaming document: ", error)
       toast.error("Failed to rename document")
       tab.metadata.virtualPath = newVirtualPath
-      replaceCurrentTab(tab.metadata.id, metadata)
+      setDocumentMeta(tab.metadata.id, metadata)
     }
   }
 

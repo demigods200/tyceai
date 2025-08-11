@@ -134,7 +134,7 @@ export default function EditToolV2({
               const isNewDocument = !document_id || document_id === NEW_DOCUMENT_ID
               const isCorrectTab = isNewDocument ? !currentTab?.documentId : currentTab?.documentId === document_id
 
-              if (!editor || !isCorrectTab || (!isNewDocument && documentStatus?.status !== "loaded")) {
+              if (!editor || !isCorrectTab || documentStatus?.status !== "loaded") {
                 return
               }
               clearInterval(interval)

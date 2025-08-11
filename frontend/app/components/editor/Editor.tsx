@@ -43,7 +43,7 @@ export default function Editor() {
 
   if (isError) {
     return (
-      <div className="flex items-center justify-center outline-0 inset-0 h-full bg-black/30 z-20">
+      <div className="flex items-center justify-center outline-0 inset-0 h-full bg-black/30 z-20 ">
         <div className="absolute inset-0" />
         <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
           <IconCircleX />
