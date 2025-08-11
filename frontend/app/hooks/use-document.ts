@@ -50,12 +50,6 @@ export default function useDocument() {
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
-      setDocumentMeta(undefined, {
-        id: "",
-        isFolder: false,
-        url: "",
-        virtualPath: documentName ? `${S3Folder.DOCUMENTS}/${documentName}` : documentPath,
-      })
 
       const metadata = await uploadToKnowledgeBase(file, folderPath, undefined, currentTab?.documentId || undefined)
       // set metadata for documentId
