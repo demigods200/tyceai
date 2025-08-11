@@ -3,7 +3,9 @@ import SearchTool from "./search-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
   search_tool: SearchTool,
+  read_tool: null,
   edit_tool: null,
+  list_tool: null,
 } as const
 
 type ToolName = keyof typeof TOOL_MESSAGE_COMPONENTS

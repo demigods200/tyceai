@@ -6,6 +6,8 @@ from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
+from app.agent.tools.list import list_tool
+from app.agent.tools.read import read_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
 
@@ -14,7 +16,9 @@ agent = Agent(
     deps_type=Dependencies,
     model_settings={"temperature": settings.TEMPERATURE},
     tools=[
-        Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google"),
+        Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
+        Tool(read_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
+        Tool(list_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
         Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
     ],
 )
@@ -30,7 +34,7 @@ def system_prompt(ctx: RunContext[Dependencies]) -> str:
         - User's name is {ctx.deps.user_name}
         - You are an agent - please keep going until the user’s query is completely resolved, before ending your turn and yielding back to the user. Only terminate your turn when you are sure that the problem is solved.
         - You MUST plan extensively before each function call, and reflect extensively on the outcomes of the previous function calls. DO NOT do this entire process by making function calls only, as this can impair your ability to solve the problem and think insightfully.
-        - If you are not sure about file or file content pertaining to the user’s request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
+        - Always prefer using your available tools (list, read, edit_tool, etc.) for gathering all the required information whenever they can supply facts or perform actions more reliably than reasoning from memory.        - If you are not sure about file or file content pertaining to the user’s request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
         - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly.
         - Use all the markdown formatting capabilities to make the response joy to read and easy to understand.
         - Always make response readable by using lists, bullet points and paragraphs.

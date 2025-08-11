@@ -990,6 +990,7 @@ I provided you with documents that have summaries and individual chunks from an 
         session: AsyncSession,
         path: str,
         include_folders: bool = True,
+        depth: int = 1,
     ) -> list[ListByPathItemResponse]:
         """Lists files and folders in a specific path (non-recursive)."""
 
@@ -1013,14 +1014,16 @@ I provided you with documents that have summaries and individual chunks from an 
             if doc_path == query_path:
                 continue
 
-            # Check if doc_path is exactly one level deeper than query_path
-            try:
-                relative_path = doc_path.relative_to(query_path)
-                if len(relative_path.parts) > 1:
-                    continue  # Skip nested items
-                item_name = str(relative_path)
-            except ValueError:
-                continue  # doc_path is not under query_path
+            if depth != 0:
+                try:
+                    relative_path = doc_path.relative_to(query_path)
+                    if len(relative_path.parts) > depth:
+                        continue  # Skip nested items
+                    item_name = str(relative_path)
+                except ValueError:
+                    continue  # doc_path is not under query_path
+            else:
+                item_name = doc_path.name
 
             items.append(
                 ListByPathItemResponse(
