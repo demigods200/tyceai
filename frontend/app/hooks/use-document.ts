@@ -59,7 +59,7 @@ export default function useDocument() {
 
       const metadata = await uploadToKnowledgeBase(file, folderPath, undefined, currentTab?.documentId || undefined)
       // set metadata for documentId
-      queryClient.setQueryData(["metadata", metadata.id], () => metadata)
+      queryClient.setQueryData(["metadata", currentTab?.id, metadata.id], () => metadata)
       if (currentTab) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)

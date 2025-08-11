@@ -13,14 +13,14 @@ export default function useDocumentMeta() {
       setDocumentMeta(currentTab?.documentId, undefined)
     }
     return () => {
-      queryClient.cancelQueries({ queryKey: ["metadata", currentTab?.documentId] })
+      queryClient.cancelQueries({ queryKey: ["metadata", currentTab?.id, currentTab?.documentId] })
     }
   }, [currentTab?.documentId])
 
   return useQuery({
-    queryKey: ["metadata", currentTab?.documentId] as const,
+    queryKey: ["metadata", currentTab?.id, currentTab?.documentId] as const,
     queryFn: async ({ signal, queryKey }) => {
-      const documentId = queryKey[1]!
+      const documentId = queryKey[2]!
       const doc = await getDocument(documentId, { signal })
       if (!signal.aborted) {
         setDocumentMeta(documentId, doc)
