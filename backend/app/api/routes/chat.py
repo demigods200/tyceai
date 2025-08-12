@@ -204,7 +204,8 @@ async def send_message(
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     session: DatabaseSession,
-    tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
+    driver: Literal["agent", "manual"] = "agent",
+    tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
     """
     Handles either:
