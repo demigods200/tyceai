@@ -7,7 +7,7 @@ import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDocumentMetadata, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/tab-store"
-import type { UserMessage } from "@/types/chat"
+import type { AgentMode, UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
@@ -67,15 +67,7 @@ type Props = {
 
 declare global {
   interface Window {
-    onSendComposeMessage?: (args: {
-      message: string
-      // legacy single mode for backwards-compat; prefer modes + driver below
-      mode?: "search" | "edit" | "auto"
-      // new multi-select modes
-      modes?: Array<"search" | "edit">
-      driver?: "manual" | "agent"
-      attachments: Attachment[]
-    }) => Promise<void>
+    onSendComposeMessage?: (args: { message: string; mode?: AgentMode; attachments: Attachment[] }) => Promise<void>
   }
 }
 
@@ -83,10 +75,9 @@ const turndownService = new TurndownService()
 turndownService.use(gfmPlugin.gfm)
 
 export default function ComposeMessage(props: Props) {
-  const [modes, setModes] = useState<Array<"search" | "edit">>([])
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
-  const [driver, setDriver] = useState<"manual" | "agent">("manual")
+  const [mode, setMode] = useState<AgentMode>("agent")
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -124,8 +115,8 @@ export default function ComposeMessage(props: Props) {
     if (message) {
       timeout = setTimeout(() => {
         const storedMessage = JSON.parse(message)
-        if (storedMessage.modes) {
-          setModes(storedMessage.modes)
+        if (storedMessage.mode) {
+          setMode(storedMessage.mode)
         }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
@@ -172,12 +163,7 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = async (args: {
-    message: string
-    modes?: Array<"search" | "edit">
-    driver?: "manual" | "agent"
-    attachments: Attachment[]
-  }) => {
+  const onSend = async (args: { message: string; mode?: AgentMode; attachments: Attachment[] }) => {
     if (props.isLoading) {
       return
     }
@@ -223,7 +209,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, "search")
+    props.sendMessage?.(chatId, payload, mode)
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
@@ -413,8 +399,7 @@ export default function ComposeMessage(props: Props) {
             if (markdown) {
               onSend({
                 message: markdown,
-                modes,
-                driver,
+                mode: mode,
                 attachments,
               })
               e.preventDefault()
@@ -425,22 +410,20 @@ export default function ComposeMessage(props: Props) {
 
       <div className="flex items-center gap-1 py-1 px-1.5">
         <TooltipProvider>
-          {/* Agent/Manual selector */}
           <Select
-            value={driver}
+            value={mode}
             onValueChange={(val) => {
-              const next = val as "manual" | "agent"
-              setDriver(next)
-              // in manual mode, ensure only one mode can be selected at a time
-              setModes((old) => (next === "manual" ? old.slice(0, 1) : ["search", "edit"]))
+              const next = val as "agent" | "search" | "edit"
+              setMode(next)
+              // setModes((old) => (next === "manual" ? old.slice(0, 1) : ["search", "edit"]))
             }}>
             <Toggle
               size="sm"
-              value="driver"
-              aria-label="driver"
+              value="mode"
+              aria-label="mode"
               pressed={false}
               className={cn(
-                "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border !ring-transparent !ring-offset-transparent w-[6rem]",
+                "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border !ring-transparent !ring-offset-transparent w-[7rem]",
               )}
               asChild>
               <SelectTrigger className="[&>span]:text-start [&>span]:w-full aria-expanded:bg-neutral-100">
@@ -448,11 +431,12 @@ export default function ComposeMessage(props: Props) {
               </SelectTrigger>
             </Toggle>
             <SelectContent>
-              <SelectItem value="manual">Manual</SelectItem>
               <SelectItem value="agent">Agent</SelectItem>
+              <SelectItem value="search">Search</SelectItem>
+              <SelectItem value="edit">Generate</SelectItem>
             </SelectContent>
           </Select>
-          <Tooltip>
+          {/* <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 size="sm"
@@ -514,7 +498,7 @@ export default function ComposeMessage(props: Props) {
             <Portal>
               <TooltipContent side="top">Generate</TooltipContent>
             </Portal>
-          </Tooltip>
+          </Tooltip> */}
         </TooltipProvider>
 
         <Button
@@ -529,7 +513,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, modes, driver, attachments })
+                onSend({ message: markdown, mode, attachments })
               }
             }
           }}>

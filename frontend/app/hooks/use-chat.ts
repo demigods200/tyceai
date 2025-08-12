@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { PaymentError } from "@/errors/chat-errors"
-import type { ChatMessage, UserMessage } from "@/types/chat"
+import type { AgentMode, ChatMessage, UserMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { useQueryClient } from "@tanstack/react-query"
@@ -52,7 +52,7 @@ export function useChat() {
     controller.current.abort()
   }
 
-  const sendMessage = async (chatId: string, message: UserMessage, mode: "agent" | "search" | "edit") => {
+  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode) => {
     setLoading(true)
     controller.current = new AbortController()
 
