@@ -35,7 +35,7 @@ from models.knowledge_base_document import (
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
-from models.s3 import S3Folder
+from models.s3 import Document, S3Folder
 from scheduler import scheduler
 from services.file_extraction_service import FileExtraction
 from utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
@@ -103,7 +103,7 @@ class KnowledgeBaseService:
 
     async def upload_and_ingest_document(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
-    ) -> tuple[str, str]:
+    ) -> Document:
         """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
 
         if not file.filename:
@@ -138,13 +138,11 @@ class KnowledgeBaseService:
                 await self._create_folders_recursive(session, user_id, folder_path)
 
                 # Save document metadata (but don't commit yet)
-                created_document_id, s3_key = await self._save_document(
-                    session, document_id, user_id, virtual_path, folder_path
-                )
+                document = await self._save_document(session, document_id, user_id, virtual_path, folder_path)
 
                 try:
                     # Upload to S3 - if this fails, the transaction will auto-rollback
-                    bucket.put_object(Key=s3_key, Body=file_content)
+                    _ = bucket.put_object(Key=document.key, Body=file_content)
                 except ClientError as e:
                     # Let the transaction auto-rollback by re-raising the exception
                     error_code = e.response.get("Error", {}).get("Code", "Unknown")
@@ -160,7 +158,7 @@ class KnowledgeBaseService:
             # 3. Only after both DB and S3 operations succeed, schedule the background job
             file_copy = UploadFile(filename=actual_filename, file=BytesIO(file_content))
 
-            job_id = f"{s3_key}-ingestion"
+            job_id = f"{document.key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
@@ -168,12 +166,12 @@ class KnowledgeBaseService:
 
             job = scheduler.add_job(
                 ingest_document_job,
-                args=(created_document_id, file_copy),
+                args=(document.id, file_copy),
                 id=job_id,
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return created_document_id, virtual_path  # Return the user-facing path
+            return document  # Return the user-facing path
         except HTTPException:
             raise
         except Exception as e:
@@ -183,7 +181,7 @@ class KnowledgeBaseService:
 
     async def _save_document(
         self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
-    ) -> tuple[str, str]:
+    ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
             s3_key = self._get_document_s3_key(document_id, virtual_path)
@@ -235,7 +233,13 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail="Failed to save document metadata")
 
         logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
-        return str(created_document_id), s3_key
+        return Document(
+            id=created_document_id,
+            key=s3_key,
+            url="",
+            is_folder=False,
+            virtual_path=virtual_path,
+        )
 
     async def _save_chunks(self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
         """Save document chunks with embeddings and FTS to the chunk table."""
