@@ -15,7 +15,10 @@ def get_agent(
     if mode == "manual":
         tool_mode = tool_choice[0] if tool_choice else ""
         return manual_agent, ManualAgentDependencies(
-            user_id=user.id, user_name=user.user_metadata.get("name"), db=AsyncSessionLocal(), mode=tool_mode
+            user_id=user.id,
+            user_name=user.user_metadata.get("name"),
+            db=AsyncSessionLocal(),
+            mode=tool_mode,
         )
     else:
         return agent, Dependencies(
