@@ -2,7 +2,7 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
+from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from app.agent.context import Dependencies
 from app.agent.settings import model_settings

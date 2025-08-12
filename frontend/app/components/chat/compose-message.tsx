@@ -226,7 +226,7 @@ export default function ComposeMessage(props: Props) {
     <div
       id="compose-message"
       className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
-      <div className="flex flex-row items-center">
+      <div className="flex flex-row items-center px-1.5">
         <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
           <Tooltip>
             <PopoverTrigger asChild>
