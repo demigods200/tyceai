@@ -432,7 +432,7 @@ export default function ComposeMessage(props: Props) {
               const next = val as "manual" | "agent"
               setDriver(next)
               // in manual mode, ensure only one mode can be selected at a time
-              setModes((old) => (next === "manual" ? old.slice(0, 1) : old))
+              setModes((old) => (next === "manual" ? old.slice(0, 1) : ["search", "edit"]))
             }}>
             <Toggle
               size="sm"
