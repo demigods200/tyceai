@@ -2,7 +2,7 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
@@ -11,10 +11,20 @@ from app.agent.tools.read import read_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
 
+if not settings.MODEL.startswith("gpt-5") and not settings.MODEL.startswith("gpt-5-chat"):
+    model_settings = OpenAIResponsesModelSettings(
+        temperature=settings.TEMPERATURE,
+    )
+else:
+    model_settings = OpenAIResponsesModelSettings(
+        openai_reasoning_effort="low",
+        openai_reasoning_summary="auto",
+    )
+
 agent = Agent(
     OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
-    model_settings={"temperature": settings.TEMPERATURE},
+    model_settings=model_settings,
     tools=[
         Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
         Tool(read_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
