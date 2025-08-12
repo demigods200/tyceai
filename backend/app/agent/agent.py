@@ -5,21 +5,12 @@ from pydantic_ai import Agent, RunContext, Tool
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 
 from app.agent.context import Dependencies
+from app.agent.settings import model_settings
 from app.agent.tools.edit import edit_tool
 from app.agent.tools.list import list_tool
 from app.agent.tools.read import read_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
-
-if not settings.MODEL.startswith("gpt-5") and not settings.MODEL.startswith("gpt-5-chat"):
-    model_settings = OpenAIResponsesModelSettings(
-        temperature=settings.TEMPERATURE,
-    )
-else:
-    model_settings = OpenAIResponsesModelSettings(
-        openai_reasoning_effort="low",
-        openai_reasoning_summary="auto",
-    )
 
 agent = Agent(
     OpenAIResponsesModel(settings.MODEL),

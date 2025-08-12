@@ -10,6 +10,7 @@ from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.tools import ToolDefinition
 
 from app.agent.context import ToolAgentDependencies as Dependencies
+from app.agent.settings import model_settings
 from app.agent.tools.edit import edit_tool
 from app.config import settings
 
@@ -68,7 +69,7 @@ edit_agent = Agent(
     OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
     tools=[_bump_counter(tool) for tool in tools],
-    model_settings={"temperature": settings.TEMPERATURE},
+    model_settings=model_settings,
     prepare_tools=pick_tools,
 )
 
