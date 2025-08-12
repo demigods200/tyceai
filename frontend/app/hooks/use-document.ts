@@ -182,7 +182,7 @@ export default function useDocument() {
     }
 
     // Only dispatch if editor view is available and id is assigned
-    if (editor.view && tr.docChanged) {
+    if (editor.view) {
       editor.view.dispatch(tr)
       // calling update here manually because editor events are not bound yet
       onEditorUpdate({ transaction: tr, editor })
