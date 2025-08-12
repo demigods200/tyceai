@@ -2,6 +2,7 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import CombinedToolset
@@ -9,6 +10,7 @@ from pydantic_ai.toolsets import CombinedToolset
 from app.agent.context import Dependencies
 from app.agent.tools import edit_toolset, search_toolset
 from app.config import settings
+from app.utils.constants import MAX_TOOL_CALLS
 
 if settings.MODEL.startswith("gpt-5"):
     model_settings = OpenAIResponsesModelSettings(
@@ -28,7 +30,9 @@ base = CombinedToolset([edit_toolset, search_toolset])
 def allow_by_mode(ctx: RunContext[Dependencies], td: ToolDefinition) -> bool:
     if ctx.deps.mode == "agent":
         return True
-    # TODO count tool calls
+    tool_calls = sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))
+    if tool_calls >= MAX_TOOL_CALLS:
+        return False
 
     allow = {
         "edit": {"edit_tool"},
