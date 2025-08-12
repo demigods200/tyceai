@@ -1,43 +1,27 @@
 import inspect
+import logging
 from datetime import datetime
 from functools import wraps
 from textwrap import dedent
 from typing import Union
 
-from pydantic_ai import Agent, ModelRetry, RunContext, Tool
+from pydantic_ai import Agent, RunContext, Tool
 from pydantic_ai.models.openai import OpenAIResponsesModel
 from pydantic_ai.tools import ToolDefinition
 
-from app.agent.context import ManualAgentDependencies as Dependencies
+from app.agent.context import ToolAgentDependencies as Dependencies
 from app.agent.tools.edit import edit_tool
-from app.agent.tools.list import list_tool
-from app.agent.tools.read import read_tool
-from app.agent.tools.search import search_tool
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 tools = [
     Tool(
-        search_tool,
+        edit_tool,
         takes_ctx=True,
         strict=True,
         docstring_format="google",
-        require_parameter_descriptions=True,
     ),
-    Tool(
-        read_tool,
-        takes_ctx=True,
-        strict=True,
-        docstring_format="google",
-        require_parameter_descriptions=True,
-    ),
-    Tool(
-        list_tool,
-        takes_ctx=True,
-        strict=True,
-        docstring_format="google",
-        require_parameter_descriptions=True,
-    ),
-    Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
 ]
 
 
@@ -75,49 +59,30 @@ def _bump_counter(tool: Tool, attr: str = "calls", **overrides) -> Tool:
 async def pick_tools(
     ctx: RunContext[Dependencies], tool_defs: list[ToolDefinition]
 ) -> Union[list[ToolDefinition], None]:
-    """Select a subset of tools based on how many tool calls have already been made.
-
-    Progression policy:
-    - 0 calls: allow search + list
-    - 1 call: allow search + list + read
-    - 2+ calls: allow all tools including edit
-    """
     if ctx.deps.calls >= ctx.deps.max_calls:
         return None
-
-    if ctx.deps.mode == "search":
-        allowed = {"search_tool", "list_tool", "read"}
-    elif ctx.deps.mode == "edit":
-        allowed = {"edit_tool"}
-    else:
-        return None
-
-    filtered: list[ToolDefinition] = [td for td in tool_defs if td.name in allowed]
-    print("TOOLSSs", filtered)
-    return filtered
+    return tool_defs
 
 
-manual_agent = Agent(
+edit_agent = Agent(
     OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
-    tools=[tool for tool in tools],
+    tools=[_bump_counter(tool) for tool in tools],
     model_settings={"temperature": settings.TEMPERATURE},
     prepare_tools=pick_tools,
-    # output_type=finalize,
-    # output_retries=3,
 )
 
 
-@manual_agent.instructions
-def manual_system_prompt(ctx: RunContext[Dependencies]) -> str:
+@edit_agent.instructions
+def edit_system_prompt(ctx: RunContext[Dependencies]) -> str:
     today = datetime.now().strftime("%B %-d, %Y")
     return dedent(
         f"""
         - Your name is Tyce. You help People to Research, Create and Edit Documents.
         - Today is {today}.
         - User's name is {ctx.deps.user_name}
-        {"- You must call a tool as your first output" if ctx.deps.calls == 0 else ""}
-        - You are a manual agent - you will use tools when explicitly requested or when they are clearly needed.
+        {"- You MUST call a tool" if ctx.deps.calls == 0 else ""}
+        - You are an edit agent - you will use tools when explicitly requested or when they are clearly needed.
         - You should be more conservative with tool usage compared to the main agent.
         - Only use tools when the user specifically asks for information that requires searching, reading, or editing.
         - If the user's request can be answered directly without tools, do so.
@@ -131,11 +96,3 @@ def manual_system_prompt(ctx: RunContext[Dependencies]) -> str:
         - If user's request is clear, don't ask for confirmation. Execute the task directly.
         """
     ).strip()
-
-
-@manual_agent.output_validator
-def finalize(ctx: RunContext[Dependencies], answer: str) -> str:
-    print("VALIDATION CALLED")
-    # if ctx.deps.calls == 0:
-    #     raise ModelRetry("Call at least one tool before answering.")
-    return answer

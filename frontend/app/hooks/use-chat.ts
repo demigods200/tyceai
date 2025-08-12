@@ -52,12 +52,7 @@ export function useChat() {
     controller.current.abort()
   }
 
-  const sendMessage = async (
-    chatId: string,
-    message: UserMessage,
-    driver: "agent" | "manual",
-    toolChoice: Array<"search" | "edit">,
-  ) => {
+  const sendMessage = async (chatId: string, message: UserMessage, mode: "agent" | "search" | "edit") => {
     setLoading(true)
     controller.current = new AbortController()
 
@@ -94,10 +89,7 @@ export function useChat() {
     }
 
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
-    url.searchParams.set("driver", driver)
-    for (const choice of toolChoice) {
-      url.searchParams.append("tool_choice", choice)
-    }
+    url.searchParams.set("mode", mode)
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source

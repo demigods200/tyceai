@@ -26,7 +26,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from app.agent import get_agent
-from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
 from app.db.models import Chat, ChatMessage, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession
@@ -204,8 +203,7 @@ async def send_message(
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     session: DatabaseSession,
-    driver: Literal["agent", "manual"] = "agent",
-    tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
+    mode: Literal["agent", "search", "edit"] = "agent",
 ) -> StreamingResponse:
     """
     Handles either:
@@ -238,7 +236,7 @@ async def send_message(
     inline_context = chat_request.inline_context
 
     async def message_stream():
-        agent, deps = get_agent(driver, current_user, tool_choice)
+        agent, deps = get_agent(mode, current_user)
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:

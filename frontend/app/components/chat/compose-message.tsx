@@ -223,7 +223,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, driver, args.modes || [])
+    props.sendMessage?.(chatId, payload, "search")
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
