@@ -10,6 +10,7 @@ class Dependencies:
     user_id: str
     user_name: str | None
     db: AsyncSession
+    mode: str = "agent"
 
 
 @dataclass

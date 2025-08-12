@@ -1,45 +1,49 @@
 from datetime import datetime
 from textwrap import dedent
 
-from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
+from pydantic_ai.tools import ToolDefinition
+from pydantic_ai.toolsets import CombinedToolset
 
 from app.agent.context import Dependencies
-from app.agent.settings import model_settings
-from app.agent.tools.edit import edit_tool
-from app.agent.tools.list import list_tool
-from app.agent.tools.read import read_tool
-from app.agent.tools.search import search_tool
+from app.agent.tools import edit_toolset, search_toolset
 from app.config import settings
+
+if settings.MODEL.startswith("gpt-5"):
+    model_settings = OpenAIResponsesModelSettings(
+        openai_reasoning_effort="low",
+        openai_reasoning_summary="auto",
+    )
+
+else:
+    model_settings = OpenAIResponsesModelSettings(
+        temperature=settings.TEMPERATURE,
+    )
+
+
+base = CombinedToolset([edit_toolset, search_toolset])
+
+
+def allow_by_mode(ctx: RunContext[Dependencies], td: ToolDefinition) -> bool:
+    if ctx.deps.mode == "agent":
+        return True
+    # TODO count tool calls
+
+    allow = {
+        "edit": {"edit_tool"},
+        "search": {"search_tool", "read_tool", "list_tool"},
+    }.get(getattr(ctx.deps, "mode"), set())
+    return td.name in allow
+
+
+toolsets = [base.filtered(allow_by_mode)]
 
 agent = Agent(
     OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
     model_settings=model_settings,
-    tools=[
-        Tool(
-            search_tool,
-            takes_ctx=True,
-            strict=True,
-            docstring_format="google",
-            require_parameter_descriptions=True,
-        ),
-        Tool(
-            read_tool,
-            takes_ctx=True,
-            strict=True,
-            docstring_format="google",
-            require_parameter_descriptions=True,
-        ),
-        Tool(
-            list_tool,
-            takes_ctx=True,
-            strict=True,
-            docstring_format="google",
-            require_parameter_descriptions=True,
-        ),
-        Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
-    ],
+    toolsets=toolsets,
 )
 
 
