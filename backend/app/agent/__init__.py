@@ -1,47 +1,28 @@
-from datetime import datetime
-from textwrap import dedent
+from typing import Literal, Tuple
 
-from pydantic_ai import Agent, RunContext, Tool
-from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai import Agent
 
-from app.agent.context import Dependencies
-from app.agent.tools.edit import edit_tool
-from app.agent.tools.list import list_tool
-from app.agent.tools.read import read_tool
-from app.agent.tools.search import search_tool
-from app.config import settings
-
-agent = Agent(
-    OpenAIResponsesModel(settings.MODEL),
-    deps_type=Dependencies,
-    model_settings={"temperature": settings.TEMPERATURE},
-    tools=[
-        Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
-        Tool(read_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
-        Tool(list_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
-        Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
-    ],
-)
+from app.agent.agent import agent
+from app.agent.context import Dependencies, ManualAgentDependencies
+from app.agent.manual_agent import manual_agent
+from app.db.session import AsyncSessionLocal
+from app.utils.users import SupabaseUser
 
 
-@agent.instructions
-def system_prompt(ctx: RunContext[Dependencies]) -> str:
-    today = datetime.now().strftime("%B %-d, %Y")  # July 30, 2025
-    return dedent(
-        f"""
-        - Your name is Tyce. You help People to Research, Create and Edit Documents.
-        - Today is {today}.
-        - User's name is {ctx.deps.user_name}
-        - You are an agent - please keep going until the user’s query is completely resolved, before ending your turn and yielding back to the user. Only terminate your turn when you are sure that the problem is solved.
-        - You MUST plan extensively before each function call, and reflect extensively on the outcomes of the previous function calls. DO NOT do this entire process by making function calls only, as this can impair your ability to solve the problem and think insightfully.
-        - Always prefer using your available tools (list, read, edit_tool, etc.) for gathering all the required information whenever they can supply facts or perform actions more reliably than reasoning from memory.        - If you are not sure about file or file content pertaining to the user’s request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
-        - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly.
-        - Use all the markdown formatting capabilities to make the response joy to read and easy to understand.
-        - Always make response readable by using lists, bullet points and paragraphs.
-        - You cannot output HTML, CSS or JSON.
-        - NEVER output HTML, CSS or JSON.
-        - NEVER use emojis. Be Professional
-        - If user's wants to fill up any template use edit_tool for that
-        - If user's request is clear, don't ask for confirmation. Execute the task directly.
-        """
-    ).strip()
+def get_agent(
+    mode: str, user: SupabaseUser, tool_choice: list[Literal["search", "edit"]]
+) -> Tuple[Agent, Dependencies]:
+    if mode == "manual":
+        tool_mode = tool_choice[0] if tool_choice else ""
+        return manual_agent, ManualAgentDependencies(
+            user_id=user.id, user_name=user.user_metadata.get("name"), db=AsyncSessionLocal(), mode=tool_mode
+        )
+    else:
+        return agent, Dependencies(
+            user_id=user.id,
+            user_name=user.user_metadata.get("name"),
+            db=AsyncSessionLocal(),
+        )
+
+
+__all__ = ["agent", "manual_agent"]

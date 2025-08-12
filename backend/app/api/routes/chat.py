@@ -25,7 +25,7 @@ from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.agent import agent
+from app.agent import get_agent
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
 from app.db.models import Chat, ChatMessage, Message
@@ -238,11 +238,7 @@ async def send_message(
     inline_context = chat_request.inline_context
 
     async def message_stream():
-        deps = Dependencies(
-            user_id=current_user.id,
-            user_name=current_user.user_metadata.get("name"),
-            db=AsyncSessionLocal(),
-        )
+        agent, deps = get_agent(driver, current_user, tool_choice)
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:
