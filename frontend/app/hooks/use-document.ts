@@ -117,8 +117,8 @@ export default function useDocument() {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {
-        const doc = createNodeFromContent(documentContent, editor.state.schema) as Node
-        editor.view.updateState(EditorState.create({ ...editor.state, doc }))
+        editor?.commands.setContent(documentContent, true)
+        editor?.view.updateState(EditorState.create(editor.state))
       }
 
       setDocumentStatus({ status: "loaded" })
