@@ -251,6 +251,7 @@ export default function useDocument() {
     return () => {
       onEditorDestroy()
       if (editor) {
+        onEditorDestroy()
         editor.off("create", onEditorCreate)
         editor.off("update", onEditorUpdate)
         editor.off("destroy", onEditorDestroy)

@@ -4,7 +4,7 @@ from typing import Optional
 
 from anthropic import Anthropic
 
-from config import settings
+from app.config import settings
 
 
 def process_with_claude(markdown_content: str, prompt_type: str) -> Optional[str]:

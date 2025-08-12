@@ -4,7 +4,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDocument, getDocumentMetadata, S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/tab-store"
 import type { UserMessage } from "@/types/chat"
@@ -203,15 +203,13 @@ export default function ComposeMessage(props: Props) {
       attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
-    if (addDocumentContext || args.mode === "edit") {
-      payload.document_id = documentId
-      payload.document = { virtual_path: virtualPath }
-      // use latest editor from store
-      const { editor } = useEditorStore.getState()
-      // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-      if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
-        payload.document_context = getFormattedHTML(editor)
-      }
+    payload.document_id = documentId
+    payload.document = { virtual_path: virtualPath }
+    // use latest editor from store
+    const { editor } = useEditorStore.getState()
+    // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
+    if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
+      payload.document_context = getFormattedHTML(editor)
     }
 
     if (inlineContext) {
