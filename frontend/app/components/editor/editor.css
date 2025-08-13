@@ -66,10 +66,6 @@
         position: relative;
         vertical-align: top;
         height: 1px;
-
-        > * {
-          margin-block: 0 !important;
-        }
       }
 
       td:not(:has(div:only-child)),

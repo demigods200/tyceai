@@ -1,5 +1,5 @@
 export function ptToTwips(pt: number) {
-  return pt * 20
+  return Math.round(pt * 20)
 }
 
 export function pxToTwips(px: number) {

@@ -22,7 +22,7 @@ import {
   MenubarTrigger,
 } from "@/components/ui/menubar"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import docxSerializer from "@/lib/docx/serializer"
+import exportToDocx from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { getTableControls } from "@/lib/tiptap"
@@ -142,7 +142,7 @@ export default function TopMenu() {
                 <MenubarSubContent>
                   <MenubarItem
                     onSelect={() => {
-                      const doc = docxSerializer(editor.state.doc)
+                      const doc = exportToDocx(editor.state.doc)
                       writeDocx(doc, (buffer) => {
                         const blob = new Blob([buffer], {
                           type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
