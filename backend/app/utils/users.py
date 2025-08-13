@@ -17,15 +17,12 @@ from app.db.models import User as DBUserModel
 from app.db.session import DatabaseSession
 from app.models.s3 import S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.constants import TYCE_CREDIT_GRANT, VALID_PROMO_CODES
 
 logger = logging.getLogger(__name__)
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 stripe.api_version = settings.STRIPE_API_VERSION
-
-VALID_PROMO_CODES = {
-    "f6s2025": 500,  # credits
-}
 
 
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
@@ -146,10 +143,15 @@ async def get_or_create_db_user(
             credit_amount = VALID_PROMO_CODES[promo_code]
             logger.info(f"Valid promo code {promo_code} applied, granting {credit_amount} credits")
 
+        if supabase_user.email.endswith("@tyce.io") or supabase_user.email.endswith("@tyce.ai"):
+            credit_amount = TYCE_CREDIT_GRANT
+            logger.info(f"User is from Tyce, granting {credit_amount} credits")
+
         db_user = DBUserModel(
             id=supabase_user.id,
             email=supabase_user.email,
             name=getattr(supabase_user, "name", None),
+            promo_code=promo_code,
         )
         session.add(db_user)
         await session.commit()  # Commit immediately after adding the user to avoid race conditions
