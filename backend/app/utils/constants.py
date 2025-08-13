@@ -16,4 +16,4 @@ VALID_PROMO_CODES = {
     "f6s2025": 500,  # credits
     "founderSeries": 1500,  # credits
 }
-TYCE_CREDIT_GRANT = 2000
+TYCE_CREDIT_GRANT = 2500

@@ -108,7 +108,7 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
             price_id = line["pricing"]["price_details"]["price"]
             if price_id == settings.STRIPE_FREE_PRICE_ID:
                 if user.promo_code:
-                    amount = VALID_PROMO_CODES[user.promo_code]
+                    amount = VALID_PROMO_CODES.get(user.promo_code, settings.FREE_PRICE_CREDITS)
                 else:
                     amount = settings.FREE_PRICE_CREDITS * quantity
 
