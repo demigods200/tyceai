@@ -10,6 +10,7 @@ from sqlalchemy import select
 from app.config import settings
 from app.db.models import CreditGranted, CreditType, GrantType, User
 from app.db.session import DatabaseSession
+from app.utils.constants import TYCE_CREDIT_GRANT, VALID_PROMO_CODES
 from app.utils.users import SupabaseUser
 
 router = APIRouter(prefix="/stripe", tags=["stripe"], redirect_slashes=False)
@@ -106,7 +107,13 @@ async def stripe_webhook(request: Request, session: DatabaseSession):
             quantity = line["quantity"]
             price_id = line["pricing"]["price_details"]["price"]
             if price_id == settings.STRIPE_FREE_PRICE_ID:
-                amount = settings.FREE_PRICE_CREDITS * quantity
+                if user.promo_code:
+                    amount = VALID_PROMO_CODES.get(user.promo_code, settings.FREE_PRICE_CREDITS)
+                else:
+                    amount = settings.FREE_PRICE_CREDITS * quantity
+
+                if user.email.endswith("@tyce.io") or user.email.endswith("@tyce.ai"):
+                    amount = TYCE_CREDIT_GRANT
                 grant_type = GrantType.free
             else:
                 amount = settings.PAID_PRICE_CREDITS * quantity
