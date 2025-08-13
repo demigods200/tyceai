@@ -21,11 +21,11 @@ export default function useDocxFile(props: Props) {
       const fileName = filePath.split("/").at(-1)!.replace(".docx", `.${TyceFile.Document}`)
       const fileLocation = filePath.split("/").slice(0, -1).join("/")
       const file = new File([content], fileName, { type: "application/json" })
-      const { document_id: newDocumentId } = await uploadToKnowledgeBase(file, fileLocation)
+      const documentMeta = await uploadToKnowledgeBase(file, fileLocation)
       // Delete the original .docx file after successful conversion
       await deleteDocumentById(documentId)
       await queryClient.invalidateQueries({ queryKey: ["files", filePath.split("/").slice(0, -1)] })
-      props.callback(newDocumentId)
+      props.callback(documentMeta.id)
     },
   })
 

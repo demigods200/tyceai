@@ -47,9 +47,9 @@ export default function FileManager() {
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
-      const { document_id } = await uploadToKnowledgeBase(file, currentPath.join("/"))
+      const documentMeta = await uploadToKnowledgeBase(file, currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
-      openById(document_id)
+      openById(documentMeta.id)
     },
   })
   const [selection, setSelection] = useState<string[]>([])
