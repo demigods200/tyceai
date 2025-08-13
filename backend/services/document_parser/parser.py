@@ -20,6 +20,7 @@ class DocumentContext:
     merge_styles: bool = True
     root: Page | None = None
     table_grid: list[int] | None = None
+    is_table: bool = False
     _list_start_context: dict[str, int] = field(default_factory=dict)
     _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict)
     _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict)

@@ -1,5 +1,5 @@
 import { Node } from "@tiptap/pm/model"
-import { Document, SectionType } from "docx"
+import { Document, SectionType, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultMarks,
   defaultNodes,
@@ -10,12 +10,12 @@ import {
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { numbering } from "./styles/numbering"
-import { ptToTwips } from "./utils"
+import { ptToTwips, pxToTwips } from "./utils"
 
-function getParagraphOptions(node: Node) {
-  let firstLineIndent = node.attrs.absoluteFirstLineIndent || node.attrs.firstLineIndent
-  const leftIndent = node.attrs.absoluteLeftIndent || node.attrs.leftIndent
-  const rightIndent = node.attrs.absoluteRightIndent || node.attrs.rightIndent
+function getParagraphOptions(node: Node): IParagraphOptions {
+  let firstLineIndent = node.attrs.absoluteFirstLineIndent
+  const leftIndent = node.attrs.absoluteLeftIndent
+  const rightIndent = node.attrs.rightIndent
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
   const fontSize = (node.attrs.fontSize as number) || 12
 
@@ -42,11 +42,12 @@ function getParagraphOptions(node: Node) {
     indent: {
       left: leftIndent && ptToTwips(leftIndent),
       right: rightIndent && ptToTwips(rightIndent),
-      ...(firstLineIndent && firstLineIndent > 0
-        ? { firstLine: ptToTwips(firstLineIndent) }
-        : {
-            hanging: Math.abs(ptToTwips(firstLineIndent)),
-          }),
+      ...(firstLineIndent &&
+        (firstLineIndent > 0
+          ? { firstLine: ptToTwips(firstLineIndent) }
+          : {
+              hanging: Math.abs(ptToTwips(firstLineIndent)),
+            })),
     },
   }
 }
@@ -120,7 +121,30 @@ const nodeSerializer: NodeSerializer = {
   hardBreak: defaultNodes.hard_break,
   horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {
-    state.table(node, { tableOptions: { width: { size: "100%" } } })
+    state.table(node, {
+      getCellOptions(cell) {
+        const color = cell.attrs.color ?? undefined
+        const fill = cell.attrs.background ?? undefined
+        const width = cell.attrs.colwidth?.at(0) ?? undefined
+
+        return {
+          children: state.children,
+          shading: { color, fill },
+          width: { type: "dxa", size: pxToTwips(width) },
+          verticalAlign: "center",
+          margins: {
+            marginUnitType: "dxa",
+            // These are based on our editor.css
+            // TODO: Make these configurable in ExtendedTableCell
+            top: pxToTwips(4),
+            bottom: pxToTwips(4),
+            left: pxToTwips(4),
+            right: pxToTwips(4),
+          },
+        }
+      },
+      tableOptions: { width: { size: "100%" } },
+    })
   },
   AIEdit(_state, _node) {
     // do not serialize ai edit
@@ -129,13 +153,12 @@ const nodeSerializer: NodeSerializer = {
 
 const markSerializer: MarkSerializer = {
   ...defaultMarks,
-  textStyle(_state, _node, mark) {
-    const color = mark.attrs.color || undefined
-    const font = mark.attrs.fontFamily || undefined
-    const fontSize = (mark.attrs.fontSize as number) || 12
-    if (Number.isNaN(fontSize * 2)) {
-      console.error("Found NaN in fontSize: ", fontSize)
-    }
+  textStyle(state, _node, mark): IRunOptions {
+    const runOptions = state.nextParentParagraphOpts?.run ?? {}
+    const color = mark.attrs.color ?? runOptions.color
+    const font = mark.attrs.fontFamily ?? runOptions.font
+    const fontSize = (mark.attrs.fontSize as number) || ((runOptions.size as number) ?? 0) / 2 || 12
+
     return {
       color,
       font,
@@ -144,7 +167,7 @@ const markSerializer: MarkSerializer = {
   },
 }
 
-export default function docxSerializer(content: Node) {
+export default function exportToDocx(content: Node) {
   const state = new DocxSerializerState(nodeSerializer, markSerializer, {
     getImageBuffer: (src) => {
       if (src.startsWith("data:image/")) {

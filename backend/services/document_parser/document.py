@@ -109,10 +109,13 @@ class p(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         attrs = BlockStyleAttrs()
-        if hasattr(context.styles, "paragraph_defaults"):
-            attrs = context.styles.paragraph_defaults.to_tiptap(context)
         if self.properties is not None:
             attrs = self.properties.to_tiptap(context)
+        elif hasattr(context.styles, "paragraph_defaults"):
+            attrs = context.styles.paragraph_defaults.to_tiptap(context)
+            if context.is_table:
+                attrs.afterSpacing = 0
+                attrs.lineSpacing = 1
         node = Paragraph(attrs=attrs)
         if self.properties is not None:
             if level := self.properties.heading_level:
@@ -169,6 +172,12 @@ class pPr(WordNSElement):
             default_styles = BlockStyleAttrs()
             if hasattr(context.styles, "paragraph_defaults"):
                 default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+                if context.is_table:
+                    # Word doesn't care about default after spacing / line spacing if it's inside table cell
+                    # So we shouldn't as well :)
+                    default_styles.afterSpacing = self.after_spacing or 0
+                    default_styles.lineSpacing = self.line_spacing or 1
+
             if hasattr(context.styles, "run_defaults"):
                 default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
             style = context.styles.get_by_id(self.style)
@@ -463,6 +472,7 @@ class tc(WordNSElement):
     def to_tiptap(self, context: "DocumentContext"):
         attrs = self.properties.to_tiptap(context)
         table_cell = TableCell(attrs=attrs)
+        context.is_table = True
         if not hasattr(self, "paragraphs"):
             return table_cell
         for paragraph in self.paragraphs:
@@ -474,6 +484,7 @@ class tc(WordNSElement):
                 context.handle_list_item(num_id, level, node, table_cell)
             else:
                 table_cell.content.append(node)
+        context.is_table = False
         return table_cell
 
 
