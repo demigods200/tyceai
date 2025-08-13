@@ -104,11 +104,11 @@
     "tailwindcss-animate": "^1.0.7",
     "turndown": "^7.2.0",
     "turndown-plugin-gfm": "^1.0.2",
+    "tw-animate-css": "^1.3.6",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
     "@ianvs/prettier-plugin-sort-imports": "^4.4.2",
-    "remove-attr": "^0.0.15",
     "@playwright/test": "^1.54.1",
     "@react-router/dev": "^7.5.3",
     "@tailwindcss/vite": "^4.1.4",
@@ -121,6 +121,7 @@
     "@types/turndown": "^5.0.5",
     "oxlint": "^1.6.0",
     "prettier": "^3.6.2",
+    "remove-attr": "^0.0.15",
     "tailwindcss": "^4.1.4",
     "typescript": "^5.8.3",
     "vite": "^6.3.3",

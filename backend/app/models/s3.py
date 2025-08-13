@@ -1,5 +1,10 @@
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from uuid import UUID
+
+from pydantic import BaseModel
+from pydantic.alias_generators import to_camel
 
 from app.utils.files import TyceFile
 
@@ -78,3 +83,15 @@ class S3Folder(str, Enum):
         extension = Path(filename).suffix.lstrip(".").lower()
         allowed_extensions = cls.get_extensions(folder)
         return not allowed_extensions or extension in allowed_extensions
+
+
+class Document(BaseModel):
+    model_config = {"alias_generator": to_camel, "serialize_by_alias": True, "validate_by_alias": False}
+
+    id: str | UUID
+    key: str
+    url: str | None = None
+    virtual_path: str
+    is_folder: bool
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

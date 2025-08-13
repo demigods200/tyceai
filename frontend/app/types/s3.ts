@@ -50,3 +50,12 @@ export type UploadKnowledgeBaseResponse = {
   document_id: string
   file_path: string
 }
+
+export type DocumentMetadata = {
+  id: string
+  url: string
+  virtualPath: string
+  isFolder: boolean
+  createdAt?: string
+  updatedAt?: string
+}

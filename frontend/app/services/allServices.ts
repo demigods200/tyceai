@@ -1,4 +1,5 @@
-import type { CreateFolderResponse, ListByPathResponse, UploadKnowledgeBaseResponse, UploadProgress } from "@/types/s3"
+import type { CreateFolderResponse, DocumentMetadata, ListByPathResponse, UploadProgress } from "@/types/s3"
+import type { Options } from "ky"
 
 import apiClient from "@/lib/ky"
 
@@ -101,7 +102,7 @@ export async function uploadToKnowledgeBase(
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document
-): Promise<UploadKnowledgeBaseResponse> {
+) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
@@ -118,9 +119,9 @@ export async function uploadToKnowledgeBase(
       timeout: 30000,
       signal: abortController.signal,
     })
-    .json<UploadKnowledgeBaseResponse>()
+    .json<DocumentMetadata>()
 
-  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.file_path })
+  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.virtualPath })
   return response
 }
 
@@ -183,6 +184,10 @@ export async function getDocumentMetadata(documentId: string): Promise<{
 }> {
   const response = await apiClient.get(`kb-document/${documentId}/metadata`)
   return await response.json()
+}
+
+export function getDocument(documentId: string, options?: Options) {
+  return apiClient.get(`kb-document/${documentId}`, options).json<DocumentMetadata>()
 }
 
 export async function renameDocument(
