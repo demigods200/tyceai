@@ -180,7 +180,7 @@ class ListAttrs(CustomModel):
 
 class BulletList(CustomModel):
     type: Literal["bulletList"] = Field(default="bulletList")
-    attrs: ListAttrs = Field(default=ListAttrs())
+    attrs: ListAttrs = Field(default=ListAttrs(type="disc"))
     content: list[ListItem] = Field(default=[])
 
     def get_markdown(self):
@@ -201,7 +201,7 @@ class BulletList(CustomModel):
 
 class OrderedList(CustomModel):
     type: Literal["orderedList"] = Field(default="orderedList")
-    attrs: ListAttrs = Field(default=ListAttrs())
+    attrs: ListAttrs = Field(default=ListAttrs(type="decimal"))
     content: list[ListItem] = Field(default=[])
 
     def get_markdown(self):

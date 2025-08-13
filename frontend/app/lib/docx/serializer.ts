@@ -9,13 +9,13 @@ import {
 } from "prosemirror-docx"
 
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
-import { numbering } from "./styles/numbering"
+import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
 
-function getParagraphOptions(node: Node): IParagraphOptions {
-  let firstLineIndent = node.attrs.absoluteFirstLineIndent
-  const leftIndent = node.attrs.absoluteLeftIndent
-  const rightIndent = node.attrs.rightIndent
+function getParagraphOptions(node: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
+  let firstLineIndent = node.attrs.absoluteFirstLineIndent ?? node.attrs.firstLineIndent ?? undefined
+  const leftIndent = node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent ?? undefined
+  const rightIndent = node.attrs.rightIndent ?? undefined
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
   const fontSize = (node.attrs.fontSize as number) || 12
 
@@ -28,27 +28,51 @@ function getParagraphOptions(node: Node): IParagraphOptions {
   }
 
   return {
-    alignment: textAlign,
+    numbering: defaultOptions.numbering,
+    alignment: defaultOptions.alignment ?? textAlign,
     run: {
-      color: node.attrs.color,
-      font: node.attrs.fontFamily,
-      size: fontSize * 2,
+      color: defaultOptions.run?.color ?? node.attrs.color,
+      font: defaultOptions.run?.font ?? node.attrs.fontFamily,
+      size: defaultOptions.run?.size ?? fontSize * 2,
     },
     spacing: {
-      line: node.attrs.lineSpacing && ptToTwips(node.attrs.lineSpacing * 12),
-      before: node.attrs.lineSpacing && ptToTwips(node.attrs.beforeSpacing),
-      after: node.attrs.afterSpacing && ptToTwips(node.attrs.afterSpacing),
+      line:
+        defaultOptions.spacing?.line ?? (node.attrs.lineSpacing ? ptToTwips(node.attrs.lineSpacing * 12) : undefined),
+      before:
+        defaultOptions.spacing?.before ?? (node.attrs.beforeSpacing ? ptToTwips(node.attrs.beforeSpacing) : undefined),
+      after:
+        defaultOptions.spacing?.after ?? (node.attrs.afterSpacing ? ptToTwips(node.attrs.afterSpacing) : undefined),
     },
     indent: {
-      left: leftIndent && ptToTwips(leftIndent),
-      right: rightIndent && ptToTwips(rightIndent),
+      left: defaultOptions.indent?.left ?? (leftIndent && ptToTwips(leftIndent)),
+      right: defaultOptions.indent?.right ?? (rightIndent && ptToTwips(rightIndent)),
+      firstLine: defaultOptions.indent?.firstLine,
+      hanging: defaultOptions.indent?.hanging,
       ...(firstLineIndent &&
+        !defaultOptions.indent?.firstLine &&
+        !defaultOptions.indent?.hanging &&
         (firstLineIndent > 0
           ? { firstLine: ptToTwips(firstLineIndent) }
           : {
               hanging: Math.abs(ptToTwips(firstLineIndent)),
             })),
     },
+  }
+}
+
+function handleList(state: DocxSerializerState, node: Node, _parent: Node, _index: number) {
+  if (!state.currentNumbering) {
+    state.currentNumbering = { reference: node.attrs.id, level: 0 }
+  } else {
+    const { reference, level } = state.currentNumbering
+    state.currentNumbering = { reference, level: level + 1 }
+  }
+  state.renderContent(node)
+  if (state.currentNumbering.level === 0) {
+    delete state.currentNumbering
+  } else {
+    const { reference, level } = state.currentNumbering
+    state.currentNumbering = { reference, level: level - 1 }
   }
 }
 
@@ -66,8 +90,11 @@ const nodeSerializer: NodeSerializer = {
     }
   },
   paragraph(state, node, parent, index) {
-    if (node.childCount > 0 && !state.currentNumbering) {
-      state.addParagraphOptions(getParagraphOptions(node))
+    if (node.childCount > 0) {
+      state.addParagraphOptions(getParagraphOptions(node, state.nextParentParagraphOpts))
+    }
+    if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
+      state.addRunOptions(state.nextParentParagraphOpts.run)
     }
     defaultNodes.paragraph(state, node, parent, index)
   },
@@ -81,41 +108,13 @@ const nodeSerializer: NodeSerializer = {
   signature(state, node) {
     state.renderContent(node)
   },
-  // TODO: Simplify the list implementation and allow different numbering formats in future
-  orderedList(state, node) {
-    if (!state.currentNumbering) {
-      const nextId = "1/a/i"
-      state.currentNumbering = { reference: nextId, level: 0 }
-    } else {
-      const { reference, level } = state.currentNumbering
-      state.currentNumbering = { reference, level: level + 1 }
-    }
-    state.renderContent(node)
-    if (state.currentNumbering.level === 0) {
-      delete state.currentNumbering
-    } else {
-      const { reference, level } = state.currentNumbering
-      state.currentNumbering = { reference, level: level - 1 }
-    }
-  },
-  bulletList(state, node) {
-    if (!state.currentNumbering) {
-      const nextId = "●/○/■"
-      state.currentNumbering = { reference: nextId, level: 0 }
-    } else {
-      const { reference, level } = state.currentNumbering
-      state.currentNumbering = { reference, level: level + 1 }
-    }
-    state.renderContent(node)
-    if (state.currentNumbering.level === 0) {
-      delete state.currentNumbering
-    } else {
-      const { reference, level } = state.currentNumbering
-      state.currentNumbering = { reference, level: level - 1 }
-    }
-  },
+  orderedList: handleList,
+  bulletList: handleList,
   listItem(state, node, parent, index) {
-    state.addParagraphOptions(getParagraphOptions(node))
+    state.addParagraphOptions(getParagraphOptions(node, state.nextParentParagraphOpts))
+    if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
+      state.addRunOptions(state.nextParentParagraphOpts.run)
+    }
     defaultNodes.list_item(state, node, parent, index)
   },
   hardBreak: defaultNodes.hard_break,
@@ -129,7 +128,7 @@ const nodeSerializer: NodeSerializer = {
 
         return {
           children: state.children,
-          shading: { color, fill },
+          shading: { color, fill, type: "solid" },
           width: { type: "dxa", size: pxToTwips(width) },
           verticalAlign: "center",
           margins: {
@@ -180,7 +179,7 @@ export default function exportToDocx(content: Node) {
   state.renderContent(content)
   const doc = new Document({
     footnotes: state.footnotes,
-    numbering,
+    numbering: createNumbering(content),
     styles: {
       default: {
         heading1,

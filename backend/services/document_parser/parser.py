@@ -1,5 +1,6 @@
 import zipfile
 from dataclasses import dataclass, field
+from logging import getLogger
 from typing import IO
 
 from lxml import etree, objectify
@@ -20,7 +21,7 @@ class DocumentContext:
     merge_styles: bool = True
     root: Page | None = None
     table_grid: list[int] | None = None
-    is_table: bool = False
+    no_defaults: bool = False
     _list_start_context: dict[str, int] = field(default_factory=dict)
     _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict)
     _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict)
@@ -36,6 +37,8 @@ class DocumentContext:
         level_dict = self._list_node_cache.get(level, {})
         list_node = level_dict.get(num_id)
         if list_node:
+            level_start = self._list_start_context.get(f"{num_id}-{level}", 1)
+            self._list_start_context[f"{num_id}-{level}"] = level_start + 1
             return list_node
 
         # starting another list on same level should clear the old level cache for that level
@@ -66,9 +69,12 @@ class DocumentContext:
 
         return list_node
 
-    def clear_list_cache(self, level: int):
-        if level in self._list_node_cache:
-            del self._list_node_cache[level]
+    def clear_list_cache(self, level: int | None):
+        if level:
+            if level in self._list_node_cache:
+                del self._list_node_cache[level]
+        else:
+            self._list_node_cache = {}
 
     def handle_list_item(self, num_id: int, level: int, item: ListItem, root: Page | TableCell):
         if self.numbering is None:
