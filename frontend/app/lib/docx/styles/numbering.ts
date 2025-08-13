@@ -54,12 +54,16 @@ const typeToStyleMap: Record<string, IRunStylePropertiesOptions> = {
 }
 
 export function createNumbering(doc: Node): INumberingOptions {
-  let parent: Node | undefined
+  let parentList: Node | undefined
   const config: Writeable<INumberingOptions>["config"] = []
 
-  doc.descendants((node, pos, _parent) => {
+  doc.descendants((node, pos) => {
     if (doc.resolve(pos).depth === 1) {
-      parent = undefined
+      parentList = undefined
+    }
+
+    if (node?.type.name == "tableCell") {
+      parentList = undefined
     }
 
     if (node.type.name == "orderedList" || node.type.name === "bulletList") {
@@ -80,14 +84,14 @@ export function createNumbering(doc: Node): INumberingOptions {
         }
       }
 
-      if (!parent) {
+      if (!parentList) {
         config.push({ levels: [], reference: node.attrs.id })
       }
 
       const level = config.at(-1)?.levels.length ?? 0
       text = text.replace("{}", String(level + 1))
       config.at(-1)?.levels.push({ level, start, format, text, style: { run: runStyle } })
-      parent = node
+      parentList = node
     }
 
     return true
