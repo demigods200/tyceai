@@ -1,6 +1,6 @@
 import { useRef, useState } from "react"
 import { PaymentError } from "@/errors/chat-errors"
-import type { ChatMessage, UserMessage } from "@/types/chat"
+import type { AgentMode, AgentTool, ChatMessage, UserMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { useQueryClient } from "@tanstack/react-query"
@@ -52,11 +52,7 @@ export function useChat() {
     controller.current.abort()
   }
 
-  const sendMessage = async (
-    chatId: string,
-    message: UserMessage,
-    toolChoice: "auto" | "none" | "edit" | "search" = "auto",
-  ) => {
+  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, toolChoices: Array<AgentTool>) => {
     setLoading(true)
     controller.current = new AbortController()
 
@@ -93,7 +89,10 @@ export function useChat() {
     }
 
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
-    url.searchParams.set("tool_choice", toolChoice)
+    url.searchParams.set("mode", mode)
+    for (const choice of toolChoices) {
+      url.searchParams.append("tool_choice", choice)
+    }
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source
