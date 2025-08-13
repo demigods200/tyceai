@@ -2,7 +2,6 @@ import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconQuote } from "@tabler/icons-react"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
-import TyceIcon from "@/components/icons/tyce-icon"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import ChatMarkdown from "../chat-markdown"
 import type { CommonProps, MessageMeta, UserPromptPart } from "./types"
@@ -53,9 +52,6 @@ export default function UserPrompt({ isLoading, isLast, content, inline_context,
           </div>
         )}
       </div>
-      {isLoading && isLast && (
-        <TyceIcon className="size-5 fill-white bg-primary p-1 rounded-full m-4 ml-6 animate-pulse" />
-      )}
     </div>
   )
 }

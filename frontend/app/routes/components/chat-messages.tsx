@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react"
-import type { ChatMessage } from "@/types/chat"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
-import Message from "@/components/chat/message"
 import PydanticMessage from "@/components/chat/pydantic-message"
 import type { ModelMessage } from "@/components/chat/pydantic-message/types"
 import { Button } from "@/components/ui/button"
@@ -41,8 +39,6 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     initialScroll.current = false
   }, [messages])
 
-  // const lastEmptyMsg = messages?.findLastIndex((msg) => !msg.content)
-
   return (
     <ScrollArea
       className="flex-1"
@@ -70,68 +66,14 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
         ) : isError ? (
           <div className="w-full p-4 rounded-2xl bg-red-300">There was some error loading your messages</div>
         ) : (
-          messages?.map((message, index) => {
-            return (
-              <PydanticMessage
-                key={index}
-                isLast={messages.length - 1 === index}
-                isLoading={isStreaming}
-                {...message}
-              />
-            )
-            // let isLast = messages.length - 1 === index
-            // if (lastEmptyMsg && lastEmptyMsg <= index && messages.length === index) {
-            //   isLast = true
-            // }
-            // if (lastEmptyMsg === messages.length - 1 && lastEmptyMsg === index + 1) {
-            //   isLast = true
-            // }
-            // const prevMsg = messages[index - 1]
-            // let props: { name: string; args: Record<string, unknown> } | { toolResponseContent: string } | undefined =
-            //   undefined
-            // if (prevMsg) {
-            //   if (prevMsg.role === "assistant" && prevMsg.tool_calls?.length) {
-            //     props = {
-            //       name: prevMsg.tool_calls.at(0)!.function.name,
-            //       args: JSON.parse(prevMsg.tool_calls.at(0)!.function.arguments),
-            //     }
-            //   }
-            //   if (prevMsg.role === "tool") {
-            //     props = {
-            //       toolResponseContent: prevMsg.content!,
-            //     }
-            //   }
-            // }
-            // let messageType: "chat" | "edit" = "chat"
-            // let parsedContent = message.content
-            //
-            // if (message.role === "assistant") {
-            //   try {
-            //     if (typeof message.content === "object") {
-            //       messageType = "edit"
-            //     } else {
-            //       const content = JSON.parse(message.content)
-            //       if (typeof content === "object" && content.plan) {
-            //         messageType = "edit"
-            //         parsedContent = content
-            //       }
-            //     }
-            //   } catch {}
-            // }
-            //
-            // return (
-            //   // @ts-expect-error why?
-            //   <Message
-            //     key={message.id}
-            //     {...message}
-            //     {...props}
-            //     content={parsedContent}
-            //     messageType={messageType}
-            //     isLast={isLast}
-            //     isStreaming={isStreaming}
-            //   />
-            // )
-          })
+          messages?.map((message, index) => (
+            <PydanticMessage
+              key={message.id}
+              isLast={messages.length - 1 === index}
+              isLoading={isStreaming}
+              {...message}
+            />
+          ))
         )}
       </div>
       <Button

@@ -7,7 +7,6 @@ import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
-import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { NEW_DOCUMENT_ID } from "@/lib/constants"
@@ -51,10 +50,9 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
       data-testid="edit-tool-message"
       className={cn(
         "@container flex flex-col items-start gap-4 px-4 bg-white rounded-2xl border-2 border-white max-w-[90%]",
-        isLast && "min-h-[calc(100dvh_-_350px)]",
       )}>
       <div className="flex flex-col gap-2 w-full">
-        {edits?.map((edit) => {
+        {edits?.map((edit, idx) => {
           // NOTE: for backward compatibility of old messages that do not have `content_to_remove`
           if (!edit.content_to_remove) {
             let oldNode = document.getElementById(edit.node_id)
@@ -72,7 +70,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
           const newContent = DOMPurify.sanitize(edit.content ?? "")
 
           return (
-            <div key={edit.node_id} className="w-full group relative bg-[#F7F7F7] p-2 rounded-2xl">
+            <div key={edit.node_id ?? idx} className="w-full group relative bg-[#F7F7F7] p-2 rounded-2xl">
               <Button
                 variant="link"
                 className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
@@ -134,10 +132,6 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
           }}>
           Apply
         </Button>
-      )}
-
-      {isLoading && isLast && (
-        <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
       )}
     </div>
   )

@@ -17,6 +17,12 @@ function formatHTML(element: Element, level = 0) {
   }
 
   const tag = element.tagName
+  const isSelfClosing = ["BR"].includes(element.tagName)
+
+  if (isSelfClosing) {
+    return `<${tag}/>`.toLowerCase()
+  }
+
   const closingTag = `</${tag}>`.toLowerCase()
 
   if (element.id) {

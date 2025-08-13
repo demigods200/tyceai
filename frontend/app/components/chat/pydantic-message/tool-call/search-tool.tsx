@@ -1,7 +1,6 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
 import { IconBook, IconChevronRight } from "@tabler/icons-react"
 
-import TyceIcon from "@/components/icons/tyce-icon"
 import { cn } from "@/lib/utils"
 import type { CommonProps, ToolCallPart } from "../types"
 
@@ -25,9 +24,6 @@ export default function SearchToolCall(props: CommonProps & ToolCallPart) {
           <AccordionContent className="text-sm transition-opacity data-[state=closed]:animate-accordion-up data-[state=closed]:opacity-0 data-[state=open]:animate-accordion-down data-[state=open]:opacity-100 text-gray-500">
             {String(props.args?.query_text)}
           </AccordionContent>
-          {props.isLoading && props.isLast && (
-            <TyceIcon className="ml-1 size-5 fill-white bg-primary p-1 rounded-full m-4 animate-pulse" />
-          )}
         </AccordionItem>
       </Accordion>
     </div>

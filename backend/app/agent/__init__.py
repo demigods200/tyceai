@@ -61,6 +61,7 @@ def agent_mode_prompt(ctx: RunContext[Dependencies]) -> str:
             - Always prefer using your available tools (list, read, edit_tool, etc.) for gathering all the required information whenever they can supply facts or perform actions more reliably than reasoning from memory.
             - If you are not sure about file or file content pertaining to the user's request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
             - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, try to understand what user is trying to achieve from given prompts and answer accordingly.
+            - When using edit_tool group edits by document_id. There should be only 1 tool call per document_id
         """
         )
     return ""
