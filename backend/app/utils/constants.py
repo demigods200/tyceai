@@ -17,3 +17,4 @@ VALID_PROMO_CODES = {
     "founderSeries": 1500,  # credits
 }
 TYCE_CREDIT_GRANT = 2500
+MAX_TOOL_CALLS = 5

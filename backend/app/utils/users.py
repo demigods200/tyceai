@@ -100,14 +100,14 @@ async def upload_onboarding_documents(db_user):
         upload_file = UploadFile(filename=filename, file=BytesIO(file_content))
 
         try:
-            document_id, virtual_path = await kb_service.upload_and_ingest_document(
+            document = await kb_service.upload_and_ingest_document(
                 document_id=None,
                 user_id=user_id,
                 folder_path=folder_path,
                 file=upload_file,
             )
             logger.info(
-                f"Uploaded and scheduled ingestion for onboarding file: {key} -> {document_id} ({virtual_path})"
+                f"Uploaded and scheduled ingestion for onboarding file: {key} -> {document.id} ({document.virtual_path})"
             )
         except Exception as e:
             logger.error(f"Failed to upload/ingest onboarding file {key} for user {user_id}: {e}", exc_info=True)

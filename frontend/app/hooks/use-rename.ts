@@ -8,16 +8,17 @@ import apiClient from "@/lib/ky"
 export default function useRename() {
   const queryClient = useQueryClient()
 
-  const replaceCurrentTab = useTabStore((store) => store.replaceCurrentTab)
+  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
   const [searchParams] = useSearchParams()
   let documentId = searchParams.get("documentId") ?? ""
 
   async function renameDocument(e: CustomEvent<{ tab: Tab; name: string }>) {
-    if (!documentId) {
+    const metadata = structuredClone(e.detail.tab.metadata)
+    if (!metadata) {
       throw Error("Cannot rename non-existent document")
     }
 
-    const currentPath = e.detail.tab.documentPath
+    const currentPath = metadata?.virtualPath
     if (!currentPath) {
       throw Error("Cannot rename document without a path")
     }
@@ -31,7 +32,8 @@ export default function useRename() {
     }
 
     // Instantly update tab path
-    replaceCurrentTab(documentId, newDocumentPath)
+    metadata.virtualPath = newDocumentPath
+    setDocumentMeta(documentId, metadata)
 
     try {
       await apiClient.post("kb-document/rename", {
@@ -42,7 +44,8 @@ export default function useRename() {
       })
     } catch (error) {
       // Revert if rename fails
-      replaceCurrentTab(documentId, currentPath)
+      metadata.virtualPath = currentPath
+      setDocumentMeta(documentId, metadata)
       console.error("Error renaming document: ", error)
       return
     }
