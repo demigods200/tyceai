@@ -6,6 +6,7 @@ from typing import Annotated
 import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
+from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
 from app.db.session import DatabaseSession
@@ -21,9 +22,8 @@ from app.models.knowledge_base_document import (
     RenameDocumentResponse,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
-    UploadKnowledgeBaseResponse,
 )
-from app.models.s3 import S3Folder
+from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.services.knowledge_base_service import KnowledgeBaseService
@@ -78,7 +78,7 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     return path_str
 
 
-@router.post("/", response_model=UploadKnowledgeBaseResponse)
+@router.post("/")
 async def upload_knowledge_base_file(
     current_user: DBUser,
     request: Request,
@@ -95,13 +95,23 @@ async def upload_knowledge_base_file(
     logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
 
     kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
-    document_id, virtual_path = await kb_service.upload_and_ingest_document(
+    document = await kb_service.upload_and_ingest_document(
         document_id=document_id,
         user_id=current_user.id,
         folder_path=validated_path,
         file=file,
     )
-    return {"document_id": document_id, "file_path": virtual_path}
+
+    url = bucket.meta.client.generate_presigned_url(
+        "get_object",
+        Params={
+            "Bucket": bucket.name,
+            "Key": document.key,
+        },
+    )
+
+    document.url = url
+    return document
 
 
 @router.post("/folder", response_model=CreateFolderResponse)
@@ -212,6 +222,7 @@ async def list_by_path(
     session: DatabaseSession,
     path: Annotated[str, Query(description="The folder path to list")],
     include_folders: Annotated[bool, Query(description="Whether to include folders")] = True,
+    depth: Annotated[int, Query(description="Max traversal depth. 0 = full tree")] = 1,
 ):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
     validated_path = validate_documents_path(path)
@@ -222,6 +233,7 @@ async def list_by_path(
         session=session,
         path=validated_path,
         include_folders=include_folders,
+        depth=depth,
     )
 
     return ListByPathResponse(documents=documents)
@@ -309,6 +321,47 @@ async def get_document_metadata(
         "created_at": document.created_at.isoformat() if document.created_at else None,
         "updated_at": document.updated_at.isoformat() if document.updated_at else None,
     }
+
+
+@router.get("/{document_id}")
+async def get_document(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    knowledge_base_service = KnowledgeBaseService()
+    document = await knowledge_base_service.get_document_by_id(
+        user_id=current_user.id,
+        session=session,
+        document_id=document_id,
+    )
+
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    content_type, _ = mimetypes.guess_type(document.virtual_path)
+    params: GetObjectRequestRequestTypeDef = {
+        "Bucket": bucket.name,
+        "Key": document.s3_key,
+    }
+    if content_type:
+        params["ResponseContentType"] = content_type
+
+    url = bucket.meta.client.generate_presigned_url(
+        "get_object",
+        Params=params,
+        ExpiresIn=300,  # URL expires in 5 minutes
+    )
+
+    return Document(
+        id=document.id,
+        key=document.s3_key,
+        url=url,
+        virtual_path=document.virtual_path,
+        is_folder=document.is_folder,
+        created_at=document.created_at,
+        updated_at=document.updated_at,
+    )
 
 
 @router.get("/{document_id}/download-url")

@@ -1,9 +1,10 @@
+import type { DocumentMetadata } from "@/types/s3"
 import { create } from "zustand"
 
 export type Tab = {
   id: string
   documentId: string | undefined
-  documentPath: string
+  metadata?: DocumentMetadata
 }
 
 export type TabState = {
@@ -14,7 +15,7 @@ export type TabState = {
 export type TabActions = {
   setTabs: (tabs: Tab[]) => void
   setCurrentTab: (tab: Tab | undefined) => void
-  replaceCurrentTab: (documentId: string, newdocumentPath: string) => void
+  setDocumentMeta: (documentId: string | undefined, metadata: DocumentMetadata | undefined) => void
 }
 
 export type TabStore = TabState & TabActions
@@ -28,13 +29,16 @@ export const useTabStore = create<TabStore>((set, get) => ({
   ...defaultState,
   setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
   setCurrentTab: (tab: Tab | undefined) => set(() => ({ currentTab: tab })),
-  replaceCurrentTab: (documentId: string, newdocumentPath: string) =>
+  setDocumentMeta: (documentId: string | undefined, metadata: DocumentMetadata | undefined) =>
     set((store) => {
-      const newTab = {
-        id: store.currentTab!.id,
-        documentId,
-        documentPath: newdocumentPath,
+      if (!store.currentTab) {
+        return store
       }
-      return { currentTab: newTab, tabs: store.tabs.map((t) => (t.id === store.currentTab!.id ? newTab : t)) }
+      const newTab = {
+        id: store.currentTab.id,
+        documentId,
+        metadata,
+      }
+      return { currentTab: newTab, tabs: store.tabs.map((t) => (t.id === store.currentTab?.id ? newTab : t)) }
     }),
 }))

@@ -18,9 +18,10 @@ class SearchKnowledgeBaseRequest(BaseModel):
 class KnowledgeBaseDocumentResponse(BaseModel):
     file_path: str
     id: str
-    score: float
+    score: float  # this is MAX score of max-scoring chunk in that document
     file_name: str
-    content: str
+    summary: str
+    chunks: list[str]
 
 
 class SearchKnowledgeBaseResponse(BaseModel):

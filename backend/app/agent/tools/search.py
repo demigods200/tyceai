@@ -29,6 +29,8 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
     )
 
     user_content = await ChatService.build_user_message_from_kb_docs(result)
+
+    # Don't save the content of the documents in the database so reduce context stuffing as documents could be long
     for doc in result.documents:
-        doc.content = ""
+        doc.chunks = []
     return ToolReturn(result, content=user_content)

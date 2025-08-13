@@ -45,7 +45,7 @@ class FileExtraction:
             logger.info(f"Initializing pipeline for format: {format}")
             self.doc_converter.initialize_pipeline(format)
 
-        num_chunk_sentences = 20
+        num_chunk_sentences = 30
         num_chars_per_sentence = 50
         self.chunk_size = num_chunk_sentences * num_chars_per_sentence
         self.chunk_overlap = self.chunk_size // 4

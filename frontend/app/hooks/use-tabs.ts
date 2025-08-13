@@ -1,4 +1,3 @@
-import { getDocumentMetadata } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -6,7 +5,7 @@ import { toast } from "sonner"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useTabs() {
-  const { tabs, currentTab, replaceCurrentTab, setCurrentTab, setTabs } = useTabStore((store) => store)
+  const { tabs, currentTab, setDocumentMeta, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -20,17 +19,11 @@ export default function useTabs() {
     switchTab(tab, switchMode)
   }
 
-  /**
-   * Opens an existing document by fetching its metadata first
-   */
   async function openById(documentId: string, switchMode = true) {
     try {
-      const metadata = await getDocumentMetadata(documentId)
-
       const tab = {
         id: crypto.randomUUID(),
         documentId,
-        documentPath: metadata.virtual_path,
       }
 
       setTabs(tabs.concat([tab]))
@@ -45,8 +38,7 @@ export default function useTabs() {
 
   async function openInPlace(documentId: string) {
     try {
-      const metadata = await getDocumentMetadata(documentId)
-      replaceCurrentTab(documentId, metadata.virtual_path)
+      setDocumentMeta(documentId, undefined)
       setSearchParams((params) => updateSearch(documentId, params, false))
     } catch (error) {
       console.error("Failed to fetch document metadata:", error)
@@ -103,7 +95,7 @@ export default function useTabs() {
     setCurrentTab(tab)
 
     if (location.pathname === "/workspace") {
-      setSearchParams((params) => updateSearch(tab.documentId, params, switchMode))
+      setSearchParams((params) => updateSearch(tab.documentId, params, switchMode), { replace: true })
     } else {
       const params = new URLSearchParams(searchParams)
       updateSearch(tab.documentId, params, switchMode)

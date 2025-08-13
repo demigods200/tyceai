@@ -294,7 +294,10 @@ async def send_message(
                                             part = event.delta.apply(part)
                                             message.parts[-1] = to_jsonable_dict(part)
                                         case ThinkingPartDelta():
-                                            raise NotImplementedError
+                                            if part is None:
+                                                raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                            part = event.delta.apply(part)
+                                            message.parts[-1] = to_jsonable_dict(part)
                                 case FinalResultEvent():
                                     pass
 

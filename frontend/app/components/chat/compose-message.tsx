@@ -4,7 +4,7 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDocumentMetadata, S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/tab-store"
 import type { UserMessage } from "@/types/chat"
@@ -29,6 +29,7 @@ import {
   IconUpload,
 } from "@tabler/icons-react"
 import { isServer } from "@tanstack/react-query"
+import ky from "ky"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -92,7 +93,7 @@ export default function ComposeMessage(props: Props) {
   )
 
   const { currentTab } = useTabStore((state) => state)
-  const { documentPath = DEFAULT_DOCUMENT_PATH } = currentTab ?? {}
+  const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
   const pageMode = searchParams.get("mode")
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
@@ -170,12 +171,12 @@ export default function ComposeMessage(props: Props) {
       return
     }
 
-    const { documentId, documentPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab ?? {}
+    const { id: documentId, virtualPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab?.metadata ?? {}
 
     const searchParams = new URLSearchParams(location.search)
     let chatId = searchParams.get("chatId")
 
-    if (!documentPath.endsWith("." + TyceFile.Document) && mode === "edit") {
+    if (!virtualPath.endsWith("." + TyceFile.Document) && mode === "edit") {
       args.mode = "auto"
     }
 
@@ -203,11 +204,11 @@ export default function ComposeMessage(props: Props) {
     }
 
     payload.document_id = documentId
-    payload.document = { virtual_path: documentPath }
+    payload.document = { virtual_path: virtualPath }
     // use latest editor from store
     const { editor } = useEditorStore.getState()
     // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-    if (!documentPath || documentPath.endsWith(`.${TyceFile.Document}`)) {
+    if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
       payload.document_context = getFormattedHTML(editor)
     }
 
@@ -263,7 +264,7 @@ export default function ComposeMessage(props: Props) {
           )}>
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
-            {documentPath.split("/").at(-1)}
+            {virtualPath.split("/").at(-1)}
           </Button>
           <Button
             size="icon"
@@ -441,11 +442,11 @@ export default function ComposeMessage(props: Props) {
                 size="sm"
                 id="generate-toggle"
                 variant="outline"
-                disabled={pathname !== "/workspace" || !documentPath.endsWith("." + TyceFile.Document)}
+                disabled={pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document)}
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                   mode === "edit" &&
-                    documentPath.endsWith(`.${TyceFile.Document}`) &&
+                    virtualPath.endsWith(`.${TyceFile.Document}`) &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
@@ -535,22 +536,19 @@ export default function ComposeMessage(props: Props) {
         onPick={async (selectedFiles) => {
           try {
             // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
-            const metadataPromises = selectedFiles.map(async (documentId) => {
-              const metadata = await getDocumentMetadata(documentId)
-              const filename = metadata.virtual_path.split("/").pop() || `document-${documentId}`
-              return { documentId, filename }
-            })
+            const metadataPromises = selectedFiles.map((documentId) => getDocument(documentId))
             const documentsInfo = await Promise.all(metadataPromises)
 
             // Show loading state immediately with real filenames
-            initAttachments(documentsInfo.map(({ filename }) => filename))
+            initAttachments(
+              documentsInfo.map(({ id, virtualPath }) => virtualPath.split("/").pop() || `document-${id}`),
+            )
 
-            const filePromises = documentsInfo.map(async ({ documentId, filename }) => {
-              const response = await apiClient.post("kb-document/download", {
-                json: { document_ids: [documentId] },
-              })
+            const filePromises = documentsInfo.map(async ({ id, url, virtualPath }) => {
+              const response = await ky(url)
 
               const content = await response.blob()
+              const filename = virtualPath.split("/").pop() || `document-${id}`
               return new File([content], filename, { type: content.type })
             })
             const files = await Promise.all(filePromises)

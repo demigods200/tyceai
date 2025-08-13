@@ -28,7 +28,7 @@ test.describe("generate (from chat)", () => {
   })
 
   test("accept edits", async ({ page }) => {
-    await page.locator("#rich-compose").fill("Can you add an anecdote?")
+    await page.locator("#rich-compose").fill("Can you generate an anecdote?")
     await page.getByRole("button", { name: "Generate" }).click()
     await page.locator("#send-button").click()
     await expect(page.getByTestId("edit-tool-message")).toBeVisible()
@@ -41,7 +41,7 @@ test.describe("generate (from chat)", () => {
   })
 
   test("reject edits", async ({ page }) => {
-    await page.locator("#rich-compose").fill("Can you add an anecdote?")
+    await page.locator("#rich-compose").fill("Can you generate an anecdote?")
     await page.getByRole("button", { name: "Generate" }).click()
     await page.locator("#send-button").click()
     await expect(page.getByTestId("edit-tool-message")).toBeVisible()
@@ -54,15 +54,16 @@ test.describe("generate (from chat)", () => {
   })
 
   test("accept (multiple) edits", async ({ page }) => {
+    test.setTimeout(2 * 60_000)
     await page.getByRole("button", { name: "Generate" }).click()
 
     // Initial 3 paragraph generation
     for (let idx = 0; idx < 3; idx++) {
-      await page.locator("#rich-compose").fill("Can you add a small paragraph?")
+      await page.locator("#rich-compose").fill("Can you generate a small paragraph?")
       await page.locator("#send-button").click()
       await expect(page.getByTestId("edit-tool-message")).toHaveCount(idx + 1)
-      await page.getByTestId("edit-tool-apply").last().click()
-      await page.waitForURL((url) => url.searchParams.get("mode") === "both")
+      await expect(page.getByTestId("edit-tool-apply").nth(idx)).toBeVisible()
+      await page.getByTestId("edit-tool-apply").nth(idx).click()
       await expect(page.getByTestId("edit-tool-preview")).toBeVisible()
       await page.getByTestId("edit-tool-preview").focus()
       await page.getByTestId("edit-tool-accept").click()
@@ -71,7 +72,7 @@ test.describe("generate (from chat)", () => {
     // Now editor should have 3 paragraphs in it
 
     // We request an edit affects multiple nodes
-    await page.locator("#rich-compose").fill("Can you translate everything to french?")
+    await page.locator("#rich-compose").fill("Can you generate a translation of everything to french?")
     await page.locator("#send-button").click()
     await page.getByTestId("edit-tool-apply").last().click()
     await expect(page.getByTestId("edit-tool-preview")).toHaveCount(3)

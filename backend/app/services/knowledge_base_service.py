@@ -6,6 +6,7 @@ import zipfile
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from textwrap import dedent
 from uuid import UUID
 
 import numpy as np
@@ -16,6 +17,9 @@ from jinja2 import Template
 from litellm import embedding
 from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
+from pydantic_ai.direct import model_request
+from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
+from pydantic_ai.settings import ModelSettings
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -27,15 +31,15 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
     DocumentListItemResponse,
+    KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
-    ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
-from app.models.s3 import S3Folder
+from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
@@ -64,7 +68,7 @@ class KnowledgeBaseService:
         dot_extension = Path(filename).suffix.lower()
         return f"{S3Folder.DOCUMENTS.value}/{document_id}{dot_extension}"
 
-    def _embed_with_retry(self, max_retries: int = 1, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
+    def _embed_with_retry(self, max_retries: int = 2, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
         Helper method to call litellm embed API with retry logic.
         Args:
@@ -101,9 +105,155 @@ class KnowledgeBaseService:
 
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
+    async def _generate_document_summary(self, content: str, filename: str) -> str:
+        SUMMARY_PROMPT = dedent(
+            f"""
+        You are analyzing a document titled '{filename}'.
+        <document_content>
+        {content}
+        </document_content>
+
+        Your task is to create a comprehensive summary that includes:
+        1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
+        2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if there is no structure.
+
+        The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.
+        """
+        )
+
+        try:
+            user_request = ModelRequest.user_text_prompt(SUMMARY_PROMPT)
+            user_request.instructions = (
+                "You are a document analysis assistant. Create comprehensive yet concise summaries."
+            )
+
+            response = await model_request(
+                model="gpt-4.1-nano",
+                messages=[user_request],
+                model_settings=ModelSettings(
+                    max_tokens=2000,
+                    temperature=0.3,
+                ),
+            )
+            summary = response.parts[0].content
+            return summary
+
+        except Exception as e:
+            logger.error(f"Failed to generate summary for {filename}: {e}")
+            # Return a fallback summary if generation fails
+            return f"Document: {filename}\n\nContent summary unavailable due to processing error."
+
+    async def _generate_pdf_summary(self, file: UploadFile) -> str:
+        """
+        Generate a document summary for PDF using binary content with pydantic-ai.
+
+        Args:
+            file: PDF file to analyze
+
+        Returns:
+            Summary string with table of contents
+        """
+        try:
+            file.file.seek(0)
+            pdf_content = await file.read()
+            file.file.seek(0)  # Reset for future use
+
+            prompt_text = dedent(
+                f"""You are analyzing a PDF document titled '{file.filename}'.
+
+Your task is to create a comprehensive summary that includes:
+1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
+2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if it's a single page document for example.
+
+The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes."""
+            )
+
+            user_request = ModelRequest(
+                parts=[
+                    UserPromptPart(
+                        content=[prompt_text, BinaryContent(data=pdf_content, media_type="application/pdf")]
+                    ),
+                ],
+            )
+
+            response = await model_request(
+                model="gpt-4.1-nano",
+                messages=[user_request],
+                model_settings=ModelSettings(
+                    max_tokens=2000,
+                    temperature=0.3,
+                ),
+            )
+
+            summary = response.parts[0].content
+            return summary
+
+        except Exception as e:
+            logger.error(f"Failed to generate PDF summary for {file.filename}: {e}")
+            # Return a fallback summary if generation fails
+            return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
+
+    async def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
+        """
+        Situate a chunk within the context of the document summary for better retrieval.
+        Uses document summary instead of full document content for efficiency.
+        """
+        prompt = dedent(
+            f"""<document_summary>
+{doc_summary}
+</document_summary>
+
+<chunk>
+{chunk}
+</chunk>
+
+Please give a short succinct context to situate this chunk within the overall document for the purposes of improving search retrieval of the chunk. Try to keep as much of the meaning of the original chunk as possible, as well as the keywords used in the original chunk. Also include the "location" of the chunk in the original document in the beginning of the context, such as the page number or section/chapter name wrt table of contents of the document_summary if it exists.
+Answer only with the succinct content and nothing else. Don't mention the word 'chunk', just return the context."""
+        )
+
+        try:
+            user_request = ModelRequest.user_text_prompt(prompt)
+            user_request.instructions = (
+                "You are a document analysis assistant. Provide concise contextual descriptions."
+            )
+
+            response = await model_request(
+                model="gpt-4.1-nano",
+                messages=[user_request],
+                model_settings=ModelSettings(
+                    max_tokens=1000,
+                    temperature=0.3,
+                ),
+            )
+            return response.parts[0].content.strip()
+
+        except Exception as e:
+            logger.error(f"Failed to situate context for chunk: {e}")
+            # Return the original chunk if contextualization fails
+            return chunk
+
+    async def _contextualize_chunks(self, chunks: list[str], summary: str | None) -> list[str]:
+        """Apply contextual retrieval to chunks if summary is available."""
+        if not summary:
+            return chunks
+
+        contextualized_chunks = []
+        for chunk in chunks:
+            if chunk and chunk.strip():
+                try:
+                    chunk_context = await self.get_chunk_context(summary, chunk)
+                    contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
+                    contextualized_chunks.append(contextualized_chunk)
+                except Exception as e:
+                    logger.warning(f"Failed to contextualize chunk: {e}")
+                    contextualized_chunks.append(chunk)
+            else:
+                contextualized_chunks.append(chunk)
+        return contextualized_chunks
+
     async def upload_and_ingest_document(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
-    ) -> tuple[str, str]:
+    ) -> Document:
         """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
 
         if not file.filename:
@@ -138,13 +288,11 @@ class KnowledgeBaseService:
                 await self._create_folders_recursive(session, user_id, folder_path)
 
                 # Save document metadata (but don't commit yet)
-                created_document_id, s3_key = await self._save_document(
-                    session, document_id, user_id, virtual_path, folder_path
-                )
+                document = await self._save_document(session, document_id, user_id, virtual_path, folder_path)
 
                 try:
                     # Upload to S3 - if this fails, the transaction will auto-rollback
-                    bucket.put_object(Key=s3_key, Body=file_content)
+                    _ = bucket.put_object(Key=document.key, Body=file_content)
                 except ClientError as e:
                     # Let the transaction auto-rollback by re-raising the exception
                     error_code = e.response.get("Error", {}).get("Code", "Unknown")
@@ -160,7 +308,7 @@ class KnowledgeBaseService:
             # 3. Only after both DB and S3 operations succeed, schedule the background job
             file_copy = UploadFile(filename=actual_filename, file=BytesIO(file_content))
 
-            job_id = f"{s3_key}-ingestion"
+            job_id = f"{document.key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
@@ -168,12 +316,12 @@ class KnowledgeBaseService:
 
             job = scheduler.add_job(
                 ingest_document_job,
-                args=(created_document_id, file_copy),
+                args=(document.id, file_copy),
                 id=job_id,
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return created_document_id, virtual_path  # Return the user-facing path
+            return document  # Return the user-facing path
         except HTTPException:
             raise
         except Exception as e:
@@ -183,7 +331,7 @@ class KnowledgeBaseService:
 
     async def _save_document(
         self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
-    ) -> tuple[str, str]:
+    ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
             s3_key = self.get_document_s3_key(document_id, virtual_path)
@@ -225,7 +373,7 @@ class KnowledgeBaseService:
 
             # Update the record with the actual S3 key
             s3_key = self.get_document_s3_key(created_document_id, virtual_path)
-            await session.execute(
+            _ = await session.execute(
                 update(KnowledgeBaseDocumentNew)
                 .where(KnowledgeBaseDocumentNew.id == created_document_id)
                 .values(s3_key=s3_key)
@@ -235,10 +383,18 @@ class KnowledgeBaseService:
             raise HTTPException(status_code=500, detail="Failed to save document metadata")
 
         logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
-        return str(created_document_id), s3_key
+        return Document(
+            id=created_document_id,
+            key=s3_key,
+            url="",
+            is_folder=False,
+            virtual_path=virtual_path,
+        )
 
-    async def _save_chunks(self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray]) -> None:
-        """Save document chunks with embeddings and FTS to the chunk table."""
+    async def _save_chunks(
+        self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray], summary: str | None = None
+    ) -> None:
+        """Save document chunks with embeddings and FTS to the chunk table, and optionally save document summary."""
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document
@@ -267,11 +423,15 @@ class KnowledgeBaseService:
 
                     await session.execute(insert(Chunk).values(chunk_rows))
 
-                # Update document status to success
+                # Update document status to success and save summary if provided
+                update_values = {"ingestion_status": IngestionStatus.success}
+                if summary is not None:
+                    update_values["summary"] = summary
+
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(ingestion_status=IngestionStatus.success)
+                    .values(**update_values)
                 )
             except Exception:
                 logger.error(f"Failed to ingest chunks for document_id {document_id}")
@@ -291,22 +451,32 @@ class KnowledgeBaseService:
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
 
-            if file_ext == ".pdf":  # as images
+            summary = None
+            if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
+
                 splitted_chunks = []
+                # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
                 for i in range(len(extracted_contents)):
                     page_text = await extract_text_from_pdf(file, page_numbers=[i])
                     splitted_chunks.append(page_text)
+
+                summary = await self._generate_pdf_summary(file)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
+
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
                 splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-                embeddings = self._embed_with_retry(input=splitted_chunks, input_type="search_document")
 
-            await self._save_chunks(document_id, splitted_chunks, embeddings)
+                summary = await self._generate_document_summary(extracted_markdown, file.filename)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
+
+            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
@@ -527,24 +697,28 @@ class KnowledgeBaseService:
 
         return document_path, document_bytes
 
-    async def _llm_rerank_documents(self, documents: list[dict], query_text: str) -> list[dict]:
+    async def _llm_rerank_documents(
+        self, documents: list[dict], query_text: str
+    ) -> list[KnowledgeBaseDocumentResponse]:
         """
-        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents.
+        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents using chunks and summaries.
 
         Args:
-            documents: List of document mappings from the hybrid search
+            documents: List of document mappings with chunks and summaries from the hybrid search
             query_text: Original search query
 
         Returns:
-            Re-ranked list of documents
+            Re-ranked list of documents with chunks
         """
-        # TODO: re-rank on chunks instead of whole document, requires contextual retrieval
         prompt_template = Template(
             """
 <retrieved_documents>
 {%- for doc in documents %}
     <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
-        <content>{{ doc.content }}</content>
+        <summary>{{ doc.summary }}</summary>
+        {%- for chunk in doc.chunks %}
+        <chunk>{{ chunk }}</chunk>
+        {%- endfor %}
     </document>
 {%- endfor %}
 </retrieved_documents>
@@ -552,7 +726,7 @@ class KnowledgeBaseService:
 <query>
 {{ query }}
 </query>
-I provided you with the full markdown contents of several documents that an external search system retrieved. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and <chunk_content>...</chunk_content>. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
 
@@ -572,53 +746,24 @@ I provided you with the full markdown contents of several documents that an exte
         )
         ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
         doc_map = {str(doc["id"]): doc for doc in documents}
-        ranked_documents = [doc_map[doc_id] for doc_id in ranked_document_ids if doc_id in doc_map]
+
+        # Convert to the new response format
+        ranked_documents = []
+        for doc_id in ranked_document_ids:
+            if doc_id in doc_map:
+                doc = doc_map[doc_id]
+                ranked_documents.append(
+                    KnowledgeBaseDocumentResponse(
+                        file_path=doc["file_path"],
+                        id=doc["id"],
+                        score=doc["max_score"],
+                        file_name=doc["file_name"],
+                        summary=doc["summary"],
+                        chunks=doc["chunks"],
+                    )
+                )
 
         return ranked_documents
-
-    async def _fetch_documents_content(self, session: AsyncSession, closest_documents: list[dict]) -> list[dict]:
-        """
-        Fetch full content for documents by aggregating their chunks.
-        For PDF files, content is set to empty string since they're processed as images.
-        """
-        if not closest_documents:
-            return []
-
-        document_ids = [doc["id"] for doc in closest_documents]
-
-        # Simple query to aggregate all chunks per document
-        content_query = text(
-            """
-            SELECT
-                d.id::text,
-                STRING_AGG(c.content, ' ' ORDER BY c.chunk_index) AS aggregated_content
-            FROM knowledge_base_document_new d
-            LEFT JOIN chunk c ON d.id = c.knowledge_base_document_id
-            WHERE d.id::text = ANY(:document_ids)
-            GROUP BY d.id
-        """
-        )
-
-        content_result = await session.execute(content_query, {"document_ids": document_ids})
-        content_mapping = {row.id: row.aggregated_content or "" for row in content_result.mappings()}
-
-        documents_with_content = []
-        for doc in closest_documents:
-            # PDF files are processed as images for the LLM, not as markdown, therefore we set content=""
-            is_pdf = doc["virtual_path"].lower().endswith(".pdf")
-            doc_content = "" if is_pdf else content_mapping.get(doc["id"], "")
-
-            documents_with_content.append(
-                {
-                    "file_path": doc["virtual_path"],
-                    "id": doc["id"],
-                    "score": doc["score"],
-                    "file_name": Path(doc["virtual_path"]).name,
-                    "content": doc_content,
-                }
-            )
-
-        return documents_with_content
 
     def _semantic_chunks_cte(self) -> str:
         """Find closest chunks by cosine distance."""
@@ -668,47 +813,33 @@ I provided you with the full markdown contents of several documents that an exte
         ORDER BY chunk_score DESC
         """
 
-    def _document_scores_cte(self) -> str:
-        """Aggregate chunk scores by document with AVG and MAX scores.
-        AVG and MAX are independent of the length of the document."""
+    def _top_documents_by_chunk_score_cte(self) -> str:
+        """Get top documents by max chunk score."""
         return """
         SELECT
             doc_id,
-            virtual_path,
-            AVG(chunk_score) as avg_score,
-            MAX(chunk_score) as max_score
+            MAX(chunk_score) as doc_score
         FROM fused_chunks
-        GROUP BY doc_id, virtual_path
-        """
-
-    def _document_union_cte(self) -> str:
-        """Combine AVG and MAX ranked documents into a single set of top documents using UNION."""
-        return """
-        SELECT doc_id
-        FROM (
-            SELECT doc_id, ROW_NUMBER() OVER (ORDER BY avg_score DESC) as avg_rank
-            FROM document_scores
-        ) avg_ranked
-        WHERE avg_rank <= :initial_doc_limit
-        UNION
-        SELECT doc_id
-        FROM (
-            SELECT doc_id, ROW_NUMBER() OVER (ORDER BY max_score DESC) as max_rank
-            FROM document_scores
-        ) max_ranked
-        WHERE max_rank <= :initial_doc_limit
+        GROUP BY doc_id
+        ORDER BY doc_score DESC
+        LIMIT :final_doc_limit
         """
 
     def _final_select(self) -> str:
-        """Select the final documents with their scores."""
+        """Select chunks from top documents, grouped by document with max score."""
         return """
         SELECT
-            fd.doc_id::text as id,
-            ds.virtual_path,
-            ds.avg_score as score
-        FROM final_documents fd
-        INNER JOIN document_scores ds ON fd.doc_id = ds.doc_id
-        ORDER BY ds.avg_score DESC
+            fc.doc_id::text as doc_id,
+            fc.virtual_path,
+            td.doc_score,
+            d.summary,
+            c.content,
+            c.chunk_index
+        FROM fused_chunks fc
+        INNER JOIN top_documents td ON fc.doc_id = td.doc_id
+        INNER JOIN knowledge_base_document_new d ON fc.doc_id = d.id
+        INNER JOIN chunk c ON fc.chunk_id = c.id
+        ORDER BY td.doc_score DESC, fc.doc_id, c.chunk_index
         """
 
     def _build_hybrid_search_query(self) -> str:
@@ -717,8 +848,7 @@ I provided you with the full markdown contents of several documents that an exte
         WITH semantic_chunks AS ({self._semantic_chunks_cte()}),
              keyword_chunks AS ({self._keyword_chunks_cte()}),
              fused_chunks AS ({self._chunk_fusion_rrf_cte()}),
-             document_scores AS ({self._document_scores_cte()}),
-             final_documents AS ({self._document_union_cte()})
+             top_documents AS ({self._top_documents_by_chunk_score_cte()})
         {self._final_select()}
         """
 
@@ -731,9 +861,8 @@ I provided you with the full markdown contents of several documents that an exte
           (i) Fetch k closest semantic chunks to the query embedding
           (ii) Fetch k closest keyword chunks to the query
           (iii) Fuse/merge chunks with RRF -> multiple chunks per document with scores
-          (iv) Aggregate across chunks by document with AVG and MAX scores -> top documents
-        2) Fetch full document contents across all chunks from n documents
-        3) Rerank documents with LLM
+        2) Return chunks directly with document information and summaries. document.score is the max-scoring chunk score.
+        3) Rerank documents with LLM using chunks and document summaries
         """
         try:
             query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
@@ -745,7 +874,7 @@ I provided you with the full markdown contents of several documents that an exte
 
         # Build the hybrid query using decomposed methods
         hybrid_query = text(self._build_hybrid_search_query())
-        closest_documents_stmt = await session.execute(
+        chunks_result = await session.execute(
             hybrid_query,
             {
                 "query": query.query_text,
@@ -753,29 +882,51 @@ I provided you with the full markdown contents of several documents that an exte
                 "k": self.k,
                 "user_id": user_id,
                 "chunks_limit": self.chunks_limit,
-                "initial_doc_limit": max(
-                    3, query.max_num_documents * 2
-                ),  # number of documents to fetch from keyword and semantic search separately
-                "final_doc_limit": max(3, query.max_num_documents * 2),
+                "final_doc_limit": max(3, query.max_num_documents * 2),  # number of top documents to fetch
             },
         )
 
-        closest_documents = closest_documents_stmt.mappings().all()
-
-        if not closest_documents:
-            logger.info("No documents found in hybrid search")
+        chunk_rows = chunks_result.mappings().all()
+        if not chunk_rows:
+            logger.info("No chunks found in hybrid search")
             return SearchKnowledgeBaseResponse(documents=[])
 
-        documents_with_content = await self._fetch_documents_content(session, closest_documents)
-
-        if not documents_with_content:
-            logger.info("No document content fetched")
+        # Group chunks by document (done in SQL, just need to parse results)
+        documents_with_chunks = self._parse_chunk_results(chunk_rows)
+        if not documents_with_chunks:
+            logger.info("No documents with chunks found")
             return SearchKnowledgeBaseResponse(documents=[])
 
-        reranked_documents = await self._llm_rerank_documents(documents_with_content, query.query_text)
+        reranked_documents = await self._llm_rerank_documents(documents_with_chunks, query.query_text)
         ranked_documents = reranked_documents[: query.max_num_documents]
 
         return SearchKnowledgeBaseResponse(documents=ranked_documents)
+
+    def _parse_chunk_results(self, chunk_rows: list[dict]) -> list[dict]:
+        """Parse chunk results into documents with chunks. SQL already handles grouping and sorting."""
+        if not chunk_rows:
+            return []
+
+        documents_map = {}
+        for row in chunk_rows:
+            doc_id = row.doc_id
+
+            if doc_id not in documents_map:
+                documents_map[doc_id] = {
+                    "id": doc_id,
+                    "file_path": row.virtual_path,
+                    "file_name": Path(row.virtual_path).name,
+                    "summary": row.summary or "",
+                    "chunks": [],
+                    "max_score": row.doc_score,
+                }
+
+            # Add chunk content if it exists (PDF chunks might not have content)
+            if row.content:
+                documents_map[doc_id]["chunks"].append(row.content)
+
+        documents_list = list(documents_map.values())
+        return documents_list
 
     async def list_documents(
         self,
@@ -843,6 +994,7 @@ I provided you with the full markdown contents of several documents that an exte
         session: AsyncSession,
         path: str,
         include_folders: bool = True,
+        depth: int = 1,
     ) -> list[ListByPathItemResponse]:
         """Lists files and folders in a specific path (non-recursive)."""
 
@@ -866,14 +1018,16 @@ I provided you with the full markdown contents of several documents that an exte
             if doc_path == query_path:
                 continue
 
-            # Check if doc_path is exactly one level deeper than query_path
-            try:
-                relative_path = doc_path.relative_to(query_path)
-                if len(relative_path.parts) > 1:
-                    continue  # Skip nested items
-                item_name = str(relative_path)
-            except ValueError:
-                continue  # doc_path is not under query_path
+            if depth != 0:
+                try:
+                    relative_path = doc_path.relative_to(query_path)
+                    if len(relative_path.parts) > depth:
+                        continue  # Skip nested items
+                    item_name = str(relative_path)
+                except ValueError:
+                    continue  # doc_path is not under query_path
+            else:
+                item_name = doc_path.name
 
             items.append(
                 ListByPathItemResponse(
