@@ -7,7 +7,7 @@ import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDocumentMetadata, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/tab-store"
-import type { AgentMode, UserMessage } from "@/types/chat"
+import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
@@ -70,7 +70,6 @@ declare global {
     onSendComposeMessage?: (args: { message: string; mode?: AgentMode; attachments: Attachment[] }) => Promise<void>
   }
 }
-
 const turndownService = new TurndownService()
 turndownService.use(gfmPlugin.gfm)
 
@@ -78,6 +77,7 @@ export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
   const [mode, setMode] = useState<AgentMode>("agent")
+  const [tools, setTools] = useState<AgentTool[]>([])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -209,7 +209,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, mode)
+    props.sendMessage?.(chatId, payload, mode, tools)
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
@@ -413,9 +413,9 @@ export default function ComposeMessage(props: Props) {
           <Select
             value={mode}
             onValueChange={(val) => {
-              const next = val as "agent" | "search" | "edit"
+              const next = val as AgentMode
               setMode(next)
-              // setModes((old) => (next === "manual" ? old.slice(0, 1) : ["search", "edit"]))
+              setTools((old) => (next === "manual" ? old.slice(0, 1) : ["search", "edit"]))
             }}>
             <Toggle
               size="sm"
@@ -432,11 +432,10 @@ export default function ComposeMessage(props: Props) {
             </Toggle>
             <SelectContent>
               <SelectItem value="agent">Agent</SelectItem>
-              <SelectItem value="search">Search</SelectItem>
-              <SelectItem value="edit">Generate</SelectItem>
+              <SelectItem value="manual">Manual</SelectItem>
             </SelectContent>
           </Select>
-          {/* <Tooltip>
+          <Tooltip>
             <TooltipTrigger asChild>
               <Button
                 size="sm"
@@ -444,12 +443,12 @@ export default function ComposeMessage(props: Props) {
                 variant="outline"
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  modes.includes("search") &&
+                  tools.includes("search") &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
-                  setModes((old) => {
-                    if (driver === "manual") {
+                  setTools((old) => {
+                    if (mode === "manual") {
                       return old.includes("search") ? [] : ["search"]
                     }
                     // agent mode: toggle search on/off
@@ -474,20 +473,20 @@ export default function ComposeMessage(props: Props) {
                 disabled={pathname !== "/workspace" || !documentPath.endsWith("." + TyceFile.Document)}
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  modes.includes("edit") &&
+                  tools.includes("edit") &&
                     documentPath.endsWith(`.${TyceFile.Document}`) &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
-                  if (!modes.includes("edit")) {
+                  if (!tools.includes("edit")) {
                     setAddDocumentContext(true)
                   }
-                  setModes((old) => {
-                    if (driver === "manual") {
+                  setTools((old) => {
+                    if (mode === "manual") {
                       return old.includes("edit") ? [] : ["edit"]
                     }
                     // agent mode: toggle edit on/off
-                    return old.includes("edit") ? old.filter((m) => m !== "edit") : [...old, "edit"]
+                    return old.includes("edit") ? old.filter((m: AgentTool) => m !== "edit") : [...old, "edit"]
                   })
                   document.getElementById("rich-compose")?.focus()
                 }}>
@@ -498,7 +497,7 @@ export default function ComposeMessage(props: Props) {
             <Portal>
               <TooltipContent side="top">Generate</TooltipContent>
             </Portal>
-          </Tooltip> */}
+          </Tooltip>
         </TooltipProvider>
 
         <Button

@@ -1,6 +1,8 @@
 export type MessageRole = "user" | "assistant" | "tool" | "error"
 
-export type AgentMode = "agent" | "search" | "edit"
+export type AgentMode = "agent" | "manual"
+
+export type AgentTool = "search" | "edit"
 
 interface BaseMessage {
   id: string
