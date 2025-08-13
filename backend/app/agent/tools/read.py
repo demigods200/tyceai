@@ -3,7 +3,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile
-from pydantic_ai import AgentRunError, BinaryContent, RunContext
+from pydantic_ai import AgentRunError, BinaryContent, ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
@@ -37,6 +37,11 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
 
     user_id = ctx.deps.user_id
     session = ctx.deps.db
+
+    try:
+        document_id = uuid.UUID(document_id)
+    except ValueError:
+        raise ModelRetry("Document ID is not valid. Use a valid Document ID.")
 
     kb_service = KnowledgeBaseService()
     try:
