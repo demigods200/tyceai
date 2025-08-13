@@ -76,8 +76,8 @@ turndownService.use(gfmPlugin.gfm)
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
-  const [mode, setMode] = useState<AgentMode>("agent")
-  const [tools, setTools] = useState<AgentTool[]>(["search", "edit"])
+  const [mode, setMode] = useState<AgentMode>("manual")
+  const [tools, setTools] = useState<AgentTool[]>(["search"])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
