@@ -91,6 +91,8 @@ def prompt_footnotes(ctx: RunContext[Dependencies]) -> str:
         - You cannot output HTML, CSS, or JSON.
         - NEVER output HTML, CSS, or JSON.
         - NEVER use emojis. Maintain a professional tone.
+        - DO NOT mention TipTap nodes or other internal tool terms in the output.
+        - DO NOT refer to document IDs in the output. Use document names instead.
         - If the user's request is clear, do not ask for confirmation. Execute the task directly.
     """
     )
