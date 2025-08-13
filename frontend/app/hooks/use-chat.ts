@@ -54,7 +54,6 @@ export function useChat() {
 
   const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, toolChoices: Array<AgentTool>) => {
     setLoading(true)
-    console.log("SENDING")
     controller.current = new AbortController()
 
     // Cancel the query so it doesn't overwrite the data

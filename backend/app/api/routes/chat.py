@@ -203,7 +203,8 @@ async def send_message(
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     session: DatabaseSession,
-    mode: Literal["agent", "search", "edit"] = "agent",
+    mode: Literal["agent", "manual"] = "agent",
+    tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
     """
     Handles either:
@@ -215,6 +216,7 @@ async def send_message(
 
     Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
+    print(mode, tool_choice)
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (
@@ -236,7 +238,7 @@ async def send_message(
     inline_context = chat_request.inline_context
 
     async def message_stream():
-        agent, deps = get_agent(mode, current_user)
+        agent, deps = get_agent(current_user, mode, tool_choice)
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:

@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import List
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -9,3 +10,4 @@ class Dependencies:
     user_name: str | None
     db: AsyncSession
     mode: str = "agent"
+    toolsets: List[str] = field(default_factory=list)
