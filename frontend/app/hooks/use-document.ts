@@ -117,8 +117,8 @@ export default function useDocument() {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {
-        const doc = createNodeFromContent(documentContent, editor.state.schema) as Node
-        editor.view.updateState(EditorState.create({ ...editor.state, doc }))
+        editor?.commands.setContent(documentContent, true)
+        editor?.view.updateState(EditorState.create(editor.state))
       }
 
       setDocumentStatus({ status: "loaded" })
@@ -182,7 +182,7 @@ export default function useDocument() {
     }
 
     // Only dispatch if editor view is available and id is assigned
-    if (editor.view && tr.docChanged) {
+    if (editor.view) {
       editor.view.dispatch(tr)
       // calling update here manually because editor events are not bound yet
       onEditorUpdate({ transaction: tr, editor })
