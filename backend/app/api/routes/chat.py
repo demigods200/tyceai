@@ -242,6 +242,8 @@ async def send_message(
             user_id=current_user.id,
             user_name=current_user.user_metadata.get("name"),
             db=AsyncSessionLocal(),
+            document_id=document_id,
+            document_path=document_path,
         )
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
@@ -308,8 +310,6 @@ async def send_message(
                                 if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
                                     # Modifying edit tool arguments here
                                     # adding document related details that doesn't need to be LLM-generated
-                                    message.parts[-1]["args"]["document_id"] = document_id
-                                    message.parts[-1]["args"]["document_path"] = document_path
                                     html_doc = None
                                     if document_context is not None:
                                         html_doc = html.fromstring(document_context)

@@ -5,7 +5,7 @@ from pydantic_ai import Agent, RunContext, Tool
 from pydantic_ai.models.openai import OpenAIResponsesModel
 
 from app.agent.context import Dependencies
-from app.agent.tools.edit import edit_tool
+from app.agent.tools.edit import edit_tool, prepare_edit_tool
 from app.agent.tools.search import search_tool
 from app.config import settings
 
@@ -15,7 +15,7 @@ agent = Agent(
     model_settings={"temperature": settings.TEMPERATURE},
     tools=[
         Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google"),
-        Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
+        Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google", prepare=prepare_edit_tool),
     ],
 )
 
@@ -41,5 +41,6 @@ def system_prompt(ctx: RunContext[Dependencies]) -> str:
         - NEVER output HTML, CSS or JSON.
         - NEVER use emojis. Be Professional
         - If user's wants to fill up any template use edit_tool for that
+        - When using edit_tool group edits by document_id. There should be only 1 tool call per document_id
         """
     ).strip()

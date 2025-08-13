@@ -8,3 +8,5 @@ class Dependencies:
     user_id: str
     user_name: str | None
     db: AsyncSession
+    document_id: str | None
+    document_path: str | None
