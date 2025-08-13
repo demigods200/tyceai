@@ -128,7 +128,7 @@ const nodeSerializer: NodeSerializer = {
 
         return {
           children: state.children,
-          shading: { color, fill, type: "solid" },
+          shading: { color, fill, type: "clear" },
           width: { type: "dxa", size: pxToTwips(width) },
           verticalAlign: "center",
           margins: {
