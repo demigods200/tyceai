@@ -580,10 +580,7 @@ Title:"""
     @staticmethod
     async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) -> Sequence[UserContent]:
         """Build a user message from a list of knowledge base documents, including images of PDFs."""
-        user_content: Sequence[UserContent] = []
-        user_content.append(
-            "Use these documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
-        )
+        user_contents: Sequence[UserContent] = []
 
         for doc in kb_docs.documents:
             file_path = doc.file_path
@@ -594,7 +591,7 @@ Title:"""
                     s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
 
-                    user_content.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
+                    user_contents.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
 
                     # stem, _ = file_name.rsplit(".", maxsplit=1)
                     # images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
@@ -604,13 +601,24 @@ Title:"""
                 except Exception as e:
                     logger.error(e, exc_info=True)
                     logger.error(f"Failed to process PDF document {file_path} from S3: {e}")
-                    user_content.append(f"{file_name} is similar but couldn't be processed")
+                    user_contents.append(f"{file_name} is similar but couldn't be processed")
                     _ = sentry_sdk.capture_exception(e)
             else:
-                doc_info = {"name": file_name, "summary": doc.summary, "chunks": doc.chunks}
-                user_content.append(format_as_xml(doc_info, root_tag="document"))
+                doc_info = {
+                    "document_id": doc.id,
+                    "file_path": file_path,
+                    "file_name": file_name,
+                    "summary": doc.summary,
+                    "chunks": doc.chunks,
+                }
+                user_contents.append(format_as_xml(doc_info, root_tag="document"))
 
-        return user_content
+        user_contents.append(
+            f"Use these documents to answer the user's query/question. Note that the retrieved documents could be incomplete as they are searched using hybrid search RAG system that can retrieve chunks from a document. You should also use previous messages of the conversation to get more context about the user's query/question."
+            "When generating a response, add in-line references (aka citations) to the original documents. Use double-bracket format ` [[document_id:chunk_index]]` to reference the original document and chunk index. Use chunk_index only for the Tyce documents that end with extension `.tc`, all other files should just have the document_id [[document_id]], note if there are multiple chunks that you want to reference then use separate references for each chunk. The inline reference should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline reference at the end of that sentence. DO NOT mention chunk_index or document_id anywhere else in the response except the references."
+        )
+
+        return user_contents
 
     def attachments_to_content(self, urls: list[str]) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []

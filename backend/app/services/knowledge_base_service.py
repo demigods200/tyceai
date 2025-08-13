@@ -242,7 +242,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             if chunk and chunk.strip():
                 try:
                     chunk_context = await self.get_chunk_context(summary, chunk)
-                    contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
+                    contextualized_chunk = f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
                     contextualized_chunks.append(contextualized_chunk)
                 except Exception as e:
                     logger.warning(f"Failed to contextualize chunk: {e}")
@@ -722,13 +722,16 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 <query>
 {{ query }}
 </query>
-I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and <chunk_content>...</chunk_content>. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and actual chunk content from the document as <content>...</content>. Each chunk is prefixed with <chunk_index>X</chunk_index> where X is the index of the chunk in the original document, which starts from 0 and indicates the order and position of the chunk within the original full document. Chunks are approximately of size {{num_chunk_sentences}} sentences.
+
+I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
 
         prompt = prompt_template.render(
             documents=documents,
             query=query_text,
+            num_chunk_sentences=self.file_extraction.num_chunk_sentences,
         )
 
         # TODO: restrict the context window size
@@ -917,9 +920,12 @@ I provided you with documents that have summaries and individual chunks from an 
                     "max_score": row.doc_score,
                 }
 
-            # Add chunk content if it exists (PDF chunks might not have content)
+            # Add chunk content with chunk_index if it exists (PDF chunks might not have content)
             if row.content:
-                documents_map[doc_id]["chunks"].append(row.content)
+                chunk_with_index = (
+                    f"<chunk_index>{row.chunk_index}</chunk_index>\n" f"<chunk_content>{row.content}</chunk_content>"
+                )
+                documents_map[doc_id]["chunks"].append(chunk_with_index)
 
         documents_list = list(documents_map.values())
         return documents_list
