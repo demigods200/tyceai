@@ -52,6 +52,11 @@ class lvl(WordNSElement):
         "upperRoman": "upper-roman",
     }
 
+    format_text_map: dict[str, str] = {
+        "o": "circle",
+        "": "square",
+    }
+
     @property
     def start(self):
         val: list[str] = self.xpath("w:start/@w:val", namespaces=namespaces)
@@ -62,11 +67,14 @@ class lvl(WordNSElement):
     @property
     def format(self):
         fmt = self.numFmt.attrib.get(f"{{{w}}}val", "")
-        return self.format_map.get(fmt, "disc")
+        format = self.format_map.get(fmt, "disc")
+        if format == "disc" and self.format_text:
+            return self.format_text_map.get(self.format_text, "disc")
+        return format
 
     @property
     def type(self):
-        if self.format == "disc":
+        if self.format == "disc" or self.format in self.format_text_map.values():
             return "bullet"
         return "ordered"
 

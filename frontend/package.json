@@ -11,7 +11,8 @@
     "lint:fix": "oxlint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "playwright test"
+    "test": "playwright test",
+    "validate:docx": "ooxml-validate"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.7.1",
@@ -109,6 +110,7 @@
   },
   "devDependencies": {
     "@ianvs/prettier-plugin-sort-imports": "^4.4.2",
+    "@ooxml-tools/validate": "^0.2.4",
     "@playwright/test": "^1.54.1",
     "@react-router/dev": "^7.5.3",
     "@tailwindcss/vite": "^4.1.4",
