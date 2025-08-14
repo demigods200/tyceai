@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/react"
 
-import { pxToPoints } from "@/lib/docx/utils"
+import { convertUnits } from "@/lib/docx/utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -50,11 +50,8 @@ const FontSize = Extension.create({
                 return this.parseHTML?.(element.parentElement)
               }
 
-              if (fontSize.endsWith("px")) {
-                return Math.round(pxToPoints(parseInt(fontSize)))
-              }
-
-              return parseInt(fontSize)
+              const size = convertUnits(fontSize, "pt")
+              return size && Math.round(size)
             },
             renderHTML: (attributes) => {
               if (!attributes.fontSize) {
