@@ -3,7 +3,7 @@ import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useTabs from "@/hooks/use-tabs"
-import { IconDownload, IconFile, IconLoader2, IconPlus } from "@tabler/icons-react"
+import { IconDownload, IconFile, IconFiles, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
@@ -72,7 +72,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="cursor-pointer" asChild>
-        <Button variant="link" className="px-4 py-0 mt-1 h-max [&_svg]:size-4 text-gray-500">
+        <Button variant="link" className="px-4 mt-2 h-max [&_svg]:size-5 font-semibold text-gray-500">
           {/* <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:grayscale">
             {sources.map((document) => (
               <div className="p-1 rounded-full border">
@@ -80,6 +80,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
               </div>
             ))}
           </div> */}
+          <IconFiles />
           Sources
         </Button>
       </DialogTrigger>
