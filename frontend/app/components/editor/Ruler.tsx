@@ -1,8 +1,8 @@
 import { useRef } from "react"
 import { IconCaretUpFilled } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
-import { cmToPixels, cmToPoints, ptToCentimeters, ptToPixels, pxToCentimeters, pxToPoints } from "@/lib/docx/utils"
+import { cmToPixels, cmToPoints, ptToPixels, pxToCentimeters, pxToPoints } from "@/lib/docx/utils"
 import { cn } from "@/lib/utils"
 import { Separator } from "../ui/separator"
 
@@ -12,31 +12,48 @@ export default function Ruler() {
   const rightRef = useRef<HTMLDivElement>(null)
   const hangingRef = useRef<HTMLDivElement>(null)
 
+  const { pageWidth, marginLeft, marginRight, firstLineIndent, leftIndent, rightIndent, isTable } = useEditorState({
+    editor,
+    selector({ editor }) {
+      if (!editor) {
+        return { firstLineIndent: 0, leftIndent: 0, rightIndent: 0 }
+      }
+      const { $anchor } = editor.state.selection
+      const node = $anchor.node($anchor.depth)
+      const parentNode = $anchor.node($anchor.depth - 1)
+
+      // do not allow changing indentation if inside table
+      const isTable = editor.isActive("table")
+
+      const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
+      let firstLineIndent = 0,
+        leftIndent = 0,
+        rightIndent = 0 // in pts
+
+      if (["paragraph", "heading"].includes(node.type.name)) {
+        ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
+        // for paragraph and heading firstLineIndent is relative to leftIndent
+        firstLineIndent += leftIndent
+      }
+
+      if (parentNode?.type.name === "listItem") {
+        // list items needs special care for first line and left indent
+        ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
+      }
+      return {
+        pageWidth,
+        marginLeft,
+        marginRight,
+        leftIndent,
+        firstLineIndent,
+        rightIndent,
+        isTable,
+      }
+    },
+  }) ?? { firstLineIndent: 0, rightIndent: 0, leftIndent: 0 }
+
   if (!editor) {
     return null
-  }
-
-  const { $anchor } = editor.state.selection
-  const node = $anchor.node($anchor.depth)
-  const parentNode = $anchor.node($anchor.depth - 1)
-
-  // do not allow changing indentation if inside table
-  const isTable = editor.isActive("table")
-
-  const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
-  let firstLineIndent = 0,
-    leftIndent = 0,
-    rightIndent = 0 // in pts
-
-  if (["paragraph", "heading"].includes(node.type.name)) {
-    ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
-    // for paragraph and heading firstLineIndent is relative to leftIndent
-    firstLineIndent += leftIndent
-  }
-
-  if (parentNode?.type.name === "listItem") {
-    // list items needs special care for first line and left indent
-    ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
   }
 
   // We increment by 0.25
@@ -111,6 +128,10 @@ export default function Ruler() {
                 document.body.style.cursor = ""
                 if (editor.isEditable) {
                   let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
+
+                  const { $anchor } = editor.state.selection
+                  const parentNode = $anchor.node($anchor.depth - 1)
+
                   if (parentNode?.type.name === "listItem") {
                     newIndent -= firstLineIndent - parentNode.attrs.firstLineIndent
                   } else {
@@ -158,6 +179,10 @@ export default function Ruler() {
                 newPosition = cmToPixels(tempPos) + 2
                 // when adjusting left indent you also need to update first line indent
                 hangingNewPos = cmToPixels(Math.max(0, toStopPoint(startHanging) + deltaX)) + 2
+
+                const { $anchor } = editor.state.selection
+                const parentNode = $anchor.node($anchor.depth - 1)
+
                 if (parentNode?.type.name === "listItem") {
                   hangingNewPos = newPosition - ptToPixels(leftIndent) + ptToPixels(firstLineIndent)
                 }
@@ -172,6 +197,10 @@ export default function Ruler() {
                 if (editor.isEditable) {
                   let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
                   let hangingPos: number | undefined = undefined
+
+                  const { $anchor } = editor.state.selection
+                  const parentNode = $anchor.node($anchor.depth - 1)
+
                   if (parentNode?.type.name === "listItem") {
                     newIndent -= leftIndent - parentNode.attrs.leftIndent
                     hangingPos = pxToPoints(hangingNewPos) - cmToPoints(marginLeft)

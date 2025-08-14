@@ -1,4 +1,4 @@
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Button } from "@/components/ui/button"
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -7,7 +7,13 @@ import { Label } from "@/components/ui/label"
 
 export default function PageSetup() {
   const { editor } = useCurrentEditor()
-  const defaultValues = editor?.getAttributes("page") ?? {}
+  const defaultValues =
+    useEditorState({
+      editor,
+      selector({ editor }) {
+        return editor?.getAttributes("page") ?? {}
+      },
+    }) ?? {}
 
   return (
     <form

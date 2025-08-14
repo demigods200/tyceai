@@ -1,8 +1,10 @@
+import { useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useTabs from "@/hooks/use-tabs"
 import { useTabStore } from "@/stores/tab-store"
 import type { ChatEdit } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
+import type { NodePos } from "@tiptap/core"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
@@ -34,6 +36,12 @@ export default function EditToolV2({
   const { currentTab, tabs } = useTabStore()
   const { openById, openNewTab, switchTab } = useTabs()
   let fileName = document_path?.split("/").at(-1) ?? "New Document.tc"
+  const [pendingEdits, setPendingEdits] = useState<NodePos[]>([])
+
+  editor?.on("update", ({ editor }) => {
+    const edits = editor.$doc.querySelectorAll("AIEdit")
+    setPendingEdits(edits)
+  })
 
   function openOrSwitchTab() {
     // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
@@ -123,6 +131,7 @@ export default function EditToolV2({
           id="apply-edits-button"
           className="ml-auto"
           variant="primary"
+          disabled={pendingEdits.length > 0}
           onClick={() => {
             openOrSwitchTab()
             // wait for editor to be available and document to be loaded
