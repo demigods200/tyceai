@@ -24,6 +24,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(nullable=False)
     name: Mapped[str] = mapped_column(nullable=True)
     stripe_customer_id: Mapped[str] = mapped_column(nullable=True)
+    promo_code: Mapped[str] = mapped_column(nullable=True)
 
 
 class FileImportProgress(Base):
