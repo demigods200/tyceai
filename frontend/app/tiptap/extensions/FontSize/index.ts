@@ -1,5 +1,7 @@
 import { Extension } from "@tiptap/react"
 
+import { pxToPoints } from "@/lib/docx/utils"
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     fontSize: {
@@ -40,8 +42,20 @@ const FontSize = Extension.create({
         types: this.options.types,
         attributes: {
           fontSize: {
-            default: 12,
-            parseHTML: (element) => parseInt(element.style.fontSize),
+            default: null,
+            parseHTML(element) {
+              const fontSize = element.style.fontSize
+
+              if (!fontSize && element.parentElement) {
+                return this.parseHTML?.(element.parentElement)
+              }
+
+              if (fontSize.endsWith("px")) {
+                return Math.round(pxToPoints(parseInt(fontSize)))
+              }
+
+              return parseInt(fontSize)
+            },
             renderHTML: (attributes) => {
               if (!attributes.fontSize) {
                 return {}
@@ -49,19 +63,6 @@ const FontSize = Extension.create({
 
               return {
                 style: `font-size: ${attributes.fontSize}pt`,
-              }
-            },
-          },
-          fontFamily: {
-            default: null,
-            parseHTML: (element) => element.style.fontFamily,
-            renderHTML: (attributes) => {
-              if (!attributes.fontFamily) {
-                return {}
-              }
-
-              return {
-                style: `font-family: ${attributes.fontFamily}`,
               }
             },
           },

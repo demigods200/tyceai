@@ -1,11 +1,10 @@
-import { DOMSerializer } from "@tiptap/pm/model"
-import { CellSelection } from "@tiptap/pm/tables"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
 import { useNavigate, useSearchParams } from "react-router"
 
 import IconMessageSparkle from "@/components/icons/IconMessageSparkle"
 import { Button } from "@/components/ui/button"
 import { ptToPixels } from "@/lib/docx/utils"
+import { getSelectedHTML } from "@/lib/tiptap"
 
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()
@@ -49,25 +48,11 @@ export default function BubbleMenu() {
           size="sm"
           className="text-primary [&_svg]:size-5 px-3 hover:text-primary z-10"
           onClick={() => {
-            const serializer = DOMSerializer.fromSchema(editor.schema)
             const { to } = editor.state.selection
-            const slice = editor.state.selection.content()
-            const context = serializer.serializeFragment(slice.content, { document })
             const documentId = searchParams.get("documentId")
             const event = new CustomEvent("inlinecontext", {
-              detail: { documentId, context: context.firstElementChild?.getHTML() },
+              detail: { documentId, context: getSelectedHTML(editor) },
             })
-            if (editor.state.selection instanceof CellSelection) {
-              const elem = document.createElement("div")
-              const table = document.createElement("table")
-              table.append(context)
-              elem.append(table)
-              if (table.firstElementChild?.tagName.toLowerCase() !== "table") {
-                event.detail.context = elem.firstElementChild?.outerHTML
-              } else {
-                event.detail.context = elem.firstElementChild?.getHTML()
-              }
-            }
             editor.chain().focus().setTextSelection(to).run()
             const params = new URLSearchParams(searchParams.toString())
             if (params.get("mode") === "editor") {
