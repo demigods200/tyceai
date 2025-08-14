@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useTabs from "@/hooks/use-tabs"
 import { useTabStore } from "@/stores/tab-store"
@@ -41,10 +41,16 @@ export default function EditToolV2({
   const [pendingEdits, setPendingEdits] = useState<NodePos[]>([])
   const [showTip, setShowTip] = useState(false)
 
-  editor?.on("update", ({ editor }) => {
-    const edits = editor.$doc.querySelectorAll("AIEdit")
-    setPendingEdits(edits)
-  })
+  useEffect(() => {
+    editor?.on("update", ({ editor }) => {
+      const edits = editor.$doc.querySelectorAll("AIEdit")
+      setPendingEdits(edits)
+    })
+
+    return () => {
+      editor?.off("update")
+    }
+  }, [editor])
 
   function openOrSwitchTab() {
     // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
