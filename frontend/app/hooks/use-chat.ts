@@ -1,10 +1,12 @@
 import { useRef, useState } from "react"
-import type { ChatMessage } from "@/types/chat"
+import { PaymentError } from "@/errors/chat-errors"
+import type { AgentMode, AgentTool, ChatMessage, UserMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "react-router"
 
+import type { ModelMessage } from "@/components/chat/pydantic-message/types"
 import { applyPatch } from "@/lib/jsonpatch"
 import { createClient } from "@/lib/supabase/client"
 
@@ -28,15 +30,19 @@ export function useChat() {
     }
   }
 
-  function addError(chatId: string, code: number, message: string) {
+  function addError(chatId: string, error: Error) {
     // Instead of updating the user message, add a new error message
-    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) =>
+    queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (old = []) =>
       old.concat({
         id: crypto.randomUUID(),
-        role: "error",
-        error_code: code,
-        error_message: message,
-        content: "",
+        kind: "request",
+        parts: [
+          {
+            part_kind: "error",
+            timestamp: Date.now(),
+            content: error,
+          },
+        ],
       }),
     )
   }
@@ -46,18 +52,27 @@ export function useChat() {
     controller.current.abort()
   }
 
-  const sendMessage = async (
-    chatId: string,
-    message: ChatMessage,
-    toolChoice: "auto" | "none" | "edit" | "search" = "auto",
-  ) => {
+  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, toolChoices: Array<AgentTool>) => {
     setLoading(true)
     controller.current = new AbortController()
 
     // Cancel the query so it doesn't overwrite the data
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
     // Add the user message to the conversation history
-    queryClient.setQueryData<ChatMessage[]>(["chat", chatId], (old = []) => old.concat(message))
+    queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (old = []) =>
+      old.concat({
+        ...message,
+        id: crypto.randomUUID(),
+        kind: "request",
+        parts: [
+          {
+            part_kind: "user-prompt",
+            timestamp: Date.now(),
+            content: message.content,
+          },
+        ],
+      }),
+    )
     setTimeout(() => {
       const userNodes = document.querySelectorAll("[data-type='user']")
       const lastUserNode = userNodes.item(userNodes.length - 1)
@@ -74,7 +89,10 @@ export function useChat() {
     }
 
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
-    url.searchParams.set("tool_choice", toolChoice)
+    url.searchParams.set("mode", mode)
+    for (const choice of toolChoices) {
+      url.searchParams.append("tool_choice", choice)
+    }
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source
@@ -97,8 +115,7 @@ export function useChat() {
         }
 
         if (response.status === 402) {
-          const data = await response.json()
-          addError(chatId, response.status, data.detail)
+          addError(chatId, new PaymentError())
         }
 
         if (!response.ok) {
@@ -111,13 +128,13 @@ export function useChat() {
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
-          const error: { status: number; message: string } = JSON.parse(message.data)
-          addError(chatId, error.status, "Something went wrong while generating your response. Try again.")
+          addError(chatId, new Error("Something went wrong while generating your response. Try again."))
         }
       },
       onerror(err) {
         Sentry.captureException(err)
-        addError(chatId, -0, "There was an error with your request. Try again.")
+        addError(chatId, new Error("There was an error with your request. Try again."))
+        stopGeneration()
         throw err
       },
       onclose() {

@@ -1,0 +1,766 @@
+import logging
+from typing import TYPE_CHECKING, Literal, override
+
+from lxml.objectify import ObjectifiedElement
+
+from app.models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
+from app.models.tiptap.node import (
+    Block,
+    BlockStyleAttrs,
+    Document,
+    HardBreak,
+    Heading,
+    ListItem,
+    Page,
+    Paragraph,
+    Table,
+    TableCell,
+    TableCellAttr,
+    TableRow,
+    Text,
+)
+from app.services.document_parser.registry import WordNSElement, namespaces, w, word_element
+from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
+
+if TYPE_CHECKING:
+    from app.services.document_parser.parser import DocumentContext
+
+logger = logging.getLogger(__name__)
+
+
+@word_element
+class document(WordNSElement):
+    """
+    Document
+    http://officeopenxml.com/WPdocument.php
+    """
+
+    @property
+    def children(self) -> list["body"]:
+        return self.getchildren()
+
+    @override
+    def to_tiptap(self, context: "DocumentContext") -> Document:
+        document = Document()
+        for child in self.children:
+            try:
+                document.content.append(child.to_tiptap(context))
+            except NotImplementedError as e:
+                logger.warning(e, exc_info=True)
+        document.normalize_indentation()
+        return document
+
+
+@word_element
+class body(WordNSElement):
+    """
+    Body
+    http://officeopenxml.com/WPdocument.php
+    """
+
+    @property
+    def children(self) -> list["p | tbl | sdt"]:
+        return list(filter(lambda x: not isinstance(x, sectPr), self.getchildren()))
+
+    @property
+    def properties(self):
+        assert isinstance(self.sectPr, sectPr)
+        return self.sectPr
+
+    @override
+    def to_tiptap(self, context: "DocumentContext") -> Page:
+        attrs = self.properties.to_tiptap(context)
+        page = Page(attrs=attrs)
+        for child in self.children:
+            if not isinstance(child, (p, tbl, sdt)):
+                continue
+            if node := child.to_tiptap(context):
+                if isinstance(node, list):
+                    page.content.extend(node)
+                elif isinstance(node, ListItem):
+                    assert isinstance(child.properties, pPr) and child.properties.list is not None
+                    num_id = child.properties.list.num_id
+                    level = child.properties.list.level
+                    context.handle_list_item(num_id, level, node, page)
+                else:
+                    context.clear_list_cache(None)
+                    page.content.append(node)
+        return page
+
+
+@word_element
+class p(WordNSElement):
+    """
+    Paragraph
+    http://officeopenxml.com/WPparagraph.php
+    """
+
+    @property
+    def children(self) -> list["r | hyperlink"]:
+        runs = list(filter(lambda x: x.__class__.__name__ in {"r", "hyperlink"}, self.getchildren()))
+        return runs
+
+    @property
+    def properties(self):
+        if hasattr(self, "pPr"):
+            assert isinstance(self.pPr, pPr)
+            return self.pPr
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        attrs = BlockStyleAttrs()
+        if self.properties is not None:
+            if self.properties.list is not None:
+                # Ignore default paragraph properties for list items
+                context.no_defaults = True
+            attrs = self.properties.to_tiptap(context)
+            context.no_defaults = False
+        elif hasattr(context.styles, "paragraph_defaults"):
+            attrs = context.styles.paragraph_defaults.to_tiptap(context)
+            if context.no_defaults:
+                attrs.afterSpacing = 0
+                attrs.lineSpacing = 1
+        node = Paragraph(attrs=attrs)
+        if self.properties is not None:
+            if level := self.properties.heading_level:
+                heading_attrs = Heading.Attrs.from_(attrs, level=level)
+                node = Heading(attrs=heading_attrs)
+        for idx, run in enumerate(self.children):
+            line_break = run.has_line_break
+            if line_break == "before":
+                node.content.append(HardBreak())
+            if text := run.to_tiptap(context):
+                node.content.append(text)
+            if line_break == "after" and idx != len(self.children) - 1:
+                node.content.append(HardBreak())
+
+        if self.properties is not None and self.properties.list is not None:
+            paragraph = Paragraph(content=node.content)
+            list_attrs = ListItem.Attrs.from_(attrs)
+            if list_attrs.firstLineIndent:
+                list_attrs.absoluteFirstLineIndent = (list_attrs.leftIndent or 0) + list_attrs.firstLineIndent
+            return ListItem(attrs=list_attrs, content=[paragraph])
+        return node
+
+
+@word_element("pPr")
+class pPr(WordNSElement):
+    """
+    Paragraph Properties
+    http://officeopenxml.com/WPparagraphProperties.php
+    """
+
+    text_align_map: dict[str, str] = {
+        "start": "left",
+        "end": "right",
+        "both": "justify",
+        "distribute": "justify",
+    }
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        attrs = BlockStyleAttrs(
+            textAlign=self.text_align,
+            afterSpacing=self.after_spacing,
+            beforeSpacing=self.before_spacing,
+            lineSpacing=self.line_spacing,
+            leftIndent=self.left_indent,
+            rightIndent=self.right_indent,
+            firstLineIndent=self.first_line_indent,
+        )
+
+        if context.merge_styles:
+            # Merge styles in following order:
+            # doc defaults > predefined > local paragraph > local run
+            context.merge_styles = False
+            default_styles = BlockStyleAttrs()
+            if hasattr(context.styles, "paragraph_defaults"):
+                default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+                if context.no_defaults:
+                    # Word doesn't care about default after spacing / line spacing if it's inside table cell
+                    # So we shouldn't as well :)
+                    default_styles.afterSpacing = self.after_spacing or 0
+                    default_styles.lineSpacing = self.line_spacing or 1
+
+            if hasattr(context.styles, "run_defaults"):
+                default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
+            style = context.styles.get_by_id(self.style)
+            if style is not None:
+                if style.paragraph is not None:
+                    default_styles.merge_with(style.paragraph.to_tiptap(context))
+                if style.run is not None:
+                    default_styles.merge_with(style.run.to_tiptap(context).attrs)
+            context.merge_styles = True
+            default_styles.merge_with(attrs)
+            attrs = default_styles
+
+        if self.run is not None:
+            run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
+            attrs.merge_with(run_attrs)
+
+        return attrs
+
+    @property
+    def style(self):
+        if hasattr(self, "pStyle"):
+            return self.pStyle.attrib.get(f"{{{w}}}val", "Normal")
+        return "Normal"
+
+    @property
+    def heading_level(self) -> Literal[1, 2, 3, 4, 5, 6] | None:
+        if style := self.style:
+            if style.startswith("Heading"):
+                return int(style.replace("Heading", "") or "1")
+
+    @property
+    def indentation(self):
+        if hasattr(self, "ind"):
+            return self.ind
+
+    @property
+    def left_indent(self):
+        if self.indentation is not None:
+            left_indent = self.indentation.attrib.get(f"{{{w}}}left")
+            if not left_indent:
+                left_indent = self.indentation.attrib.get(f"{{{w}}}start")
+            if left_indent:
+                return twips_to_pt(float(left_indent))
+
+    @property
+    def right_indent(self):
+        if self.indentation is not None:
+            right_indent = self.indentation.attrib.get(f"{{{w}}}right")
+            if not right_indent:
+                right_indent = self.indentation.attrib.get(f"{{{w}}}end")
+            if right_indent:
+                return twips_to_pt(float(right_indent))
+
+    @property
+    def first_line_indent(self):
+        # TODO: Maybe count tabs as first_line_indent?
+        # More Info: http://officeopenxml.com/WPtab.php
+        if self.indentation is not None:
+            first_line_indent = self.indentation.attrib.get(f"{{{w}}}hanging")
+            if first_line_indent:
+                first_line_indent = "-" + first_line_indent
+            if not first_line_indent:
+                first_line_indent = self.indentation.attrib.get(f"{{{w}}}firstLine")
+            if first_line_indent:
+                return twips_to_pt(float(first_line_indent))
+
+    @property
+    def text_align(self) -> Literal["left", "right", "center", "justify"] | None:
+        if hasattr(self, "jc"):
+            val = self.jc.attrib.get(f"{{{w}}}val")
+            if not val:
+                return None
+            return self.text_align_map.get(val, val)
+        else:
+            return None
+
+    @property
+    def before_spacing(self):
+        if hasattr(self, "spacing"):
+            before = self.spacing.attrib.get(f"{{{w}}}before", "0")
+            return twips_to_pt(float(before))
+
+    @property
+    def after_spacing(self):
+        if hasattr(self, "spacing"):
+            after = self.spacing.attrib.get(f"{{{w}}}after", "0")
+            return twips_to_pt(float(after))
+
+    @property
+    def line_spacing(self):
+        if hasattr(self, "spacing"):
+            line = self.spacing.attrib.get(f"{{{w}}}line")
+            line_rule = self.spacing.attrib.get(f"{{{w}}}lineRule", "auto")
+            if not line:
+                return None
+            if line_rule == "auto":
+                return round(float(line) / 240, 2)
+
+    @property
+    def list(self):
+        if hasattr(self, "numPr"):
+            assert isinstance(self.numPr, numPr)
+            return self.numPr
+
+    @property
+    def run(self):
+        if hasattr(self, "rPr"):
+            assert isinstance(self.rPr, rPr)
+            return self.rPr
+
+
+@word_element
+class sectPr(WordNSElement):
+    """
+    Section Properties
+    http://officeopenxml.com/WPsection.php
+    """
+
+    @override
+    def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
+        attrs = Page.Attrs()
+        if hasattr(self, "pgMar"):
+            margin_top = self.pgMar.get(f"{{{w}}}top", "0")
+            attrs.marginTop = twips_to_centimeters(float(margin_top))
+            margin_right = self.pgMar.get(f"{{{w}}}right", "0")
+            attrs.marginRight = twips_to_centimeters(float(margin_right))
+            margin_bottom = self.pgMar.get(f"{{{w}}}bottom", "0")
+            attrs.marginBottom = twips_to_centimeters(float(margin_bottom))
+            margin_left = self.pgMar.get(f"{{{w}}}left", "0")
+            attrs.marginLeft = twips_to_centimeters(float(margin_left))
+
+        if hasattr(self, "pgSz"):
+            page_width = self.pgSz.get(f"{{{w}}}w", "0")
+            attrs.pageWidth = twips_to_centimeters(float(page_width))
+            page_height = self.pgSz.get(f"{{{w}}}h", "0")
+            attrs.pageHeight = twips_to_centimeters(float(page_height))
+        return attrs
+
+
+@word_element
+class tbl(WordNSElement):
+    """
+    Table
+    http://officeopenxml.com/WPtable.php
+    """
+
+    @property
+    def rows(self) -> list["tr"]:
+        return filter(lambda x: isinstance(x, tr), self.getchildren())
+
+    @property
+    def table_grid(self) -> list[int]:
+        def grid_col_to_pixels(x: str) -> int:
+            return round(twips_to_pixels(float(x)))
+
+        return list(map(grid_col_to_pixels, self.xpath("w:tblGrid/w:gridCol/@w:w", namespaces=namespaces)))
+
+    @property
+    def properties(self):
+        if hasattr(self, "tblPr"):
+            assert isinstance(self.tblPr, tblPr)
+            return self.tblPr
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        table = Table()
+        context.table_grid = self.table_grid
+        for row in self.rows:
+            table.content.append(row.to_tiptap(context))
+        context.table_grid = None
+        return table
+
+
+@word_element
+class tblPr(WordNSElement):
+    @property
+    def width(self):
+        if not hasattr(self, "tblW"):
+            return
+        value = self.tblW.attrib.get(f"{{{w}}}w", "0")
+        if value.endswith("%"):
+            return value
+        value_type = self.tblW.attrib.get(f"{{{w}}}type", "")
+        match value_type:
+            case "pct":
+                return f"{float(value) / 50}%"
+            case "dxa":
+                return twips_to_pixels(float(value))
+            case _:
+                pass
+
+    @property
+    def look(self):
+        """
+        <w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="1" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>
+        """
+        # NOTE: don't where this can be used right now. Properly parse it later
+        if not hasattr(self, "tblLook"):
+            return
+        return {
+            "first_row": False,
+            "last_row": False,
+            "first_column": False,
+            "last_column": False,
+            "no_horizontal_banding": False,
+            "no_vertical_banding": False,
+        }
+
+    @property
+    def cell_margin(self):
+        if hasattr(self, "tblCellMar"):
+            return self.tblCellMar
+
+    @property
+    def left_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "left"):
+            return
+        return twips_to_pixels(float(self.cell_margin.left.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def right_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "right"):
+            return
+        return twips_to_pixels(float(self.cell_margin.right.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def top_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "top"):
+            return
+        return twips_to_pixels(float(self.cell_margin.top.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def bottom_margin(self):
+        if not hasattr(self, "cell_margin") or not self.cell_margin:
+            return
+        if not hasattr(self.cell_margin, "bottom"):
+            return
+        return twips_to_pixels(float(self.cell_margin.bottom.attrib.get(f"{{{w}}}w", "0")))
+
+    @property
+    def style(self):
+        if hasattr(self, "tblStyle"):
+            return self.tblStyle.attrib.get(f"{{{w}}}val", "Normal")
+        return "Normal"
+
+
+@word_element
+class tr(WordNSElement):
+    """
+    Table Row
+    http://officeopenxml.com/WPtableRow.php
+    """
+
+    @property
+    def cells(self) -> list["tc"]:
+        return filter(lambda x: isinstance(x, tc), self.getchildren())
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        table_row = TableRow()
+        for idx, cell in enumerate(self.cells):
+            node = cell.to_tiptap(context)
+            if context.table_grid:
+                node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
+            table_row.content.append(node)
+        return table_row
+
+
+@word_element
+class tc(WordNSElement):
+    """
+    Table Cell
+    http://officeopenxml.com/WPtableCell.php
+    """
+
+    @property
+    def properties(self):
+        assert isinstance(self.tcPr, tcPr)
+        return self.tcPr
+
+    @property
+    def paragraphs(self) -> list[p]:
+        return self.xpath("w:p", namespaces=namespaces)  # pyright: ignore[reportAny]
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        attrs = self.properties.to_tiptap(context)
+        table_cell = TableCell(attrs=attrs)
+        context.no_defaults = True
+        if not hasattr(self, "paragraphs"):
+            return table_cell
+        for paragraph in self.paragraphs:
+            node = paragraph.to_tiptap(context)
+            if isinstance(node, ListItem):
+                assert isinstance(paragraph.properties, pPr) and paragraph.properties.list is not None
+                num_id = paragraph.properties.list.num_id
+                level = paragraph.properties.list.level
+                context.handle_list_item(num_id, level, node, table_cell)
+            else:
+                table_cell.content.append(node)
+        context.no_defaults = False
+        return table_cell
+
+
+@word_element
+class tcPr(WordNSElement):
+    """
+    Table Cell Properties
+    http://officeopenxml.com/WPtableCellProperties.php
+    """
+
+    @property
+    def colspan(self):
+        colspan = "1"
+        if hasattr(self, "gridSpan"):
+            colspan = self.gridSpan.attrib.get(f"{{{w}}}val", "1")
+        return int(colspan)
+
+    @property
+    def rowspan(self):
+        # TODO
+        """use [vMerge](http://officeopenxml.com/WPtableGrid.php) later to calculate somehow"""
+        return 1
+
+    @property
+    def width(self):
+        """It can be either % or pt"""
+        if hasattr(self, "tcW"):
+            value = self.tcW.attrib.get(f"{{{w}}}w")
+            if not value or value.endswith("%"):
+                return value
+            value_type = self.tcW.attrib.get(f"{{{w}}}type")
+            if value_type == "dxa":
+                return int(value) / 20
+            if value_type == "pct":
+                return f"{int(value) / 50}%"
+
+    @property
+    def color(self):
+        if not hasattr(self, "shd"):
+            return
+        value = self.shd.attrib.get(f"{{{w}}}color", "auto")
+        if value == "auto":
+            return None
+        return "#" + value
+        # <w:shd w:val="clear" w:color="auto" w:fill="D9D9D9" w:themeFill="background1" w:themeFillShade="D9"/>
+
+    @property
+    def background(self):
+        if not hasattr(self, "shd"):
+            return
+        value = self.shd.attrib.get(f"{{{w}}}fill", "auto")
+        if value == "auto":
+            return None
+        return "#" + value
+
+    @property
+    def vertical_align(self):
+        """It can be top, center or bottom"""
+        if hasattr(self, "vAlign"):
+            return self.vAlign.attrib.get(f"{{{w}}}val")
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        return TableCellAttr(colspan=self.colspan, rowspan=self.rowspan, background=self.background, color=self.color)
+
+
+@word_element
+class sdt(WordNSElement):
+    """https://learn.microsoft.com/en-us/office/dev/add-ins/word/create-better-add-ins-for-word-with-office-open-xml#work-with-content-controls"""
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        tiptap: list[Block] = []
+        for node in self.sdtContent.getchildren():
+            assert isinstance(node, WordNSElement)
+            if tiptap_node := node.to_tiptap(context):
+                tiptap.append(tiptap_node)
+        return tiptap
+
+
+@word_element
+class numPr(WordNSElement):
+    """
+    Numbering Properties
+    """
+
+    @property
+    def level(self):
+        lvl = self.ilvl.attrib.get(f"{{{w}}}val")
+        assert lvl is not None
+        return int(lvl)
+
+    @property
+    def num_id(self):
+        num_id = self.numId.attrib.get(f"{{{w}}}val")
+        assert num_id is not None
+        return int(num_id)
+
+
+@word_element
+class r(WordNSElement):
+    """
+    Run
+    http://officeopenxml.com/WPtext.php
+    """
+
+    @property
+    def properties(self):
+        if hasattr(self, "rPr"):
+            assert isinstance(self.rPr, rPr)
+            return self.rPr
+
+    @property
+    def style(self) -> str | None:
+        style = self.xpath("../w:pPr/w:pStyle/@w:val", namespaces=namespaces)
+        if style:
+            return style[0]
+        return "Normal"
+
+    @property
+    def has_line_break(self):
+        if not hasattr(self, "br"):
+            return
+        after = self.xpath('*[last()][name()="w:br"]')
+        if after:
+            return "after"
+        else:
+            return "before"
+
+    @property
+    def text_parts(self) -> list[ObjectifiedElement]:
+        text_parts = self.xpath("w:t", namespaces=namespaces)
+        return text_parts
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        marks: set[Marks] = set()
+        text = ""
+        text_style = TextStyle()
+        if self.style:
+            default_styles = context.styles.get_by_id(self.style)
+            if default_styles is not None and default_styles.run is not None:
+                marks = marks.union(default_styles.run.tiptap_marks)
+                text_style.attrs.merge_with(default_styles.run.to_tiptap(context).attrs)
+        if self.properties is not None:
+            marks = marks.union(self.properties.tiptap_marks.copy())
+            text_style.attrs.merge_with(self.properties.to_tiptap(context).attrs)
+        marks.add(text_style)
+        if self.text_parts:
+            for part in self.text_parts:
+                # TODO: get tab and count it as spacing
+                text += part.text or ""
+        if text:
+            text = Text(text=text, marks=list(marks))
+            return text
+
+
+@word_element
+class hyperlink(WordNSElement):
+    """
+    Link
+    http://officeopenxml.com/WPtext.php
+    """
+
+    @property
+    def has_line_break(self):
+        if not hasattr(self, "br"):
+            return
+        after = self.xpath('*[last()][name()="w:br"]')
+        if after:
+            return "after"
+        else:
+            return "before"
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        link_mark = Link()
+        assert isinstance(self.r, r)
+        text = self.r.to_tiptap(context)
+        if text is not None:
+            text.marks.append(link_mark)
+            return text
+
+
+@word_element
+class rPr(WordNSElement):
+    """
+    Run Properties
+    http://officeopenxml.com/WPtextFormatting.php
+    """
+
+    @property
+    def family(self):
+        if hasattr(self, "rFonts"):
+            family = self.rFonts.attrib.get(f"{{{w}}}ascii")
+            if family:
+                return family
+            family = self.rFonts.attrib.get(f"{{{w}}}asciiTheme")
+            return family
+
+    @property
+    def size(self):
+        if hasattr(self, "sz"):
+            if size := self.sz.attrib.get(f"{{{w}}}val"):
+                return float(size) // 2
+
+    @property
+    def color_(self):
+        if hasattr(self, "color"):
+            if color := self.color.attrib.get(f"{{{w}}}val"):
+                return "#" + color
+
+    @property
+    def underline(self):
+        if hasattr(self, "u"):
+            value = self.u.attrib.get(f"{{{w}}}val", "1")
+            if value in {"none", "0"}:
+                return None
+            return value or "1"
+
+    @property
+    def bold(self):
+        if hasattr(self, "b"):
+            value = self.b.attrib.get(f"{{{w}}}val", "1")
+            return value not in {"none", "0"}
+        return False
+
+    @property
+    def italic(self):
+        if hasattr(self, "i"):
+            value = self.i.attrib.get(f"{{{w}}}val", "1")
+            return value not in {"none", "0"}
+        return False
+
+    @property
+    def strikethrough(self):
+        if hasattr(self, "strike"):
+            value = self.strike.attrib.get(f"{{{w}}}val", "1")
+            return value not in {"none", "0"}
+        return False
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        fontFamily = self.family
+        if context.theme is not None and fontFamily:
+            fontFamily = context.theme.font.get_theme_font(fontFamily)
+
+        text_style = TextStyle(
+            attrs=TextStyle.Attrs(
+                fontFamily=fontFamily,
+                fontSize=self.size,
+                color=self.color_,
+            )
+        )
+        if context.merge_styles:
+            if hasattr(context.styles, "run_defaults"):
+                context.merge_styles = False
+                default_text_attrs = context.styles.run_defaults.to_tiptap(context)
+                context.merge_styles = True
+                default_text_attrs.attrs.merge_with(text_style.attrs)
+                return default_text_attrs
+        return text_style
+
+    @property
+    def tiptap_marks(self):
+        marks: list[Marks] = []
+        if self.italic:
+            marks.append(Italic())
+        if self.bold:
+            marks.append(Bold())
+        if self.strikethrough:
+            marks.append(Strike())
+        if self.underline:
+            marks.append(Underline())
+        return marks

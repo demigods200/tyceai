@@ -1,0 +1,31 @@
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@radix-ui/react-accordion"
+import { IconBook, IconChevronRight } from "@tabler/icons-react"
+
+import { cn } from "@/lib/utils"
+import type { CommonProps, ToolCallPart } from "../types"
+
+export default function SearchToolCall(props: CommonProps & ToolCallPart) {
+  const isLast = false
+
+  return (
+    <div
+      data-testid="knowledge-tool-message"
+      className={cn(
+        "flex items-start gap-4 w-full px-4 pb-0 bg-white backdrop-blur-sm",
+        isLast && "min-h-[calc(100dvh_-_300px)]",
+      )}>
+      <Accordion type="single" collapsible>
+        <AccordionItem value={props.tool_name} className="border-b-0">
+          <AccordionTrigger className="flex items-center justify-between transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
+            <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
+            <IconBook className="size-5 mr-1" />
+            Search Query
+          </AccordionTrigger>
+          <AccordionContent className="text-sm transition-opacity data-[state=closed]:animate-accordion-up data-[state=closed]:opacity-0 data-[state=open]:animate-accordion-down data-[state=open]:opacity-100 text-gray-500">
+            {String(props.args?.query_text)}
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  )
+}
