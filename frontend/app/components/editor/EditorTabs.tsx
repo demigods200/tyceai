@@ -34,7 +34,7 @@ export default function EditorTabs() {
       return
     }
 
-    const ext = tab.documentPath?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
+    const ext = tab.metadata?.virtualPath?.split("/").at(-1)?.split(".").at(-1) ?? "tc"
     const newFileName = `${trimmedName}.${ext}`
     const evt = new CustomEvent("onrenameend", { detail: { tab, name: newFileName } })
     document.dispatchEvent(evt)
@@ -60,7 +60,7 @@ export default function EditorTabs() {
       }}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
-          const fileName = tab.documentPath?.split("/").at(-1) ?? "New Document.tc"
+          const fileName = tab.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"
 
           return (
             <ContextMenu key={tab.id}>
@@ -79,7 +79,7 @@ export default function EditorTabs() {
                     {isRenaming && tab.id === currentTab?.id ? (
                       <input
                         className="w-[calc(100cqi_-_32px_-_24px)] text-ellipsis outline-none"
-                        defaultValue={(currentTab?.documentPath?.split("/").at(-1) ?? "New Document.tc")
+                        defaultValue={(currentTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc")
                           .split(".")
                           .slice(0, -1)
                           .join(".")}

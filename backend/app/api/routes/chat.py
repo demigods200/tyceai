@@ -200,11 +200,13 @@ async def upload_chat_attachment(
 @router.post("/{chat_id}/send")
 async def send_message(
     chat_id: str,
+    request: Request,
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     session: DatabaseSession,
-    tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
+    mode: Literal["agent", "manual"] = "agent",
+    tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
     """
     Handles either:
@@ -216,6 +218,7 @@ async def send_message(
 
     Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
+    print(mode, tool_choice)
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (
@@ -241,11 +244,18 @@ async def send_message(
             user_id=current_user.id,
             user_name=current_user.user_metadata.get("name"),
             db=AsyncSessionLocal(),
+            document_id=document_id,
+            document_path=document_path,
+            mode=mode,
+            toolsets=tool_choice,
         )
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:
             async for node in run:
+                if await request.is_disconnected():
+                    # user pressed stop generation
+                    break
                 if agent.is_user_prompt_node(node):
                     if not node.user_prompt:
                         continue
@@ -268,6 +278,9 @@ async def send_message(
                     async with node.stream(run.ctx) as request_stream:
                         part = None
                         async for event in request_stream:
+                            if await request.is_disconnected():
+                                # user pressed stop generation
+                                break
                             match event:
                                 case PartStartEvent():
                                     part = event.part
@@ -304,8 +317,6 @@ async def send_message(
                                 if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
                                     # Modifying edit tool arguments here
                                     # adding document related details that doesn't need to be LLM-generated
-                                    message.parts[-1]["args"]["document_id"] = document_id
-                                    message.parts[-1]["args"]["document_path"] = document_path
                                     html_doc = None
                                     if document_context is not None:
                                         html_doc = html.fromstring(document_context)
@@ -333,6 +344,9 @@ async def send_message(
                     message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
                     async with node.stream(run.ctx) as handle_stream:
                         async for event in handle_stream:
+                            if await request.is_disconnected():
+                                # user pressed stop generation
+                                break
                             match event:
                                 case FunctionToolCallEvent():
                                     pass

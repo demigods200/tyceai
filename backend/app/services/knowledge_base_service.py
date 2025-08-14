@@ -33,14 +33,13 @@ from app.models.knowledge_base_document import (
     DocumentListItemResponse,
     KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
-    ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
-from app.models.s3 import S3Folder
+from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
@@ -171,8 +170,9 @@ The summary will be used to help contextualize individual chunks of this documen
 
             user_request = ModelRequest(
                 parts=[
-                    UserPromptPart(content=prompt_text),
-                    BinaryContent(data=pdf_content, media_type="application/pdf"),
+                    UserPromptPart(
+                        content=[prompt_text, BinaryContent(data=pdf_content, media_type="application/pdf")]
+                    ),
                 ],
             )
 
@@ -253,7 +253,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
     async def upload_and_ingest_document(
         self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
-    ) -> tuple[str, str]:
+    ) -> Document:
         """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
 
         if not file.filename:
@@ -288,13 +288,11 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 await self._create_folders_recursive(session, user_id, folder_path)
 
                 # Save document metadata (but don't commit yet)
-                created_document_id, s3_key = await self._save_document(
-                    session, document_id, user_id, virtual_path, folder_path
-                )
+                document = await self._save_document(session, document_id, user_id, virtual_path, folder_path)
 
                 try:
                     # Upload to S3 - if this fails, the transaction will auto-rollback
-                    bucket.put_object(Key=s3_key, Body=file_content)
+                    _ = bucket.put_object(Key=document.key, Body=file_content)
                 except ClientError as e:
                     # Let the transaction auto-rollback by re-raising the exception
                     error_code = e.response.get("Error", {}).get("Code", "Unknown")
@@ -310,7 +308,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             # 3. Only after both DB and S3 operations succeed, schedule the background job
             file_copy = UploadFile(filename=actual_filename, file=BytesIO(file_content))
 
-            job_id = f"{s3_key}-ingestion"
+            job_id = f"{document.key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
@@ -318,12 +316,12 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
             job = scheduler.add_job(
                 ingest_document_job,
-                args=(created_document_id, file_copy),
+                args=(document.id, file_copy),
                 id=job_id,
                 next_run_time=next_run_time,
             )
             logger.warning(f"triggered job at {datetime.now()}")
-            return created_document_id, virtual_path  # Return the user-facing path
+            return document  # Return the user-facing path
         except HTTPException:
             raise
         except Exception as e:
@@ -333,7 +331,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
     async def _save_document(
         self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
-    ) -> tuple[str, str]:
+    ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
             s3_key = self.get_document_s3_key(document_id, virtual_path)
@@ -375,7 +373,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
             # Update the record with the actual S3 key
             s3_key = self.get_document_s3_key(created_document_id, virtual_path)
-            await session.execute(
+            _ = await session.execute(
                 update(KnowledgeBaseDocumentNew)
                 .where(KnowledgeBaseDocumentNew.id == created_document_id)
                 .values(s3_key=s3_key)
@@ -385,7 +383,13 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             raise HTTPException(status_code=500, detail="Failed to save document metadata")
 
         logger.info(f"Document metadata saved with document_id: {created_document_id}, s3_key: {s3_key}")
-        return str(created_document_id), s3_key
+        return Document(
+            id=created_document_id,
+            key=s3_key,
+            url="",
+            is_folder=False,
+            virtual_path=virtual_path,
+        )
 
     async def _save_chunks(
         self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray], summary: str | None = None

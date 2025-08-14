@@ -1,57 +1,96 @@
 from datetime import datetime
 from textwrap import dedent
 
-from pydantic_ai import Agent, RunContext, Tool
+from pydantic_ai import Agent, RunContext
+from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
+from pydantic_ai.toolsets import AbstractToolset, CombinedToolset
 
 from app.agent.context import Dependencies
-from app.agent.tools.edit import edit_tool
-from app.agent.tools.list import list_tool
-from app.agent.tools.read import read_tool
-from app.agent.tools.search import search_tool
+from app.agent.tools import edit_toolset, search_toolset
 from app.config import settings
+from app.utils.constants import MAX_TOOL_CALLS
 
-if not settings.MODEL.startswith("gpt-5") and not settings.MODEL.startswith("gpt-5-chat"):
-    model_settings = OpenAIResponsesModelSettings(
-        temperature=settings.TEMPERATURE,
-    )
-else:
-    model_settings = OpenAIResponsesModelSettings(
-        openai_reasoning_effort="low",
-        openai_reasoning_summary="auto",
-    )
+model_settings = OpenAIResponsesModelSettings(
+    openai_reasoning_effort="low",
+    openai_reasoning_summary="auto",
+)
+
 
 agent = Agent(
     OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
     model_settings=model_settings,
-    tools=[
-        Tool(search_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
-        Tool(read_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
-        Tool(list_tool, takes_ctx=True, strict=True, docstring_format="google", require_parameter_descriptions=True),
-        Tool(edit_tool, takes_ctx=True, strict=True, docstring_format="google"),
-    ],
 )
 
 
+@agent.toolset
+def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset:
+    tool_calls = sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))
+    if tool_calls >= MAX_TOOL_CALLS:
+        return CombinedToolset([])
+
+    toolset_map = {
+        "search": search_toolset,
+        "edit": edit_toolset,
+    }
+    toolsets = [toolset for ts_name, toolset in toolset_map.items() if ts_name in ctx.deps.toolsets]
+
+    base = CombinedToolset(toolsets)
+    return base
+
+
 @agent.instructions
-def system_prompt(ctx: RunContext[Dependencies]) -> str:
-    today = datetime.now().strftime("%B %-d, %Y")  # July 30, 2025
-    return dedent(
-        f"""
+def base_instructions(ctx: RunContext[Dependencies]) -> str:
+    today = datetime.now().strftime("%B %-d, %Y")
+    user_name = ctx.deps.user_name
+    return f"""
         - Your name is Tyce. You help People to Research, Create and Edit Documents.
         - Today is {today}.
-        - User's name is {ctx.deps.user_name}
-        - You are an agent - please keep going until the user’s query is completely resolved, before ending your turn and yielding back to the user. Only terminate your turn when you are sure that the problem is solved.
-        - You MUST plan extensively before each function call, and reflect extensively on the outcomes of the previous function calls. DO NOT do this entire process by making function calls only, as this can impair your ability to solve the problem and think insightfully.
-        - Always prefer using your available tools (list, read, edit_tool, etc.) for gathering all the required information whenever they can supply facts or perform actions more reliably than reasoning from memory.        - If you are not sure about file or file content pertaining to the user’s request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
-        - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly.
-        - Use all the markdown formatting capabilities to make the response joy to read and easy to understand.
-        - Always make response readable by using lists, bullet points and paragraphs.
-        - You cannot output HTML, CSS or JSON.
-        - NEVER output HTML, CSS or JSON.
-        - NEVER use emojis. Be Professional
-        - If user's wants to fill up any template use edit_tool for that
-        - If user's request is clear, don't ask for confirmation. Execute the task directly.
+        - User's name is {user_name}
+    """
+
+
+@agent.instructions
+def agent_mode_prompt(ctx: RunContext[Dependencies]) -> str:
+    if ctx.deps.mode == "auto":
+        return dedent(
+            """
+            - You are an agent - please keep going until the user's query is completely resolved, before ending your turn and yielding back to the user. Only terminate your turn when you are sure that the problem is solved.
+            - You MUST plan extensively before each function call, and reflect extensively on the outcomes of the previous function calls. DO NOT do this entire process by making function calls only, as this can impair your ability to solve the problem and think insightfully.
+            - Always prefer using your available tools (list, read, edit_tool, etc.) for gathering all the required information whenever they can supply facts or perform actions more reliably than reasoning from memory.
+            - If you are not sure about file or file content pertaining to the user's request, use your tools to read files and gather the relevant information: do NOT guess or make up an answer.
+            - If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. Think carefully, try to understand what user is trying to achieve from given prompts and answer accordingly.
+            - When using edit_tool group edits by document_id. There should be only 1 tool call per document_id
         """
-    ).strip()
+        )
+    return ""
+
+
+@agent.instructions
+def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
+    if ctx.deps.mode == "manual":
+        return dedent(
+            """
+            - You are in **Manual Mode**. In this mode, you will use only the specific toolset selected for this session. Do not use any other tools under any circumstances.
+            - Your goal is to be focused, efficient, and direct. Solve the user's query using the selected toolset alone.
+            - Plan your approach before acting, but avoid unnecessary steps or exploration outside the chosen toolset.
+            - Always use the selected toolset whenever it can provide the most accurate or relevant information. Do not guess or fabricate information.
+            - If the user's request cannot be addressed with the current toolset, clearly state that and suggest an alternative approach without switching tools yourself.
+        """
+        )
+    return ""
+
+
+@agent.instructions
+def prompt_footnotes(ctx: RunContext[Dependencies]) -> str:
+    return dedent(
+        """
+        - Use all available Markdown formatting to make your response clear and easy to read.
+        - Organize your output with bullet points, numbered lists, or short paragraphs.
+        - You cannot output HTML, CSS, or JSON.
+        - NEVER output HTML, CSS, or JSON.
+        - NEVER use emojis. Maintain a professional tone.
+        - If the user's request is clear, do not ask for confirmation. Execute the task directly.
+    """
+    )

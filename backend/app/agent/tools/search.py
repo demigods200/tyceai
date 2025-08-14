@@ -13,6 +13,8 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
     """
     Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search will be based on the `query_text`. This information `query_text` is extracted from user's messages/conversation from the current chat thread/history. User can also specify how many documents they are searching for which will be the `max_num_documents` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply that they need to specify proper query to search information.
 
+    This is a Retrieval-Augmented Generation (RAG) search tool. Results will only contain chunks of the document without the complete context. Results depend on the coverage and accuracy of the indexed documents and may not always reflect complete information.
+
     Make the answers concise and readable. Use numbering, lists or paragraph to make the content easily digestible.
 
     If you don't have any data regarding it, reply that you can't find anything related to their query in Documents, please try again with another query. In your subsequent response, you can mention file names of the documents but don't mention the full file paths of the documents.
@@ -27,8 +29,6 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
         session=ctx.deps.db,
         query=SearchKnowledgeBaseRequest(query_text=query_text, max_num_documents=max_num_documents),
     )
-    for doc in result.documents:
-        doc.file_path = "/".join(doc.file_path.split("/")[1:])
 
     user_contents = await ChatService.build_user_message_from_kb_docs(result)
 
