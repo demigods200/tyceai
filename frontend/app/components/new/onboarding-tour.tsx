@@ -362,11 +362,13 @@ export function useOnboardingTour() {
 
     tour.on("cancel", () => {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      setShouldStartOnboarding(false)
       window.shepherdTour = undefined
     })
 
     tour.on("complete", () => {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      setShouldStartOnboarding(false)
       window.shepherdTour = undefined
     })
 
