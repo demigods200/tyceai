@@ -1,7 +1,7 @@
 from datetime import datetime
 from textwrap import dedent
 
-from pydantic_ai import Agent, RunContext
+from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from pydantic_ai.toolsets import AbstractToolset, CombinedToolset
@@ -26,7 +26,7 @@ agent = Agent(
 
 @agent.toolset
 def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset:
-    tool_calls = sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))
+    tool_calls = count_tool_calls(ctx)
     if tool_calls >= MAX_TOOL_CALLS:
         return CombinedToolset([])
 
@@ -96,3 +96,15 @@ def prompt_footnotes(ctx: RunContext[Dependencies]) -> str:
         - If the user's request is clear, do not ask for confirmation. Execute the task directly.
     """
     )
+
+
+@agent.output_validator
+def force_tool_use(ctx: RunContext[Dependencies], output: str) -> str:
+    tool_calls = count_tool_calls(ctx)
+    if ctx.deps.toolsets and tool_calls == 0:
+        raise ModelRetry("You MUST use atleast one tool call.")
+    return output
+
+
+def count_tool_calls(ctx: RunContext[Dependencies]) -> int:
+    return sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))
