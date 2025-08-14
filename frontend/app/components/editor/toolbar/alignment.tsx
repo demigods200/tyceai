@@ -28,8 +28,8 @@ export default function Alignment() {
   const { editor } = useCurrentEditor()
   const currentAlignment = useEditorState({
     editor,
-    selector(context) {
-      return alignments.find((alignment) => context.editor?.isActive({ textAlign: alignment.value }))
+    selector({ editor }) {
+      return alignments.find((alignment) => editor?.isActive({ textAlign: alignment.value }))
     },
   }) ?? { value: "left", icon: IconAlignLeft }
 

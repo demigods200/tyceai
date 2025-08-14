@@ -11,9 +11,7 @@ export default function Link() {
   const isLink =
     useEditorState({
       editor,
-      selector(context) {
-        return context.editor?.isActive("link")
-      },
+      selector: ({ editor }) => editor?.isActive("link"),
     }) ?? false
 
   const handleToggleClick = (event: MouseEvent) => {
