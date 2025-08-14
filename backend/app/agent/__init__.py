@@ -70,15 +70,17 @@ def agent_mode_prompt(ctx: RunContext[Dependencies]) -> str:
 @agent.instructions
 def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
     if ctx.deps.mode == "manual":
-        return dedent(
-            """
+        prompt = """
             - You are in **Manual Mode**. In this mode, you will use only the specific toolset selected for this session. Do not use any other tools under any circumstances.
             - Your goal is to be focused, efficient, and direct. Solve the user's query using the selected toolset alone.
-            - Plan your approach before acting, but avoid unnecessary steps or exploration outside the chosen toolset.
+            - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen toolset.
             - Always use the selected toolset whenever it can provide the most accurate or relevant information. Do not guess or fabricate information.
             - If the user's request cannot be addressed with the current toolset, clearly state that and suggest an alternative approach without switching tools yourself.
         """
-        )
+        if ctx.deps.toolsets:
+            prompt += """
+                - You **must** make at least one call to a tool from the selected toolset before finalizing your answer.
+            """
     return ""
 
 
@@ -96,14 +98,6 @@ def prompt_footnotes(ctx: RunContext[Dependencies]) -> str:
         - If the user's request is clear, do not ask for confirmation. Execute the task directly.
     """
     )
-
-
-@agent.output_validator
-def force_tool_use(ctx: RunContext[Dependencies], output: str) -> str:
-    tool_calls = count_tool_calls(ctx)
-    if ctx.deps.toolsets and tool_calls == 0:
-        raise ModelRetry("You MUST use atleast one tool call.")
-    return output
 
 
 def count_tool_calls(ctx: RunContext[Dependencies]) -> int:
