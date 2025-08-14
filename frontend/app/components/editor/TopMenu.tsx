@@ -5,9 +5,10 @@ import { useTabStore } from "@/stores/tab-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 
+import TableControls from "@/components/editor/table-controls"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import {
   Menubar,
@@ -25,13 +26,11 @@ import { getFormattedHTML } from "@/lib/aiEditUtils"
 import exportToDocx from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
-import { getTableControls } from "@/lib/tiptap"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import LinkForm from "./LinkForm"
 
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
-  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
   const { openNewTab, openInPlace } = useTabs()
@@ -42,7 +41,6 @@ export default function TopMenu() {
   }
 
   const fileName = currentTab?.metadata?.virtualPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
-  const tableControls = getTableControls(editor, editor.isActive("table"))
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
@@ -199,12 +197,8 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Edit</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem disabled={!editor.can().undo()} onSelect={() => editor.chain().focus().undo().run()}>
-                Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
-              </MenubarItem>
-              <MenubarItem disabled={!editor.can().redo()} onSelect={() => editor.chain().focus().redo().run()}>
-                Redo <MenubarShortcut>⌘+Shift+Z</MenubarShortcut>
-              </MenubarItem>
+              <UndoMenuItem />
+              <RedoMenuItem />
               <MenubarSeparator />
               <MenubarItem disabled>
                 Cut <MenubarShortcut>⌘+X</MenubarShortcut>
@@ -239,25 +233,7 @@ export default function TopMenu() {
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
-              <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-                <MenubarItem
-                  onSelect={(e) => {
-                    e.preventDefault()
-                    if (!editor) return
-
-                    if (editor.isActive("link")) {
-                      editor.chain().focus().unsetLink().run()
-                      setIsLinkDialogOpen(false)
-                    } else {
-                      setIsLinkDialogOpen(true)
-                    }
-                  }}>
-                  {editor?.isActive("link") ? "Unlink" : "Link"}
-                </MenubarItem>
-                <DialogContent className="sm:max-w-[425px]">
-                  <LinkForm />
-                </DialogContent>
-              </Dialog>
+              <LinkMenuItem />
             </MenubarContent>
           </MenubarMenu>
 
@@ -354,25 +330,7 @@ export default function TopMenu() {
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
-              <MenubarSub>
-                <MenubarSubTrigger disabled={!editor.isActive("table")}>Table</MenubarSubTrigger>
-                <MenubarSubContent>
-                  {tableControls.map((control, index) =>
-                    control ? (
-                      <MenubarItem
-                        key={control.label}
-                        onSelect={control.onClick}
-                        inset={!control.icon}
-                        className="gap-2">
-                        {control.icon}
-                        {control.label}
-                      </MenubarItem>
-                    ) : (
-                      <MenubarSeparator key={index} />
-                    ),
-                  )}
-                </MenubarSubContent>
-              </MenubarSub>
+              <TableSubMenu />
               <MenubarSeparator />
               <MenubarItem onSelect={() => editor.chain().focus().unsetAllMarks().run()}>Clear formatting</MenubarItem>
             </MenubarContent>
@@ -392,5 +350,84 @@ export default function TopMenu() {
         }}
       />
     </div>
+  )
+}
+
+function TableSubMenu() {
+  const { editor } = useCurrentEditor()
+  const isTable =
+    useEditorState({
+      editor,
+      selector({ editor }) {
+        return editor?.isActive("table")
+      },
+    }) ?? false
+
+  return (
+    <MenubarSub>
+      <MenubarSubTrigger disabled={!isTable}>Table</MenubarSubTrigger>
+      <MenubarSubContent>
+        <TableControls location="menu-bar" />
+      </MenubarSubContent>
+    </MenubarSub>
+  )
+}
+
+function UndoMenuItem() {
+  const { editor } = useCurrentEditor()
+  const canUndo = useEditorState({
+    editor,
+    selector: ({ editor }) => editor?.can().undo(),
+  })
+
+  return (
+    <MenubarItem disabled={!canUndo} onSelect={() => editor?.chain().focus().undo().run()}>
+      Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
+    </MenubarItem>
+  )
+}
+
+function RedoMenuItem() {
+  const { editor } = useCurrentEditor()
+  const canRedo = useEditorState({
+    editor,
+    selector: ({ editor }) => editor?.can().redo(),
+  })
+
+  return (
+    <MenubarItem disabled={!canRedo} onSelect={() => editor?.chain().focus().redo().run()}>
+      Redo <MenubarShortcut>⌘+Shift+Z</MenubarShortcut>
+    </MenubarItem>
+  )
+}
+
+function LinkMenuItem() {
+  const { editor } = useCurrentEditor()
+  const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
+  const isLink = useEditorState({
+    editor,
+    selector: ({ editor }) => editor?.isActive("link"),
+  })
+
+  return (
+    <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+      <MenubarItem
+        onSelect={(e) => {
+          e.preventDefault()
+          if (!editor) return
+
+          if (editor.isActive("link")) {
+            editor.chain().focus().unsetLink().run()
+            setIsLinkDialogOpen(false)
+          } else {
+            setIsLinkDialogOpen(true)
+          }
+        }}>
+        {isLink ? "Unlink" : "Link"}
+      </MenubarItem>
+      <DialogContent className="sm:max-w-[425px]">
+        <LinkForm />
+      </DialogContent>
+    </Dialog>
   )
 }

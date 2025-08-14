@@ -52,7 +52,7 @@ const styles = [
   },
 ] as const
 
-export default function PredefinedStyleSelector() {
+export default function PredefinedStyle() {
   const { editor } = useCurrentEditor()
   const style = useEditorState({
     editor,

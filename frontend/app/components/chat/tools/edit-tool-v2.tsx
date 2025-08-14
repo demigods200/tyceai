@@ -1,14 +1,18 @@
+import { useEffect, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useTabs from "@/hooks/use-tabs"
 import { useTabStore } from "@/stores/tab-store"
 import type { ChatEdit } from "@/types/chat"
+import { TooltipPortal } from "@radix-ui/react-tooltip"
 import { IconArrowForward } from "@tabler/icons-react"
+import type { NodePos } from "@tiptap/core"
 import { DOMSerializer } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { applyEditOperation } from "@/lib/aiEditUtils"
 import { NEW_DOCUMENT_ID } from "@/lib/constants"
 import { cn } from "@/lib/utils"
@@ -34,6 +38,19 @@ export default function EditToolV2({
   const { currentTab, tabs } = useTabStore()
   const { openById, openNewTab, switchTab } = useTabs()
   let fileName = document_path?.split("/").at(-1) ?? "New Document.tc"
+  const [pendingEdits, setPendingEdits] = useState<NodePos[]>([])
+  const [showTip, setShowTip] = useState(false)
+
+  useEffect(() => {
+    editor?.on("update", ({ editor }) => {
+      const edits = editor.$doc.querySelectorAll("AIEdit")
+      setPendingEdits(edits)
+    })
+
+    return () => {
+      editor?.off("update")
+    }
+  }, [editor])
 
   function openOrSwitchTab() {
     // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
@@ -118,35 +135,64 @@ export default function EditToolV2({
       </div>
 
       {!isStreaming && edits?.length > 0 && (
-        <Button
-          data-testid="edit-tool-apply"
-          id="apply-edits-button"
-          className="ml-auto"
-          variant="primary"
-          onClick={() => {
-            openOrSwitchTab()
-            // wait for editor to be available and document to be loaded
-            let interval = setInterval(() => {
-              const { editor, documentStatus } = useEditorStore.getState()
-              const { currentTab } = useTabStore.getState()
-
-              // For new documents, check if currentTab has no documentId
-              const isNewDocument = !document_id || document_id === NEW_DOCUMENT_ID
-              const isCorrectTab = isNewDocument ? !currentTab?.documentId : currentTab?.documentId === document_id
-
-              if (!editor || !isCorrectTab || documentStatus?.status !== "loaded") {
-                return
+        <Tooltip
+          open={showTip}
+          onOpenChange={(open) => {
+            if (!open) {
+              setShowTip(open)
+            } else {
+              if (pendingEdits.length > 0) {
+                setShowTip(open)
               }
-              clearInterval(interval)
-              let tr = editor.state.tr
-              for (const edit of edits.toReversed()) {
-                tr = applyEditOperation(editor, edit, tr)
-              }
-              editor.view.dispatch(tr)
-            }, 10)
+            }
           }}>
-          Apply
-        </Button>
+          <TooltipTrigger asChild>
+            <Button
+              data-testid="edit-tool-apply"
+              id="apply-edits-button"
+              className={cn(
+                "ml-auto",
+                pendingEdits.length > 0 &&
+                  "opacity-50 bg-[#D9D9D9] hover:bg-[#D9D9D9] text-gray-500 hover:text-gray-500 cursor-auto",
+              )}
+              variant="primary"
+              onClick={() => {
+                if (pendingEdits.length > 0) {
+                  const dom = document.getElementById(pendingEdits.at(0)?.attributes["data-ai-edit-id"])
+                  if (dom) {
+                    dom.scrollIntoView({ behavior: "smooth" })
+                    dom.focus()
+                  }
+                  return
+                }
+                openOrSwitchTab()
+                // wait for editor to be available and document to be loaded
+                let interval = setInterval(() => {
+                  const { editor, documentStatus } = useEditorStore.getState()
+                  const { currentTab } = useTabStore.getState()
+
+                  // For new documents, check if currentTab has no documentId
+                  const isNewDocument = !document_id || document_id === NEW_DOCUMENT_ID
+                  const isCorrectTab = isNewDocument ? !currentTab?.documentId : currentTab?.documentId === document_id
+
+                  if (!editor || !isCorrectTab || documentStatus?.status !== "loaded") {
+                    return
+                  }
+                  clearInterval(interval)
+                  let tr = editor.state.tr
+                  for (const edit of edits.toReversed()) {
+                    tr = applyEditOperation(editor, edit, tr)
+                  }
+                  editor.view.dispatch(tr)
+                }, 10)
+              }}>
+              Apply
+            </Button>
+          </TooltipTrigger>
+          <TooltipPortal>
+            <TooltipContent>Editor has pending edits to review</TooltipContent>
+          </TooltipPortal>
+        </Tooltip>
       )}
 
       {explanation}

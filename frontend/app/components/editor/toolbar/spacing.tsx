@@ -2,7 +2,7 @@ import * as Checkbox from "@radix-ui/react-checkbox"
 import { IconCheck, IconLineHeight } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState, type Editor } from "@tiptap/react"
 
-import { Button } from "../ui/button"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogClose,
@@ -12,12 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "../ui/dialog"
-import { Input } from "../ui/input"
-import { Label } from "../ui/label"
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Separator } from "../ui/separator"
-import { Toggle } from "../ui/toggle"
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
+import { Toggle } from "@/components/ui/toggle"
 
 function InlineCheckbox({ children, ...props }: React.ComponentProps<typeof Checkbox.Root>) {
   return (
@@ -99,7 +99,7 @@ function CustomSpacingForm({
   )
 }
 
-export default function SpacingMenu() {
+export default function Spacing() {
   const { editor } = useCurrentEditor()
   if (!editor) {
     return null

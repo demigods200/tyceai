@@ -1,10 +1,10 @@
 import { IconDotsVertical } from "@tabler/icons-react"
 
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Toggle } from "@/components/ui/toggle"
 import { cn } from "@/lib/utils"
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Toggle } from "../ui/toggle"
 
-export default function MoreMenu({ className, children }: React.ComponentProps<typeof PopoverContent>) {
+export default function More({ className, children }: React.ComponentProps<typeof PopoverContent>) {
   return (
     <Popover>
       <Toggle size="sm" value="more" aria-label="more menu" pressed={false} asChild>
