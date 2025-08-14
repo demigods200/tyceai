@@ -218,7 +218,6 @@ async def send_message(
 
     Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
     """
-    print(mode, tool_choice)
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (

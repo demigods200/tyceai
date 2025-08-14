@@ -1,7 +1,7 @@
 from datetime import datetime
 from textwrap import dedent
 
-from pydantic_ai import Agent, RunContext
+from pydantic_ai import Agent, ModelRetry, RunContext
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from pydantic_ai.toolsets import AbstractToolset, CombinedToolset
@@ -26,7 +26,7 @@ agent = Agent(
 
 @agent.toolset
 def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset:
-    tool_calls = sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))
+    tool_calls = count_tool_calls(ctx)
     if tool_calls >= MAX_TOOL_CALLS:
         return CombinedToolset([])
 
@@ -70,15 +70,17 @@ def agent_mode_prompt(ctx: RunContext[Dependencies]) -> str:
 @agent.instructions
 def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
     if ctx.deps.mode == "manual":
-        return dedent(
-            """
+        prompt = """
             - You are in **Manual Mode**. In this mode, you will use only the specific toolset selected for this session. Do not use any other tools under any circumstances.
             - Your goal is to be focused, efficient, and direct. Solve the user's query using the selected toolset alone.
-            - Plan your approach before acting, but avoid unnecessary steps or exploration outside the chosen toolset.
+            - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen toolset.
             - Always use the selected toolset whenever it can provide the most accurate or relevant information. Do not guess or fabricate information.
             - If the user's request cannot be addressed with the current toolset, clearly state that and suggest an alternative approach without switching tools yourself.
         """
-        )
+        if ctx.deps.toolsets:
+            prompt += """
+                - You **must** make at least one call to a tool from the selected toolset before finalizing your answer.
+            """
     return ""
 
 
@@ -91,6 +93,12 @@ def prompt_footnotes(ctx: RunContext[Dependencies]) -> str:
         - You cannot output HTML, CSS, or JSON.
         - NEVER output HTML, CSS, or JSON.
         - NEVER use emojis. Maintain a professional tone.
+        - DO NOT mention TipTap nodes or other internal tool terms in the output.
+        - DO NOT refer to document IDs in the output. Use document names instead.
         - If the user's request is clear, do not ask for confirmation. Execute the task directly.
     """
     )
+
+
+def count_tool_calls(ctx: RunContext[Dependencies]) -> int:
+    return sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))

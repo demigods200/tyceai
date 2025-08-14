@@ -78,7 +78,7 @@ export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
   const [mode, setMode] = useState<AgentMode>("manual")
-  const [tools, setTools] = useState<AgentTool[]>(["search"])
+  const [tools, setTools] = useState<AgentTool[]>([])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -412,7 +412,7 @@ export default function ComposeMessage(props: Props) {
             onValueChange={(val) => {
               const next = val as AgentMode
               setMode(next)
-              setTools((old) => (next === "manual" ? old.slice(0, 1) : ["search", "edit"]))
+              setTools((old) => (next === "manual" ? [] : ["search", "edit"]))
             }}>
             <Toggle
               size="sm"

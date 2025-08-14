@@ -8,7 +8,7 @@ import type { CommonProps, ToolCallPart } from "../types"
 
 export default function ReadToolCall(props: CommonProps & ToolCallPart) {
   const isLast = false
-  const documentId = String(props.args?.document_id ?? "")
+  const documentId = useMemo(() => String(props.args?.document_id ?? ""), [props.args?.document_id])
   const [docPath, setDocPath] = useState<string | undefined>()
 
   useEffect(() => {
