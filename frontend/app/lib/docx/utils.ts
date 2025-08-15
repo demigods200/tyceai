@@ -76,7 +76,9 @@ export function convertCSSUnits(from: string, to: "px" | "cm" | "pt") {
     }
   }
 
-  console.error(`'${from}' to ${to} conversion is not supported.`)
+  if (from) {
+    console.error(`'${from}' to ${to} conversion is not supported.`)
+  }
   return size
 }
 
