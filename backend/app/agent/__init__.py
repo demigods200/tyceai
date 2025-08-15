@@ -79,7 +79,7 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
         """
         if ctx.deps.toolsets:
             prompt += """
-                - You **must** make at least one call to a tool from the selected toolset before finalizing your answer.
+                - You **MUST** make at least one call to a tool from the selected toolset before finalizing your answer.
             """
     return ""
 
