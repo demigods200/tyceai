@@ -87,7 +87,6 @@ const Spacing = Extension.create({
             default: 0,
             parseHTML: (element) => {
               let defaultValue = 10
-              console.log("after", { element })
               if (element.parentElement?.tagName === "TD") {
                 defaultValue = 0
               }

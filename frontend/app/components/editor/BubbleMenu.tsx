@@ -3,9 +3,9 @@ import { CellSelection } from "@tiptap/pm/tables"
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
 import { useNavigate, useSearchParams } from "react-router"
 
+import IconMessageSparkle from "@/components/icons/IconMessageSparkle"
+import { Button } from "@/components/ui/button"
 import { ptToPixels } from "@/lib/docx/utils"
-import IconMessageSparkle from "../icons/IconMessageSparkle"
-import { Button } from "../ui/button"
 
 export default function BubbleMenu() {
   const { editor } = useCurrentEditor()

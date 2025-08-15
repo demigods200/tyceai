@@ -1,7 +1,7 @@
 import { IconPhoto } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 
-import { Button } from "../ui/button"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogClose,
@@ -11,12 +11,12 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "../ui/dialog"
-import { Input } from "../ui/input"
-import { Label } from "../ui/label"
-import { Toggle } from "../ui/toggle"
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Toggle } from "@/components/ui/toggle"
 
-export default function ImagePicker() {
+export default function Image() {
   const { editor } = useCurrentEditor()
 
   if (!editor) {

@@ -78,7 +78,7 @@ const fontFamilies = [
   "Zapf Chancery",
 ]
 
-export default function FontFamilySelector() {
+export default function FontFamily() {
   const { editor } = useCurrentEditor()
 
   if (!editor) {

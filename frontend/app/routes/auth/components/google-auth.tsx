@@ -26,7 +26,6 @@ export default function GoogleAuth({ children }: { children: React.ReactNode }) 
         if (authType === "signup") {
           setLoadingSignup(true)
           try {
-            console.log("Creating user in database in google-auth.tsx...")
             await apiClient.get("user/", {
               searchParams: {
                 promo_code: promoCode,
@@ -41,7 +40,6 @@ export default function GoogleAuth({ children }: { children: React.ReactNode }) 
           await new Promise((resolve) => setTimeout(resolve, 200))
           navigate("/workspace?mode=both") // onboarding document will be opened in /workspace
         } else {
-          console.log("Navigating to / after signin...")
           navigate("/")
         }
       }
