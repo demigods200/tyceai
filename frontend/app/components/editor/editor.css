@@ -144,8 +144,12 @@
     li > p {
       text-indent: 0 !important;
       padding-inline-start: 0 !important;
-      margin-block-start: 0 !important;
-      margin-block-end: 0 !important;
+      margin-top: inherit !important;
+      margin-bottom: inherit !important;
+      line-height: inherit !important;
+      font-size: inherit !important;
+      font-family: inherit !important;
+      color: inherit !important;
     }
 
     li p:has(.ProseMirror-trailingBreak):has(~ .node-AIEdit) {
