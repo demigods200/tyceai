@@ -1,6 +1,6 @@
 import { Extension } from "@tiptap/react"
 
-import { convertUnits } from "@/lib/docx/utils"
+import { convertCSSUnits } from "@/lib/docx/utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -50,7 +50,7 @@ const FontSize = Extension.create({
                 return this.parseHTML?.(element.parentElement)
               }
 
-              const size = convertUnits(fontSize, "pt")
+              const size = convertCSSUnits(fontSize, "pt")
               return size && Math.round(size)
             },
             renderHTML: (attributes) => {
