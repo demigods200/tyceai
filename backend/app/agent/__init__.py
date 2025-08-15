@@ -83,7 +83,7 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
                 - Do NOT stop before making a tool call.
             """
             if "search" in ctx.deps.toolsets:
-                prompt += "Use a combination of search, read, and list tools to address the user's query."
+                prompt += "Use the search tool with a relevant and suitable query to address the user's query."
             if "edit" in ctx.deps.toolsets:
                 prompt += "Use the edit tool to generate or edit the document according to the user's instructions."
         return prompt
