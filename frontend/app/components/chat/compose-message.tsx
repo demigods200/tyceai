@@ -227,89 +227,88 @@ export default function ComposeMessage(props: Props) {
     <div
       id="compose-message"
       className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
-      <div className="flex flex-row items-center px-1.5">
-        {inlineContext && (
-          <div
-            className={cn(
-              "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
-            )}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" className="px-1 h-6">
-                  <IconMessageSparkle />
-                  Quote
-                </Button>
-              </TooltipTrigger>
-              <Portal>
-                <TooltipContent className="max-w-xl">
-                  <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
-                </TooltipContent>
-              </Portal>
-            </Tooltip>
-            <Button size="icon" variant="secondary" className="size-6" onClick={() => setInlineContext(undefined)}>
-              <IconCircleXFilled className="text-[#9D9EB2]" />
-            </Button>
-          </div>
-        )}
-        {addDocumentContext && (
-          <div
-            className={cn(
-              "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
-            )}>
-            <Button variant="ghost" className="px-1 h-6">
-              <IconArrowForward />
-              {virtualPath.split("/").at(-1)}
-            </Button>
-            <Button
-              size="icon"
-              variant="secondary"
-              className="size-6"
-              onClick={() => {
-                setAddDocumentContext(false)
-              }}>
-              <IconCircleXFilled className="text-[#9D9EB2]" />
-            </Button>
-          </div>
-        )}
+      {inlineContext && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconMessageSparkle />
+                Quote
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xl editor-ui">
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setInlineContext(undefined)}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
 
-        {attachments.length > 0 && (
-          <div className="flex flex-wrap py-1 gap-2 px-1.5">
-            {attachments.map((attachment) => (
-              <div
-                key={attachment.name}
-                className={cn(
-                  "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
-                )}>
-                <Button variant="link" className="px-1 h-6 max-w-4/5 justify-start cursor-default pointer-events-none">
-                  {attachment.name.endsWith(".txt") ? (
-                    <IconFileTypeTxt />
-                  ) : attachment.name.endsWith(".pdf") ? (
-                    <IconFileTypePdf />
-                  ) : attachment.name.endsWith(".docx") ? (
-                    <IconFileTypeDocx />
-                  ) : attachment.name.endsWith(".md") ? (
-                    <IconFileText />
-                  ) : (
-                    <IconFile />
-                  )}
-                  <span className="truncate">{attachment.name}</span>
-                </Button>
-                <Button
-                  size="icon"
-                  variant="secondary"
-                  className="size-6 min-w-6 group"
-                  data-status={attachment.status}
-                  onClick={() => {
-                    setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
-                  }}>
-                  <IconLoader2 className="hidden group-[[data-status=uploading]]:inline-block group-hover:hidden! animate-spin" />
-                  <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline-block group-hover:inline text-[#9D9EB2]" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {addDocumentContext && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Button variant="ghost" className="px-1 h-6">
+            <IconArrowForward />
+            {virtualPath.split("/").at(-1)}
+          </Button>
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-6"
+            onClick={() => {
+              setAddDocumentContext(false)
+            }}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap py-1 gap-2 px-1.5">
+          {attachments.map((attachment) => (
+            <div
+              key={attachment.name}
+              className={cn(
+                "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
+              )}>
+              <Button variant="link" className="px-1 h-6 max-w-4/5 justify-start cursor-default pointer-events-none">
+                {attachment.name.endsWith(".txt") ? (
+                  <IconFileTypeTxt />
+                ) : attachment.name.endsWith(".pdf") ? (
+                  <IconFileTypePdf />
+                ) : attachment.name.endsWith(".docx") ? (
+                  <IconFileTypeDocx />
+                ) : attachment.name.endsWith(".md") ? (
+                  <IconFileText />
+                ) : (
+                  <IconFile />
+                )}
+                <span className="truncate">{attachment.name}</span>
+              </Button>
+              <Button
+                size="icon"
+                variant="secondary"
+                className="size-6 min-w-6 group"
+                data-status={attachment.status}
+                onClick={() => {
+                  setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
+                }}>
+                <IconLoader2 className="hidden group-[[data-status=uploading]]:inline-block group-hover:hidden! animate-spin" />
+                <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline-block group-hover:inline text-[#9D9EB2]" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <ComposeInput
         value={message}
