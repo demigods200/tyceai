@@ -228,80 +228,6 @@ export default function ComposeMessage(props: Props) {
       id="compose-message"
       className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
       <div className="flex flex-row items-center px-1.5">
-        <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
-          <Tooltip>
-            <PopoverTrigger asChild>
-              <TooltipTrigger asChild>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
-                  <IconPlus />
-                  <span>Add</span>
-                </Button>
-              </TooltipTrigger>
-            </PopoverTrigger>
-            <Portal>
-              <TooltipContent side="top">Add</TooltipContent>
-            </Portal>
-          </Tooltip>
-          {isUploading ? (
-            <PopoverContent className="p-1 rounded-xl w-max overflow-clip">
-              <div className="flex flex-col gap-1 animate-in slide-in-from-right-full">
-                <Button
-                  variant="ghost"
-                  className="p-1.5 rounded-md h-8 justify-start"
-                  onClick={async () => {
-                    if (token) {
-                      setPicker("drive")
-                    } else {
-                      window.location.assign("/drive?next=" + window.location.toString())
-                    }
-                  }}>
-                  <IconBrandGoogleDrive />
-                  {token ? "From Google Drive" : "Connect Google Drive"}
-                </Button>
-                <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
-                  <input
-                    type="file"
-                    multiple
-                    title=""
-                    className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                    onChange={(e) => addAttachments(Array.from(e.target.files ?? []))}
-                  />
-                  <IconUpload />
-                  From My Computer
-                </Button>
-                <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
-                  <IconLink />
-                  External Source
-                </Button>
-              </div>
-            </PopoverContent>
-          ) : (
-            <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
-              <Button
-                variant="ghost"
-                className="p-1.5 rounded-md h-8 justify-start"
-                onClick={() => setPicker("knowledge-base")}>
-                <IconBook />
-                Documents
-              </Button>
-              <Button
-                variant="ghost"
-                className="p-1.5 rounded-md h-8 justify-start"
-                onClick={() => setIsUploading(true)}>
-                <IconPaperclip />
-                Upload
-              </Button>
-              <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
-                <IconLink />
-                Url
-              </Button>
-            </PopoverContent>
-          )}
-        </Popover>
         {inlineContext && (
           <div
             className={cn(
@@ -407,31 +333,80 @@ export default function ComposeMessage(props: Props) {
 
       <div className="flex items-center gap-1 py-1 px-1.5">
         <TooltipProvider>
-          <Select
-            value={mode}
-            onValueChange={(val) => {
-              const next = val as AgentMode
-              setMode(next)
-              setTools((old) => (next === "manual" ? [] : ["search", "edit"]))
-            }}>
-            <Toggle
-              size="sm"
-              value="mode"
-              aria-label="mode"
-              pressed={false}
-              className={cn(
-                "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border !ring-transparent !ring-offset-transparent w-[7rem]",
-              )}
-              asChild>
-              <SelectTrigger className="[&>span]:text-start [&>span]:w-full aria-expanded:bg-neutral-100">
-                <SelectValue />
-              </SelectTrigger>
-            </Toggle>
-            <SelectContent>
-              <SelectItem value="agent">Agent</SelectItem>
-              <SelectItem value="manual">Manual</SelectItem>
-            </SelectContent>
-          </Select>
+          <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
+            <Tooltip>
+              <PopoverTrigger asChild>
+                <TooltipTrigger asChild>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+                    <IconPlus />
+                    <span>Add</span>
+                  </Button>
+                </TooltipTrigger>
+              </PopoverTrigger>
+              <Portal>
+                <TooltipContent side="top">Add</TooltipContent>
+              </Portal>
+            </Tooltip>
+            {isUploading ? (
+              <PopoverContent className="p-1 rounded-xl w-max overflow-clip">
+                <div className="flex flex-col gap-1 animate-in slide-in-from-right-full">
+                  <Button
+                    variant="ghost"
+                    className="p-1.5 rounded-md h-8 justify-start"
+                    onClick={async () => {
+                      if (token) {
+                        setPicker("drive")
+                      } else {
+                        window.location.assign("/drive?next=" + window.location.toString())
+                      }
+                    }}>
+                    <IconBrandGoogleDrive />
+                    {token ? "From Google Drive" : "Connect Google Drive"}
+                  </Button>
+                  <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
+                    <input
+                      type="file"
+                      multiple
+                      title=""
+                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
+                      accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                      onChange={(e) => addAttachments(Array.from(e.target.files ?? []))}
+                    />
+                    <IconUpload />
+                    From My Computer
+                  </Button>
+                  <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
+                    <IconLink />
+                    External Source
+                  </Button>
+                </div>
+              </PopoverContent>
+            ) : (
+              <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
+                <Button
+                  variant="ghost"
+                  className="p-1.5 rounded-md h-8 justify-start"
+                  onClick={() => setPicker("knowledge-base")}>
+                  <IconBook />
+                  Documents
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="p-1.5 rounded-md h-8 justify-start"
+                  onClick={() => setIsUploading(true)}>
+                  <IconPaperclip />
+                  Upload
+                </Button>
+                <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start" disabled>
+                  <IconLink />
+                  Url
+                </Button>
+              </PopoverContent>
+            )}
+          </Popover>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button

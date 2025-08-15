@@ -1,7 +1,7 @@
 from datetime import datetime
 from textwrap import dedent
 
-from pydantic_ai import Agent, ModelRetry, RunContext
+from pydantic_ai import Agent, RunContext
 from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
 from pydantic_ai.toolsets import AbstractToolset, CombinedToolset
@@ -80,6 +80,7 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
         if ctx.deps.toolsets:
             prompt += """
                 - You **MUST** make at least one call to a tool from the selected toolset before finalizing your answer.
+                - Do NOT stop before making a tool call.
             """
     return ""
 
