@@ -192,14 +192,14 @@ The summary will be used to help contextualize individual chunks of this documen
             # Return a fallback summary if generation fails
             return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
 
-    async def _extract_pdf_text(self, file: UploadFile) -> str:
+    async def _extract_pdf_markdown(self, file: UploadFile) -> str:
         """
 
         Args:
             file: PDF file to analyze
 
         Returns:
-            Precise, plain text contents of a PDF, extracted through an LLM
+            Precise, markdown contents of a PDF, extracted through an LLM
         """
         try:
             file.file.seek(0)
@@ -212,7 +212,7 @@ The summary will be used to help contextualize individual chunks of this documen
                 Requirements:
                 - Output **ONLY** the extracted text from the document.
                 - Do NOT add explanations, summaries, notes, or any text of your own.
-                - Output plain text only.
+                - Output markdown only.
                 - Preserve the natural reading order of the document.
                 - Do NOT summarize or paraphrase; keep the EXACT wording.
                 - Keep paragraph breaks where they naturally occur.
@@ -222,7 +222,7 @@ The summary will be used to help contextualize individual chunks of this documen
 
             prompt_text = (
                 f"You are analyzing a PDF document titled '{file.filename}' "
-                "Extract precise plain text from the PDF without losing any information. "
+                "Extract precise markdown from the PDF without losing any information. "
                 "Output **ONLY** the extracted text from the document. "
             )
             parts = [
@@ -509,8 +509,8 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 )
 
             summary = None
-            if file_ext == ".pdf":  # as plain text
-                extracted_markdown = await self._extract_pdf_text(file)
+            if file_ext == ".pdf":  # as markdow
+                extracted_markdown = await self._extract_pdf_markdown(file)
 
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
