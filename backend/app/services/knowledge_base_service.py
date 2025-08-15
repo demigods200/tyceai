@@ -511,7 +511,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             summary = None
             if file_ext == ".pdf":  # as plain text
                 extracted_markdown = await self._extract_pdf_text(file)
-                print(extracted_markdown)
 
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
