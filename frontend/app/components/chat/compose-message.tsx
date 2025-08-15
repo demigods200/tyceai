@@ -248,7 +248,7 @@ export default function ComposeMessage(props: Props) {
               </Button>
             </TooltipTrigger>
             <Portal>
-              <TooltipContent className="max-w-xl">
+              <TooltipContent className="max-w-xl editor-ui">
                 <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
               </TooltipContent>
             </Portal>

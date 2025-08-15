@@ -37,7 +37,7 @@ export function emToPoints(em: number, emSize: number = 16) {
   return Math.round(em * emSize * 0.74999943307122)
 }
 
-export function convertUnits(from: string, to: "px" | "cm" | "pt") {
+export function convertCSSUnits(from: string, to: "px" | "cm" | "pt") {
   const size = parseFloat(from)
   if (from.endsWith(to)) {
     return size
@@ -76,6 +76,20 @@ export function convertUnits(from: string, to: "px" | "cm" | "pt") {
     }
   }
 
-  console.error(`${from} to ${to} conversion is not supported.`)
+  console.error(`'${from}' to ${to} conversion is not supported.`)
   return size
+}
+
+export function rgbToHex(rgb: string) {
+  // When you copy content from google docs it has color in rgb(x, x, x) format, convert it to hex code
+  const match = rgb.match(/\brgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i)
+  if (match) {
+    const hex = match.slice(1).map((color) => {
+      const hexValue = parseInt(color, 10).toString(16)
+      return hexValue.length === 1 ? "0" + hexValue : hexValue
+    })
+
+    return rgb.replace(match[0], "#" + hex.join(""))
+  }
+  return rgb
 }

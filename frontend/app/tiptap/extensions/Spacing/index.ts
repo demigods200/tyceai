@@ -1,7 +1,7 @@
 import type { Node } from "@tiptap/pm/model"
 import { Extension } from "@tiptap/react"
 
-import { convertUnits } from "@/lib/docx/utils"
+import { convertCSSUnits } from "@/lib/docx/utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -51,14 +51,16 @@ const Spacing = Extension.create({
           lineSpacing: {
             default: 1,
             parseHTML: (element) => {
-              if (!element.style.lineHeight) {
+              const lineHeight = element.style.lineHeight
+              const fontSize = element.style.fontSize
+              if (!lineHeight) {
                 return 1
               }
-              if (!element.style.fontSize) {
-                const htmlLineHeight = parseFloat(element.style.lineHeight)
+              if (!fontSize || parseFloat(lineHeight).toString() === lineHeight) {
+                const htmlLineHeight = parseFloat(lineHeight)
                 return (htmlLineHeight * 5) / 6
               }
-              return convertUnits(element.style.lineHeight, "pt") / convertUnits(element.style.fontSize, "pt")
+              return convertCSSUnits(lineHeight, "pt") / convertCSSUnits(fontSize, "pt")
             },
             renderHTML: (attributes) => {
               if (!attributes.lineSpacing) {

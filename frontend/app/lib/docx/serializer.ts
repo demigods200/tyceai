@@ -122,8 +122,8 @@ const nodeSerializer: NodeSerializer = {
   table(state, node) {
     state.table(node, {
       getCellOptions(cell) {
-        const color = cell.attrs.color ?? undefined
-        const fill = cell.attrs.background ?? undefined
+        const color = cell.attrs.color || undefined
+        const fill = cell.attrs.background || undefined
         const width = cell.attrs.colwidth?.at(0) ?? undefined
 
         return {
@@ -182,6 +182,11 @@ export default function exportToDocx(content: Node) {
     numbering: createNumbering(content),
     styles: {
       default: {
+        document: {
+          run: {
+            size: 12 * 2,
+          },
+        },
         heading1,
         heading2,
         heading3,

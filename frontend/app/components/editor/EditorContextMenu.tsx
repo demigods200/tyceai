@@ -57,7 +57,7 @@ export default function EditorContextMenu() {
       label: "Paste",
       onClick: async () => {
         const clipboardItems = await navigator.clipboard.read().catch(() => {
-          toast.error("Permission denied to read clipboard", { richColors: true })
+          toast.error("Clipboard permission denied, enable Clipboard permissions in the browser", { richColors: true })
         })
         const item = clipboardItems?.at(0)
         if (!item) {
@@ -81,8 +81,10 @@ export default function EditorContextMenu() {
       icon: <IconClipboard />,
       label: "Paste without formatting",
       onClick: async () => {
-        const clipboardItems = await navigator.clipboard.read()
-        const item = clipboardItems.at(0)
+        const clipboardItems = await navigator.clipboard.read().catch(() => {
+          toast.error("Clipboard permission denied, enable Clipboard permissions in the browser", { richColors: true })
+        })
+        const item = clipboardItems?.at(0)
         if (!item) {
           return
         }
