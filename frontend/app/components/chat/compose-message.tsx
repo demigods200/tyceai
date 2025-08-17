@@ -347,7 +347,7 @@ export default function ComposeMessage(props: Props) {
         )}
 
         {attachments.length > 0 && (
-          <div className="flex flex-wrap py-1 gap-2 px-1.5">
+          <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
             {attachments.map((attachment) => (
               <div
                 key={attachment.name}

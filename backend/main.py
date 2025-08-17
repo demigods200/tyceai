@@ -23,3 +23,9 @@ basicConfig(handlers=[logfire.LogfireLoggingHandler()], level=log_level)
 
 _ = logfire.instrument_fastapi(app)
 logfire.instrument_pydantic_ai()
+logfire.instrument_httpx(capture_all=True)  # capture raw http requests to model providers
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}
