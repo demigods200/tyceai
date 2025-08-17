@@ -56,10 +56,10 @@ export default function PredefinedStyle() {
   const { editor } = useCurrentEditor()
   const style = useEditorState({
     editor,
-    selector(context) {
+    selector({ editor }) {
       let style = "Paragraph"
-      if (context.editor?.isActive("heading")) {
-        style = "Heading " + context.editor.getAttributes("heading").level
+      if (editor?.isActive("heading")) {
+        style = "Heading " + editor.getAttributes("heading").level
       }
       return style
     },

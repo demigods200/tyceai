@@ -1,6 +1,7 @@
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
+import CustomTextAlign from "@/tiptap/extensions/CustomTextAlign"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import ExtendedTableCell from "@/tiptap/extensions/ExtendedTableCell"
@@ -62,7 +63,7 @@ const tiptapExtensions = [
     types: ["heading", "paragraph"],
   }),
   TextStyle,
-  TextAlign.configure({
+  CustomTextAlign.configure({
     defaultAlignment: "left",
     types: ["heading", "paragraph"],
   }),

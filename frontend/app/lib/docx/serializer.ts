@@ -1,4 +1,5 @@
-import { Node } from "@tiptap/pm/model"
+import { getSchema } from "@tiptap/core"
+import { Fragment, Node } from "@tiptap/pm/model"
 import { Document, SectionType, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultMarks,
@@ -8,6 +9,7 @@ import {
   type NodeSerializer,
 } from "prosemirror-docx"
 
+import tiptapExtensions from "@/components/editor/tiptapExtension"
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
@@ -82,6 +84,9 @@ const nodeSerializer: NodeSerializer = {
     if (node.childCount > 0) {
       state.addParagraphOptions(getParagraphOptions(node))
     }
+    if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
+      state.addRunOptions(state.nextParentParagraphOpts.run)
+    }
     defaultNodes.heading(state, node, parent, index)
   },
   image(state, node) {
@@ -90,6 +95,28 @@ const nodeSerializer: NodeSerializer = {
     }
   },
   paragraph(state, node, parent, index) {
+    if (parent.type.name === "listItem") {
+      // prosemirror allows having multiple paragraphs in single list item
+      // this is only possible while generating the document
+      // in word that's is no possible because each list item is a paragraph itself
+      // so we join the content and add hardBreak/newline in between
+      const idx = parent.children.findIndex((n) => n.eq(node))
+      if (idx > 0 && parent.child(idx - 1)?.type.name === "paragraph") {
+        return
+      }
+
+      let joinedContent = node.content
+      for (const child of parent.children.slice(idx + 1)) {
+        if (child.type.name !== "paragraph") {
+          break
+        }
+        const schema = getSchema(tiptapExtensions)
+        joinedContent = joinedContent.addToEnd(Node.fromJSON(schema, { type: "hardBreak" }))
+        joinedContent = joinedContent.append(child.content)
+      }
+      node = node.copy(joinedContent)
+    }
+
     if (node.childCount > 0) {
       state.addParagraphOptions(getParagraphOptions(node, state.nextParentParagraphOpts))
     }
@@ -117,13 +144,16 @@ const nodeSerializer: NodeSerializer = {
     }
     defaultNodes.list_item(state, node, parent, index)
   },
-  hardBreak: defaultNodes.hard_break,
+  hardBreak: (state, _node, parent) => {
+    const opts = getParagraphOptions(parent, state.nextParentParagraphOpts)
+    state.addRunOptions({ break: 1, ...opts?.run })
+  },
   horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {
     state.table(node, {
       getCellOptions(cell) {
-        const color = cell.attrs.color ?? undefined
-        const fill = cell.attrs.background ?? undefined
+        const color = cell.attrs.color || undefined
+        const fill = cell.attrs.background || undefined
         const width = cell.attrs.colwidth?.at(0) ?? undefined
 
         return {
@@ -182,6 +212,11 @@ export default function exportToDocx(content: Node) {
     numbering: createNumbering(content),
     styles: {
       default: {
+        document: {
+          run: {
+            size: 12 * 2,
+          },
+        },
         heading1,
         heading2,
         heading3,

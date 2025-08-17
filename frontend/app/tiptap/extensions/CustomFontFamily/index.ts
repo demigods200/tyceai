@@ -14,8 +14,14 @@ const CustomFontFamily = FontFamily.extend({
         attributes: {
           fontFamily: {
             default: null,
-            parseHTML: (element) => {
-              return element.style.fontFamily?.replace(/['"]/g, "")
+            parseHTML(element) {
+              const fontFamily = element.style.fontFamily
+
+              if (!fontFamily && element.parentElement) {
+                return this.parseHTML?.(element.parentElement)
+              }
+
+              return fontFamily?.replace(/['"]/g, "")?.split(", ")?.at(0)?.trim()
             },
             renderHTML: (attributes) => {
               if (!attributes.fontFamily) {
