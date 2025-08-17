@@ -3,7 +3,7 @@ import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
 
-export default function FontSizeSelector() {
+export default function FontSize() {
   const { editor } = useCurrentEditor()
 
   const fontSize = useEditorState({

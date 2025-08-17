@@ -47,7 +47,7 @@ const Spacing = Extension.create({
         types: ["heading", "paragraph"],
         attributes: {
           lineSpacing: {
-            default: 1.15,
+            default: 1,
             parseHTML: (element) => {
               const htmlLineHeight = parseFloat(element.style.lineHeight) || 1.38
               return (htmlLineHeight * 5) / 6
@@ -64,8 +64,14 @@ const Spacing = Extension.create({
             keepOnSplit: true,
           },
           beforeSpacing: {
-            default: 10,
-            parseHTML: (element) => parseInt(element.style.marginTop) || 10,
+            default: 0,
+            parseHTML: (element) => {
+              let defaultValue = 10
+              if (element.parentElement?.tagName === "TD") {
+                defaultValue = 0
+              }
+              return parseInt(element.style.marginTop) || defaultValue
+            },
             renderHTML: (attributes) => {
               if (!attributes.beforeSpacing) {
                 return {}
@@ -78,8 +84,14 @@ const Spacing = Extension.create({
             keepOnSplit: true,
           },
           afterSpacing: {
-            default: 10,
-            parseHTML: (element) => parseInt(element.style.marginBottom) || 10,
+            default: 0,
+            parseHTML: (element) => {
+              let defaultValue = 10
+              if (element.parentElement?.tagName === "TD") {
+                defaultValue = 0
+              }
+              return parseInt(element.style.marginBottom) || defaultValue
+            },
             renderHTML: (attributes) => {
               if (!attributes.afterSpacing) {
                 return {}

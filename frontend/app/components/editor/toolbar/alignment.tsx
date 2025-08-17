@@ -1,9 +1,9 @@
 import { IconAlignCenter, IconAlignJustified, IconAlignLeft, IconAlignRight } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Toggle } from "../ui/toggle"
-import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Toggle } from "@/components/ui/toggle"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 const alignments = [
   {
@@ -24,22 +24,20 @@ const alignments = [
   },
 ]
 
-export default function AlignmentMenu() {
+export default function Alignment() {
   const { editor } = useCurrentEditor()
   const currentAlignment = useEditorState({
     editor,
     selector(context) {
       return alignments.find((alignment) => context.editor?.isActive({ textAlign: alignment.value }))
     },
-  })
-
-  const Icon = currentAlignment?.icon ?? IconAlignLeft
+  }) ?? { value: "left", icon: IconAlignLeft }
 
   return (
     <Popover>
       <Toggle value="align" aria-label="text alignment" pressed={false} size="sm" asChild>
         <PopoverTrigger asChild>
-          <Icon />
+          <currentAlignment.icon />
         </PopoverTrigger>
       </Toggle>
       <PopoverContent className="w-min p-1">

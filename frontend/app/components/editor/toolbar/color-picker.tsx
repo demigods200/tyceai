@@ -3,8 +3,8 @@ import { IconTextColor } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import * as ReactColor from "react-color"
 
-import { Popover, PopoverContent } from "../ui/popover"
-import { Toggle } from "../ui/toggle"
+import { Popover, PopoverContent } from "@/components/ui/popover"
+import { Toggle } from "@/components/ui/toggle"
 
 const colors = [
   "rgb(0, 0, 0)",

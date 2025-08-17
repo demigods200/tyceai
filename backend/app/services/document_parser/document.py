@@ -83,7 +83,7 @@ class body(WordNSElement):
                     level = child.properties.list.level
                     context.handle_list_item(num_id, level, node, page)
                 else:
-                    context.clear_list_cache(0)
+                    context.clear_list_cache(None)
                     page.content.append(node)
         return page
 
@@ -109,10 +109,17 @@ class p(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         attrs = BlockStyleAttrs()
-        if hasattr(context.styles, "paragraph_defaults"):
-            attrs = context.styles.paragraph_defaults.to_tiptap(context)
         if self.properties is not None:
+            if self.properties.list is not None:
+                # Ignore default paragraph properties for list items
+                context.no_defaults = True
             attrs = self.properties.to_tiptap(context)
+            context.no_defaults = False
+        elif hasattr(context.styles, "paragraph_defaults"):
+            attrs = context.styles.paragraph_defaults.to_tiptap(context)
+            if context.no_defaults:
+                attrs.afterSpacing = 0
+                attrs.lineSpacing = 1
         node = Paragraph(attrs=attrs)
         if self.properties is not None:
             if level := self.properties.heading_level:
@@ -169,6 +176,12 @@ class pPr(WordNSElement):
             default_styles = BlockStyleAttrs()
             if hasattr(context.styles, "paragraph_defaults"):
                 default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+                if context.no_defaults:
+                    # Word doesn't care about default after spacing / line spacing if it's inside table cell
+                    # So we shouldn't as well :)
+                    default_styles.afterSpacing = self.after_spacing or 0
+                    default_styles.lineSpacing = self.line_spacing or 1
+
             if hasattr(context.styles, "run_defaults"):
                 default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
             style = context.styles.get_by_id(self.style)
@@ -463,6 +476,7 @@ class tc(WordNSElement):
     def to_tiptap(self, context: "DocumentContext"):
         attrs = self.properties.to_tiptap(context)
         table_cell = TableCell(attrs=attrs)
+        context.no_defaults = True
         if not hasattr(self, "paragraphs"):
             return table_cell
         for paragraph in self.paragraphs:
@@ -474,6 +488,7 @@ class tc(WordNSElement):
                 context.handle_list_item(num_id, level, node, table_cell)
             else:
                 table_cell.content.append(node)
+        context.no_defaults = False
         return table_cell
 
 

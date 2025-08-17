@@ -1,7 +1,7 @@
 import { EditorConsumer, EditorContent, EditorContext, useEditor } from "@tiptap/react"
 
 import { cn } from "@/lib/utils"
-import Toolbar from "./Toolbar"
+import Toolbar from "./toolbar"
 import TopMenu from "./TopMenu"
 
 import "./editor.css"
@@ -57,6 +57,7 @@ export default function TiptapEditor({ children, className }: { children?: React
   const editor = useEditor({
     extensions: tiptapExtensions,
     immediatelyRender: false,
+    shouldRerenderOnTransaction: false,
     editorProps: {
       attributes: {
         class: "focus:outline-hidden max-w-full h-full",
