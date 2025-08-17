@@ -43,6 +43,7 @@ from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
+from app.utils.documents import extract_images, image_bytes_to_base64_uri
 from app.utils.s3 import bucket
 
 logger = logging.getLogger(__name__)
@@ -192,28 +193,25 @@ The summary will be used to help contextualize individual chunks of this documen
             # Return a fallback summary if generation fails
             return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
 
-    async def _extract_pdf_markdown(self, file: UploadFile) -> str:
+    async def _extract_image_markdown(self, image: bytes) -> str:
         """
+        Extracts text content from an image (JPEG) using an LLM.
 
         Args:
-            file: PDF file to analyze
+            image: Raw image bytes to analyze
 
         Returns:
-            Precise, markdown contents of a PDF, extracted through an LLM
+            Precise, markdown-formatted contents extracted from the image.
         """
         try:
-            file.file.seek(0)
-            pdf_content = await file.read()
-            file.file.seek(0)  # Reset for future use
-
             instructions_text = dedent(
-                """You are an expert document parser.
-                Read the provided PDF file and extract all text content.
+                """You are an expert OCR and document parser.
+                Read the provided image and extract all visible text content.
                 Requirements:
-                - Output **ONLY** the extracted text from the document.
+                - Output **ONLY** the extracted text from the image.
                 - Do NOT add explanations, summaries, notes, or any text of your own.
                 - Output markdown only.
-                - Preserve the natural reading order of the document.
+                - Preserve the natural reading order of the text.
                 - Do NOT summarize or paraphrase; keep the EXACT wording.
                 - Keep paragraph breaks where they naturally occur.
                 - Ignore images, tables, and diagrams unless they contain text.
@@ -221,23 +219,23 @@ The summary will be used to help contextualize individual chunks of this documen
             )
 
             prompt_text = (
-                f"You are analyzing a PDF document titled '{file.filename}' "
-                "Extract precise markdown from the PDF without losing any information. "
-                "Output **ONLY** the extracted text from the document. "
+                "You are analyzing an image. "
+                "Extract precise markdown text from it without losing any information. "
+                "Output **ONLY** the extracted text from the image. "
             )
-            parts = [
-                UserPromptPart(content=[prompt_text, BinaryContent(data=pdf_content, media_type="application/pdf")])
-            ]
+
+            parts = [UserPromptPart(content=[prompt_text, BinaryContent(data=image, media_type="image/jpeg")])]
+
             user_request = ModelRequest(
                 parts=parts,
                 instructions=instructions_text,
             )
 
             response = await model_request(
-                model="gpt-4.1-nano",
+                model="gpt-4.1-mini",
                 messages=[user_request],
                 model_settings=ModelSettings(
-                    max_tokens=10000,
+                    max_tokens=2000,
                     temperature=0.3,
                 ),
             )
@@ -246,9 +244,9 @@ The summary will be used to help contextualize individual chunks of this documen
             return summary
 
         except Exception as e:
-            logger.error(f"Failed to extract PDF contents for {file.filename}: {e}")
+            logger.error(f"Failed to extract image contents: {e}")
             # Return a fallback summary if generation fails
-            return f"Document: {file.filename}\n\nPDF contents unavailable due to processing error."
+            return "Image contents unavailable due to processing error."
 
     async def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
         """
@@ -509,19 +507,28 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 )
 
             summary = None
-            if file_ext == ".pdf":  # as markdow
-                extracted_markdown = await self._extract_pdf_markdown(file)
+            if file_ext == ".pdf":  # as markdown
+                extracted_contents = await extract_images(file)
+                base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
+
+                splitted_chunks = []
+                for page in extracted_contents:
+                    page_text = await self._extract_image_markdown(page)
+                    splitted_chunks.append(page_text)
+
+                summary = await self._generate_pdf_summary(file)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
 
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
+                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
+                splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
+                splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
 
-            extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
-            splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-            splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-
-            summary = await self._generate_document_summary(extracted_markdown, file.filename)
-            contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-            embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
+                summary = await self._generate_document_summary(extracted_markdown, file.filename)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
 
             await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
 
