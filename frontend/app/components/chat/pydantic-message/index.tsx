@@ -4,6 +4,7 @@ import TyceIcon from "@/components/icons/tyce-icon"
 import Markdown from "../chat-markdown"
 import ErrorPart from "./error-part"
 import TextPart from "./text-part"
+import ThinkingPart from "./thinking"
 import ToolCallPart from "./tool-call"
 import ToolReturnPart from "./tool-return"
 import type { CommonProps, ModelMessage } from "./types"
@@ -40,6 +41,8 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
                 return <TextPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "tool-call":
                 return <ToolCallPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+              case "thinking":
+                return <ThinkingPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
             }
           })}
       {isLoading && isLast && (
