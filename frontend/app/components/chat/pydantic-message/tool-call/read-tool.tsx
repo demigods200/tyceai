@@ -39,7 +39,7 @@ export default function ReadToolCall(props: CommonProps & ToolCallPart) {
     <div
       data-testid="read-tool-message"
       className={cn(
-        "flex items-start gap-4 w-full mx-5 mb-3 px-4 pb-0 bg-white backdrop-blur-sm",
+        "flex items-start gap-4 w-full mx-5 mt-3 px-4 pb-0 bg-white backdrop-blur-sm",
         isLast && "min-h-[calc(100dvh_-_300px)]",
       )}>
       <div className="flex items-center text-sm text-gray-500">

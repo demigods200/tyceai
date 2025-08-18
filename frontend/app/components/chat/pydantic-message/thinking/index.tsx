@@ -19,7 +19,7 @@ export default function ThinkingPart(props: CommonProps & ThinkingPartProps) {
         <AccordionItem value="thinking" className="border-b-0">
           <AccordionTrigger
             className={cn(
-              "flex items-start justify-start mb-3 p-0 transition-all font-normal text-sm text-gray-500",
+              "flex items-start justify-start mt-3 p-0 transition-all font-normal text-sm text-gray-500",
               "data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer",
               "[&[data-state=open]>svg:first-child]:rotate-90",
               // hide the default chevron Radix inserts
