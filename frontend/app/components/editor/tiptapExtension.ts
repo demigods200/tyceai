@@ -44,13 +44,13 @@ const tiptapExtensions = [
     allowBase64: true,
   }),
   CustomColor.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   CustomFontFamily.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   FontSize.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
@@ -87,16 +87,18 @@ export const readonlyExtension = [
     allowBase64: true,
   }),
   Color.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   FontFamily.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
-  FontSize,
-  Indentation.configure({
-    types: ["heading", "paragraph", "listItem"],
+  FontSize.configure({
+    types: ["textStyle", "paragraph", "heading"],
   }),
   Spacing.configure({
+    types: ["heading", "paragraph", "listItem"],
+  }),
+  Indentation.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
   Highlight,
