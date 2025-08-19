@@ -37,7 +37,17 @@ export function emToPoints(em: number, emSize: number = 16) {
   return Math.round(em * emSize * 0.74999943307122)
 }
 
-export function convertCSSUnits(from: string, to: "px" | "cm" | "pt") {
+/**
+ * @param from css string containing unit
+ * @param to unit to convert to
+ * @param [emSize=16] font size in points (used for calculating line heights)
+ * @example
+ * const fontSize = convertCSSUnits("16px", "pt")
+ *
+ * // for line heights
+ * const lineHeight = convertCSSUnits("16px", "pt", fontSize)
+ */
+export function convertCSSUnits(from: string, to: "px" | "cm" | "pt", emSize: number = 16) {
   const size = parseFloat(from)
   if (from.endsWith(to)) {
     return size
@@ -72,7 +82,7 @@ export function convertCSSUnits(from: string, to: "px" | "cm" | "pt") {
 
   if (from.endsWith("em")) {
     if (to === "pt") {
-      return emToPoints(size)
+      return emToPoints(size, emSize)
     }
   }
 

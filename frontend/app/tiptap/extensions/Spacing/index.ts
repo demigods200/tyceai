@@ -20,6 +20,20 @@ declare module "@tiptap/core" {
   }
 }
 
+function parseLineHeight(element: HTMLElement) {
+  const lineHeight = element.style.lineHeight
+  const fontSize = element.style.fontSize
+  if (!lineHeight) {
+    return 1
+  }
+  if (!fontSize || parseFloat(lineHeight).toString() === lineHeight) {
+    const htmlLineHeight = parseFloat(lineHeight)
+    return (htmlLineHeight * 5) / 6
+  }
+  const convertedFont = convertCSSUnits(fontSize, "pt")
+  return Number((convertCSSUnits(lineHeight, "pt", convertedFont) / convertedFont).toFixed(2))
+}
+
 const Spacing = Extension.create({
   name: "spacing",
 
@@ -50,18 +64,7 @@ const Spacing = Extension.create({
         attributes: {
           lineSpacing: {
             default: 1,
-            parseHTML: (element) => {
-              const lineHeight = element.style.lineHeight
-              const fontSize = element.style.fontSize
-              if (!lineHeight) {
-                return 1
-              }
-              if (!fontSize || parseFloat(lineHeight).toString() === lineHeight) {
-                const htmlLineHeight = parseFloat(lineHeight)
-                return (htmlLineHeight * 5) / 6
-              }
-              return convertCSSUnits(lineHeight, "pt") / convertCSSUnits(fontSize, "pt")
-            },
+            parseHTML: parseLineHeight,
             renderHTML: (attributes) => {
               if (!attributes.lineSpacing) {
                 return {}
@@ -120,10 +123,7 @@ const Spacing = Extension.create({
         attributes: {
           lineSpacing: {
             default: 1.15,
-            parseHTML: (element) => {
-              const htmlLineHeight = parseFloat(element.style.lineHeight) || 1.38
-              return (htmlLineHeight * 5) / 6
-            },
+            parseHTML: parseLineHeight,
             renderHTML: (attributes) => {
               if (!attributes.lineSpacing) {
                 return {}

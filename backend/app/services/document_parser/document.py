@@ -10,6 +10,7 @@ from app.models.tiptap.node import (
     Document,
     HardBreak,
     Heading,
+    Inline,
     ListItem,
     Page,
     Paragraph,
@@ -125,17 +126,11 @@ class p(WordNSElement):
             if level := self.properties.heading_level:
                 heading_attrs = Heading.Attrs.from_(attrs, level=level)
                 node = Heading(attrs=heading_attrs)
-        for idx, run in enumerate(self.children):
-            line_break = run.has_line_break
-            if line_break == "before":
-                node.content.append(HardBreak())
-            if text := run.to_tiptap(context):
-                node.content.append(text)
-            if line_break == "after" and idx != len(self.children) - 1:
-                node.content.append(HardBreak())
+        for run in self.children:
+            node.content.extend(run.to_tiptap(context))
 
         if self.properties is not None and self.properties.list is not None:
-            paragraph = Paragraph(content=node.content)
+            paragraph = Paragraph(content=node.content, attrs=attrs)
             list_attrs = ListItem.Attrs.from_(attrs)
             if list_attrs.firstLineIndent:
                 list_attrs.absoluteFirstLineIndent = (list_attrs.leftIndent or 0) + list_attrs.firstLineIndent
@@ -612,11 +607,12 @@ class r(WordNSElement):
     def has_line_break(self):
         if not hasattr(self, "br"):
             return
-        after = self.xpath('*[last()][name()="w:br"]')
-        if after:
-            return "after"
-        else:
-            return "before"
+        children = filter(lambda x: not isinstance(x, rPr), self.getchildren())
+        line_breaks: list[int] = []
+        for idx, child in enumerate(children):
+            if isinstance(child, br):
+                line_breaks.append(idx)
+        return line_breaks
 
     @property
     def text_parts(self) -> list[ObjectifiedElement]:
@@ -624,7 +620,7 @@ class r(WordNSElement):
         return text_parts
 
     @override
-    def to_tiptap(self, context: "DocumentContext"):
+    def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
         marks: set[Marks] = set()
         text = ""
         text_style = TextStyle()
@@ -641,9 +637,14 @@ class r(WordNSElement):
             for part in self.text_parts:
                 # TODO: get tab and count it as spacing
                 text += part.text or ""
+        content: list[Inline] = []
         if text:
             text = Text(text=text, marks=list(marks))
-            return text
+            content.append(text)
+        line_breaks = self.has_line_break or []
+        for line_break in line_breaks:
+            content.insert(line_break, HardBreak())
+        return content
 
 
 @word_element
@@ -657,20 +658,22 @@ class hyperlink(WordNSElement):
     def has_line_break(self):
         if not hasattr(self, "br"):
             return
-        after = self.xpath('*[last()][name()="w:br"]')
-        if after:
-            return "after"
-        else:
-            return "before"
+        children = filter(lambda x: not isinstance(x, rPr), self.getchildren())
+        line_breaks: list[int] = []
+        for idx, child in enumerate(children):
+            if isinstance(child, br):
+                line_breaks.append(idx)
+        return line_breaks
 
     @override
-    def to_tiptap(self, context: "DocumentContext"):
+    def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
         link_mark = Link()
         assert isinstance(self.r, r)
-        text = self.r.to_tiptap(context)
-        if text is not None:
-            text.marks.append(link_mark)
-            return text
+        content = self.r.to_tiptap(context)
+        for node in content:
+            if node.type == "text":
+                node.marks.append(link_mark)
+        return content
 
 
 @word_element
@@ -764,3 +767,8 @@ class rPr(WordNSElement):
         if self.underline:
             marks.append(Underline())
         return marks
+
+
+@word_element
+class br(WordNSElement):
+    pass

@@ -1,5 +1,5 @@
 import { getSchema } from "@tiptap/core"
-import { Fragment, Node } from "@tiptap/pm/model"
+import { Node } from "@tiptap/pm/model"
 import { Document, SectionType, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultMarks,
@@ -14,12 +14,13 @@ import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./st
 import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
 
-function getParagraphOptions(node: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
+function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
   let firstLineIndent = node.attrs.absoluteFirstLineIndent ?? node.attrs.firstLineIndent ?? undefined
   const leftIndent = node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent ?? undefined
   const rightIndent = node.attrs.rightIndent ?? undefined
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
   const fontSize = (node.attrs.fontSize as number) || 12
+  let { lineSpacing, beforeSpacing, afterSpacing } = node.attrs
 
   if (node.type.name === "listItem" && firstLineIndent) {
     firstLineIndent -= leftIndent
@@ -27,6 +28,10 @@ function getParagraphOptions(node: Node, defaultOptions: IParagraphOptions = {})
 
   if (Number.isNaN(fontSize * 2)) {
     console.error("Found NaN in fontSize: ", fontSize)
+  }
+
+  if (parent?.type.name === "listItem") {
+    ;({ lineSpacing, beforeSpacing, afterSpacing } = parent.attrs)
   }
 
   return {
@@ -38,12 +43,9 @@ function getParagraphOptions(node: Node, defaultOptions: IParagraphOptions = {})
       size: defaultOptions.run?.size ?? fontSize * 2,
     },
     spacing: {
-      line:
-        defaultOptions.spacing?.line ?? (node.attrs.lineSpacing ? ptToTwips(node.attrs.lineSpacing * 12) : undefined),
-      before:
-        defaultOptions.spacing?.before ?? (node.attrs.beforeSpacing ? ptToTwips(node.attrs.beforeSpacing) : undefined),
-      after:
-        defaultOptions.spacing?.after ?? (node.attrs.afterSpacing ? ptToTwips(node.attrs.afterSpacing) : undefined),
+      line: defaultOptions.spacing?.line ?? (lineSpacing ? ptToTwips(lineSpacing * 12) : undefined),
+      before: defaultOptions.spacing?.before ?? (beforeSpacing ? ptToTwips(beforeSpacing) : undefined),
+      after: defaultOptions.spacing?.after ?? (afterSpacing ? ptToTwips(afterSpacing) : undefined),
     },
     indent: {
       left: defaultOptions.indent?.left ?? (leftIndent && ptToTwips(leftIndent)),
@@ -112,13 +114,14 @@ const nodeSerializer: NodeSerializer = {
         }
         const schema = getSchema(tiptapExtensions)
         joinedContent = joinedContent.addToEnd(Node.fromJSON(schema, { type: "hardBreak" }))
+        joinedContent = joinedContent.addToEnd(Node.fromJSON(schema, { type: "hardBreak" }))
         joinedContent = joinedContent.append(child.content)
       }
       node = node.copy(joinedContent)
     }
 
     if (node.childCount > 0) {
-      state.addParagraphOptions(getParagraphOptions(node, state.nextParentParagraphOpts))
+      state.addParagraphOptions(getParagraphOptions(node, parent, state.nextParentParagraphOpts))
     }
     if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
       state.addRunOptions(state.nextParentParagraphOpts.run)
@@ -138,15 +141,12 @@ const nodeSerializer: NodeSerializer = {
   orderedList: handleList,
   bulletList: handleList,
   listItem(state, node, parent, index) {
-    state.addParagraphOptions(getParagraphOptions(node, state.nextParentParagraphOpts))
-    if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
-      state.addRunOptions(state.nextParentParagraphOpts.run)
-    }
+    state.addParagraphOptions(getParagraphOptions(node, parent, state.nextParentParagraphOpts))
     defaultNodes.list_item(state, node, parent, index)
   },
   hardBreak: (state, _node, parent) => {
-    const opts = getParagraphOptions(parent, state.nextParentParagraphOpts)
-    state.addRunOptions({ break: 1, ...opts?.run })
+    const opts = getParagraphOptions(parent, parent, state.nextParentParagraphOpts)
+    state.addRunOptions({ break: (state.nextRunOpts?.break ?? 0) + 1, ...opts?.run })
   },
   horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {

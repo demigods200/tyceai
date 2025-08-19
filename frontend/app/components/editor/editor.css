@@ -144,12 +144,23 @@
     li > p {
       text-indent: 0 !important;
       padding-inline-start: 0 !important;
-      margin-top: inherit !important;
-      margin-bottom: inherit !important;
-      line-height: inherit !important;
-      font-size: inherit !important;
-      font-family: inherit !important;
-      color: inherit !important;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      margin-left: 0 !important;
+      line-height: revert !important;
+    }
+
+    li > p:first-child {
+      margin-bottom: 1lh !important;
+    }
+
+    li > p:last-child {
+      margin-top: 1lh !important;
+    }
+
+    li > p:not(:is(:last-child, :first-child)) {
+      margin-top: 1lh !important;
+      margin-bottom: 1lh !important;
     }
 
     li p:has(.ProseMirror-trailingBreak):has(~ .node-AIEdit) {
