@@ -1,4 +1,7 @@
 import { listHelpers } from "@tiptap/extension-list-keymap"
+import type { Node } from "@tiptap/pm/model"
+import { Plugin } from "@tiptap/pm/state"
+import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
 
 const listMap: Record<string, string> = {
@@ -86,6 +89,49 @@ const ExtendedList = Extension.create({
       },
     }
   },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        state: {
+          init: (_, { doc }) => fixListMarkerStyles(doc),
+          apply: (tr, old) => (tr.docChanged ? fixListMarkerStyles(tr.doc) : old),
+        },
+        props: {
+          decorations(state) {
+            return this.getState(state)
+          },
+        },
+      }),
+    ]
+  },
 })
+
+// This function applies paragraph styles to list item so that marker has matching styles
+function fixListMarkerStyles(doc: Node) {
+  const decorations: Decoration[] = []
+
+  doc.descendants((node, pos) => {
+    if (node.type.name === "listItem") {
+      if (node.children[0]?.type.name === "paragraph") {
+        const style = []
+        const { color, fontSize, fontFamily } = node.children[0].attrs
+
+        if (color) {
+          style.push(`color: ${color}`)
+        }
+        if (fontFamily) {
+          style.push(`font-family: ${fontFamily}`)
+        }
+        if (fontSize) {
+          style.push(`font-size: ${fontSize}pt`)
+        }
+
+        decorations.push(Decoration.node(pos, pos + node.nodeSize, { style: style.join(";") }))
+      }
+    }
+  })
+
+  return DecorationSet.create(doc, decorations)
+}
 
 export default ExtendedList

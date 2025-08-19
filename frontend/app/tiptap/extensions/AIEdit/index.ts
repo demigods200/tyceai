@@ -3,10 +3,6 @@ import { ReactNodeViewRenderer } from "@tiptap/react"
 
 import Component from "./Component"
 
-export function generateAIEditId() {
-  return crypto.randomUUID()
-}
-
 export const AIEdit = Node.create({
   name: "AIEdit",
   group: "block",
