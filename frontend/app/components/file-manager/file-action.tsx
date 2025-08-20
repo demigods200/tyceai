@@ -1,6 +1,6 @@
 import { useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
-import { useFileOperations } from "@/hooks/use-file-manager"
+import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
 import { IconArrowForward, IconDots, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
