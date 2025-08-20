@@ -183,6 +183,7 @@ export default function EditToolV2({
                   for (const edit of edits.toReversed()) {
                     tr = applyEditOperation(editor, edit, tr)
                   }
+                  document.getElementById(edits[0].node_id)?.scrollIntoView({ behavior: "smooth" })
                   editor.view.dispatch(tr)
                 }, 10)
               }}>
