@@ -2,7 +2,7 @@ import { useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
-import { useFileOperations } from "@/hooks/use-file-manager"
+import { useFileOperations } from "@/hooks/use-file-operations"
 import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import {
