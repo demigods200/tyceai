@@ -12,6 +12,8 @@
 
     * {
       white-space-collapse: collapse;
+      /* File menu height + Toolbar height + Ruler height */
+      scroll-margin-top: calc(40px + 40px + 24px);
     }
 
     *:where(h1, h2, h3, h4, h5, h6) {

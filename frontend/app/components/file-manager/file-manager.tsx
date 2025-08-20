@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react"
-import { useFileOperations } from "@/hooks/use-file-manager"
+import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
 import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
