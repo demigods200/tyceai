@@ -31,7 +31,7 @@ class DocumentContext:
             raise Exception("numbering.xml not found in document")
 
         # we need to delete next level cache so we can create new list again that starts with 1
-        self.clear_list_cache(level + 1)
+        self.clear_list_node_cache(level + 1)
         self._list_start_context[f"{num_id}-{level + 1}"] = 1
 
         level_dict = self._list_node_cache.get(level, {})
@@ -69,12 +69,19 @@ class DocumentContext:
 
         return list_node
 
-    def clear_list_cache(self, level: int | None):
+    def clear_list_node_cache(self, level: int | None):
         if level:
             if level in self._list_node_cache:
                 del self._list_node_cache[level]
         else:
             self._list_node_cache = {}
+
+    def clear_list_level_cache(self, level: int | None):
+        if level:
+            if level in self._list_level_cache:
+                del self._list_level_cache[level]
+        else:
+            self._list_level_cache = {}
 
     def handle_list_item(self, num_id: int, level: int, item: ListItem, root: Page | TableCell):
         if self.numbering is None:
