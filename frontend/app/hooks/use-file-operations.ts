@@ -17,6 +17,9 @@ export function useFileOperations(path: string[]) {
   const queryClient = useQueryClient()
 
   const createFolder = async (name: string) => {
+    if (name.includes("/")) {
+      throw new Error(`Folder name cannot contain "/"`)
+    }
     const fullPath = [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
     queryClient.invalidateQueries({ queryKey: ["files", path] })
