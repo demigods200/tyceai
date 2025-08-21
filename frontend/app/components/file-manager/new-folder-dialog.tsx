@@ -18,13 +18,22 @@ import { Label } from "../ui/label"
 
 export default function NewFolderDialog({ createFolder }: { createFolder: (name: string) => Promise<void> }) {
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState<Error | null>(null)
   const { mutate, isPending } = useMutation({
     mutationFn: createFolder,
     onSuccess: () => setOpen(false),
+    onError: (error) => setError(error),
   })
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) {
+          setError(null)
+        }
+        setOpen(open)
+      }}>
       <DialogTrigger asChild>
         <Button variant="ghost" className="h-12 p-2 [&_svg]:size-6 w-full justify-start">
           <IconFolder />
@@ -52,6 +61,7 @@ export default function NewFolderDialog({ createFolder }: { createFolder: (name:
           <div className="grid gap-2">
             <Label htmlFor="name">Name</Label>
             <Input id="name" className="rounded-lg" name="name" minLength={1} placeholder="Enter folder name" />
+            <small className="text-red-600">{error?.message}</small>
           </div>
         </form>
 
