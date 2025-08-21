@@ -1,5 +1,5 @@
 import logging
-from typing import TYPE_CHECKING, Literal, override
+from typing import TYPE_CHECKING, Literal, cast, override
 
 from lxml.objectify import ObjectifiedElement
 
@@ -20,7 +20,9 @@ from models.tiptap.node import (
     TableRow,
     Text,
 )
-from services.document_parser.registry import WordNSElement, namespaces, w, word_element
+from services.document_parser.registry import WordNSElement, namespaces
+from services.document_parser.registry import r as rel
+from services.document_parser.registry import w, word_element
 from services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 
 if TYPE_CHECKING:
@@ -84,7 +86,7 @@ class body(WordNSElement):
                     level = child.properties.list.level
                     context.handle_list_item(num_id, level, node, page)
                 else:
-                    context.clear_list_cache(None)
+                    context.clear_list_node_cache(None)
                     page.content.append(node)
         return page
 
@@ -97,9 +99,9 @@ class p(WordNSElement):
     """
 
     @property
-    def children(self) -> list["r | hyperlink"]:
-        runs = list(filter(lambda x: x.__class__.__name__ in {"r", "hyperlink"}, self.getchildren()))
-        return runs
+    def children(self):
+        runs = list(filter(lambda x: isinstance(x, (r, hyperlink)), self.getchildren()))
+        return cast(list["r | hyperlink"], runs)
 
     @property
     def properties(self):
@@ -325,7 +327,7 @@ class tbl(WordNSElement):
 
     @property
     def rows(self) -> list["tr"]:
-        return filter(lambda x: isinstance(x, tr), self.getchildren())
+        return list(filter(lambda x: isinstance(x, tr), self.getchildren()))
 
     @property
     def table_grid(self) -> list[int]:
@@ -340,6 +342,45 @@ class tbl(WordNSElement):
             assert isinstance(self.tblPr, tblPr)
             return self.tblPr
 
+    def _count_vertical_merge(self, i: int, j: int):
+        # Count vMerge cells for given row and column
+        vmerge = 1
+        for r in self.rows[i + 1 :]:
+            temp = 0
+            for c in r.cells:
+                if temp != j:
+                    temp += c.properties.colspan
+                    continue
+                if c.properties.vertical_merge != "continue":
+                    break
+                vmerge += 1
+                temp += c.properties.colspan
+        return vmerge
+
+    def _get_rowspans(self):
+        # Calculate row span across rows using vMerge property
+        rowspans: list[list[int]] = []
+        for i, row in enumerate(self.rows):
+            rowspans.append([])
+            j = 0
+            for cell in row.cells:
+                if cell.properties.vertical_merge == "restart":
+                    rowspans[i].append(self._count_vertical_merge(i, j))
+                elif cell.properties.vertical_merge is None:
+                    rowspans[i].append(1)
+                j += cell.properties.colspan
+        return rowspans
+
+    def apply_rowspan(self, table: Table):
+        spans = self._get_rowspans()
+
+        # Assign rowspan to tableCell nodes
+        for i, row in enumerate(table.content):
+            for j, cell in enumerate(row.content):
+                cell.attrs.rowspan = spans[i][j]
+                j += cell.attrs.colspan
+        return table
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table = Table()
@@ -347,7 +388,7 @@ class tbl(WordNSElement):
         for row in self.rows:
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
-        return table
+        return self.apply_rowspan(table)
 
 
 @word_element
@@ -438,12 +479,14 @@ class tr(WordNSElement):
 
     @property
     def cells(self) -> list["tc"]:
-        return filter(lambda x: isinstance(x, tc), self.getchildren())
+        return list(filter(lambda x: isinstance(x, tc), self.getchildren()))
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
         for idx, cell in enumerate(self.cells):
+            if cell.properties.vertical_merge == "continue":
+                continue
             node = cell.to_tiptap(context)
             if context.table_grid:
                 node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
@@ -482,7 +525,10 @@ class tc(WordNSElement):
                 level = paragraph.properties.list.level
                 context.handle_list_item(num_id, level, node, table_cell)
             else:
+                context.clear_list_node_cache(None)
                 table_cell.content.append(node)
+        # clear level cache because once table cell is ended we shouldn't add levels to the lists inside that cell
+        context.clear_list_level_cache(None)
         context.no_defaults = False
         return table_cell
 
@@ -502,10 +548,10 @@ class tcPr(WordNSElement):
         return int(colspan)
 
     @property
-    def rowspan(self):
-        # TODO
-        """use [vMerge](http://officeopenxml.com/WPtableGrid.php) later to calculate somehow"""
-        return 1
+    def vertical_merge(self) -> Literal["continue", "restart"] | None:
+        """This is used to for merge cells across rows"""
+        if hasattr(self, "vMerge"):
+            return self.vMerge.attrib.get(f"{{{w}}}val", "continue")  # pyright: ignore[reportReturnType]
 
     @property
     def width(self):
@@ -547,7 +593,7 @@ class tcPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        return TableCellAttr(colspan=self.colspan, rowspan=self.rowspan, background=self.background, color=self.color)
+        return TableCellAttr(colspan=self.colspan, background=self.background, color=self.color)
 
 
 @word_element
@@ -603,26 +649,10 @@ class r(WordNSElement):
             return style[0]
         return "Normal"
 
-    @property
-    def has_line_break(self):
-        if not hasattr(self, "br"):
-            return
-        children = filter(lambda x: not isinstance(x, rPr), self.getchildren())
-        line_breaks: list[int] = []
-        for idx, child in enumerate(children):
-            if isinstance(child, br):
-                line_breaks.append(idx)
-        return line_breaks
-
-    @property
-    def text_parts(self) -> list[ObjectifiedElement]:
-        text_parts = self.xpath("w:t", namespaces=namespaces)
-        return text_parts
-
     @override
     def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
         marks: set[Marks] = set()
-        text = ""
+
         text_style = TextStyle()
         if self.style:
             default_styles = context.styles.get_by_id(self.style)
@@ -633,17 +663,18 @@ class r(WordNSElement):
             marks = marks.union(self.properties.tiptap_marks.copy())
             text_style.attrs.merge_with(self.properties.to_tiptap(context).attrs)
         marks.add(text_style)
-        if self.text_parts:
-            for part in self.text_parts:
-                # TODO: get tab and count it as spacing
-                text += part.text or ""
+
+        children = list(filter(lambda x: not isinstance(x, rPr), self.getchildren()))
         content: list[Inline] = []
-        if text:
-            text = Text(text=text, marks=list(marks))
-            content.append(text)
-        line_breaks = self.has_line_break or []
-        for line_break in line_breaks:
-            content.insert(line_break, HardBreak())
+        if children:
+            for child in children:
+                if isinstance(child, t):
+                    content.append(Text(text=child.text or "", marks=list(marks)))
+                if isinstance(child, br):
+                    content.append(HardBreak())
+                if isinstance(child, tab):
+                    # TODO: get tab and count it as spacing (maybe custom inline node for tabs)
+                    pass
         return content
 
 
@@ -654,20 +685,10 @@ class hyperlink(WordNSElement):
     http://officeopenxml.com/WPtext.php
     """
 
-    @property
-    def has_line_break(self):
-        if not hasattr(self, "br"):
-            return
-        children = filter(lambda x: not isinstance(x, rPr), self.getchildren())
-        line_breaks: list[int] = []
-        for idx, child in enumerate(children):
-            if isinstance(child, br):
-                line_breaks.append(idx)
-        return line_breaks
-
     @override
     def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
-        link_mark = Link()
+        href = context.get_target(self.attrib.get(f"{{{rel}}}id", "")) or ""
+        link_mark = Link(attrs=Link.Attrs(href=href))
         assert isinstance(self.r, r)
         content = self.r.to_tiptap(context)
         for node in content:
@@ -771,4 +792,14 @@ class rPr(WordNSElement):
 
 @word_element
 class br(WordNSElement):
+    pass
+
+
+@word_element
+class t(WordNSElement):
+    pass
+
+
+@word_element
+class tab(WordNSElement):
     pass

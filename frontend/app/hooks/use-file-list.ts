@@ -57,7 +57,11 @@ export function useFileList({
   const pathname = location.pathname
   const queryClient = useQueryClient()
 
-  const { data: files = [], isFetching } = useQuery({
+  const {
+    data: files = [],
+    error,
+    isFetching,
+  } = useQuery({
     queryKey: ["files", path],
     queryFn: async () => {
       try {
@@ -80,8 +84,9 @@ export function useFileList({
         toast.error("Error", {
           description: "Failed to load files. Please try again later.",
           dismissible: true,
+          id: "file-list-load-error",
         })
-        return []
+        throw error
       }
     },
     refetchInterval: (query) => {
@@ -111,6 +116,7 @@ export function useFileList({
 
   return {
     files,
+    error,
     isLoading: isFetching && !files.length,
   }
 }
