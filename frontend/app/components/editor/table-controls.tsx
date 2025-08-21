@@ -41,7 +41,6 @@ export default function TableControls({ location }: Props) {
     {
       icon: <IconPlus />,
       label: "Insert row above",
-
       onClick: () => {
         editor.chain().focus().addRowBefore().run()
       },
@@ -114,7 +113,7 @@ export default function TableControls({ location }: Props) {
     )
   }
 
-  return tableActions.map((action, index) =>
+  return tableActions.slice(1).map((action, index) =>
     action ? (
       <MenubarItem key={action.label} onSelect={action.onClick} inset={!action.icon} className="gap-2">
         {action.icon}
