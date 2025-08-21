@@ -1,4 +1,5 @@
 import { IconLock, IconLogout, IconUserCircle } from "@tabler/icons-react"
+import { useQueryClient } from "@tanstack/react-query"
 import { Form, redirect, useNavigate } from "react-router"
 
 import CreditsDisplay from "@/components/profile/credits-display"
@@ -34,6 +35,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function Profile({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { userInfo } = loaderData
   const [firstName, lastName] = userInfo.user_metadata?.name?.split(" ") ?? ["", ""]
 
@@ -59,6 +61,8 @@ export default function Profile({ loaderData }: Route.ComponentProps) {
           className="text-neutral-500 text-base [&_svg]:size-5"
           onClick={async () => {
             const supabase = createClientClientSide()
+            // clear query client cache on logout
+            queryClient.clear()
             await supabase.auth.signOut()
             navigate("/signin")
           }}>
