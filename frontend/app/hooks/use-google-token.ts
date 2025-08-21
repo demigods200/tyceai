@@ -9,7 +9,6 @@ export default function useGoogleToken() {
     queryKey: ["google", "token"],
     queryFn: () => apiClient.get("google/token").json<{ access_token: string }>(),
     enabled: Boolean(user),
-    throwOnError: true,
   })
 
   return data?.access_token
