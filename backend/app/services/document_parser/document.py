@@ -325,7 +325,7 @@ class tbl(WordNSElement):
 
     @property
     def rows(self) -> list["tr"]:
-        return filter(lambda x: isinstance(x, tr), self.getchildren())
+        return list(filter(lambda x: isinstance(x, tr), self.getchildren()))
 
     @property
     def table_grid(self) -> list[int]:
@@ -340,6 +340,45 @@ class tbl(WordNSElement):
             assert isinstance(self.tblPr, tblPr)
             return self.tblPr
 
+    def _count_vertical_merge(self, i: int, j: int):
+        # Count vMerge cells for given row and column
+        vmerge = 1
+        for r in self.rows[i + 1 :]:
+            temp = 0
+            for c in r.cells:
+                if temp != j:
+                    temp += c.properties.colspan
+                    continue
+                if c.properties.vertical_merge != "continue":
+                    break
+                vmerge += 1
+                temp += c.properties.colspan
+        return vmerge
+
+    def _get_rowspans(self):
+        # Calculate row span across rows using vMerge property
+        rowspans: list[list[int]] = []
+        for i, row in enumerate(self.rows):
+            rowspans.append([])
+            j = 0
+            for cell in row.cells:
+                if cell.properties.vertical_merge == "restart":
+                    rowspans[i].append(self._count_vertical_merge(i, j))
+                elif cell.properties.vertical_merge is None:
+                    rowspans[i].append(1)
+                j += cell.properties.colspan
+        return rowspans
+
+    def apply_rowspan(self, table: Table):
+        spans = self._get_rowspans()
+
+        # Assign rowspan to tableCell nodes
+        for i, row in enumerate(table.content):
+            for j, cell in enumerate(row.content):
+                cell.attrs.rowspan = spans[i][j]
+                j += cell.attrs.colspan
+        return table
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table = Table()
@@ -347,7 +386,7 @@ class tbl(WordNSElement):
         for row in self.rows:
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
-        return table
+        return self.apply_rowspan(table)
 
 
 @word_element
@@ -438,12 +477,14 @@ class tr(WordNSElement):
 
     @property
     def cells(self) -> list["tc"]:
-        return filter(lambda x: isinstance(x, tc), self.getchildren())
+        return list(filter(lambda x: isinstance(x, tc), self.getchildren()))
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
         for idx, cell in enumerate(self.cells):
+            if cell.properties.vertical_merge == "continue":
+                continue
             node = cell.to_tiptap(context)
             if context.table_grid:
                 node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
@@ -505,10 +546,10 @@ class tcPr(WordNSElement):
         return int(colspan)
 
     @property
-    def rowspan(self):
-        # TODO
-        """use [vMerge](http://officeopenxml.com/WPtableGrid.php) later to calculate somehow"""
-        return 1
+    def vertical_merge(self) -> Literal["continue", "restart"] | None:
+        """This is used to for merge cells across rows"""
+        if hasattr(self, "vMerge"):
+            return self.vMerge.attrib.get(f"{{{w}}}val", "continue")  # pyright: ignore[reportReturnType]
 
     @property
     def width(self):
@@ -550,7 +591,7 @@ class tcPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        return TableCellAttr(colspan=self.colspan, rowspan=self.rowspan, background=self.background, color=self.color)
+        return TableCellAttr(colspan=self.colspan, background=self.background, color=self.color)
 
 
 @word_element
