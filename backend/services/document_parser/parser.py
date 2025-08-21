@@ -18,13 +18,14 @@ class DocumentContext:
     styles: "styles"
     numbering: "numbering | None"
     theme: "theme | None"
-    merge_styles: bool = True
-    root: Page | None = None
-    table_grid: list[int] | None = None
-    no_defaults: bool = False
-    _list_start_context: dict[str, int] = field(default_factory=dict)
-    _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict)
-    _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict)
+    merge_styles: bool = field(default=True, init=False)
+    root: Page | None = field(default=None, init=False)
+    table_grid: list[int] | None = field(default=None, init=False)
+    no_defaults: bool = field(default=False, init=False)
+    relationship: dict[str, str] = field(default_factory=dict)
+    _list_start_context: dict[str, int] = field(default_factory=dict, init=False)
+    _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict, init=False)
+    _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict, init=False)
 
     def _get_list(self, num_id: int, level: int):
         if self.numbering is None:
@@ -124,12 +125,17 @@ class DocumentContext:
             num_styles.absoluteFirstLineIndent = (num_styles.leftIndent or 0) + num_styles.firstLineIndent
         return num_styles
 
+    def get_target(self, rId: str):
+        return self.relationship.get(rId)
+
 
 class DocumentParser:
     _document_xml: bytes
     _styles_xml: bytes
     _numbering_xml: bytes | None = None
     _theme_xml: bytes | None = None
+    _rels_xml: bytes | None = None
+    rels: dict[str, str]
     styles: "styles"
     numbering: "numbering | None" = None
     theme: "theme | None" = None
@@ -146,18 +152,33 @@ class DocumentParser:
             if "word/theme/theme1.xml" in z.namelist():
                 theme = z.open("word/theme/theme1.xml")
                 self._theme_xml = theme.read()
+            if "word/_rels/document.xml.rels" in z.namelist():
+                rels = z.open("word/_rels/document.xml.rels")
+                self._rels_xml = rels.read()
         self.styles = self.parse_style()
         if self._numbering_xml:
             self.numbering = self.parse_numbering()
         if self._theme_xml:
             self.theme = self.parse_theme()
+        if self._rels_xml:
+            self.rels = self.parse_rels()
 
     def parse(self):
         parser = etree.XMLParser(remove_blank_text=True)
         parser.set_element_class_lookup(lookup)
         document_element: "document" = objectify.fromstring(self._document_xml, parser)
-        context = DocumentContext(self.styles, self.numbering, self.theme)
+        context = DocumentContext(self.styles, self.numbering, self.theme, self.rels)
         return document_element.to_tiptap(context)
+
+    def parse_rels(self):
+        rels: dict[str, str] = {}
+        parser = etree.XMLParser(remove_blank_text=True)
+        rels_element = objectify.fromstring(self._rels_xml, parser)
+        for element in rels_element.getchildren():
+            rel_id = element.attrib.get("Id", "")
+            target = element.attrib.get("Target", "")
+            rels[rel_id] = target
+        return rels
 
     def parse_style(self):
         parser = etree.XMLParser(remove_blank_text=True)

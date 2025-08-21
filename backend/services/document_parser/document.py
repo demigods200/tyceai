@@ -1,5 +1,5 @@
 import logging
-from typing import TYPE_CHECKING, Literal, override
+from typing import TYPE_CHECKING, Literal, cast, override
 
 from lxml.objectify import ObjectifiedElement
 
@@ -20,7 +20,9 @@ from models.tiptap.node import (
     TableRow,
     Text,
 )
-from services.document_parser.registry import WordNSElement, namespaces, w, word_element
+from services.document_parser.registry import WordNSElement, namespaces
+from services.document_parser.registry import r as rel
+from services.document_parser.registry import w, word_element
 from services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 
 if TYPE_CHECKING:
@@ -97,9 +99,9 @@ class p(WordNSElement):
     """
 
     @property
-    def children(self) -> list["r | hyperlink"]:
-        runs = list(filter(lambda x: x.__class__.__name__ in {"r", "hyperlink"}, self.getchildren()))
-        return runs
+    def children(self):
+        runs = list(filter(lambda x: isinstance(x, (r, hyperlink)), self.getchildren()))
+        return cast(list["r | hyperlink"], runs)
 
     @property
     def properties(self):
@@ -647,26 +649,10 @@ class r(WordNSElement):
             return style[0]
         return "Normal"
 
-    @property
-    def has_line_break(self):
-        if not hasattr(self, "br"):
-            return
-        children = filter(lambda x: not isinstance(x, rPr), self.getchildren())
-        line_breaks: list[int] = []
-        for idx, child in enumerate(children):
-            if isinstance(child, br):
-                line_breaks.append(idx)
-        return line_breaks
-
-    @property
-    def text_parts(self) -> list[ObjectifiedElement]:
-        text_parts = self.xpath("w:t", namespaces=namespaces)
-        return text_parts
-
     @override
     def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
         marks: set[Marks] = set()
-        text = ""
+
         text_style = TextStyle()
         if self.style:
             default_styles = context.styles.get_by_id(self.style)
@@ -677,17 +663,18 @@ class r(WordNSElement):
             marks = marks.union(self.properties.tiptap_marks.copy())
             text_style.attrs.merge_with(self.properties.to_tiptap(context).attrs)
         marks.add(text_style)
-        if self.text_parts:
-            for part in self.text_parts:
-                # TODO: get tab and count it as spacing
-                text += part.text or ""
+
+        children = list(filter(lambda x: not isinstance(x, rPr), self.getchildren()))
         content: list[Inline] = []
-        if text:
-            text = Text(text=text, marks=list(marks))
-            content.append(text)
-        line_breaks = self.has_line_break or []
-        for line_break in line_breaks:
-            content.insert(line_break, HardBreak())
+        if children:
+            for child in children:
+                if isinstance(child, t):
+                    content.append(Text(text=child.text or "", marks=list(marks)))
+                if isinstance(child, br):
+                    content.append(HardBreak())
+                if isinstance(child, tab):
+                    # TODO: get tab and count it as spacing (maybe custom inline node for tabs)
+                    pass
         return content
 
 
@@ -698,20 +685,10 @@ class hyperlink(WordNSElement):
     http://officeopenxml.com/WPtext.php
     """
 
-    @property
-    def has_line_break(self):
-        if not hasattr(self, "br"):
-            return
-        children = filter(lambda x: not isinstance(x, rPr), self.getchildren())
-        line_breaks: list[int] = []
-        for idx, child in enumerate(children):
-            if isinstance(child, br):
-                line_breaks.append(idx)
-        return line_breaks
-
     @override
     def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
-        link_mark = Link()
+        href = context.get_target(self.attrib.get(f"{{{rel}}}id", "")) or ""
+        link_mark = Link(attrs=Link.Attrs(href=href))
         assert isinstance(self.r, r)
         content = self.r.to_tiptap(context)
         for node in content:
@@ -815,4 +792,14 @@ class rPr(WordNSElement):
 
 @word_element
 class br(WordNSElement):
+    pass
+
+
+@word_element
+class t(WordNSElement):
+    pass
+
+
+@word_element
+class tab(WordNSElement):
     pass
