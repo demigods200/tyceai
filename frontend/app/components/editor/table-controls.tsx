@@ -1,4 +1,4 @@
-import { IconPlus, IconTrash } from "@tabler/icons-react"
+import { IconArrowMerge, IconArrowMergeBoth, IconPlus, IconTrash } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu"
@@ -93,7 +93,7 @@ export default function TableControls({ location }: Props) {
 
   if (colspan > 1 || rowspan > 1 || selectedCells > 1) {
     tableActions.push({
-      icon: <></>,
+      icon: <IconArrowMerge />,
       label: selectedCells > 1 ? "Merge Cells" : "Split Cells",
       onClick: () => {
         editor.chain().focus().mergeOrSplit().run()
