@@ -11,7 +11,7 @@ export default function SearchToolCall(props: CommonProps & ToolCallPart) {
     <div
       data-testid="knowledge-tool-message"
       className={cn(
-        "flex items-start gap-4 w-full px-4 pb-0 bg-white backdrop-blur-sm",
+        "flex items-start gap-4 w-full px-4 pb-0 mt-3 bg-white backdrop-blur-sm",
         isLast && "min-h-[calc(100dvh_-_300px)]",
       )}>
       <Accordion type="single" collapsible>
