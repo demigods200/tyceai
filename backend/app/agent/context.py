@@ -12,4 +12,4 @@ class Dependencies:
     document_id: str | None
     document_path: str | None
     mode: Literal["agent", "manual"] = "agent"
-    toolsets: List[str] = field(default_factory=list)
+    toolsets: list[Literal["edit", "search"]] = field(default_factory=list)

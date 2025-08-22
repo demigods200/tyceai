@@ -11,7 +11,9 @@ async def prepare_edit_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinit
     return tool_def
 
 
-def edit_tool(_ctx: RunContext[Dependencies], document_id: str | None, document_path: str | None, edits: list[Edit]):
+async def edit_tool(
+    _ctx: RunContext[Dependencies], document_id: str | None, document_path: str | None, edits: list[Edit]
+):
     """
     - You will be given a task to create or update document content.
     - Use html context whenever it's available instead of markdown.

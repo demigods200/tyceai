@@ -37,15 +37,15 @@ function formatHTML(element: Element, level = 0) {
 }
 
 export const getFormattedHTML = (editor?: Editor) => {
-  let map = `<document-description>
+  let map = `<current-document-description>
 Document Structure below in the following format:
 
 <!-- NodeId: nodeId -->
 <tag id=nodeId />
 
 where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
-</document-description>
-<document-content>
+</current-document-description>
+<current-document-content>
 `
   // Return dummy context with empty paragraph
   if (!editor) {
@@ -55,7 +55,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
     <p id="${nodeId}"></p>
 </div>
     `
-    map += "</document-content>"
+    map += "</current-document-content>"
     return map
   }
 
