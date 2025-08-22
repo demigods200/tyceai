@@ -19,11 +19,11 @@ import boto3
 from fastapi import UploadFile
 from sqlalchemy import delete, func, select
 
-from config import settings
-from db.models import EmbeddingChunk, KnowledgeBaseDocument, User
-from db.session import get_db_session
-from models.s3 import S3Folder
-from services.knowledge_base_service import KnowledgeBaseService
+from app.config import settings
+from app.db.models import EmbeddingChunk, KnowledgeBaseDocument, User
+from app.db.session import get_db_session
+from app.models.s3 import S3Folder
+from app.services.knowledge_base_service import KnowledgeBaseService
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
