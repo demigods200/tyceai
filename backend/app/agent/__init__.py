@@ -12,8 +12,6 @@ from app.config import settings
 from app.utils.constants import MAX_TOOL_CALLS
 
 model_settings = OpenAIResponsesModelSettings(
-    # openai_reasoning_effort="minimal",
-    # openai_reasoning_summary="auto",
     temperature=settings.TEMPERATURE,
 )
 
