@@ -650,16 +650,17 @@ Title:"""
             # So we attach rest as text part xml string
             plain_text_content.append({"name": url, "content": data.decode()})
         if plain_text_content:
-            """
-            <attachments>
-                <attachment>
-                    <name>...</name>
-                    <content>...</content>
-                </attachment>
-                ...
-            </attachments>
-            """
-            user_content.append(format_as_xml(plain_text_content, root_tag="attachments", item_tag="attachment"))
+            for content in plain_text_content:
+                user_content.append(
+                    f"""
+<attachment>
+    <name>{content["name"]}</name>
+    <content>
+        {content["content"]}
+    </content>
+</attachment>
+                    """.strip()
+                )
         return user_content
 
     async def prepare_context(self, chat_request: UserMessage) -> UserContent:
@@ -697,7 +698,9 @@ Title:"""
 
     def prepare_user_message(self, chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
-        user_content.append(chat_request.content)
+        user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
+        user_content.append("")
+
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
