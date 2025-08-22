@@ -2,7 +2,7 @@ import { useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
-import { useFileOperations } from "@/hooks/use-file-manager"
+import { useFileOperations } from "@/hooks/use-file-operations"
 import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import {
@@ -24,6 +24,7 @@ import dayjs from "@/lib/dayjs"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
 import FileTypeIcon from "../icons/file-type-icon"
+import TyceIcon from "../icons/tyce-icon"
 import { Button } from "../ui/button"
 import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
@@ -51,10 +52,31 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)
-  const { files, isLoading } = useFileList({ path, sort })
+  const { files, error, isLoading } = useFileList({ path, sort })
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
+  }
+
+  if (error) {
+    return (
+      <main>
+        <div className="flex flex-col border border-zinc-200 rounded-2xl items-center justify-center gap-3 focus-visible:outline-none h-[calc(100dvh_-_120px)]">
+          <Button size="icon" className="size-10 mb-12 bg-primary [&_svg]:scale-140 pointer-events-none scale-200">
+            <TyceIcon fill="white" />
+          </Button>
+          <b className="font-semibold text-2xl">Something went wrong</b>
+          <p className="font-light text-2xl text-center">
+            We’re working on the problem right away.
+            <br />
+            Please refresh Tyce to try again.
+          </p>
+          <Button variant="primary" className="px-3 py-2 mt-8" onClick={() => window.location.reload()}>
+            Refresh Tyce
+          </Button>
+        </div>
+      </main>
+    )
   }
 
   return (

@@ -1,7 +1,7 @@
+import type { Writeable } from "@/types/utils"
 import type { Node } from "@tiptap/pm/model"
 import { LevelFormat, type INumberingOptions, type IRunStylePropertiesOptions } from "docx"
 
-type Writeable<T> = { -readonly [P in keyof T]: Writeable<T[P]> }
 type Format = (typeof LevelFormat)[keyof typeof LevelFormat]
 
 const typeToFormatMap: Record<string, Format> = {

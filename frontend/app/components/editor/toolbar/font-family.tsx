@@ -65,6 +65,7 @@ const fontFamilies = [
   "Papyrus",
   "Parkavenue",
   "Perpetua",
+  "Poppins",
   "Rockwell Extra Bold",
   "Rockwell",
   "Segoe UI",
@@ -91,6 +92,7 @@ export default function FontFamily() {
       const font: string =
         editor.getAttributes("textStyle")?.fontFamily ||
         editor.getAttributes("paragraph")?.fontFamily ||
+        editor.getAttributes("heading")?.fontFamily ||
         editor.getAttributes("listItem")?.fontFamily ||
         "Times New Roman"
       // trim '"' from both sides

@@ -1,5 +1,7 @@
 @import "tailwindcss";
+/* Aptos */
 @import "./fonts/aptos/index.css";
+
 @import "tw-animate-css";
 
 @plugin '@tailwindcss/typography';

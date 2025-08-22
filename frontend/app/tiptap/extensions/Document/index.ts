@@ -4,14 +4,13 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     document: {
       /**
-       * Add spacing before and after paragraph
-       * @example editor.commands.setMarkAndAttr()
+       * Set styling attributes
+       * @example editor.commands.setTextStyleAndAttr({ fontSize: 10 })
        */
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setTextStyleAndAttr: (attrs: Record<string, any>) => ReturnType
       /**
-       * Add line spacing
-       * @example editor.commands.unsetMarkAndAttr()
+       * Unset styling attributes
+       * @example editor.commands.unsetTextStyleAndAttr(["fontSize"])
        */
       unsetTextStyleAndAttr: (attrs: string[]) => ReturnType
     }
@@ -35,12 +34,8 @@ const CustomDocument = Document.extend({
                   return
                 }
 
-                const types = ["textStyle", "paragraph", "heading", "listItem"]
+                const types = ["textStyle", "paragraph", "heading"]
                 if (types.includes(node.type.name)) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
-                  if (parentNode?.type.name === "listItem") {
-                    pos--
-                  }
                   for (const [key, val] of Object.entries(attrs)) {
                     tr.setNodeAttribute(pos, key, val)
                   }
@@ -62,12 +57,8 @@ const CustomDocument = Document.extend({
                   return
                 }
 
-                const types = ["textStyle", "paragraph", "heading", "listItem"]
+                const types = ["textStyle", "paragraph", "heading"]
                 if (types.includes(node.type.name)) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
-                  if (parentNode?.type.name === "listItem") {
-                    pos--
-                  }
                   for (const key of attrs) {
                     tr.setNodeAttribute(pos, key, null)
                   }

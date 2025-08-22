@@ -1,10 +1,10 @@
-import { useState } from "react"
 import {
   createKnowledgeBaseFolder,
   deleteDocumentById,
   S3FolderExtensions,
   uploadToKnowledgeBase,
 } from "@/services/allServices"
+import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
@@ -13,10 +13,13 @@ import { toast } from "sonner"
 import { validateFiles } from "@/lib/fileUtils"
 
 export function useFileOperations(path: string[]) {
-  const [uploadProgress, setUploadProgress] = useState<UploadProgress[]>([])
+  const { uploadProgress, setUploadProgress } = useUploadStore()
   const queryClient = useQueryClient()
 
   const createFolder = async (name: string) => {
+    if (name.includes("/") || name.includes("\\")) {
+      throw new Error(`Folder name cannot contain "/" or "\\"`)
+    }
     const fullPath = [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
     queryClient.invalidateQueries({ queryKey: ["files", path] })
