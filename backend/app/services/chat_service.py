@@ -697,7 +697,24 @@ Title:"""
 
     def prepare_user_message(self, chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
-        user_content.append(chat_request.content)
+
+        # {%- if attachments %}
+        # <attachments>
+        # {%- for att in attachments %}
+        #     <attachment name="{{att.filename}}">
+        #         {{ att.content }}
+        #     </attachment>
+        # {%- endfor %}
+        # </attachments>
+        # {%- endif %}
+        # {%- if document_context %}
+        # <current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
+        #     {{ document_context.html_content }}
+        # </current_document>
+        # {%- endif %}
+        # {%- if selection_from_document %}
+        # {%- endif %}
+        user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
@@ -705,7 +722,9 @@ Title:"""
                 user_content.extend(self.attachments_to_content(urls))
 
         if context:
-            user_content.append(context)
+            user_content.append(
+                format_as_xml({"id": chat_request.document_id, "content": context}, root_tag="current_document")
+            )
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
