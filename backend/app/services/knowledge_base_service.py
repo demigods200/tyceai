@@ -43,7 +43,7 @@ from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
-from app.utils.documents import extract_images, image_bytes_to_base64_uri
+from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.s3 import bucket
 
 logger = logging.getLogger(__name__)
@@ -192,61 +192,6 @@ The summary will be used to help contextualize individual chunks of this documen
             logger.error(f"Failed to generate PDF summary for {file.filename}: {e}")
             # Return a fallback summary if generation fails
             return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
-
-    async def _extract_image_markdown(self, image: bytes) -> str:
-        """
-        Extracts text content from an image (JPEG) using an LLM.
-
-        Args:
-            image: Raw image bytes to analyze
-
-        Returns:
-            Precise, markdown-formatted contents extracted from the image.
-        """
-        try:
-            instructions_text = dedent(
-                """You are an expert OCR and document parser.
-                Read the provided image and extract all visible text content.
-                Requirements:
-                - Output **ONLY** the extracted text from the image.
-                - Do NOT add explanations, summaries, notes, or any text of your own.
-                - Output markdown only.
-                - Preserve the natural reading order of the text.
-                - Do NOT summarize or paraphrase; keep the EXACT wording.
-                - Keep paragraph breaks where they naturally occur.
-                - Ignore images, tables, and diagrams unless they contain text.
-            """
-            )
-
-            prompt_text = (
-                "You are analyzing an image. "
-                "Extract precise markdown text from it without losing any information. "
-                "Output **ONLY** the extracted text from the image. "
-            )
-
-            parts = [UserPromptPart(content=[prompt_text, BinaryContent(data=image, media_type="image/jpeg")])]
-
-            user_request = ModelRequest(
-                parts=parts,
-                instructions=instructions_text,
-            )
-
-            response = await model_request(
-                model="gpt-4.1-mini",
-                messages=[user_request],
-                model_settings=ModelSettings(
-                    max_tokens=2000,
-                    temperature=0.3,
-                ),
-            )
-
-            summary = response.parts[0].content
-            return summary
-
-        except Exception as e:
-            logger.error(f"Failed to extract image contents: {e}")
-            # Return a fallback summary if generation fails
-            return "Image contents unavailable due to processing error."
 
     async def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
         """
@@ -507,13 +452,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 )
 
             summary = None
-            if file_ext == ".pdf":  # as markdown
+            if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
 
                 splitted_chunks = []
-                for page in extracted_contents:
-                    page_text = await self._extract_image_markdown(page)
+                # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
+                for i in range(len(extracted_contents)):
+                    page_text = await extract_text_from_pdf(file, page_numbers=[i])
                     splitted_chunks.append(page_text)
 
                 summary = await self._generate_pdf_summary(file)
