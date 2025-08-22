@@ -23,7 +23,7 @@ agent = Agent(
 
 
 @agent.toolset
-async def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset[Dependencies]:
+def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset[Dependencies]:
     toolsets: list[AbstractToolset[Dependencies]] = []
     if "edit" in ctx.deps.toolsets:
         toolsets.append(edit_toolset)
