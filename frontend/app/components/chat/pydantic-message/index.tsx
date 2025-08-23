@@ -11,7 +11,7 @@ import type { CommonProps, ModelMessage } from "./types"
 // import RetryPrompt from "./retry-prompt";
 import UserPrompt from "./user-prompt"
 
-type Props = CommonProps & ModelMessage
+type Props = CommonProps & ModelMessage & { parentMessage: ModelMessage }
 
 function PydanticMessage({ isLast, isLoading, ...props }: Props) {
   return (
@@ -38,7 +38,15 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
             const key = `${props.id}-${idx}`
             switch (part.part_kind) {
               case "text":
-                return <TextPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return (
+                  <TextPart
+                    key={key}
+                    {...part}
+                    isLast={isLast && isLastPart}
+                    isLoading={isLoading}
+                    parentMessage={props.parentMessage}
+                  />
+                )
               case "tool-call":
                 return <ToolCallPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "thinking":

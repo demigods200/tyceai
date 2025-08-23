@@ -144,7 +144,8 @@ export function useOnboardingTour() {
             action: function (this: Tour) {
               window.onSendComposeMessage?.({
                 message: "simplify step 2",
-                mode: "edit",
+                tools: ["edit"],
+                mode: "manual",
                 attachments: [],
               })
               this?.next()
