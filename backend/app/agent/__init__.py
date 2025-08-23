@@ -89,6 +89,22 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
 
 
 @agent.instructions
+def edit_prompt(ctx: RunContext[Dependencies]) -> str:
+    if "edit" not in ctx.deps.toolsets:
+        return ""
+    return dedent(
+        """
+        - Think carefully before creating edits.
+        - NEVER create partial edits or ask confirmation to continue editing.
+        - ALWAYS give concise summary after tool call.
+        - You will be given a task to create or update document content.
+        - Use html context whenever it's available instead of markdown.
+        - You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
+    """
+    ).strip()
+
+
+@agent.instructions
 def prompt_footnotes(_: RunContext[Dependencies]) -> str:
     return dedent(
         """
