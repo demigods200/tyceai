@@ -623,8 +623,18 @@ Title:"""
                     user_content.append(f"{file_name} is similar but couldn't be processed")
                     _ = sentry_sdk.capture_exception(e)
             else:
-                doc_info = {"name": file_name, "summary": doc.summary, "chunks": doc.chunks}
-                user_content.append(format_as_xml(doc_info, root_tag="document"))
+                content = f"""
+<document>
+    <name>{file_name}</name>
+    <summary>
+        {doc.summary}
+    <summary>
+    <chunks>
+        {"\n\t\t\t".join(doc.chunks)}
+    </chunks>
+</document>
+                """.strip()
+                user_content.append(content)
 
         return user_content
 

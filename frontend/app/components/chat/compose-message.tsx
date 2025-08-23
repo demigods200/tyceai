@@ -68,7 +68,12 @@ type Props = {
 
 declare global {
   interface Window {
-    onSendComposeMessage?: (args: { message: string; mode?: AgentMode; attachments: Attachment[] }) => Promise<void>
+    onSendComposeMessage?: (args: {
+      message: string
+      tools: AgentTool[]
+      mode?: AgentMode
+      attachments: Attachment[]
+    }) => Promise<void>
   }
 }
 const turndownService = new TurndownService()
@@ -119,6 +124,9 @@ export default function ComposeMessage(props: Props) {
         if (storedMessage.mode) {
           setMode(storedMessage.mode)
         }
+        if (storedMessage.tools) {
+          setTools(storedMessage.tools)
+        }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
       }, 100)
@@ -164,7 +172,7 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = async (args: { message: string; mode?: AgentMode; attachments: Attachment[] }) => {
+  const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
     if (props.isLoading) {
       return
     }
@@ -197,11 +205,11 @@ export default function ComposeMessage(props: Props) {
       attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
-    payload.document_id = documentId
-    payload.document = { virtual_path: virtualPath }
-
     if (addDocumentContext) {
       // use latest editor from store
+      payload.document_id = documentId
+      payload.document = { virtual_path: virtualPath }
+
       const { editor } = useEditorStore.getState()
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
       if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
@@ -213,7 +221,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, mode, tools)
+    props.sendMessage?.(chatId, payload, mode, args.tools)
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
@@ -326,7 +334,7 @@ export default function ComposeMessage(props: Props) {
             // tiptap v3 will have markdown support in future then we can remove this
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
-              onSend({ message: markdown, mode, attachments })
+              onSend({ message: markdown, tools, mode, attachments })
               e.preventDefault()
             }
           }
@@ -486,7 +494,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, mode, attachments })
+                onSend({ message: markdown, tools, mode, attachments })
               }
             }
           }}>
