@@ -21,11 +21,9 @@ export default function TextPart({ content, parentMessage }: CommonProps & TextP
     <div
       data-testid="assistant-message"
       className={cn("flex items-start gap-4 px-4 bg-white rounded-2xl border-2 border-white @container")}>
-      <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">
-        <div>
-          <ChatMarkdown>{content}</ChatMarkdown>
-          {ParentToolResult}
-        </div>
+      <div className="flex flex-col gap-2 w-full items-start wrap-anywhere">
+        <ChatMarkdown>{content}</ChatMarkdown>
+        {ParentToolResult}
       </div>
     </div>
   )
