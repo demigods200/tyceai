@@ -2,6 +2,7 @@ import {
   createKnowledgeBaseFolder,
   deleteDocumentById,
   S3FolderExtensions,
+  TyceFile,
   uploadToKnowledgeBase,
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
@@ -11,6 +12,23 @@ import { HTTPError } from "ky"
 import { toast } from "sonner"
 
 import { validateFiles } from "@/lib/fileUtils"
+import apiClient from "@/lib/ky"
+
+const convertDocxToTyceFormat = async (file: File): Promise<{ content: string; fileName: string }> => {
+  const formData = new FormData()
+  formData.append("file", file)
+
+  const response = await apiClient
+    .post("document/import", {
+      body: formData,
+    })
+    .json<{ document: Record<string, unknown> }>()
+
+  const content = JSON.stringify(response.document)
+  const fileName = file.name.replace(".docx", `.${TyceFile.Document}`)
+
+  return { content, fileName }
+}
 
 export function useFileOperations(path: string[]) {
   const { uploadProgress, setUploadProgress } = useUploadStore()
@@ -88,7 +106,33 @@ export function useFileOperations(path: string[]) {
         }
 
         const pathToUpload = currentPath + (extraPath ? "/" + extraPath : "")
-        await uploadToKnowledgeBase(file, pathToUpload, progressHandler)
+
+        const isDocxFile = file.name.toLowerCase().endsWith(".docx")
+        let fileToUpload = file
+
+        if (isDocxFile) {
+          try {
+            const { content, fileName } = await convertDocxToTyceFormat(file)
+            fileToUpload = new File([content], fileName, { type: "application/json" })
+
+            // Update progress tracking of .docx files to use the new .tc extension
+            if (!silent) {
+              setUploadProgress((prev) =>
+                prev.map((f) =>
+                  f.name === file.name ? { ...f, name: fileName, path: [pathToUpload, fileName].join("/") } : f,
+                ),
+              )
+            }
+
+            console.log("successfully converted docx to tyce format", fileToUpload)
+          } catch (conversionError) {
+            throw new Error(
+              `Failed to convert DOCX file "${file.name}" to Tyce format. ${conversionError instanceof Error ? conversionError.message : "Unknown conversion error"}`,
+            )
+          }
+        }
+
+        await uploadToKnowledgeBase(fileToUpload, pathToUpload, progressHandler)
         filesUploaded += 1
       } catch (error) {
         setUploadProgress((prev) => prev.filter((f) => f.name !== file.name))
