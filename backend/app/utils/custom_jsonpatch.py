@@ -1,6 +1,7 @@
 from typing import Any, Callable, override
 
 import jsonpatch
+from logfire import no_auto_trace
 
 
 class AppendOperation(jsonpatch.PatchOperation):
@@ -46,6 +47,7 @@ class AppendOperation(jsonpatch.PatchOperation):
         return key
 
 
+@no_auto_trace
 class CustomDiffBuilder(jsonpatch.DiffBuilder):
     """Custom JSON Diff Builder to support append operation"""
 
@@ -86,6 +88,7 @@ class CustomDiffBuilder(jsonpatch.DiffBuilder):
             self._item_replaced(path, key, dst)
 
 
+@no_auto_trace
 class CustomJsonPatch(jsonpatch.JsonPatch):
     """Custom JSON Patch with append operation"""
 

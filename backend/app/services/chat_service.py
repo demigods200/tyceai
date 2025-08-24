@@ -711,14 +711,14 @@ Title:"""
         user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
         user_content.append("")
 
+        if context:
+            user_content.append(context)
+
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
                     urls.append(key)
                 user_content.extend(self.attachments_to_content(urls))
-
-        if context:
-            user_content.append(context)
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
