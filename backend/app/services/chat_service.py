@@ -635,7 +635,7 @@ Title:"""
 
         user_contents.append(
             f"Use these documents to answer the user's query/question. Note that the retrieved documents could be incomplete as they are searched using hybrid search RAG system that can retrieve chunks from a document. You should also use previous messages of the conversation to get more context about the user's query/question."
-            "When generating a response, add in-line references (aka citations) to the original documents. Use a link format ` [n](tyce://doc/<document_id>)` to reference the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the reference and `n` index/order is the order of the source/retrieved documents. The inline reference should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline reference at the end of that sentence. DO NOT mention document_id anywhere else in the response except the references."
+            "When generating a response, add in-line references (aka citations) to the original documents. Use a link format ` [n](tyce://doc/<document_id>)` to reference the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the reference and `n` index in the order of the source/retrieved documents starting from 1. The inline reference should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline reference at the end of that sentence. DO NOT mention document_id anywhere else in the response except the references."
         )
 
         return user_contents

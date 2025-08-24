@@ -17,10 +17,8 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline"
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
-          console.log("href", href)
           if (href && href.startsWith("tyce://doc/")) {
             const id = href.replace("tyce://doc/", "")
-            console.log("id", id)
             return (
               <a
                 {...aProps}
