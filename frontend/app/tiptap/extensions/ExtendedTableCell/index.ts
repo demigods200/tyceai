@@ -1,5 +1,7 @@
 import TableCell from "@tiptap/extension-table-cell"
 
+import { rgbToHex } from "@/lib/docx/utils"
+
 const ExtendedTableCell = TableCell.extend({
   addAttributes() {
     return {
@@ -7,7 +9,9 @@ const ExtendedTableCell = TableCell.extend({
       background: {
         default: null,
         parseHTML(element) {
-          return element.style.background
+          let background = element.style.background
+          background = rgbToHex(background)
+          return background || null
         },
         renderHTML(attributes) {
           if (!attributes.background) {
@@ -21,7 +25,9 @@ const ExtendedTableCell = TableCell.extend({
       color: {
         default: null,
         parseHTML(element) {
-          return element.style.color
+          let color = element.style.color
+          color = rgbToHex(color)
+          return color || null
         },
         renderHTML(attributes) {
           if (!attributes.color) {

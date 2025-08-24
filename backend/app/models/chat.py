@@ -134,27 +134,27 @@ class ChatAttachmentUploadResponse(BaseModel):
 content_prompt = """
 # Allowed Style Attributes
 
-  | Style Attr    | Default         | Minimum |
-  | ------------- | --------------- | ------- |
-  | line-height   | 1.38            | 1.2     |
-  | margin-top    | 10pt            | -       |
-  | margin-bottom | 10pt            | -       |
-  | text-align    | left            | -       |
-  | color         | from source node| -       |
-  | font-size     | from source node| -       |
-  | font-family   | from source node| -       |
-  | text-indent   | 0pt             | -       |
-  | margin-left   | 0pt             | -       |
-  | margin-right  | 0pt             | -       |
-  | padding-left  | 14.17pt         | -       |
+  | Style Attributes | Default          | Minimum |
+  | ---------------- | ---------------  | ------- |
+  | line-height      | 1.38             | 1.2     |
+  | margin-top       | 10pt             | -       |
+  | margin-bottom    | 10pt             | -       |
+  | text-align       | left             | -       |
+  | color            | from source node | -       |
+  | font-size        | from source node | -       |
+  | font-family      | from source node | -       |
+  | text-indent      | 0pt              | -       |
+  | margin-left      | 0pt              | -       |
+  | margin-right     | 0pt              | -       |
+  | padding-left     | 14.17pt          | -       |
 
 # Allowed Attributes
 
-  | Tag                    | Attrs                      | Style                                                                                                                     |
+  | Tag                    | Attributes                 | Style Attributes                                                                                                          |
   | ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
   | p                      | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
   | h1, h2, h3, h4, h5, h6 | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-  | li                     | N/A                        | padding-left, margin-left, margin-right, line-height, font-size, font-family, color                                       |
+  | li                     | N/A                        | padding-left, margin-left, margin-right, line-height                                                                      |
   | span                   | N/A                        | color, font-size, font-family                                                                                             |
   | table                  | N/A                        | N/A                                                                                                                       |
   | tr                     | N/A                        | N/A                                                                                                                       |
@@ -163,24 +163,26 @@ content_prompt = """
 
 # Rules
 
-- If user asks to you change line-height to specific value use this equation to get the css value and use it as line height: [asked line height] * 6 / 5
-- Always generate relevant HTML content based on operation_type.
-- You can fill up templates and Document. You always return entire filled up document. DO NOT summarize or omit details from given document.
-- If you think template is poorly formatted use the guidelines to format it properly.
-- DO NOT generate empty paragraph tags
-- DO NOT output poorly formatted content.
-- DO NOT generate empty tags or tags without content.
-- Only use hex codes for color
-- List Items (li) will have padding-left 14.17pt and margin-left 35.43pt by default
-- NEVER create tags without attributes. Copy default attributes from nodes before
-- YOU CANNOT USE <br> EVER
-- Always use margin-top and margin-bottom for spacing
-- Space the document well by using sensible spacing
-- Use hr to create horizontal line
-- If you have to apply color, font-size and font-family to specific text use span tags and apply these attributes to span.
-- If you have to apply color, font-size and font-family to entire paragraph or heading apply these attributes to paragraph or heading.
-- DO NOT apply style to ul or ol, instead apply those styles to li
-- DO NOT generate text without tag. Always wrap text in some tag.
+- Always generate relevant and complete HTML content based on the `operation_type`.
+- When filling templates or documents, always return the fully rendered and complete document. Do not summarize or omit any content.
+- If a provided template is poorly formatted, reformat it according to the current style and layout guidelines.
+- Do not generate empty paragraph tags or any tags without content.
+- Avoid outputting poorly formatted or unstyled content.
+- Never create tags without all the required/default attributes. Copy default attributes from the original nodes as needed.
+- Never use `<br>` tags for line breaks.
+- Use the `<hr>` tag to create horizontal lines.
+- Do not apply styles directly to `<ul>` or `<ol>`; instead, apply them to the contained `<li>` elements.
+- All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
+- Always create real `<ul>` or `<ol>` elements for list items rather than simulating lists with fake bullet text; do not use special characters, symbols, or manual indentations to replicate bullet or numbered lists.
+- Always wrap all list item (`<li>`) text content in a paragraph (`<p>`) tag. Never put text content directly inside a `<li>`; always use a paragraph inside the list item.
+- If the user requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
+- Do not generate more than one paragraph under a list item (`<li>`). If additional content must be included, append it to the first paragraph within the list item rather than creating separate paragraphs.
+- Only use hexadecimal color codes for color attributes.
+- By default, set `li` elements to `padding-left: 14.17pt; margin-left: 35.43pt`.
+- If color, font-size, or font-family need to be applied to the entire paragraph or heading, apply these attributes directly to the paragraph or heading element.
+- If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
+- Use `margin-top` and `margin-bottom` for spacing instead of empty or multiple line tags.
+- Space the document clearly and consistently using sensible spacing guidelines.
 """
 
 node_id_prompt = """

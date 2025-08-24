@@ -1,4 +1,3 @@
-import { generateAIEditId } from "@/tiptap/extensions/AIEdit"
 import type { ChatEdit } from "@/types/chat"
 import { createNodeFromContent, Editor, elementFromString } from "@tiptap/core"
 import { Transaction } from "@tiptap/pm/state"
@@ -38,15 +37,15 @@ function formatHTML(element: Element, level = 0) {
 }
 
 export const getFormattedHTML = (editor?: Editor) => {
-  let map = `<html-document-description>
-HTML Document Structure below in the following format:
+  let map = `<current-document-description>
+Document Structure below in the following format:
 
 <!-- NodeId: nodeId -->
 <tag id=nodeId />
 
 where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
-</html-document-description>
-<html-document-content>
+</current-document-description>
+<current-document-content>
 `
   // Return dummy context with empty paragraph
   if (!editor) {
@@ -56,7 +55,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
     <p id="${nodeId}"></p>
 </div>
     `
-    map += "</html-document-content>"
+    map += "</current-document-content>"
     return map
   }
 
@@ -70,7 +69,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 
   map += html
 
-  map += `</html-document-content>`
+  map += `</document-content>`
   return map
 }
 
@@ -150,7 +149,7 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Tran
   }
 
   const transaction = tr || state.tr
-  const editId = generateAIEditId()
+  const editId = crypto.randomUUID()
 
   // this will normalize the content according to the schema and fix missing nodes
   const serializer = DOMSerializer.fromSchema(editor.schema)
@@ -296,10 +295,10 @@ export function acceptAIEdit(editor: Editor, pos: number, tr: Transaction) {
   if (editor.$pos(pos).node.type.name === "listItem") {
     // prosemirror adds empty paragraph with break line before AIEdit node
     // it renders a line break when you export it to docx
-    // so after edits join the edited list item paragraph with that empty paragraph
+    // so after edits delete the empty paragraph
     const emptyParagraph = editor.$pos(pos).node.children.at(0)
     if (emptyParagraph?.content.size === 0) {
-      transaction = transaction.join(pos)
+      transaction = transaction.deleteRange(pos - 2, pos - 1)
     }
   }
   if (!tr) {

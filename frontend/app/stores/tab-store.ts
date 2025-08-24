@@ -25,7 +25,7 @@ const defaultState: TabState = {
   currentTab: undefined,
 }
 
-export const useTabStore = create<TabStore>((set, get) => ({
+export const useTabStore = create<TabStore>((set) => ({
   ...defaultState,
   setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
   setCurrentTab: (tab: Tab | undefined) => set(() => ({ currentTab: tab })),

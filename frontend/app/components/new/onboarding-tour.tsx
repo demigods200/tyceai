@@ -144,7 +144,8 @@ export function useOnboardingTour() {
             action: function (this: Tour) {
               window.onSendComposeMessage?.({
                 message: "simplify step 2",
-                mode: "edit",
+                tools: ["edit"],
+                mode: "manual",
                 attachments: [],
               })
               this?.next()
@@ -362,11 +363,13 @@ export function useOnboardingTour() {
 
     tour.on("cancel", () => {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      setShouldStartOnboarding(false)
       window.shepherdTour = undefined
     })
 
     tour.on("complete", () => {
       localStorage.removeItem(ONBOARDING_STORAGE_KEY)
+      setShouldStartOnboarding(false)
       window.shepherdTour = undefined
     })
 

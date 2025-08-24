@@ -8,8 +8,18 @@ export default function FontSize() {
 
   const fontSize = useEditorState({
     editor,
-    selector: (context) => {
-      return context.editor?.getAttributes("textStyle").fontSize?.toString() || "12"
+    selector: ({ editor }) => {
+      const fontSize =
+        editor?.getAttributes("textStyle").fontSize ||
+        editor?.getAttributes("paragraph").fontSize ||
+        editor?.getAttributes("heading").fontSize ||
+        editor?.getAttributes("listItem").fontSize
+
+      if (Number.isNaN(fontSize)) {
+        return "12"
+      }
+
+      return fontSize?.toString() || "12"
     },
   })
 

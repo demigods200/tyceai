@@ -1,6 +1,7 @@
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
+import CustomTextAlign from "@/tiptap/extensions/CustomTextAlign"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import ExtendedTableCell from "@/tiptap/extensions/ExtendedTableCell"
@@ -43,13 +44,13 @@ const tiptapExtensions = [
     allowBase64: true,
   }),
   CustomColor.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   CustomFontFamily.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   FontSize.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
@@ -62,7 +63,7 @@ const tiptapExtensions = [
     types: ["heading", "paragraph"],
   }),
   TextStyle,
-  TextAlign.configure({
+  CustomTextAlign.configure({
     defaultAlignment: "left",
     types: ["heading", "paragraph"],
   }),
@@ -86,16 +87,18 @@ export const readonlyExtension = [
     allowBase64: true,
   }),
   Color.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
   FontFamily.configure({
-    types: ["textStyle", "paragraph", "heading", "listItem"],
+    types: ["textStyle", "paragraph", "heading"],
   }),
-  FontSize,
-  Indentation.configure({
-    types: ["heading", "paragraph", "listItem"],
+  FontSize.configure({
+    types: ["textStyle", "paragraph", "heading"],
   }),
   Spacing.configure({
+    types: ["heading", "paragraph", "listItem"],
+  }),
+  Indentation.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
   Highlight,

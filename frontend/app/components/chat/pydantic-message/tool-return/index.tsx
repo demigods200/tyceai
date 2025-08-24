@@ -1,8 +1,7 @@
 import type { CommonProps, ToolReturnPart } from "../types"
-import SearchTool from "./search-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
-  search_tool: SearchTool,
+  search_tool: null,
   read_tool: null,
   edit_tool: null,
   list_tool: null,
@@ -14,7 +13,7 @@ export default function ToolReturnPart(props: CommonProps & ToolReturnPart) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.tool_name as ToolName]
 
   if (Component !== undefined) {
-    return Component && <Component {...props} />
+    return Component // && <Component {...props} />
   }
 
   return (

@@ -107,8 +107,8 @@ export default function Spacing() {
 
   const { beforeSuffix, afterSuffix, nodeType, lineSpacing, beforeSpacing, afterSpacing } = useEditorState({
     editor,
-    selector(context) {
-      const resolvedPos = context.editor.state.selection.$anchor
+    selector({ editor }) {
+      const resolvedPos = editor.state.selection.$anchor
       let { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
       let nodeType = resolvedPos.parent.type.name
       if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {

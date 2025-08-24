@@ -93,11 +93,12 @@ export default function ColorPicker() {
   const { editor } = useCurrentEditor()
   const color = useEditorState({
     editor,
-    selector(context) {
+    selector({ editor }) {
       return (
-        context.editor?.getAttributes("textStyle")?.color ||
-        context.editor?.getAttributes("paragraph")?.color ||
-        context.editor?.getAttributes("listItem")?.color ||
+        editor?.getAttributes("textStyle")?.color ||
+        editor?.getAttributes("paragraph")?.color ||
+        editor?.getAttributes("heading")?.color ||
+        editor?.getAttributes("listItem")?.color ||
         "#000000"
       )
     },

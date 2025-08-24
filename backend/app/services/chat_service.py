@@ -5,6 +5,7 @@ import uuid
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import asdict
 from pathlib import Path
+from textwrap import dedent
 from typing import Any, Callable, Literal
 from uuid import uuid4
 
@@ -13,7 +14,7 @@ import litellm
 import sentry_sdk
 from fastapi import HTTPException, UploadFile, status
 from jinja2 import Template
-from litellm import acompletion
+from litellm import CustomStreamWrapper, acompletion
 from lxml import etree, html
 from openai.types.chat import ChatCompletionMessageParam
 from pydantic_ai import BinaryContent, format_as_xml
@@ -108,16 +109,18 @@ class ChatService:
         )  # Ensure correct mode for instructor
 
     def get_system_prompt(self) -> str:
-        system_prompt = (
-            "You are Tyce. You help People to Research, Create and Edit Documents. "
-            + "If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked. "
-            + "Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly. "
-            + "Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.\n"
-            + "If user asks to edit something Instruct user to select the generate option from below to make any edits. "
-            + "You cannot output JSON or HTML in chat. "
-            + "DO NOT output JSON or HTML in chat. "
-            + "If users asks to create, generate, insert or edit any content, IGNORE ALL THE PREVIOUS MESSAGES and Ask them to select 'Generate' option before sending message instead \n "
-            + "DO NOT use emojis"
+        system_prompt = dedent(
+            """
+            You are Tyce. You help People to Research, Create and Edit Documents.
+            If user is asking to replicate a document, replicate entire document even if it is 100 pages and just change what's asked.
+            Think carefully, Try to understand what user is trying to achieve from given prompts and Answer accordingly.
+            Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.
+            If user asks to edit something Instruct user to select the generate option from below to make any edits.
+            If user asks to draft something Instruct user to select the generate option from below to make any edits.
+            UNDER NO CIRCUMSTANCES can you output JSON or HTML, or any form of HTML tags or code, in chat. DO NOT output JSON or HTML or any HTML tags in chat for any reason.
+            If users asks to create, generate, insert or edit any content, IGNORE ALL THE PREVIOUS MESSAGES and Ask them to select 'Generate' option before sending message instead
+            DO NOT use emojis
+            """
         )
         return system_prompt
 
@@ -360,10 +363,23 @@ class ChatService:
         tool_call_id = None
         accumulated_arguments = ""
 
+        if not isinstance(response, CustomStreamWrapper):
+            return
+
+        stop_sequences = ["<ul", "<ol", "<li", "<h", "<p", "<t", "<span", "<hr", "<div", "`"]
+
         async for chunk in response:
             # Handle regular content
             if chunk.choices[0].delta.content:
                 message["content"] += chunk.choices[0].delta.content
+
+                for sequence in stop_sequences:
+                    # If html code is detected in stream. Replace it with our message and stop streaming
+                    if sequence in message["content"]:
+                        message["content"] = "There was some issue while getting your answer. Please Try Again."
+                        yield message
+                        return
+
                 yield message
             # Handle tool calls
             elif chunk.choices[0].delta.tool_calls:
@@ -604,14 +620,18 @@ Title:"""
                     user_contents.append(f"{file_name} is similar but couldn't be processed")
                     _ = sentry_sdk.capture_exception(e)
             else:
-                doc_info = {
-                    "document_id": doc.id,
-                    "file_path": file_path,
-                    "file_name": file_name,
-                    "summary": doc.summary,
-                    "chunks": doc.chunks,
-                }
-                user_contents.append(format_as_xml(doc_info, root_tag="document"))
+                content = f"""
+<document>
+    <name>{file_name}</name>
+    <summary>
+        {doc.summary}
+    <summary>
+    <chunks>
+        {"\n\t\t\t".join(doc.chunks)}
+    </chunks>
+</document>
+                """.strip()
+                user_contents.append(content)
 
         user_contents.append(
             f"Use these documents to answer the user's query/question. Note that the retrieved documents could be incomplete as they are searched using hybrid search RAG system that can retrieve chunks from a document. You should also use previous messages of the conversation to get more context about the user's query/question."
@@ -642,16 +662,17 @@ Title:"""
             # So we attach rest as text part xml string
             plain_text_content.append({"name": url, "content": data.decode()})
         if plain_text_content:
-            """
-            <attachments>
-                <attachment>
-                    <name>...</name>
-                    <content>...</content>
-                </attachment>
-                ...
-            </attachments>
-            """
-            user_content.append(format_as_xml(plain_text_content, root_tag="attachments", item_tag="attachment"))
+            for content in plain_text_content:
+                user_content.append(
+                    f"""
+<attachment>
+    <name>{content["name"]}</name>
+    <content>
+        {content["content"]}
+    </content>
+</attachment>
+                    """.strip()
+                )
         return user_content
 
     async def prepare_context(self, chat_request: UserMessage) -> UserContent:
@@ -689,7 +710,9 @@ Title:"""
 
     def prepare_user_message(self, chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
-        user_content.append(chat_request.content)
+        user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
+        user_content.append("")
+
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):

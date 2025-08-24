@@ -73,13 +73,6 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="cursor-pointer" asChild>
         <Button variant="link" className="px-4 mt-2 h-max [&_svg]:size-5 font-semibold text-gray-500">
-          {/* <div className="*:data-[slot=avatar]:ring-background flex -space-x-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:grayscale">
-            {sources.map((document) => (
-              <div className="p-1 rounded-full border">
-                <FileTypeIcon name={document.file_name} />
-              </div>
-            ))}
-          </div> */}
           <IconFiles />
           Sources
         </Button>
