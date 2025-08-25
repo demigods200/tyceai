@@ -20,13 +20,18 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
+type SelectionMode = "files" | "folder"
+
+type OnPickMeta = { kind: "files" } | { kind: "folder"; path: string }
+
 type Props = {
   multiple?: boolean
   convertDocx?: boolean
-  onPick: (files: string[]) => void
+  selectionMode?: SelectionMode // default "files"
+  onPick: (files: string[], meta?: OnPickMeta) => void
 } & DialogProps
 
-export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, ...props }: Props) {
+export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
@@ -208,23 +213,35 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
           </DialogClose>
-          <Button
-            variant="primary"
-            onClick={() => {
-              if (!multiple) {
-                const selectedDocumentId = selectedFiles.at(0)
-                if (selectedDocumentId) {
-                  const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
-                  if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
-                    return openDocxFile({ documentId: selectedFile.documentId, filePath: selectedFile.path })
+
+          {selectionMode === "folder" ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                onOpenChange(false)
+                onPick([], { kind: "folder", path: currentPath.join("/") + "/" })
+              }}>
+              Select Folder
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              onClick={() => {
+                if (!multiple) {
+                  const selectedDocumentId = selectedFiles.at(0)
+                  if (selectedDocumentId) {
+                    const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
+                    if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
+                      return openDocxFile({ documentId: selectedFile.documentId, filePath: selectedFile.path })
+                    }
                   }
                 }
-              }
-              onOpenChange(false)
-              onPick(selectedFiles)
-            }}>
-            Select
-          </Button>
+                onOpenChange(false)
+                onPick(selectedFiles)
+              }}>
+              Select
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

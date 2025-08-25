@@ -11,5 +11,6 @@ class Dependencies:
     db: AsyncSession
     document_id: str | None
     document_path: str | None
+    search_path: str = ""
     mode: Literal["agent", "manual"] = "agent"
     toolsets: list[Literal["edit", "search"]] = field(default_factory=list)

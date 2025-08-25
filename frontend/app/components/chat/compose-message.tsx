@@ -14,6 +14,7 @@ import {
   IconArrowUp,
   IconBook,
   IconBrandGoogleDrive,
+  IconChevronDown,
   IconCircleXFilled,
   IconFile,
   IconFileText,
@@ -47,8 +48,6 @@ import { cn } from "@/lib/utils"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select"
-import { Toggle } from "../ui/toggle"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
 
@@ -84,6 +83,7 @@ export default function ComposeMessage(props: Props) {
   const [message, setMessage] = useState("")
   const [mode, setMode] = useState<AgentMode>("manual")
   const [tools, setTools] = useState<AgentTool[]>([])
+  const [searchPath, setSearchPath] = useState("")
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -91,7 +91,7 @@ export default function ComposeMessage(props: Props) {
   const pathname = location.pathname
   const [searchParams] = useSearchParams()
 
-  const [picker, setPicker] = useState<"drive" | "knowledge-base" | undefined>(() =>
+  const [picker, setPicker] = useState<"drive" | "knowledge-base" | "search-path" | undefined>(() =>
     searchParams.has("drive") ? "drive" : undefined,
   )
 
@@ -221,7 +221,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, mode, args.tools)
+    props.sendMessage?.(chatId, payload, mode, args.tools, searchPath)
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
@@ -419,28 +419,43 @@ export default function ComposeMessage(props: Props) {
           </Popover>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                id="search-toggle"
-                variant="outline"
-                className={cn(
-                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  tools.includes("search") &&
-                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                )}
-                onClick={() => {
-                  setTools((old) => {
-                    if (mode === "manual") {
-                      return old.includes("search") ? [] : ["search"]
-                    }
-                    // agent mode: toggle search on/off
-                    return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-                  })
-                  document.getElementById("rich-compose")?.focus()
-                }}>
-                <IconBook />
-                <span>Search</span>
-              </Button>
+              <div className="flex">
+                <Button
+                  size="sm"
+                  id="search-toggle"
+                  variant="outline"
+                  className={cn(
+                    "gap-1 max-h-max py-1.5 px-2 rounded-l-lg rounded-r-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    tools.includes("search") &&
+                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                  )}
+                  onClick={() => {
+                    setTools((old) => {
+                      if (mode === "manual") {
+                        return old.includes("search") ? [] : ["search"]
+                      }
+                      // agent mode: toggle search on/off
+                      return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
+                    })
+                    document.getElementById("rich-compose")?.focus()
+                  }}>
+                  <IconBook />
+                  <span>Search</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={cn(
+                    "px-1.5 py-1.5 rounded-r-lg rounded-l-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-l-0 hover:bg-neutral-50",
+                    tools.includes("search") && "bg-neutral-100 text-primary hover:text-primary border-primary",
+                  )}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setPicker("search-path")
+                  }}>
+                  <IconChevronDown className="size-3" />
+                </Button>
+              </div>
             </TooltipTrigger>
             <Portal>
               <TooltipContent side="top">Search</TooltipContent>
@@ -546,10 +561,17 @@ export default function ComposeMessage(props: Props) {
           "drive-dialog",
         )}
       <KnowledgeBaseSelector
-        open={picker === "knowledge-base"}
+        open={picker === "knowledge-base" || picker === "search-path"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        onPick={async (selectedFiles) => {
+        selectionMode={picker === "knowledge-base" ? "files" : "folder"}
+        onPick={async (selectedFiles, meta) => {
+          console.log(selectedFiles, meta)
+          if (meta?.kind == "folder") {
+            setSearchPath(meta?.path)
+            console.log(meta)
+            return
+          }
           try {
             // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
             const metadataPromises = selectedFiles.map((documentId) => getDocument(documentId))

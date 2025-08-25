@@ -207,6 +207,7 @@ async def send_message(
     session: DatabaseSession,
     mode: Literal["agent", "manual"] = "agent",
     tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
+    search_path: str = "",
 ) -> StreamingResponse:
     """
     Handles either:
@@ -247,6 +248,7 @@ async def send_message(
             document_path=document_path,
             mode=mode,
             toolsets=tool_choice,
+            search_path=search_path,
         )
         result = agent.iter(user_message, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]

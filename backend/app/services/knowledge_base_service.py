@@ -824,6 +824,7 @@ I provided you with documents that have summaries and individual chunks from an 
         JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id
         WHERE d.user_id = :user_id
             AND d.ingestion_status = 'success'
+            AND (:path_prefix = '' OR d.virtual_path LIKE :path_prefix || '%')
         ORDER BY c.embedding <=> :query_embedding
         LIMIT :chunks_limit
         """
@@ -842,6 +843,7 @@ I provided you with documents that have summaries and individual chunks from an 
         WHERE c.fts @@ query
             AND d.user_id = :user_id
             AND d.ingestion_status = 'success'
+            AND (:path_prefix = '' OR d.virtual_path LIKE :path_prefix || '%')
         ORDER BY ts_rank_cd(c.fts, query) DESC
         LIMIT :chunks_limit
         """
@@ -930,6 +932,7 @@ I provided you with documents that have summaries and individual chunks from an 
                 "user_id": user_id,
                 "chunks_limit": self.chunks_limit,
                 "final_doc_limit": max(3, query.max_num_documents * 2),  # number of top documents to fetch
+                "path_prefix": query.path_prefix,
             },
         )
 
