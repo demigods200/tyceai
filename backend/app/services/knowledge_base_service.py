@@ -460,7 +460,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
                 for i in range(len(extracted_contents)):
                     page_text = await extract_text_from_pdf(file, page_numbers=[i])
-                    splitted_chunks.append(page_text)
+                    splitted_chunks.append(page_text.replace("\x00", ""))
 
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
