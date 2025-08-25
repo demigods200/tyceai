@@ -302,7 +302,7 @@ class KnowledgeBaseService:
                 splitted_chunks = []
                 for i in range(len(extracted_contents)):
                     page_text = await extract_text_from_pdf(file, page_numbers=[i])
-                    splitted_chunks.append(page_text.replace("\x00", ""))
+                    splitted_chunks.append(page_text)
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
