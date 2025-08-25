@@ -47,8 +47,6 @@ import { cn } from "@/lib/utils"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select"
-import { Toggle } from "../ui/toggle"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
 
@@ -269,7 +267,9 @@ export default function ComposeMessage(props: Props) {
           )}>
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
-            {virtualPath.split("/").at(-1)}
+            <span className="max-w-[calc(100cqi_-_24px_-_16px_-_16px_-_12px)] overflow-ellipsis truncate">
+              {virtualPath.split("/").at(-1)}
+            </span>
           </Button>
           <Button
             size="icon"
