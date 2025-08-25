@@ -18,6 +18,7 @@ model_settings = OpenAIResponsesModelSettings(
 agent = Agent(
     OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
+    toolsets=[search_toolset],
     model_settings=model_settings,
 )
 
@@ -25,10 +26,9 @@ agent = Agent(
 @agent.toolset
 def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset[Dependencies]:
     toolsets: list[AbstractToolset[Dependencies]] = []
+
     if "edit" in ctx.deps.toolsets:
         toolsets.append(edit_toolset)
-    if "search" in ctx.deps.toolsets:
-        toolsets.append(search_toolset)
 
     base = CombinedToolset(toolsets)
     return base
@@ -44,6 +44,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         - User's name is {user_name}.
         - Try to understand what user is trying to achieve from given `user_instructions` Think carefully, and Answer accordingly.
         - If the user's message is a greeting (such as "Hi", "Hello", "Hey", or "How are you?"), respond briefly and DO NOT repeat or summarize any document content unless specifically requested by the user.
+        - DO NOT answer user query BEFORE using `search_tool`, If you don't have enough context to answer it.
     """
     ).strip()
 
