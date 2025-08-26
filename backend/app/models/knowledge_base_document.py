@@ -61,6 +61,11 @@ class DocumentListItemResponse(BaseModel):
         from_attributes = True  # Allow creating model from ORM object
 
 
+class BulkDocumentOperationRequest(BaseModel):
+    operation: Literal["delete"]
+    document_ids: list[str]
+
+
 class ListDocumentsResponse(BaseModel):
     documents: list[DocumentListItemResponse]
 

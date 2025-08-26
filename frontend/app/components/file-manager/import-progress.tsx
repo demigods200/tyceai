@@ -1,5 +1,12 @@
 import { useState } from "react"
-import { IconCheck, IconChevronUp, IconLoader2, IconX } from "@tabler/icons-react"
+import {
+  IconCheck,
+  IconChevronUp,
+  IconCircleCheckFilled,
+  IconCircleXFilled,
+  IconLoader2,
+  IconX,
+} from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
@@ -55,37 +62,41 @@ export default function ImportProgress() {
       <DialogOverlay />
       <div
         className={cn(
-          "flex items-center gap-2 bg-primary text-white p-4 rounded-xl animate-in slide-in-from-top-12",
+          "flex items-center justify-between bg-primary text-white p-4 rounded-xl animate-in slide-in-from-top-12",
           open && "hidden",
         )}>
-        {pendingFiles.length > 0 ? (
-          <>
-            <IconLoader2 className={cn("animate-spin")} />
-            Importing {data.length} file{data.length > 1 && "s"}
-          </>
-        ) : (
-          <>
-            <IconCheck />
-            Imported {data.length} file{data.length > 1 && "s"}
-          </>
-        )}
-        <DialogTrigger asChild>
-          <Button className="size-8 [&_svg]:size-6 px-0 ml-4" variant="ghost" size="icon">
-            <IconChevronUp />
+        <span className="inline-flex gap-2">
+          {pendingFiles.length > 0 ? (
+            <>
+              <IconLoader2 className={cn("animate-spin")} />
+              Importing {pendingFiles.length} file{pendingFiles.length > 1 && "s"}
+            </>
+          ) : (
+            <>
+              <IconCheck />
+              Imported {data.length} file{data.length > 1 && "s"}
+            </>
+          )}
+        </span>
+        <span className="inline-flex gap-2">
+          <DialogTrigger asChild>
+            <Button className="size-8 [&_svg]:size-6 px-0" variant="ghost" size="icon">
+              <IconChevronUp />
+            </Button>
+          </DialogTrigger>
+          <Button
+            className="size-8 [&_svg]:size-6 px-0"
+            variant="ghost"
+            size="icon"
+            onClick={async () => {
+              queryClient.setQueryData(["import", "progress"], () => [])
+              await apiClient.post("google/files/import/progress/clear")
+            }}>
+            <IconX />
           </Button>
-        </DialogTrigger>
-        <Button
-          className="size-8 [&_svg]:size-6 px-0"
-          variant="ghost"
-          size="icon"
-          onClick={async () => {
-            queryClient.setQueryData(["import", "progress"], () => [])
-            await apiClient.post("google/files/import/progress/clear")
-          }}>
-          <IconX />
-        </Button>
+        </span>
       </div>
-      <DialogContent>
+      <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
             {pendingFiles.length > 0 ? `Importing ${pendingFiles.length}/` : "Imported "}
@@ -118,23 +129,38 @@ export default function ImportProgress() {
                   {stem}
                 </span>
                 <span className="text-sm text-neutral-500">{ext}</span>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="text-neutral-500 size-6 [&_svg]:size-5 pointer-events-none">
+                  {file.total_files !== file.imported_files + file.failed_files ? (
+                    <>
+                      <IconLoader2 className="animate-spin group-hover:hidden" />
+                      <IconX className="hidden group-hover:block" />
+                    </>
+                  ) : file.failed_files > 0 ? (
+                    <IconCircleXFilled className="text-red-500" />
+                  ) : (
+                    <IconCircleCheckFilled className="text-green-500" />
+                  )}
+                </Button>
               </div>
             )
           })}
         </ScrollArea>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="primary">Minimize</Button>
-          </DialogClose>
-          <DialogClose asChild>
             <Button
               onClick={async () => {
                 queryClient.setQueryData(["import", "progress"], () => [])
                 await apiClient.post("google/files/import/progress/clear")
               }}
-              variant="primary">
+              variant="secondary">
               Clear
             </Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="primary">Minimize</Button>
           </DialogClose>
         </DialogFooter>
       </DialogContent>
