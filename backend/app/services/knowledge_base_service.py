@@ -446,7 +446,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                     user_id=user_id, session=session, document_id=document_id
                 )
                 filename = Path(document_path).name
-                file = UploadFile(filename=document_path, file=BytesIO(document_content))
+                file = UploadFile(filename=filename, file=BytesIO(document_content))
 
                 file_ext = Path(filename).suffix.lower()
                 await session.execute(
