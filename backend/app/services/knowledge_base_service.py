@@ -241,7 +241,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         if not summary:
             return chunks
 
-        semaphore = asyncio.Semaphore(10)  # limit concurrency to 10
+        semaphore = asyncio.Semaphore(5)  # limit concurrency to 5
 
         async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():
