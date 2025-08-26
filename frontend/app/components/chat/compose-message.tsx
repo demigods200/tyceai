@@ -171,7 +171,7 @@ export default function ComposeMessage(props: Props) {
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
   const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
-    if (props.isLoading) {
+    if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
 
