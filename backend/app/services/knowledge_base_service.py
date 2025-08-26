@@ -306,8 +306,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            file_copy = UploadFile(filename=actual_filename, file=BytesIO(file_content))
-
             job_id = f"{document.key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
