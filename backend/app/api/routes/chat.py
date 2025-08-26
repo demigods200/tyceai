@@ -4,6 +4,7 @@ import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from lxml import etree, html
@@ -20,14 +21,17 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
+from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.agent import agent, model
+from app.agent import agent
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
+from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
@@ -239,137 +243,143 @@ async def send_message(
     inline_context = chat_request.inline_context
 
     async def message_stream():
-        deps = Dependencies(
-            user_id=current_user.id,
-            user_name=current_user.user_metadata.get("name"),
-            db=AsyncSessionLocal(),
-            document_id=document_id,
-            document_path=document_path,
-            mode=mode,
-            toolsets=tool_choice,
-        )
-        # providing model here as well to fix "Event loop is closed" error
-        # see https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148
-        result = agent.iter(user_message, model=model, deps=deps, message_history=message_history)
-        last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
-        async with result as run:
-            async for node in run:
-                if await request.is_disconnected():
-                    # user pressed stop generation
-                    break
-                if agent.is_user_prompt_node(node):
-                    if not node.user_prompt:
-                        continue
-                    part = UserPromptPart(chat_request.content)
-                    message = Message(
-                        id=uuid.uuid4(),
-                        kind="request",
-                        parts=[to_jsonable_dict(part)],
-                        chat_id=chat_id,
-                        document_id=document_id,
-                        document_context=document_context,
-                        inline_context=inline_context,
-                        attachments=chat_request.attachments,
-                        attachments_processed=chat_request.attachments_processed,
-                    )
-                    session.add(message)
-                    await session.commit()
-                elif agent.is_model_request_node(node):
-                    message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
-                    async with node.stream(run.ctx) as request_stream:
-                        part = None
-                        async for event in request_stream:
-                            if await request.is_disconnected():
-                                # user pressed stop generation
-                                break
-                            match event:
-                                case PartStartEvent():
-                                    part = event.part
-                                    message.parts.append(to_jsonable_dict(part))
-                                case PartDeltaEvent():
-                                    match event.delta:
-                                        case TextPartDelta():
-                                            if part is None:
-                                                raise Exception("Got PartDeltaEvent without PartStartEvent")
-                                            part = event.delta.apply(part)
-                                            message.parts[-1] = to_jsonable_dict(part)
-                                        case ToolCallPartDelta():
-                                            if part is None:
-                                                raise Exception("Got PartDeltaEvent without PartStartEvent")
-                                            part = event.delta.apply(part)
-                                            message.parts[-1] = to_jsonable_dict(part)
-                                        case ThinkingPartDelta():
-                                            if part is None:
-                                                raise Exception("Got PartDeltaEvent without PartStartEvent")
-                                            part = event.delta.apply(part)
-                                            message.parts[-1] = to_jsonable_dict(part)
-                                case FinalResultEvent():
-                                    pass
-
-                            if last_message.get("id") != str(message.id):
-                                last_message = {}
-
-                            if message.parts[-1].get("args"):
-                                message.parts[-1]["args"] = from_json(
-                                    message.parts[-1]["args"],  # pyright: ignore[reportAny]
-                                    allow_partial="trailing-strings",
-                                )
-
-                                if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
-                                    # Modifying edit tool arguments here
-                                    # adding document related details that doesn't need to be LLM-generated
-                                    html_doc = None
-                                    if document_context is not None:
-                                        html_doc = html.fromstring(document_context)
-                                    edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
-                                    for edit in edits:  # pyright: ignore[reportAny]
-                                        node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
-                                        if node_id and html_doc is not None:
-                                            try:
-                                                node = html_doc.get_element_by_id(node_id)
-                                                edit["content_to_remove"] = etree.tostring(node).decode().strip()
-                                            except KeyError:
-                                                pass
-
-                            message_json = to_jsonable_dict(message)
-                            patch = CustomJsonPatch.from_diff(last_message, message_json)
-                            if not patch:
-                                continue
-                            if patch.patch[0]["op"] == "remove":
-                                continue
-                            last_message = to_jsonable_dict(message)
-                            yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
-                    session.add(message)
-                    await session.commit()
-                elif agent.is_call_tools_node(node):
-                    message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
-                    async with node.stream(run.ctx) as handle_stream:
-                        async for event in handle_stream:
-                            if await request.is_disconnected():
-                                # user pressed stop generation
-                                break
-                            match event:
-                                case FunctionToolCallEvent():
-                                    pass
-                                case FunctionToolResultEvent():
-                                    match event.result:
-                                        case ToolReturnPart():
-                                            message.parts.append(to_jsonable_dict(event.result))
-                                        case RetryPromptPart():
-                                            message.parts.append(to_jsonable_dict(event.result))
-
-                            if last_message.get("id") != str(message.id):
-                                last_message = {}
-
-                            message_json = to_jsonable_dict(message)
-                            patch = CustomJsonPatch.from_diff(last_message, message_json)
-                            yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
-                            last_message = message_json.copy()
-                    if message.parts:
+        # timeout defaults taken from openai constants
+        # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
+        client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
+        async with client:
+            deps = Dependencies(
+                user_id=current_user.id,
+                user_name=current_user.user_metadata.get("name"),
+                db=AsyncSessionLocal(),
+                document_id=document_id,
+                document_path=document_path,
+                mode=mode,
+                toolsets=tool_choice,
+            )
+            # providing model here with fresh client to fix "Event loop is closed" error
+            # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
+            # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
+            model = OpenAIResponsesModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
+            result = agent.iter(user_message, model=model, deps=deps, message_history=message_history)
+            last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
+            async with result as run:
+                async for node in run:
+                    if await request.is_disconnected():
+                        # user pressed stop generation
+                        break
+                    if agent.is_user_prompt_node(node):
+                        if not node.user_prompt:
+                            continue
+                        part = UserPromptPart(chat_request.content)
+                        message = Message(
+                            id=uuid.uuid4(),
+                            kind="request",
+                            parts=[to_jsonable_dict(part)],
+                            chat_id=chat_id,
+                            document_id=document_id,
+                            document_context=document_context,
+                            inline_context=inline_context,
+                            attachments=chat_request.attachments,
+                            attachments_processed=chat_request.attachments_processed,
+                        )
                         session.add(message)
                         await session.commit()
-                elif agent.is_end_node(node):
-                    pass
-        yield sse_event(event="close")
+                    elif agent.is_model_request_node(node):
+                        message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
+                        async with node.stream(run.ctx) as request_stream:
+                            part = None
+                            async for event in request_stream:
+                                if await request.is_disconnected():
+                                    # user pressed stop generation
+                                    break
+                                match event:
+                                    case PartStartEvent():
+                                        part = event.part
+                                        message.parts.append(to_jsonable_dict(part))
+                                    case PartDeltaEvent():
+                                        match event.delta:
+                                            case TextPartDelta():
+                                                if part is None:
+                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                part = event.delta.apply(part)
+                                                message.parts[-1] = to_jsonable_dict(part)
+                                            case ToolCallPartDelta():
+                                                if part is None:
+                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                part = event.delta.apply(part)
+                                                message.parts[-1] = to_jsonable_dict(part)
+                                            case ThinkingPartDelta():
+                                                if part is None:
+                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                part = event.delta.apply(part)
+                                                message.parts[-1] = to_jsonable_dict(part)
+                                    case FinalResultEvent():
+                                        pass
+
+                                if last_message.get("id") != str(message.id):
+                                    last_message = {}
+
+                                if message.parts[-1].get("args"):
+                                    message.parts[-1]["args"] = from_json(
+                                        message.parts[-1]["args"],  # pyright: ignore[reportAny]
+                                        allow_partial="trailing-strings",
+                                    )
+
+                                    if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                        # Modifying edit tool arguments here
+                                        # adding document related details that doesn't need to be LLM-generated
+                                        html_doc = None
+                                        if document_context is not None:
+                                            html_doc = html.fromstring(document_context)
+                                        edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                        for edit in edits:  # pyright: ignore[reportAny]
+                                            node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
+                                            if node_id and html_doc is not None:
+                                                try:
+                                                    node = html_doc.get_element_by_id(node_id)
+                                                    edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                                except KeyError:
+                                                    pass
+
+                                message_json = to_jsonable_dict(message)
+                                patch = CustomJsonPatch.from_diff(last_message, message_json)
+                                if not patch:
+                                    continue
+                                if patch.patch[0]["op"] == "remove":
+                                    continue
+                                last_message = to_jsonable_dict(message)
+                                yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                        session.add(message)
+                        await session.commit()
+                    elif agent.is_call_tools_node(node):
+                        message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
+                        async with node.stream(run.ctx) as handle_stream:
+                            async for event in handle_stream:
+                                if await request.is_disconnected():
+                                    # user pressed stop generation
+                                    break
+                                match event:
+                                    case FunctionToolCallEvent():
+                                        pass
+                                    case FunctionToolResultEvent():
+                                        match event.result:
+                                            case ToolReturnPart():
+                                                message.parts.append(to_jsonable_dict(event.result))
+                                            case RetryPromptPart():
+                                                message.parts.append(to_jsonable_dict(event.result))
+
+                                if last_message.get("id") != str(message.id):
+                                    last_message = {}
+
+                                message_json = to_jsonable_dict(message)
+                                patch = CustomJsonPatch.from_diff(last_message, message_json)
+                                yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                                last_message = message_json.copy()
+                        if message.parts:
+                            session.add(message)
+                            await session.commit()
+                    elif agent.is_end_node(node):
+                        pass
+            yield sse_event(event="close")
 
     return StreamingResponse(message_stream(), media_type="text/event-stream")
