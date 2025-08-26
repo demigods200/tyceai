@@ -516,7 +516,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             document_to_delete = await session.scalar(query)
 
             if not document_to_delete:
-                raise HTTPException(status_code=404, detail="Document not found")
+                return []
 
             is_folder = document_to_delete.is_folder
             s3_keys_to_delete = []
