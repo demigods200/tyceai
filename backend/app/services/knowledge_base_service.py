@@ -314,9 +314,9 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
             next_run_time = datetime.now() + timedelta(seconds=2)
 
-            job = scheduler.add_job(
+            _ = scheduler.add_job(
                 ingest_document_job,
-                args=(document.id, file_copy),
+                args=(document.id, user_id),
                 id=job_id,
                 next_run_time=next_run_time,
             )
@@ -437,14 +437,20 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 logger.error(f"Failed to ingest chunks for document_id {document_id}")
                 raise
 
-    async def ingest_document(self, document_id: str, file: UploadFile) -> None:
+    async def ingest_document(self, document_id: str, user_id: str) -> None:
         """Process and ingest a document into the knowledge base architecture.
         The document metadata should already exist in the database."""
-        file_ext = Path(file.filename).suffix.lower()
 
         try:
             # Update document status to ingesting
             async with get_db_session() as session:
+                document_path, document_content = await self.get_document_content(
+                    user_id=user_id, session=session, document_id=document_id
+                )
+                filename = Path(document_path).name
+                file = UploadFile(filename=document_path, file=BytesIO(document_content))
+
+                file_ext = Path(filename).suffix.lower()
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
@@ -1195,11 +1201,11 @@ I provided you with documents that have summaries and individual chunks from an 
         return buffer.getvalue(), "application/zip", "download.zip"
 
 
-def ingest_document_job(document_id: str, file_copy: UploadFile):
+def ingest_document_job(document_id: str, user_id: str):
     """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
     try:
         knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(document_id, file_copy))
+        asyncio.run(knowledge_base_service.ingest_document(document_id, user_id))
         logger.info(f"Background ingestion job for {document_id} completed successfully.")
     except Exception as e:
         logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)
