@@ -14,10 +14,8 @@ model_settings = OpenAIResponsesModelSettings(
     temperature=settings.TEMPERATURE,
 )
 
-model = OpenAIResponsesModel(settings.MODEL)
-
 agent = Agent(
-    model,
+    OpenAIResponsesModel(settings.MODEL),
     deps_type=Dependencies,
     toolsets=[search_toolset],
     model_settings=model_settings,
