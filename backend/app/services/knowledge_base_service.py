@@ -13,7 +13,6 @@ import numpy as np
 import sentry_sdk
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
-from httpx import AsyncClient, HTTPStatusError
 from jinja2 import Template
 from litellm import embedding
 from openai import OpenAI
@@ -22,14 +21,12 @@ from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
-from pydantic_ai.retries import AsyncTenacityTransport, wait_retry_after
 from pydantic_ai.settings import ModelSettings
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
@@ -47,6 +44,7 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
+from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
 from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.s3 import bucket
@@ -67,34 +65,12 @@ class KnowledgeBaseService:
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
-        self.openai_model = OpenAIModel(
-            "gpt-4.1-nano", provider=OpenAIProvider(http_client=self._create_retrying_client())
-        )
+        self.openai_model = OpenAIModel("gpt-4.1-nano", provider=OpenAIProvider(http_client=create_retrying_client()))
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
         return f"{S3Folder.DOCUMENTS.value}/{document_id}{dot_extension}"
-
-    def _create_retrying_client(self):
-        """Create a client with smart retry handling for multiple error types."""
-
-        def should_retry_status(response):
-            """Raise exceptions for retryable HTTP status codes."""
-            if response.status_code in (429, 502, 503, 504):
-                response.raise_for_status()  # This will raise HTTPStatusError
-
-        transport = AsyncTenacityTransport(
-            controller=AsyncRetrying(
-                retry=retry_if_exception_type((HTTPStatusError, ConnectionError)),
-                wait=wait_retry_after(fallback_strategy=wait_exponential(multiplier=1, max=60), max_wait=300),
-                stop=stop_after_attempt(5),
-                reraise=True,
-            ),
-            validate_response=should_retry_status,
-        )
-
-        return AsyncClient(transport=transport)
 
     def _embed_with_retry(self, max_retries: int = 2, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
         """
