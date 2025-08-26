@@ -25,7 +25,7 @@ from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.agent import agent
+from app.agent import agent, model
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
 from app.db.models import Chat, ChatMessage, Message
@@ -248,7 +248,9 @@ async def send_message(
             mode=mode,
             toolsets=tool_choice,
         )
-        result = agent.iter(user_message, deps=deps, message_history=message_history)
+        # providing model here as well to fix "Event loop is closed" error
+        # see https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148
+        result = agent.iter(user_message, model=model, deps=deps, message_history=message_history)
         last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
         async with result as run:
             async for node in run:
