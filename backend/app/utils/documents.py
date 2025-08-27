@@ -5,7 +5,7 @@ from io import BytesIO, StringIO
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile
-from pdf2image import convert_from_bytes
+from pdf2image import convert_from_bytes, pdfinfo_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
 from pdfminer.high_level import extract_text_to_fp
 from PIL import Image, ImageDraw, ImageFont
@@ -78,28 +78,42 @@ def convert_pdf_to_images_bytes(
     quality: int = 85,
     max_size: tuple[int, int] = (544, 544),
 ) -> list[bytes]:
-    """Converts PDF content (bytes) into a list of image bytes."""
+    """Convert PDF to images with bounded memory use."""
     images_bytes: list[bytes] = []
     try:
-        images = convert_from_bytes(pdf_content)
+        info = pdfinfo_from_bytes(pdf_content)
+        pages = int(info.get("Pages", 1))
 
-        for idx, img in enumerate(images):
-            img.thumbnail(max_size, Image.Resampling.LANCZOS)
+        for p in range(1, pages + 1):
+            pil_list = convert_from_bytes(
+                pdf_content,
+                first_page=p,
+                last_page=p,
+                size=max_size,
+                thread_count=1,
+            )
+            img = pil_list[0]
+            try:
+                img.thumbnail(max_size, Image.Resampling.LANCZOS)
+                if draw_file_path:
+                    img = draw_file_path_on_image(img, draw_file_path, p)
 
-            if draw_file_path:
-                img = draw_file_path_on_image(img, draw_file_path, idx + 1)
-
-            buffered = io.BytesIO()
-            img.save(buffered, format=format, quality=quality)
-            images_bytes.append(buffered.getvalue())
+                with io.BytesIO() as buf:
+                    img.save(buf, format=format, quality=quality)
+                    images_bytes.append(buf.getvalue())
+            finally:
+                try:
+                    img.close()
+                except Exception:
+                    pass
 
         return images_bytes
 
     except (PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError) as e:
-        logger.error(f"pdf2image error during PDF conversion: {e}", exc_info=True)
-        raise ValueError(f"Failed to convert PDF to images: {e}")
+        logger.error("pdf2image error during PDF conversion: %s", e, exc_info=True)
+        raise ValueError(f"Failed to convert PDF to images: {e}") from e
     except Exception as e:
-        logger.error(f"An unexpected error occurred during PDF conversion: {e}", exc_info=True)
+        logger.error("Unexpected error during PDF conversion: %s", e, exc_info=True)
         raise
 
 
