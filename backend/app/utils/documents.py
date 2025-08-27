@@ -91,7 +91,6 @@ def convert_pdf_to_images_bytes(
                 last_page=p,
                 size=max_size,
                 thread_count=1,
-                use_pdftocairo=True,
             )
             img = pil_list[0]
             try:
