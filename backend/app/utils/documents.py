@@ -80,7 +80,7 @@ def convert_pdf_to_images_bytes(
     max_size: tuple[int, int] = (544, 544),
 ) -> list[bytes]:
     try:
-        out: list[bytes] = []
+        images_bytes: list[bytes] = []
         with tempfile.TemporaryDirectory() as outdir:
             paths = convert_from_bytes(
                 pdf_content,
@@ -92,17 +92,15 @@ def convert_pdf_to_images_bytes(
 
             for i, path in enumerate(sorted(paths), 1):
                 if draw_file_path:
-                    # Need to modify the pixel data → open with PIL, draw, re-encode
                     with Image.open(path) as img:
-                        img = draw_file_path_on_image(img, draw_file_path, i) if draw_file_path else img
+                        img = draw_file_path_on_image(img, draw_file_path, i)
                         with io.BytesIO() as buf:
                             img.save(buf, format=format, quality=quality)
-                            out.append(buf.getvalue())
+                            images_bytes.append(buf.getvalue())
                 else:
-                    # No drawing → skip PIL entirely; just read bytes Poppler produced
                     with open(path, "rb") as f:
-                        out.append(f.read())
-        return out
+                        images_bytes.append(f.read())
+        return images_bytes
     except (PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError) as e:
         raise RuntimeError(f"Error converting PDF to images: {e}")
 
