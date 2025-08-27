@@ -120,8 +120,8 @@ export default function UploadProgress({
   const [open, setOpen] = useState(false)
   const pendingFiles = fileProgress.filter((file) => file.progress === 0 && !file.error)
 
-  const grouped = Object.groupBy?.(fileProgress, (obj) => obj.relativePath ?? "")
-  const pendingGrouped = Object.groupBy?.(pendingFiles, (obj) => obj.relativePath ?? "")
+  const grouped = Object.groupBy?.(fileProgress, (obj) => obj.relativePath?.split("/").at(0) ?? "")
+  const pendingGrouped = Object.groupBy?.(pendingFiles, (obj) => obj.relativePath?.split("/").at(0) ?? "")
 
   if (!fileProgress.length) {
     return null

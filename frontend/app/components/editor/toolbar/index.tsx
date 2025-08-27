@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useCurrentEditor } from "@tiptap/react"
 
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup } from "@/components/ui/toggle-group"
+import { cn } from "@/lib/utils"
 import Alignment from "./alignment"
 import Bold from "./bold"
 import BulletList from "./bullet-list"
@@ -25,7 +26,6 @@ import Undo from "./undo"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
-  const toolbarRef = useRef<HTMLDivElement>(null)
 
   if (!editor) {
     return null
@@ -50,55 +50,39 @@ export default function Toolbar() {
       <ClearFormatting key="clear-formatting" />,
     ],
   ]
+
   const [difference, setDifference] = useState(controlGroups.length)
-
-  useLayoutEffect(() => {
-    const toolbar = toolbarRef.current
-    // IntersectionObserver to know when a toolbar button is no longer visible on screen
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          let idx = Array.prototype.indexOf.call(toolbar?.children, entry.target)
-          if (idx === -1) {
-            continue
-          }
-          if (!(entry.target instanceof HTMLElement)) {
-            continue
-          }
-
-          if (entry.intersectionRatio <= 0.9) {
-            setDifference((diff) => Math.min(diff, idx))
-            entry.target.style.opacity = "0"
-            entry.target.style.pointerEvents = "none"
-          } else {
-            setDifference((diff) => Math.max(diff, idx))
-            entry.target.style = ""
-          }
-        }
-      },
-      {
-        root: toolbar,
-        threshold: Array.from({ length: 10 })
-          .fill(null)
-          .map((_, idx) => idx / 10),
-      },
-    )
-
-    for (let idx = 0; idx < (toolbar?.children.length ?? 0); idx++) {
-      const element = toolbarRef.current!.children[idx]
-      observer.observe(element)
-    }
-    return () => {
-      for (let idx = 0; idx < (toolbar?.children.length ?? 0); idx++) {
-        const element = toolbar!.children[idx]
-        observer.unobserve(element)
-      }
-      observer.disconnect()
-    }
-  }, [])
 
   if (!editor) {
     return null // Or a loading state
+  }
+
+  function hideMoreOnResize(element: HTMLDivElement) {
+    if (!element) {
+      return
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      let width = 0
+
+      for (let idx = 0; idx < entry.target.children.length; idx++) {
+        const child = entry.target.children.item(idx)
+        if (!child) {
+          continue
+        }
+
+        width += child.scrollWidth
+
+        if (width > entry.target.clientWidth) {
+          setDifference(idx)
+          return
+        }
+      }
+      setDifference(controlGroups.length)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
   }
 
   return (
@@ -106,9 +90,11 @@ export default function Toolbar() {
       size="sm"
       type="single"
       className="flex !justify-start px-2 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-b">
-      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink" ref={toolbarRef}>
+      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink w-[950px]" ref={hideMoreOnResize}>
         {controlGroups.map((group, idx) => (
-          <div className="flex gap-x-1 items-center" key={idx}>
+          <div
+            key={idx}
+            className={cn("flex gap-x-1 items-center", difference <= idx && "opacity-0 w-0 pointer-events-none")}>
             {group}
             {idx !== controlGroups.length - 1 && <Separator className="bg-neutral-300 h-6" orientation="vertical" />}
           </div>
