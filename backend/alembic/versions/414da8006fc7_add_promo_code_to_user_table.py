@@ -9,7 +9,6 @@ Create Date: 2025-08-14 22:16:10.415462
 from typing import Sequence, Union
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
