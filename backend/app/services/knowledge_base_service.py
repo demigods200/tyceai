@@ -109,6 +109,22 @@ class KnowledgeBaseService:
 
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
+    async def _embed_with_batching(self, input: list[str], **kwargs) -> list[np.ndarray]:
+        semaphore = asyncio.Semaphore(2)
+
+        async def embed_batch(batch: list[str]) -> list[np.ndarray]:
+            try:
+                async with semaphore:
+                    return self._embed_with_retry(input=batch, **kwargs)
+            except Exception:
+                raise
+
+        n_batches = int(np.ceil(len(input) / MAX_COHERE_BATCH_SIZE))
+        batches = [batch.tolist() for batch in np.array_split(input, n_batches)]
+        tasks = [embed_batch(batch) for batch in batches]
+        results = await asyncio.gather(*tasks)
+        return [embedding for embeddings in results for embedding in embeddings]
+
     async def _generate_document_summary(self, content: str, filename: str) -> str:
         SUMMARY_PROMPT = dedent(
             f"""
@@ -275,10 +291,10 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         if actual_filename.endswith(".pdf"):
             reader = PdfReader(file.file)
             num_pages = len(reader.pages)
-            if num_pages > MAX_COHERE_BATCH_SIZE:
-                raise HTTPException(
-                    status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
-                )
+            # if num_pages > MAX_COHERE_BATCH_SIZE:
+            #     raise HTTPException(
+            #         status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
+            #     )
             file.file.seek(0)
 
         try:
@@ -464,7 +480,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             summary = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
-                base64_urls = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
+                base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
 
                 splitted_chunks = []
                 # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
@@ -474,7 +490,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = self._embed_with_retry(input=base64_urls, input_type="image")
+                embeddings = await self._embed_with_batching(input=base64_uris, input_type="image")
 
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
@@ -484,7 +500,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
                 summary = await self._generate_document_summary(extracted_markdown, file.filename)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
+                embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
             await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
 
