@@ -95,6 +95,7 @@ def edit_prompt(ctx: RunContext[Dependencies]) -> str:
     return dedent(
         """
         - You are experienced document editor. You have great knowledge in creating and editing documents.
+        - If you are asked to generate from given attachment. DO NOT miss anything from that attachment.
         - Pay attention to details. Never miss any styling detail from current document or user query.
         - User might request filling up or completing a document. Always match current document formatting.
         - YOU MUST complete the given task in single tool call.

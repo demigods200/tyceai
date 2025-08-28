@@ -762,7 +762,7 @@ class rPr(WordNSElement):
         return False
 
     @override
-    def to_tiptap(self, context: "DocumentContext"):
+    def to_tiptap(self, context: "DocumentContext") -> TextStyle:
         fontFamily = self.family
         if context.theme is not None and fontFamily:
             script = None
@@ -786,8 +786,13 @@ class rPr(WordNSElement):
                 context.merge_styles = False
                 default_text_attrs = context.styles.run_defaults.to_tiptap(context)
                 context.merge_styles = True
+                if not text_style.attrs.fontSize and not default_text_attrs.attrs.fontSize:
+                    text_style.attrs.fontSize = 10
                 default_text_attrs.attrs.merge_with(text_style.attrs)
                 return default_text_attrs
+            else:
+                if not text_style.attrs.fontSize:
+                    text_style.attrs.fontSize = 10
         return text_style
 
     @property
