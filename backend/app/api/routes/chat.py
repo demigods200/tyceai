@@ -378,7 +378,6 @@ async def send_message(
                             await session.commit()
                     elif agent.is_end_node(node):
                         pass
-            logger.warning("setting name")
             await chat_service.generate_and_save_chat_title(chat_id=chat_id)
             yield sse_event(event="close")
 
