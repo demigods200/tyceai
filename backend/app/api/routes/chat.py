@@ -343,9 +343,7 @@ async def send_message(
 
                                 message_json = to_jsonable_dict(message)
                                 patch = CustomJsonPatch.from_diff(last_message, message_json)
-                                if not patch:
-                                    continue
-                                if patch.patch[0]["op"] == "remove":
+                                if not patch or patch.patch[0]["op"] == "remove":
                                     continue
                                 last_message = to_jsonable_dict(message)
                                 yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
@@ -380,6 +378,8 @@ async def send_message(
                             await session.commit()
                     elif agent.is_end_node(node):
                         pass
+            logger.warning("setting name")
+            await chat_service.generate_and_save_chat_title(chat_id=chat_id)
             yield sse_event(event="close")
 
     return StreamingResponse(message_stream(), media_type="text/event-stream")
