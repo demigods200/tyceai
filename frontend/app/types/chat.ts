@@ -1,5 +1,9 @@
 export type MessageRole = "user" | "assistant" | "tool" | "error"
 
+export type AgentMode = "agent" | "manual"
+
+export type AgentTool = "search" | "edit"
+
 interface BaseMessage {
   id: string
   role: MessageRole
@@ -18,6 +22,7 @@ export interface ToolCall {
 
 export interface UserMessage extends BaseMessage {
   role: "user"
+  content: string
   attachments?: string[]
   attachments_processed?: Record<string, string[]> | null
   document_id?: string

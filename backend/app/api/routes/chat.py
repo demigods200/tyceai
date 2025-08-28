@@ -1,32 +1,50 @@
-import io
-import json
 import logging
 import mimetypes
 import uuid
-from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
+from lxml import etree, html
+from pydantic_ai.messages import (
+    FinalResultEvent,
+    FunctionToolCallEvent,
+    FunctionToolResultEvent,
+    PartDeltaEvent,
+    PartStartEvent,
+    RetryPromptPart,
+    TextPartDelta,
+    ThinkingPartDelta,
+    ToolCallPartDelta,
+    ToolReturnPart,
+    UserPromptPart,
+)
+from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_core import from_json
 from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.db.models import Chat, ChatMessage
-from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
+from app.agent import agent
+from app.agent.context import Dependencies
+from app.agent.tools.edit import edit_tool
+from app.config import settings
+from app.db.models import Chat, ChatMessage, Message
+from app.db.session import AsyncSessionLocal, DatabaseSession
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from app.models.s3 import S3Folder
 from app.services.chat_service import ChatService
 from app.services.file_extraction_service import FileExtraction
-from app.services.knowledge_base_service import KnowledgeBaseService
-from app.tools.knowledge_base import knowledge_base_tool
 from app.utils.constants import MAX_PDF_ATTACHMENT_PAGES
-from app.utils.documents import extract_images, extract_text_from_pdf
-from app.utils.files import TyceFile
+from app.utils.custom_jsonpatch import CustomJsonPatch
+from app.utils.documents import extract_images
 from app.utils.logger import CreditUsedLogger
 from app.utils.s3 import bucket
-from app.utils.streaming import Streamer
+from app.utils.sqlalchemy import to_jsonable_dict
+from app.utils.streaming import sse_event
 from app.utils.users import DBUser, SupabaseUser
 
 """A `chat` is a conversation between a user and Tyce AI Assistant."""
@@ -70,11 +88,13 @@ async def create_chat(session: DatabaseSession, current_user: SupabaseUser):
 @router.get("/{chat_id}")
 async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: SupabaseUser):
     stmt = (
-        select(ChatMessage)
-        .where(ChatMessage.chat_id == chat_id)
-        .order_by(ChatMessage.created_at)
-        .options(joinedload(ChatMessage.chat), joinedload(ChatMessage.document))
+        select(Message)
+        .where(Message.chat_id == chat_id)
+        .order_by(Message.created_at)
+        .options(joinedload(Message.chat), joinedload(Message.document))
+        .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
     )
+
     result = await session.scalars(stmt)
     chat_messages = result.all()
     if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
@@ -83,11 +103,9 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
 
 
 @router.put("/{chat_id}/{message_id}")
-async def update_chat_message(
-    chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession, current_user: SupabaseUser
-):
+async def update_chat_message(chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession):
     message = await session.get(ChatMessage, message_id)
-    if not message or message.chat_id == chat_id or message.chat.user_id != current_user.id:
+    if not message or message.chat_id == chat_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     message.content = data.content
     await session.commit()
@@ -109,7 +127,7 @@ async def upload_chat_attachment(
         num_pages = len(reader.pages)
         if num_pages > MAX_PDF_ATTACHMENT_PAGES:
             raise HTTPException(status_code=400, detail=f"PDFs are supported up to {MAX_PDF_ATTACHMENT_PAGES} pages.")
-        file.file.seek(0)
+        _ = file.file.seek(0)
 
     original_s3_key = ""
     processed_s3_keys: list[str] = []
@@ -185,12 +203,14 @@ async def upload_chat_attachment(
 
 @router.post("/{chat_id}/send")
 async def send_message(
-    request: Request,
     chat_id: str,
+    request: Request,
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
-    tool_choice: Literal["none", "auto", "search", "edit"] = "auto",
+    session: DatabaseSession,
+    mode: Literal["agent", "manual"] = "agent",
+    tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
     """
     Handles either:
@@ -204,114 +224,161 @@ async def send_message(
     """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
-    # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
-    if (
-        chat_request.document_id
-        and chat_request.document
-        and chat_request.document.virtual_path
-        and not chat_request.document.virtual_path.endswith(TyceFile.Document)
-    ):
-        file_extraction_service: FileExtraction = getattr(request.app.state, "file_extraction")
-        kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
-        async with get_db_session() as session:
-            document_path, document_bytes = await kb_service.get_document_content(
+    stmt = (
+        select(Message)
+        .where(Message.chat_id == chat_id)
+        .order_by(Message.created_at)
+        .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
+    )
+
+    messages = await session.scalars(stmt)
+
+    message_history = chat_service.prepare_message_history(messages.all())
+    context = await chat_service.prepare_context(chat_request)
+    user_message = chat_service.prepare_user_message(chat_request, context)
+
+    document_context = chat_request.document_context
+    document_id = chat_request.document_id
+    document_path = chat_request.document.virtual_path if chat_request.document else None
+    inline_context = chat_request.inline_context
+
+    async def message_stream():
+        # timeout defaults taken from openai constants
+        # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
+        client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
+        async with client:
+            deps = Dependencies(
                 user_id=current_user.id,
-                session=session,
-                document_id=str(chat_request.document_id),
+                user_name=current_user.user_metadata.get("name"),
+                db=AsyncSessionLocal(),
+                document_id=document_id,
+                document_path=document_path,
+                mode=mode,
+                toolsets=tool_choice,
             )
-        document_name = document_path.split("/")[-1]
-        upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
-        if document_path.endswith(".pdf"):
-            document_context = await extract_text_from_pdf(upload_file)
-        else:
-            document_context = await file_extraction_service.extract_html(upload_file)
-
-        chat_request.document_context = document_context
-
-    try:
-        chat_messages = await chat_service.create_user_message(chat_id, chat_request)
-    except HTTPException as e:
-        raise e
-    except Exception as e:
-        logger.error(f"Error creating user message for chat {chat_id}: {e}", exc_info=True)
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to process user message")
-
-    async def event_generator() -> AsyncGenerator[list[dict[str, Any]], None]:
-        generated_messages: list[dict[str, Any]] = []
-        assistant_msg = None
-
-        messages = chat_messages.copy()
-        async for chunk in chat_service.generate_assistant_response(
-            messages=messages,
-            tool_choice=tool_choice,
-        ):
-            assistant_msg = chunk
-            yield [chunk]
-
-        if (
-            not chat_messages[0].chat.name
-            and assistant_msg
-            and (assistant_msg.get("content") or assistant_msg.get("tool_calls"))
-        ):
-            await chat_service.generate_and_save_chat_title(
-                chat_id=chat_id, user_content=chat_request.content, assistant_message=assistant_msg.copy()
-            )
-
-        assert assistant_msg is not None
-        generated_messages.append(assistant_msg)
-
-        if assistant_msg.get("content") or assistant_msg.get("tool_calls"):
-            assistant_db_message = await chat_service.save_assistant_message(
-                chat_id, {"content": assistant_msg.get("content"), "tool_calls": assistant_msg.get("tool_calls")}
-            )
-            messages.append(assistant_db_message)
-
-        if tool_calls := assistant_msg.get("tool_calls"):
-            tool_messages: list[dict[str, Any]] = await chat_service.generate_tool_messages(tool_calls)
-            for tool_message in tool_messages:
-                # taking content out before sending to user and db
-                content: str = tool_message.pop("content")
-
-                # modify tool content to reduce context length while preserving document structure for frontend
-                is_search_tool = tool_calls[0]["function"]["name"] == knowledge_base_tool.__name__
-                if is_search_tool:
-                    full_content = json.loads(content)
-                    # Keep document structure but exclude document `content` to reduce context length of conversation!
-                    documents_for_frontend = []
-                    for doc in full_content["documents"]:
-                        documents_for_frontend.append(
-                            {
-                                "id": doc["id"],
-                                "file_path": doc["file_path"],
-                                "file_name": doc["file_name"],
-                                "score": doc["score"],
-                            }
+            # providing model here with fresh client to fix "Event loop is closed" error
+            # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
+            # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
+            model = OpenAIResponsesModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
+            result = agent.iter(user_message, model=model, deps=deps, message_history=message_history)
+            last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
+            async with result as run:
+                async for node in run:
+                    if await request.is_disconnected():
+                        # user pressed stop generation
+                        break
+                    if agent.is_user_prompt_node(node):
+                        if not node.user_prompt:
+                            continue
+                        part = UserPromptPart(chat_request.content)
+                        message = Message(
+                            id=uuid.uuid4(),
+                            kind="request",
+                            parts=[to_jsonable_dict(part)],
+                            chat_id=chat_id,
+                            document_id=document_id,
+                            document_context=document_context,
+                            inline_context=inline_context,
+                            attachments=chat_request.attachments,
+                            attachments_processed=chat_request.attachments_processed,
                         )
-                    tool_message["content"] = json.dumps({"documents": documents_for_frontend})
-                    generated_messages.append(tool_message)
-                else:
-                    generated_messages.append(tool_message)
+                        session.add(message)
+                        await session.commit()
+                    elif agent.is_model_request_node(node):
+                        message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
+                        async with node.stream(run.ctx) as request_stream:
+                            part = None
+                            async for event in request_stream:
+                                if await request.is_disconnected():
+                                    # user pressed stop generation
+                                    break
+                                match event:
+                                    case PartStartEvent():
+                                        part = event.part
+                                        message.parts.append(to_jsonable_dict(part))
+                                    case PartDeltaEvent():
+                                        match event.delta:
+                                            case TextPartDelta():
+                                                if part is None:
+                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                part = event.delta.apply(part)
+                                                message.parts[-1] = to_jsonable_dict(part)
+                                            case ToolCallPartDelta():
+                                                if part is None:
+                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                part = event.delta.apply(part)
+                                                message.parts[-1] = to_jsonable_dict(part)
+                                            case ThinkingPartDelta():
+                                                if part is None:
+                                                    raise Exception("Got PartDeltaEvent without PartStartEvent")
+                                                part = event.delta.apply(part)
+                                                message.parts[-1] = to_jsonable_dict(part)
+                                    case FinalResultEvent():
+                                        pass
 
-                yield generated_messages
+                                if last_message.get("id") != str(message.id):
+                                    last_message = {}
 
-                tool_db_message = await chat_service.save_tool_message(chat_id, tool_message)
-                messages.append(tool_db_message)
+                                if message.parts[-1].get("args"):
+                                    message.parts[-1]["args"] = from_json(
+                                        message.parts[-1]["args"],  # pyright: ignore[reportAny]
+                                        allow_partial="trailing-strings",
+                                    )
 
-                if is_search_tool:
-                    # NOTE: we are not saving this message in db (i.e. conversation)! because it contains
-                    # full contents of the documents and would stuff the context after subsequent messages
-                    user_message = await chat_service.build_user_message_from_kb_docs(
-                        kb_docs=json.loads(content)["documents"],
-                    )
-                    messages.append(user_message)
+                                    if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                        # Modifying edit tool arguments here
+                                        # adding document related details that doesn't need to be LLM-generated
+                                        html_doc = None
+                                        if document_context is not None:
+                                            html_doc = html.fromstring(document_context)
+                                        edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                        for edit in edits:  # pyright: ignore[reportAny]
+                                            node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
+                                            if node_id and html_doc is not None:
+                                                try:
+                                                    node = html_doc.get_element_by_id(node_id)
+                                                    edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                                except KeyError:
+                                                    pass
 
-                # separate assistant message for each tool_call
-                generated_messages.append(None)
-                async for chunk in chat_service.generate_assistant_response(messages=messages, tool_choice="none"):
-                    generated_messages[-1] = chunk
-                    yield generated_messages
+                                message_json = to_jsonable_dict(message)
+                                patch = CustomJsonPatch.from_diff(last_message, message_json)
+                                if not patch or patch.patch[0]["op"] == "remove":
+                                    continue
+                                last_message = to_jsonable_dict(message)
+                                yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                        session.add(message)
+                        await session.commit()
+                    elif agent.is_call_tools_node(node):
+                        message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
+                        async with node.stream(run.ctx) as handle_stream:
+                            async for event in handle_stream:
+                                if await request.is_disconnected():
+                                    # user pressed stop generation
+                                    break
+                                match event:
+                                    case FunctionToolCallEvent():
+                                        pass
+                                    case FunctionToolResultEvent():
+                                        match event.result:
+                                            case ToolReturnPart():
+                                                message.parts.append(to_jsonable_dict(event.result))
+                                            case RetryPromptPart():
+                                                message.parts.append(to_jsonable_dict(event.result))
 
-                assistant_content = generated_messages[-1].get("content")
-                await chat_service.save_assistant_message(chat_id, {"content": assistant_content})
+                                if last_message.get("id") != str(message.id):
+                                    last_message = {}
 
-    return StreamingResponse(Streamer(request).stream_obj(event_generator()), media_type="text/event-stream")
+                                message_json = to_jsonable_dict(message)
+                                patch = CustomJsonPatch.from_diff(last_message, message_json)
+                                yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
+                                last_message = message_json.copy()
+                        if message.parts:
+                            session.add(message)
+                            await session.commit()
+                    elif agent.is_end_node(node):
+                        pass
+            await chat_service.generate_and_save_chat_title(chat_id=chat_id)
+            yield sse_event(event="close")
+
+    return StreamingResponse(message_stream(), media_type="text/event-stream")

@@ -5,13 +5,11 @@ from enum import Enum
 from io import BytesIO
 from typing import Annotated
 
-import boto3
 from botocore.exceptions import ClientError
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
-from app.config import settings
 from app.db.models import KnowledgeBaseDocumentNew
 from app.db.session import DatabaseSession
 from app.models.document import (

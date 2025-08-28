@@ -1,6 +1,9 @@
+import io
 import json
 import logging
-from collections.abc import AsyncGenerator
+import uuid
+from collections.abc import AsyncGenerator, Sequence
+from dataclasses import asdict
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, Callable, Literal
@@ -9,27 +12,32 @@ from uuid import uuid4
 import instructor
 import litellm
 import sentry_sdk
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from jinja2 import Template
 from litellm import CustomStreamWrapper, acompletion
 from lxml import etree, html
 from openai.types.chat import ChatCompletionMessageParam
+from pydantic_ai import BinaryContent, format_as_xml
+from pydantic_ai.direct import model_request
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
+from pydantic_ai.models.openai import OpenAIResponsesModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from app.config import settings
-from app.db.models import Chat, ChatMessage, UsagePurpose
+from app.db.models import Chat, ChatMessage, Message, UsagePurpose
 from app.models.chat import ChatRequest, Edits, ToolMessage, UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
-from app.models.s3 import S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID
-from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from app.utils.documents import image_bytes_to_base64_uri
+from app.utils.files import TyceFile
 from app.utils.logger import TokenUsageLogger
 from app.utils.s3 import bucket
+from app.utils.sqlalchemy import to_jsonable_dict
 from app.utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
@@ -51,6 +59,36 @@ EDIT_SYS_PROMPT = """
 
 
 class ChatService:
+    ext_to_mime: dict[str, str] = {
+        "pdf": "application/pdf",
+        "txt": "text/plain",
+        "csv": "text/csv",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "html": "text/html",
+        "md": "text/markdown",
+        "xls": "application/vnd.ms-excel",
+        "mp3": "audio/mpeg",
+        "wav": "audio/wav",
+        "flac": "audio/flac",
+        "oga": "audio/ogg",
+        "aiff": "audio/aiff",
+        "aac": "audio/aac",
+        "jpeg": "image/jpeg",
+        "jpg": "image/jpeg",
+        "png": "image/png",
+        "gif": "image/gif",
+        "webp": "image/webp",
+        "mkv": "video/x-matroska",
+        "mov": "video/quicktime",
+        "mp4": "video/mp4",
+        "webm": "video/webm",
+        "flv": "video/x-flv",
+        "mpeg": "video/mpeg",
+        "wmv": "video/x-ms-wmv",
+        "three_gp": "video/3gpp",
+    }
+
     def __init__(
         self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
     ):
@@ -496,133 +534,204 @@ class ChatService:
             tool_call_id=message.get("tool_call_id", ""),
         )
 
-    async def generate_and_save_chat_title(
-        self, chat_id: str, user_content: str, assistant_message: dict[str, Any]
-    ) -> None:
+    async def generate_and_save_chat_title(self, chat_id: str) -> None:
         """Generates a title based on the initial user and assistant messages and saves it."""
         try:
-            assistant_content_summary = ""
-            if assistant_message.get("content"):
-                assistant_content_summary = assistant_message["content"][:1000]
-            elif assistant_message.get("tool_calls"):
-                tool_name = assistant_message["tool_calls"][0]["function"]["name"]
-                assistant_content_summary = f"Assistant initiated tool: {tool_name} with arguments: {assistant_message['tool_calls'][0]['function']['arguments']}"
-            else:
-                logger.warning("No assistant message content or tool calls found. Title generation incorrect.")
-
-            prompt = f"""Based on the start of the conversation below, generate a concise title with the following requirements:
-- max 5 words long
-- max 30 characters long
-- plain text
-- no quotes
-- no markdown
-
-User message: {user_content[:1000]}
-Assistant message: {assistant_content_summary}
-
-Title:"""
-
-            title_completion_metadata = {
-                "credit_used_id": str(self.credit_used_id) if self.credit_used_id else None,
-                "user_id": self.current_user.id,
-                "purpose": UsagePurpose.title,
-            }
-
-            title_response = await acompletion(
-                model="gpt-4o-mini",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.4,
-                stream=False,
-                metadata=title_completion_metadata,
-            )
-            generated_title = title_response.choices[0].message.content.strip()
-
-            if not generated_title:
-                logger.warning(f"Title generation resulted in empty string for chat_id: {chat_id}")
-                return
-
-            # Save the title to the database
             async with self.session_maker() as session:
-                chat = await session.get(Chat, chat_id)
-                if chat and not chat.name:
-                    chat.name = generated_title
-                    await session.commit()
-                    logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {generated_title}")
-                elif chat and chat.name:
-                    logger.warning(f"Chat {chat_id} already has a title, skipping update.")
+                chat = await session.get(
+                    Chat, chat_id, options=[joinedload(Chat.messages)]
+                )  # pyright: ignore[reportArgumentType]
+                if not chat or chat.name:
+                    return
+
+                messages = self.prepare_message_history(chat.messages, skip_attachment=True)
+
+                prompt = dedent(
+                    """
+                Based on the conversation above, generate a concise title with the following requirements:
+                - Max 5 words long
+                - Max 30 characters long
+                - Plain Text
+                - No Quotes
+                - No Markdown
+
+                MUST respond with generated title. DO NOT output anything else.
+                """
+                ).strip()
+
+                messages.append(ModelRequest.user_text_prompt(prompt))
+
+                result = await model_request(OpenAIResponsesModel("gpt-4.1-mini"), messages)
+
+                if isinstance(result.parts[0], TextPart):
+                    title = result.parts[0].content
                 else:
-                    logger.warning(f"Chat {chat_id} not found during title saving.")
+                    title = None
+
+                if not title:
+                    logger.info(f"Title generation resulted in empty string for chat_id: {chat_id}")
+                    return
+
+                chat.name = title
+                await session.commit()
+                logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {title}")
 
         except Exception as e:
             # Don't raise an error here, failure here shouldn't break the chat flow
             logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
 
-    async def build_user_message_from_kb_docs(
-        self,
-        kb_docs: SearchKnowledgeBaseResponse,
-    ) -> UserMessage:
+    @staticmethod
+    async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) -> Sequence[UserContent]:
         """Build a user message from a list of knowledge base documents, including images of PDFs."""
-        pdf_attachments: list[str] = []
-        pdf_images: dict[str, list[str]] = {}  # { "pdf_path": ["image_path_1", "image_path_2", ...] }
-        text_documents: list[str] = []
-        failed_pdfs: list[str] = []
+        user_content: Sequence[UserContent] = []
+        user_content.append(
+            "Use these documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+        )
 
-        for doc in kb_docs:
-            file_path = doc["file_path"]
-            file_name = doc.get("file_name") or file_path.split("/")[-1]
+        for doc in kb_docs.documents:
+            file_path = doc.file_path
+            file_name = doc.file_name or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
                 try:
-                    pdf_attachments.append(file_path)
-
-                    # TODO: refactor image extraction to be done during Ingestion to KB instead
-                    # Download PDF from S3
-                    s3_key = KnowledgeBaseService._get_document_s3_key(doc["id"], file_name)
-                    s3_obj = bucket.Object(s3_key).get()
-
+                    key = KnowledgeBaseService.get_document_s3_key(doc.id, file_name)
+                    s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
-                    filename = file_path.split("/")[-1]
-                    images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=filename)
-                    # Save each image to a temp S3 folder under the user id and populate pdf_images
-                    temp_folder = f"{S3Folder.MISC.value}/temp/{file_name}/"
-                    image_paths = []
-                    for idx, img_bytes in enumerate(images):
-                        try:
-                            image_s3_key = f"{temp_folder}page_{idx + 1}.jpg"
-                            _ = bucket.put_object(Key=image_s3_key, Body=img_bytes, ContentType="image/jpeg")
-                            image_paths.append(image_s3_key)
-                        except Exception as e:
-                            logger.error(f"Failed to upload image {idx + 1} for PDF {file_name} to S3: {e}")
-                            continue
 
-                    pdf_images[file_path] = image_paths
+                    user_content.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
 
+                    # stem, _ = file_name.rsplit(".", maxsplit=1)
+                    # images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
+                    # for idx, img_bytes in enumerate(images):
+                    #     user_content.append(f"This is {stem} [Page {idx + 1}].jpg")
+                    #     user_content.append(BinaryContent(data=img_bytes, media_type="image/jpeg"))
                 except Exception as e:
-                    logger.error(f"Failed to process PDF document {file_name} from S3: {e}")
-                    # Remove from pdf_attachments if it was added and add to failed_pdfs
-                    if file_path in pdf_attachments:
-                        pdf_attachments.remove(file_path)
-                    failed_pdfs.append(file_name)
-                    sentry_sdk.capture_exception(e)
-                    continue
-
+                    logger.error(e, exc_info=True)
+                    logger.error(f"Failed to process PDF document {file_path} from S3: {e}")
+                    user_content.append(f"{file_name} is similar but couldn't be processed")
+                    _ = sentry_sdk.capture_exception(e)
             else:
-                document_content = doc.get("content")
-                if document_content:
-                    doc_str = f"<document_filepath>{file_name}</document_filepath>\n<document_content>{document_content}</document_content>"
-                    text_documents.append(doc_str)
+                content = f"""
+<document>
+    <name>{file_name}</name>
+    <summary>
+        {doc.summary}
+    <summary>
+    <chunks>
+        {"\n\t\t\t".join(doc.chunks)}
+    </chunks>
+</document>
+                """.strip()
+                user_content.append(content)
 
-        text_content_str = f"<documents_fetched_from_search>{'\n'.join(text_documents)}</documents_fetched_from_search>"
+        return user_content
 
-        text_content_str += " The above are the contents of the documents (note that pdfs are represented as images) of the search results. Use the documents and images to answer the user's query/question. You should also use previous messages of the conversation to get more context about the user's query/question."
+    def attachments_to_content(self, urls: list[str]) -> Sequence[UserContent]:
+        user_content: Sequence[UserContent] = []
+        plain_text_content: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
+        for url in urls:
+            _, ext = url.rsplit(".", maxsplit=1)
+            media_type = self.ext_to_mime.get(ext.lower())
+            if not media_type:
+                logger.error(f"{media_type!r} is not supported as attachments")
+                _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
+                continue
+            file = bucket.Object(url)
+            content = file.get()
+            data = content["Body"].read()
+            # OpenAI / Anthropic only supports images and pdfs as BinaryContent
+            # https://platform.openai.com/docs/guides/pdf-files?api-mode=responses
+            # https://docs.anthropic.com/en/docs/build-with-claude/files#working-with-other-file-formats
+            if media_type == "application/pdf" or media_type.startswith("image"):
+                user_content.append(BinaryContent(data=data, media_type=media_type, identifier=url))
+                continue
+            # So we attach rest as text part xml string
+            plain_text_content.append({"name": url, "content": data.decode()})
+        if plain_text_content:
+            for content in plain_text_content:
+                user_content.append(
+                    f"""
+<attachment>
+    <name>{content["name"]}</name>
+    <content>
+        {content["content"]}
+    </content>
+</attachment>
+                    """.strip()
+                )
+        return user_content
 
-        if failed_pdfs:
-            text_content_str += (
-                f"\n\nThe following documents were similar but couldn't be processed: {', '.join(failed_pdfs)}."
+    async def prepare_context(self, chat_request: UserMessage) -> UserContent:
+        # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
+        if not (
+            chat_request.document_id
+            and chat_request.document
+            and chat_request.document.virtual_path
+            and not chat_request.document.virtual_path.endswith(TyceFile.Document)
+        ):
+            return chat_request.document_context or ""
+        kb_service = KnowledgeBaseService()
+        async with self.session_maker() as session:
+            document_path, document_bytes = await kb_service.get_document_content(
+                user_id=uuid.UUID(self.current_user.id),
+                session=session,
+                document_id=str(chat_request.document_id),
+            )
+        if not document_bytes:
+            document_bytes = b""
+        document_name = document_path.split("/")[-1]
+        upload_file = UploadFile(file=io.BytesIO(document_bytes), filename=document_name)
+        if document_path.endswith(".pdf"):
+            return BinaryContent(data=document_bytes, media_type="application/pdf")
+        else:
+            context = await kb_service.file_extraction.extract_html(upload_file)
+            return format_as_xml(
+                {
+                    "id": chat_request.document_id,
+                    "filepath": chat_request.document.virtual_path if chat_request.document else None,
+                    "html_content": context,
+                },
+                root_tag="current_document",
             )
 
-        return UserMessage(
-            role="user",
-            content=text_content_str,
-            attachments=pdf_attachments,
-            attachments_processed=pdf_images,
-        )
+    def prepare_user_message(self, chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
+        user_content: Sequence[UserContent] = []
+        user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
+        user_content.append("")
+
+        if context:
+            user_content.append(context)
+
+        if chat_request.attachments_processed:
+            for key, urls in chat_request.attachments_processed.items():
+                if key.endswith(".pdf"):
+                    urls.append(key)
+                user_content.extend(self.attachments_to_content(urls))
+
+        if chat_request.inline_context:
+            inline_context = format_as_xml(
+                chat_request.inline_context,
+                root_tag="selection_from_document",
+            )
+            user_content.append(inline_context)
+        return user_content
+
+    def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
+        message_history: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
+        for row in reversed(messages):
+            if row.kind != "request":
+                message_history.append(to_jsonable_dict(row))
+                continue
+            for part in row.parts:
+                if part.get("part_kind") == "user-prompt":
+                    if type(part["content"]) is str:  # pyright: ignore[reportAny]
+                        part["content"] = [part["content"]]
+                    if row.attachments_processed and not skip_attachment:
+                        for urls in row.attachments_processed.values():
+                            content = self.attachments_to_content(urls)
+                            part["content"].extend(  # pyright: ignore[reportUnusedCallResult]
+                                map(
+                                    lambda x: x if type(x) is str else asdict(x), content
+                                )  # pyright: ignore[reportArgumentType]
+                            )
+            message_history.append(to_jsonable_dict(row))
+        return ModelMessagesTypeAdapter.validate_python(message_history[::-1])

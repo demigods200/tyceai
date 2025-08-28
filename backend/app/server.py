@@ -11,9 +11,8 @@ from app.config import settings
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+# logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
-
 
 _ = sentry_sdk.init(
     dsn=settings.SENTRY_DSN,

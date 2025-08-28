@@ -1,6 +1,6 @@
 import enum
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
@@ -24,7 +24,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(nullable=False)
     name: Mapped[str] = mapped_column(nullable=True)
     stripe_customer_id: Mapped[str] = mapped_column(nullable=True)
-    promo_code: Mapped[str] = mapped_column(nullable=True)
+    promo_code: Mapped[str | None] = mapped_column(nullable=True)
 
 
 class FileImportProgress(Base):
@@ -112,6 +112,8 @@ class KnowledgeBaseDocumentNew(Base):
     )
     # When file was last opened (None for folders or never opened files)
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # Document summary, used for contextualizing chunks (null for folders and when not ingested)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     user: Mapped[User] = relationship("User")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
@@ -150,7 +152,7 @@ class Chat(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     name: Mapped[str] = mapped_column(default="")
-    messages: Mapped[list["ChatMessage"]] = relationship("ChatMessage", back_populates="chat", cascade="all, delete")
+    messages: Mapped[list["Message"]] = relationship("Message", back_populates="chat", cascade="all, delete")
     user_id: Mapped[UUID] = mapped_column(nullable=False)
 
 
@@ -163,7 +165,7 @@ class ChatMessage(Base):
     role: Mapped[Literal["user", "assistant", "tool"]] = mapped_column(nullable=False)
     content: Mapped[str] = mapped_column(nullable=True)  # can be null for role="assistant" messages
     chat_id: Mapped[str] = mapped_column(ForeignKey("chat.id"))
-    chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
+    # chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
     # for role="user" message, our custom added fields, i.e. not native to OpenAI API
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
@@ -186,6 +188,34 @@ class ChatMessage(Base):
 
     # for role="tool" message
     tool_call_id: Mapped[str] = mapped_column(nullable=True)  # ID matching assistant tool_call
+
+
+class Message(Base):
+    __tablename__: str = "message"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[Literal["request", "response"]] = mapped_column(String)
+    model_name: Mapped[str | None] = mapped_column(default=None, nullable=True)
+    parts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    """ [Pydantic Reference](https://ai.pydantic.dev/api/messages/) """
+
+    # for kind="request" message, our custom added fields, i.e. not native to OpenAI API
+    attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
+    # Stores processed outputs linked to the original S3 key
+    # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
+    #           "user-id/chat/original/file.pdf": ["user-id/chat/processed/qwe123-qwe123.jpg", ...]}
+    attachments_processed: Mapped[dict[str, list[str]] | None] = mapped_column(JSONB, nullable=True)
+    document_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("knowledge_base_document_new.id", ondelete="SET NULL"), nullable=True
+    )
+    document: Mapped[KnowledgeBaseDocumentNew | None] = relationship(
+        "KnowledgeBaseDocumentNew"
+    )  # set up relationship to access document's virtual_path
+    document_context: Mapped[str | None] = mapped_column(nullable=True)
+    inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
+
+    chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id", ondelete="CASCADE"))
+    chat: Mapped[Chat] = relationship("Chat", back_populates="messages")
 
 
 class CreditType(enum.Enum):

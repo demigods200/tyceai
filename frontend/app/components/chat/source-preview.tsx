@@ -3,8 +3,9 @@ import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useTabs from "@/hooks/use-tabs"
-import { IconChevronRight, IconDownload, IconFile, IconFileText, IconLoader2, IconPlus } from "@tabler/icons-react"
+import { IconChevronRight, IconDownload, IconFile, IconLoader2, IconPlus } from "@tabler/icons-react"
 
+import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
@@ -14,10 +15,6 @@ type KnowledgeBaseDocument = {
   score: number
   file_name: string
   // content: string  // content is not provided to reduce context length of conversation!
-}
-
-type SearchKnowledgeBaseResponse = {
-  documents: KnowledgeBaseDocument[]
 }
 
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
@@ -90,7 +87,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                 key={document.id || index}
                 className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2">
                 <div className="flex items-center gap-3 overflow-hidden">
-                  <IconFileText className="h-5 w-5 text-gray-500 flex-shrink-0" />
+                  <FileTypeIcon name={document.file_name} className="h-5 w-5 text-gray-500 flex-shrink-0" />
                   <span className="text-sm text-gray-700 truncate" title={document.file_name}>
                     {document.file_name}
                   </span>

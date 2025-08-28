@@ -65,6 +65,12 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
 }
 
 function handleList(state: DocxSerializerState, node: Node, _parent: Node, _index: number) {
+  if (node.attrs.type === "none") {
+    // @ts-expect-error prosemirror-docx have wrong types
+    state.currentNumbering = false
+    return
+  }
+
   if (!state.currentNumbering) {
     state.currentNumbering = { reference: node.attrs.id, level: 0 }
   } else {

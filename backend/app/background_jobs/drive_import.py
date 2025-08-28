@@ -3,7 +3,6 @@
 
 import asyncio
 import logging
-from itertools import batched
 from uuid import UUID
 
 from fastapi import UploadFile

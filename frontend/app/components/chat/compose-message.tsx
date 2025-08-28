@@ -4,10 +4,10 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDocument, getDocumentMetadata, S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/tab-store"
-import type { UserMessage } from "@/types/chat"
+import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
@@ -68,19 +68,20 @@ declare global {
   interface Window {
     onSendComposeMessage?: (args: {
       message: string
-      mode: "search" | "edit" | "auto"
+      tools: AgentTool[]
+      mode?: AgentMode
       attachments: Attachment[]
     }) => Promise<void>
   }
 }
-
 const turndownService = new TurndownService()
 turndownService.use(gfmPlugin.gfm)
 
 export default function ComposeMessage(props: Props) {
-  const [mode, setMode] = useState<"search" | "edit" | "auto">()
   const [isUploading, setIsUploading] = useState(false)
   const [message, setMessage] = useState("")
+  const [mode, setMode] = useState<AgentMode>("manual")
+  const [tools, setTools] = useState<AgentTool[]>([])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -120,6 +121,9 @@ export default function ComposeMessage(props: Props) {
         const storedMessage = JSON.parse(message)
         if (storedMessage.mode) {
           setMode(storedMessage.mode)
+        }
+        if (storedMessage.tools) {
+          setTools(storedMessage.tools)
         }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
@@ -166,8 +170,8 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = async (args: { message: string; mode: "search" | "edit" | "auto"; attachments: Attachment[] }) => {
-    if (props.isLoading) {
+  const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
+    if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
 
@@ -175,10 +179,6 @@ export default function ComposeMessage(props: Props) {
 
     const searchParams = new URLSearchParams(location.search)
     let chatId = searchParams.get("chatId")
-
-    if (!virtualPath.endsWith("." + TyceFile.Document) && mode === "edit") {
-      args.mode = "auto"
-    }
 
     if (!chatId) {
       const chat = await apiClient.post("chat/").json<{ id: string; name: string }>()
@@ -203,10 +203,11 @@ export default function ComposeMessage(props: Props) {
       attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
-    if (addDocumentContext || args.mode === "edit") {
+    if (addDocumentContext) {
+      // use latest editor from store
       payload.document_id = documentId
       payload.document = { virtual_path: virtualPath }
-      // use latest editor from store
+
       const { editor } = useEditorStore.getState()
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
       if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
@@ -218,7 +219,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, args.mode)
+    props.sendMessage?.(chatId, payload, mode, args.tools)
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
@@ -262,18 +263,19 @@ export default function ComposeMessage(props: Props) {
       {addDocumentContext && (
         <div
           className={cn(
-            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
           )}>
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
-            {virtualPath.split("/").at(-1)}
+            <span className="max-w-[calc(100cqi_-_24px_-_16px_-_16px_-_12px)] overflow-ellipsis truncate">
+              {virtualPath.split("/").at(-1)}
+            </span>
           </Button>
           <Button
             size="icon"
             variant="secondary"
             className="size-6"
             onClick={() => {
-              setMode((mode) => (mode === "edit" ? "auto" : mode))
               setAddDocumentContext(false)
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
@@ -332,7 +334,7 @@ export default function ComposeMessage(props: Props) {
             // tiptap v3 will have markdown support in future then we can remove this
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
-              onSend({ message: markdown, mode: mode ?? "auto", attachments })
+              onSend({ message: markdown, tools, mode, attachments })
               e.preventDefault()
             }
           }
@@ -423,11 +425,17 @@ export default function ComposeMessage(props: Props) {
                 variant="outline"
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  mode === "search" &&
+                  tools.includes("search") &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
-                  setMode((old) => (old === "search" ? "auto" : "search"))
+                  setTools((old) => {
+                    if (mode === "manual") {
+                      return old.includes("search") ? [] : ["search"]
+                    }
+                    // agent mode: toggle search on/off
+                    return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
+                  })
                   document.getElementById("rich-compose")?.focus()
                 }}>
                 <IconBook />
@@ -447,15 +455,21 @@ export default function ComposeMessage(props: Props) {
                 disabled={pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document)}
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  mode === "edit" &&
+                  tools.includes("edit") &&
                     virtualPath.endsWith(`.${TyceFile.Document}`) &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {
-                  if (mode !== "edit") {
+                  if (!tools.includes("edit")) {
                     setAddDocumentContext(true)
                   }
-                  setMode((old) => (old === "edit" ? "auto" : "edit"))
+                  setTools((old) => {
+                    if (mode === "manual") {
+                      return old.includes("edit") ? [] : ["edit"]
+                    }
+                    // agent mode: toggle edit on/off
+                    return old.includes("edit") ? old.filter((m: AgentTool) => m !== "edit") : [...old, "edit"]
+                  })
                   document.getElementById("rich-compose")?.focus()
                 }}>
                 <IconFileTextSpark />
@@ -480,7 +494,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, mode: mode ?? "auto", attachments })
+                onSend({ message: markdown, tools, mode, attachments })
               }
             }
           }}>

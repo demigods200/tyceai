@@ -1,4 +1,4 @@
-from typing import Annotated, Any, Final, Literal, Self, override
+from typing import Annotated, Final, Literal, override
 
 from pydantic import BeforeValidator, Field
 

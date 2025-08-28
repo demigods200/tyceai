@@ -16,6 +16,12 @@ function formatHTML(element: Element, level = 0) {
   }
 
   const tag = element.tagName
+  const isSelfClosing = ["BR"].includes(element.tagName)
+
+  if (isSelfClosing) {
+    return `<${tag}/>`.toLowerCase()
+  }
+
   const closingTag = `</${tag}>`.toLowerCase()
 
   if (element.id) {
@@ -31,15 +37,15 @@ function formatHTML(element: Element, level = 0) {
 }
 
 export const getFormattedHTML = (editor?: Editor) => {
-  let map = `<html-document-description>
-HTML Document Structure below in the following format:
+  let map = `<current-document-description>
+Document Structure below in the following format:
 
 <!-- NodeId: nodeId -->
 <tag id=nodeId />
 
 where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
-</html-document-description>
-<html-document-content>
+</current-document-description>
+<current-document-content>
 `
   // Return dummy context with empty paragraph
   if (!editor) {
@@ -49,7 +55,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
     <p id="${nodeId}"></p>
 </div>
     `
-    map += "</html-document-content>"
+    map += "</current-document-content>"
     return map
   }
 
@@ -63,7 +69,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 
   map += html
 
-  map += `</html-document-content>`
+  map += `</document-content>`
   return map
 }
 

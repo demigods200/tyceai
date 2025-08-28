@@ -13,6 +13,8 @@ export type UploadProgress = {
   progress: number
   size: number
   path: string
+  relativePath?: string
+  error?: Error
   abortController?: AbortController
 }
 

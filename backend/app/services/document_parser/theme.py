@@ -1,4 +1,4 @@
-from app.services.document_parser.registry import ThemeNSElement, theme_element
+from app.services.document_parser.registry import ThemeNSElement, namespaces, theme_element
 
 
 @theme_element
@@ -26,19 +26,25 @@ class clrScheme(ThemeNSElement):
 
 @theme_element
 class fontScheme(ThemeNSElement):
-    @property
-    def major_font(self):
-        return self.majorFont.latin.attrib.get("typeface")
+    def get_major_font(self, script: str | None):
+        if script is None:
+            return self.majorFont.latin.attrib.get("typeface")
 
-    @property
-    def minor_font(self):
-        return self.minorFont.latin.attrib.get("typeface")
+        if match := self.majorFont.xpath(f"a:font[@script='{script}']/@typeface", namespaces=namespaces):
+            return match[0]
 
-    def get_theme_font(self, font: str):
+    def get_minor_font(self, script: str | None):
+        if script is None:
+            return self.minorFont.latin.attrib.get("typeface")
+
+        if match := self.minorFont.xpath(f"a:font[@script='{script}']/@typeface", namespaces=namespaces):
+            return match[0]
+
+    def get_theme_font(self, font: str, script: str | None):
         if font == "minorHAnsi":
-            return self.minor_font
+            return self.get_minor_font(script)
         if font == "majorHAnsi":
-            return self.major_font
+            return self.get_major_font(script)
         return font
 
 

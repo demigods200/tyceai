@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 class ToolDefinition(TypedDict):
     type: str
-    function: dict
+    function: dict[str, Any]
 
 
 def function_to_tool_schema(fn: Callable[..., Any], ignore: list[str] | None = None) -> ChatCompletionToolParam:

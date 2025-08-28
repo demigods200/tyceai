@@ -5,12 +5,13 @@ from typing import Annotated
 
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
 from app.db.session import DatabaseSession
 from app.models.knowledge_base_document import (
+    BulkDocumentOperationRequest,
     CreateFolderRequest,
     CreateFolderResponse,
     DownloadDocumentRequest,
@@ -179,6 +180,26 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
         raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
 
 
+@router.post("/bulk")
+async def bulk_operation(payload: BulkDocumentOperationRequest, session: DatabaseSession, current_user: DBUser):
+    knowledge_base_service = KnowledgeBaseService()
+
+    if payload.operation == "delete":
+        for document_id in payload.document_ids:
+            s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
+            for s3_key in s3_keys_to_delete:
+                if not s3_key:
+                    continue
+                _ = bucket.Object(s3_key).delete()
+                job_id = f"{s3_key}-ingestion"
+                if scheduler.get_job(job_id):
+                    scheduler.pause_job(job_id)
+                    scheduler.remove_job(job_id)
+            await session.commit()
+
+    return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
 @router.get("/list", response_model=ListDocumentsResponse)
 async def list_documents(
     current_user: DBUser,
@@ -222,6 +243,7 @@ async def list_by_path(
     session: DatabaseSession,
     path: Annotated[str, Query(description="The folder path to list")],
     include_folders: Annotated[bool, Query(description="Whether to include folders")] = True,
+    depth: Annotated[int, Query(description="Max traversal depth. 0 = full tree")] = 1,
 ):
     """List files and folders in the specified path from the knowledge base (non-recursive)."""
     validated_path = validate_documents_path(path)
@@ -232,6 +254,7 @@ async def list_by_path(
         session=session,
         path=validated_path,
         include_folders=include_folders,
+        depth=depth,
     )
 
     return ListByPathResponse(documents=documents)
@@ -349,6 +372,12 @@ async def get_document(
         "get_object",
         Params=params,
         ExpiresIn=300,  # URL expires in 5 minutes
+    )
+
+    await knowledge_base_service.update_last_opened(
+        user_id=current_user.id,
+        session=session,
+        document_id=document_id,
     )
 
     return Document(
