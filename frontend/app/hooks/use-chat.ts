@@ -139,6 +139,14 @@ export function useChat() {
       },
       onclose() {
         stopGeneration()
+        const currentChatList = queryClient.getQueryData<ChatMessage[]>([
+          "chat",
+          "list",
+          { limit: 100, sortBy: "created_at", order: "desc" },
+        ])
+        if (currentChatList?.at(0)?.id !== chatId) {
+          queryClient.invalidateQueries({ queryKey: ["chat", "list"] })
+        }
       },
       signal: controller.current.signal,
     })
