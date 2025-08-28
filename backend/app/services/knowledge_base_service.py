@@ -240,8 +240,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
             return chunks
-
-        semaphore = asyncio.Semaphore(5)  # limit concurrency to 5
+        semaphore = asyncio.Semaphore(2)
 
         async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():
