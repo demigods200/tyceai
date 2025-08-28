@@ -374,6 +374,12 @@ async def get_document(
         ExpiresIn=300,  # URL expires in 5 minutes
     )
 
+    await knowledge_base_service.update_last_opened(
+        user_id=current_user.id,
+        session=session,
+        document_id=document_id,
+    )
+
     return Document(
         id=document.id,
         key=document.s3_key,
