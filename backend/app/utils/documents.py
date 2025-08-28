@@ -154,7 +154,7 @@ async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | 
         pdf_content = await pdf_file.read()
         output_string = StringIO()
         extract_text_to_fp(BytesIO(pdf_content), output_string, output_type="text", page_numbers=page_numbers)
-        return output_string.getvalue().strip()
+        return output_string.getvalue().strip().replace("\x00", "")
     except Exception as e:
         logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)
         return ""
