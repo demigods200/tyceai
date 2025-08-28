@@ -288,15 +288,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS.value)
             raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
 
-        if actual_filename.endswith(".pdf"):
-            reader = PdfReader(file.file)
-            num_pages = len(reader.pages)
-            # if num_pages > MAX_COHERE_BATCH_SIZE:
-            #     raise HTTPException(
-            #         status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
-            #     )
-            file.file.seek(0)
-
         try:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
             file_content = await file.read()
