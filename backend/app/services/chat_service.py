@@ -20,8 +20,7 @@ from openai.types.chat import ChatCompletionMessageParam
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
-from pydantic_ai.models.openai import OpenAIModel
-from pydantic_ai.providers.openai import OpenAIProvider
+from pydantic_ai.models.openai import OpenAIResponsesModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -562,7 +561,7 @@ class ChatService:
 
                 messages.append(ModelRequest.user_text_prompt(prompt))
 
-                result = await model_request("openai:gpt-4.1-mini", messages)
+                result = await model_request(OpenAIResponsesModel("gpt-4.1-mini"), messages)
 
                 if isinstance(result.parts[0], TextPart):
                     title = result.parts[0].content
