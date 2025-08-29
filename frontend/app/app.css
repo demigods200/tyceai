@@ -5,6 +5,7 @@
 @import "tw-animate-css";
 
 @plugin '@tailwindcss/typography';
+@source "../node_modules/streamdown/dist/index.js";
 
 @custom-variant dark (&:is(.dark *));
 
