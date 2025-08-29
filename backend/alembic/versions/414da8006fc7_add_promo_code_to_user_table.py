@@ -1,8 +1,8 @@
-"""add promo_code to User table
+"""add promo_code to user table
 
-Revision ID: 899e4b1c7c7f
-Revises: d28a3f212f9a
-Create Date: 2025-08-13 10:31:05.478953
+Revision ID: 414da8006fc7
+Revises: 5facae2da40c
+Create Date: 2025-08-14 22:16:10.415462
 
 """
 
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "899e4b1c7c7f"
-down_revision: Union[str, None] = "d28a3f212f9a"
+revision: str = "414da8006fc7"
+down_revision: Union[str, None] = "5facae2da40c"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

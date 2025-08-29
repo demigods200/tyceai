@@ -1,6 +1,7 @@
 import base64
 import io
 import logging
+import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
 
@@ -78,29 +79,30 @@ def convert_pdf_to_images_bytes(
     quality: int = 85,
     max_size: tuple[int, int] = (544, 544),
 ) -> list[bytes]:
-    """Converts PDF content (bytes) into a list of image bytes."""
-    images_bytes: list[bytes] = []
     try:
-        images = convert_from_bytes(pdf_content)
+        images_bytes: list[bytes] = []
+        with tempfile.TemporaryDirectory() as outdir:
+            paths = convert_from_bytes(
+                pdf_content,
+                output_folder=outdir,
+                output_file="page",
+                paths_only=True,
+                size=max_size,
+            )
 
-        for idx, img in enumerate(images):
-            img.thumbnail(max_size, Image.Resampling.LANCZOS)
-
-            if draw_file_path:
-                img = draw_file_path_on_image(img, draw_file_path, idx + 1)
-
-            buffered = io.BytesIO()
-            img.save(buffered, format=format, quality=quality)
-            images_bytes.append(buffered.getvalue())
-
+            for i, path in enumerate(sorted(paths), 1):
+                if draw_file_path:
+                    with Image.open(path) as img:
+                        img = draw_file_path_on_image(img, draw_file_path, i)
+                        with io.BytesIO() as buf:
+                            img.save(buf, format=format, quality=quality)
+                            images_bytes.append(buf.getvalue())
+                else:
+                    with open(path, "rb") as f:
+                        images_bytes.append(f.read())
         return images_bytes
-
     except (PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError) as e:
-        logger.error(f"pdf2image error during PDF conversion: {e}", exc_info=True)
-        raise ValueError(f"Failed to convert PDF to images: {e}")
-    except Exception as e:
-        logger.error(f"An unexpected error occurred during PDF conversion: {e}", exc_info=True)
-        raise
+        raise RuntimeError(f"Error converting PDF to images: {e}")
 
 
 async def extract_images(file: UploadFile, draw_file_path: str | None = None) -> list[bytes]:
@@ -152,7 +154,7 @@ async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | 
         pdf_content = await pdf_file.read()
         output_string = StringIO()
         extract_text_to_fp(BytesIO(pdf_content), output_string, output_type="text", page_numbers=page_numbers)
-        return output_string.getvalue().strip()
+        return output_string.getvalue().strip().replace("\x00", "")
     except Exception as e:
         logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)
         return ""

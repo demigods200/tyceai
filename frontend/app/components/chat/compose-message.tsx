@@ -173,7 +173,7 @@ export default function ComposeMessage(props: Props) {
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
   const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
-    if (props.isLoading) {
+    if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
 
@@ -269,7 +269,9 @@ export default function ComposeMessage(props: Props) {
           )}>
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
-            {virtualPath.split("/").at(-1)}
+            <span className="max-w-[calc(100cqi_-_24px_-_16px_-_16px_-_12px)] overflow-ellipsis truncate">
+              {virtualPath.split("/").at(-1)}
+            </span>
           </Button>
           <Button
             size="icon"

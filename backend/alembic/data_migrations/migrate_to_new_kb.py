@@ -25,12 +25,12 @@ from botocore.exceptions import ClientError
 from fastapi import UploadFile
 from sqlalchemy import func, insert, select, update
 
-from config import settings
-from db.models import IngestionStatus, KnowledgeBaseDocument, KnowledgeBaseDocumentNew, User
-from db.session import get_db_session
-from models.s3 import S3Folder
-from services.knowledge_base_service import KnowledgeBaseService
-from utils.s3 import bucket
+from app.config import settings
+from app.db.models import IngestionStatus, KnowledgeBaseDocument, KnowledgeBaseDocumentNew, User
+from app.db.session import get_db_session
+from app.models.s3 import S3Folder
+from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.s3 import bucket
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)

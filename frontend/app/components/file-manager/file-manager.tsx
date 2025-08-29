@@ -183,11 +183,7 @@ export default function FileManager() {
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />
-        <UploadProgress
-          fileProgress={uploadProgress}
-          resetUploadProgress={resetFileProgress}
-          handleDelete={handleDelete}
-        />
+        <UploadProgress fileProgress={uploadProgress} resetUploadProgress={resetFileProgress} />
       </div>
     </div>
   )

@@ -72,6 +72,10 @@ export function createNumbering(doc: Node): INumberingOptions {
       let format = typeToFormatMap[node.attrs.type]
       let text = typeToTextMap[node.attrs.type]
 
+      if (node.attrs.type === "none") {
+        return true
+      }
+
       if (!node.attrs.type) {
         if (node.type.name === "orderedList") {
           format = LevelFormat.DECIMAL

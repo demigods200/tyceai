@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from logging import getLogger
 from typing import IO
 
+from logfire import no_auto_trace
 from lxml import etree, objectify
 
 from app.models.tiptap.node import BulletList, ListItem, OrderedList, Page, TableCell
@@ -129,6 +130,7 @@ class DocumentContext:
         return self.relationship.get(rId)
 
 
+@no_auto_trace
 class DocumentParser:
     _document_xml: bytes
     _styles_xml: bytes

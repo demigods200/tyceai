@@ -19,6 +19,8 @@ from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
+from pydantic_ai.models.openai import OpenAIModel
+from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
@@ -42,7 +44,9 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
+from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
+from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.s3 import bucket
 
 logger = logging.getLogger(__name__)
@@ -61,6 +65,7 @@ class KnowledgeBaseService:
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.openai_model = OpenAIModel("gpt-4.1-nano", provider=OpenAIProvider(http_client=create_retrying_client()))
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
@@ -104,6 +109,22 @@ class KnowledgeBaseService:
 
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
+    async def _embed_with_batching(self, input: list[str], **kwargs) -> list[np.ndarray]:
+        semaphore = asyncio.Semaphore(2)
+
+        async def embed_batch(batch: list[str]) -> list[np.ndarray]:
+            try:
+                async with semaphore:
+                    return self._embed_with_retry(input=batch, **kwargs)
+            except Exception:
+                raise
+
+        n_batches = int(np.ceil(len(input) / MAX_COHERE_BATCH_SIZE))
+        batches = [batch.tolist() for batch in np.array_split(input, n_batches)]
+        tasks = [embed_batch(batch) for batch in batches]
+        results = await asyncio.gather(*tasks)
+        return [embedding for embeddings in results for embedding in embeddings]
+
     async def _generate_document_summary(self, content: str, filename: str) -> str:
         SUMMARY_PROMPT = dedent(
             f"""
@@ -127,7 +148,7 @@ class KnowledgeBaseService:
             )
 
             response = await model_request(
-                model="gpt-4.1-nano",
+                model=self.openai_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=2000,
@@ -176,7 +197,7 @@ The summary will be used to help contextualize individual chunks of this documen
             )
 
             response = await model_request(
-                model="gpt-4.1-nano",
+                model=self.openai_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=2000,
@@ -191,64 +212,6 @@ The summary will be used to help contextualize individual chunks of this documen
             logger.error(f"Failed to generate PDF summary for {file.filename}: {e}")
             # Return a fallback summary if generation fails
             return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
-
-    async def _extract_pdf_markdown(self, file: UploadFile) -> str:
-        """
-
-        Args:
-            file: PDF file to analyze
-
-        Returns:
-            Precise, markdown contents of a PDF, extracted through an LLM
-        """
-        try:
-            file.file.seek(0)
-            pdf_content = await file.read()
-            file.file.seek(0)  # Reset for future use
-
-            instructions_text = dedent(
-                """You are an expert document parser.
-                Read the provided PDF file and extract all text content.
-                Requirements:
-                - Output **ONLY** the extracted text from the document.
-                - Do NOT add explanations, summaries, notes, or any text of your own.
-                - Output markdown only.
-                - Preserve the natural reading order of the document.
-                - Do NOT summarize or paraphrase; keep the EXACT wording.
-                - Keep paragraph breaks where they naturally occur.
-                - Ignore images, tables, and diagrams unless they contain text.
-            """
-            )
-
-            prompt_text = (
-                f"You are analyzing a PDF document titled '{file.filename}' "
-                "Extract precise markdown from the PDF without losing any information. "
-                "Output **ONLY** the extracted text from the document. "
-            )
-            parts = [
-                UserPromptPart(content=[prompt_text, BinaryContent(data=pdf_content, media_type="application/pdf")])
-            ]
-            user_request = ModelRequest(
-                parts=parts,
-                instructions=instructions_text,
-            )
-
-            response = await model_request(
-                model="gpt-4.1-nano",
-                messages=[user_request],
-                model_settings=ModelSettings(
-                    max_tokens=10000,
-                    temperature=0.3,
-                ),
-            )
-
-            summary = response.parts[0].content
-            return summary
-
-        except Exception as e:
-            logger.error(f"Failed to extract PDF contents for {file.filename}: {e}")
-            # Return a fallback summary if generation fails
-            return f"Document: {file.filename}\n\nPDF contents unavailable due to processing error."
 
     async def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
         """
@@ -275,7 +238,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             )
 
             response = await model_request(
-                model="gpt-4.1-nano",
+                model=self.openai_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=1000,
@@ -293,19 +256,21 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
             return chunks
+        semaphore = asyncio.Semaphore(2)
 
-        contextualized_chunks = []
-        for chunk in chunks:
+        async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():
                 try:
-                    chunk_context = await self.get_chunk_context(summary, chunk)
-                    contextualized_chunk = f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
-                    contextualized_chunks.append(contextualized_chunk)
+                    async with semaphore:
+                        chunk_context = await self.get_chunk_context(summary, chunk)
+                    return f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
                 except Exception as e:
                     logger.warning(f"Failed to contextualize chunk: {e}")
-                    contextualized_chunks.append(chunk)
+                    return chunk
             else:
-                contextualized_chunks.append(chunk)
+                return chunk
+
+        contextualized_chunks = await asyncio.gather(*[contextualize_chunk(chunk) for chunk in chunks])
         return contextualized_chunks
 
     async def upload_and_ingest_document(
@@ -322,15 +287,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS.value):
             allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS.value)
             raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
-
-        if actual_filename.endswith(".pdf"):
-            reader = PdfReader(file.file)
-            num_pages = len(reader.pages)
-            if num_pages > MAX_COHERE_BATCH_SIZE:
-                raise HTTPException(
-                    status_code=400, detail=f"We only support PDFs up to {MAX_COHERE_BATCH_SIZE} pages."
-                )
-            file.file.seek(0)
 
         try:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
@@ -363,17 +319,15 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            file_copy = UploadFile(filename=actual_filename, file=BytesIO(file_content))
-
             job_id = f"{document.key}-ingestion"
             if scheduler.get_job(job_id):
                 scheduler.remove_job(job_id)
 
             next_run_time = datetime.now() + timedelta(seconds=2)
 
-            job = scheduler.add_job(
+            _ = scheduler.add_job(
                 ingest_document_job,
-                args=(document.id, file_copy),
+                args=(document.id, user_id),
                 id=job_id,
                 next_run_time=next_run_time,
             )
@@ -494,14 +448,20 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 logger.error(f"Failed to ingest chunks for document_id {document_id}")
                 raise
 
-    async def ingest_document(self, document_id: str, file: UploadFile) -> None:
+    async def ingest_document(self, document_id: str, user_id: str) -> None:
         """Process and ingest a document into the knowledge base architecture.
         The document metadata should already exist in the database."""
-        file_ext = Path(file.filename).suffix.lower()
 
         try:
             # Update document status to ingesting
             async with get_db_session() as session:
+                document_path, document_content = await self.get_document_content(
+                    user_id=user_id, session=session, document_id=document_id
+                )
+                filename = Path(document_path).name
+                file = UploadFile(filename=filename, file=BytesIO(document_content))
+
+                file_ext = Path(filename).suffix.lower()
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
@@ -509,19 +469,29 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 )
 
             summary = None
-            if file_ext == ".pdf":  # as markdow
-                extracted_markdown = await self._extract_pdf_markdown(file)
+            if file_ext == ".pdf":  # as images and extracted text
+                extracted_contents = await extract_images(file)
+                base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
+
+                splitted_chunks = []
+                # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
+                for i in range(len(extracted_contents)):
+                    page_text = await extract_text_from_pdf(file, page_numbers=[i])
+                    splitted_chunks.append(page_text.replace("\x00", ""))
+
+                summary = await self._generate_pdf_summary(file)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = await self._embed_with_batching(input=base64_uris, input_type="image")
 
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
+                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
+                splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
+                splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
 
-            extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
-            splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-            splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-
-            summary = await self._generate_document_summary(extracted_markdown, file.filename)
-            contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-            embeddings = self._embed_with_retry(input=contextualized_chunks, input_type="search_document")
+                summary = await self._generate_document_summary(extracted_markdown, file.filename)
+                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
             await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
 
@@ -556,7 +526,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             document_to_delete = await session.scalar(query)
 
             if not document_to_delete:
-                raise HTTPException(status_code=404, detail="Document not found")
+                return []
 
             is_folder = document_to_delete.is_folder
             s3_keys_to_delete = []
@@ -1245,11 +1215,11 @@ I provided you with documents that have summaries and individual chunks from an 
         return buffer.getvalue(), "application/zip", "download.zip"
 
 
-def ingest_document_job(document_id: str, file_copy: UploadFile):
+def ingest_document_job(document_id: str, user_id: str):
     """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
     try:
         knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(document_id, file_copy))
+        asyncio.run(knowledge_base_service.ingest_document(document_id, user_id))
         logger.info(f"Background ingestion job for {document_id} completed successfully.")
     except Exception as e:
         logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)

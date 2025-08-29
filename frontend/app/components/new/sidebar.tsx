@@ -216,7 +216,7 @@ export default function Sidebar() {
                       onClick={() => {
                         openById(doc.id)
                       }}>
-                      {doc.file_name.replace(".json", "")}
+                      <span className="truncate">{doc.file_name}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
