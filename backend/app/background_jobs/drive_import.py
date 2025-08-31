@@ -7,7 +7,8 @@ import sys
 from uuid import UUID
 
 from fastapi import UploadFile
-from sqlalchemy import select, update
+from google.auth.exceptions import RefreshError
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models import FileImportProgress, GoogleDriveCreds
@@ -90,6 +91,15 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
             raise Exception("Google Drive not authenticated")
 
         drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
+
+        try:
+            drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
+        except RefreshError:
+            stmt = delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id)
+            _ = await session.execute(stmt)
+            stmt = delete(FileImportProgress).where(FileImportProgress.user_id == user_id)
+            _ = await session.execute(stmt)
+            raise Exception("Google Drive access is revoked")
 
         sem = asyncio.Semaphore(5)
         async with asyncio.TaskGroup() as tg:

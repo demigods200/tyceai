@@ -4,6 +4,7 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
+from google.auth.exceptions import RefreshError
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,9 +93,14 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
     creds = await session.scalar(stmt)
     if not creds:
         return {"access_token": None}
-    service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
-    if not service.credentials:
-        raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    try:
+        service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
+        if not service.credentials:
+            raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    except RefreshError:
+        stmt = delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == current_user.id)
+        _ = await session.execute(stmt)
+        raise HTTPException(status_code=401, detail="Google Drive access is revoked")
     return {"access_token": service.credentials.token}
 
 
