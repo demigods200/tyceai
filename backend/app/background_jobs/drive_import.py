@@ -3,6 +3,7 @@
 
 import asyncio
 import logging
+import sys
 from uuid import UUID
 
 from fastapi import UploadFile
@@ -30,41 +31,54 @@ async def download_and_upload(
     # Determine the S3 path (relative to user root)
     # Example: drive_file.path = "knowledge-base-uploads/subfolder/filename.docx"
     async with sem:
-        s3_path = "/".join(drive_file.path.split("/")[:-1])  # folder path without filename
-        filename = drive_file.path.split("/")[-1]
-
-        file = drive_service.get_file(drive_file.file_id, drive_file.mime_type)
-        file.seek(0)
-        upload_file = UploadFile(filename=filename, file=file)
-
-        kb_service = KnowledgeBaseService()
         session = async_sessionmaker(engine, expire_on_commit=False)()
-        try:
-            await kb_service.upload_and_ingest_document(
-                document_id=None,
-                user_id=UUID(user_id),
-                folder_path=s3_path,
-                file=upload_file,
-            )
+        files_to_import = [drive_file]
+        if drive_file.mime_type == "application/vnd.google-apps.folder":
+            print("walking folder", file=sys.stdout)
+            files_to_import = drive_service.walk_drive_folder(drive_file.file_id, drive_file.path)
             await session.execute(
                 update(FileImportProgress)
                 .where(
                     FileImportProgress.file_id == drive_file.file_id,
                     FileImportProgress.user_id == user_id,
                 )
-                .values(imported_files=FileImportProgress.imported_files + 1)
+                .values(total_files=len(files_to_import))
             )
-        except Exception as e:
-            logger.error(e)
-            await session.execute(
-                update(FileImportProgress)
-                .where(
-                    FileImportProgress.file_id == drive_file.file_id,
-                    FileImportProgress.user_id == user_id,
+
+        for file_to_import in files_to_import:
+            s3_path = "/".join(file_to_import.path.split("/")[:-1])  # folder path without filename
+            filename = file_to_import.path.split("/")[-1]
+
+            file = drive_service.get_file(file_to_import.file_id, file_to_import.mime_type)
+            upload_file = UploadFile(filename=filename, file=file)
+
+            kb_service = KnowledgeBaseService()
+            try:
+                await kb_service.upload_and_ingest_document(
+                    document_id=None,
+                    user_id=UUID(user_id),
+                    folder_path=s3_path,
+                    file=upload_file,
                 )
-                .values(failed_files=FileImportProgress.failed_files + 1)
-            )
-        await session.commit()
+                await session.execute(
+                    update(FileImportProgress)
+                    .where(
+                        FileImportProgress.file_id == drive_file.file_id,
+                        FileImportProgress.user_id == user_id,
+                    )
+                    .values(imported_files=FileImportProgress.imported_files + 1)
+                )
+            except Exception as e:
+                logger.error(e)
+                await session.execute(
+                    update(FileImportProgress)
+                    .where(
+                        FileImportProgress.file_id == drive_file.file_id,
+                        FileImportProgress.user_id == user_id,
+                    )
+                    .values(failed_files=FileImportProgress.failed_files + 1)
+                )
+            await session.commit()
 
 
 async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
@@ -76,7 +90,6 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
             raise Exception("Google Drive not authenticated")
 
         drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
-        logger.warning("looping over files")
 
         sem = asyncio.Semaphore(5)
         async with asyncio.TaskGroup() as tg:

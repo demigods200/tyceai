@@ -113,6 +113,7 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
                 "file_id": file.file_id,
                 "file_name": file.path.split("/")[-1],
                 "user_id": current_user.id,
+                "mime_type": file.mime_type,
                 "total_files": 1,
             }
             for file in files
@@ -120,11 +121,14 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
     )
     _ = await session.execute(stmt)
 
-    def import_drive_job():
-        asyncio.run(import_from_drive(current_user.id, files))
-
-    _ = scheduler.add_job(import_drive_job)
+    _ = scheduler.add_job(
+        import_drive_job, args=(current_user.id, files), misfire_grace_time=None
+    )  # pyright: ignore[reportUnknownMemberType]
     return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+def import_drive_job(current_user_id: str, files: list[ImportedFile]):
+    asyncio.run(import_from_drive(current_user_id, files))
 
 
 @router.post("/files/download")

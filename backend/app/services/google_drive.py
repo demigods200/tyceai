@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 from datetime import datetime, timedelta
 from io import BytesIO
 from typing import TYPE_CHECKING
@@ -37,6 +38,7 @@ class GoogleDriveService:
 
     SCOPES: list[str] = [
         "https://www.googleapis.com/auth/drive.file",
+        "https://www.googleapis.com/auth/docs",
     ]
 
     if TYPE_CHECKING:
@@ -105,6 +107,8 @@ class GoogleDriveService:
         if self.credentials.expired:
             self.credentials.refresh(Request())
 
+        print(f"{file_id=} {mime_type=}", file=sys.stderr)
+
         if office_mime := self.MIME_MAP.get(mime_type):
             request = self.service.files().export_media(fileId=file_id, mimeType=office_mime)
         else:
@@ -114,10 +118,15 @@ class GoogleDriveService:
         done = False
         while done is False:
             _, done = downloader.next_chunk()
-        file.seek(0)
+        _ = file.seek(0)
         return file
 
-    def walk_drive_folder(self, folder_id: str, path: str):
+    def walk_drive_folder(
+        self, folder_id: str, path: str, file_list: list[ImportedFile] | None = None
+    ) -> list[ImportedFile]:
+        if file_list is None:
+            file_list = []
+
         if not self.service or not self.credentials:
             raise ValueError("Service not initialized")
 
@@ -129,13 +138,16 @@ class GoogleDriveService:
             includeTeamDriveItems=True,
             supportsAllDrives=True,
         )
-        file_list = request.execute()
-        logger.warning(f"got {len(file_list.get('files', []))} files")
-        for file in file_list.get("files", []):
+        google_file_list = request.execute()
+        logger.warning(f"got {len(google_file_list.get('files', []))} files")
+        for file in google_file_list.get("files", []):
             if file.get("mimeType") == "application/vnd.google-apps.folder":
-                yield from self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")]))
+                file_list.extend(self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")])))
             else:
                 filename = file.get("name", "")
-                yield ImportedFile(
-                    path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
+                file_list.append(
+                    ImportedFile(
+                        path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
+                    )
                 )
+        return file_list

@@ -94,8 +94,7 @@ export default function GoogleDrivePicker({
           enable-drives="default"
           include-folders="true"
           mime-types={supportedMimes}
-          // select-folder-enabled="true"
-        ></drive-picker-docs-view>
+          select-folder-enabled="true"></drive-picker-docs-view>
       </drive-picker>
     )
   )
