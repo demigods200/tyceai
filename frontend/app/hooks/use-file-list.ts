@@ -96,12 +96,12 @@ export function useFileList({
 
       const state = queryClient.getQueryState<Record<string, number>[]>(["import", "progress"])
 
-      // const importingFiles =
-      //   state?.data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
-      // if (importingFiles.length) {
-      //   return 2000
-      // }
-      //
+      const importingFiles =
+        state?.data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
+      if (importingFiles.length) {
+        return 2000
+      }
+
       const ingestingFiles = query.state.data?.filter((file) => file.isIngested === false) ?? []
       if (ingestingFiles.length) {
         return 2000 // refetch every 2 seconds

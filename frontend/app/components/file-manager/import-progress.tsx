@@ -47,7 +47,7 @@ function FileStatus({ file }: { file: ImportProgress }) {
         {file.file_name}
       </span>
       <span className="text-sm text-neutral-500">
-        {isFolder ? `${file.imported_files} / ${file.total_files}` : ext}
+        {isFolder ? (file.total_files > 1 ? `${file.imported_files} / ${file.total_files}` : null) : ext}
       </span>
       <div className="flex items-center justify-center text-neutral-500 size-6 [&_svg]:size-5">
         {isLoading ? (
@@ -123,8 +123,8 @@ export default function ImportProgress() {
       <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
-            {pendingFiles.length > 0 ? `Importing ${pendingFiles.length}/` : "Imported "}
-            {data.length} item{data.length > 1 && "s"} from Google Drive
+            {pendingFiles.length > 0 ? `Importing ${pendingFiles.length} ` : "Imported "}
+            item{data.length > 1 && "s"} from Google Drive
           </DialogTitle>
           <DialogDescription className="sr-only">
             Importing {data.length} item{data.length > 1 && "s"} from Google Drive

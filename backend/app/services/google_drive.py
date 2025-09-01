@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 from datetime import datetime, timedelta
 from io import BytesIO
 from typing import TYPE_CHECKING
@@ -38,7 +37,6 @@ class GoogleDriveService:
 
     SCOPES: list[str] = [
         "https://www.googleapis.com/auth/drive.file",
-        "https://www.googleapis.com/auth/docs",
     ]
 
     if TYPE_CHECKING:
@@ -47,7 +45,7 @@ class GoogleDriveService:
         service: DriveResource | None
         credentials: Credentials | None
 
-    def __init__(self, access_token: str | None = None, refresh_token: str | None = None):
+    def __init__(self, email: str, access_token: str | None = None, refresh_token: str | None = None):
         if access_token and refresh_token:
             self.credentials = Credentials(
                 client_id=settings.GOOGLE_CLIENT_ID,
@@ -60,6 +58,12 @@ class GoogleDriveService:
             self.credentials.refresh(Request())
         else:
             self.credentials = None
+
+        if email:
+            (_, domain) = email.split("@")
+            if domain in settings.allowed_domain_for_drive_folder:
+                self.SCOPES.append("https://www.googleapis.com/auth/docs")
+
         self.service = None
         if self.credentials:
             self.service = build("drive", "v3", credentials=self.credentials)
@@ -106,8 +110,6 @@ class GoogleDriveService:
 
         if self.credentials.expired:
             self.credentials.refresh(Request())
-
-        print(f"{file_id=} {mime_type=}", file=sys.stderr)
 
         if office_mime := self.MIME_MAP.get(mime_type):
             request = self.service.files().export_media(fileId=file_id, mimeType=office_mime)
