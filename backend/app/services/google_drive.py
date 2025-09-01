@@ -45,7 +45,7 @@ class GoogleDriveService:
         service: DriveResource | None
         credentials: Credentials | None
 
-    def __init__(self, access_token: str | None = None, refresh_token: str | None = None):
+    def __init__(self, email: str, access_token: str | None = None, refresh_token: str | None = None):
         if access_token and refresh_token:
             self.credentials = Credentials(
                 client_id=settings.GOOGLE_CLIENT_ID,
@@ -58,6 +58,12 @@ class GoogleDriveService:
             self.credentials.refresh(Request())
         else:
             self.credentials = None
+
+        if email:
+            (_, domain) = email.split("@")
+            if domain in settings.allowed_domain_for_drive_folder:
+                self.SCOPES.append("https://www.googleapis.com/auth/docs")
+
         self.service = None
         if self.credentials:
             self.service = build("drive", "v3", credentials=self.credentials)
@@ -114,10 +120,15 @@ class GoogleDriveService:
         done = False
         while done is False:
             _, done = downloader.next_chunk()
-        file.seek(0)
+        _ = file.seek(0)
         return file
 
-    def walk_drive_folder(self, folder_id: str, path: str):
+    def walk_drive_folder(
+        self, folder_id: str, path: str, file_list: list[ImportedFile] | None = None
+    ) -> list[ImportedFile]:
+        if file_list is None:
+            file_list = []
+
         if not self.service or not self.credentials:
             raise ValueError("Service not initialized")
 
@@ -129,13 +140,16 @@ class GoogleDriveService:
             includeTeamDriveItems=True,
             supportsAllDrives=True,
         )
-        file_list = request.execute()
-        logger.warning(f"got {len(file_list.get('files', []))} files")
-        for file in file_list.get("files", []):
+        google_file_list = request.execute()
+        logger.warning(f"got {len(google_file_list.get('files', []))} files")
+        for file in google_file_list.get("files", []):
             if file.get("mimeType") == "application/vnd.google-apps.folder":
-                yield from self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")]))
+                file_list.extend(self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")])))
             else:
                 filename = file.get("name", "")
-                yield ImportedFile(
-                    path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
+                file_list.append(
+                    ImportedFile(
+                        path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
+                    )
                 )
+        return file_list

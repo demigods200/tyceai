@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react"
 
 import "@googleworkspace/drive-picker-element"
 
+import useUser from "@/hooks/use-user"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import mime from "mime"
 
@@ -51,6 +52,10 @@ export default function GoogleDrivePicker({
   token: string | undefined
 }) {
   const ref = useRef(null)
+  const user = useUser()
+
+  const domain = user?.email?.split("@").at(1) ?? ""
+  const folderSupport = import.meta.env.VITE_DRIVE_FOLDER_DOMAINS.split(",").includes(domain)
 
   useEffect(() => {
     if (!ref.current) {
@@ -75,6 +80,7 @@ export default function GoogleDrivePicker({
     "application/vnd.google-apps.spreadsheet",
     "application/vnd.google-apps.presentation",
   ]
+
   const supportedMimes = S3FolderExtensions[S3Folder.DOCUMENTS]
     .map((ext) => mime.getType(ext))
     .filter(Boolean)
@@ -94,8 +100,7 @@ export default function GoogleDrivePicker({
           enable-drives="default"
           include-folders="true"
           mime-types={supportedMimes}
-          // select-folder-enabled="true"
-        ></drive-picker-docs-view>
+          select-folder-enabled={folderSupport.toString()}></drive-picker-docs-view>
       </drive-picker>
     )
   )
