@@ -14,7 +14,6 @@ import {
   IconArrowUp,
   IconBook,
   IconBrandGoogleDrive,
-  IconChevronDown,
   IconCircleXFilled,
   IconFile,
   IconFileText,
