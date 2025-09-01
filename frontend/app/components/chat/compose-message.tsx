@@ -83,7 +83,7 @@ export default function ComposeMessage(props: Props) {
   const [message, setMessage] = useState("")
   const [mode, setMode] = useState<AgentMode>("manual")
   const [tools, setTools] = useState<AgentTool[]>([])
-  const [searchPath, setSearchPath] = useState("")
+  const [searchPaths, setSearchPaths] = useState<Array<string>>([])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -221,7 +221,9 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    props.sendMessage?.(chatId, payload, mode, args.tools, searchPath)
+    payload.search_filters = searchPaths
+
+    props.sendMessage?.(chatId, payload, mode, args.tools)
     setMessage("")
     setAttachments([])
     setInlineContext(undefined)
@@ -427,12 +429,18 @@ export default function ComposeMessage(props: Props) {
                   id="search-toggle"
                   variant="outline"
                   className={cn(
-                    "gap-1 max-h-max py-1.5 px-2 rounded-l-lg rounded-r-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("search") &&
                       "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                   )}
                   onClick={() => {
                     setTools((old) => {
+                      if (!old.includes("search")) {
+                        setPicker("search-path")
+                      } else {
+                        setSearchPaths([])
+                      }
+
                       if (mode === "manual") {
                         return old.includes("search") ? [] : ["search"]
                       }
@@ -443,19 +451,6 @@ export default function ComposeMessage(props: Props) {
                   }}>
                   <IconBook />
                   <span>Search</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className={cn(
-                    "px-1.5 py-1.5 rounded-r-lg rounded-l-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-l-0 hover:bg-neutral-50",
-                    tools.includes("search") && "bg-neutral-100 text-primary hover:text-primary border-primary",
-                  )}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    setPicker("search-path")
-                  }}>
-                  <IconChevronDown className="size-3" />
                 </Button>
               </div>
             </TooltipTrigger>
@@ -566,12 +561,10 @@ export default function ComposeMessage(props: Props) {
         open={picker === "knowledge-base" || picker === "search-path"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        selectionMode={picker === "knowledge-base" ? "files" : "folder"}
+        selectionMode={picker === "knowledge-base" ? "files" : "folders"}
         onPick={async (selectedFiles, meta) => {
-          console.log(selectedFiles, meta)
-          if (meta?.kind == "folder") {
-            setSearchPath(meta?.path)
-            console.log(meta)
+          if (meta?.kind === "folders") {
+            setSearchPaths(selectedFiles)
             return
           }
           try {

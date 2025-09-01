@@ -52,13 +52,7 @@ export function useChat() {
     controller.current.abort()
   }
 
-  const sendMessage = async (
-    chatId: string,
-    message: UserMessage,
-    mode: AgentMode,
-    toolChoices: Array<AgentTool>,
-    searchPath: string,
-  ) => {
+  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, toolChoices: Array<AgentTool>) => {
     setLoading(true)
     controller.current = new AbortController()
 
@@ -99,7 +93,6 @@ export function useChat() {
     for (const choice of toolChoices) {
       url.searchParams.append("tool_choice", choice)
     }
-    url.searchParams.append("search_path", searchPath)
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source

@@ -20,15 +20,13 @@ import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogT
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
-type SelectionMode = "files" | "folder"
-
-type OnPickMeta = { kind: "files" } | { kind: "folder"; path: string }
+type SelectionMode = "files" | "folders"
 
 type Props = {
   multiple?: boolean
   convertDocx?: boolean
-  selectionMode?: SelectionMode // default "files"
-  onPick: (files: string[], meta?: OnPickMeta) => void
+  selectionMode: SelectionMode
+  onPick: (files: string[], meta?: { kind: SelectionMode }) => void
 } & DialogProps
 
 export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
@@ -131,7 +129,10 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     }}
                     onClick={(e) => {
                       e.preventDefault()
-                      if (file.isFolder) {
+                      if (
+                        (selectionMode == "files" && file.isFolder) ||
+                        (selectionMode == "folders" && !file.isFolder)
+                      ) {
                         return
                       }
                       if (!e.shiftKey && !e.metaKey) {
@@ -213,35 +214,37 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
           <DialogClose asChild>
             <Button variant="outline">Close</Button>
           </DialogClose>
-
-          {selectionMode === "folder" ? (
-            <Button
-              variant="primary"
-              onClick={() => {
-                onOpenChange(false)
-                onPick([], { kind: "folder", path: currentPath.join("/") + "/" })
-              }}>
-              Select Folder
-            </Button>
-          ) : (
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (!multiple) {
-                  const selectedDocumentId = selectedFiles.at(0)
-                  if (selectedDocumentId) {
-                    const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
-                    if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
-                      return openDocxFile({ documentId: selectedFile.documentId, filePath: selectedFile.path })
-                    }
+          <Button
+            variant="primary"
+            onClick={() => {
+              if (!multiple && selectionMode === "files") {
+                const selectedDocumentId = selectedFiles.at(0)
+                if (selectedDocumentId) {
+                  const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
+                  if (selectedFile && selectedFile.path.endsWith(".docx") && convertDocx) {
+                    return openDocxFile({ documentId: selectedFile.documentId, filePath: selectedFile.path })
                   }
                 }
+              }
+              if (selectionMode === "folders") {
+                let paths: string[] = []
+                if (selectedFiles.length > 0) {
+                  // map documentIds to paths
+                  paths = selectedFiles.map(
+                    (documentId) => files.find((file) => file.documentId === documentId)?.path || "",
+                  )
+                } else if (currentPath.join("/") !== "documents") {
+                  paths = [`${currentPath.join("/")}/`]
+                }
+                onPick(paths, { kind: selectionMode })
                 onOpenChange(false)
-                onPick(selectedFiles)
-              }}>
-              Select
-            </Button>
-          )}
+                return
+              }
+              onOpenChange(false)
+              onPick(selectedFiles, { kind: selectionMode })
+            }}>
+            Select {selectionMode}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
