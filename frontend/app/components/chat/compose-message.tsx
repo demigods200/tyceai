@@ -286,6 +286,31 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
+      {searchPaths.length > 0 && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Button variant="ghost" className="px-1 h-6">
+            <IconBook />
+            <span className="max-w-[calc(100cqi_-_24px_-_16px_-_16px_-_12px)] overflow-ellipsis truncate">
+              {searchPaths.length === 1
+                ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
+                : `Searching in ${searchPaths.length} folders`}
+            </span>
+          </Button>
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-6"
+            onClick={() => {
+              setSearchPaths([])
+            }}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
       {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5">
           {attachments.map((attachment) => (
