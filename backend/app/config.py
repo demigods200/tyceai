@@ -59,6 +59,13 @@ class Settings(BaseSettings):
     SENTRY_DSN: str
     SENTRY_AUTH_TOKEN: str  # (Optional) for Sentry stack traces with source maps
 
+    # Redis/Valkey Configuration for Celery
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = 6379
+    REDIS_PASSWORD: str = ""
+    CELERY_BROKER_URL: str = ""
+    CELERY_RESULT_BACKEND: str = ""
+
     class Config:
         case_sensitive = True
         env_file = ".env"
