@@ -1,14 +1,6 @@
 import { useState } from "react"
 import type { ImportFile, ImportProgress } from "@/types/s3"
-import {
-  IconCheck,
-  IconChevronUp,
-  IconExclamationCircle,
-  IconExclamationMark,
-  IconFolder,
-  IconLoader2,
-  IconX,
-} from "@tabler/icons-react"
+import { IconCheck, IconChevronUp, IconExclamationCircle, IconFolder, IconLoader2, IconX } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
@@ -45,6 +37,57 @@ function InlineFileStatus({ file, error }: { file: ImportFile; error?: string })
         <IconCheck className="text-green-800" />
       )}
     </div>
+  )
+}
+
+function CancelImportDialog({
+  className,
+  children,
+  pendingFiles,
+}: {
+  className?: string
+  children: React.ReactNode
+  pendingFiles: ImportFile[]
+}) {
+  const queryClient = useQueryClient()
+
+  return (
+    <Dialog>
+      <DialogTrigger
+        asChild
+        className={className}
+        onClick={async () => {
+          if (pendingFiles.length === 0) {
+            queryClient.setQueryData(["import", "progress"], () => [])
+            await apiClient.post("google/files/import/progress/clear")
+          }
+        }}>
+        {children}
+      </DialogTrigger>
+      {pendingFiles.length > 0 && (
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader className="space-y-0">
+            <DialogTitle className="flex items-center gap-2">Cancel all imports</DialogTitle>
+          </DialogHeader>
+          <div className="mx-4">Would you like to cancel all ongoing uploads?</div>
+          <DialogFooter className="sm:justify-end">
+            <DialogClose asChild>
+              <Button variant="primary">Continue Imports</Button>
+            </DialogClose>
+            <DialogClose asChild>
+              <Button
+                onClick={async () => {
+                  queryClient.setQueryData(["import", "progress"], () => [])
+                  await apiClient.post("google/files/import/progress/clear")
+                }}
+                variant="secondary">
+                Cancel Imports
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
   )
 }
 
@@ -157,16 +200,11 @@ export default function ImportProgress() {
               <IconChevronUp />
             </Button>
           </DialogTrigger>
-          <Button
-            className="size-8 [&_svg]:size-6 px-0"
-            variant="ghost"
-            size="icon"
-            onClick={async () => {
-              queryClient.setQueryData(["import", "progress"], () => [])
-              await apiClient.post("google/files/import/progress/clear")
-            }}>
-            <IconX />
-          </Button>
+          <CancelImportDialog className="size-8 [&_svg]:size-6 px-0" pendingFiles={pendingFiles}>
+            <Button variant="ghost" size="icon">
+              <IconX />
+            </Button>
+          </CancelImportDialog>
         </span>
       </div>
       <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
@@ -186,14 +224,9 @@ export default function ImportProgress() {
         </ScrollArea>
         <DialogFooter>
           <DialogClose asChild>
-            <Button
-              onClick={async () => {
-                queryClient.setQueryData(["import", "progress"], () => [])
-                await apiClient.post("google/files/import/progress/clear")
-              }}
-              variant="secondary">
-              Clear
-            </Button>
+            <CancelImportDialog pendingFiles={pendingFiles}>
+              <Button variant="secondary">Cancel</Button>
+            </CancelImportDialog>
           </DialogClose>
           <DialogClose asChild>
             <Button variant="primary">Minimize</Button>
