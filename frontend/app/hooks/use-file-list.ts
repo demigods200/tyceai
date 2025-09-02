@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { listDocumentsByPath } from "@/services/allServices"
-import type { S3File } from "@/types/s3"
+import type { ImportProgress, S3File } from "@/types/s3"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
@@ -94,10 +94,13 @@ export function useFileList({
         return false
       }
 
-      const state = queryClient.getQueryState<Record<string, number>[]>(["import", "progress"])
+      const state = queryClient.getQueryState<ImportProgress[]>(["import", "progress"])
 
       const importingFiles =
-        state?.data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
+        state?.data?.filter(
+          (file) => Object.keys(file.failed_files).length + file.imported_files.length !== file.total_files.length,
+        ) ?? []
+
       if (importingFiles.length) {
         return 2000
       }

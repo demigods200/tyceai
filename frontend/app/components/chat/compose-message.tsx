@@ -526,9 +526,8 @@ export default function ComposeMessage(props: Props) {
                 const response = await apiClient.post("google/files/download", {
                   json: {
                     file_id: file.id,
-                    is_folder: file.type === "folder",
-                    path: "",
-                    export: file.mimeType.startsWith("application/vnd.google-apps"),
+                    file_name: file.name,
+                    file_path: "",
                     mime_type: file.mimeType,
                   },
                 })

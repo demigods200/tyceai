@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import UploadFile
 from google.auth.exceptions import RefreshError
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 
 from app.db.models import FileImportProgress, GoogleDriveCreds
 from app.db.session import get_db_session
@@ -33,24 +33,30 @@ async def download_and_upload(
     async with sem:
         async with get_db_session() as session:
             files_to_import = [drive_file]
+            stmt = select(FileImportProgress).where(
+                FileImportProgress.file_id == drive_file.file_id,
+                FileImportProgress.user_id == user_id,
+            )
+
+            progress = await session.scalar(stmt)
+
+            if progress is None:
+                return
+
             if drive_file.mime_type == "application/vnd.google-apps.folder":
-                files_to_import = drive_service.walk_drive_folder(drive_file.file_id, drive_file.path)
-                await session.execute(
-                    update(FileImportProgress)
-                    .where(
-                        FileImportProgress.file_id == drive_file.file_id,
-                        FileImportProgress.user_id == user_id,
-                    )
-                    .values(total_files=len(files_to_import))
-                )
+                files_to_import = drive_service.walk_drive_folder(drive_file.file_id, drive_file.file_path)
+
+            progress.total_files = list(map(lambda x: x.model_dump(), files_to_import))
+            await session.commit()
 
             for file_to_import in files_to_import:
                 try:
-                    s3_path = "/".join(file_to_import.path.split("/")[:-1])  # folder path without filename
-                    filename = file_to_import.path.split("/")[-1]
+                    # folder path without filename
+                    s3_path = file_to_import.file_path
+                    filename = file_to_import.file_name
 
                     if not S3Folder.validate_extension(filename, S3Folder.DOCUMENTS.value):
-                        raise Exception(f"{filename} is not supported.")
+                        raise Exception("Unsupported file format")
 
                     file = drive_service.get_file(file_to_import.file_id, file_to_import.mime_type)
                     upload_file = UploadFile(filename=filename, file=file)
@@ -62,24 +68,10 @@ async def download_and_upload(
                         folder_path=s3_path,
                         file=upload_file,
                     )
-                    await session.execute(
-                        update(FileImportProgress)
-                        .where(
-                            FileImportProgress.file_id == drive_file.file_id,
-                            FileImportProgress.user_id == user_id,
-                        )
-                        .values(imported_files=FileImportProgress.imported_files + 1)
-                    )
+                    progress.imported_files = [*progress.imported_files, file_to_import.file_id]
                 except Exception as e:
                     logger.error(e)
-                    await session.execute(
-                        update(FileImportProgress)
-                        .where(
-                            FileImportProgress.file_id == drive_file.file_id,
-                            FileImportProgress.user_id == user_id,
-                        )
-                        .values(failed_files=FileImportProgress.failed_files + 1)
-                    )
+                    progress.failed_files = {**progress.failed_files, file_to_import.file_id: str(e)}
                 await session.commit()
 
 
@@ -94,11 +86,12 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
             try:
                 # scopes doesn't matter here that's why passing empty email
                 drive_service = GoogleDriveService(
-                    email="", access_token=creds.access_token, refresh_token=creds.refresh_token
+                    email="",
+                    access_token=creds.access_token,
+                    refresh_token=creds.refresh_token,
                 )
             except RefreshError:
-                stmt = delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id)
-                _ = await session.execute(stmt)
+                await session.delete(creds)
                 stmt = delete(FileImportProgress).where(FileImportProgress.user_id == user_id)
                 _ = await session.execute(stmt)
                 raise Exception("Google Drive access is revoked")

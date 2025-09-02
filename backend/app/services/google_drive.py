@@ -44,6 +44,7 @@ class GoogleDriveService:
 
         service: DriveResource | None
         credentials: Credentials | None
+        email: str | None = None
 
     def __init__(self, email: str, access_token: str | None = None, refresh_token: str | None = None):
         if access_token and refresh_token:
@@ -60,6 +61,7 @@ class GoogleDriveService:
             self.credentials = None
 
         if email:
+            self.email = email
             (_, domain) = email.split("@")
             if domain in settings.allowed_domain_for_drive_folder:
                 self.SCOPES.append("https://www.googleapis.com/auth/docs")
@@ -83,7 +85,9 @@ class GoogleDriveService:
             self.SCOPES,
         )
         flow.redirect_uri = redirect_uri
-        auth_url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
+        auth_url, _ = flow.authorization_url(
+            access_type="offline", include_granted_scopes="false", prompt="consent", login_hint=self.email
+        )
         return auth_url
 
     def get_credentials_from_code(self, code: str, redirect_uri: str) -> Credentials | ExternalCredentials:
@@ -143,13 +147,16 @@ class GoogleDriveService:
         google_file_list = request.execute()
         logger.warning(f"got {len(google_file_list.get('files', []))} files")
         for file in google_file_list.get("files", []):
+            filename = file.get("name", "")
             if file.get("mimeType") == "application/vnd.google-apps.folder":
-                file_list.extend(self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")])))
+                file_list.extend(self.walk_drive_folder(file.get("id", ""), path + "/" + filename))
             else:
-                filename = file.get("name", "")
                 file_list.append(
                     ImportedFile(
-                        path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
+                        file_name=filename,
+                        file_path=path,
+                        file_id=file.get("id", ""),
+                        mime_type=file.get("mimeType", ""),
                     )
                 )
         return file_list
