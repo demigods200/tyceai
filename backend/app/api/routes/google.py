@@ -116,7 +116,7 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
     for file in files:
         if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
             ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
-            file.file_path += ext
+            file.file_name += ext
 
     stmt = insert(FileImportProgress).values(
         [

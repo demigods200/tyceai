@@ -117,7 +117,11 @@ class GoogleDriveService:
             self.credentials.refresh(Request())
 
         if office_mime := self.MIME_MAP.get(mime_type):
-            file = self.service.files().get(fileId=file_id, fields="exportLinks").execute()
+            file = (
+                self.service.files()
+                .get(fileId=file_id, supportsTeamDrives=True, supportsAllDrives=True, fields="exportLinks")
+                .execute()
+            )
             link = file.get("exportLinks", {}).get(office_mime, "")
             resp = httpx.get(link, headers={"Authorization": f"Bearer {self.credentials.token}"}, follow_redirects=True)
             return BytesIO(resp.read())
@@ -152,15 +156,20 @@ class GoogleDriveService:
         logger.warning(f"got {len(google_file_list.get('files', []))} files")
         for file in google_file_list.get("files", []):
             filename = file.get("name", "")
-            if file.get("mimeType") == "application/vnd.google-apps.folder":
+            mime_type = file.get("mimeType", "")
+
+            if mime_type == "application/vnd.google-apps.folder":
                 file_list.extend(self.walk_drive_folder(file.get("id", ""), path + "/" + filename))
             else:
+                if office_mime := GoogleDriveService.MIME_MAP.get(mime_type):
+                    ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
+                    filename += ext
                 file_list.append(
                     ImportedFile(
                         file_name=filename,
                         file_path=path,
                         file_id=file.get("id", ""),
-                        mime_type=file.get("mimeType", ""),
+                        mime_type=mime_type,
                     )
                 )
         return file_list

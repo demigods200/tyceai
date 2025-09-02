@@ -32,12 +32,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 function InlineFileStatus({ file, error }: { file: ImportFile; error?: string }) {
   return (
-    <div className="flex justify-between px-3 py-1">
-      {file.file_name}{" "}
+    <div className="flex justify-between px-3 py-1 text-sm">
+      <span className="truncate max-w-[90%]">{file.file_name} </span>
       {error ? (
         <Tooltip>
           <TooltipTrigger>
-            <IconX className="text-red-800" />
+            <IconX className="text-red-800 min-w-6" />
           </TooltipTrigger>
           <TooltipContent>{error}</TooltipContent>
         </Tooltip>
@@ -92,9 +92,7 @@ function FileStatus({ file }: { file: ImportProgress }) {
         </div>
       </CollapsibleTrigger>
       {file.total_files.length > 1 && (
-        <CollapsibleContent
-          forceMount
-          className="data-[state=closed]:max-h-0 data-[state=open]:max-h-96 overflow-hidden transition-[max-height]">
+        <CollapsibleContent>
           {failedFiles.map(([file_id, error]) => (
             <InlineFileStatus file={allFiles[file_id]} error={error} key={file_id} />
           ))}
@@ -127,7 +125,10 @@ export default function ImportProgress() {
     return null
   }
 
-  const pendingFiles = [] //data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
+  const pendingFiles =
+    data?.filter(
+      (file) => Object.keys(file.failed_files).length + file.imported_files.length !== file.total_files.length,
+    ) ?? []
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

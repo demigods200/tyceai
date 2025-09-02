@@ -159,7 +159,7 @@ export default function FileManager() {
                 const filesToImport = files.map((file) => ({
                   file_id: file.id,
                   file_name: file.name,
-                  file_path: [...currentPath, file.name].join("/"),
+                  file_path: currentPath.join("/"),
                   mime_type: file.mimeType,
                 }))
                 await apiClient.post("google/files/import", { json: filesToImport })
