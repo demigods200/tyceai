@@ -45,7 +45,7 @@ from app.models.s3 import Document, S3Folder
 from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
+from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
 from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.s3 import bucket
 
@@ -110,7 +110,7 @@ class KnowledgeBaseService:
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
     async def _embed_with_batching(self, input: list[str], **kwargs) -> list[np.ndarray]:
-        semaphore = asyncio.Semaphore(2)
+        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
 
         async def embed_batch(batch: list[str]) -> list[np.ndarray]:
             try:
@@ -256,7 +256,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
             return chunks
-        semaphore = asyncio.Semaphore(2)
+        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
 
         async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():

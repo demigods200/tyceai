@@ -4,12 +4,13 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
+from google.auth.exceptions import RefreshError
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.background_jobs.drive_import import import_from_drive
 from app.config import settings
-from app.db.models import FileImportProgress, GoogleDriveCreds
+from app.db.models import FileImportProgress, GoogleDriveCreds, User
 from app.db.session import DatabaseSession, get_db
 from app.models.drive import ImportedFile
 from app.scheduler import scheduler
@@ -34,7 +35,7 @@ async def get_auth_url(
     path = f"{host}/google/callback"
     if _next:
         _next = unquote(str(request.url).split("next=")[1])
-    drive_service = GoogleDriveService()
+    drive_service = GoogleDriveService(email=current_user.email or "")
     auth_url = drive_service.get_auth_url(path)
     response = RedirectResponse(url=auth_url)
     response.set_cookie(
@@ -68,7 +69,10 @@ async def handle_auth_callback(
 ):
     if request.query_params.get("error") == "access_denied" or not code:
         return RedirectResponse(url=_next)
-    drive_service = GoogleDriveService()
+    user = await session.get(User, user_id)
+    if not user:
+        return RedirectResponse(url=_next)
+    drive_service = GoogleDriveService(user.email)
     host = request.url.hostname or ""
     if port := request.url.port:
         host = "http://" + host + ":" + str(port)
@@ -92,9 +96,16 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
     creds = await session.scalar(stmt)
     if not creds:
         return {"access_token": None}
-    service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
-    if not service.credentials:
-        raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    try:
+        service = GoogleDriveService(
+            email=current_user.email or "", access_token=creds.access_token, refresh_token=creds.refresh_token
+        )
+        if not service.credentials:
+            raise HTTPException(status_code=401, detail="Google Drive not authenticated")
+    except RefreshError:
+        stmt = delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == current_user.id)
+        _ = await session.execute(stmt)
+        raise HTTPException(status_code=401, detail="Google Drive access is revoked")
     return {"access_token": service.credentials.token}
 
 
@@ -113,6 +124,7 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
                 "file_id": file.file_id,
                 "file_name": file.path.split("/")[-1],
                 "user_id": current_user.id,
+                "mime_type": file.mime_type,
                 "total_files": 1,
             }
             for file in files
@@ -120,11 +132,14 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
     )
     _ = await session.execute(stmt)
 
-    def import_drive_job():
-        asyncio.run(import_from_drive(current_user.id, files))
-
-    _ = scheduler.add_job(import_drive_job)
+    _ = scheduler.add_job(
+        import_drive_job, args=(current_user.id, files), misfire_grace_time=None
+    )  # pyright: ignore[reportUnknownMemberType]
     return Response(status_code=status.HTTP_202_ACCEPTED)
+
+
+def import_drive_job(current_user_id: str, files: list[ImportedFile]):
+    asyncio.run(import_from_drive(current_user_id, files))
 
 
 @router.post("/files/download")
@@ -138,7 +153,9 @@ async def download_files(
     if not creds:
         raise Exception("Google Drive not authenticated")
 
-    drive_service = GoogleDriveService(access_token=creds.access_token, refresh_token=creds.refresh_token)
+    drive_service = GoogleDriveService(
+        email=current_user.email or "", access_token=creds.access_token, refresh_token=creds.refresh_token
+    )
     content = drive_service.get_file(file.file_id, file.mime_type)
     content_type = GoogleDriveService.MIME_MAP.get(file.mime_type, file.mime_type)
     return Response(content.read(), media_type=content_type)
