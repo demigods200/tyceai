@@ -18,6 +18,7 @@ from jinja2 import Template
 from litellm import embedding
 from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
+from pydantic import BaseModel
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
@@ -55,6 +56,16 @@ from app.utils.splitter import CustomHTMLSplitter
 logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger(__name__)
+
+
+class ChunkSearchResult(BaseModel):
+    doc_id: str
+    virtual_path: str
+    doc_score: float
+    summary: str | None
+    content: str | None
+    chunk_index: int
+    node_ids: list[str] | None = None
 
 
 class KnowledgeBaseService:
@@ -887,7 +898,8 @@ I want you to only keep the documents that are relevant to the user's query. Ret
             td.doc_score,
             d.summary,
             c.content,
-            c.chunk_index
+            c.chunk_index,
+            c.node_ids
         FROM fused_chunks fc
         INNER JOIN top_documents td ON fc.doc_id = td.doc_id
         INNER JOIN knowledge_base_document_new d ON fc.doc_id = d.id
@@ -940,6 +952,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         )
 
         chunk_rows = chunks_result.mappings().all()
+        chunk_rows = [ChunkSearchResult(**row) for row in chunk_rows]
         if not chunk_rows:
             logger.info("No chunks found in hybrid search")
             return SearchKnowledgeBaseResponse(documents=[])
@@ -955,7 +968,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
 
         return SearchKnowledgeBaseResponse(documents=ranked_documents)
 
-    def _parse_chunk_results(self, chunk_rows: list[dict]) -> list[dict]:
+    def _parse_chunk_results(self, chunk_rows: list[ChunkSearchResult]) -> list[dict]:
         """Parse chunk results into documents with chunks. SQL already handles grouping and sorting."""
         if not chunk_rows:
             return []
@@ -979,6 +992,8 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                 chunk_with_index = (
                     f"<chunk_index>{row.chunk_index}</chunk_index>\n" f"<chunk_content>{row.content}</chunk_content>"
                 )
+                if row.node_ids:
+                    chunk_with_index += f"\n<chunk_node_ids>{row.node_ids}</chunk_node_ids>"
                 documents_map[doc_id]["chunks"].append(chunk_with_index)
 
         documents_list = list(documents_map.values())

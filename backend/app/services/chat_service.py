@@ -620,10 +620,12 @@ class ChatService:
                 """.strip()
                 user_contents.append(content)
 
-        user_contents.append(
-            f"Use these documents to answer the user's query/question. Note that the retrieved documents could be incomplete as they are searched using hybrid search RAG system that can retrieve chunks from a document. You should also use previous messages of the conversation to get more context about the user's query/question."
+        prompt = (
+            "Use these documents to answer the user's query/question. Note that the retrieved documents could be incomplete as they are searched using hybrid search RAG system that can retrieve chunks from a document. You should also use previous messages of the conversation to get more context about the user's query/question."
             "When generating a response, add in-line references (aka citations) to the original documents. Use a link format ` [n](tyce://doc/<document_id>)` to reference the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the reference and `n` index in the order of the source/retrieved documents starting from 1. The inline reference should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline reference at the end of that sentence. DO NOT mention document_id anywhere else in the response except the references."
+            "When the chunk contains node_ids (in case it's a .tc document), you should add node_ids to the inline reference. Format the inline reference as ` [n](tyce://doc/<document_id>?node_ids=<node_ids>)`. node_ids is a list of strings separated by commas. Only include node_ids from chunks that are relevant to the given reference! If there are no relevant node_ids, just leave the inline reference as ` [n](tyce://doc/<document_id>)`."
         )
+        user_contents.append(prompt)
 
         return user_contents
 
