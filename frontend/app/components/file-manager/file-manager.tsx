@@ -166,8 +166,9 @@ export default function FileManager() {
                   .filter((file) => file.sizeBytes < 1_00_00_000) // 10MB
                   .map((file) => ({
                     file_id: file.id,
+                    file_name: file.name,
+                    file_path: [...currentPath, file.name].join("/"),
                     mime_type: file.mimeType,
-                    path: [...currentPath, file.name].join("/"),
                   }))
                 await apiClient.post("google/files/import", { json: filesToImport })
                 await queryClient.refetchQueries({ queryKey: ["import", "progress"] })

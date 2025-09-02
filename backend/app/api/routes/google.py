@@ -116,25 +116,24 @@ async def import_files(files: list[ImportedFile], current_user: SupabaseUser, se
     for file in files:
         if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
             ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
-            file.path += ext
+            file.file_path += ext
 
     stmt = insert(FileImportProgress).values(
         [
             {
                 "file_id": file.file_id,
-                "file_name": file.path.split("/")[-1],
-                "user_id": current_user.id,
+                "file_name": file.file_name,
+                "file_path": file.file_path,
                 "mime_type": file.mime_type,
-                "total_files": 1,
+                "user_id": current_user.id,
+                "total_files": [file.model_dump()],
             }
             for file in files
         ]
     )
-    _ = await session.execute(stmt)
+    await session.execute(stmt)
 
-    _ = scheduler.add_job(
-        import_drive_job, args=(current_user.id, files), misfire_grace_time=None
-    )  # pyright: ignore[reportUnknownMemberType]
+    _ = scheduler.add_job(import_drive_job, args=(current_user.id, files), misfire_grace_time=None)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
