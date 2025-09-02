@@ -36,7 +36,7 @@ class FileImportProgress(Base):
     file_path: Mapped[str] = mapped_column(nullable=False)
     mime_type: Mapped[str] = mapped_column(nullable=False)
     failed_files: Mapped[dict[str, str]] = mapped_column(JSONB, default={}, nullable=False)
-    imported_files: Mapped[list[str]] = mapped_column(JSONB, default={}, nullable=False)
+    imported_files: Mapped[list[str]] = mapped_column(JSONB, default=[], nullable=False)
     total_files: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=[], nullable=False)
     status: Mapped[Literal["pending", "in-progress", "canceled"]] = mapped_column(default="pending", nullable=False)
     user_id: Mapped[UUID] = mapped_column(nullable=True)
