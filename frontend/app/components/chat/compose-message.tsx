@@ -291,14 +291,29 @@ export default function ComposeMessage(props: Props) {
           className={cn(
             "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
           )}>
-          <Button variant="ghost" className="px-1 h-6">
-            <IconBook />
-            <span className="max-w-[calc(100cqi_-_24px_-_16px_-_16px_-_12px)] overflow-ellipsis truncate">
-              {searchPaths.length === 1
-                ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
-                : `Searching in ${searchPaths.length} folders`}
-            </span>
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconBook />
+                {searchPaths.length === 1
+                  ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
+                  : `Searching in ${searchPaths.length} folders`}
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xs">
+                <div className="text-sm">
+                  <div className="font-medium mb-1">Search folders:</div>
+                  {searchPaths.map((path, index) => (
+                    <div key={index} className="text-xs text-gray-600">
+                      {path.startsWith("documents/") ? path.slice(10) : path}
+                    </div>
+                  ))}
+                </div>
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+
           <Button
             size="icon"
             variant="secondary"

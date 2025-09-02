@@ -243,7 +243,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
               onOpenChange(false)
               onPick(selectedFiles, { kind: selectionMode })
             }}>
-            Select {selectionMode}
+            {selectionMode == "files" ? "Select" : selectedFiles.length === 0 ? "Select All" : "Select Folders"}
           </Button>
         </DialogFooter>
       </DialogContent>
