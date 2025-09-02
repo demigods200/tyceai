@@ -28,5 +28,6 @@
     ],
     "python.analysis.diagnosticSeverityOverrides": {
         "reportInvalidTypeForm": "none"
-    }
+    },
+    "python.analysis.typeCheckingMode": "basic"
 }

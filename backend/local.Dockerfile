@@ -7,7 +7,8 @@ LABEL version="0.1.0"
 WORKDIR /app
 
 # Install poppler-utils which is required by pdf2image package
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils
+# build-essential and pkg-config are just essential packages for installing other packages
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config poppler-utils
 
 COPY pyproject.toml uv.lock ./
 

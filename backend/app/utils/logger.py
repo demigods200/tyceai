@@ -20,6 +20,7 @@ stripe.api_key = settings.STRIPE_SECRET_KEY
 stripe.api_version = settings.STRIPE_API_VERSION
 
 
+# TODO delete it!
 class TokenUsageLogger(CustomLogger):
     def __init__(self, session_maker: async_sessionmaker[AsyncSession]):
         super().__init__()

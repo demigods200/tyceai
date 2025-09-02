@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
+from typing import Any
 from uuid import UUID
 
 import numpy as np
@@ -47,7 +48,11 @@ from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
 from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from app.utils.files import TyceFile
 from app.utils.s3 import bucket
+from app.utils.splitter import CustomHTMLSplitter
+
+logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger(__name__)
 
@@ -403,9 +408,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         )
 
     async def _save_chunks(
-        self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray], summary: str | None = None
+        self,
+        document_id: str,
+        contents: list[str],
+        embeddings: list[np.ndarray],
+        summary: str | None = None,
+        node_ids: list[list[str]] | None = None,
     ) -> None:
-        """Save document chunks with embeddings and FTS to the chunk table, and optionally save document summary."""
+        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document
@@ -422,6 +432,8 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                             )
                             fts_value = fts_result.scalar()
 
+                        node_ids_chunk = node_ids[i] if node_ids else None
+
                         chunk_rows.append(
                             {
                                 "knowledge_base_document_id": document_id,
@@ -429,13 +441,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                                 "fts": fts_value,
                                 "embedding": embedding_chunk,
                                 "chunk_index": i,
+                                "node_ids": node_ids_chunk,
                             }
                         )
 
                     await session.execute(insert(Chunk).values(chunk_rows))
 
                 # Update document status to success and save summary if provided
-                update_values = {"ingestion_status": IngestionStatus.success}
+                update_values: dict[str, Any] = {"ingestion_status": IngestionStatus.success}
                 if summary is not None:
                     update_values["summary"] = summary
 
@@ -482,7 +495,26 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=base64_uris, input_type="image")
+            elif file_ext == "." + TyceFile.Document:
+                extracted_html = await self.file_extraction.extract_html(file)
+                extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
 
+                html_splitter = CustomHTMLSplitter(min_chunk_size=500)
+                html_chunks = html_splitter.split(extracted_html)
+                html_chunks = html_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
+
+                # Extract node IDs and convert HTML chunks to markdown for embedding
+                chunks_node_ids: list[list[str]] = []
+                markdown_chunks: list[str] = []
+                for html_chunk in html_chunks:
+                    node_ids = html_splitter.extract_node_ids(html_chunk)
+                    chunks_node_ids.append(node_ids)
+
+                    markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
+                    markdown_chunks.append(markdown_chunk)
+
+                contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
+                embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
@@ -493,7 +525,8 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
-            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
+            node_ids_to_save = chunks_node_ids if file_ext == "." + TyceFile.Document else None
+            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, node_ids_to_save)
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
