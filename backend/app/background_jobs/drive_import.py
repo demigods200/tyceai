@@ -44,7 +44,9 @@ async def download_and_upload(
                 return
 
             if drive_file.mime_type == "application/vnd.google-apps.folder":
-                files_to_import = drive_service.walk_drive_folder(drive_file.file_id, drive_file.file_path)
+                files_to_import = drive_service.walk_drive_folder(
+                    drive_file.file_id, drive_file.file_path + "/" + drive_file.file_name
+                )
 
             progress.total_files = list(map(lambda x: x.model_dump(), files_to_import))
             await session.commit()

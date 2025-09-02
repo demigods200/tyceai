@@ -156,20 +156,12 @@ export default function FileManager() {
                 navigate(pathname, { replace: true })
               }}
               onPick={async (files) => {
-                const largeFiles = files.filter((file) => file.sizeBytes >= 1_00_00_000) // 10MB
-                for (const largeFile of largeFiles) {
-                  toast.error(`${largeFile.name} Cannot be imported`, {
-                    description: "Maximum allowed file size is 10MB",
-                  })
-                }
-                const filesToImport = files
-                  .filter((file) => file.sizeBytes < 1_00_00_000) // 10MB
-                  .map((file) => ({
-                    file_id: file.id,
-                    file_name: file.name,
-                    file_path: [...currentPath, file.name].join("/"),
-                    mime_type: file.mimeType,
-                  }))
+                const filesToImport = files.map((file) => ({
+                  file_id: file.id,
+                  file_name: file.name,
+                  file_path: currentPath.join("/"),
+                  mime_type: file.mimeType,
+                }))
                 await apiClient.post("google/files/import", { json: filesToImport })
                 await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
                 await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
