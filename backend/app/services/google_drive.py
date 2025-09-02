@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 from typing import TYPE_CHECKING
 
+import httpx
 from google.auth.external_account_authorized_user import Credentials as ExternalCredentials
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import _GOOGLE_OAUTH2_TOKEN_ENDPOINT, Credentials
@@ -116,9 +117,12 @@ class GoogleDriveService:
             self.credentials.refresh(Request())
 
         if office_mime := self.MIME_MAP.get(mime_type):
-            request = self.service.files().export_media(fileId=file_id, mimeType=office_mime)
-        else:
-            request = self.service.files().get_media(fileId=file_id)
+            file = self.service.files().get(fileId=file_id, fields="exportLinks").execute()
+            link = file.get("exportLinks", {}).get(office_mime, "")
+            resp = httpx.get(link, headers={"Authorization": f"Bearer {self.credentials.token}"}, follow_redirects=True)
+            return BytesIO(resp.read())
+
+        request = self.service.files().get_media(fileId=file_id)
         file = BytesIO()
         downloader = MediaIoBaseDownload(file, request)
         done = False
