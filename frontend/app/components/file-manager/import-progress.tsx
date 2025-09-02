@@ -69,7 +69,7 @@ function CancelImportDialog({
           <DialogHeader className="space-y-0">
             <DialogTitle className="flex items-center gap-2">Cancel all imports</DialogTitle>
           </DialogHeader>
-          <div className="mx-4">Would you like to cancel all ongoing uploads?</div>
+          <div className="mx-4">Would you like to cancel all ongoing imports?</div>
           <DialogFooter className="sm:justify-end">
             <DialogClose asChild>
               <Button variant="primary">Continue Imports</Button>
