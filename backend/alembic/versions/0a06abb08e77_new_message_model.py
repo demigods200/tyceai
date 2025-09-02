@@ -1,7 +1,7 @@
 """new message model
 
 Revision ID: 0a06abb08e77
-Revises: 5facae2da40c
+Revises: 414da8006fc7
 Create Date: 2025-07-27 01:52:09.939282
 
 """
@@ -15,7 +15,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "0a06abb08e77"
-down_revision: Union[str, None] = "5facae2da40c"
+down_revision: Union[str, None] = "414da8006fc7"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -27,16 +27,6 @@ export const links: Route.LinksFunction = () => [
     href: "https://fonts.gstatic.com",
     crossOrigin: "anonymous",
   },
-  {
-    // Cambria
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css?family=Cambria:400,700,400italic,700italic",
-  },
-  {
-    // Calibri
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css?family=Calibri:400,700,400italic,700italic",
-  },
   // Poppins
   {
     rel: "stylesheet",

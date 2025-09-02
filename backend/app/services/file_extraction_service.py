@@ -42,7 +42,6 @@ class FileExtraction:
             format_options=format_options_config,
         )
         for format in self.allowed_formats:
-            logger.info(f"Initializing pipeline for format: {format}")
             self.doc_converter.initialize_pipeline(format)
 
         self.num_chunk_sentences = num_chunk_sentences

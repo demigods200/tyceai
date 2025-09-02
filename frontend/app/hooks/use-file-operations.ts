@@ -1,10 +1,4 @@
-import {
-  createKnowledgeBaseFolder,
-  deleteDocumentById,
-  S3FolderExtensions,
-  TyceFile,
-  uploadToKnowledgeBase,
-} from "@/services/allServices"
+import { createKnowledgeBaseFolder, S3FolderExtensions, TyceFile, uploadToKnowledgeBase } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
@@ -64,12 +58,21 @@ export function useFileOperations(path: string[]) {
     if (!silent) {
       setUploadProgress((prev) => [
         ...prev,
-        ...validFiles.map((file) => ({
-          name: file.name,
-          progress: 0,
-          size: file.size,
-          path: currentPath,
-        })),
+        ...validFiles.map((file) => {
+          let relativePath
+          if ((file as any).webkitRelativePath) {
+            relativePath = (file as any).webkitRelativePath.split("/").slice(1, -1).join("/")
+          } else if ((file as any).path) {
+            relativePath = (file as any).path.split("/").slice(1, -1).join("/")
+          }
+          return {
+            name: file.name,
+            progress: 0,
+            size: file.size,
+            path: currentPath,
+            relativePath,
+          }
+        }),
       ])
     }
     let filesUploaded = 0
@@ -123,8 +126,6 @@ export function useFileOperations(path: string[]) {
                 ),
               )
             }
-
-            console.log("successfully converted docx to tyce format", fileToUpload)
           } catch (conversionError) {
             throw new Error(
               `Failed to convert DOCX file "${file.name}" to Tyce format. ${conversionError instanceof Error ? conversionError.message : "Unknown conversion error"}`,
@@ -135,7 +136,6 @@ export function useFileOperations(path: string[]) {
         await uploadToKnowledgeBase(fileToUpload, pathToUpload, progressHandler)
         filesUploaded += 1
       } catch (error) {
-        setUploadProgress((prev) => prev.filter((f) => f.name !== file.name))
         if (error instanceof Error) {
           let description = error.message
 
@@ -149,16 +149,22 @@ export function useFileOperations(path: string[]) {
               }
             }
           }
+
+          description ||= "There was an error uploading your file."
+          setUploadProgress((prev) =>
+            prev.map((f) => (f.name === file.name ? { ...f, error: new Error(description) } : f)),
+          )
+
           toast.error("Upload failed", {
-            description: description || "There was an error uploading your file.",
+            description,
             dismissible: true,
           })
         }
       }
     }
     if (filesUploaded > 0) {
-      queryClient.invalidateQueries({ queryKey: ["files", path] })
-      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
   }
 
@@ -166,18 +172,23 @@ export function useFileOperations(path: string[]) {
     try {
       const files = queryClient.getQueryData<S3File[]>(["files", path])!
       const filesToDelete = files.filter((file) => file.documentId && documentIds.includes(file.documentId))
-      for (const fileToDelete of filesToDelete) {
-        const response = await deleteDocumentById(fileToDelete.documentId)
-        if (!response.ok) throw new Error("Failed to delete file")
-        if (callback) {
-          callback(fileToDelete.documentId)
-        }
+
+      const response = await apiClient.post("kb-document/bulk", {
+        json: { operation: "delete", document_ids: documentIds },
+      })
+
+      if (response.ok) {
         queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
-          files.filter((file) => file.documentId !== fileToDelete.documentId),
+          files.filter((file) => !documentIds.includes(file.documentId)),
         )
         await queryClient.invalidateQueries({
           queryKey: ["documents", "list"],
         })
+        for (const fileToDelete of filesToDelete) {
+          if (callback) {
+            callback(fileToDelete.documentId)
+          }
+        }
       }
 
       const fileNamesToDelete = filesToDelete.map((file) => file.name)

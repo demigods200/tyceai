@@ -1,7 +1,8 @@
 import logging
 from typing import TYPE_CHECKING, Literal, cast, override
 
-from lxml.objectify import ObjectifiedElement
+from langcodes import Language, data_dicts
+from logfire import no_auto_trace
 
 from app.models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
 from app.models.tiptap.node import (
@@ -91,6 +92,7 @@ class body(WordNSElement):
         return page
 
 
+@no_auto_trace
 @word_element
 class p(WordNSElement):
     """
@@ -140,6 +142,7 @@ class p(WordNSElement):
         return node
 
 
+@no_auto_trace
 @word_element("pPr")
 class pPr(WordNSElement):
     """
@@ -273,9 +276,10 @@ class pPr(WordNSElement):
             line = self.spacing.attrib.get(f"{{{w}}}line")
             line_rule = self.spacing.attrib.get(f"{{{w}}}lineRule", "auto")
             if not line:
-                return None
+                return 1
             if line_rule == "auto":
                 return round(float(line) / 240, 2)
+        return 1
 
     @property
     def list(self):
@@ -629,6 +633,7 @@ class numPr(WordNSElement):
         return int(num_id)
 
 
+@no_auto_trace
 @word_element
 class r(WordNSElement):
     """
@@ -678,6 +683,7 @@ class r(WordNSElement):
         return content
 
 
+@no_auto_trace
 @word_element
 class hyperlink(WordNSElement):
     """
@@ -697,6 +703,7 @@ class hyperlink(WordNSElement):
         return content
 
 
+@no_auto_trace
 @word_element
 class rPr(WordNSElement):
     """
@@ -755,10 +762,17 @@ class rPr(WordNSElement):
         return False
 
     @override
-    def to_tiptap(self, context: "DocumentContext"):
+    def to_tiptap(self, context: "DocumentContext") -> TextStyle:
         fontFamily = self.family
         if context.theme is not None and fontFamily:
-            fontFamily = context.theme.font.get_theme_font(fontFamily)
+            script = None
+            lang_code = None
+            if hasattr(self, "lang"):
+                lang_code = self.lang.attrib.get(f"{{{w}}}bidi", "")
+                if lang_code:
+                    if language := Language.get(lang_code).language:
+                        script = data_dicts.DEFAULT_SCRIPTS.get(language)
+            fontFamily = context.theme.font.get_theme_font(fontFamily, script)
 
         text_style = TextStyle(
             attrs=TextStyle.Attrs(
@@ -772,8 +786,13 @@ class rPr(WordNSElement):
                 context.merge_styles = False
                 default_text_attrs = context.styles.run_defaults.to_tiptap(context)
                 context.merge_styles = True
+                if not text_style.attrs.fontSize and not default_text_attrs.attrs.fontSize:
+                    text_style.attrs.fontSize = 10
                 default_text_attrs.attrs.merge_with(text_style.attrs)
                 return default_text_attrs
+            else:
+                if not text_style.attrs.fontSize:
+                    text_style.attrs.fontSize = 10
         return text_style
 
     @property

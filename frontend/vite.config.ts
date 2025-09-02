@@ -20,7 +20,7 @@ export default defineConfig((config) => ({
     allowedHosts: [".tyce.ai"],
   },
   ssr: {
-    noExternal: ["html-diff-ts"],
+    noExternal: ["html-diff-ts", "streamdown"],
   },
   plugins: [
     tailwindcss(),

@@ -40,8 +40,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
-  const { createFolder, uploadProgress, handleFileUpload, handleDelete, resetFileProgress } =
-    useFileOperations(currentPath)
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
@@ -183,11 +182,7 @@ export default function FileManager() {
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />
-        <UploadProgress
-          fileProgress={uploadProgress}
-          resetUploadProgress={resetFileProgress}
-          handleDelete={handleDelete}
-        />
+        <UploadProgress fileProgress={uploadProgress} resetUploadProgress={resetFileProgress} />
       </div>
     </div>
   )

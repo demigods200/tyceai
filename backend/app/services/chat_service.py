@@ -18,7 +18,9 @@ from litellm import CustomStreamWrapper, acompletion
 from lxml import etree, html
 from openai.types.chat import ChatCompletionMessageParam
 from pydantic_ai import BinaryContent, format_as_xml
-from pydantic_ai.messages import ModelMessagesTypeAdapter, UserContent
+from pydantic_ai.direct import model_request
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
+from pydantic_ai.models.openai import OpenAIResponsesModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -532,62 +534,47 @@ class ChatService:
             tool_call_id=message.get("tool_call_id", ""),
         )
 
-    async def generate_and_save_chat_title(
-        self, chat_id: str, user_content: str, assistant_message: dict[str, Any]
-    ) -> None:
+    async def generate_and_save_chat_title(self, chat_id: str) -> None:
         """Generates a title based on the initial user and assistant messages and saves it."""
         try:
-            assistant_content_summary = ""
-            if assistant_message.get("content"):
-                assistant_content_summary = assistant_message["content"][:1000]
-            elif assistant_message.get("tool_calls"):
-                tool_name = assistant_message["tool_calls"][0]["function"]["name"]
-                assistant_content_summary = f"Assistant initiated tool: {tool_name} with arguments: {assistant_message['tool_calls'][0]['function']['arguments']}"
-            else:
-                logger.warning("No assistant message content or tool calls found. Title generation incorrect.")
-
-            prompt = f"""Based on the start of the conversation below, generate a concise title with the following requirements:
-- max 5 words long
-- max 30 characters long
-- plain text
-- no quotes
-- no markdown
-
-User message: {user_content[:1000]}
-Assistant message: {assistant_content_summary}
-
-Title:"""
-
-            title_completion_metadata = {
-                "credit_used_id": str(self.credit_used_id) if self.credit_used_id else None,
-                "user_id": self.current_user.id,
-                "purpose": UsagePurpose.title,
-            }
-
-            title_response = await acompletion(
-                model="gpt-4o-mini",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.4,
-                stream=False,
-                metadata=title_completion_metadata,
-            )
-            generated_title = title_response.choices[0].message.content.strip()
-
-            if not generated_title:
-                logger.warning(f"Title generation resulted in empty string for chat_id: {chat_id}")
-                return
-
-            # Save the title to the database
             async with self.session_maker() as session:
-                chat = await session.get(Chat, chat_id)
-                if chat and not chat.name:
-                    chat.name = generated_title
-                    await session.commit()
-                    logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {generated_title}")
-                elif chat and chat.name:
-                    logger.warning(f"Chat {chat_id} already has a title, skipping update.")
+                chat = await session.get(
+                    Chat, chat_id, options=[joinedload(Chat.messages)]
+                )  # pyright: ignore[reportArgumentType]
+                if not chat or chat.name:
+                    return
+
+                messages = self.prepare_message_history(chat.messages, skip_attachment=True)
+
+                prompt = dedent(
+                    """
+                Based on the conversation above, generate a concise title with the following requirements:
+                - Max 5 words long
+                - Max 30 characters long
+                - Plain Text
+                - No Quotes
+                - No Markdown
+
+                MUST respond with generated title. DO NOT output anything else.
+                """
+                ).strip()
+
+                messages.append(ModelRequest.user_text_prompt(prompt))
+
+                result = await model_request(OpenAIResponsesModel("gpt-4.1-mini"), messages)
+
+                if isinstance(result.parts[0], TextPart):
+                    title = result.parts[0].content
                 else:
-                    logger.warning(f"Chat {chat_id} not found during title saving.")
+                    title = None
+
+                if not title:
+                    logger.info(f"Title generation resulted in empty string for chat_id: {chat_id}")
+                    return
+
+                chat.name = title
+                await session.commit()
+                logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {title}")
 
         except Exception as e:
             # Don't raise an error here, failure here shouldn't break the chat flow
@@ -713,14 +700,14 @@ Title:"""
         user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
         user_content.append("")
 
+        if context:
+            user_content.append(context)
+
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
                     urls.append(key)
                 user_content.extend(self.attachments_to_content(urls))
-
-        if context:
-            user_content.append(context)
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
@@ -730,7 +717,7 @@ Title:"""
             user_content.append(inline_context)
         return user_content
 
-    def prepare_message_history(self, messages: Sequence[Message]):
+    def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
         message_history: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
         for row in reversed(messages):
             if row.kind != "request":
@@ -740,7 +727,7 @@ Title:"""
                 if part.get("part_kind") == "user-prompt":
                     if type(part["content"]) is str:  # pyright: ignore[reportAny]
                         part["content"] = [part["content"]]
-                    if row.attachments_processed:
+                    if row.attachments_processed and not skip_attachment:
                         for urls in row.attachments_processed.values():
                             content = self.attachments_to_content(urls)
                             part["content"].extend(  # pyright: ignore[reportUnusedCallResult]
@@ -748,7 +735,5 @@ Title:"""
                                     lambda x: x if type(x) is str else asdict(x), content
                                 )  # pyright: ignore[reportArgumentType]
                             )
-            row = row.__dict__
-            row.pop("_sa_instance_state")
-            message_history.append(row)
+            message_history.append(to_jsonable_dict(row))
         return ModelMessagesTypeAdapter.validate_python(message_history[::-1])

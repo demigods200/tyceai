@@ -164,7 +164,7 @@ content_prompt = """
 # Rules
 
 - Always generate relevant and complete HTML content based on the `operation_type`.
-- When filling templates or documents, always return the fully rendered and complete document. Do not summarize or omit any content.
+- When filling templates or documents, Do not summarize or omit any content.
 - If a provided template is poorly formatted, reformat it according to the current style and layout guidelines.
 - Do not generate empty paragraph tags or any tags without content.
 - Avoid outputting poorly formatted or unstyled content.
@@ -183,6 +183,8 @@ content_prompt = """
 - If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
 - Use `margin-top` and `margin-bottom` for spacing instead of empty or multiple line tags.
 - Space the document clearly and consistently using sensible spacing guidelines.
+- NEVER output JSON in content; Always use html.
+- DO NOT output anything other than HTML.
 """
 
 node_id_prompt = """
