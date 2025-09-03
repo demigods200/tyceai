@@ -118,7 +118,7 @@ function FileStatus({ file }: { file: ImportProgress }) {
             ? file.total_files.length > 1
               ? isLoading || failedFiles.length === 0
                 ? `${file.imported_files.length} / ${file.total_files.length}`
-                : `${failedFiles.length} files failed`
+                : `${failedFiles.length} file${failedFiles.length > 1 ? "s" : ""} failed`
               : null
             : ext}
         </span>
