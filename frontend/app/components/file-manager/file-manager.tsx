@@ -17,7 +17,6 @@ import {
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router"
-import { toast } from "sonner"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
@@ -40,8 +39,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
-  const { createFolder, uploadProgress, handleFileUpload, handleDelete, resetFileProgress } =
-    useFileOperations(currentPath)
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
