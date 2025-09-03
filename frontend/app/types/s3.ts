@@ -8,6 +8,20 @@ export type S3File = {
   isIngested: boolean | null
 }
 
+export type ImportFile = {
+  file_id: string
+  file_name: string
+  file_path: string
+  mime_type: string
+}
+
+export type ImportProgress = ImportFile & {
+  id: number
+  failed_files: Record<string, string>
+  imported_files: string[]
+  total_files: ImportFile[]
+}
+
 export type UploadProgress = {
   name: string
   progress: number

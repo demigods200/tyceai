@@ -59,9 +59,9 @@ function FolderStatus({ folderName, files = [] }: { folderName: string; files: U
             <IconX className="hidden group-hover:block" />
           </>
         ) : isFailed ? (
-          <IconCircleXFilled className="text-red-500" />
+          <IconX className="text-red-500" />
         ) : (
-          <IconCircleCheckFilled className="text-green-500" />
+          <IconCheck className="text-green-800" />
         )}
       </Button>
     </div>
@@ -101,9 +101,9 @@ function FileStatus({ file }: { file: UploadProgress }) {
             <IconX className="hidden group-hover:block" />
           </>
         ) : isFailed ? (
-          <IconCircleXFilled className="text-red-500" />
+          <IconX className="text-red-500" />
         ) : (
-          <IconCircleCheckFilled className="text-green-500" />
+          <IconCheck className="text-green-800" />
         )}
       </Button>
     </div>

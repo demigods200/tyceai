@@ -1,10 +1,13 @@
 @import "tailwindcss";
 /* Aptos */
 @import "./fonts/aptos/index.css";
+@import "./fonts/calibri/index.css";
+@import "./fonts/cambria/index.css";
 
 @import "tw-animate-css";
 
 @plugin '@tailwindcss/typography';
+@source "../node_modules/streamdown/dist/index.js";
 
 @custom-variant dark (&:is(.dark *));
 

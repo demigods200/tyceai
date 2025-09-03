@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     POSTGRES_PORT: int = 5432
     POSTGRES_DB: str
 
+    DRIVE_FOLDER_DOMAINS: str
+
     # Database configs
     # 100 connections is default in local image, for dev/prod check in DO App Platform
     MAX_DB_CONNECTIONS: int = 100
@@ -61,6 +63,10 @@ class Settings(BaseSettings):
         case_sensitive = True
         env_file = ".env"
         extra = "allow"
+
+    @property
+    def allowed_domain_for_drive_folder(self):
+        return self.DRIVE_FOLDER_DOMAINS.split(",")
 
     @property
     def allowed_origins(self) -> list[str]:
