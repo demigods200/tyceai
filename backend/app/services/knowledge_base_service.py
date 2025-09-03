@@ -64,6 +64,7 @@ class ChunkSearchResult(BaseModel):
     doc_score: float
     summary: str | None
     content: str | None
+    html_content: str | None
     chunk_index: int
     node_ids: list[str] | None = None
 
@@ -425,6 +426,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         embeddings: list[np.ndarray],
         summary: str | None = None,
         node_ids: list[list[str]] | None = None,
+        html_contents: list[str] | None = None,
     ) -> None:
         """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
         async with get_db_session() as session:
@@ -444,11 +446,13 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                             fts_value = fts_result.scalar()
 
                         node_ids_chunk = node_ids[i] if node_ids else None
+                        html_content_chunk = html_contents[i] if html_contents else None
 
                         chunk_rows.append(
                             {
                                 "knowledge_base_document_id": document_id,
                                 "content": content_chunk,
+                                "html_content": html_content_chunk,
                                 "fts": fts_value,
                                 "embedding": embedding_chunk,
                                 "chunk_index": i,
@@ -506,7 +510,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=base64_uris, input_type="image")
-            elif file_ext == "." + TyceFile.Document:
+            elif file_ext == f".{TyceFile.Document}":
                 extracted_html = await self.file_extraction.extract_html(file)
                 extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
 
@@ -536,8 +540,11 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
-            node_ids_to_save = chunks_node_ids if file_ext == "." + TyceFile.Document else None
-            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, node_ids_to_save)
+            node_ids_to_save = chunks_node_ids if file_ext == f".{TyceFile.Document}" else None
+            html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
+            await self._save_chunks(
+                document_id, contextualized_chunks, embeddings, summary, node_ids_to_save, html_chunks_to_save
+            )
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
@@ -898,6 +905,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
             td.doc_score,
             d.summary,
             c.content,
+            c.html_content,
             c.chunk_index,
             c.node_ids
         FROM fused_chunks fc
@@ -965,8 +973,36 @@ I want you to only keep the documents that are relevant to the user's query. Ret
 
         reranked_documents = await self._llm_rerank_documents(documents_with_chunks, query.query_text)
         ranked_documents = reranked_documents[: query.max_num_documents]
+        final_documents = self._replace_with_html_chunks(ranked_documents, documents_with_chunks)
 
-        return SearchKnowledgeBaseResponse(documents=ranked_documents)
+        return SearchKnowledgeBaseResponse(documents=final_documents)
+
+    def _replace_with_html_chunks(
+        self, ranked_documents: list[KnowledgeBaseDocumentResponse], documents_with_chunks: list[dict]
+    ) -> list[KnowledgeBaseDocumentResponse]:
+        """Replace markdown chunks with HTML chunks for Tyce documents after re-ranking."""
+        html_chunks_map = {}
+        for doc in documents_with_chunks:
+            if "html_chunks" in doc:
+                html_chunks_map[doc["id"]] = doc["html_chunks"]
+
+        final_documents = []
+        for ranked_doc in ranked_documents:
+            if ranked_doc.id in html_chunks_map:
+                updated_doc = KnowledgeBaseDocumentResponse(
+                    file_path=ranked_doc.file_path,
+                    id=ranked_doc.id,
+                    score=ranked_doc.score,
+                    file_name=ranked_doc.file_name,
+                    summary=ranked_doc.summary,
+                    chunks=html_chunks_map[ranked_doc.id],  # Replace with HTML chunks for Tyce documents
+                )
+                final_documents.append(updated_doc)
+            else:
+                # Keep original chunks for non-Tyce documents
+                final_documents.append(ranked_doc)
+
+        return final_documents
 
     def _parse_chunk_results(self, chunk_rows: list[ChunkSearchResult]) -> list[dict]:
         """Parse chunk results into documents with chunks. SQL already handles grouping and sorting."""
@@ -988,6 +1024,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                 }
 
             # Add chunk content with chunk_index if it exists (PDF chunks might not have content)
+            # Always use markdown content (row.content) for re-ranking, store HTML separately for tc documents
             if row.content:
                 chunk_with_index = (
                     f"<chunk_index>{row.chunk_index}</chunk_index>\n" f"<chunk_content>{row.content}</chunk_content>"
@@ -995,6 +1032,17 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                 if row.node_ids:
                     chunk_with_index += f"\n<chunk_node_ids>{row.node_ids}</chunk_node_ids>"
                 documents_map[doc_id]["chunks"].append(chunk_with_index)
+
+                if "html_chunks" not in documents_map[doc_id]:
+                    documents_map[doc_id]["html_chunks"] = []
+
+                # Store HTML chunks separately for tc documents to use after re-ranking
+                if row.html_content:
+                    html_chunk_with_index = (
+                        f"<chunk_index>{row.chunk_index}</chunk_index>\n"
+                        f"<chunk_content>\n{row.html_content}\n</chunk_content>"
+                    )
+                    documents_map[doc_id]["html_chunks"].append(html_chunk_with_index)
 
         documents_list = list(documents_map.values())
         return documents_list
