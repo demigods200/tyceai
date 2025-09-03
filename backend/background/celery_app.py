@@ -1,26 +1,15 @@
 from logging import basicConfig
-from typing import Literal
 
 import logfire
 from celery import Celery
 from celery.signals import after_setup_logger
 
-from app.config import Settings
-
-settings = Settings()
-
-
-def build_redis_url(db: Literal[0, 1]):
-    if settings.REDIS_PASSWORD:
-        return f"redis://:{settings.REDIS_PASSWORD}@{settings.REDIS_HOST}:{settings.REDIS_PORT}/{db}"
-    else:
-        return f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/{db}"
-
+from app.config import settings
 
 celery_app = Celery(
     "tyce_worker",
-    broker=settings.CELERY_BROKER_URL or build_redis_url(0),
-    backend=settings.CELERY_RESULT_BACKEND or build_redis_url(1),
+    broker=settings.redis_url,
+    backend=settings.redis_result_url,
 )
 
 celery_app.conf.update(

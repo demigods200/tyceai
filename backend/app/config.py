@@ -63,8 +63,6 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_PASSWORD: str = ""
-    CELERY_BROKER_URL: str = ""
-    CELERY_RESULT_BACKEND: str = ""
 
     class Config:
         case_sensitive = True
@@ -124,6 +122,23 @@ class Settings(BaseSettings):
         db_url = db_url + "?sslmode=require" if self.ENVIRONMENT != "local" else db_url
 
         return db_url
+
+    def _build_redis_url(self, db: Literal[0, 1]) -> str:
+        """Build Redis URL for the specified database number."""
+        if self.REDIS_PASSWORD:
+            return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
+        else:
+            return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
+
+    @property
+    def redis_url(self) -> str:
+        """Get Redis URL for database 0 (broker)."""
+        return self._build_redis_url(0)
+
+    @property
+    def redis_result_url(self) -> str:
+        """Get Redis URL for database 1 (result backend)."""
+        return self._build_redis_url(1)
 
 
 settings = Settings()  # pyright: ignore[reportCallIssue]

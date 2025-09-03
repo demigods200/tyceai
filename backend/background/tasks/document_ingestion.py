@@ -6,7 +6,6 @@ from sqlalchemy import update
 
 from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
-from app.services.knowledge_base_service import KnowledgeBaseService
 from background.celery_app import celery_app
 
 logger = logging.getLogger(__name__)
@@ -23,6 +22,8 @@ def ingest_document_task(self, document_id: str, user_id: str):
     """
     try:
         self.update_state(state="PROGRESS", meta={"progress": 0, "status": "Starting ingestion"})
+
+        from app.services.knowledge_base_service import KnowledgeBaseService
 
         knowledge_base_service = KnowledgeBaseService()
         asyncio.run(knowledge_base_service.ingest_document(document_id, user_id))
