@@ -9,6 +9,7 @@ import { TyceFile } from "@/lib/fileUtils"
 import AIEditNavigation from "./AIEditNavigation"
 import BlankTab from "./blank-tab"
 import FilePreview from "./FilePreview"
+import HighlightSelections from "./HighlightSelections"
 import TiptapEditor from "./TiptapEditor"
 
 export default function Editor() {
@@ -66,6 +67,7 @@ export default function Editor() {
 
   return (
     <div className="flex flex-col h-full relative editor">
+      <HighlightSelections />
       <TiptapEditor />
       <AIEditNavigation />
     </div>

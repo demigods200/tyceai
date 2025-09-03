@@ -1,4 +1,6 @@
+import { useEditorStore } from "@/hooks/use-editor-store"
 import useTabs from "@/hooks/use-tabs"
+import { useTabStore } from "@/stores/tab-store"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
@@ -6,6 +8,7 @@ import { cn } from "@/lib/utils"
 
 export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMarkdown>) {
   const { openById } = useTabs()
+  const setNodeHighlights = useEditorStore(({ setNodeHighlights }) => setNodeHighlights)
 
   return (
     <ReactMarkdown
@@ -23,18 +26,35 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
             const nodeIdsParam = url.searchParams.get("node_ids")
             const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
 
-            console.log("url", url)
-            console.log("id", id)
-            console.log("nodeIds", nodeIds)
-
-            // const id = href.replace("tyce://doc/", "")
             return (
               <a
                 {...aProps}
                 href={href}
                 onClick={(e) => {
                   e.preventDefault()
-                  if (id) openById(id)
+                  if (id) {
+                    openById(id)
+                    if (nodeIds.length > 0) {
+                      console.log("setting nodeIds", nodeIds)
+
+                      let interval = setInterval(() => {
+                        const { editor, documentStatus } = useEditorStore.getState()
+                        const { currentTab } = useTabStore.getState()
+
+                        const isCorrectTab = currentTab?.documentId === id
+
+                        if (!editor || !isCorrectTab || documentStatus?.status !== "loaded") {
+                          return // Keep waiting as document not yet loaded
+                        }
+
+                        // All conditions met - apply highlights and cleanup
+                        clearInterval(interval)
+                        setNodeHighlights(nodeIds)
+                        editor.view.dispatch(editor.state.tr)
+                        console.log("Highlights applied after document loaded")
+                      }, 10)
+                    }
+                  }
                 }}
                 className={cn(
                   "inline-flex items-center px-1.5 py-0.5 rounded-md border border-gray-300 bg-gray-100 text-xs font-medium text-gray-800 hover:bg-gray-200 cursor-pointer",
