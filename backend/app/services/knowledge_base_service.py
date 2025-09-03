@@ -318,7 +318,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
             # Queue the Celery task with a 2-second delay
-            from app.tasks.document_ingestion import ingest_document_task
+            from background.tasks.document_ingestion import ingest_document_task
 
             ingest_document_task.apply_async(
                 args=(document.id, user_id), countdown=2, task_id=f"{document.key}-ingestion"

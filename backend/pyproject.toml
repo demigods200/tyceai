@@ -60,7 +60,6 @@ dependencies = [
     "xlsx2html>=0.6.2",
     "celery[redis]>=5.5.3",
     "redis>=5.0.0",
-    "gevent>=25.8.2",
 ]
 
 [tool.uv.sources]
