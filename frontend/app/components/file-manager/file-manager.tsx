@@ -8,6 +8,7 @@ import {
   IconCaretDownFilled,
   IconChevronsRight,
   IconCloud,
+  IconDots,
   IconFile,
   IconFolder,
   IconHome,
@@ -186,14 +187,37 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
       <Button variant="ghost" size="icon" className="size-9 cursor-pointer" onClick={() => setPath([path.at(0)!])}>
         <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>
-      {path.slice(1).map((part, idx) => (
+      {path.length > 5 && (
+        <>
+          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8">
+                <IconDots />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="flex flex-col max-h-min p-1 w-max rounded-xl" align="start">
+              {path.slice(1, -3).map((part, idx) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="flex-1 p-2 justify-start"
+                  onClick={() => setPath(path.slice(0, idx + 2))}>
+                  {part}
+                </Button>
+              ))}
+            </PopoverContent>
+          </Popover>
+        </>
+      )}
+      {path.slice(path.length > 5 ? -3 : 1).map((part, idx) => (
         <Fragment key={part}>
           <IconChevronsRight className="size-6 stroke-[1.5]" />
           <Button
             variant="link"
             size="sm"
             className="font-semibold text-base w-min px-0"
-            onClick={() => setPath(path.slice(0, idx + 2))}>
+            onClick={() => setPath(path.slice(0, path.length > 5 ? path.length - 2 + idx : idx + 2))}>
             {part}
           </Button>
         </Fragment>

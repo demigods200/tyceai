@@ -1,16 +1,10 @@
-import {
-  createKnowledgeBaseFolder,
-  deleteDocumentById,
-  S3FolderExtensions,
-  uploadToKnowledgeBase,
-} from "@/services/allServices"
+import { createKnowledgeBaseFolder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import { toast } from "sonner"
 
-import { validateFiles } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[]) {
@@ -40,7 +34,7 @@ export function useFileOperations(path: string[]) {
         ...validFiles.map(([id, file]) => {
           let relativePath
           if ((file as any).webkitRelativePath) {
-            relativePath = (file as any).webkitRelativePath.split("/").slice(1, -1).join("/")
+            relativePath = (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
           } else if ((file as any).path) {
             relativePath = (file as any).path.split("/").slice(1, -1).join("/")
           }
@@ -83,7 +77,7 @@ export function useFileOperations(path: string[]) {
         }
         // For drag & drop
         else if ((file as any).path) {
-          extraPath = (file as any).path.split("/").slice(0, -1).join("/")
+          extraPath = (file as any).path.split("/").slice(1, -1).join("/")
         }
 
         const pathToUpload = currentPath + (extraPath ? "/" + extraPath : "")
@@ -109,6 +103,26 @@ export function useFileOperations(path: string[]) {
         }
       }
     }
+
+    const folders = Array.from(files).map((file) => {
+      // For folder uploads (webkitdirectory)
+      if ((file as any).webkitRelativePath) {
+        // Extract folder path: "my-folder/subfolder/file.txt" → "my-folder/subfolder"
+        return (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
+      }
+      // For drag & drop
+      else if ((file as any).path) {
+        return (file as any).path.split("/").slice(1, -1).join("/")
+      }
+      return undefined
+    })
+
+    // sequentially create folders
+    const uniqueFolders = [...new Set(folders)]
+    for (const folder of uniqueFolders) {
+      await createKnowledgeBaseFolder([...path, folder].join("/"), true)
+    }
+    await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
     await Promise.all(validFiles.map(([id, file]) => upload(id, file)))
 

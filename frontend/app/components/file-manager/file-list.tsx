@@ -231,7 +231,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                   <div className="place-items-center flex align-center gap-6 @container">
                     <div
                       className={cn(
-                        "size-12 flex items-center justify-center rounded-md [&_svg]:size-5",
+                        "size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5",
                         file.isFolder ? "[&_svg]:text-primary bg-[#EAF2FF]" : "[&_svg]:text-[#9747FF] bg-[#E7DDFF]",
                       )}>
                       {file.path === docxPath ? (
