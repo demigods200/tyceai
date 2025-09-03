@@ -29,25 +29,15 @@ export function useFileOperations(path: string[]) {
   const handleFileUpload = async (files: FileList | File[], path: string[], silent = false) => {
     if (!files.length) return
 
-    let { validFiles, hasInvalidFiles } = validateFiles(files, path.at(0)!)
-
-    if (hasInvalidFiles) {
-      const allowedExtensions = S3FolderExtensions[path.at(0)!] || []
-      toast.error("Invalid file type", {
-        description: `Only ${allowedExtensions.map((ext) => `.${ext}`).join(", ")} files are allowed.`,
-        dismissible: true,
-      })
-    }
-
-    if (validFiles.length === 0) return
-
     const currentPath = path.join("/")
+
+    const validFiles = Array.from(files).map((file) => [crypto.randomUUID(), file] as const)
 
     // Initialize progress for all files to 0
     if (!silent) {
       setUploadProgress((prev) => [
         ...prev,
-        ...validFiles.map((file) => {
+        ...validFiles.map(([id, file]) => {
           let relativePath
           if ((file as any).webkitRelativePath) {
             relativePath = (file as any).webkitRelativePath.split("/").slice(1, -1).join("/")
@@ -55,6 +45,7 @@ export function useFileOperations(path: string[]) {
             relativePath = (file as any).path.split("/").slice(1, -1).join("/")
           }
           return {
+            id,
             name: file.name,
             progress: 0,
             size: file.size,
@@ -66,24 +57,22 @@ export function useFileOperations(path: string[]) {
     }
     let filesUploaded = 0
 
-    let progressHandler = undefined
+    const progressHandler = silent
+      ? undefined
+      : (fileName: string, attrs: Partial<UploadProgress>) => {
+          setUploadProgress((prev) =>
+            prev.map((f) =>
+              f.name === fileName
+                ? {
+                    ...f,
+                    ...attrs,
+                  }
+                : f,
+            ),
+          )
+        }
 
-    if (!silent) {
-      progressHandler = (fileName: string, attrs: Partial<UploadProgress>) => {
-        setUploadProgress((prev) =>
-          prev.map((f) =>
-            f.name === fileName
-              ? {
-                  ...f,
-                  ...attrs,
-                }
-              : f,
-          ),
-        )
-      }
-    }
-
-    for (const file of validFiles) {
+    async function upload(id: string, file: File) {
       try {
         let extraPath: string = "" // to preserve folder structure when uploading
 
@@ -116,17 +105,13 @@ export function useFileOperations(path: string[]) {
           }
 
           description ||= "There was an error uploading your file."
-          setUploadProgress((prev) =>
-            prev.map((f) => (f.name === file.name ? { ...f, error: new Error(description) } : f)),
-          )
-
-          toast.error("Upload failed", {
-            description,
-            dismissible: true,
-          })
+          setUploadProgress((prev) => prev.map((f) => (f.id === id ? { ...f, error: new Error(description) } : f)))
         }
       }
     }
+
+    await Promise.all(validFiles.map(([id, file]) => upload(id, file)))
+
     if (filesUploaded > 0) {
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
