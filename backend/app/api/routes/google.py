@@ -80,6 +80,7 @@ async def handle_auth_callback(
         host = "https://" + host
     url = f"{host}/google/callback"
     credentials = drive_service.get_credentials_from_code(code, url)
+    await session.execute(delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id))
     creds = GoogleDriveCreds(
         access_token=credentials.token,
         refresh_token=credentials.refresh_token,
