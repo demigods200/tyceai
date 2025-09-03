@@ -17,7 +17,6 @@ import {
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router"
-import { toast } from "sonner"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
@@ -40,8 +39,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
-  const { createFolder, uploadProgress, handleFileUpload, handleDelete, resetFileProgress } =
-    useFileOperations(currentPath)
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
@@ -156,19 +154,12 @@ export default function FileManager() {
                 navigate(pathname, { replace: true })
               }}
               onPick={async (files) => {
-                const largeFiles = files.filter((file) => file.sizeBytes >= 1_00_00_000) // 10MB
-                for (const largeFile of largeFiles) {
-                  toast.error(`${largeFile.name} Cannot be imported`, {
-                    description: "Maximum allowed file size is 10MB",
-                  })
-                }
-                const filesToImport = files
-                  .filter((file) => file.sizeBytes < 1_00_00_000) // 10MB
-                  .map((file) => ({
-                    file_id: file.id,
-                    mime_type: file.mimeType,
-                    path: [...currentPath, file.name].join("/"),
-                  }))
+                const filesToImport = files.map((file) => ({
+                  file_id: file.id,
+                  file_name: file.name,
+                  file_path: currentPath.join("/"),
+                  mime_type: file.mimeType,
+                }))
                 await apiClient.post("google/files/import", { json: filesToImport })
                 await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
                 await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })

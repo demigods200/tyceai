@@ -80,6 +80,7 @@ async def handle_auth_callback(
         host = "https://" + host
     url = f"{host}/google/callback"
     credentials = drive_service.get_credentials_from_code(code, url)
+    await session.execute(delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id))
     creds = GoogleDriveCreds(
         access_token=credentials.token,
         refresh_token=credentials.refresh_token,
@@ -111,35 +112,37 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 
 @router.post("/files/import")
 async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
-    _ = await clear_progress(session, current_user)
-
     for file in files:
         if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
             ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
-            file.path += ext
+            file.file_name += ext
 
-    stmt = insert(FileImportProgress).values(
-        [
-            {
-                "file_id": file.file_id,
-                "file_name": file.path.split("/")[-1],
-                "user_id": current_user.id,
-                "mime_type": file.mime_type,
-                "total_files": 1,
-            }
-            for file in files
-        ]
+    stmt = (
+        insert(FileImportProgress)
+        .values(
+            [
+                {
+                    "file_id": file.file_id,
+                    "file_name": file.file_name,
+                    "file_path": file.file_path,
+                    "mime_type": file.mime_type,
+                    "user_id": current_user.id,
+                    "total_files": [file.model_dump()],
+                }
+                for file in files
+            ]
+        )
+        .returning(FileImportProgress.id)
     )
-    _ = await session.execute(stmt)
 
-    _ = scheduler.add_job(
-        import_drive_job, args=(current_user.id, files), misfire_grace_time=None
-    )  # pyright: ignore[reportUnknownMemberType]
+    results = await session.scalars(stmt)
+
+    _ = scheduler.add_job(import_drive_job, args=(current_user.id, list(results.all())))
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
-def import_drive_job(current_user_id: str, files: list[ImportedFile]):
-    asyncio.run(import_from_drive(current_user_id, files))
+def import_drive_job(current_user_id: str, import_progress_ids: list[int]):
+    asyncio.run(import_from_drive(current_user_id, import_progress_ids))
 
 
 @router.post("/files/download")
@@ -166,7 +169,9 @@ async def import_progress(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: SupabaseUser,
 ):
-    stmt = select(FileImportProgress).where(FileImportProgress.user_id == current_user.id)
+    stmt = select(FileImportProgress).where(
+        FileImportProgress.user_id == current_user.id, FileImportProgress.status != "canceled"
+    )
     progress = await session.scalars(stmt)
     return [*progress.all()]
 
@@ -176,9 +181,12 @@ async def clear_progress(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: SupabaseUser,
 ):
-    stmt = delete(FileImportProgress).where(
-        FileImportProgress.imported_files + FileImportProgress.failed_files == FileImportProgress.total_files,
-        FileImportProgress.user_id == current_user.id,
-    )
-    _ = await session.execute(stmt)
+    stmt = select(FileImportProgress).where(FileImportProgress.user_id == current_user.id)
+    results = await session.scalars(stmt)
+    for result in results.all():
+        if len(result.imported_files) + len(result.failed_files.keys()) == len(result.total_files):
+            await session.delete(result)
+        else:
+            result.status = "canceled"
+    await session.commit()
     return True

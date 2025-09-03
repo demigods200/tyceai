@@ -283,8 +283,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         actual_filename = Path(file.filename).name
 
         if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS.value):
-            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS.value)
-            raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
+            raise HTTPException(status_code=400, detail="Unsupported file format")
 
         try:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
