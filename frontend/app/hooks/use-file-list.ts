@@ -8,7 +8,11 @@ import { toast } from "sonner"
 import dayjs from "@/lib/dayjs"
 
 function sorter(sort: { [k: string]: "asc" | "desc" }) {
-  return (files: S3File[] = []) => {
+  return (files?: S3File[]) => {
+    if (!files) {
+      return files
+    }
+
     return files.sort((a, b) => {
       // Prioritize folders over files
       if (a.isFolder && !b.isFolder) {
@@ -57,11 +61,7 @@ export function useFileList({
   const pathname = location.pathname
   const queryClient = useQueryClient()
 
-  const {
-    data: files = [],
-    error,
-    isFetching,
-  } = useQuery({
+  const { data, error, isFetching, isRefetching } = useQuery({
     queryKey: ["files", path],
     queryFn: async () => {
       try {
@@ -118,8 +118,8 @@ export function useFileList({
   }, [sort])
 
   return {
-    files,
+    files: data ?? [],
     error,
-    isLoading: isFetching && !files.length,
+    isLoading: isFetching && !isRefetching,
   }
 }
