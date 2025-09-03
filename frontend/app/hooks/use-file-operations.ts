@@ -120,7 +120,9 @@ export function useFileOperations(path: string[]) {
     // sequentially create folders
     const uniqueFolders = [...new Set(folders)]
     for (const folder of uniqueFolders) {
-      await createKnowledgeBaseFolder([...path, folder].join("/"), true)
+      if (folder) {
+        await createKnowledgeBaseFolder([...path, folder].join("/"), true)
+      }
     }
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
