@@ -126,7 +126,11 @@ export function useFileOperations(path: string[]) {
     }
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
-    await Promise.all(validFiles.map(([id, file]) => upload(id, file)))
+    const CONCURRENT_FILES = 5
+    for (let idx = 0; idx < validFiles.length; idx += CONCURRENT_FILES) {
+      const batch = validFiles.slice(idx, idx + CONCURRENT_FILES)
+      await Promise.all(batch.map(([id, file]) => upload(id, file)))
+    }
 
     if (filesUploaded > 0) {
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
