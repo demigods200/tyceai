@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { listDocumentsByPath } from "@/services/allServices"
-import type { S3File } from "@/types/s3"
+import type { ImportProgress, S3File } from "@/types/s3"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
@@ -8,7 +8,11 @@ import { toast } from "sonner"
 import dayjs from "@/lib/dayjs"
 
 function sorter(sort: { [k: string]: "asc" | "desc" }) {
-  return (files: S3File[] = []) => {
+  return (files?: S3File[]) => {
+    if (!files) {
+      return files
+    }
+
     return files.sort((a, b) => {
       // Prioritize folders over files
       if (a.isFolder && !b.isFolder) {
@@ -57,11 +61,7 @@ export function useFileList({
   const pathname = location.pathname
   const queryClient = useQueryClient()
 
-  const {
-    data: files = [],
-    error,
-    isFetching,
-  } = useQuery({
+  const { data, error, isFetching, isRefetching } = useQuery({
     queryKey: ["files", path],
     queryFn: async () => {
       try {
@@ -94,10 +94,13 @@ export function useFileList({
         return false
       }
 
-      const state = queryClient.getQueryState<Record<string, number>[]>(["import", "progress"])
+      const state = queryClient.getQueryState<ImportProgress[]>(["import", "progress"])
 
       const importingFiles =
-        state?.data?.filter((file) => file.failed_files + file.imported_files !== file.total_files) ?? []
+        state?.data?.filter(
+          (file) => Object.keys(file.failed_files).length + file.imported_files.length !== file.total_files.length,
+        ) ?? []
+
       if (importingFiles.length) {
         return 2000
       }
@@ -115,8 +118,8 @@ export function useFileList({
   }, [sort])
 
   return {
-    files,
+    files: data ?? [],
     error,
-    isLoading: isFetching && !files.length,
+    isLoading: isFetching && !isRefetching,
   }
 }

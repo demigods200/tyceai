@@ -56,7 +56,7 @@ const tiptapExtensions = [
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
-  NodeHighlight,
+  // NodeHighlight,
   Highlight,
   Superscript,
   Subscript,

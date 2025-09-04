@@ -51,7 +51,7 @@ const DialogHeader = ({ className, children, ...props }: React.HTMLAttributes<HT
     <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props}>
       {children}
     </div>
-    <DialogPrimitive.Close className="rounded-xs opacity-70 ring-offset-white transition-opacity hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-neutral-950 focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-neutral-100 data-[state=open]:text-neutral-500 dark:ring-offset-neutral-950 dark:focus:ring-neutral-300 dark:data-[state=open]:bg-neutral-800 dark:data-[state=open]:text-neutral-400">
+    <DialogPrimitive.Close className="rounded-xs opacity-70 ring-offset-white transition-opacity hover:opacity-100 focus:focus-visible:outline-hidden focus:focus-visible:ring-2 focus:focus-visible:ring-neutral-950 focus:focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-neutral-100 data-[state=open]:text-neutral-500 dark:ring-offset-neutral-950 dark:focus:ring-neutral-300 dark:data-[state=open]:bg-neutral-800 dark:data-[state=open]:text-neutral-400">
       <IconX className="h-6 w-6" />
       <span className="sr-only">Close</span>
     </DialogPrimitive.Close>

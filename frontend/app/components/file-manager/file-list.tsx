@@ -165,109 +165,113 @@ export default function FileList({ path, selection, setSelection }: Props) {
 
           {/* Table Rows */}
           {!isLoading &&
-            files.map((file, i) => (
-              <div
-                role="listitem"
-                aria-description={file.name}
-                key={file.documentId}
-                className={cn(
-                  "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
-                  selection?.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
-                )}
-                onDoubleClick={async (e) => {
-                  e.preventDefault()
-                  if (e.metaKey || e.shiftKey || e.ctrlKey) {
-                    return
-                  }
-                  if (file.isFolder) {
-                    setSelection?.([])
-                    navigate("/files/" + path.slice(1).concat([file.name]).join("/"))
-                  } else if (file.name.endsWith(".docx")) {
-                    openDocxFile({ documentId: file.documentId, filePath: file.path })
-                  } else {
-                    openById(file.documentId)
-                  }
-                }}
-                onClick={(e) => {
-                  e.preventDefault()
-                  if (!selection || !setSelection) {
-                    return
-                  }
-                  if (!e.shiftKey && !e.metaKey) {
-                    if (selection.includes(file.documentId)) {
-                      removeFromSelected(file.documentId)
-                    } else {
-                      setSelection([file.documentId])
-                    }
-                  }
-                  if (e.metaKey) {
-                    if (selection.includes(file.documentId)) {
-                      removeFromSelected(file.documentId)
-                    } else {
-                      setSelection((oldFiles) => oldFiles.concat([file.documentId]))
-                    }
-                  }
-                  if (e.shiftKey) {
-                    const lastSelectedFile = selection.at(-1)
-                    if (lastSelectedFile) {
-                      setSelection((oldFiles) => {
-                        const index = files.findIndex((file) => file.documentId === lastSelectedFile)
-                        let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
-                        fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
-                        return oldFiles.concat(fileSlice.map((file) => file.documentId))
-                      })
-                    } else {
-                      setSelection([file.documentId])
-                    }
-                  }
-                }}>
-                <div className="place-items-center flex align-center gap-6 @container">
-                  <Button
-                    size="icon"
-                    variant="secondary"
-                    className={cn(
-                      "rounded-lg min-w-12 [&_svg]:size-5 pointer-events-none",
-                      file.isFolder
-                        ? "[&_svg]:text-primary! bg-[#EAF2FF] hover:bg-[#EAF2FF]"
-                        : "[&_svg]:text-[#9747FF]! bg-[#E7DDFF] hover:bg-[#E7DDFF]",
-                    )}>
-                    {file.path === docxPath ? (
-                      <IconLoader2 className="animate-spin" />
-                    ) : file.isFolder ? (
-                      <IconFolder />
-                    ) : (
-                      <FileTypeIcon name={file.name} />
-                    )}
-                  </Button>
-                  <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
-                    {file.name}
-                  </span>
-                </div>
+            files.map((file, i, files) => {
+              const isSelected = selection?.includes(file.documentId)
+              const isPrevSelected = selection?.includes(files.at(i - 1)?.documentId ?? "") && i > 0
+              const isNextSelected = selection?.includes(files.at(i + 1)?.documentId ?? "") && i < files.length - 1
 
-                <div className="text-[#08091B]">
-                  <Tooltip>
-                    <TooltipTrigger className="cursor-pointer">
-                      {!file.isFolder && dayjs().to(file.uploadDate)}
-                    </TooltipTrigger>
-                    <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
-                  </Tooltip>
-                </div>
-
-                <div className="flex gap-2 items-center">
-                  {file.isIngested === false ? (
-                    <Tooltip>
-                      <TooltipTrigger className="[&_svg]:size-5">
-                        <IconRefresh className="animate-spin direction-reverse" />
-                      </TooltipTrigger>
-                      <TooltipContent>Indexing file for search...</TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    <span className="size-5 px-2.5" />
+              return (
+                <div
+                  role="listitem"
+                  aria-description={file.name}
+                  key={file.documentId}
+                  className={cn(
+                    "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
+                    isSelected ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                    isSelected && isPrevSelected && "rounded-t-none",
+                    isSelected && isNextSelected && "rounded-b-none",
                   )}
-                  <FileActions file={file} path={path} onDelete={removeFromSelected} />
+                  onDoubleClick={async (e) => {
+                    e.preventDefault()
+                    if (e.metaKey || e.shiftKey || e.ctrlKey) {
+                      return
+                    }
+                    if (file.isFolder) {
+                      setSelection?.([])
+                      navigate("/files/" + path.slice(1).concat([file.name]).join("/"))
+                    } else if (file.name.endsWith(".docx")) {
+                      openDocxFile({ documentId: file.documentId, filePath: file.path })
+                    } else {
+                      openById(file.documentId)
+                    }
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    if (!selection || !setSelection) {
+                      return
+                    }
+                    if (!e.shiftKey && !e.metaKey) {
+                      if (selection.includes(file.documentId)) {
+                        removeFromSelected(file.documentId)
+                      } else {
+                        setSelection([file.documentId])
+                      }
+                    }
+                    if (e.metaKey) {
+                      if (selection.includes(file.documentId)) {
+                        removeFromSelected(file.documentId)
+                      } else {
+                        setSelection((oldFiles) => oldFiles.concat([file.documentId]))
+                      }
+                    }
+                    if (e.shiftKey) {
+                      const lastSelectedFile = selection.at(-1)
+                      if (lastSelectedFile) {
+                        setSelection((oldFiles) => {
+                          const index = files.findIndex((file) => file.documentId === lastSelectedFile)
+                          let fileSlice = index > i ? files.slice(i, index + 1) : files.slice(index, i + 1).reverse()
+                          fileSlice = fileSlice.filter((file) => !oldFiles.includes(file.documentId))
+                          return oldFiles.concat(fileSlice.map((file) => file.documentId))
+                        })
+                      } else {
+                        setSelection([file.documentId])
+                      }
+                    }
+                  }}>
+                  <div className="place-items-center flex align-center gap-6 @container">
+                    <div
+                      className={cn(
+                        "size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5",
+                        file.isFolder ? "[&_svg]:text-primary bg-[#EAF2FF]" : "[&_svg]:text-[#9747FF] bg-[#E7DDFF]",
+                      )}>
+                      {file.path === docxPath ? (
+                        <IconLoader2 className="animate-spin" />
+                      ) : file.isFolder ? (
+                        <IconFolder />
+                      ) : (
+                        <FileTypeIcon name={file.name} />
+                      )}
+                    </div>
+                    <span className="text-[#08091B] truncate max-w-[100cqi]" title={file.name}>
+                      {file.name}
+                    </span>
+                  </div>
+
+                  <div className="text-[#08091B]">
+                    <Tooltip>
+                      <TooltipTrigger className="cursor-pointer">
+                        {!file.isFolder && dayjs().to(file.uploadDate)}
+                      </TooltipTrigger>
+                      <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
+                    </Tooltip>
+                  </div>
+
+                  <div className="flex gap-2 items-center">
+                    {file.isIngested === false ? (
+                      <Tooltip>
+                        <TooltipTrigger className="[&_svg]:size-5">
+                          <IconRefresh className="animate-spin direction-reverse" />
+                        </TooltipTrigger>
+                        <TooltipContent>Indexing file for search...</TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      <span className="size-5 px-2.5" />
+                    )}
+                    <FileActions file={file} path={path} onDelete={removeFromSelected} />
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
         </ScrollArea>
       </div>
 

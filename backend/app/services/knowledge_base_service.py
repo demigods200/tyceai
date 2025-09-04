@@ -3,7 +3,7 @@ import io
 import logging
 import time
 import zipfile
-from datetime import datetime, timedelta
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
@@ -24,7 +24,6 @@ from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
-from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -44,10 +43,9 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
-from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
+from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
 from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -126,7 +124,7 @@ class KnowledgeBaseService:
         raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
 
     async def _embed_with_batching(self, input: list[str], **kwargs) -> list[np.ndarray]:
-        semaphore = asyncio.Semaphore(2)
+        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
 
         async def embed_batch(batch: list[str]) -> list[np.ndarray]:
             try:
@@ -272,7 +270,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
             return chunks
-        semaphore = asyncio.Semaphore(2)
+        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
 
         async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():
@@ -301,8 +299,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         actual_filename = Path(file.filename).name
 
         if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS.value):
-            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS.value)
-            raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
+            raise HTTPException(status_code=400, detail="Unsupported file format")
 
         try:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
@@ -335,19 +332,12 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            job_id = f"{document.key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.remove_job(job_id)
+            # Queue the Celery task with a 2-second delay
+            from background.tasks.document_ingestion import ingest_document_task
 
-            next_run_time = datetime.now() + timedelta(seconds=2)
-
-            _ = scheduler.add_job(
-                ingest_document_job,
-                args=(document.id, user_id),
-                id=job_id,
-                next_run_time=next_run_time,
+            ingest_document_task.apply_async(
+                args=(document.id, user_id), countdown=2, task_id=f"{document.key}-ingestion"
             )
-            logger.warning(f"triggered job at {datetime.now()}")
             return document  # Return the user-facing path
         except HTTPException:
             raise
@@ -1298,14 +1288,3 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                     continue
 
         return buffer.getvalue(), "application/zip", "download.zip"
-
-
-def ingest_document_job(document_id: str, user_id: str):
-    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(document_id, user_id))
-        logger.info(f"Background ingestion job for {document_id} completed successfully.")
-    except Exception as e:
-        logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)
-        # Don't re-raise here - let the job fail and potentially be retried by the scheduler

@@ -1,19 +1,12 @@
 import { useState } from "react"
 import { type UploadProgress } from "@/types/s3"
-import {
-  IconCheck,
-  IconChevronUp,
-  IconCircleCheckFilled,
-  IconCircleXFilled,
-  IconFolder,
-  IconLoader2,
-  IconX,
-} from "@tabler/icons-react"
+import { IconCheck, IconChevronUp, IconExclamationCircle, IconFolder, IconLoader2, IconX } from "@tabler/icons-react"
 
 import { formatFileSize } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible"
 import {
   Dialog,
   DialogClose,
@@ -26,45 +19,130 @@ import {
   DialogTrigger,
 } from "../ui/dialog"
 import { ScrollArea } from "../ui/scroll-area"
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
+
+function InlineFileStatus({ file, error }: { file: UploadProgress; error?: string }) {
+  return (
+    <div className="flex justify-between px-3 py-1.5 text-sm">
+      <span className="truncate max-w-[90%]">{file.name} </span>
+      {error ? (
+        <Tooltip>
+          <TooltipTrigger>
+            <IconX className="text-red-800 size-5" />
+          </TooltipTrigger>
+          <TooltipContent>{error}</TooltipContent>
+        </Tooltip>
+      ) : file.progress === 100 ? (
+        <IconCheck className="text-green-800 size-5" />
+      ) : (
+        <IconLoader2 className="text-neutral-500 size-5 animate-spin" />
+      )}
+    </div>
+  )
+}
+
+function CancelUploadDialog({
+  className,
+  children,
+  pendingFiles,
+  resetUploadProgress,
+}: {
+  className?: string
+  children: React.ReactNode
+  pendingFiles: UploadProgress[]
+  resetUploadProgress: () => void
+}) {
+  return (
+    <Dialog>
+      <DialogTrigger
+        asChild
+        className={className}
+        onClick={async () => {
+          if (pendingFiles.length === 0) {
+            resetUploadProgress()
+          }
+        }}>
+        {children}
+      </DialogTrigger>
+      {pendingFiles.length > 0 && (
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader className="space-y-0">
+            <DialogTitle className="flex items-center gap-2">Cancel all uploads</DialogTitle>
+          </DialogHeader>
+          <div className="mx-4">Would you like to cancel all ongoing uploads?</div>
+          <DialogFooter className="sm:justify-end">
+            <DialogClose asChild>
+              <Button variant="primary">Continue Uploads</Button>
+            </DialogClose>
+            <DialogClose asChild>
+              <Button
+                onClick={() => {
+                  for (const file of pendingFiles) {
+                    file.abortController?.abort("canceled")
+                  }
+                  resetUploadProgress()
+                }}
+                variant="secondary">
+                Cancel Uploads
+              </Button>
+            </DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      )}
+    </Dialog>
+  )
+}
 
 function FolderStatus({ folderName, files = [] }: { folderName: string; files: UploadProgress[] }) {
   const uploaded = files.filter((file) => file.progress === 100)
   const failed = files.filter((file) => file.error)
   const isLoading = uploaded.length + failed.length !== files.length
-  const isFailed = failed.length > 0
+  const partialFail = failed.length > 0
+  const isFailed = failed.length === files.length
 
   return (
-    <div className="flex items-center p-3 gap-3 border border-neutral-200 rounded-xl" onClick={() => {}}>
-      <div className="size-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
-        <IconFolder />
-      </div>
-      <span className="flex-1 truncate">{folderName.split("/").at(0)}</span>
-      <span className="text-sm text-neutral-500">
-        {uploaded.length} of {files.length}
-      </span>
-      <Button
-        size="icon"
-        variant="ghost"
-        className="text-neutral-500 size-6 [&_svg]:size-5"
-        onClick={() => {
-          if (isLoading) {
-            for (const file of files) {
-              file.abortController?.abort("canceled")
+    <Collapsible className="border border-neutral-200 rounded-xl">
+      <CollapsibleTrigger className="w-full flex items-center p-3 gap-3 cursor-pointer">
+        <div className="size-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
+          <IconFolder />
+        </div>
+        <span className="flex-1 truncate text-left">{folderName.split("/").at(0)}</span>
+        <span className="text-sm text-neutral-500">
+          {isLoading || failed.length === 0
+            ? `${uploaded.length} / ${files.length}`
+            : `${failed.length} file${failed.length > 1 ? "s" : ""} failed`}
+        </span>
+        <div
+          role="button"
+          tabIndex={0}
+          className="inline-flex items-center justify-center rounded-md hover:bg-neutral-100 hover:text-neutral-900 dark:hover:bg-neutral-800 dark:hover:text-neutral-50 size-6 [&_svg]:size-5"
+          onClick={() => {
+            if (isLoading) {
+              for (const file of files) {
+                file.abortController?.abort("canceled")
+              }
             }
-          }
-        }}>
-        {isLoading ? (
-          <>
-            <IconLoader2 className="animate-spin group-hover:hidden" />
-            <IconX className="hidden group-hover:block" />
-          </>
-        ) : isFailed ? (
-          <IconCircleXFilled className="text-red-500" />
-        ) : (
-          <IconCircleCheckFilled className="text-green-500" />
-        )}
-      </Button>
-    </div>
+          }}>
+          {isLoading ? (
+            <>
+              <IconLoader2 className="animate-spin group-hover:hidden text-neutral-500" />
+              <IconX className="hidden group-hover:block" />
+            </>
+          ) : isFailed ? (
+            <IconX className="text-red-500" />
+          ) : partialFail ? (
+            <IconExclamationCircle className="text-yellow-500" />
+          ) : (
+            <IconCheck className="text-green-800" />
+          )}
+        </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        {files.map((file, idx) => (
+          <InlineFileStatus file={file} error={file.error?.message} key={file.path + idx} />
+        ))}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -101,9 +179,9 @@ function FileStatus({ file }: { file: UploadProgress }) {
             <IconX className="hidden group-hover:block" />
           </>
         ) : isFailed ? (
-          <IconCircleXFilled className="text-red-500" />
+          <IconX className="text-red-500" />
         ) : (
-          <IconCircleCheckFilled className="text-green-500" />
+          <IconCheck className="text-green-800" />
         )}
       </Button>
     </div>
@@ -157,18 +235,11 @@ export default function UploadProgress({
               <IconChevronUp />
             </Button>
           </DialogTrigger>
-          <Button
-            className="size-8 [&_svg]:size-6 px-0"
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              for (const file of fileProgress) {
-                file.abortController?.abort("canceled")
-              }
-              resetUploadProgress()
-            }}>
-            <IconX />
-          </Button>
+          <CancelUploadDialog pendingFiles={pendingFiles} resetUploadProgress={resetUploadProgress}>
+            <Button className="size-8 [&_svg]:size-6 px-0" variant="ghost" size="icon">
+              <IconX />
+            </Button>
+          </CancelUploadDialog>
         </span>
       </div>
       <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
@@ -201,7 +272,9 @@ export default function UploadProgress({
         </ScrollArea>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="secondary">Cancel</Button>
+            <CancelUploadDialog pendingFiles={pendingFiles} resetUploadProgress={resetUploadProgress}>
+              <Button variant="secondary">Cancel</Button>
+            </CancelUploadDialog>
           </DialogClose>
           <DialogClose asChild>
             <Button variant="primary">Minimize</Button>
