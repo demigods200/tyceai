@@ -67,8 +67,8 @@ export default function Editor() {
 
   return (
     <div className="flex flex-col h-full relative editor">
-      <HighlightSelections />
       <TiptapEditor />
+      {/* <HighlightSelections /> */}
       <AIEditNavigation />
     </div>
   )

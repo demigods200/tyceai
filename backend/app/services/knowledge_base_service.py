@@ -895,7 +895,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
             d.summary,
             c.content,
             c.html_content,
-            c.chunk_index,
+            c.chunk_index
         FROM fused_chunks fc
         INNER JOIN top_documents td ON fc.doc_id = td.doc_id
         INNER JOIN knowledge_base_document_new d ON fc.doc_id = d.id

@@ -7,8 +7,38 @@ import remarkGfm from "remark-gfm"
 import { cn } from "@/lib/utils"
 
 export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMarkdown>) {
-  const { openById } = useTabs()
+  const { openOrSwitchTab } = useTabs()
   const setNodeHighlights = useEditorStore(({ setNodeHighlights }) => setNodeHighlights)
+
+  const applyHighlights = (documentId: string, nodeIds: string[]) => {
+    if (nodeIds.length > 0) {
+      let interval = setInterval(() => {
+        const { editor, documentStatus } = useEditorStore.getState()
+        const { currentTab } = useTabStore.getState()
+
+        const isCorrectTab = currentTab?.documentId === documentId
+
+        if (!editor || !isCorrectTab || documentStatus?.status !== "loaded") {
+          return // Keep waiting as document not yet loaded
+        }
+
+        // All conditions met - apply highlights and cleanup
+        clearInterval(interval)
+        setNodeHighlights(nodeIds)
+        editor.view.dispatch(editor.state.tr)
+
+        const firstNodeId = nodeIds[0]
+        // Use a small delay to ensure highlights are rendered
+        setTimeout(() => {
+          const dom = document.getElementById(firstNodeId)
+          if (dom) {
+            dom.scrollIntoView({ behavior: "smooth", block: "start" })
+            dom.focus()
+          }
+        }, 50)
+      }, 10)
+    }
+  }
 
   return (
     <ReactMarkdown
@@ -33,27 +63,8 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 onClick={(e) => {
                   e.preventDefault()
                   if (id) {
-                    openById(id)
-                    if (nodeIds.length > 0) {
-                      console.log("setting nodeIds", nodeIds)
-
-                      let interval = setInterval(() => {
-                        const { editor, documentStatus } = useEditorStore.getState()
-                        const { currentTab } = useTabStore.getState()
-
-                        const isCorrectTab = currentTab?.documentId === id
-
-                        if (!editor || !isCorrectTab || documentStatus?.status !== "loaded") {
-                          return // Keep waiting as document not yet loaded
-                        }
-
-                        // All conditions met - apply highlights and cleanup
-                        clearInterval(interval)
-                        setNodeHighlights(nodeIds)
-                        editor.view.dispatch(editor.state.tr)
-                        console.log("Highlights applied after document loaded")
-                      }, 10)
-                    }
+                    openOrSwitchTab(id)
+                    // applyHighlights(id, nodeIds)
                   }
                 }}
                 className={cn(

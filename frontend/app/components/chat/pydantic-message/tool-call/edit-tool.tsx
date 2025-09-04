@@ -18,32 +18,8 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
   const edits: ChatEdit[] = args?.edits ?? []
 
   const editor = useEditorStore((state) => state.editor)
-  const { currentTab, tabs } = useTabStore()
-  const { openById, openNewTab, switchTab } = useTabs()
   let fileName = document_path?.split("/").at(-1)
-
-  function openOrSwitchTab() {
-    // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
-    if (!document_id || document_id === NEW_DOCUMENT_ID) {
-      // If current tab is already a new document, just switch to it
-      if (currentTab && !currentTab.documentId) {
-        return switchTab(currentTab)
-      }
-      // Otherwise open a new tab
-      return openNewTab()
-    }
-
-    // 2. Existing document case
-    if (currentTab && currentTab.documentId === document_id) {
-      return switchTab(currentTab)
-    }
-    const tab = tabs.find((tab) => tab.documentId === document_id)
-    if (tab) {
-      switchTab(tab)
-    } else {
-      openById(document_id)
-    }
-  }
+  const { openOrSwitchTab } = useTabs()
 
   return (
     <div
@@ -74,7 +50,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
               <Button
                 variant="link"
                 className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
-                onClick={openOrSwitchTab}>
+                onClick={() => openOrSwitchTab(document_id)}>
                 <IconArrowForward className="size-4" />
                 <span className="text-sm text-gray-700 truncate">{fileName}</span>
               </Button>
@@ -109,7 +85,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
           className="ml-auto"
           variant="primary"
           onClick={() => {
-            openOrSwitchTab()
+            openOrSwitchTab(document_id)
             // wait for editor to be available and document to be loaded
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
