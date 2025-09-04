@@ -49,8 +49,6 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
         logger.error(f"Path is empty!")
         return S3Folder.DOCUMENTS.value
 
-    path = path.strip()
-
     # Check for absolute paths (security risk)
     if path.startswith("/"):
         raise HTTPException(
