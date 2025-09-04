@@ -195,7 +195,7 @@ class BulletList(CustomModel):
         )
 
     def get_html(self):
-        return f'<ul id={self.attrs.id} start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ul>'
+        return f'<ul id="{self.attrs.id}" start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"".join(map(lambda x: x.get_html(), self.content))}</ul>'
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         for item in self.content:
