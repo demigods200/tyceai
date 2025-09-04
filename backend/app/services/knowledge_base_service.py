@@ -3,7 +3,7 @@ import io
 import logging
 import time
 import zipfile
-from datetime import datetime, timedelta
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
@@ -22,7 +22,6 @@ from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
-from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -42,7 +41,6 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
-from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
@@ -318,19 +316,12 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            job_id = f"{document.key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.remove_job(job_id)
+            # Queue the Celery task with a 2-second delay
+            from background.tasks.document_ingestion import ingest_document_task
 
-            next_run_time = datetime.now() + timedelta(seconds=2)
-
-            _ = scheduler.add_job(
-                ingest_document_job,
-                args=(document.id, user_id),
-                id=job_id,
-                next_run_time=next_run_time,
+            ingest_document_task.apply_async(
+                args=(document.id, user_id), countdown=2, task_id=f"{document.key}-ingestion"
             )
-            logger.warning(f"triggered job at {datetime.now()}")
             return document  # Return the user-facing path
         except HTTPException:
             raise
@@ -1209,14 +1200,3 @@ I provided you with documents that have summaries and individual chunks from an 
                     continue
 
         return buffer.getvalue(), "application/zip", "download.zip"
-
-
-def ingest_document_job(document_id: str, user_id: str):
-    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(document_id, user_id))
-        logger.info(f"Background ingestion job for {document_id} completed successfully.")
-    except Exception as e:
-        logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)
-        # Don't re-raise here - let the job fail and potentially be retried by the scheduler
