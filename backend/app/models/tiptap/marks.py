@@ -166,7 +166,7 @@ class TextStyle(CustomModel):
         fontFamily: str | None = Field(default=None)
         fontSize: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
 
-        def get_styles(self):
+        def get_css(self):
             styles: list[str] = []
             if self.color:
                 styles.append(f"color: {self.color}")
@@ -186,7 +186,7 @@ class TextStyle(CustomModel):
         return text
 
     def get_html(self, text: str):
-        return f'<span style="{self.attrs.get_styles()}" >{text}</span>'
+        return f'<span style="{self.attrs.get_css()}" >{text}</span>'
 
     @override
     def __hash__(self):

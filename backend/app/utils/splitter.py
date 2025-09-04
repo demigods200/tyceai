@@ -134,5 +134,6 @@ class CustomHTMLSplitter:
         return node_ids
 
     def convert_html_to_markdown(self, html: str) -> str:
+        # TODO: improve this, maybe implement your custom HTML -> MD converter
         md_format = md(html)
         return md_format

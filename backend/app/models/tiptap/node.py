@@ -27,8 +27,8 @@ class BlockStyleAttrs(TextStyle.Attrs):
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
 
     @override
-    def get_styles(self):
-        styles: list[str] = [super().get_styles()]
+    def get_css(self):
+        styles: list[str] = [super().get_css()]
         if self.beforeSpacing:
             styles.append(f"margin-top: {self.beforeSpacing}pt")
         if self.afterSpacing:
@@ -133,7 +133,7 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self):
-        return f"<p id=\"{self.attrs.id}\" style=\"{self.attrs.get_styles()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
+        return f"<p id=\"{self.attrs.id}\" style=\"{self.attrs.get_css()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
 
 
 class ListItem(CustomModel):
@@ -160,7 +160,7 @@ class ListItem(CustomModel):
         )
 
     def get_html(self):
-        return f"<li style=\"{self.attrs.get_styles()}\">{''.join(map(lambda x: x.get_html(), self.content))}</li>"
+        return f"<li style=\"{self.attrs.get_css()}\">{''.join(map(lambda x: x.get_html(), self.content))}</li>"
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         """
@@ -336,7 +336,7 @@ class Heading(CustomModel):
 
     def get_html(self):
         inner_html = "".join(map(lambda x: x.get_html(), self.content))
-        return f'<h{self.attrs.level} id="{self.attrs.id}" style="{self.attrs.get_styles()}">{inner_html}</h{self.attrs.level}>'
+        return f'<h{self.attrs.level} id="{self.attrs.id}" style="{self.attrs.get_css()}">{inner_html}</h{self.attrs.level}>'
 
 
 class BlockquoteAttrs(CustomModel):
