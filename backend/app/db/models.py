@@ -141,8 +141,6 @@ class Chunk(Base):
     fts: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)  # tsvector is pre-computed in app layer
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
-    # Node IDs from the Tyce document only (null for others), used for highlighting specific sections
-    node_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String), nullable=True)
 
     document: Mapped[KnowledgeBaseDocumentNew] = relationship("KnowledgeBaseDocumentNew", back_populates="chunks")
 

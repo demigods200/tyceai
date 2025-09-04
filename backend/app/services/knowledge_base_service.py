@@ -66,7 +66,6 @@ class ChunkSearchResult(BaseModel):
     content: str | None
     html_content: str | None
     chunk_index: int
-    node_ids: list[str] | None = None
 
 
 class KnowledgeBaseService:
@@ -425,7 +424,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         contents: list[str],
         embeddings: list[np.ndarray],
         summary: str | None = None,
-        node_ids: list[list[str]] | None = None,
         html_contents: list[str] | None = None,
     ) -> None:
         """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
@@ -445,7 +443,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                             )
                             fts_value = fts_result.scalar()
 
-                        node_ids_chunk = node_ids[i] if node_ids else None
                         html_content_chunk = html_contents[i] if html_contents else None
 
                         chunk_rows.append(
@@ -456,7 +453,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                                 "fts": fts_value,
                                 "embedding": embedding_chunk,
                                 "chunk_index": i,
-                                "node_ids": node_ids_chunk,
                             }
                         )
 
@@ -518,13 +514,9 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 html_chunks = html_splitter.split(extracted_html)
                 html_chunks = html_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
 
-                # Extract node IDs and convert HTML chunks to markdown for embedding
-                chunks_node_ids: list[list[str]] = []
+                # convert HTML chunks to markdown for embedding
                 markdown_chunks: list[str] = []
                 for html_chunk in html_chunks:
-                    node_ids = html_splitter.extract_node_ids(html_chunk)
-                    chunks_node_ids.append(node_ids)
-
                     markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
                     markdown_chunks.append(markdown_chunk)
 
@@ -540,11 +532,8 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
-            node_ids_to_save = chunks_node_ids if file_ext == f".{TyceFile.Document}" else None
             html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
-            await self._save_chunks(
-                document_id, contextualized_chunks, embeddings, summary, node_ids_to_save, html_chunks_to_save
-            )
+            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, html_chunks_to_save)
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
@@ -907,7 +896,6 @@ I want you to only keep the documents that are relevant to the user's query. Ret
             c.content,
             c.html_content,
             c.chunk_index,
-            c.node_ids
         FROM fused_chunks fc
         INNER JOIN top_documents td ON fc.doc_id = td.doc_id
         INNER JOIN knowledge_base_document_new d ON fc.doc_id = d.id
@@ -1029,8 +1017,6 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                 chunk_with_index = (
                     f"<chunk_index>{row.chunk_index}</chunk_index>\n" f"<chunk_content>{row.content}</chunk_content>"
                 )
-                if row.node_ids:
-                    chunk_with_index += f"\n<chunk_node_ids>{row.node_ids}</chunk_node_ids>"
                 documents_map[doc_id]["chunks"].append(chunk_with_index)
 
                 if "html_chunks" not in documents_map[doc_id]:
