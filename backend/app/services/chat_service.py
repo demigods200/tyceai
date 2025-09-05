@@ -42,21 +42,6 @@ from app.utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
 
-EDIT_SYS_PROMPT = """
-- You will be given a task to create or update document content.
-- You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
-- DO NOT generate text without tag. Always wrap text in some tag.
-- You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
-- Think thoroughly before creating edits for the document.
-- DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style
-- If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
-- DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
-- DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
-- IF YOU HAVE TO EXTEND A TABLE THEN ALWAYS RECREATE ENTIRE TABLE AGAIN.
-- BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
-- ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
-""".strip()
-
 
 class ChatService:
     ext_to_mime: dict[str, str] = {
@@ -312,7 +297,7 @@ class ChatService:
             if messages[-1].document_context is not None:
                 html_doc = html.fromstring(messages[-1].document_context)
             # use different system prompt for edit
-            formatted_messages[0]["content"] = EDIT_SYS_PROMPT
+            formatted_messages[0]["content"] = ""
             response = self.instructor_client.create_partial(
                 model=settings.MODEL,
                 messages=formatted_messages,
@@ -625,12 +610,13 @@ class ChatService:
 
         return user_content
 
-    def attachments_to_content(self, urls: list[str]) -> Sequence[UserContent]:
+    @staticmethod
+    def attachments_to_content(urls: list[str]) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
-        plain_text_content: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
+        plain_text_content: list[dict[str, Any]] = []
         for url in urls:
             _, ext = url.rsplit(".", maxsplit=1)
-            media_type = self.ext_to_mime.get(ext.lower())
+            media_type = ChatService.ext_to_mime.get(ext.lower())
             if not media_type:
                 logger.error(f"{media_type!r} is not supported as attachments")
                 _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
@@ -693,7 +679,8 @@ class ChatService:
                 root_tag="current_document",
             )
 
-    def prepare_user_message(self, chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
+    @staticmethod
+    def prepare_user_message(chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
         user_content: Sequence[UserContent] = []
         user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
         user_content.append("")
@@ -705,7 +692,7 @@ class ChatService:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
                     urls.append(key)
-                user_content.extend(self.attachments_to_content(urls))
+                user_content.extend(ChatService.attachments_to_content(urls))
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
@@ -716,7 +703,7 @@ class ChatService:
         return user_content
 
     def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
-        message_history: list[dict[str, Any]] = []  # pyright: ignore[reportExplicitAny]
+        message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
             if row.kind != "request":
                 message_history.append(to_jsonable_dict(row))
@@ -728,7 +715,7 @@ class ChatService:
                     if row.attachments_processed and not skip_attachment:
                         for urls in row.attachments_processed.values():
                             content = self.attachments_to_content(urls)
-                            part["content"].extend(  # pyright: ignore[reportUnusedCallResult]
+                            part["content"].extend(
                                 map(
                                     lambda x: x if type(x) is str else asdict(x), content
                                 )  # pyright: ignore[reportArgumentType]
