@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: str = ""
     REDIS_SSL_CERT_REQS: str = "CERT_OPTIONAL"
 
+    # Celery Worker Configuration
+    CELERY_WORKER_CONCURRENCY: int = 8
+
     class Config:
         case_sensitive = True
         env_file = ".env"
