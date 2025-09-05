@@ -12,10 +12,5 @@ async def prepare_edit_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinit
 
 
 async def edit_tool(document_id: str | None, document_path: str | None, edits: list[Edit]):
-    """
-    Tool to create edit patches for file
-
-    Arguments:
-        edits: YOU MUST follow the plan carefully. DO NOT STOP until plan is executed completely. If you have to add/update multiple nodes, paragraph, or block create separate edits for each. Create an edit only if node requires updating Always create multiple edits if user is asking to edit parent node or document needs to update more than one node. DO NOT create multiple nodes in one edit. Follow the document_context structure while creating edits. Each node can only have one content
-    """
+    """Tool to create edit patches for document"""
     return True
