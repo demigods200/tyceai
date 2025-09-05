@@ -10,6 +10,8 @@ celery_app = Celery(
     "tyce_worker",
     broker=settings.redis_url,
     backend=settings.redis_result_url,
+    broker_transport_options=settings.broker_transport_options,
+    result_backend_transport_options=settings.result_backend_transport_options,
 )
 
 celery_app.conf.update(
