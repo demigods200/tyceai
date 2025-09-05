@@ -24,4 +24,4 @@ RUN chown -R celery:celery /app
 USER celery
 
 # Run Celery worker with thread pool
-CMD ["uv", "run", "celery", "-A", "background.celery_app", "worker", "--loglevel=info", "--pool=threads", "--concurrency=12", "--queues=document_ingestion,default", "-E"]
+CMD ["uv", "run", "celery", "-A", "background.celery_app", "worker", "--loglevel=info", "--pool=threads", "--queues=document_ingestion,default", "-E"]
