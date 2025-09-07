@@ -306,8 +306,6 @@ class ChatService:
                 """.strip()
                 user_contents.append(content)
 
-        logger.info(f"\n\nUser contents: {user_contents}\n\n")
-
         prompt = """
 Use these documents to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question.
 

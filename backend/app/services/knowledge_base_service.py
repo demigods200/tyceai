@@ -43,6 +43,7 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
+from app.services.document_parser.parser import DocumentParser
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
@@ -54,6 +55,8 @@ from app.utils.splitter import CustomHTMLSplitter
 logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger(__name__)
+
+logging.basicConfig(level=logging.INFO)
 
 
 class ChunkSearchResult(BaseModel):
@@ -305,6 +308,21 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
             file_content = await file.read()
 
+            # If a DOCX file is uploaded, convert it to Tyce (.tc) format server-side
+            try:
+                if Path(actual_filename).suffix.lower() == ".docx":
+                    parser = DocumentParser(BytesIO(file_content))
+                    tiptap_document = parser.parse()
+                    # Persist Tyce document JSON to storage and change the filename extension to .tc
+                    file_content = tiptap_document.model_dump_json().encode("utf-8")
+                    actual_filename = Path(actual_filename).with_suffix(f".{TyceFile.Document}").name
+            except Exception as conversion_error:
+                logger.error(
+                    f"Failed to convert DOCX to Tyce format for '{actual_filename}': {conversion_error}",
+                    exc_info=True,
+                )
+                raise HTTPException(status_code=400, detail="Failed to convert DOCX file to Tyce format")
+
             # 1. Set virtual path (user-facing path, can have duplicates)
             virtual_path = str(Path(folder_path) / actual_filename)
 
@@ -504,7 +522,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 html_chunks = html_splitter.split(extracted_html)
                 html_chunks = html_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
 
-                # convert HTML chunks to markdown for embedding
+                # convert HTML chunks to markdown for embedding and for re-ranking later
                 markdown_chunks: list[str] = []
                 for html_chunk in html_chunks:
                     markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
