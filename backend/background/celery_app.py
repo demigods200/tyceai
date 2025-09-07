@@ -10,6 +10,8 @@ celery_app = Celery(
     "tyce_worker",
     broker=settings.redis_url,
     backend=settings.redis_result_url,
+    broker_transport_options=settings.broker_transport_options,
+    result_backend_transport_options=settings.result_backend_transport_options,
 )
 
 celery_app.conf.update(
@@ -26,6 +28,7 @@ celery_app.conf.update(
     # Performance settings
     worker_prefetch_multiplier=1,
     worker_max_tasks_per_child=1000,
+    worker_concurrency=settings.CELERY_WORKER_CONCURRENCY,
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     # Logging

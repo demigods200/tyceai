@@ -62,7 +62,12 @@ class Settings(BaseSettings):
     # Redis/Valkey Configuration for Celery
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
+    REDIS_USER: str = "default"
     REDIS_PASSWORD: str = ""
+    REDIS_SSL_CERT_REQS: str = "CERT_OPTIONAL"
+
+    # Celery Worker Configuration
+    CELERY_WORKER_CONCURRENCY: int = 8
 
     class Config:
         case_sensitive = True
@@ -126,9 +131,12 @@ class Settings(BaseSettings):
     def _build_redis_url(self, db: Literal[0, 1]) -> str:
         """Build Redis URL for the specified database number."""
         if self.REDIS_PASSWORD:
-            return f"redis://:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
+            base_url = f"rediss://{self.REDIS_USER}:{self.REDIS_PASSWORD}@{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
         else:
-            return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
+            base_url = f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}/{db}"
+        if base_url.startswith("rediss://"):
+            return f"{base_url}?ssl_cert_reqs={self.REDIS_SSL_CERT_REQS}"
+        return base_url
 
     @property
     def redis_url(self) -> str:
@@ -139,6 +147,19 @@ class Settings(BaseSettings):
     def redis_result_url(self) -> str:
         """Get Redis URL for database 1 (result backend)."""
         return self._build_redis_url(1)
+
+    @property
+    def broker_transport_options(self) -> dict[str, any]:
+        return {
+            "health_check_interval": 30,
+            "socket_keepalive": True,
+        }
+
+    @property
+    def result_backend_transport_options(self) -> dict[str, any]:
+        return {
+            "socket_keepalive": True,
+        }
 
 
 settings = Settings()  # pyright: ignore[reportCallIssue]
