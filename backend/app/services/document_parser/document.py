@@ -538,6 +538,7 @@ class tc(WordNSElement):
                 context.clear_list_node_cache(None)
                 table_cell.content.append(node)
         # clear level cache because once table cell is ended we shouldn't add levels to the lists inside that cell
+        context.clear_list_node_cache(None)
         context.clear_list_level_cache(None)
         context.no_defaults = False
         return table_cell
