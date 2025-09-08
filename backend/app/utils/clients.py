@@ -1,6 +1,6 @@
 from httpx import AsyncClient, HTTPStatusError
-from pydantic_ai.retries import AsyncTenacityTransport, wait_retry_after
-from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
+from pydantic_ai.retries import AsyncTenacityTransport, RetryConfig, wait_retry_after
+from tenacity import retry_if_exception_type, stop_after_attempt, wait_exponential
 
 
 def create_retrying_client():
@@ -12,10 +12,14 @@ def create_retrying_client():
             response.raise_for_status()  # This will raise HTTPStatusError
 
     transport = AsyncTenacityTransport(
-        controller=AsyncRetrying(
+        config=RetryConfig(
+            # Retry on HTTP errors and connection issues
             retry=retry_if_exception_type((HTTPStatusError, ConnectionError)),
+            # Smart waiting: respects Retry-After headers, falls back to exponential backoff
             wait=wait_retry_after(fallback_strategy=wait_exponential(multiplier=1, max=60), max_wait=300),
+            # Stop after 5 attempts
             stop=stop_after_attempt(5),
+            # Re-raise the last exception if all retries fail
             reraise=True,
         ),
         validate_response=should_retry_status,
