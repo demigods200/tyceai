@@ -57,22 +57,25 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
             const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
 
             return (
-              <a
-                {...aProps}
-                href={href}
-                onClick={(e) => {
-                  e.preventDefault()
-                  if (id) {
-                    openOrSwitchTab(id)
-                    // applyHighlights(id, nodeIds)
-                  }
-                }}
-                className={cn(
-                  "inline-flex items-center px-1.5 py-0.5 rounded-md border border-gray-300 bg-gray-100 text-xs font-medium text-gray-800 hover:bg-gray-200 cursor-pointer",
-                  (aProps as any).className,
-                )}>
-                {children}
-              </a>
+              <>
+                {" "}
+                <a
+                  {...aProps}
+                  href={href}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    if (id) {
+                      openOrSwitchTab(id)
+                      // applyHighlights(id, nodeIds)
+                    }
+                  }}
+                  className={cn(
+                    "inline-flex items-center px-1.5 py-0.5 rounded-md border border-gray-300 bg-gray-100 text-xs font-medium text-gray-800 hover:bg-gray-200 cursor-pointer",
+                    (aProps as any).className,
+                  )}>
+                  {children}
+                </a>
+              </>
             )
           }
           return (
@@ -81,16 +84,6 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
             </a>
           )
         },
-        ol: ({ node: _, ...props }) => <ol {...props} className={cn(props.className, "list-outside")} />,
-        p: ({ node: _, ...props }) => (
-          <p
-            {...props}
-            className={cn(
-              props.className,
-              "not-prose has-[a:target]:bg-blue-200 [&_a[data-footnote-ref]]:scroll-my-80",
-            )}
-          />
-        ),
       }}
       {...props}
     />
