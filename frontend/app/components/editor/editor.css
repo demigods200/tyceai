@@ -152,15 +152,15 @@
       line-height: revert !important;
     }
 
-    li > p:first-child {
+    li > p:first-child:not(:only-of-type) {
       margin-bottom: 1lh !important;
     }
 
-    li > p:last-child {
+    li > p:last-child:not(:only-of-type) {
       margin-top: 1lh !important;
     }
 
-    li > p:not(:is(:last-child, :first-child)) {
+    li > p:not(:is(:last-child, :first-child)):not(:only-of-type) {
       margin-top: 1lh !important;
       margin-bottom: 1lh !important;
     }
