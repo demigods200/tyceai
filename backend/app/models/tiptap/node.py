@@ -1,6 +1,7 @@
 from functools import reduce
 from typing import Annotated, Any, Literal, TypeGuard, override
 
+from nanoid import generate
 from pydantic import BeforeValidator, ConfigDict, Field
 
 from app.models.tiptap.marks import Marks, TextStyle
@@ -16,6 +17,7 @@ def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
 
 
 class BlockStyleAttrs(TextStyle.Attrs):
+    id: str = Field(default_factory=lambda: generate(size=8))
     leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     rightIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     firstLineIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
@@ -25,8 +27,8 @@ class BlockStyleAttrs(TextStyle.Attrs):
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
 
     @override
-    def get_html(self):
-        styles: list[str] = [super().get_html()]
+    def get_css(self):
+        styles: list[str] = [super().get_css()]
         if self.beforeSpacing:
             styles.append(f"margin-top: {self.beforeSpacing}pt")
         if self.afterSpacing:
@@ -131,7 +133,7 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self):
-        return f"<p style=\"{self.attrs.get_html()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
+        return f"<p id=\"{self.attrs.id}\" style=\"{self.attrs.get_css()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
 
 
 class ListItem(CustomModel):
@@ -158,7 +160,7 @@ class ListItem(CustomModel):
         )
 
     def get_html(self):
-        return f"<li style=\"{self.attrs.get_html()}\">{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</li>"
+        return f"<li style=\"{self.attrs.get_css()}\">{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</li>"
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         """
@@ -174,13 +176,14 @@ class ListItem(CustomModel):
 
 
 class ListAttrs(CustomModel):
+    id: str = Field(default_factory=lambda: generate(size=8))
     type: str | None = Field(default=None)
     start: int | None = Field(default=1)
 
 
 class BulletList(CustomModel):
     type: Literal["bulletList"] = Field(default="bulletList")
-    attrs: ListAttrs = Field(default=ListAttrs(type="disc"))
+    attrs: ListAttrs = Field(default_factory=lambda: ListAttrs(type="disc"))
     content: list[ListItem] = Field(default=[])
 
     def get_markdown(self):
@@ -192,7 +195,7 @@ class BulletList(CustomModel):
         )
 
     def get_html(self):
-        return f'<ul start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</ul>'
+        return f'<ul id="{self.attrs.id}" start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</ul>'
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         for item in self.content:
@@ -201,7 +204,7 @@ class BulletList(CustomModel):
 
 class OrderedList(CustomModel):
     type: Literal["orderedList"] = Field(default="orderedList")
-    attrs: ListAttrs = Field(default=ListAttrs(type="decimal"))
+    attrs: ListAttrs = Field(default_factory=lambda: ListAttrs(type="decimal"))
     content: list[ListItem] = Field(default=[])
 
     def get_markdown(self):
@@ -213,14 +216,14 @@ class OrderedList(CustomModel):
         )
 
     def get_html(self):
-        return f'<ol start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</ol>'
+        return f'<ol id="{self.attrs.id}" start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</ol>'
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         for item in self.content:
             item.normalize_indentation(absolute_first_line)
 
 
-class TableCellAttr(CustomModel):
+class TableCellAttrs(CustomModel):
     colspan: int = Field(default=1)
     rowspan: int = Field(default=1)
     colwidth: list[int] | None = Field(default=None)
@@ -230,7 +233,7 @@ class TableCellAttr(CustomModel):
 
 class TableHeader(CustomModel):
     type: Literal["tableHeader"] = Field(default="tableHeader")
-    attrs: TableCellAttr = Field(default=TableCellAttr())
+    attrs: TableCellAttrs = Field(default=TableCellAttrs())
     content: list[Annotated["Block", Field(discriminator="type")]]
 
     def get_prompt_fields(self):
@@ -247,7 +250,7 @@ class TableHeader(CustomModel):
 
 class TableCell(CustomModel):
     type: Literal["tableCell"] = Field(default="tableCell")
-    attrs: TableCellAttr = Field(default=TableCellAttr())
+    attrs: TableCellAttrs = Field(default=TableCellAttrs())
     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
@@ -288,8 +291,13 @@ class TableRow(CustomModel):
         return f"<tr>{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</tr>"
 
 
+class TableAttrs(CustomModel):
+    id: str | None = Field(default_factory=lambda: generate(size=8))
+
+
 class Table(CustomModel):
     type: Literal["table"] = Field(default="table")
+    attrs: TableAttrs = Field(default_factory=lambda: TableAttrs())
     content: list[TableRow] = Field(
         default=[],
         description="Each item in list should have same number of tableHeader / tableCell. Do not generate empty tables",
@@ -304,7 +312,7 @@ class Table(CustomModel):
         return "\n".join(markdown)
 
     def get_html(self):
-        return "<table>" + "\n\t".join(map(lambda x: x.get_html(), self.content)) + "</table>"
+        return f'<table id="{self.attrs.id}">' + "\n\t".join(map(lambda x: x.get_html(), self.content)) + "</table>"
 
 
 class Heading(CustomModel):
@@ -328,11 +336,17 @@ class Heading(CustomModel):
 
     def get_html(self):
         inner_html = "\n\t".join(map(lambda x: x.get_html(), self.content))
-        return f'<h{self.attrs.level} style="{self.attrs.get_html()}">{inner_html}</h{self.attrs.level}>'
+        return f'<h{self.attrs.level} id="{self.attrs.id}" style="{self.attrs.get_css()}">{inner_html}</h{self.attrs.level}>'
+
+
+class BlockquoteAttrs(CustomModel):
+    id: str | None = Field(default_factory=lambda: generate(size=8))
 
 
 class Blockquote(CustomModel):
     type: Literal["blockquote"] = Field(default="blockquote")
+    attrs: BlockquoteAttrs = Field(default_factory=lambda: BlockquoteAttrs())
+
     content: list[Annotated["Block", Field(discriminator="type")]]
 
     def get_prompt_fields(self):
@@ -345,7 +359,7 @@ class Blockquote(CustomModel):
 
     def get_html(self):
         inner_html = "".join(map(lambda x: x.get_html(), self.content))
-        return f"<blockquote>{inner_html}</blockquote>"
+        return f'<blockquote id="{self.attrs.id}">{inner_html}</blockquote>'
 
 
 class Image(CustomModel):

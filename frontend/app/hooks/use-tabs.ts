@@ -2,7 +2,7 @@ import { useTabStore, type Tab } from "@/stores/tab-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID } from "@/lib/constants"
 
 export default function useTabs() {
   const { tabs, currentTab, setDocumentMeta, setCurrentTab, setTabs } = useTabStore((store) => store)
@@ -109,6 +109,29 @@ export default function useTabs() {
     setTabs([tab])
   }
 
+  function openOrSwitchTab(document_id: string) {
+    // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
+    if (!document_id || document_id === NEW_DOCUMENT_ID) {
+      // If current tab is already a new document, just switch to it
+      if (currentTab && !currentTab.documentId) {
+        return switchTab(currentTab)
+      }
+      // Otherwise open a new tab
+      return openNewTab()
+    }
+
+    // 2. Existing document case
+    if (currentTab && currentTab.documentId === document_id) {
+      return switchTab(currentTab)
+    }
+    const tab = tabs.find((tab) => tab.documentId === document_id)
+    if (tab) {
+      switchTab(tab)
+    } else {
+      openById(document_id)
+    }
+  }
+
   return {
     openNewTab,
     openById,
@@ -117,5 +140,6 @@ export default function useTabs() {
     closeAll,
     closeOther,
     switchTab,
+    openOrSwitchTab,
   }
 }

@@ -3,6 +3,7 @@ import type { ImportFile, ImportProgress } from "@/types/s3"
 import { IconCheck, IconChevronUp, IconExclamationCircle, IconFolder, IconLoader2, IconX } from "@tabler/icons-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
+import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
@@ -25,7 +26,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 function InlineFileStatus({ file, error }: { file: ImportFile; error?: string }) {
   return (
     <div className="flex justify-between px-3 py-1 text-sm">
-      <span className="truncate max-w-[90%]">{file.file_name} </span>
+      <span className="truncate max-w-[90%]">
+        {file.file_name}
+        {file.file_name.toLowerCase().endsWith(".docx") && " (docx -> tc)"}
+      </span>
       {error ? (
         <Tooltip>
           <TooltipTrigger>
@@ -93,6 +97,7 @@ function CancelImportDialog({
 
 function FileStatus({ file }: { file: ImportProgress }) {
   const ext = file.file_name.split(".").at(-1)
+  const extFinal = ext === "docx" ? `docx -> ${TyceFile.Document}` : ext
   const failedFiles = Object.entries(file.failed_files)
   const isLoading = failedFiles.length + file.imported_files.length !== file.total_files.length
   const isFailed = failedFiles.length === file.total_files.length
@@ -120,7 +125,7 @@ function FileStatus({ file }: { file: ImportProgress }) {
                 ? `${file.imported_files.length} / ${file.total_files.length}`
                 : `${failedFiles.length} file${failedFiles.length > 1 ? "s" : ""} failed`
               : null
-            : ext}
+            : extFinal}
         </span>
         <div className="flex items-center justify-center text-neutral-500 size-6 [&_svg]:size-5">
           {isLoading ? (

@@ -16,7 +16,7 @@ export default function SearchToolCall(props: CommonProps & ToolCallPart) {
       )}>
       <Accordion type="single" collapsible>
         <AccordionItem value={props.tool_name} className="border-b-0">
-          <AccordionTrigger className="flex items-center justify-between transition-all [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
+          <AccordionTrigger className="flex items-center justify-between transition-all font-semibold [&[data-state=open]>svg:first-child]:rotate-90 text-sm text-gray-500 data-[state=closed]:cursor-pointer data-[state=open]:cursor-pointer">
             <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
             <IconBook className="size-5 mr-1" />
             Search Query

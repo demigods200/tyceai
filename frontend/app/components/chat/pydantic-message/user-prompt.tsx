@@ -3,7 +3,7 @@ import { IconArrowForward, IconQuote } from "@tabler/icons-react"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import ChatMarkdown from "../chat-markdown"
+import ChatMarkdown from "../chat-markdown-old"
 import type { CommonProps, MessageMeta, UserPromptPart } from "./types"
 
 type Props = CommonProps & UserPromptPart & MessageMeta

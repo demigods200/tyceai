@@ -126,7 +126,7 @@ export default function FileManager() {
 
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="primary" className="px-3 py-2">
+              <Button data-testid="new-file-button" variant="primary" className="px-3 py-2">
                 <IconPlus />
                 New
               </Button>
@@ -184,7 +184,12 @@ export default function FileManager() {
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
-      <Button variant="ghost" size="icon" className="size-9 cursor-pointer" onClick={() => setPath([path.at(0)!])}>
+      <Button
+        data-testid="home-nav-button"
+        variant="ghost"
+        size="icon"
+        className="size-9 cursor-pointer"
+        onClick={() => setPath([path.at(0)!])}>
         <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>
       {path.length > 5 && (
