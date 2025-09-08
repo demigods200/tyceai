@@ -113,6 +113,16 @@ class Text(CustomModel):
         return reduce(lambda x, y: y.get_html(x), self.marks, self.text.strip()) + " "
 
 
+class Tab(CustomModel):
+    type: Literal["tab"] = Field(default="tab")
+
+    def get_markdown(self):
+        return ""
+
+    def get_html(self):
+        return '<span class="tab-span" />'
+
+
 class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
     attrs: BlockStyleAttrs = Field(default=BlockStyleAttrs())
@@ -131,7 +141,7 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self):
-        return f"<p style=\"{self.attrs.get_html()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
+        return f'<p style="{self.attrs.get_html()}">{"".join(map(lambda x: x.get_html(), self.content))}</p>'
 
 
 class ListItem(CustomModel):
@@ -158,7 +168,7 @@ class ListItem(CustomModel):
         )
 
     def get_html(self):
-        return f"<li style=\"{self.attrs.get_html()}\">{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</li>"
+        return f'<li style="{self.attrs.get_html()}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</li>'
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         """
@@ -436,6 +446,6 @@ class Generation(CustomModel):
     content: Annotated["Block | Inline", Field(discriminator="type")]
 
 
-Inline = Text | HardBreak | Image | Signature
+Inline = Text | Tab | HardBreak | Image | Signature
 
 Block = Paragraph | Table | BulletList | OrderedList | Heading | Blockquote | HorizontalRule

@@ -15,6 +15,7 @@ from app.models.tiptap.node import (
     ListItem,
     Page,
     Paragraph,
+    Tab,
     Table,
     TableCell,
     TableCellAttr,
@@ -338,7 +339,12 @@ class tbl(WordNSElement):
         def grid_col_to_pixels(x: str) -> int:
             return round(twips_to_pixels(float(x)))
 
-        return list(map(grid_col_to_pixels, self.xpath("w:tblGrid/w:gridCol/@w:w", namespaces=namespaces)))
+        return list(
+            map(
+                grid_col_to_pixels,
+                self.xpath("w:tblGrid/w:gridCol/@w:w", namespaces=namespaces),
+            )
+        )
 
     @property
     def properties(self):
@@ -678,8 +684,7 @@ class r(WordNSElement):
                 if isinstance(child, br):
                     content.append(HardBreak())
                 if isinstance(child, tab):
-                    # TODO: get tab and count it as spacing (maybe custom inline node for tabs)
-                    pass
+                    content.append(Tab())
         return content
 
 
