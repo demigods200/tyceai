@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Literal, cast, override
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
 
-from app.models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
+from app.models.tiptap.marks import Bold, Highlight, Italic, Link, Marks, Strike, TextStyle, Underline
 from app.models.tiptap.node import (
     Block,
     BlockStyleAttrs,
@@ -726,6 +726,12 @@ class rPr(WordNSElement):
             return family
 
     @property
+    def highlight_(self):
+        if hasattr(self, "highlight"):
+            value = self.highlight.attrib.get(f"{{{w}}}val")
+            return value
+
+    @property
     def size(self):
         if hasattr(self, "sz"):
             if size := self.sz.attrib.get(f"{{{w}}}val"):
@@ -811,6 +817,8 @@ class rPr(WordNSElement):
             marks.append(Strike())
         if self.underline:
             marks.append(Underline())
+        if self.highlight_:
+            marks.append(Highlight(attrs=Highlight.Attrs(color=self.highlight_)))
         return marks
 
 

@@ -8,9 +8,10 @@ import Alignment from "./alignment"
 import Bold from "./bold"
 import BulletList from "./bullet-list"
 import ClearFormatting from "./clear-formatting"
-import ColorPicker from "./color-picker"
+import FontColor from "./font-color"
 import FontFamily from "./font-family"
 import FontSize from "./font-size"
+import Highlight from "./highlight"
 import Image from "./image"
 import Italic from "./italic"
 import Link from "./link"
@@ -39,7 +40,8 @@ export default function Toolbar() {
       <Italic key="italic" />,
       <Underline key="underline" />,
       <Strike key="strike" />,
-      <ColorPicker key="fontColor" />,
+      <FontColor key="fontColor" />,
+      <Highlight key="highlight" />,
     ],
     [<Link key="link" />, <Image key="image" />, <Table key="table" />],
     [
@@ -90,7 +92,7 @@ export default function Toolbar() {
       size="sm"
       type="single"
       className="flex !justify-start px-2 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-b">
-      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink w-[950px]" ref={hideMoreOnResize}>
+      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink w-[1000px]" ref={hideMoreOnResize}>
         {controlGroups.map((group, idx) => (
           <div
             key={idx}
