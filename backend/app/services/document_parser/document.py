@@ -700,8 +700,11 @@ class hyperlink(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
         href = context.get_target(self.attrib.get(f"{{{rel}}}id", "")) or ""
         link_mark = Link(attrs=Link.Attrs(href=href))
-        assert isinstance(self.r, r)
-        content = self.r.to_tiptap(context)
+        content: list[Inline] = []
+        for run in self.getchildren():
+            if not isinstance(run, r):
+                continue
+            content.extend(run.to_tiptap(context))
         for node in content:
             if node.type == "text":
                 node.marks.append(link_mark)
