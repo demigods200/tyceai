@@ -52,6 +52,7 @@ class document(WordNSElement):
             except NotImplementedError as e:
                 logger.warning(e, exc_info=True)
         document.normalize_indentation()
+        document.cleanup()
         return document
 
 

@@ -10,6 +10,7 @@ import {
 } from "prosemirror-docx"
 
 import tiptapExtensions from "@/components/editor/tiptapExtension"
+import { ExtendedDocxSerializerState } from "./state"
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
@@ -129,9 +130,6 @@ const nodeSerializer: NodeSerializer = {
     if (node.childCount > 0) {
       state.addParagraphOptions(getParagraphOptions(node, parent, state.nextParentParagraphOpts))
     }
-    if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
-      state.addRunOptions(state.nextParentParagraphOpts.run)
-    }
     defaultNodes.paragraph(state, node, parent, index)
   },
   page(state, node) {
@@ -203,7 +201,7 @@ const markSerializer: MarkSerializer = {
 }
 
 export default function exportToDocx(content: Node) {
-  const state = new DocxSerializerState(nodeSerializer, markSerializer, {
+  const state = new ExtendedDocxSerializerState(nodeSerializer, markSerializer, {
     getImageBuffer: (src) => {
       if (src.startsWith("data:image/")) {
         const base64Data = src.split(",")[1]

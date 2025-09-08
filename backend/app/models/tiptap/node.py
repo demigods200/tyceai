@@ -1,5 +1,5 @@
 from functools import reduce
-from typing import Annotated, Any, Literal, TypeGuard, override
+from typing import Annotated, Any, Literal, TypeGuard, cast, override
 
 from nanoid import generate
 from pydantic import BeforeValidator, ConfigDict, Field
@@ -99,7 +99,7 @@ class HardBreak(CustomModel):
 
 class Text(CustomModel):
     type: Literal["text"] = Field(default="text")
-    text: str = Field(description="Do not generate empty text")
+    text: str = Field()
     marks: list[Annotated[Marks, Field(discriminator="type")]] = Field([])
 
     def get_markdown(self):
@@ -133,7 +133,19 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self):
-        return f"<p id=\"{self.attrs.id}\" style=\"{self.attrs.get_css()}\">{''.join(map(lambda x: x.get_html(), self.content))}</p>"
+        return f'<p id="{self.attrs.id}" style="{self.attrs.get_css()}">{"".join(map(lambda x: x.get_html(), self.content))}</p>'
+
+    def cleanup(self):
+        for inline in self.content:
+            if inline.type != "text":
+                continue
+            (text_style,) = filter(lambda x: x.type == "textStyle", inline.marks)
+            text_style = cast(TextStyle, text_style)
+            for key in text_style.attrs.model_fields_set:
+                if getattr(text_style.attrs, key) == getattr(self.attrs, key):
+                    setattr(text_style.attrs, key, None)
+            if not text_style.attrs.model_dump(exclude_none=True):
+                inline.marks = list(filter(lambda x: x.type != "textStyle", inline.marks))
 
 
 class ListItem(CustomModel):
@@ -160,7 +172,7 @@ class ListItem(CustomModel):
         )
 
     def get_html(self):
-        return f"<li style=\"{self.attrs.get_css()}\">{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</li>"
+        return f'<li style="{self.attrs.get_css()}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</li>'
 
     def normalize_indentation(self, absolute_first_line: float = 0):
         """
@@ -173,6 +185,10 @@ class ListItem(CustomModel):
                 node.normalize_indentation(absolute_first_line=absolute_first_line)
             elif node.type == "paragraph":
                 node.attrs.rightIndent = self.attrs.rightIndent
+
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
 
 
 class ListAttrs(CustomModel):
@@ -201,6 +217,10 @@ class BulletList(CustomModel):
         for item in self.content:
             item.normalize_indentation(absolute_first_line)
 
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
+
 
 class OrderedList(CustomModel):
     type: Literal["orderedList"] = Field(default="orderedList")
@@ -221,6 +241,10 @@ class OrderedList(CustomModel):
     def normalize_indentation(self, absolute_first_line: float = 0):
         for item in self.content:
             item.normalize_indentation(absolute_first_line)
+
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
 
 
 class TableCellAttrs(CustomModel):
@@ -246,6 +270,10 @@ class TableHeader(CustomModel):
 
     def get_html(self):
         return f'<th rowspan="{self.attrs.rowspan}" colspan="{self.attrs.rowspan}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</th>'
+
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
 
 
 class TableCell(CustomModel):
@@ -279,6 +307,10 @@ class TableCell(CustomModel):
             content=content,
         )
 
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
+
 
 class TableRow(CustomModel):
     type: Literal["tableRow"] = Field(default="tableRow")
@@ -289,6 +321,10 @@ class TableRow(CustomModel):
 
     def get_html(self):
         return f"<tr>{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</tr>"
+
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
 
 
 class TableAttrs(CustomModel):
@@ -314,6 +350,10 @@ class Table(CustomModel):
     def get_html(self):
         return f'<table id="{self.attrs.id}">' + "\n\t".join(map(lambda x: x.get_html(), self.content)) + "</table>"
 
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
+
 
 class Heading(CustomModel):
     class Attrs(BlockStyleAttrs):
@@ -338,6 +378,18 @@ class Heading(CustomModel):
         inner_html = "\n\t".join(map(lambda x: x.get_html(), self.content))
         return f'<h{self.attrs.level} id="{self.attrs.id}" style="{self.attrs.get_css()}">{inner_html}</h{self.attrs.level}>'
 
+    def cleanup(self):
+        for inline in self.content:
+            if inline.type != "text":
+                continue
+            (text_style,) = filter(lambda x: x.type == "textStyle", inline.marks)
+            text_style = cast(TextStyle, text_style)
+            for key in text_style.attrs.model_fields_set:
+                if getattr(text_style.attrs, key) == getattr(self.attrs, key):
+                    setattr(text_style.attrs, key, None)
+            if not text_style.attrs.model_dump(exclude_none=True):
+                inline.marks = list(filter(lambda x: x.type != "textStyle", inline.marks))
+
 
 class BlockquoteAttrs(CustomModel):
     id: str | None = Field(default_factory=lambda: generate(size=8))
@@ -361,6 +413,10 @@ class Blockquote(CustomModel):
         inner_html = "".join(map(lambda x: x.get_html(), self.content))
         return f'<blockquote id="{self.attrs.id}">{inner_html}</blockquote>'
 
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
+
 
 class Image(CustomModel):
     class Attrs(CustomModel):
@@ -377,6 +433,9 @@ class Image(CustomModel):
     def get_html(self):
         return f'<figure><img src="{self.attrs.src}" alt="{self.attrs.alt}" /><figcaption>{self.attrs.title}</figcaption></figure>'
 
+    def cleanup(self):
+        pass
+
 
 class HorizontalRule(CustomModel):
     type: Literal["horizontalRule"] = Field(default="horizontalRule")
@@ -386,6 +445,9 @@ class HorizontalRule(CustomModel):
 
     def get_html(self):
         return "<hr />"
+
+    def cleanup(self):
+        pass
 
 
 class Page(CustomModel):
@@ -418,6 +480,10 @@ class Page(CustomModel):
             if node.type == "bulletList" or node.type == "orderedList":
                 node.normalize_indentation()
 
+    def cleanup(self):
+        for block in self.content:
+            block.cleanup()
+
 
 class Document(CustomModel):
     type: Literal["doc"] = Field(default="doc")
@@ -444,6 +510,10 @@ class Document(CustomModel):
     def normalize_indentation(self):
         for page in self.content:
             page.normalize_indentation()
+
+    def cleanup(self):
+        for page in self.content:
+            page.cleanup()
 
 
 class Generation(CustomModel):
