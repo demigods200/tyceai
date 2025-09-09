@@ -394,7 +394,6 @@ DO NOT use any HTML in your response!
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
-                    logger.info(f"IN prepare_user_message() Appending to urls: {urls}")
                     urls.append(key)
                 user_content.extend(ChatService.attachments_to_content(urls))
 

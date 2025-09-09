@@ -151,9 +151,6 @@ async def upload_chat_attachment(
 
         if file_ext == ".pdf":
             processed_contents: list[bytes] = await extract_images(file=file, draw_file_path=file.filename)
-            logger.info(f"File name: {file.filename}")
-            logger.info(f"Processed {len(processed_contents)} images for {file.filename}")
-            logger.info(f"Processed contents: {processed_contents}")
             processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
         else:
             processed_content: str = await file_extraction_service.extract_html(file=file)
