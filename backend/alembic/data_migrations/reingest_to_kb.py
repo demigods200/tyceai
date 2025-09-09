@@ -191,7 +191,7 @@ class KnowledgeBaseMigration:
         # Step 1: Clear existing data
         print("You are about to modify all existing data from the knowledge base. This action is irreversible.")
         print("Reading files from S3 location: ", settings.s3_bucket_name)
-        input("Press CTRL+C to exit, Enter to clear existing data...")
+        # input("Press CTRL+C to exit, Enter to clear existing data...")
 
         # Step 2: Get all users
         user_ids = await self.get_all_users()
@@ -203,9 +203,7 @@ class KnowledgeBaseMigration:
         # Step 3: Migrate documents for each user
         total_users = len(user_ids)
         for i, user_id in enumerate(user_ids):
-            if user_id != UUID("d2c0048b-77c5-4ee2-83b3-64c720b73f9b"):
-                continue
-            logger.info(f"Processing user {i}/{total_users}: {user_id}")
+            logger.info(f"\n=========================================\nProcessing user {i}/{total_users}: {user_id}")
             await self.migrate_user_documents(user_id)
 
         logger.info("Knowledge base data migration completed!")
