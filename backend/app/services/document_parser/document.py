@@ -18,7 +18,7 @@ from app.models.tiptap.node import (
     Tab,
     Table,
     TableCell,
-    TableCellAttr,
+    TableCellAttrs,
     TableRow,
     Text,
 )
@@ -53,6 +53,7 @@ class document(WordNSElement):
             except NotImplementedError as e:
                 logger.warning(e, exc_info=True)
         document.normalize_indentation()
+        document.cleanup()
         return document
 
 
@@ -602,7 +603,7 @@ class tcPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        return TableCellAttr(colspan=self.colspan, background=self.background, color=self.color)
+        return TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
 
 
 @word_element

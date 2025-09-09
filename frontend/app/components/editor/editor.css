@@ -169,6 +169,14 @@
     li p:has(.ProseMirror-trailingBreak):has(~ .node-AIEdit) {
       display: none;
     }
+
+    /* Node highlighting for node_ids from search citations */
+    .node-highlight {
+      background-color: rgba(59, 130, 246, 0.1);
+      border: 2px solid rgb(59, 130, 246);
+      border-radius: 4px;
+      position: relative;
+    }
   }
 }
 

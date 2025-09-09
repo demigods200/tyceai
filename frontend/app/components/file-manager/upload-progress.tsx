@@ -2,7 +2,7 @@ import { useState } from "react"
 import { type UploadProgress } from "@/types/s3"
 import { IconCheck, IconChevronUp, IconExclamationCircle, IconFolder, IconLoader2, IconX } from "@tabler/icons-react"
 
-import { formatFileSize } from "@/lib/fileUtils"
+import { formatFileSize, TyceFile } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
@@ -24,7 +24,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 function InlineFileStatus({ file, error }: { file: UploadProgress; error?: string }) {
   return (
     <div className="flex justify-between px-3 py-1.5 text-sm">
-      <span className="truncate max-w-[90%]">{file.name} </span>
+      <span className="truncate max-w-[90%]">
+        {file.name}
+        {file.name.toLowerCase().endsWith(".docx") && " (docx -> tc)"}
+      </span>
       {error ? (
         <Tooltip>
           <TooltipTrigger>
@@ -148,6 +151,7 @@ function FolderStatus({ folderName, files = [] }: { folderName: string; files: U
 
 function FileStatus({ file }: { file: UploadProgress }) {
   const ext = file.name.split(".").at(-1)
+  const extFinal = ext === "docx" ? `docx -> ${TyceFile.Document}` : ext
   const stem = file.name.split(".").slice(0, -1).join(".")
   const title = (file.path || file.name).split("/").slice(1).join("/")
   const isLoading = file.progress !== 100
@@ -162,7 +166,7 @@ function FileStatus({ file }: { file: UploadProgress }) {
         {stem}
       </span>
       <span className="text-sm text-neutral-500">
-        {ext} • {formatFileSize(file.size).replace(" ", "").toLowerCase()}
+        {extFinal} • {formatFileSize(file.size).replace(" ", "").toLowerCase()}
       </span>
       <Button
         size="icon"

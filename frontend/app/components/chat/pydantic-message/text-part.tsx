@@ -1,4 +1,5 @@
-import ChatMarkdown from "../chat-markdown"
+import { cn } from "@/lib/utils"
+import ChatMarkdown from "../chat-markdown-old"
 import SearchTool from "./tool-return/search-tool"
 import type { CommonProps, ModelMessage, TextPart } from "./types"
 
@@ -19,10 +20,12 @@ export default function TextPart({ content, parentMessage }: CommonProps & TextP
   return (
     <div
       data-testid="assistant-message"
-      className="flex items-start gap-4 px-4 bg-white rounded-2xl border-2 border-white @container">
-      <div className="flex flex-col gap-2 w-full items-start wrap-anywhere">
-        <ChatMarkdown>{content}</ChatMarkdown>
-        {ParentToolResult}
+      className={cn("flex items-start gap-4 px-4 bg-white rounded-2xl border-2 border-white @container")}>
+      <div className="flex flex-col gap-6 w-full items-start wrap-anywhere">
+        <div>
+          {ParentToolResult}
+          <ChatMarkdown>{content}</ChatMarkdown>
+        </div>
       </div>
     </div>
   )

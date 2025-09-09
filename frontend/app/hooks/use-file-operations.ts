@@ -81,6 +81,7 @@ export function useFileOperations(path: string[]) {
         }
 
         const pathToUpload = currentPath + (extraPath ? "/" + extraPath : "")
+
         await uploadToKnowledgeBase(file, pathToUpload, progressHandler)
         filesUploaded += 1
       } catch (error) {
