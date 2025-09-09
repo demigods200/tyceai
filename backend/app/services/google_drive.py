@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from io import BytesIO
 from typing import TYPE_CHECKING
 
+import httpx
 from google.auth.external_account_authorized_user import Credentials as ExternalCredentials
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import _GOOGLE_OAUTH2_TOKEN_ENDPOINT, Credentials
@@ -44,6 +45,7 @@ class GoogleDriveService:
 
         service: DriveResource | None
         credentials: Credentials | None
+        email: str | None = None
 
     def __init__(self, email: str, access_token: str | None = None, refresh_token: str | None = None):
         if access_token and refresh_token:
@@ -60,6 +62,7 @@ class GoogleDriveService:
             self.credentials = None
 
         if email:
+            self.email = email
             (_, domain) = email.split("@")
             if domain in settings.allowed_domain_for_drive_folder:
                 self.SCOPES.append("https://www.googleapis.com/auth/docs")
@@ -83,7 +86,9 @@ class GoogleDriveService:
             self.SCOPES,
         )
         flow.redirect_uri = redirect_uri
-        auth_url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
+        auth_url, _ = flow.authorization_url(
+            access_type="offline", include_granted_scopes="false", prompt="consent", login_hint=self.email
+        )
         return auth_url
 
     def get_credentials_from_code(self, code: str, redirect_uri: str) -> Credentials | ExternalCredentials:
@@ -112,9 +117,16 @@ class GoogleDriveService:
             self.credentials.refresh(Request())
 
         if office_mime := self.MIME_MAP.get(mime_type):
-            request = self.service.files().export_media(fileId=file_id, mimeType=office_mime)
-        else:
-            request = self.service.files().get_media(fileId=file_id)
+            file = (
+                self.service.files()
+                .get(fileId=file_id, supportsTeamDrives=True, supportsAllDrives=True, fields="exportLinks")
+                .execute()
+            )
+            link = file.get("exportLinks", {}).get(office_mime, "")
+            resp = httpx.get(link, headers={"Authorization": f"Bearer {self.credentials.token}"}, follow_redirects=True)
+            return BytesIO(resp.read())
+
+        request = self.service.files().get_media(fileId=file_id)
         file = BytesIO()
         downloader = MediaIoBaseDownload(file, request)
         done = False
@@ -143,13 +155,21 @@ class GoogleDriveService:
         google_file_list = request.execute()
         logger.warning(f"got {len(google_file_list.get('files', []))} files")
         for file in google_file_list.get("files", []):
-            if file.get("mimeType") == "application/vnd.google-apps.folder":
-                file_list.extend(self.walk_drive_folder(file.get("id", ""), "/".join([path, file.get("name", "")])))
+            filename = file.get("name", "")
+            mime_type = file.get("mimeType", "")
+
+            if mime_type == "application/vnd.google-apps.folder":
+                file_list.extend(self.walk_drive_folder(file.get("id", ""), path + "/" + filename))
             else:
-                filename = file.get("name", "")
+                if office_mime := GoogleDriveService.MIME_MAP.get(mime_type):
+                    ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")
+                    filename += ext
                 file_list.append(
                     ImportedFile(
-                        path="/".join([path, filename]), file_id=file.get("id", ""), mime_type=file.get("mimeType", "")
+                        file_name=filename,
+                        file_path=path,
+                        file_id=file.get("id", ""),
+                        mime_type=mime_type,
                     )
                 )
         return file_list

@@ -2,6 +2,7 @@ from pydantic import BaseModel
 
 
 class ImportedFile(BaseModel):
+    file_name: str
     file_id: str
-    path: str
+    file_path: str
     mime_type: str

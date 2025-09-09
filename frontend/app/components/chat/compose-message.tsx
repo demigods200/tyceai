@@ -44,6 +44,7 @@ import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
+import FileTypeIcon from "../icons/file-type-icon"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -327,7 +328,7 @@ export default function ComposeMessage(props: Props) {
       )}
 
       {attachments.length > 0 && (
-        <div className="flex flex-wrap py-1 gap-2 px-1.5">
+        <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
             <div
               key={attachment.name}
@@ -335,17 +336,7 @@ export default function ComposeMessage(props: Props) {
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
               )}>
               <Button variant="link" className="px-1 h-6 max-w-4/5 justify-start cursor-default pointer-events-none">
-                {attachment.name.endsWith(".txt") ? (
-                  <IconFileTypeTxt />
-                ) : attachment.name.endsWith(".pdf") ? (
-                  <IconFileTypePdf />
-                ) : attachment.name.endsWith(".docx") ? (
-                  <IconFileTypeDocx />
-                ) : attachment.name.endsWith(".md") ? (
-                  <IconFileText />
-                ) : (
-                  <IconFile />
-                )}
+                <FileTypeIcon name={attachment.name} />
                 <span className="truncate">{attachment.name}</span>
               </Button>
               <Button
@@ -572,19 +563,37 @@ export default function ComposeMessage(props: Props) {
             }}
             token={token}
             onPick={async (googleFiles) => {
-              initAttachments(googleFiles.map((file) => file.name))
+              initAttachments(
+                googleFiles.map((file) => {
+                  if (file.mimeType === "application/vnd.google-apps.document") {
+                    return file.name + ".docx"
+                  }
+                  if (file.mimeType === "application/vnd.google-apps.spreadsheet") {
+                    return file.name + ".xlsx"
+                  }
+                  if (file.mimeType === "application/vnd.google-apps.presentation") {
+                    return file.name + ".pptx"
+                  }
+                  return file.name
+                }),
+              )
               const files = googleFiles.map(async (file) => {
                 const response = await apiClient.post("google/files/download", {
                   json: {
                     file_id: file.id,
-                    is_folder: file.type === "folder",
-                    path: "",
-                    export: file.mimeType.startsWith("application/vnd.google-apps"),
+                    file_name: file.name,
+                    file_path: "",
                     mime_type: file.mimeType,
                   },
                 })
-                if (file.mimeType.startsWith("application/vnd.google-apps")) {
+                if (file.mimeType === "application/vnd.google-apps.document") {
                   file.name += ".docx"
+                }
+                if (file.mimeType === "application/vnd.google-apps.spreadsheet") {
+                  file.name += ".xlsx"
+                }
+                if (file.mimeType === "application/vnd.google-apps.presentation") {
+                  file.name += ".pptx"
                 }
                 const content = await response.blob()
                 return new File([content], file.name, { type: content.type })

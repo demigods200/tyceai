@@ -97,7 +97,12 @@ export default function GoogleDrivePicker({
         multiselect
         title={title}>
         <drive-picker-docs-view
-          enable-drives="default"
+          include-folders="true"
+          owned-by-me="true"
+          mime-types={supportedMimes}
+          select-folder-enabled={folderSupport.toString()}></drive-picker-docs-view>
+        <drive-picker-docs-view
+          enable-drives="true"
           include-folders="true"
           mime-types={supportedMimes}
           select-folder-enabled={folderSupport.toString()}></drive-picker-docs-view>

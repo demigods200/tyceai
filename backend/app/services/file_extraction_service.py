@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 class FileExtraction:
-    def __init__(self):
+    def __init__(self, num_chunk_sentences: int = 30):
         self.non_convertible_extensions = ["txt", "md", "html"]
         # some pptx files have a bug when they are not recognized as of docling=2.30.0
         # https://github.com/docling-project/docling/issues/802
@@ -44,9 +44,9 @@ class FileExtraction:
         for format in self.allowed_formats:
             self.doc_converter.initialize_pipeline(format)
 
-        num_chunk_sentences = 30
-        num_chars_per_sentence = 50
-        self.chunk_size = num_chunk_sentences * num_chars_per_sentence
+        self.num_chunk_sentences = num_chunk_sentences
+        self.num_chars_per_sentence = 50
+        self.chunk_size = self.num_chunk_sentences * self.num_chars_per_sentence
         self.chunk_overlap = self.chunk_size // 4
 
     async def extract_markdown_from_file(self, file: UploadFile) -> str:

@@ -9,23 +9,27 @@ export const useEditorStore = create<{
   editor: Editor | undefined
   JSONContent: object | undefined
   documentStatus?: DocumentStatus
+  nodeHighlights: string[] | undefined
   setDocumentStatus: (status: DocumentStatus | undefined) => void
 
   setEditor: (editor: Editor) => void
   setJSONContent: (content: object) => void
+  setNodeHighlights: (highlights: string[]) => void
   clearState: () => void
 }>((set) => ({
-  JSONContent: undefined,
-  htmlContent: null,
   editor: undefined,
+  JSONContent: undefined,
+  nodeHighlights: undefined,
 
   setEditor: (editor) => set({ editor }),
   setJSONContent: (content) => set({ JSONContent: content }),
+  setNodeHighlights: (nodes) => set({ nodeHighlights: nodes }),
   setDocumentStatus: (status) => set({ documentStatus: status }),
   clearState: () =>
     set({
       editor: undefined,
       JSONContent: undefined,
+      nodeHighlights: undefined,
       documentStatus: undefined,
     }),
 }))

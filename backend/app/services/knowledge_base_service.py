@@ -3,10 +3,11 @@ import io
 import logging
 import time
 import zipfile
-from datetime import datetime, timedelta
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
+from typing import Any
 from uuid import UUID
 
 import numpy as np
@@ -17,12 +18,12 @@ from jinja2 import Template
 from litellm import embedding
 from openai import OpenAI
 from psycopg.errors import ForeignKeyViolation
+from pydantic import BaseModel
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
-from pypdf import PdfReader
 from sqlalchemy import asc, delete, desc, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
@@ -42,14 +43,30 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
-from app.scheduler import scheduler
+from app.services.document_parser.parser import DocumentParser
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
 from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from app.utils.files import TyceFile
 from app.utils.s3 import bucket
+from app.utils.splitter import CustomHTMLSplitter
+
+logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger(__name__)
+
+logging.basicConfig(level=logging.INFO)
+
+
+class ChunkSearchResult(BaseModel):
+    doc_id: str
+    virtual_path: str
+    doc_score: float
+    summary: str | None
+    content: str | None
+    html_content: str | None
+    chunk_index: int
 
 
 class KnowledgeBaseService:
@@ -263,7 +280,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 try:
                     async with semaphore:
                         chunk_context = await self.get_chunk_context(summary, chunk)
-                    return f"<context>{chunk_context}</context>\n<chunk_content>{chunk}</chunk_content>"
+                    return f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
                 except Exception as e:
                     logger.warning(f"Failed to contextualize chunk: {e}")
                     return chunk
@@ -285,12 +302,26 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         actual_filename = Path(file.filename).name
 
         if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS.value):
-            allowed = S3Folder.get_extensions(S3Folder.DOCUMENTS.value)
-            raise HTTPException(status_code=400, detail=f"Invalid file extension. Allowed: {', '.join(allowed)}.")
+            raise HTTPException(status_code=400, detail="Unsupported file format")
 
         try:
             # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
             file_content = await file.read()
+
+            # If a DOCX file is uploaded, convert it to Tyce (.tc) format server-side
+            try:
+                if Path(actual_filename).suffix.lower() == ".docx":
+                    parser = DocumentParser(BytesIO(file_content))
+                    tiptap_document = parser.parse()
+                    # Persist Tyce document JSON to storage and change the filename extension to .tc
+                    file_content = tiptap_document.model_dump_json().encode("utf-8")
+                    actual_filename = Path(actual_filename).with_suffix(f".{TyceFile.Document}").name
+            except Exception as conversion_error:
+                logger.error(
+                    f"Failed to convert DOCX to Tyce format for '{actual_filename}': {conversion_error}",
+                    exc_info=True,
+                )
+                raise HTTPException(status_code=400, detail="Failed to convert DOCX file to Tyce format")
 
             # 1. Set virtual path (user-facing path, can have duplicates)
             virtual_path = str(Path(folder_path) / actual_filename)
@@ -319,19 +350,12 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            job_id = f"{document.key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.remove_job(job_id)
+            # Queue the Celery task with a 2-second delay
+            from background.tasks.document_ingestion import ingest_document_task
 
-            next_run_time = datetime.now() + timedelta(seconds=2)
-
-            _ = scheduler.add_job(
-                ingest_document_job,
-                args=(document.id, user_id),
-                id=job_id,
-                next_run_time=next_run_time,
+            ingest_document_task.apply_async(
+                args=(document.id, user_id), countdown=2, task_id=f"{document.key}-ingestion"
             )
-            logger.warning(f"triggered job at {datetime.now()}")
             return document  # Return the user-facing path
         except HTTPException:
             raise
@@ -403,9 +427,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         )
 
     async def _save_chunks(
-        self, document_id: str, contents: list[str | None], embeddings: list[np.ndarray], summary: str | None = None
+        self,
+        document_id: str,
+        contents: list[str],
+        embeddings: list[np.ndarray],
+        summary: str | None = None,
+        html_contents: list[str] | None = None,
     ) -> None:
-        """Save document chunks with embeddings and FTS to the chunk table, and optionally save document summary."""
+        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
         async with get_db_session() as session:
             try:
                 # Delete existing chunks for this document
@@ -422,10 +451,13 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                             )
                             fts_value = fts_result.scalar()
 
+                        html_content_chunk = html_contents[i] if html_contents else None
+
                         chunk_rows.append(
                             {
                                 "knowledge_base_document_id": document_id,
                                 "content": content_chunk,
+                                "html_content": html_content_chunk,
                                 "fts": fts_value,
                                 "embedding": embedding_chunk,
                                 "chunk_index": i,
@@ -435,7 +467,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                     await session.execute(insert(Chunk).values(chunk_rows))
 
                 # Update document status to success and save summary if provided
-                update_values = {"ingestion_status": IngestionStatus.success}
+                update_values: dict[str, Any] = {"ingestion_status": IngestionStatus.success}
                 if summary is not None:
                     update_values["summary"] = summary
 
@@ -477,12 +509,27 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
                 for i in range(len(extracted_contents)):
                     page_text = await extract_text_from_pdf(file, page_numbers=[i])
-                    splitted_chunks.append(page_text.replace("\x00", ""))
+                    splitted_chunks.append(page_text)
 
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=base64_uris, input_type="image")
+            elif file_ext == f".{TyceFile.Document}":
+                extracted_html = await self.file_extraction.extract_html(file)
+                extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
 
+                html_splitter = CustomHTMLSplitter(min_chunk_size=500)
+                html_chunks = html_splitter.split(extracted_html)
+                html_chunks = html_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
+
+                # convert HTML chunks to markdown for embedding and for re-ranking later
+                markdown_chunks: list[str] = []
+                for html_chunk in html_chunks:
+                    markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
+                    markdown_chunks.append(markdown_chunk)
+
+                contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
+                embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
@@ -493,7 +540,8 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
-            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary)
+            html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
+            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, html_chunks_to_save)
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
@@ -743,13 +791,16 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 <query>
 {{ query }}
 </query>
-I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and <chunk_content>...</chunk_content>. I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and actual chunk content from the document as <content>...</content>. Each chunk is prefixed with <chunk_index>X</chunk_index> where X is the index of the chunk in the original document, which starts from 0 and indicates the order and position of the chunk within the original full document. Chunks are approximately of size {{num_chunk_sentences}} sentences.
+
+I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
 """
         )
 
         prompt = prompt_template.render(
             documents=documents,
             query=query_text,
+            num_chunk_sentences=self.file_extraction.num_chunk_sentences,
         )
 
         # TODO: restrict the context window size
@@ -859,6 +910,7 @@ I provided you with documents that have summaries and individual chunks from an 
             td.doc_score,
             d.summary,
             c.content,
+            c.html_content,
             c.chunk_index
         FROM fused_chunks fc
         INNER JOIN top_documents td ON fc.doc_id = td.doc_id
@@ -914,6 +966,7 @@ I provided you with documents that have summaries and individual chunks from an 
         )
 
         chunk_rows = chunks_result.mappings().all()
+        chunk_rows = [ChunkSearchResult(**row) for row in chunk_rows]
         if not chunk_rows:
             logger.info("No chunks found in hybrid search")
             return SearchKnowledgeBaseResponse(documents=[])
@@ -926,10 +979,38 @@ I provided you with documents that have summaries and individual chunks from an 
 
         reranked_documents = await self._llm_rerank_documents(documents_with_chunks, query.query_text)
         ranked_documents = reranked_documents[: query.max_num_documents]
+        final_documents = self._replace_with_html_chunks(ranked_documents, documents_with_chunks)
 
-        return SearchKnowledgeBaseResponse(documents=ranked_documents)
+        return SearchKnowledgeBaseResponse(documents=final_documents)
 
-    def _parse_chunk_results(self, chunk_rows: list[dict]) -> list[dict]:
+    def _replace_with_html_chunks(
+        self, ranked_documents: list[KnowledgeBaseDocumentResponse], documents_with_chunks: list[dict]
+    ) -> list[KnowledgeBaseDocumentResponse]:
+        """Replace markdown chunks with HTML chunks for Tyce documents after re-ranking."""
+        html_chunks_map = {}
+        for doc in documents_with_chunks:
+            if "html_chunks" in doc:
+                html_chunks_map[doc["id"]] = doc["html_chunks"]
+
+        final_documents = []
+        for ranked_doc in ranked_documents:
+            if ranked_doc.id in html_chunks_map:
+                updated_doc = KnowledgeBaseDocumentResponse(
+                    file_path=ranked_doc.file_path,
+                    id=ranked_doc.id,
+                    score=ranked_doc.score,
+                    file_name=ranked_doc.file_name,
+                    summary=ranked_doc.summary,
+                    chunks=html_chunks_map[ranked_doc.id],  # Replace with HTML chunks for Tyce documents
+                )
+                final_documents.append(updated_doc)
+            else:
+                # Keep original chunks for non-Tyce documents
+                final_documents.append(ranked_doc)
+
+        return final_documents
+
+    def _parse_chunk_results(self, chunk_rows: list[ChunkSearchResult]) -> list[dict]:
         """Parse chunk results into documents with chunks. SQL already handles grouping and sorting."""
         if not chunk_rows:
             return []
@@ -948,9 +1029,24 @@ I provided you with documents that have summaries and individual chunks from an 
                     "max_score": row.doc_score,
                 }
 
-            # Add chunk content if it exists (PDF chunks might not have content)
+            # Add chunk content with chunk_index if it exists (PDF chunks might not have content)
+            # Always use markdown content (row.content) for re-ranking, store HTML separately for tc documents
             if row.content:
-                documents_map[doc_id]["chunks"].append(row.content)
+                chunk_with_index = (
+                    f"<chunk_index>{row.chunk_index}</chunk_index>\n" f"<chunk_content>{row.content}</chunk_content>"
+                )
+                documents_map[doc_id]["chunks"].append(chunk_with_index)
+
+                if "html_chunks" not in documents_map[doc_id]:
+                    documents_map[doc_id]["html_chunks"] = []
+
+                # Store HTML chunks separately for tc documents to use after re-ranking
+                if row.html_content:
+                    html_chunk_with_index = (
+                        f"<chunk_index>{row.chunk_index}</chunk_index>\n"
+                        f"<chunk_content>\n{row.html_content}\n</chunk_content>"
+                    )
+                    documents_map[doc_id]["html_chunks"].append(html_chunk_with_index)
 
         documents_list = list(documents_map.values())
         return documents_list
@@ -1220,14 +1316,3 @@ I provided you with documents that have summaries and individual chunks from an 
                     continue
 
         return buffer.getvalue(), "application/zip", "download.zip"
-
-
-def ingest_document_job(document_id: str, user_id: str):
-    """Background job for ingesting/re-ingesting a document (when document is saved in Editor)."""
-    try:
-        knowledge_base_service = KnowledgeBaseService()
-        asyncio.run(knowledge_base_service.ingest_document(document_id, user_id))
-        logger.info(f"Background ingestion job for {document_id} completed successfully.")
-    except Exception as e:
-        logger.error(f"Background ingestion job for {document_id} failed: {e}", exc_info=True)
-        # Don't re-raise here - let the job fail and potentially be retried by the scheduler

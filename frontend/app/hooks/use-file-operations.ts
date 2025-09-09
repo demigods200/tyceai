@@ -1,16 +1,10 @@
-import {
-  createKnowledgeBaseFolder,
-  deleteDocumentById,
-  S3FolderExtensions,
-  uploadToKnowledgeBase,
-} from "@/services/allServices"
+import { createKnowledgeBaseFolder, uploadToKnowledgeBase } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import { toast } from "sonner"
 
-import { validateFiles } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[]) {
@@ -29,32 +23,23 @@ export function useFileOperations(path: string[]) {
   const handleFileUpload = async (files: FileList | File[], path: string[], silent = false) => {
     if (!files.length) return
 
-    let { validFiles, hasInvalidFiles } = validateFiles(files, path.at(0)!)
-
-    if (hasInvalidFiles) {
-      const allowedExtensions = S3FolderExtensions[path.at(0)!] || []
-      toast.error("Invalid file type", {
-        description: `Only ${allowedExtensions.map((ext) => `.${ext}`).join(", ")} files are allowed.`,
-        dismissible: true,
-      })
-    }
-
-    if (validFiles.length === 0) return
-
     const currentPath = path.join("/")
+
+    const validFiles = Array.from(files).map((file) => [crypto.randomUUID(), file] as const)
 
     // Initialize progress for all files to 0
     if (!silent) {
       setUploadProgress((prev) => [
         ...prev,
-        ...validFiles.map((file) => {
+        ...validFiles.map(([id, file]) => {
           let relativePath
           if ((file as any).webkitRelativePath) {
-            relativePath = (file as any).webkitRelativePath.split("/").slice(1, -1).join("/")
+            relativePath = (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
           } else if ((file as any).path) {
             relativePath = (file as any).path.split("/").slice(1, -1).join("/")
           }
           return {
+            id,
             name: file.name,
             progress: 0,
             size: file.size,
@@ -66,24 +51,22 @@ export function useFileOperations(path: string[]) {
     }
     let filesUploaded = 0
 
-    let progressHandler = undefined
+    const progressHandler = silent
+      ? undefined
+      : (fileName: string, attrs: Partial<UploadProgress>) => {
+          setUploadProgress((prev) =>
+            prev.map((f) =>
+              f.name === fileName
+                ? {
+                    ...f,
+                    ...attrs,
+                  }
+                : f,
+            ),
+          )
+        }
 
-    if (!silent) {
-      progressHandler = (fileName: string, attrs: Partial<UploadProgress>) => {
-        setUploadProgress((prev) =>
-          prev.map((f) =>
-            f.name === fileName
-              ? {
-                  ...f,
-                  ...attrs,
-                }
-              : f,
-          ),
-        )
-      }
-    }
-
-    for (const file of validFiles) {
+    async function upload(id: string, file: File) {
       try {
         let extraPath: string = "" // to preserve folder structure when uploading
 
@@ -94,10 +77,11 @@ export function useFileOperations(path: string[]) {
         }
         // For drag & drop
         else if ((file as any).path) {
-          extraPath = (file as any).path.split("/").slice(0, -1).join("/")
+          extraPath = (file as any).path.split("/").slice(1, -1).join("/")
         }
 
         const pathToUpload = currentPath + (extraPath ? "/" + extraPath : "")
+
         await uploadToKnowledgeBase(file, pathToUpload, progressHandler)
         filesUploaded += 1
       } catch (error) {
@@ -116,17 +100,39 @@ export function useFileOperations(path: string[]) {
           }
 
           description ||= "There was an error uploading your file."
-          setUploadProgress((prev) =>
-            prev.map((f) => (f.name === file.name ? { ...f, error: new Error(description) } : f)),
-          )
-
-          toast.error("Upload failed", {
-            description,
-            dismissible: true,
-          })
+          setUploadProgress((prev) => prev.map((f) => (f.id === id ? { ...f, error: new Error(description) } : f)))
         }
       }
     }
+
+    const folders = Array.from(files).map((file) => {
+      // For folder uploads (webkitdirectory)
+      if ((file as any).webkitRelativePath) {
+        // Extract folder path: "my-folder/subfolder/file.txt" → "my-folder/subfolder"
+        return (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
+      }
+      // For drag & drop
+      else if ((file as any).path) {
+        return (file as any).path.split("/").slice(1, -1).join("/")
+      }
+      return undefined
+    })
+
+    // sequentially create folders
+    const uniqueFolders = [...new Set(folders)]
+    for (const folder of uniqueFolders) {
+      if (folder) {
+        await createKnowledgeBaseFolder([...path, folder].join("/"), true)
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ["files", path] })
+
+    const CONCURRENT_FILES = 5
+    for (let idx = 0; idx < validFiles.length; idx += CONCURRENT_FILES) {
+      const batch = validFiles.slice(idx, idx + CONCURRENT_FILES)
+      await Promise.all(batch.map(([id, file]) => upload(id, file)))
+    }
+
     if (filesUploaded > 0) {
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })

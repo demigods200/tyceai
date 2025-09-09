@@ -30,14 +30,15 @@ class User(Base):
 class FileImportProgress(Base):
     __tablename__: str = "file_import_progress"
 
-    # id is supabase user id
     id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True, nullable=False)
     file_id: Mapped[str] = mapped_column(nullable=False)
     file_name: Mapped[str] = mapped_column(nullable=False)
+    file_path: Mapped[str] = mapped_column(nullable=False)
     mime_type: Mapped[str] = mapped_column(nullable=False)
-    failed_files: Mapped[int] = mapped_column(default=0, nullable=False)
-    imported_files: Mapped[int] = mapped_column(default=0, nullable=False)
-    total_files: Mapped[int] = mapped_column(default=1, nullable=False)
+    failed_files: Mapped[dict[str, str]] = mapped_column(JSONB, default={}, nullable=False)
+    imported_files: Mapped[list[str]] = mapped_column(JSONB, default=[], nullable=False)
+    total_files: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=[], nullable=False)
+    status: Mapped[Literal["pending", "in-progress", "canceled"]] = mapped_column(default="pending", nullable=False)
     user_id: Mapped[UUID] = mapped_column(nullable=True)
 
 
@@ -136,6 +137,8 @@ class Chunk(Base):
     )
     # NOTE: pdf files are processed as images, so we are not saving text `content` of each page but fts is computed
     content: Mapped[str] = mapped_column(Text, nullable=True)
+    # save html_content only for .tc documents, null for others
+    html_content: Mapped[str] = mapped_column(Text, nullable=True)
     fts: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)  # tsvector is pre-computed in app layer
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
     chunk_index: Mapped[int] = mapped_column(nullable=False)

@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import UploadFile
 from google.auth.exceptions import RefreshError
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 
 from app.db.models import FileImportProgress, GoogleDriveCreds
 from app.db.session import get_db_session
@@ -21,8 +21,7 @@ logger = logging.getLogger(__name__)
 
 async def download_and_upload(
     sem: asyncio.Semaphore,
-    user_id: str,
-    drive_file: ImportedFile,
+    import_progress_id: int,
     drive_service: GoogleDriveService,
 ):
     """
@@ -32,25 +31,40 @@ async def download_and_upload(
     # Example: drive_file.path = "knowledge-base-uploads/subfolder/filename.docx"
     async with sem:
         async with get_db_session() as session:
+            progress = await session.get(FileImportProgress, import_progress_id)
+
+            if progress is None:
+                return
+
+            if progress.status == "canceled":
+                await session.delete(progress)
+                return
+
+            drive_file = ImportedFile.model_validate(progress.total_files[0])
+
             files_to_import = [drive_file]
+
             if drive_file.mime_type == "application/vnd.google-apps.folder":
-                files_to_import = drive_service.walk_drive_folder(drive_file.file_id, drive_file.path)
-                await session.execute(
-                    update(FileImportProgress)
-                    .where(
-                        FileImportProgress.file_id == drive_file.file_id,
-                        FileImportProgress.user_id == user_id,
-                    )
-                    .values(total_files=len(files_to_import))
+                files_to_import = drive_service.walk_drive_folder(
+                    drive_file.file_id, drive_file.file_path + "/" + drive_file.file_name
                 )
 
+            progress.total_files = list(map(lambda x: x.model_dump(), files_to_import))
+            await session.commit()
+
             for file_to_import in files_to_import:
+                if progress.status == "canceled":  # pyright: ignore[reportUnnecessaryComparison]
+                    await session.delete(progress)
+                    break
+
+                if file_to_import.file_id in progress.failed_files or file_to_import.file_id in progress.imported_files:
+                    continue
+
                 try:
-                    s3_path = "/".join(file_to_import.path.split("/")[:-1])  # folder path without filename
-                    filename = file_to_import.path.split("/")[-1]
+                    filename = file_to_import.file_name
 
                     if not S3Folder.validate_extension(filename, S3Folder.DOCUMENTS.value):
-                        raise Exception(f"{filename} is not supported.")
+                        raise Exception("Unsupported file format")
 
                     file = drive_service.get_file(file_to_import.file_id, file_to_import.mime_type)
                     upload_file = UploadFile(filename=filename, file=file)
@@ -58,32 +72,19 @@ async def download_and_upload(
                     kb_service = KnowledgeBaseService()
                     await kb_service.upload_and_ingest_document(
                         document_id=None,
-                        user_id=UUID(user_id),
-                        folder_path=s3_path,
+                        user_id=progress.user_id,
+                        folder_path=file_to_import.file_path,
                         file=upload_file,
                     )
-                    await session.execute(
-                        update(FileImportProgress)
-                        .where(
-                            FileImportProgress.file_id == drive_file.file_id,
-                            FileImportProgress.user_id == user_id,
-                        )
-                        .values(imported_files=FileImportProgress.imported_files + 1)
-                    )
+                    progress.imported_files = [*progress.imported_files, file_to_import.file_id]
                 except Exception as e:
                     logger.error(e)
-                    await session.execute(
-                        update(FileImportProgress)
-                        .where(
-                            FileImportProgress.file_id == drive_file.file_id,
-                            FileImportProgress.user_id == user_id,
-                        )
-                        .values(failed_files=FileImportProgress.failed_files + 1)
-                    )
+                    progress.failed_files = {**progress.failed_files, file_to_import.file_id: str(e)}
                 await session.commit()
+                await session.refresh(progress)
 
 
-async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
+async def import_from_drive(user_id: str, import_progress_ids: list[int]):
     try:
         async with get_db_session() as session:
             stmt = select(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id)
@@ -94,19 +95,20 @@ async def import_from_drive(user_id: str, imported_files: list[ImportedFile]):
             try:
                 # scopes doesn't matter here that's why passing empty email
                 drive_service = GoogleDriveService(
-                    email="", access_token=creds.access_token, refresh_token=creds.refresh_token
+                    email="",
+                    access_token=creds.access_token,
+                    refresh_token=creds.refresh_token,
                 )
             except RefreshError:
-                stmt = delete(GoogleDriveCreds).where(GoogleDriveCreds.user_id == user_id)
-                _ = await session.execute(stmt)
+                await session.delete(creds)
                 stmt = delete(FileImportProgress).where(FileImportProgress.user_id == user_id)
                 _ = await session.execute(stmt)
                 raise Exception("Google Drive access is revoked")
 
             sem = asyncio.Semaphore(5)
             async with asyncio.TaskGroup() as tg:
-                for file in imported_files:
-                    tg.create_task(download_and_upload(sem, user_id, file, drive_service))
+                for import_progress_id in import_progress_ids:
+                    tg.create_task(download_and_upload(sem, import_progress_id, drive_service))
 
     except Exception as e:
         logger.error(f"Error during import from drive: {e}", exc_info=True)

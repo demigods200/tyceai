@@ -8,6 +8,7 @@ import {
   IconCaretDownFilled,
   IconChevronsRight,
   IconCloud,
+  IconDots,
   IconFile,
   IconFolder,
   IconHome,
@@ -17,7 +18,6 @@ import {
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router"
-import { toast } from "sonner"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
@@ -40,8 +40,7 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
-  const { createFolder, uploadProgress, handleFileUpload, handleDelete, resetFileProgress } =
-    useFileOperations(currentPath)
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
@@ -127,7 +126,7 @@ export default function FileManager() {
 
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="primary" className="px-3 py-2">
+              <Button data-testid="new-file-button" variant="primary" className="px-3 py-2">
                 <IconPlus />
                 New
               </Button>
@@ -156,19 +155,12 @@ export default function FileManager() {
                 navigate(pathname, { replace: true })
               }}
               onPick={async (files) => {
-                const largeFiles = files.filter((file) => file.sizeBytes >= 1_00_00_000) // 10MB
-                for (const largeFile of largeFiles) {
-                  toast.error(`${largeFile.name} Cannot be imported`, {
-                    description: "Maximum allowed file size is 10MB",
-                  })
-                }
-                const filesToImport = files
-                  .filter((file) => file.sizeBytes < 1_00_00_000) // 10MB
-                  .map((file) => ({
-                    file_id: file.id,
-                    mime_type: file.mimeType,
-                    path: [...currentPath, file.name].join("/"),
-                  }))
+                const filesToImport = files.map((file) => ({
+                  file_id: file.id,
+                  file_name: file.name,
+                  file_path: currentPath.join("/"),
+                  mime_type: file.mimeType,
+                }))
                 await apiClient.post("google/files/import", { json: filesToImport })
                 await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
                 await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
@@ -192,17 +184,45 @@ export default function FileManager() {
 function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
-      <Button variant="ghost" size="icon" className="size-9 cursor-pointer" onClick={() => setPath([path.at(0)!])}>
+      <Button
+        data-testid="home-nav-button"
+        variant="ghost"
+        size="icon"
+        className="size-9 cursor-pointer"
+        onClick={() => setPath([path.at(0)!])}>
         <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>
-      {path.slice(1).map((part, idx) => (
+      {path.length > 5 && (
+        <>
+          <IconChevronsRight className="size-6 stroke-[1.5]" />
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="size-8">
+                <IconDots />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="flex flex-col max-h-min p-1 w-max rounded-xl" align="start">
+              {path.slice(1, -3).map((part, idx) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="flex-1 p-2 justify-start"
+                  onClick={() => setPath(path.slice(0, idx + 2))}>
+                  {part}
+                </Button>
+              ))}
+            </PopoverContent>
+          </Popover>
+        </>
+      )}
+      {path.slice(path.length > 5 ? -3 : 1).map((part, idx) => (
         <Fragment key={part}>
           <IconChevronsRight className="size-6 stroke-[1.5]" />
           <Button
             variant="link"
             size="sm"
             className="font-semibold text-base w-min px-0"
-            onClick={() => setPath(path.slice(0, idx + 2))}>
+            onClick={() => setPath(path.slice(0, path.length > 5 ? path.length - 2 + idx : idx + 2))}>
             {part}
           </Button>
         </Fragment>
