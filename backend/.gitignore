@@ -52,3 +52,6 @@ wheels/
 .installed.cfg
 *.egg
 .env
+
+# sst
+.sst
