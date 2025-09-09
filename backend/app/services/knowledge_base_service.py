@@ -840,7 +840,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         WHERE user_id = :user_id
             AND ingestion_status = 'success'
             AND (
-                COALESCE(cardinality(CAST(:path_prefixes AS text[])), 0) = 0
+                cardinality(CAST(:path_prefixes AS text[])) = 0
                 OR knowledge_base_document_new.virtual_path LIKE ANY (CAST(:path_prefixes AS text[]))
             )
         """
