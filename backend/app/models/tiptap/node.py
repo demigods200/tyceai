@@ -1,10 +1,13 @@
 from functools import reduce
+from logging import getLogger
 from typing import Annotated, Any, Literal, TypeGuard, override
 
 from pydantic import BeforeValidator, ConfigDict, Field
 
 from app.models.tiptap.marks import Marks, TextStyle
 from app.utils.pydantic import CustomModel, empty_to_none
+
+logger = getLogger(__name__)
 
 
 def is_paragraph(x: Any) -> TypeGuard["Paragraph | Heading"]:
@@ -170,15 +173,17 @@ class ListItem(CustomModel):
     def get_html(self):
         return f'<li style="{self.attrs.get_html()}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</li>'
 
-    def normalize_indentation(self, absolute_first_line: float = 0):
+    def normalize_indentation(self, parent_attrs: Attrs):
         """
         Convert absolute indentation to relative
         """
-        self.attrs.firstLineIndent = (self.attrs.absoluteFirstLineIndent or 0) - absolute_first_line
-        absolute_first_line += self.attrs.leftIndent or 0
+        # TODO: fix indentation issue when child has less absolute indentation than parent
+        self.attrs.leftIndent = (self.attrs.absoluteLeftIndent or 0) - (parent_attrs.leftIndent or 0)
+        self.attrs.firstLineIndent = self.attrs.leftIndent + (self.attrs.firstLineIndent or 0)
+
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
-                node.normalize_indentation(absolute_first_line=absolute_first_line)
+                node.normalize_indentation(self.attrs)
             elif node.type == "paragraph":
                 node.attrs.rightIndent = self.attrs.rightIndent
 
@@ -204,9 +209,9 @@ class BulletList(CustomModel):
     def get_html(self):
         return f'<ul start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</ul>'
 
-    def normalize_indentation(self, absolute_first_line: float = 0):
+    def normalize_indentation(self, parent_attrs: ListItem.Attrs):
         for item in self.content:
-            item.normalize_indentation(absolute_first_line)
+            item.normalize_indentation(parent_attrs)
 
 
 class OrderedList(CustomModel):
@@ -225,9 +230,9 @@ class OrderedList(CustomModel):
     def get_html(self):
         return f'<ol start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</ol>'
 
-    def normalize_indentation(self, absolute_first_line: float = 0):
+    def normalize_indentation(self, parent_attrs: ListItem.Attrs):
         for item in self.content:
-            item.normalize_indentation(absolute_first_line)
+            item.normalize_indentation(parent_attrs)
 
 
 class TableCellAttr(CustomModel):
@@ -412,7 +417,7 @@ class Page(CustomModel):
     def normalize_indentation(self):
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
-                node.normalize_indentation()
+                node.normalize_indentation(ListItem.Attrs())
 
 
 class Document(CustomModel):

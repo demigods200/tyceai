@@ -109,9 +109,7 @@ class DocumentContext:
             if parent := self._get_parent(level):
                 parent.content[-1].content.append(list_node)
             else:
-                logger.warning(list_node)
                 root.content.append(list_node)
-                logger.warning(root)
 
     def _get_parent(self, level: int):
         if level == 0:
@@ -128,8 +126,8 @@ class DocumentContext:
         num_styles = ListItem.Attrs()
         if hasattr(num_level, "properties"):
             num_styles.merge_with(num_level.properties.to_tiptap(self))
-        if num_styles.firstLineIndent:
-            num_styles.absoluteFirstLineIndent = (num_styles.leftIndent or 0) + num_styles.firstLineIndent
+        if num_styles.leftIndent:
+            num_styles.absoluteLeftIndent = num_styles.leftIndent
         return num_styles
 
     def get_target(self, rId: str):
