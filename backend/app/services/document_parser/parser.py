@@ -37,6 +37,7 @@ class DocumentContext:
         # we need to delete next levels cache so we can create new list again that starts with 1
         for next_lvl in range(level + 1, 10):
             self.clear_list_node_cache(next_lvl)
+            self.clear_list_level_cache(next_lvl)
             self._list_start_context[f"{num_id}-{next_lvl}"] = 1
 
         level_dict = self._list_node_cache.get(level, {})
