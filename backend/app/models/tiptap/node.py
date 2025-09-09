@@ -152,7 +152,10 @@ class Paragraph(CustomModel):
         for inline in self.content:
             if inline.type != "text":
                 continue
-            (text_style,) = filter(lambda x: x.type == "textStyle", inline.marks)
+            filtered = filter(lambda x: x.type == "textStyle", inline.marks)
+            if not filtered:
+                continue
+            (text_style,) = filtered
             text_style = cast(TextStyle, text_style)
             for key in text_style.attrs.model_fields_set:
                 if getattr(text_style.attrs, key) == getattr(self.attrs, key):
