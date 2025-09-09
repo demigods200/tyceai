@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Literal, cast, override
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
 
-from app.models.tiptap.marks import Bold, Italic, Link, Marks, Strike, TextStyle, Underline
+from app.models.tiptap.marks import Bold, Highlight, Italic, Link, Marks, Strike, TextStyle, Underline
 from app.models.tiptap.node import (
     Block,
     BlockStyleAttrs,
@@ -15,6 +15,7 @@ from app.models.tiptap.node import (
     ListItem,
     Page,
     Paragraph,
+    Tab,
     Table,
     TableCell,
     TableCellAttrs,
@@ -52,6 +53,7 @@ class document(WordNSElement):
             except NotImplementedError as e:
                 logger.warning(e, exc_info=True)
         document.normalize_indentation()
+        document.cleanup()
         return document
 
 
@@ -136,8 +138,6 @@ class p(WordNSElement):
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content, attrs=attrs)
             list_attrs = ListItem.Attrs.from_(attrs)
-            if list_attrs.firstLineIndent:
-                list_attrs.absoluteFirstLineIndent = (list_attrs.leftIndent or 0) + list_attrs.firstLineIndent
             return ListItem(attrs=list_attrs, content=[paragraph])
         return node
 
@@ -338,7 +338,12 @@ class tbl(WordNSElement):
         def grid_col_to_pixels(x: str) -> int:
             return round(twips_to_pixels(float(x)))
 
-        return list(map(grid_col_to_pixels, self.xpath("w:tblGrid/w:gridCol/@w:w", namespaces=namespaces)))
+        return list(
+            map(
+                grid_col_to_pixels,
+                self.xpath("w:tblGrid/w:gridCol/@w:w", namespaces=namespaces),
+            )
+        )
 
     @property
     def properties(self):
@@ -532,6 +537,7 @@ class tc(WordNSElement):
                 context.clear_list_node_cache(None)
                 table_cell.content.append(node)
         # clear level cache because once table cell is ended we shouldn't add levels to the lists inside that cell
+        context.clear_list_node_cache(None)
         context.clear_list_level_cache(None)
         context.no_defaults = False
         return table_cell
@@ -678,8 +684,7 @@ class r(WordNSElement):
                 if isinstance(child, br):
                     content.append(HardBreak())
                 if isinstance(child, tab):
-                    # TODO: get tab and count it as spacing (maybe custom inline node for tabs)
-                    pass
+                    content.append(Tab())
         return content
 
 
@@ -695,8 +700,11 @@ class hyperlink(WordNSElement):
     def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
         href = context.get_target(self.attrib.get(f"{{{rel}}}id", "")) or ""
         link_mark = Link(attrs=Link.Attrs(href=href))
-        assert isinstance(self.r, r)
-        content = self.r.to_tiptap(context)
+        content: list[Inline] = []
+        for run in self.getchildren():
+            if not isinstance(run, r):
+                continue
+            content.extend(run.to_tiptap(context))
         for node in content:
             if node.type == "text":
                 node.marks.append(link_mark)
@@ -719,6 +727,12 @@ class rPr(WordNSElement):
                 return family
             family = self.rFonts.attrib.get(f"{{{w}}}asciiTheme")
             return family
+
+    @property
+    def highlight_(self):
+        if hasattr(self, "highlight"):
+            value = self.highlight.attrib.get(f"{{{w}}}val")
+            return value
 
     @property
     def size(self):
@@ -806,6 +820,8 @@ class rPr(WordNSElement):
             marks.append(Strike())
         if self.underline:
             marks.append(Underline())
+        if self.highlight_:
+            marks.append(Highlight(attrs=Highlight.Attrs(color=self.highlight_)))
         return marks
 
 
