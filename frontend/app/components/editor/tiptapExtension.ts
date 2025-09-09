@@ -10,6 +10,7 @@ import Indentation from "@/tiptap/extensions/Indentation"
 import NodeHighlight from "@/tiptap/extensions/NodeHighlight"
 import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
+import Tab from "@/tiptap/extensions/Tab"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
@@ -77,6 +78,7 @@ const tiptapExtensions = [
   TableHeader,
   ExtendedTableCell,
   AIEdit,
+  Tab,
   UniqueID,
 ]
 
@@ -116,6 +118,7 @@ export const readonlyExtension = [
   TableRow,
   TableHeader,
   ExtendedTableCell,
+  Tab,
 ]
 
 export default tiptapExtensions

@@ -1,0 +1,27 @@
+@font-face {
+  font-family: "Bookman Old Style";
+  src: url("./Bookman-Old-Style-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Bookman Old Style";
+  src: url("./Bookman-Old-Style-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: "Bookman Old Style";
+  src: url("./Bookman-Old-Style-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+}
+
+@font-face {
+  font-family: "Bookman Old Style";
+  src: url("./Bookman-Old-Style-Bold-Italic.ttf") format("truetype");
+  font-weight: 700;
+  font-style: italic;
+}
