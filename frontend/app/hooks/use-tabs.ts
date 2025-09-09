@@ -21,12 +21,14 @@ export default function useTabs() {
 
   async function openById(documentId: string, switchMode = true) {
     try {
-      const tab = {
-        id: crypto.randomUUID(),
-        documentId,
+      let tab = tabs.find((tab) => tab.documentId === documentId)
+      if (!tab) {
+        tab = {
+          id: crypto.randomUUID(),
+          documentId,
+        }
+        setTabs(tabs.concat([tab]))
       }
-
-      setTabs(tabs.concat([tab]))
       switchTab(tab, switchMode)
     } catch (error) {
       console.error("Failed to fetch document metadata:", error)
