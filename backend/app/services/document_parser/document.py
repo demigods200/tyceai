@@ -81,6 +81,13 @@ class body(WordNSElement):
             if not isinstance(child, (p, tbl, sdt)):
                 continue
             if node := child.to_tiptap(context):
+                if (
+                    isinstance(node, (Paragraph, ListItem))
+                    and child.properties is not None
+                    and child.properties.is_deleted
+                ):
+                    # This content was deleted.
+                    continue
                 if isinstance(node, list):
                     page.content.extend(node)
                 elif isinstance(node, ListItem):
@@ -156,6 +163,10 @@ class pPr(WordNSElement):
         "both": "justify",
         "distribute": "justify",
     }
+
+    @property
+    def is_deleted(self):
+        return self.run is not None and hasattr(self.run, "del")
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
