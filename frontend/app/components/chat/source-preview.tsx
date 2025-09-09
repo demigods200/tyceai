@@ -3,7 +3,7 @@ import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useTabs from "@/hooks/use-tabs"
-import { IconChevronRight, IconDownload, IconFile, IconLoader2, IconPlus } from "@tabler/icons-react"
+import { IconDownload, IconFile, IconFiles, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
@@ -72,8 +72,9 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger className="cursor-pointer" asChild>
-        <Button variant="link" className="font-bold gap-0 p-0 h-max">
-          Sources <IconChevronRight />
+        <Button variant="link" className="px-4 mt-2 h-max [&_svg]:size-5 font-semibold text-gray-500">
+          <IconFiles />
+          Sources
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl gap-0" aria-describedby={undefined}>

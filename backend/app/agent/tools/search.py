@@ -20,7 +20,7 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
     If you don't have any data regarding it, reply that you can't find anything related to their query in Documents, please try again with another query. In your subsequent response, you can mention file names of the documents but don't mention the full file paths of the documents.
 
     Args:
-        query_text (str): The query text to search for in the knowledge base. This is based on user's messages from the chat thread/history about the project. A first part of this text_query should be a summary in full sentences which is used in semantic search, and second part is one sentence on a new line should be a list of keywords which is used in keyword search. Keywords should be related to the content we are searching for. Whole query_text must be 4 sentences maximum. Just plain text, no markdown.
+        query_text (str): The query text to search for in the knowledge base. This is based on user's messages from the chat thread/history about the project. A first part of this text_query should be a summary in full sentences which is used in semantic search, and second part is one sentence on a new line should be a list of keywords which is used in keyword search. Keywords should be related to the content we are searching for. Whole query_text must be 4 sentences maximum. Just plain text, no markdown. This query should only contain the  DESCRIPTION of the query and no other filler text because it would be convert to embedding for semantic search and also would be used in keyword / full-text search, for example query can be  'Corporate NDA Contracts with large corporations in North America, can include templates of contracts, actual contracts and can be signed contracts. Keywords: NDA, MSA, master-service agreement, non-disclosure agreement, template, North America', and shouldn't include things like 'We are looking for X...' or 'query should contain Y...'.
         max_num_documents (int): The maximum number of documents of the hybrid search to return. Use an appropriate number according to the user's intent. If it cannot be easily determined from the context of the conversation then the default is 8. Maximum is 10, minimum is 1.
     """
     service = KnowledgeBaseService()
@@ -30,9 +30,9 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
         query=SearchKnowledgeBaseRequest(query_text=query_text, max_num_documents=max_num_documents),
     )
 
-    user_content = await ChatService.build_user_message_from_kb_docs(result)
+    user_contents = await ChatService.build_user_message_from_kb_docs(result)
 
     # Don't save the content of the documents in the database so reduce context stuffing as documents could be long
     for doc in result.documents:
         doc.chunks = []
-    return ToolReturn(result, content=user_content)
+    return ToolReturn(result, content=user_contents)
