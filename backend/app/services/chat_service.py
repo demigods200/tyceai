@@ -111,7 +111,6 @@ class ChatService:
     </attachment>
 {%- endfor %}
 </attachments>
-{%- endif %}
 {%- if document_context %}
 <current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
     {{ document_context.html_content }}
@@ -395,6 +394,7 @@ DO NOT use any HTML in your response!
         if chat_request.attachments_processed:
             for key, urls in chat_request.attachments_processed.items():
                 if key.endswith(".pdf"):
+                    logger.info(f"IN prepare_user_message() Appending to urls: {urls}")
                     urls.append(key)
                 user_content.extend(ChatService.attachments_to_content(urls))
 
@@ -409,20 +409,18 @@ DO NOT use any HTML in your response!
     def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
-            if row.kind != "request":
-                message_history.append(to_jsonable_dict(row))
-                continue
-            for part in row.parts:
-                if part.get("part_kind") == "user-prompt":
-                    if type(part["content"]) is str:  # pyright: ignore[reportAny]
-                        part["content"] = [part["content"]]
-                    if row.attachments_processed and not skip_attachment:
-                        for urls in row.attachments_processed.values():
-                            content = self.attachments_to_content(urls)
-                            part["content"].extend(
-                                map(
-                                    lambda x: x if type(x) is str else asdict(x), content
-                                )  # pyright: ignore[reportArgumentType]
-                            )
-            message_history.append(to_jsonable_dict(row))
+            row_dict = to_jsonable_dict(row)
+
+            if row.kind == "request":
+                for part in row_dict.get("parts", []):
+                    if part.get("part_kind") == "user-prompt":
+                        if isinstance(part.get("content"), str):
+                            part["content"] = [part["content"]]
+                        if row.attachments_processed and not skip_attachment:
+                            for urls in row.attachments_processed.values():
+                                content: list[UserContent] = self.attachments_to_content(urls)
+                                part["content"].extend(content)
+
+            message_history.append(row_dict)
+
         return ModelMessagesTypeAdapter.validate_python(message_history[::-1])
