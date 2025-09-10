@@ -37,7 +37,7 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
         query=SearchKnowledgeBaseRequest(
             query_text=query_text,
             max_num_documents=max_num_documents,
-            path_prefixes=ctx.deps.search_filters,
+            path_prefixes=paths.split("|%TYCE%|"),
         ),
     )
 
