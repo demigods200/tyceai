@@ -21,13 +21,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
+type SelectionMode = "files" | "folders"
+
 type Props = {
   multiple?: boolean
   convertDocx?: boolean
-  onPick: (files: string[]) => void
+  selectionMode: SelectionMode
+  onPick: (files: string[], meta?: { kind: SelectionMode }) => void
 } & DialogProps
 
-export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, ...props }: Props) {
+export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState(["documents"])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
@@ -127,7 +130,10 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                     }}
                     onClick={(e) => {
                       e.preventDefault()
-                      if (file.isFolder) {
+                      if (
+                        (selectionMode == "files" && file.isFolder) ||
+                        (selectionMode == "folders" && !file.isFolder)
+                      ) {
                         return
                       }
                       if (!e.shiftKey && !e.metaKey) {
@@ -212,7 +218,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
           <Button
             variant="primary"
             onClick={() => {
-              if (!multiple) {
+              if (!multiple && selectionMode === "files") {
                 const selectedDocumentId = selectedFiles.at(0)
                 if (selectedDocumentId) {
                   const selectedFile = files.find((file) => file.documentId === selectedDocumentId)
@@ -221,10 +227,24 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, .
                   }
                 }
               }
+              if (selectionMode === "folders") {
+                let paths: string[] = []
+                if (selectedFiles.length > 0) {
+                  // map documentIds to paths
+                  paths = selectedFiles.map(
+                    (documentId) => files.find((file) => file.documentId === documentId)?.path || "",
+                  )
+                } else if (currentPath.join("/") !== "documents") {
+                  paths = [`${currentPath.join("/")}/`]
+                }
+                onPick(paths, { kind: selectionMode })
+                onOpenChange(false)
+                return
+              }
               onOpenChange(false)
-              onPick(selectedFiles)
+              onPick(selectedFiles, { kind: selectionMode })
             }}>
-            Select
+            {selectionMode == "files" ? "Select" : selectedFiles.length === 0 ? "Select All" : "Select Folders"}
           </Button>
         </DialogFooter>
       </DialogContent>

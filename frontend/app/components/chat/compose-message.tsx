@@ -72,6 +72,7 @@ declare global {
       tools: AgentTool[]
       mode?: AgentMode
       attachments: Attachment[]
+      searchPaths: Array<string>
     }) => Promise<void>
   }
 }
@@ -83,6 +84,7 @@ export default function ComposeMessage(props: Props) {
   const [message, setMessage] = useState("")
   const [mode, setMode] = useState<AgentMode>("manual")
   const [tools, setTools] = useState<AgentTool[]>([])
+  const [searchPaths, setSearchPaths] = useState<Array<string>>([])
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -90,7 +92,7 @@ export default function ComposeMessage(props: Props) {
   const pathname = location.pathname
   const [searchParams] = useSearchParams()
 
-  const [picker, setPicker] = useState<"drive" | "knowledge-base" | undefined>(() =>
+  const [picker, setPicker] = useState<"drive" | "knowledge-base" | "search-path" | undefined>(() =>
     searchParams.has("drive") ? "drive" : undefined,
   )
 
@@ -125,6 +127,9 @@ export default function ComposeMessage(props: Props) {
         }
         if (storedMessage.tools) {
           setTools(storedMessage.tools)
+        }
+        if (storedMessage.searchPaths) {
+          setSearchPaths(storedMessage.searchPaths)
         }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
@@ -171,7 +176,13 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
+  const onSend = async (args: {
+    message: string
+    tools: AgentTool[]
+    mode?: AgentMode
+    attachments: Attachment[]
+    searchPaths: Array<string>
+  }) => {
     if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
@@ -219,6 +230,8 @@ export default function ComposeMessage(props: Props) {
     if (inlineContext) {
       payload.inline_context = inlineContext.context
     }
+
+    payload.search_filters = searchPaths
 
     props.sendMessage?.(chatId, payload, mode, args.tools)
     setMessage("")
@@ -284,6 +297,46 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
+      {searchPaths.length > 0 && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconBook />
+                {searchPaths.length === 1
+                  ? `Searching in ${searchPaths[0].split("/").at(-2) || searchPaths[0]}`
+                  : `Searching in ${searchPaths.length} folders`}
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xs">
+                <div className="text-sm">
+                  <div className="font-medium mb-1">Search folders:</div>
+                  {searchPaths.map((path, index) => (
+                    <div key={index} className="text-xs text-gray-600">
+                      {path.startsWith("documents/") ? path.slice(10) : path}
+                    </div>
+                  ))}
+                </div>
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-6"
+            onClick={() => {
+              setSearchPaths([])
+            }}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
       {attachments.length > 0 && (
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
@@ -325,7 +378,7 @@ export default function ComposeMessage(props: Props) {
             // tiptap v3 will have markdown support in future then we can remove this
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
-              onSend({ message: markdown, tools, mode, attachments })
+              onSend({ message: markdown, tools, mode, attachments, searchPaths })
               e.preventDefault()
             }
           }
@@ -411,28 +464,36 @@ export default function ComposeMessage(props: Props) {
           </Popover>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                id="search-toggle"
-                variant="outline"
-                className={cn(
-                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  tools.includes("search") &&
-                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                )}
-                onClick={() => {
-                  setTools((old) => {
-                    if (mode === "manual") {
-                      return old.includes("search") ? [] : ["search"]
-                    }
-                    // agent mode: toggle search on/off
-                    return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-                  })
-                  document.getElementById("rich-compose")?.focus()
-                }}>
-                <IconBook />
-                <span>Search</span>
-              </Button>
+              <div className="flex">
+                <Button
+                  size="sm"
+                  id="search-toggle"
+                  variant="outline"
+                  className={cn(
+                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    tools.includes("search") &&
+                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                  )}
+                  onClick={() => {
+                    setTools((old) => {
+                      if (!old.includes("search")) {
+                        setPicker("search-path")
+                      } else {
+                        setSearchPaths([])
+                      }
+
+                      if (mode === "manual") {
+                        return old.includes("search") ? [] : ["search"]
+                      }
+                      // agent mode: toggle search on/off
+                      return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
+                    })
+                    document.getElementById("rich-compose")?.focus()
+                  }}>
+                  <IconBook />
+                  <span>Search</span>
+                </Button>
+              </div>
             </TooltipTrigger>
             <Portal>
               <TooltipContent side="top">Search</TooltipContent>
@@ -486,7 +547,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, tools, mode, attachments })
+                onSend({ message: markdown, tools, mode, attachments, searchPaths })
               }
             }
           }}>
@@ -556,10 +617,15 @@ export default function ComposeMessage(props: Props) {
           "drive-dialog",
         )}
       <KnowledgeBaseSelector
-        open={picker === "knowledge-base"}
+        open={picker === "knowledge-base" || picker === "search-path"}
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
-        onPick={async (selectedFiles) => {
+        selectionMode={picker === "knowledge-base" ? "files" : "folders"}
+        onPick={async (selectedFiles, meta) => {
+          if (meta?.kind === "folders") {
+            setSearchPaths(selectedFiles)
+            return
+          }
           try {
             // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
             const metadataPromises = selectedFiles.map((documentId) => getDocument(documentId))
