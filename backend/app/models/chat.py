@@ -183,6 +183,7 @@ content_prompt = """
 - If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
 - Use `margin-top` and `margin-bottom` for spacing instead of empty or multiple line tags.
 - Space the document clearly and consistently using sensible spacing guidelines.
+- When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
 - NEVER output JSON in content; Always use html.
 - DO NOT output anything other than HTML.
 """

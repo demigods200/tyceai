@@ -255,6 +255,7 @@ class ChatService:
         """Build a user message from a list of knowledge base documents, including images of PDFs."""
         user_contents: Sequence[UserContent] = []
 
+        document_contents = []
         for doc in kb_docs.documents:
             file_path = doc.file_path
             file_name = doc.file_name or file_path.split("/")[-1]
@@ -275,28 +276,21 @@ class ChatService:
                 except Exception as e:
                     logger.error(e, exc_info=True)
                     logger.error(f"Failed to process PDF document {file_path} from S3: {e}")
-                    user_contents.append(f"{file_name} is similar but couldn't be processed")
+                    document_contents.append(f"{file_name} couldn't be processed")
                     _ = sentry_sdk.capture_exception(e)
             else:
-                content = f"""
-<document>
-    <name>{file_name}</name>
-    <summary>
-        {doc.summary}
-    <summary>
-    <chunks>
-        {"\n\t\t\t".join(doc.chunks)}
-    </chunks>
-</document>
-                """.strip()
-                user_contents.append(content)
+                document_data = {"name": file_name, "summary": doc.summary, "chunks": doc.chunks}
+                document_contents.append(document_data)
+
+        formatted_docs = format_as_xml(document_contents, root_tag="searched_documents", item_tag="document")
+        user_contents.append(formatted_docs)
 
         prompt = """
-Use these documents to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question.
+Use these documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question.
 
 If the search results are empty or unhelpful, answer the query as well as you can with existing knowledge.
 
-When generating a response, you must add in-line 'Tyce Citations' (aka references) to the original documents. Tyce Citation is an inline citation that references parts of the document. There could be many Tyce Citations per document in your response, and each citation can reference multiple parts of the document. You should add citations directly after each sentence where the source information was used in.
+When generating a response, you must add in-line 'Tyce Citations' (aka references) to the original documents. Tyce Citation is an inline citation that references parts of the document. There could be many Tyce Citations per document in your response, and each citation can reference multiple parts of the document. You should add citations directly after each sentence where the source information was used in. When generating citations, only use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
 
 Use a link format ` [n](tyce://doc/<document_id>)` to cite the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the citation and `n` is the index of the citation starting from 1 and increasing by 1 for each citation afterwards, it's not related to the oerder of the source documents. The inline citation should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline citation at the end of that sentence.
 
@@ -396,8 +390,6 @@ DO NOT use any HTML in your response!
             for key in sorted(chat_request.attachments_processed.keys()):
                 urls_src = chat_request.attachments_processed[key]
                 urls = list(urls_src)
-                if key.endswith(".pdf"):
-                    urls = urls + [key]  # pass the whole pdf to the LLM too; TODO: remove?
                 user_content.extend(ChatService.attachments_to_content(urls))
 
         if chat_request.inline_context:
