@@ -55,6 +55,7 @@ class DocumentParser:
         parser.set_element_class_lookup(lookup)
         document_element: "document" = objectify.fromstring(self._document_xml, parser)
         context = DocumentContext(self.styles, self.numbering, self.theme, self.rels)
+        context.compile_styles()
         return document_element.to_tiptap(context)
 
     def parse_rels(self):

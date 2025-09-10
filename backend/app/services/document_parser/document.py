@@ -179,35 +179,36 @@ class pPr(WordNSElement):
             rightIndent=self.right_indent,
             firstLineIndent=self.first_line_indent,
         )
+        attrs.merge_with(context.get_style(self.style))
 
-        if context.merge_styles:
-            # Merge styles in following order:
-            # doc defaults > predefined > local paragraph > local run
-            context.merge_styles = False
-            default_styles = BlockStyleAttrs()
-            if hasattr(context.styles, "paragraph_defaults"):
-                default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
-                if context.no_defaults:
-                    # Word doesn't care about default after spacing / line spacing if it's inside table cell
-                    # So we shouldn't as well :)
-                    default_styles.afterSpacing = self.after_spacing or 0
-                    default_styles.lineSpacing = self.line_spacing or 1
-
-            if hasattr(context.styles, "run_defaults"):
-                default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
-            style = context.styles.get_by_id(self.style)
-            if style is not None:
-                if style.paragraph is not None:
-                    default_styles.merge_with(style.paragraph.to_tiptap(context))
-                if style.run is not None:
-                    default_styles.merge_with(style.run.to_tiptap(context).attrs)
-            context.merge_styles = True
-            default_styles.merge_with(attrs)
-            attrs = default_styles
+        # if context.merge_styles:
+        #     # Merge styles in following order:
+        #     # doc defaults > predefined > local paragraph > local run
+        #     context.merge_styles = False
+        #     default_styles = BlockStyleAttrs()
+        #     if hasattr(context.styles, "paragraph_defaults"):
+        #         default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+        #         if context.no_defaults:
+        #             # Word doesn't care about default after spacing / line spacing if it's inside table cell
+        #             # So we shouldn't as well :)
+        #             default_styles.afterSpacing = self.after_spacing or 0
+        #             default_styles.lineSpacing = self.line_spacing or 1
+        #
+        #     if hasattr(context.styles, "run_defaults"):
+        #         default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
+        #     style = context.styles.get_by_id(self.style)
+        #     if style is not None:
+        #         if style.paragraph is not None:
+        #             default_styles.merge_with(style.paragraph.to_tiptap(context))
+        #         if style.run is not None:
+        #             default_styles.merge_with(style.run.to_tiptap(context).attrs)
+        #     context.merge_styles = True
+        #     default_styles.merge_with(attrs)
+        #     attrs = default_styles
 
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
-            attrs.merge_with(run_attrs)
+            attrs = run_attrs.merge_with(attrs)
 
         return attrs
 
@@ -740,6 +741,9 @@ class rPr(WordNSElement):
     def family(self):
         if hasattr(self, "rFonts"):
             family = self.rFonts.attrib.get(f"{{{w}}}ascii")
+            if family:
+                return family
+            family = self.rFonts.attrib.get(f"{{{w}}}cs")
             if family:
                 return family
             family = self.rFonts.attrib.get(f"{{{w}}}asciiTheme")

@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from logging import getLogger
 from typing import TYPE_CHECKING
 
-from app.models.tiptap.node import BulletList, ListItem, OrderedList, Page, TableCell
+from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableCell
 
 if TYPE_CHECKING:
     from app.services.document_parser.numbering import lvl, numbering
@@ -25,6 +25,7 @@ class DocumentContext:
     _list_start_context: dict[str, int] = field(default_factory=dict, init=False)
     _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict, init=False)
     _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict, init=False)
+    style_map: dict[str | None, BlockStyleAttrs] = field(default_factory=dict, init=False)
 
     def _get_list(self, num_id: int, level: int):
         if self.numbering is None:
@@ -122,10 +123,53 @@ class DocumentContext:
     def _get_list_item_attrs(self, num_level: "lvl"):
         num_styles = ListItem.Attrs()
         if hasattr(num_level, "properties"):
-            num_styles.merge_with(num_level.properties.to_tiptap(self))
+            num_styles.merge_with(ListItem.Attrs.from_(num_level.properties.to_tiptap(self)))
         if num_styles.leftIndent:
             num_styles.absoluteLeftIndent = num_styles.leftIndent
         return num_styles
 
     def get_target(self, rId: str):
         return self.relationship.get(rId)
+
+    def compile_styles(self):
+        default_attrs = BlockStyleAttrs()
+
+        if self.styles.run_defaults is not None:
+            default_attrs.merge_with(
+                BlockStyleAttrs.from_(self.styles.run_defaults.to_tiptap(self).attrs),
+                ignore_existing_value=False,
+            )
+        if self.styles.paragraph_defaults is not None:
+            default_attrs.merge_with(
+                self.styles.paragraph_defaults.to_tiptap(self),
+                ignore_existing_value=False,
+            )
+
+        self.style_map[None] = default_attrs
+
+        for style in self.styles.predefined:
+            attrs = BlockStyleAttrs()
+            if style.run is not None:
+                attrs.merge_with(
+                    BlockStyleAttrs.from_(style.run.to_tiptap(self).attrs),
+                    ignore_existing_value=False,
+                )
+            if style.paragraph is not None:
+                attrs.merge_with(style.paragraph.to_tiptap(self), ignore_existing_value=False)
+
+            parent = self.styles.get_by_id(style.based_on)
+            while parent is not None:
+                if parent.run is not None:
+                    attrs.merge_with(
+                        BlockStyleAttrs.from_(parent.run.to_tiptap(self).attrs),
+                        ignore_existing_value=False,
+                    )
+                if parent.paragraph is not None:
+                    attrs.merge_with(parent.paragraph.to_tiptap(self), ignore_existing_value=False)
+                parent = self.styles.get_by_id(parent.based_on)
+
+            attrs.merge_with(default_attrs, ignore_existing_value=False)
+            self.style_map[style.style_id] = attrs
+
+    def get_style(self, style_id: str | None = None):
+        return self.style_map.get(style_id, BlockStyleAttrs())

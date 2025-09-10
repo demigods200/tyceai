@@ -48,17 +48,20 @@ class LLMJSONSchemaGenerator(GenerateJsonSchema):
 
 
 class CustomModel(BaseModel):
-    def merge_with(self, other: "CustomModel"):
+    def merge_with(self, other: Self, ignore_existing_value: bool = True):
         """
         Merge attrs with other model attrs
         """
         for field in other.model_fields_set:
             value = getattr(other, field)
+            if not ignore_existing_value and getattr(self, field) is not None:
+                continue
             if value is not None:
                 setattr(self, field, value)
+        return self
 
     @classmethod
-    def from_(cls, other: "CustomModel", **kwargs) -> Self:
+    def from_(cls, other: "CustomModel", **kwargs: dict[str, Any]) -> Self:
         """
         Create model from other model if they have same fields
         """
