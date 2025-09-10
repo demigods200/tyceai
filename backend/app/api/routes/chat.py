@@ -255,6 +255,7 @@ async def send_message(
                 document_path=document_path,
                 mode=mode,
                 toolsets=tool_choice,
+                search_filters=chat_request.search_filters,
             )
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
