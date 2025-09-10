@@ -260,6 +260,7 @@ class ChatService:
             file_name = doc.file_name or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
                 try:
+                    # TODO: only pass pdf chunks/pages to the LLM instead of the whole pdf
                     key = KnowledgeBaseService.get_document_s3_key(doc.id, file_name)
                     s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
@@ -396,7 +397,7 @@ DO NOT use any HTML in your response!
                 urls_src = chat_request.attachments_processed[key]
                 urls = list(urls_src)
                 if key.endswith(".pdf"):
-                    urls = urls + [key]  # don't mutate the original list
+                    urls = urls + [key]  # pass the whole pdf to the LLM too; TODO: remove?
                 user_content.extend(ChatService.attachments_to_content(urls))
 
         if chat_request.inline_context:
