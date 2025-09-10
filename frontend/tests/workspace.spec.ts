@@ -1,4 +1,8 @@
+import path from "path"
+import { fileURLToPath } from "url"
 import { expect, test } from "@playwright/test"
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 test.describe("send chat message", () => {
   test.beforeEach(async ({ page }) => {
@@ -18,6 +22,21 @@ test.describe("send chat message", () => {
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
     await expect(page.getByTestId("knowledge-tool-message")).toBeVisible()
+    await expect(page.getByTestId("assistant-message")).toBeVisible()
+  })
+
+  test("attach pdf file", async ({ page }) => {
+    await page.getByRole("button", { name: "Add" }).click()
+    await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-from-computer").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
+    await expect(page.getByText("Contract.pdf")).toBeVisible()
+
+    await page.locator("#rich-compose").fill("Can you give a very short summary of this document?")
+    await page.locator("#send-button").click()
+    await page.waitForURL((url) => url.searchParams.has("chatId"))
+
+    // Wait for the send button to not be in loading state (assistant finished responding)
+    await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
     await expect(page.getByTestId("assistant-message")).toBeVisible()
   })
 })
@@ -60,6 +79,7 @@ test.describe("generate (from chat)", () => {
     // Initial 3 paragraph generation
     for (let idx = 0; idx < 3; idx++) {
       await page.locator("#rich-compose").fill("Can you generate a small paragraph?")
+      await expect(page.locator("#send-button")).toBeEnabled()
       await page.locator("#send-button").click()
       await expect(page.getByTestId("edit-tool-message")).toHaveCount(idx + 1)
       await expect(page.getByTestId("edit-tool-apply").nth(idx)).toBeVisible()

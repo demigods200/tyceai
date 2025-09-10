@@ -111,7 +111,6 @@ class ChatService:
     </attachment>
 {%- endfor %}
 </attachments>
-{%- endif %}
 {%- if document_context %}
 <current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
     {{ document_context.html_content }}
@@ -261,6 +260,7 @@ class ChatService:
             file_name = doc.file_name or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
                 try:
+                    # TODO: only pass pdf chunks/pages to the LLM instead of the whole pdf
                     key = KnowledgeBaseService.get_document_s3_key(doc.id, file_name)
                     s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
@@ -393,9 +393,11 @@ DO NOT use any HTML in your response!
             user_content.append(context)
 
         if chat_request.attachments_processed:
-            for key, urls in chat_request.attachments_processed.items():
+            for key in sorted(chat_request.attachments_processed.keys()):
+                urls_src = chat_request.attachments_processed[key]
+                urls = list(urls_src)
                 if key.endswith(".pdf"):
-                    urls.append(key)
+                    urls = urls + [key]  # pass the whole pdf to the LLM too; TODO: remove?
                 user_content.extend(ChatService.attachments_to_content(urls))
 
         if chat_request.inline_context:
@@ -409,20 +411,19 @@ DO NOT use any HTML in your response!
     def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
-            if row.kind != "request":
-                message_history.append(to_jsonable_dict(row))
-                continue
-            for part in row.parts:
-                if part.get("part_kind") == "user-prompt":
-                    if type(part["content"]) is str:  # pyright: ignore[reportAny]
-                        part["content"] = [part["content"]]
-                    if row.attachments_processed and not skip_attachment:
-                        for urls in row.attachments_processed.values():
-                            content = self.attachments_to_content(urls)
-                            part["content"].extend(
-                                map(
-                                    lambda x: x if type(x) is str else asdict(x), content
-                                )  # pyright: ignore[reportArgumentType]
-                            )
-            message_history.append(to_jsonable_dict(row))
+            row_dict = to_jsonable_dict(row)
+
+            if row.kind == "request":
+                for part in row_dict.get("parts", []):
+                    if part.get("part_kind") == "user-prompt":
+                        if isinstance(part.get("content"), str):
+                            part["content"] = [part["content"]]
+                        if row.attachments_processed and not skip_attachment:
+                            for key in sorted(row.attachments_processed.keys()):
+                                urls = row.attachments_processed[key]
+                                content: list[UserContent] = self.attachments_to_content(urls)
+                                part["content"].extend(content)
+
+            message_history.append(row_dict)
+
         return ModelMessagesTypeAdapter.validate_python(message_history[::-1])

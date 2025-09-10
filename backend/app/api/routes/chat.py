@@ -150,7 +150,7 @@ async def upload_chat_attachment(
         processed_extension: str = ""
 
         if file_ext == ".pdf":
-            processed_contents: list[bytes] = await extract_images(file=file)
+            processed_contents: list[bytes] = await extract_images(file=file, draw_file_path=file.filename)
             processed_extension = ".jpg"  # PDFs are converted to JPG images for chat
         else:
             processed_content: str = await file_extraction_service.extract_html(file=file)
@@ -246,11 +246,11 @@ async def send_message(
         # timeout defaults taken from openai constants
         # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
         client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
-        async with client:
+        async with client, AsyncSessionLocal() as db_session:
             deps = Dependencies(
                 user_id=current_user.id,
                 user_name=current_user.user_metadata.get("name"),
-                db=AsyncSessionLocal(),
+                db=db_session,
                 document_id=document_id,
                 document_path=document_path,
                 mode=mode,
