@@ -45,8 +45,7 @@ export default $config({
       visibilityTimeout: "8 hours",
     });
 
-    const bucketArn = process.env.BUCKET_ARN!;
-    const kmsArn = process.env.KMS_ARN!;
+    const bucket = ["dev", "prod"].includes($app.stage) ? sst.aws.Bucket.get("Files", `tyce-${app.stage}`) : new sst.aws.Bucket("Files")
 
     // Subscribe the Python container worker that lives in jobs/
     queue.subscribe({
@@ -56,20 +55,7 @@ export default $config({
         container: true,
       },
       environment: fileEnv,
-      permissions: [
-        // S3 bucket-level (listing keys)
-        { actions: ["s3:ListBucket"], resources: [bucketArn] },
-        // S3 object-level (read/write/delete)
-        { actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:HeadObject"], resources: [`${bucketArn}/*`] },
-        // KMS for SSE-KMS encrypted objects
-        {
-          actions: ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"],
-          resources: [kmsArn],
-          // optional: restrict to S3 usage in this region
-          // @ts-ignore
-          conditions: { StringEquals: { "kms:ViaService": `s3.${process.env.AWS_REGION}.amazonaws.com` } },
-        },
-      ],
+      link: [bucket],
       timeout: "15 minutes",
       memory: "1024 MB",
       storage: "1 GB",
