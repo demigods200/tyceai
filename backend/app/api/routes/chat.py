@@ -246,11 +246,11 @@ async def send_message(
         # timeout defaults taken from openai constants
         # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
         client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
-        async with client:
+        async with client, AsyncSessionLocal() as db_session:
             deps = Dependencies(
                 user_id=current_user.id,
                 user_name=current_user.user_metadata.get("name"),
-                db=AsyncSessionLocal(),
+                db=db_session,
                 document_id=document_id,
                 document_path=document_path,
                 mode=mode,
@@ -377,7 +377,9 @@ async def send_message(
                             session.add(message)
                             await session.commit()
                     elif agent.is_end_node(node):
+                        logger.info(f"\nusage in end node: {run.usage()}")
                         pass
+                logger.info(f"\nusage: {run.usage()}")
             await chat_service.generate_and_save_chat_title(chat_id=chat_id)
             yield sse_event(event="close")
 
