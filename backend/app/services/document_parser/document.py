@@ -27,10 +27,10 @@ from app.services.document_parser.registry import r as rel
 from app.services.document_parser.registry import w, word_element
 from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 
-if TYPE_CHECKING:
-    from app.services.document_parser.parser import DocumentContext
-
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from app.services.document_parser.context import DocumentContext
 
 
 @word_element
@@ -221,7 +221,13 @@ class pPr(WordNSElement):
     def heading_level(self) -> Literal[1, 2, 3, 4, 5, 6] | None:
         if style := self.style:
             if style.startswith("Heading"):
-                return int(style.replace("Heading", "") or "1")
+                try:
+                    level = int(style.replace("Heading", "") or "1")
+                    if level > 6 or level < 1:
+                        return None
+                    return level  # pyright: ignore[reportReturnType]
+                except ValueError:
+                    return None
 
     @property
     def indentation(self):
