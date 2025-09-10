@@ -46,6 +46,8 @@ export default $config({
       visibilityTimeout: "8 hours",
     });
 
+    const bucketArn = "arn:aws:s3:::tyce-dev"
+
     // Subscribe the Python container worker that lives in jobs/
     queue.subscribe({
       handler: "jobs/src/jobs/ingestion_worker.handler",
@@ -54,6 +56,20 @@ export default $config({
         container: true,
       },
       environment: fileEnv,
+      permissions: [
+        // S3 bucket-level (listing keys)
+        { actions: ["s3:ListBucket"], resources: [bucketArn] },
+        // S3 object-level (read/write/delete)
+        { actions: ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:HeadObject"], resources: [`${bucketArn}/*`] },
+        // KMS for SSE-KMS encrypted objects
+        {
+          actions: ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"],
+          resources: ["arn:aws:kms:ca-central-1:277707118968:key/c35c7ab6-524b-4c2d-81cb-b0467ba0794f"],
+          // optional: restrict to S3 usage in this region
+          // @ts-ignore
+          conditions: { StringEquals: { "kms:ViaService": "s3.ca-central-1.amazonaws.com" } },
+        },
+      ],
       timeout: "15 minutes",
       memory: "1024 MB",
       storage: "1 GB",

@@ -13,22 +13,21 @@ queue_name = arn_parts[5]
 
 # Build the queue URL
 queue_url = f"https://sqs.{region}.amazonaws.com/{account_id}/{queue_name}"
-
 # Create SQS client
 sqs = boto3.client("sqs", region_name=region)
 
 # Message body
 message_body = json.dumps(
     {
-        "document_id": "0047dd80-1e5f-4192-9810-998e44a1a9fa",
-        "user_id": "c9d0e5b9-5000-40fc-a2f6-0addbf9aa586",
+        "document_id": "ffe24e8a-5feb-447c-98da-b4ae4e0b8722",
+        "user_id": "fe975482-ed3e-45c3-85f5-c44f8de750b5",
     }
 )
 
 # Send message
 response = sqs.send_message(
     # QueueUrl=queue_url,
-    QueueUrl="https://sqs.ca-central-1.amazonaws.com/699041963059/tyce-mac-IngestionQueueQueue-tmcxrczk",
+    QueueUrl="https://sqs.ca-central-1.amazonaws.com/277707118968/tyce-mac-IngestionQueueQueue-choamuuz",
     MessageBody=message_body,
 )
 
