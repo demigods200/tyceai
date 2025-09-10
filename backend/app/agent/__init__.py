@@ -40,7 +40,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
     return dedent(
         f"""
         - Your name is Tyce. You help People to Research, Create and Edit Documents.
-        - Today is {datetime.today()}.
+        - Today is {datetime.today().date()}.
         - User's name is {user_name}.
         - Try to understand what user is trying to achieve from given `user_instructions` Think carefully, and Answer accordingly.
         - If the user's message is a greeting (such as "Hi", "Hello", "Hey", or "How are you?"), respond briefly and DO NOT repeat or summarize any document content unless specifically requested by the user.
