@@ -3,11 +3,22 @@ import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder } from "@tabler/icons-react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 
 import dayjs from "@/lib/dayjs"
+import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import { Button } from "../ui/button"
-import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
@@ -15,14 +26,57 @@ type Props = {
   sourceDocumentId: string
   sourceIsFolder: boolean
   sourcePath: string
-  onMove: (newPath: string) => void
+  sourceName: string
+  onMove: () => void
 } & DialogProps
 
-export default function MoveSelector({ sourceDocumentId, sourceIsFolder, sourcePath, onMove, ...props }: Props) {
+export default function MoveSelector({
+  children,
+  sourceDocumentId,
+  sourceName,
+  sourceIsFolder,
+  sourcePath,
+  onMove,
+  ...props
+}: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
   const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileList({ path: currentPath, sort })
+  const [open, setOpen] = useState(false)
+  const queryClient = useQueryClient()
+
+  const { mutate: moveDocumentOrFolder, isPending: isMoving } = useMutation({
+    mutationFn: async ({
+      documentId,
+      destinationFolder,
+      fileName,
+    }: {
+      documentId: string
+      destinationFolder: string
+      fileName: string
+    }) => {
+      const newVirtualPath = `${destinationFolder}/${fileName}`
+      await apiClient.post("kb-document/rename", {
+        json: {
+          document_id: documentId,
+          new_virtual_path: newVirtualPath,
+        },
+      })
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["files", sourcePath] })
+      const destinationPath = variables.destinationFolder.split("/")
+      queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
+
+      onMove()
+      toast.success("File moved successfully")
+    },
+    onError: (error) => {
+      console.error("Move failed:", error)
+      toast.error("Failed to move file")
+    },
+  })
 
   // Filter to show only folders and exclude the source folder and its children
   const folders = files.filter((file) => {
@@ -42,8 +96,9 @@ export default function MoveSelector({ sourceDocumentId, sourceIsFolder, sourceP
     if (!open) {
       setSelectedFolder(null)
       setCurrentPath([S3Folder.DOCUMENTS])
+      onMove()
     }
-    props.onOpenChange?.(open)
+    setOpen(open)
   }
 
   const handleMove = () => {
@@ -56,13 +111,17 @@ export default function MoveSelector({ sourceDocumentId, sourceIsFolder, sourceP
       }
     }
 
-    onMove(destinationPath)
+    moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
     onOpenChange(false)
   }
 
   return (
-    <Dialog {...props} onOpenChange={onOpenChange}>
-      <DialogContent className="min-w-5/6 lg:min-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
+    <Dialog {...props} open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent
+        className="min-w-5/6 lg:min-w-3/5 h-[90dvh] flex flex-col gap-0 p-0"
+        aria-describedby={undefined}
+        onClick={(e) => e.stopPropagation()}>
         <div className="px-6">
           <DialogHeader>
             <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
@@ -162,7 +221,7 @@ export default function MoveSelector({ sourceDocumentId, sourceIsFolder, sourceP
           <Button
             variant="primary"
             onClick={handleMove}
-            disabled={false} // Can move to current folder even if no subfolder is selected
+            disabled={isMoving} // Can move to current folder even if no subfolder is selected
           >
             Move Here
           </Button>
