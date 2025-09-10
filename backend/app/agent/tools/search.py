@@ -27,7 +27,11 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
     result = await service.search_documents(
         user_id=uuid.UUID(ctx.deps.user_id),
         session=ctx.deps.db,
-        query=SearchKnowledgeBaseRequest(query_text=query_text, max_num_documents=max_num_documents),
+        query=SearchKnowledgeBaseRequest(
+            query_text=query_text,
+            max_num_documents=max_num_documents,
+            path_prefixes=ctx.deps.search_filters,
+        ),
     )
 
     user_contents = await ChatService.build_user_message_from_kb_docs(result)

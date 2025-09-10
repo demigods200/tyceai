@@ -29,6 +29,7 @@ export interface UserMessage extends BaseMessage {
   document?: { virtual_path: string } // virtual_path in backend is same as `documentPath` in frontend
   document_context?: string
   inline_context?: string
+  search_filters?: Array<string>
   isStreaming?: boolean
 }
 
