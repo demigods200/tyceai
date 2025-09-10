@@ -392,9 +392,11 @@ DO NOT use any HTML in your response!
             user_content.append(context)
 
         if chat_request.attachments_processed:
-            for key, urls in chat_request.attachments_processed.items():
+            for key in sorted(chat_request.attachments_processed.keys()):
+                urls_src = chat_request.attachments_processed[key]
+                urls = list(urls_src)
                 if key.endswith(".pdf"):
-                    urls.append(key)
+                    urls = urls + [key]  # don't mutate the original list
                 user_content.extend(ChatService.attachments_to_content(urls))
 
         if chat_request.inline_context:
@@ -416,7 +418,8 @@ DO NOT use any HTML in your response!
                         if isinstance(part.get("content"), str):
                             part["content"] = [part["content"]]
                         if row.attachments_processed and not skip_attachment:
-                            for urls in row.attachments_processed.values():
+                            for key in sorted(row.attachments_processed.keys()):
+                                urls = row.attachments_processed[key]
                                 content: list[UserContent] = self.attachments_to_content(urls)
                                 part["content"].extend(content)
 
