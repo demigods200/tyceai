@@ -267,6 +267,8 @@ class ChatService:
                     pdf_bytes = s3_obj["Body"].read()
 
                     user_contents.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
+                    document_data = {"name": file_name, "document_id": doc.id}
+                    document_contents.append(document_data)
 
                     # stem, _ = file_name.rsplit(".", maxsplit=1)
                     # images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
@@ -279,14 +281,14 @@ class ChatService:
                     document_contents.append(f"{file_name} couldn't be processed")
                     _ = sentry_sdk.capture_exception(e)
             else:
-                document_data = {"name": file_name, "summary": doc.summary, "chunks": doc.chunks}
+                document_data = {"name": file_name, "document_id": doc.id, "summary": doc.summary, "chunks": doc.chunks}
                 document_contents.append(document_data)
 
         formatted_docs = format_as_xml(document_contents, root_tag="searched_documents", item_tag="document")
         user_contents.append(formatted_docs)
 
         prompt = """
-Use these documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question.
+Use these documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question. Note that pdf documents are passed as images and extracted text.
 
 If the search results are empty or unhelpful, answer the query as well as you can with existing knowledge.
 
