@@ -52,6 +52,7 @@ wheels/
 .installed.cfg
 *.egg
 .env
+.env.lambda
 
 # sst
 .sst

@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 import logging
 import time
 import zipfile
@@ -51,6 +52,7 @@ from app.utils.documents import extract_images, extract_text_from_pdf, image_byt
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.splitter import CustomHTMLSplitter
+from app.utils.sqs import sqs_queue
 
 logging.basicConfig(level=logging.INFO)
 
@@ -350,13 +352,19 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
             # 3. Only after both DB and S3 operations succeed, schedule the background job
-            # Queue the Celery task with a 2-second delay
-            from background.tasks.document_ingestion import ingest_document_task
-
-            ingest_document_task.apply_async(
-                args=(document.id, user_id), countdown=2, task_id=f"{document.key}-ingestion"
+            message_body = json.dumps(
+                {
+                    "document_id": str(document.id),
+                    "user_id": str(user_id),
+                }
             )
+            logger.info("Sending SQS message: %s", message_body)
+            response = sqs_queue.send_message(
+                MessageBody=message_body,
+            )
+            logger.info("Ingestion queued! Message ID: %s", response["MessageId"])
             return document  # Return the user-facing path
+
         except HTTPException:
             raise
         except Exception as e:

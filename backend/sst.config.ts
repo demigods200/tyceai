@@ -31,7 +31,6 @@ export default $config({
       return out;
     };
 
-    // Read ONLY your .env file
     const envPath = resolve(".env.lambda");
     const fileEnv = existsSync(envPath)
       ? parseEnv(readFileSync(envPath, "utf8"))
@@ -46,7 +45,8 @@ export default $config({
       visibilityTimeout: "8 hours",
     });
 
-    const bucketArn = "arn:aws:s3:::tyce-dev"
+    const bucketArn = process.env.BUCKET_ARN!;
+    const kmsArn = process.env.KMS_ARN!;
 
     // Subscribe the Python container worker that lives in jobs/
     queue.subscribe({
@@ -64,10 +64,10 @@ export default $config({
         // KMS for SSE-KMS encrypted objects
         {
           actions: ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"],
-          resources: ["arn:aws:kms:ca-central-1:277707118968:key/c35c7ab6-524b-4c2d-81cb-b0467ba0794f"],
+          resources: [kmsArn],
           // optional: restrict to S3 usage in this region
           // @ts-ignore
-          conditions: { StringEquals: { "kms:ViaService": "s3.ca-central-1.amazonaws.com" } },
+          conditions: { StringEquals: { "kms:ViaService": `s3.${process.env.AWS_REGION}.amazonaws.com` } },
         },
       ],
       timeout: "15 minutes",

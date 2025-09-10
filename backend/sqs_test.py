@@ -1,20 +1,12 @@
 import json
+import os
 
 import boto3
 
-# Replace with your SQS ARN
-QUEUE_ARN = "arn:aws:sqs:ca-central-1:699041963059:tyce-mac-IngestionQueueQueue-tmcxrczk"
-
-# Extract region, account, and queue name from ARN
-arn_parts = QUEUE_ARN.split(":")
-region = arn_parts[3]
-account_id = arn_parts[4]
-queue_name = arn_parts[5]
-
 # Build the queue URL
-queue_url = f"https://sqs.{region}.amazonaws.com/{account_id}/{queue_name}"
+queue_url = os.environ["SQS_INGESTION_QUEUE_URL"]
 # Create SQS client
-sqs = boto3.client("sqs", region_name=region)
+sqs = boto3.client("sqs", region_name=os.environ["AWS_REGION"])
 
 # Message body
 message_body = json.dumps(
@@ -26,8 +18,7 @@ message_body = json.dumps(
 
 # Send message
 response = sqs.send_message(
-    # QueueUrl=queue_url,
-    QueueUrl="https://sqs.ca-central-1.amazonaws.com/277707118968/tyce-mac-IngestionQueueQueue-choamuuz",
+    QueueUrl=queue_url,
     MessageBody=message_body,
 )
 

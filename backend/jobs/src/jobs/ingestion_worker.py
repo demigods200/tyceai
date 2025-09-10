@@ -3,8 +3,8 @@ import json
 import logging
 import sys
 
-logger = logging.getLogger()  # root
-if not logger.handlers:  # dev runner often has none
+logger = logging.getLogger()
+if not logger.handlers:
     h = logging.StreamHandler(stream=sys.stdout)
     h.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
     logger.addHandler(h)
@@ -15,7 +15,6 @@ logger.propagate = False
 def handler(event, context):
     from app.services.knowledge_base_service import KnowledgeBaseService
 
-    # 1) get first record (you said one doc per call)
     records = event.get("Records") or []
     if not records:
         return {"statusCode": 200, "body": "no-op"}
@@ -24,7 +23,6 @@ def handler(event, context):
     message_id = rec.get("messageId") or ""
     logger.info(f"processing message; msg={message_id}")
 
-    # 2) parse body
     try:
         body = json.loads(rec.get("body") or "{}")
         doc_id = body.get("document_id")
@@ -37,7 +35,6 @@ def handler(event, context):
         logger.warning(f"missing fields; msg={message_id}")
         return {"statusCode": 200, "body": "skipped-missing-fields"}
 
-    # 3) do the work
     kb_service = KnowledgeBaseService()
     try:
         asyncio.run(kb_service.ingest_document(doc_id, user_id))
