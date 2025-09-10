@@ -11,6 +11,7 @@ test.describe("files", () => {
 
   test("upload a docx file", async ({ page }) => {
     await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-file").waitFor({ state: "attached" })
     await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Meeting Notes.docx"))
     const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
     const item = page.getByRole("listitem").filter({ hasText: "Meeting Notes.tc" }).first()
@@ -23,9 +24,10 @@ test.describe("files", () => {
 
   test("upload a pdf file", async ({ page }) => {
     await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-file").waitFor({ state: "attached" })
     await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
     const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
-    const item = page.getByRole("listitem").filter({ hasText: "Contract.pdf" })
+    const item = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
     await expect(item).toBeVisible()
     await item.getByTestId("file-options").click()
     await page.getByTestId("delete-file").click()
@@ -35,16 +37,32 @@ test.describe("files", () => {
 
   test("upload a folder", async ({ page }) => {
     await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-folder").waitFor({ state: "attached" })
     await page.getByTestId("upload-folder").setInputFiles(path.join(__dirname, "files/folder"))
-    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
-    const item = page.getByRole("listitem").filter({ hasText: "folder" }).first()
+    const item = page
+      .getByRole("listitem")
+      .filter({ hasText: /^folder$/ })
+      .first()
     await expect(item).toBeVisible()
     await item.dblclick()
-    await page.waitForURL((url) => url.pathname.includes("/files/folder"))
+    await page.waitForURL((url) => url.pathname.includes("files/folder"))
     const itemInFolder = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
     await expect(itemInFolder).toBeVisible()
     const itemInFolder2 = page.getByRole("listitem").filter({ hasText: "Meeting Notes.tc" }).first()
     await expect(itemInFolder2).toBeVisible()
+
+    // Clean up: go back and delete the folder
+    await page.getByTestId("home-nav-button").click()
+    await page.waitForURL((url) => url.pathname.includes("/files"))
+    const folderItem = page
+      .getByRole("listitem")
+      .filter({ hasText: /^folder$/ })
+      .first()
+    await folderItem.getByTestId("file-options").click()
+    await page.getByTestId("delete-file").click()
+    await page.getByTestId("confirm-delete").click()
+    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+    await deletePromise
   })
 
   test("create a folder", async ({ page }) => {
@@ -60,6 +78,13 @@ test.describe("files", () => {
     await page.waitForURL((url) => url.pathname.includes("/files"))
     const itemInHome = page.getByRole("listitem").filter({ hasText: "TestFolder" }).first()
     await expect(itemInHome).toBeVisible()
+
+    // Clean up: delete the folder
+    await itemInHome.getByTestId("file-options").click()
+    await page.getByTestId("delete-file").click()
+    await page.getByTestId("confirm-delete").click()
+    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+    await deletePromise
   })
 
   test("new document", async ({ page }) => {
@@ -71,5 +96,12 @@ test.describe("files", () => {
     await page.goto("/files")
     const item = page.getByRole("listitem").filter({ hasText: "New Document.tc" }).first()
     await expect(item).toBeVisible()
+
+    // Clean up: delete the document
+    await item.getByTestId("file-options").click()
+    await page.getByTestId("delete-file").click()
+    await page.getByTestId("confirm-delete").click()
+    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+    await deletePromise
   })
 })

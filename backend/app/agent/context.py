@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import List, Literal
+from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,5 +11,6 @@ class Dependencies:
     db: AsyncSession
     document_id: str | None
     document_path: str | None
+    search_filters: list[str] = field(default_factory=list)
     mode: Literal["agent", "manual"] = "agent"
     toolsets: list[Literal["edit", "search"]] = field(default_factory=list)

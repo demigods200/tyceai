@@ -19,6 +19,7 @@ const fontFamilies = [
   "Bodoni MT",
   "Book Antiqua",
   "Bookman",
+  "Bookman Old Style",
   "Bradley Hand",
   "Brush Script MT",
   "Brush Script Std",

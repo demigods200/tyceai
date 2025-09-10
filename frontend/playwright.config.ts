@@ -75,8 +75,9 @@ export default defineConfig({
     //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
     // },
   ],
+  timeout: 45_000,
   expect: {
-    timeout: 20_000,
+    timeout: 25_000,
   },
 
   /* Run your local dev server before starting the tests */

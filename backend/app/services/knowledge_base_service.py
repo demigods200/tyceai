@@ -553,7 +553,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
-            logger.error(f"Failed to ingest document {document_id}")
+            logger.error(f"Failed to ingest document {document_id}: {e}")
             # Document has been deleted by the user, so we can ignore the ForeignKeyViolation
             if isinstance(e, IntegrityError) and isinstance(e.orig, ForeignKeyViolation):
                 logger.warning(f"Document {document_id} does not exist")
@@ -841,6 +841,18 @@ I want you to only keep the documents that are relevant to the user's query. Ret
 
         return ranked_documents
 
+    def _knowledge_base_cte(self) -> str:
+        return """
+        SELECT *
+        FROM knowledge_base_document_new
+        WHERE user_id = :user_id
+            AND ingestion_status = 'success'
+            AND (
+                cardinality(CAST(:path_prefixes AS text[])) = 0
+                OR knowledge_base_document_new.virtual_path LIKE ANY (CAST(:path_prefixes AS text[]))
+            )
+        """
+
     def _semantic_chunks_cte(self) -> str:
         """Find closest chunks by cosine distance."""
         return """
@@ -851,8 +863,6 @@ I want you to only keep the documents that are relevant to the user's query. Ret
             ROW_NUMBER() OVER (ORDER BY c.embedding <=> :query_embedding) AS rank
         FROM chunk c
         JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id
-        WHERE d.user_id = :user_id
-            AND d.ingestion_status = 'success'
         ORDER BY c.embedding <=> :query_embedding
         LIMIT :chunks_limit
         """
@@ -869,8 +879,6 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id,
         plainto_tsquery('english', :query) query
         WHERE c.fts @@ query
-            AND d.user_id = :user_id
-            AND d.ingestion_status = 'success'
         ORDER BY ts_rank_cd(c.fts, query) DESC
         LIMIT :chunks_limit
         """
@@ -922,7 +930,8 @@ I want you to only keep the documents that are relevant to the user's query. Ret
     def _build_hybrid_search_query(self) -> str:
         """Build the complete hybrid search query from CTEs."""
         return f"""
-        WITH semantic_chunks AS ({self._semantic_chunks_cte()}),
+        WITH knowledge_base_document_new AS ({self._knowledge_base_cte()}),
+             semantic_chunks AS ({self._semantic_chunks_cte()}),
              keyword_chunks AS ({self._keyword_chunks_cte()}),
              fused_chunks AS ({self._chunk_fusion_rrf_cte()}),
              top_documents AS ({self._top_documents_by_chunk_score_cte()})
@@ -960,6 +969,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                 "user_id": user_id,
                 "chunks_limit": self.chunks_limit,
                 "final_doc_limit": max(3, query.max_num_documents * 2),  # number of top documents to fetch
+                "path_prefixes": [(p + "%") for p in query.path_prefixes],
             },
         )
 

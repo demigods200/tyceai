@@ -13,6 +13,7 @@ class UploadKnowledgeBaseResponse(BaseModel):
 class SearchKnowledgeBaseRequest(BaseModel):
     query_text: str
     max_num_documents: int
+    path_prefixes: list[str] = Field(default_factory=list)
 
 
 class KnowledgeBaseDocumentResponse(BaseModel):

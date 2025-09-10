@@ -9,6 +9,7 @@
 .editor-ui {
   .ProseMirror {
     font-family: "Times New Roman", Times, serif;
+    tab-size: 0.5in; /* default tab size of word */
 
     * {
       white-space-collapse: collapse;
@@ -152,15 +153,15 @@
       line-height: revert !important;
     }
 
-    li > p:first-child {
+    li > p:first-child:not(:only-of-type) {
       margin-bottom: 1lh !important;
     }
 
-    li > p:last-child {
+    li > p:last-child:not(:only-of-type) {
       margin-top: 1lh !important;
     }
 
-    li > p:not(:is(:last-child, :first-child)) {
+    li > p:not(:is(:last-child, :first-child)):not(:only-of-type) {
       margin-top: 1lh !important;
       margin-bottom: 1lh !important;
     }
