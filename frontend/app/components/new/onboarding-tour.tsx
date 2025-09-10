@@ -147,6 +147,7 @@ export function useOnboardingTour() {
                 tools: ["edit"],
                 mode: "manual",
                 attachments: [],
+                searchPaths: [],
               })
               this?.next()
             },
