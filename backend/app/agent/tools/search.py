@@ -11,7 +11,7 @@ from app.services.knowledge_base_service import KnowledgeBaseService
 
 
 async def prepare_search_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
-    filters_str = ",".join(ctx.deps.search_filters)
+    filters_str = "|%TYCE%|".join(ctx.deps.search_filters)
     tool_def.parameters_json_schema["properties"]["paths"]["enum"] = [filters_str]
     return tool_def
 

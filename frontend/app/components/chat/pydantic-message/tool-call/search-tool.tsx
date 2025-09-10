@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../../ui/tooltip"
 import type { CommonProps, ToolCallPart } from "../types"
 
 export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
-  const search_filters = (args?.paths?.split(",") ?? []).filter(Boolean)
+  const search_filters = (args?.paths?.split("|%TYCE%|") ?? []).filter(Boolean)
   const cleaned_filters = search_filters.map((f: string) => f.trim().replace(/^documents\/?/, "")).filter(Boolean)
 
   return (
@@ -22,7 +22,7 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
             <IconChevronRight className="size-5 shrink-0 transition-transform duration-200" />
             <IconBook className="size-5 mr-1" />
             {cleaned_filters.length <= 1 ? (
-              <span>Searching in {cleaned_filters[0] ?? ""}</span>
+              <span>Searching in {cleaned_filters[0] || "Documents"}</span>
             ) : (
               <Tooltip>
                 <TooltipTrigger asChild>
