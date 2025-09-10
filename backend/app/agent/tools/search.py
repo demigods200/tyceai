@@ -12,11 +12,11 @@ from app.services.knowledge_base_service import KnowledgeBaseService
 
 async def prepare_search_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
     filters_str = ",".join(ctx.deps.search_filters)
-    tool_def.parameters_json_schema["properties"]["search_filters"]["enum"] = [filters_str]
+    tool_def.parameters_json_schema["properties"]["paths"]["enum"] = [filters_str]
     return tool_def
 
 
-async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_documents: int, search_filters: str):
+async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_documents: int, paths: str):
     """
     Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search will be based on the `query_text`. This information `query_text` is extracted from user's messages/conversation from the current chat thread/history. User can also specify how many documents they are searching for which will be the `max_num_documents` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply that they need to specify proper query to search information.
 

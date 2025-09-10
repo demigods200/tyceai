@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../../ui/tooltip"
 import type { CommonProps, ToolCallPart } from "../types"
 
 export default function SearchToolCall({ isLast, args, tool_name }: CommonProps & ToolCallPart) {
-  const search_filters = (args?.search_filters?.split(",") ?? []).filter(Boolean)
+  const search_filters = (args?.paths?.split(",") ?? []).filter(Boolean)
   const cleaned_filters = search_filters.map((f: string) => f.trim().replace(/^documents\/?/, "")).filter(Boolean)
 
   return (
