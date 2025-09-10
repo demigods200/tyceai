@@ -19,6 +19,7 @@ test.describe("send chat message", () => {
   test("search", async ({ page }) => {
     await page.locator("#rich-compose").fill("Do we have any contracts?")
     await page.getByRole("button", { name: "Search" }).click()
+    await page.getByRole("button", { name: "Select All" }).click()
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
     await expect(page.getByTestId("knowledge-tool-message")).toBeVisible()
