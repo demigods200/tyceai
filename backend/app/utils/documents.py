@@ -91,15 +91,12 @@ def convert_pdf_to_images_bytes(
             )
 
             for i, path in enumerate(sorted(paths), 1):
-                if draw_file_path:
-                    with Image.open(path) as img:
+                with Image.open(path) as img:
+                    if draw_file_path:
                         img = draw_file_path_on_image(img, draw_file_path, i)
-                        with io.BytesIO() as buf:
-                            img.save(buf, format=format, quality=quality)
-                            images_bytes.append(buf.getvalue())
-                else:
-                    with open(path, "rb") as f:
-                        images_bytes.append(f.read())
+                    with io.BytesIO() as buf:
+                        img.save(buf, format=format, quality=quality)
+                        images_bytes.append(buf.getvalue())
         return images_bytes
     except (PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError) as e:
         raise RuntimeError(f"Error converting PDF to images: {e}")
@@ -111,6 +108,7 @@ async def extract_images(file: UploadFile, draw_file_path: str | None = None) ->
 
     Args:
         file: The uploaded file object.
+        draw_file_path: The file path to draw on the image.
 
     Returns:
         A list of image bytes (e.g., JPEGs from PDF pages).

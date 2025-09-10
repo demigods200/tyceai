@@ -1,9 +1,5 @@
-# type: ignore
-# pyright: reportUnusedCallResult=false
-
 import asyncio
 import logging
-from uuid import UUID
 
 from fastapi import UploadFile
 from google.auth.exceptions import RefreshError

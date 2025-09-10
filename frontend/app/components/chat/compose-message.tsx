@@ -412,6 +412,7 @@ export default function ComposeMessage(props: Props) {
                   </Button>
                   <Button variant="ghost" className="p-1.5 rounded-md h-8 justify-start relative">
                     <input
+                      data-testid="upload-from-computer"
                       type="file"
                       multiple
                       title=""

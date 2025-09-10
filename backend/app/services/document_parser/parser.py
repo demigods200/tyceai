@@ -13,6 +13,8 @@ from app.services.document_parser.registry import lookup
 from app.services.document_parser.styles import styles
 from app.services.document_parser.theme import theme
 
+logger = getLogger(__name__)
+
 
 @dataclass
 class DocumentContext:
@@ -32,9 +34,10 @@ class DocumentContext:
         if self.numbering is None:
             raise Exception("numbering.xml not found in document")
 
-        # we need to delete next level cache so we can create new list again that starts with 1
-        self.clear_list_node_cache(level + 1)
-        self._list_start_context[f"{num_id}-{level + 1}"] = 1
+        # we need to delete next levels cache so we can create new list again that starts with 1
+        for next_lvl in range(level + 1, 10):
+            self.clear_list_node_cache(next_lvl)
+            self._list_start_context[f"{num_id}-{next_lvl}"] = 1
 
         level_dict = self._list_node_cache.get(level, {})
         list_node = level_dict.get(num_id)
@@ -112,18 +115,19 @@ class DocumentContext:
         if level == 0:
             return None
 
-        list_nodes = self._list_level_cache.get(level - 1)
-        if not list_nodes:
-            return None
-
-        return list_nodes[-1]
+        while level != -1:
+            list_nodes = self._list_level_cache.get(level - 1)
+            if list_nodes:
+                return list_nodes[-1]
+            level -= 1
+        return None
 
     def _get_list_item_attrs(self, num_level: lvl):
         num_styles = ListItem.Attrs()
         if hasattr(num_level, "properties"):
             num_styles.merge_with(num_level.properties.to_tiptap(self))
-        if num_styles.firstLineIndent:
-            num_styles.absoluteFirstLineIndent = (num_styles.leftIndent or 0) + num_styles.firstLineIndent
+        if num_styles.leftIndent:
+            num_styles.absoluteLeftIndent = num_styles.leftIndent
         return num_styles
 
     def get_target(self, rId: str):

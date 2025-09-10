@@ -101,7 +101,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                     aria-label={`Add source ${document.file_name}`}
                     onClick={() => handleAddSource(document)}>
                     <IconPlus className="h-4 w-4" />
-                    <span>Add</span>
+                    <span>Add to chat</span>
                   </Button>
                   <Button
                     variant="ghost"
