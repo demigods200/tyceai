@@ -312,10 +312,13 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         try:
             # The file pointer is reset once it's read, so keep a copy in memory
             file_content = await file.read()
+            original_file_key: str | None = None
 
             # If a DOCX file is uploaded, convert it to Tyce (.tc) format
             try:
                 if Path(actual_filename).suffix.lower() == ".docx":
+                    original_file_key = f"original_doc/{uuid4()}.docx"
+                    _ = bucket.put_object(Key=original_file_key, Body=file_content)
                     parser = DocumentParser(BytesIO(file_content))
                     tiptap_document = parser.parse()
                     file_content = tiptap_document.model_dump_json().encode("utf-8")
@@ -354,7 +357,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                         document_id=fixed_document_id,
                         user_id=user_id,
                         virtual_path=virtual_path,
-                        folder_path=folder_path,
+                        original_file_key=original_file_key,
                     )
                     # Ensure returned key matches what we uploaded
                     document.key = s3_key
@@ -380,7 +383,12 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
     async def _save_document(
-        self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
+        self,
+        session: AsyncSession,
+        document_id: str | None,
+        user_id: UUID,
+        virtual_path: str,
+        original_file_key: str | None = None,
     ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
@@ -390,6 +398,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 user_id=user_id,
                 virtual_path=virtual_path,
                 s3_key=s3_key,
+                original_file_key=original_file_key,
                 ingestion_status=IngestionStatus.pending,
             )
 
