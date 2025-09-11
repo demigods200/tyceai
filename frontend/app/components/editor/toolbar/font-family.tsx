@@ -12,6 +12,7 @@ const fontFamilies = [
   "Arial Rounded MT Bold",
   "Arial",
   "Arnoldboecklin",
+  "Avenir",
   "Avant Garde",
   "Baskerville",
   "Big Caslon",
