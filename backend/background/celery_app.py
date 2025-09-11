@@ -1,8 +1,10 @@
+import hashlib
 from logging import basicConfig
 
 import logfire
 from celery import Celery
 from celery.signals import after_setup_logger
+from kombu import Queue
 
 from app.config import settings
 
@@ -13,6 +15,18 @@ celery_app = Celery(
     broker_transport_options=settings.broker_transport_options,
     result_backend_transport_options=settings.result_backend_transport_options,
 )
+
+USER_BUCKETS = 32
+
+
+def _bucket(uid: str) -> int:
+    return hashlib.blake2b(uid.encode(), digest_size=2).digest()[0] % USER_BUCKETS
+
+
+def route_for_task(name, args, kwargs, options, task=None, **_):
+    uid = kwargs.get("user_id")
+    return {"queue": f"q.user.{_bucket(str(uid))}"}
+
 
 celery_app.conf.update(
     # Serialization settings
@@ -35,9 +49,10 @@ celery_app.conf.update(
     worker_hijack_root_logger=False,
     worker_pool_restarts=True,
     # Queue settings
-    task_routes={
-        "background.tasks.document_ingestion": {"queue": "document_ingestion"},
-    },
+    task_queues=[
+        *[Queue(f"q.user.{i}") for i in range(USER_BUCKETS)],
+    ],
+    task_routes=(route_for_task,),
     task_default_queue="default",
     task_default_exchange="default",
     task_default_exchange_type="direct",
@@ -60,7 +75,7 @@ def setup_logfire(logger, *args, **kwargs):
         ),
     )
 
-    logfire.install_auto_tracing(modules=["app", "background"], min_duration=0.1, check_imported_modules="ignore")
+    # logfire.install_auto_tracing(modules=["app", "background"], min_duration=0.1, check_imported_modules="ignore")
 
     log_level = "INFO" if settings.ENVIRONMENT == "local" else "WARN"
     logger.setLevel(log_level)
