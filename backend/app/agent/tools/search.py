@@ -5,6 +5,7 @@ from pydantic_ai.messages import ToolReturn
 from pydantic_ai.tools import ToolDefinition
 
 from app.agent.context import Dependencies
+from app.db.session import get_db_session
 from app.models.knowledge_base_document import SearchKnowledgeBaseRequest
 from app.services.chat_service import ChatService
 from app.services.knowledge_base_service import KnowledgeBaseService
@@ -31,15 +32,16 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
         max_num_documents (int): The maximum number of documents of the hybrid search to return. Use an appropriate number according to the user's intent. If it cannot be easily determined from the context of the conversation then the default is 8. Maximum is 10, minimum is 1.
     """
     service = KnowledgeBaseService()
-    result = await service.search_documents(
-        user_id=uuid.UUID(ctx.deps.user_id),
-        session=ctx.deps.db,
-        query=SearchKnowledgeBaseRequest(
-            query_text=query_text,
-            max_num_documents=max_num_documents,
-            path_prefixes=paths.split("|%TYCE%|"),
-        ),
-    )
+    async with get_db_session() as session:
+        result = await service.search_documents(
+            user_id=uuid.UUID(ctx.deps.user_id),
+            session=session,
+            query=SearchKnowledgeBaseRequest(
+                query_text=query_text,
+                max_num_documents=max_num_documents,
+                path_prefixes=paths.split("|%TYCE%|"),
+            ),
+        )
 
     user_contents = await ChatService.build_user_message_from_kb_docs(result)
 
