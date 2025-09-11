@@ -108,7 +108,6 @@ export async function uploadToKnowledgeBase(
   formData.append("file", file)
   formData.append("path", path)
   formData.append("create_folders", createFolders.toString())
-  console.log("createFolders", createFolders)
   if (documentId) {
     formData.append("document_id", documentId)
   }
