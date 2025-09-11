@@ -20,7 +20,6 @@ engine = create_async_engine(
     settings.database_url,
     pool_size=pool_size,
     max_overflow=settings.MAX_OVERFLOW,
-    pool_pre_ping=True,
     echo=False,
 )
 
