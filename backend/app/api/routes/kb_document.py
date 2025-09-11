@@ -84,7 +84,7 @@ async def upload_knowledge_base_file(
     path: Annotated[str, Form(...)],
     file: Annotated[UploadFile, File(...)],
     document_id: Annotated[str | None, Form()] = None,
-    ensure_parents: Annotated[bool, Form()] = True,
+    create_folders: Annotated[bool, Form()] = True,
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
@@ -100,7 +100,7 @@ async def upload_knowledge_base_file(
         user_id=current_user.id,
         folder_path=validated_path,
         file=file,
-        ensure_parents=ensure_parents,
+        create_folders=create_folders,
     )
 
     url = bucket.meta.client.generate_presigned_url(

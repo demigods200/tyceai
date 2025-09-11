@@ -296,7 +296,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         user_id: UUID,
         folder_path: str,
         file: UploadFile,
-        ensure_parents: bool = True,
+        create_folders: bool = True,
     ) -> Document:
         """Upload to S3 first, then write DB metadata, then schedule ingestion."""
 
@@ -346,7 +346,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             # 2. Write DB metadata
             try:
                 async with get_db_session() as session:
-                    if ensure_parents:
+                    if create_folders:
                         await self._create_folders_recursive(session, user_id, folder_path)
 
                     document = await self._save_document(
