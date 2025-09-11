@@ -116,6 +116,8 @@ class KnowledgeBaseDocumentNew(Base):
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # Document summary, used for contextualizing chunks (null for folders and when not ingested)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Original file for docx files
+    original_file_key: Mapped[str | None] = mapped_column(Text, default=None, nullable=True)
 
     user: Mapped[User] = relationship("User")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
