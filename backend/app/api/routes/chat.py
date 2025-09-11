@@ -208,7 +208,6 @@ async def send_message(
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
-    session: DatabaseSession,
     mode: Literal["agent", "manual"] = "agent",
     tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
@@ -231,9 +230,11 @@ async def send_message(
         .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
     )
 
-    messages = await session.scalars(stmt)
+    async with get_db_session() as session:
+        messages = await session.scalars(stmt)
+        messages = messages.all()
 
-    message_history = chat_service.prepare_message_history(messages.all())
+    message_history = chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)
     user_message = chat_service.prepare_user_message(chat_request, context)
 
