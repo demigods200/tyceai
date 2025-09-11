@@ -7,6 +7,10 @@ class Resource:
         name: str
         stage: str
 
+    class Files:
+        name: str
+        type: str
+
     class IngestionDLQ:
         type: str
         url: str

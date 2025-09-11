@@ -4,7 +4,7 @@ import boto3
 
 from app.config import settings
 
-if "LAMBDA_TASK_ROOT" in os.environ:
+if "AWS_LAMBDA_FUNCTION_NAME" in os.environ:
     sqs_queue = None
 else:
     sqs = boto3.resource(

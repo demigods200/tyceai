@@ -4,7 +4,7 @@ import boto3
 
 from app.config import settings
 
-if "LAMBDA_TASK_ROOT" in os.environ:
+if "AWS_LAMBDA_FUNCTION_NAME" in os.environ:
     s3 = boto3.resource("s3")
     bucket = s3.Bucket("tyce-dev")
 else:
