@@ -6,11 +6,23 @@ from app.services.document_parser.registry import WordNSElement, namespaces, w, 
 class styles(WordNSElement):
     @property
     def paragraph_defaults(self):
+        if (
+            not hasattr(self, "docDefaults")
+            or not hasattr(self.docDefaults, "pPrDefault")
+            or not hasattr(self.docDefaults.pPrDefault, "pPr")
+        ):
+            return None
         assert isinstance(self.docDefaults.pPrDefault.pPr, pPr)
         return self.docDefaults.pPrDefault.pPr
 
     @property
     def run_defaults(self):
+        if (
+            not hasattr(self, "docDefaults")
+            or not hasattr(self.docDefaults, "rPrDefault")
+            or not hasattr(self.docDefaults.rPrDefault, "rPr")
+        ):
+            return None
         assert isinstance(self.docDefaults.rPrDefault.rPr, rPr)
         return self.docDefaults.rPrDefault.rPr
 
@@ -20,6 +32,8 @@ class styles(WordNSElement):
         return predefined_styles
 
     def get_by_id(self, style_id: str | None):
+        if style_id is None:
+            return None
         if match := self.xpath(f"w:style[@w:styleId='{style_id}']", namespaces=namespaces):
             found_style = match[0]
             assert isinstance(found_style, style)
@@ -35,7 +49,13 @@ class style(WordNSElement):
         return self.name.attrib.get(f"{{{w}}}val")
 
     @property
+    def style_id(self):
+        return self.attrib.get(f"{{{w}}}styleId", "")
+
+    @property
     def based_on(self):
+        if not hasattr(self, "basedOn"):
+            return None
         return self.basedOn.attrib.get(f"{{{w}}}val")
 
     @property

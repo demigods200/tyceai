@@ -27,10 +27,10 @@ from app.services.document_parser.registry import r as rel
 from app.services.document_parser.registry import w, word_element
 from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 
-if TYPE_CHECKING:
-    from app.services.document_parser.parser import DocumentContext
-
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from app.services.document_parser.context import DocumentContext
 
 
 @word_element
@@ -81,6 +81,13 @@ class body(WordNSElement):
             if not isinstance(child, (p, tbl, sdt)):
                 continue
             if node := child.to_tiptap(context):
+                if (
+                    isinstance(node, (Paragraph, ListItem))
+                    and child.properties is not None
+                    and child.properties.is_deleted
+                ):
+                    # This content was deleted.
+                    continue
                 if isinstance(node, list):
                     page.content.extend(node)
                 elif isinstance(node, ListItem):
@@ -157,6 +164,10 @@ class pPr(WordNSElement):
         "distribute": "justify",
     }
 
+    @property
+    def is_deleted(self):
+        return self.run is not None and hasattr(self.run, "del")
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         attrs = BlockStyleAttrs(
@@ -168,35 +179,36 @@ class pPr(WordNSElement):
             rightIndent=self.right_indent,
             firstLineIndent=self.first_line_indent,
         )
+        attrs.merge_with(context.get_style(self.style))
 
-        if context.merge_styles:
-            # Merge styles in following order:
-            # doc defaults > predefined > local paragraph > local run
-            context.merge_styles = False
-            default_styles = BlockStyleAttrs()
-            if hasattr(context.styles, "paragraph_defaults"):
-                default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
-                if context.no_defaults:
-                    # Word doesn't care about default after spacing / line spacing if it's inside table cell
-                    # So we shouldn't as well :)
-                    default_styles.afterSpacing = self.after_spacing or 0
-                    default_styles.lineSpacing = self.line_spacing or 1
-
-            if hasattr(context.styles, "run_defaults"):
-                default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
-            style = context.styles.get_by_id(self.style)
-            if style is not None:
-                if style.paragraph is not None:
-                    default_styles.merge_with(style.paragraph.to_tiptap(context))
-                if style.run is not None:
-                    default_styles.merge_with(style.run.to_tiptap(context).attrs)
-            context.merge_styles = True
-            default_styles.merge_with(attrs)
-            attrs = default_styles
+        # if context.merge_styles:
+        #     # Merge styles in following order:
+        #     # doc defaults > predefined > local paragraph > local run
+        #     context.merge_styles = False
+        #     default_styles = BlockStyleAttrs()
+        #     if hasattr(context.styles, "paragraph_defaults"):
+        #         default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+        #         if context.no_defaults:
+        #             # Word doesn't care about default after spacing / line spacing if it's inside table cell
+        #             # So we shouldn't as well :)
+        #             default_styles.afterSpacing = self.after_spacing or 0
+        #             default_styles.lineSpacing = self.line_spacing or 1
+        #
+        #     if hasattr(context.styles, "run_defaults"):
+        #         default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
+        #     style = context.styles.get_by_id(self.style)
+        #     if style is not None:
+        #         if style.paragraph is not None:
+        #             default_styles.merge_with(style.paragraph.to_tiptap(context))
+        #         if style.run is not None:
+        #             default_styles.merge_with(style.run.to_tiptap(context).attrs)
+        #     context.merge_styles = True
+        #     default_styles.merge_with(attrs)
+        #     attrs = default_styles
 
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
-            attrs.merge_with(run_attrs)
+            attrs = run_attrs.merge_with(attrs)
 
         return attrs
 
@@ -210,7 +222,13 @@ class pPr(WordNSElement):
     def heading_level(self) -> Literal[1, 2, 3, 4, 5, 6] | None:
         if style := self.style:
             if style.startswith("Heading"):
-                return int(style.replace("Heading", "") or "1")
+                try:
+                    level = int(style.replace("Heading", "") or "1")
+                    if level > 6 or level < 1:
+                        return None
+                    return level  # pyright: ignore[reportReturnType]
+                except ValueError:
+                    return None
 
     @property
     def indentation(self):
@@ -723,6 +741,9 @@ class rPr(WordNSElement):
     def family(self):
         if hasattr(self, "rFonts"):
             family = self.rFonts.attrib.get(f"{{{w}}}ascii")
+            if family:
+                return family
+            family = self.rFonts.attrib.get(f"{{{w}}}cs")
             if family:
                 return family
             family = self.rFonts.attrib.get(f"{{{w}}}asciiTheme")
