@@ -75,8 +75,6 @@ def setup_logfire(logger, *args, **kwargs):
         ),
     )
 
-    # logfire.install_auto_tracing(modules=["app", "background"], min_duration=0.1, check_imported_modules="ignore")
-
     log_level = "INFO" if settings.ENVIRONMENT == "local" else "WARN"
     logger.setLevel(log_level)
 
