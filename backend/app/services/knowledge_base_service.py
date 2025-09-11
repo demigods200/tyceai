@@ -8,7 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import numpy as np
 import sentry_sdk
@@ -291,9 +291,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         return contextualized_chunks
 
     async def upload_and_ingest_document(
-        self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
+        self,
+        document_id: str | None,
+        user_id: UUID,
+        folder_path: str,
+        file: UploadFile,
+        ensure_parents: bool = True,
     ) -> Document:
-        """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
+        """Upload to S3 first, then write DB metadata, then schedule ingestion."""
 
         if not file.filename:
             raise HTTPException(status_code=400, detail="File must have a filename.")
@@ -305,15 +310,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             raise HTTPException(status_code=400, detail="Unsupported file format")
 
         try:
-            # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
+            # The file pointer is reset once it's read, so keep a copy in memory
             file_content = await file.read()
 
-            # If a DOCX file is uploaded, convert it to Tyce (.tc) format server-side
+            # If a DOCX file is uploaded, convert it to Tyce (.tc) format
             try:
                 if Path(actual_filename).suffix.lower() == ".docx":
                     parser = DocumentParser(BytesIO(file_content))
                     tiptap_document = parser.parse()
-                    # Persist Tyce document JSON to storage and change the filename extension to .tc
                     file_content = tiptap_document.model_dump_json().encode("utf-8")
                     actual_filename = Path(actual_filename).with_suffix(f".{TyceFile.Document}").name
             except Exception as conversion_error:
@@ -323,44 +327,55 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 )
                 raise HTTPException(status_code=400, detail="Failed to convert DOCX file to Tyce format")
 
-            # 1. Set virtual path (user-facing path, can have duplicates)
             virtual_path = str(Path(folder_path) / actual_filename)
+            fixed_document_id = document_id or str(uuid4())
+            s3_key = self.get_document_s3_key(fixed_document_id, virtual_path)
 
-            # 2. Use a single transaction for both database and S3 operations
-            async with get_db_session() as session:
-                # Ensure parent folders exist in the database
-                await self._create_folders_recursive(session, user_id, folder_path)
+            # 1. Upload to S3 BEFORE touching the DB to avoid holding a DB connection
+            try:
+                _ = bucket.put_object(Key=s3_key, Body=file_content)
+            except ClientError as e:
+                error_code = e.response.get("Error", {}).get("Code", "Unknown")
+                if error_code == "NoSuchBucket":
+                    raise HTTPException(status_code=503, detail="S3 bucket not found")
+                elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                    raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+                else:
+                    raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
-                # Save document metadata (but don't commit yet)
-                document = await self._save_document(session, document_id, user_id, virtual_path, folder_path)
+            # 2. Write DB metadata
+            try:
+                async with get_db_session() as session:
+                    if ensure_parents:
+                        await self._create_folders_recursive(session, user_id, folder_path)
 
+                    document = await self._save_document(
+                        session=session,
+                        document_id=fixed_document_id,
+                        user_id=user_id,
+                        virtual_path=virtual_path,
+                        folder_path=folder_path,
+                    )
+                    # Ensure returned key matches what we uploaded
+                    document.key = s3_key
+            except Exception:
+                # Roll back S3 object since DB failed
                 try:
-                    # Upload to S3 - if this fails, the transaction will auto-rollback
-                    _ = bucket.put_object(Key=document.key, Body=file_content)
-                except ClientError as e:
-                    # Let the transaction auto-rollback by re-raising the exception
-                    error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                    if error_code == "NoSuchBucket":
-                        raise HTTPException(status_code=503, detail="S3 bucket not found")
-                    elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                        raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-                    else:
-                        raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+                    _ = bucket.Object(s3_key).delete()
+                except Exception as delete_err:
+                    logger.error(f"Failed to delete S3 object after DB error: {delete_err}", exc_info=True)
+                raise
 
-                # If we reach here, both operations succeeded - transaction will auto-commit
-
-            # 3. Only after both DB and S3 operations succeed, schedule the background job
-            # Queue the Celery task with a 2-second delay
+            # 3. Schedule ingestion with a short delay, it will start Celery task
             from background.tasks.document_ingestion import ingest_document_task
 
             ingest_document_task.apply_async(
-                args=(document.id, user_id), countdown=2, task_id=f"{document.key}-ingestion"
+                args=(fixed_document_id, user_id), countdown=2, task_id=f"{s3_key}-ingestion"
             )
             return document  # Return the user-facing path
         except HTTPException:
             raise
         except Exception as e:
-            # Handle any other unexpected errors
             logger.error(e, exc_info=True)
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 

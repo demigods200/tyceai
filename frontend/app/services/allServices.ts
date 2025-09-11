@@ -101,11 +101,13 @@ export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
-  documentId?: string, // if null then new document, else update existing document
+  documentId?: string, // if null then new document, else update existing document,
+  ensureParents: boolean = true,
 ) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
+  formData.append("ensure_parents", ensureParents.toString())
   if (documentId) {
     formData.append("document_id", documentId)
   }
