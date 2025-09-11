@@ -28,7 +28,21 @@ engine = create_async_engine(
 # Register vector type with psycopg
 @event.listens_for(engine.sync_engine, "connect")
 def connect(dbapi_connection, connection_record):
-    dbapi_connection.run_async(register_vector_async)
+    async def _register(conn):
+        # Run registration without leaving an open transaction
+        before = conn.autocommit
+        try:
+            if not before:
+                await conn.set_autocommit(True)
+            await register_vector_async(conn)
+        finally:
+            # Restore previous autocommit setting
+            try:
+                await conn.set_autocommit(before)
+            except Exception:
+                pass
+
+    dbapi_connection.run_async(_register)
 
 
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
