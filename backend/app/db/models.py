@@ -125,6 +125,13 @@ class KnowledgeBaseDocumentNew(Base):
     __table_args__ = (
         # Index for efficient folder listing queries
         Index("kb_doc_user_folder_query_idx", "user_id", "virtual_path"),
+        # Index for prefix search
+        Index(
+            "kb_doc_path_prefix_idx",
+            "virtual_path",
+            postgresql_ops={"virtual_path": "text_pattern_ops"},
+            postgresql_where=func.right(virtual_path, 1) == "/",
+        ),
     )
 
 

@@ -231,7 +231,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    payload.search_filters = searchPaths
+    payload.search_filters = args.searchPaths
 
     props.sendMessage?.(chatId, payload, mode, args.tools)
     setMessage("")
