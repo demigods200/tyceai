@@ -1,8 +1,8 @@
-"""add partial btree index on knowledge_base_document_new.virtual_path
+"""add btree index on knowledge_base_document_new.virtual_path
 
-Revision ID: 496ff0f3e3e8
+Revision ID: c9717610097b
 Revises: 1b7ace8219bb
-Create Date: 2025-09-12 08:33:41.383902
+Create Date: 2025-09-12 14:13:34.920935
 
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "496ff0f3e3e8"
+revision: str = "c9717610097b"
 down_revision: Union[str, None] = "1b7ace8219bb"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -28,7 +28,6 @@ def upgrade() -> None:
         ["virtual_path"],
         unique=False,
         postgresql_ops={"virtual_path": "text_pattern_ops"},
-        postgresql_where=sa.text("right(virtual_path, 1) = '/'"),
     )
     # ### end Alembic commands ###
 
@@ -40,6 +39,5 @@ def downgrade() -> None:
         "kb_doc_path_prefix_idx",
         table_name="knowledge_base_document_new",
         postgresql_ops={"virtual_path": "text_pattern_ops"},
-        postgresql_where=sa.text("right(virtual_path, 1) = '/'"),
     )
     # ### end Alembic commands ###

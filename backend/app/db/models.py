@@ -130,7 +130,6 @@ class KnowledgeBaseDocumentNew(Base):
             "kb_doc_path_prefix_idx",
             "virtual_path",
             postgresql_ops={"virtual_path": "text_pattern_ops"},
-            postgresql_where=func.right(virtual_path, 1) == "/",
         ),
     )
 
