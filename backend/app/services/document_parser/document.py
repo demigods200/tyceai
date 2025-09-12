@@ -3,11 +3,13 @@ from typing import TYPE_CHECKING, Literal, cast, override
 
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
+from lxml.objectify import ObjectifiedElement
 
 from app.models.tiptap.marks import Bold, Highlight, Italic, Link, Marks, Strike, TextStyle, Underline
 from app.models.tiptap.node import (
     Block,
     BlockStyleAttrs,
+    Border,
     Document,
     HardBreak,
     Heading,
@@ -17,6 +19,7 @@ from app.models.tiptap.node import (
     Paragraph,
     Tab,
     Table,
+    TableAttrs,
     TableCell,
     TableCellAttrs,
     TableRow,
@@ -408,6 +411,38 @@ class tbl(WordNSElement):
                 j += cell.attrs.colspan
         return table
 
+    def apply_borders(self, table: Table, borders: TableAttrs.TableBorders):
+        for i, row in enumerate(table.content):
+            for j, cell in enumerate(row.content):
+                if cell.attrs.borderTop is None:
+                    if i == 0:
+                        if borders.top:
+                            cell.attrs.borderTop = borders.top.get_html()
+                    elif borders.inside_horizontal:
+                        cell.attrs.borderTop = borders.inside_horizontal.get_html()
+
+                if cell.attrs.borderBottom is None:
+                    if i == len(table.content) - 1:
+                        if borders.bottom:
+                            cell.attrs.borderBottom = borders.bottom.get_html()
+                    elif borders.inside_horizontal:
+                        cell.attrs.borderBottom = borders.inside_horizontal.get_html()
+
+                if cell.attrs.borderLeft is None:
+                    if j == 0:
+                        if borders.left:
+                            cell.attrs.borderLeft = borders.left.get_html()
+                    elif borders.inside_vertical:
+                        cell.attrs.borderLeft = borders.inside_vertical.get_html()
+
+                if cell.attrs.borderRight is None:
+                    if j == len(row.content) - 1:
+                        if borders.right:
+                            cell.attrs.borderRight = borders.right.get_html()
+                    elif borders.inside_vertical:
+                        cell.attrs.borderRight = borders.inside_vertical.get_html()
+        return table
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table = Table()
@@ -415,7 +450,11 @@ class tbl(WordNSElement):
         for row in self.rows:
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
-        return self.apply_rowspan(table)
+        table = self.apply_rowspan(table)
+        if self.properties and self.properties.borders:
+            logger.warning(self.properties.borders.to_tiptap(context))
+            table = self.apply_borders(table, self.properties.borders.to_tiptap(context))
+        return table
 
 
 @word_element
@@ -495,6 +534,87 @@ class tblPr(WordNSElement):
         if hasattr(self, "tblStyle"):
             return self.tblStyle.attrib.get(f"{{{w}}}val", "Normal")
         return "Normal"
+
+    @property
+    def borders(self):
+        if not hasattr(self, "tblBorders"):
+            return
+        assert isinstance(self.tblBorders, tblBorders)
+        return self.tblBorders
+
+
+@word_element
+class tblBorders(WordNSElement):
+    def get_border(self, element: ObjectifiedElement):
+        border = Border()
+        if color := element.attrib.get(f"{{{w}}}color"):
+            if color == "auto":
+                border.color = "auto"
+                return border
+            border.color = "#" + color
+        if width := element.attrib.get(f"{{{w}}}sz"):
+            border.width = float(width) // 2
+        if type_ := element.attrib.get(f"{{{w}}}val"):
+            border.type = type_
+        return border
+
+    @property
+    def top_(self):
+        if not hasattr(self, "top"):
+            return
+        return self.get_border(self.top)
+
+    @property
+    def bottom_(self):
+        if not hasattr(self, "bottom"):
+            return
+        return self.get_border(self.bottom)
+
+    @property
+    def left_(self):
+        ele = None
+        if hasattr(self, "left"):
+            ele = self.left
+        if hasattr(self, "start"):
+            ele = self.start
+        if ele is None:
+            return
+        return self.get_border(ele)
+
+    @property
+    def right_(self):
+        ele = None
+        if hasattr(self, "right"):
+            ele = self.right
+        if hasattr(self, "end"):
+            ele = self.end
+        if ele is None:
+            return
+        return self.get_border(ele)
+
+    @property
+    def inside_h(self):
+        if not hasattr(self, "insideH"):
+            return
+        return self.get_border(self.insideH)
+
+    @property
+    def inside_v(self):
+        if not hasattr(self, "insideV"):
+            return
+        return self.get_border(self.insideV)
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        border = TableAttrs.TableBorders(
+            top=self.top_,
+            bottom=self.bottom_,
+            left=self.left_,
+            right=self.right_,
+            inside_horizontal=self.inside_h,
+            inside_vertical=self.inside_v,
+        )
+        return border
 
 
 @word_element
@@ -619,9 +739,31 @@ class tcPr(WordNSElement):
         if hasattr(self, "vAlign"):
             return self.vAlign.attrib.get(f"{{{w}}}val")
 
+    @property
+    def borders(self):
+        if hasattr(self, "tcBorders"):
+            assert isinstance(self.tcBorders, tcBorders)
+            return self.tcBorders
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        return TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
+        cell_attrs = TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
+        if self.borders:
+            borders = self.borders.to_tiptap(context)
+            if borders.top:
+                cell_attrs.borderTop = borders.top.get_html()
+            if borders.bottom:
+                cell_attrs.borderBottom = borders.bottom.get_html()
+            if borders.left:
+                cell_attrs.borderBottom = borders.left.get_html()
+            if borders.right:
+                cell_attrs.borderBottom = borders.right.get_html()
+        return cell_attrs
+
+
+@word_element
+class tcBorders(tblBorders):
+    pass
 
 
 @word_element

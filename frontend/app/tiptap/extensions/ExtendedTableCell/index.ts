@@ -38,6 +38,66 @@ const ExtendedTableCell = TableCell.extend({
           }
         },
       },
+      borderTop: {
+        default: null,
+        parseHTML(element) {
+          return element.style.borderTop
+        },
+        renderHTML({ borderTop }) {
+          if (!borderTop) {
+            return
+          }
+
+          return {
+            style: `border-top: ${borderTop}`,
+          }
+        },
+      },
+      borderBottom: {
+        default: null,
+        parseHTML(element) {
+          return element.style.borderBottom
+        },
+        renderHTML({ borderBottom }) {
+          if (!borderBottom) {
+            return
+          }
+
+          return {
+            style: `border-bottom: ${borderBottom}`,
+          }
+        },
+      },
+      borderLeft: {
+        default: null,
+        parseHTML(element) {
+          return element.style.borderLeft
+        },
+        renderHTML({ borderLeft }) {
+          if (!borderLeft) {
+            return
+          }
+
+          return {
+            style: `border-left: ${borderLeft}`,
+          }
+        },
+      },
+      borderRight: {
+        default: null,
+        parseHTML(element) {
+          return element.style.borderRight
+        },
+        renderHTML({ borderRight }) {
+          if (!borderRight) {
+            return
+          }
+
+          return {
+            style: `border-right: ${borderRight}`,
+          }
+        },
+      },
     }
   },
 })
