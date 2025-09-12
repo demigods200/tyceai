@@ -907,6 +907,8 @@ class rPr(WordNSElement):
     def color_(self):
         if hasattr(self, "color"):
             if color := self.color.attrib.get(f"{{{w}}}val"):
+                if color == "auto":
+                    return "auto"
                 return "#" + color
 
     @property
