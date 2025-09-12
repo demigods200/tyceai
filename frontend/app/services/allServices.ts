@@ -103,6 +103,7 @@ export async function uploadToKnowledgeBase(
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document,
   createFolders: boolean = true,
+  abortController?: AbortController,
 ) {
   const formData = new FormData()
   formData.append("file", file)
@@ -112,7 +113,9 @@ export async function uploadToKnowledgeBase(
     formData.append("document_id", documentId)
   }
 
-  const abortController = new AbortController()
+  if (!abortController) {
+    abortController = new AbortController()
+  }
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
 
   const response = await apiClient
@@ -195,6 +198,7 @@ export function getDocument(documentId: string, options?: Options) {
 export async function renameDocument(
   documentId: string,
   newVirtualPath: string,
+  abortController?: AbortController,
 ): Promise<{
   document_id: string
   new_virtual_path: string
@@ -204,6 +208,7 @@ export async function renameDocument(
       document_id: documentId,
       new_virtual_path: newVirtualPath,
     },
+    signal: abortController?.signal,
   })
 
   if (response.status !== 200) {
