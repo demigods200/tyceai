@@ -100,6 +100,7 @@ class body(WordNSElement):
                     context.handle_list_item(num_id, level, node, page)
                 else:
                     context.clear_list_node_cache(None)
+                    context.clear_list_level_cache(None)
                     page.content.append(node)
         return page
 
@@ -673,6 +674,7 @@ class tc(WordNSElement):
                 context.handle_list_item(num_id, level, node, table_cell)
             else:
                 context.clear_list_node_cache(None)
+                context.clear_list_level_cache(None)
                 table_cell.content.append(node)
         # clear level cache because once table cell is ended we shouldn't add levels to the lists inside that cell
         context.clear_list_node_cache(None)
