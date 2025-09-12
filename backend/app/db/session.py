@@ -5,6 +5,7 @@ from fastapi import Depends
 from pgvector.psycopg import register_vector_async
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import AsyncAdaptedQueuePool, NullPool, StaticPool
 
 from app.config import settings
 
@@ -16,11 +17,26 @@ pool_size = max(
         int(settings.MAX_DB_CONNECTIONS / settings.NUM_BACKEND_CONTAINERS) - settings.MAX_OVERFLOW,
     ),
 )
+
+_poolclass = None
+if settings.POOL_CLASS == "null":
+    _poolclass = NullPool
+elif settings.POOL_CLASS == "static":
+    _poolclass = StaticPool
+else:
+    _poolclass = AsyncAdaptedQueuePool
+
 engine = create_async_engine(
     settings.database_url,
+    isolation_level=settings.ISOLATION_LEVEL,
     pool_size=pool_size,
     max_overflow=settings.MAX_OVERFLOW,
-    echo=False,
+    pool_pre_ping=settings.POOL_PRE_PING,
+    pool_timeout=settings.POOL_TIMEOUT,
+    pool_recycle=settings.POOL_RECYCLE,
+    poolclass=_poolclass,
+    echo=settings.SQL_ECHO,
+    echo_pool=settings.SQL_POOL_ECHO,
 )
 
 
