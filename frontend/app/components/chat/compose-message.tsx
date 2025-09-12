@@ -15,12 +15,7 @@ import {
   IconBook,
   IconBrandGoogleDrive,
   IconCircleXFilled,
-  IconFile,
-  IconFileText,
   IconFileTextSpark,
-  IconFileTypeDocx,
-  IconFileTypePdf,
-  IconFileTypeTxt,
   IconLink,
   IconLoader2,
   IconPaperclip,
@@ -224,6 +219,9 @@ export default function ComposeMessage(props: Props) {
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
       if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
         payload.document_context = getFormattedHTML(editor)
+      } else {
+        // remove edit tool when interacting with non tyce document
+        args.tools = args.tools.filter((tool) => tool !== "edit")
       }
     }
 

@@ -1,6 +1,6 @@
 import { getSchema } from "@tiptap/core"
 import { Node } from "@tiptap/pm/model"
-import { Document, SectionType, type IParagraphOptions, type IRunOptions } from "docx"
+import { Document, SectionType, Tab, type IBorderOptions, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultMarks,
   defaultNodes,
@@ -14,6 +14,20 @@ import { ExtendedDocxSerializerState } from "./state"
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
+
+function getBorder(borderDef: string | undefined): IBorderOptions | undefined {
+  if (!borderDef) {
+    return undefined
+  }
+
+  const [size, _type, color] = borderDef.split(" ")
+
+  return {
+    size: size ? parseInt(size) * 2 : undefined,
+    style: "single",
+    color: color ? (color === "auto" ? color : color) : "#000000",
+  }
+}
 
 function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
   let firstLineIndent = node.attrs.absoluteFirstLineIndent ?? node.attrs.firstLineIndent ?? undefined
@@ -165,6 +179,12 @@ const nodeSerializer: NodeSerializer = {
           shading: { color, fill, type: "clear" },
           width: { type: "dxa", size: pxToTwips(width) },
           verticalAlign: "center",
+          borders: {
+            top: getBorder(cell.attrs.borderTop),
+            bottom: getBorder(cell.attrs.borderBottom),
+            left: getBorder(cell.attrs.borderLeft),
+            right: getBorder(cell.attrs.borderRight),
+          },
           margins: {
             marginUnitType: "dxa",
             // These are based on our editor.css
@@ -181,6 +201,9 @@ const nodeSerializer: NodeSerializer = {
   },
   AIEdit(_state, _node) {
     // do not serialize ai edit
+  },
+  tab(state) {
+    state.current.push(new Tab())
   },
 }
 
