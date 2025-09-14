@@ -25,6 +25,9 @@ basicConfig(handlers=[logfire.LogfireLoggingHandler()], level=log_level)
 _ = logfire.instrument_fastapi(app)
 logfire.instrument_sqlalchemy(engine)
 logfire.instrument_pydantic_ai()
+logfire.instrument_pydantic()
+logfire.instrument_system_metrics()
+logfire.instrument_requests()  # For Stripe's synchronous requests, async requests handled by httpx instrumentation
 logfire.instrument_httpx(capture_all=True)  # capture raw http requests to model providers
 
 
