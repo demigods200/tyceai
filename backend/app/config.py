@@ -29,13 +29,22 @@ class Settings(BaseSettings):
 
     DRIVE_FOLDER_DOMAINS: str
 
-    # Database configs
-    # 100 connections is default in local image, for dev/prod check in DO App Platform
-    MAX_DB_CONNECTIONS: int = 100
-    NUM_BACKEND_CONTAINERS: int = 1  # can be taken from DO App Platform
+    # Database configs, defaults are set to SQLAlchemy defaults! see our defaults in `.env.example`
+    # Check DO App Platform DB max connections and number of containers to modify pool settings!
+    ISOLATION_LEVEL: Literal["AUTOCOMMIT", "READ UNCOMMITTED", "READ COMMITTED", "REPEATABLE READ", "SERIALIZABLE"] = (
+        "READ COMMITTED"  # PostgreSQL default is READ COMMITTED
+    )
+    MAX_DB_CONNECTIONS: int = 100  # from DO App Platform
+    NUM_BACKEND_CONTAINERS: int = 1  # from DO App Platform
     MIN_POOL_SIZE: int = 5
-    MAX_POOL_SIZE: int = 90
+    MAX_POOL_SIZE: int = 10
     MAX_OVERFLOW: int = 10
+    POOL_PRE_PING: bool = False
+    POOL_TIMEOUT: int = 30  # seconds to wait for connection
+    POOL_RECYCLE: int = -1  # seconds before recycling connection
+    SQL_ECHO: bool = False  # enable SQL logging
+    SQL_POOL_ECHO: bool = False  # enable pool logging
+    POOL_CLASS: Literal["async_adapted_queue", "null", "static"] = "async_adapted_queue"
 
     # Google Drive Auth
     GOOGLE_CLIENT_ID: str

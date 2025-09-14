@@ -207,41 +207,40 @@ class ChatService:
     async def generate_and_save_chat_title(self, chat_id: str) -> None:
         """Generates a title based on the initial user and assistant messages and saves it."""
         try:
+            messages_history = None
             async with self.session_maker() as session:
                 chat = await session.get(
                     Chat, chat_id, options=[joinedload(Chat.messages)]
                 )  # pyright: ignore[reportArgumentType]
                 if not chat or chat.name:
                     return
+                messages_history = self.prepare_message_history(chat.messages, skip_attachment=True)
 
-                messages = self.prepare_message_history(chat.messages, skip_attachment=True)
-
-                prompt = dedent(
-                    """
-                Based on the conversation above, generate a concise title with the following requirements:
-                - Max 5 words long
-                - Max 30 characters long
-                - Plain Text
-                - No Quotes
-                - No Markdown
-
-                MUST respond with generated title. DO NOT output anything else.
+            prompt = dedent(
                 """
-                ).strip()
+            Based on the conversation above, generate a concise title with the following requirements:
+            - Max 5 words long
+            - Max 30 characters long
+            - Plain Text
+            - No Quotes
+            - No Markdown
 
-                messages.append(ModelRequest.user_text_prompt(prompt))
+            MUST respond with generated title. DO NOT output anything else.
+            """
+            ).strip()
 
-                result = await model_request(OpenAIResponsesModel("gpt-4.1-mini"), messages)
+            messages_history.append(ModelRequest.user_text_prompt(prompt))
+            result = await model_request(OpenAIResponsesModel("gpt-4.1-mini"), messages_history)
 
-                if isinstance(result.parts[0], TextPart):
-                    title = result.parts[0].content
-                else:
-                    title = None
+            title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None
+            if not title:
+                logger.info(f"Title generation resulted in empty string for chat_id: {chat_id}")
+                return
 
-                if not title:
-                    logger.info(f"Title generation resulted in empty string for chat_id: {chat_id}")
+            async with self.session_maker() as session:
+                chat = await session.get(Chat, chat_id)  # pyright: ignore[reportArgumentType]
+                if not chat or chat.name:
                     return
-
                 chat.name = title
                 await session.commit()
                 logger.info(f"Successfully generated and saved title for chat_id {chat_id}: {title}")

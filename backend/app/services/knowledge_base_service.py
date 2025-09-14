@@ -509,6 +509,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         The document metadata should already exist in the database."""
 
         try:
+            logger.info(f"Getting document content for document_id {document_id}")
             # Update document status to ingesting
             async with get_db_session() as session:
                 document_path, document_content = await self.get_document_content(
@@ -524,6 +525,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
 
+            logger.info(f"Processing document {document_id}")
             summary = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
@@ -565,6 +567,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
             html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
+            logger.info(f"Saving chunks for document {document_id}")
             await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, html_chunks_to_save)
 
         except Exception as e:
@@ -863,6 +866,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         FROM knowledge_base_document_new
         WHERE user_id = :user_id
             AND ingestion_status = 'success'
+            AND RIGHT(knowledge_base_document_new.virtual_path, 1) != '/'
             AND (
                 cardinality(CAST(:path_prefixes AS text[])) = 0
                 OR knowledge_base_document_new.virtual_path LIKE ANY (CAST(:path_prefixes AS text[]))

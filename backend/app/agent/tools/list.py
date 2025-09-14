@@ -6,6 +6,7 @@ from pydantic_ai import RunContext
 from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
+from app.db.session import get_db_session
 from app.services.knowledge_base_service import KnowledgeBaseService
 
 
@@ -56,15 +57,15 @@ async def list_tool(
     """
 
     user_id = uuid.UUID(ctx.deps.user_id)
-    session = ctx.deps.db
 
-    items = await KnowledgeBaseService().list_by_path(
-        user_id=user_id,
-        session=session,
-        path=path,
-        include_folders=True,
-        depth=depth,
-    )
+    async with get_db_session() as session:
+        items = await KnowledgeBaseService().list_by_path(
+            user_id=user_id,
+            session=session,
+            path=path,
+            include_folders=True,
+            depth=depth,
+        )
 
     serialized_items: List[dict] = [
         {
