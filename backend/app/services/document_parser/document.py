@@ -757,9 +757,9 @@ class tcPr(WordNSElement):
             if borders.bottom:
                 cell_attrs.borderBottom = borders.bottom.get_html()
             if borders.left:
-                cell_attrs.borderBottom = borders.left.get_html()
+                cell_attrs.borderLeft = borders.left.get_html()
             if borders.right:
-                cell_attrs.borderBottom = borders.right.get_html()
+                cell_attrs.borderRight = borders.right.get_html()
         return cell_attrs
 
 
