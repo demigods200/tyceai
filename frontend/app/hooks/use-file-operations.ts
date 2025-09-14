@@ -1,4 +1,4 @@
-import { createKnowledgeBaseFolder, uploadToKnowledgeBase } from "@/services/allServices"
+import { createKnowledgeBaseFolder, createKnowledgeBaseFolderTree, uploadToKnowledgeBase } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
@@ -66,22 +66,25 @@ export function useFileOperations(path: string[]) {
           )
         }
 
+    const getPathToUpload = (file: File) => {
+      let extraPath: string = "" // to preserve folder structure when uploading
+
+      // For folder uploads (webkitdirectory)
+      if ((file as any).webkitRelativePath) {
+        // Extract folder path: "my-folder/subfolder/file.txt" → "my-folder/subfolder"
+        extraPath = (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
+      }
+      // For drag & drop
+      else if ((file as any).path) {
+        extraPath = (file as any).path.split("/").slice(1, -1).join("/")
+      }
+
+      return currentPath + (extraPath ? "/" + extraPath : "")
+    }
+
     async function upload(id: string, file: File) {
       try {
-        let extraPath: string = "" // to preserve folder structure when uploading
-
-        // For folder uploads (webkitdirectory)
-        if ((file as any).webkitRelativePath) {
-          // Extract folder path: "my-folder/subfolder/file.txt" → "my-folder/subfolder"
-          extraPath = (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
-        }
-        // For drag & drop
-        else if ((file as any).path) {
-          extraPath = (file as any).path.split("/").slice(1, -1).join("/")
-        }
-
-        const pathToUpload = currentPath + (extraPath ? "/" + extraPath : "")
-
+        const pathToUpload = getPathToUpload(file)
         const createFolders = false
         await uploadToKnowledgeBase(file, pathToUpload, progressHandler, undefined, createFolders)
         filesUploaded += 1
@@ -106,26 +109,9 @@ export function useFileOperations(path: string[]) {
       }
     }
 
-    const folders = Array.from(files).map((file) => {
-      // For folder uploads (webkitdirectory)
-      if ((file as any).webkitRelativePath) {
-        // Extract folder path: "my-folder/subfolder/file.txt" → "my-folder/subfolder"
-        return (file as any).webkitRelativePath.split("/").slice(0, -1).join("/")
-      }
-      // For drag & drop
-      else if ((file as any).path) {
-        return (file as any).path.split("/").slice(1, -1).join("/")
-      }
-      return undefined
-    })
-
-    // sequentially create folders
-    const uniqueFolders = [...new Set(folders)]
-    for (const folder of uniqueFolders) {
-      if (folder) {
-        await createKnowledgeBaseFolder([...path, folder].join("/"), true)
-      }
-    }
+    const uniqueFolders = [...new Set(Array.from(files).map((file) => getPathToUpload(file)))]
+    const createdFolders = await createKnowledgeBaseFolderTree(uniqueFolders)
+    console.log(createdFolders)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
     const CONCURRENT_FILES = 5

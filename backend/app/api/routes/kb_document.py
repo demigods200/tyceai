@@ -12,9 +12,12 @@ from app.config import settings
 from app.db.session import DatabaseSession
 from app.models.knowledge_base_document import (
     BulkDocumentOperationRequest,
+    CreateBulkFolderRequest,
+    CreateBulkFolderResponse,
     CreateFolderRequest,
     CreateFolderResponse,
     DownloadDocumentRequest,
+    FailedPath,
     ListByPathResponse,
     ListDocumentsResponse,
     ListDocumentsSortBy,
@@ -67,6 +70,15 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
         raise HTTPException(
             status_code=400, detail="Path traversal attempts (..) are not allowed for security reasons."
         )
+
+    # Enforce maximum depth of 20 levels under the allowed parent folder
+    try:
+        parts = Path(path_str).parts
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid path format: {str(e)}")
+
+    if len(parts) > 20:
+        raise HTTPException(status_code=400, detail="Path depth exceeds maximum of 20 levels")
 
     # Ensure path is within the allowed parent folder
     if not path_str.startswith(allowed_parent_folder):
@@ -132,6 +144,37 @@ async def create_folder(
     )
 
     return CreateFolderResponse(folder_id=folder_id, virtual_path=virtual_path)
+
+
+@router.post("/bulk-folders", response_model=CreateBulkFolderResponse)
+async def create_bulk_folder(
+    request: CreateBulkFolderRequest,
+    current_user: DBUser,
+):
+    normalized_paths: list[str] = []
+    failed_paths: list[FailedPath] = []
+
+    # Validate and normalize each requested path
+    for raw_path in request.paths:
+        try:
+            normalized_paths.append(validate_documents_path(raw_path))
+        except HTTPException as e:
+            if e.status_code == 400:
+                failed_paths.append(FailedPath(path=raw_path, reason=str(e.detail)))
+                continue
+            raise e
+
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        service_result = await knowledge_base_service.create_bulk_folders(
+            user_id=current_user.id,
+            folders=normalized_paths,
+        )
+    except Exception as e:
+        logger.error(f"Error creating bulk folder: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to create bulk folder: {str(e)}")
+
+    return CreateBulkFolderResponse(paths=[row[1] for row in service_result], failed_paths=failed_paths)
 
 
 @router.delete("/{document_id}")

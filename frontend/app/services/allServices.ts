@@ -146,6 +146,17 @@ export async function createKnowledgeBaseFolder(
   return response.json<CreateFolderResponse>()
 }
 
+export async function createKnowledgeBaseFolderTree(paths: string[]) {
+  const response = await apiClient.post("kb-document/bulk-folders", {
+    json: { paths },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to create folder tree")
+  }
+  return response.json()
+}
+
 export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob; filename: string }> {
   const response = await apiClient.post("kb-document/download", {
     json: { document_ids: documentIds },
