@@ -110,8 +110,7 @@ export function useFileOperations(path: string[]) {
     }
 
     const uniqueFolders = [...new Set(Array.from(files).map((file) => getPathToUpload(file)))]
-    const createdFolders = await createKnowledgeBaseFolderTree(uniqueFolders)
-    console.log(createdFolders)
+    await createKnowledgeBaseFolderTree(uniqueFolders)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
     const CONCURRENT_FILES = 5
