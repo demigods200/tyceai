@@ -12,11 +12,12 @@ from fastapi import HTTPException, UploadFile, status
 from jinja2 import Template
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
-from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.messages import ImageUrl, ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
@@ -230,7 +231,11 @@ class ChatService:
             ).strip()
 
             messages_history.append(ModelRequest.user_text_prompt(prompt))
-            result = await model_request(OpenAIResponsesModel("gpt-4.1-mini"), messages_history)
+
+            model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
+            result = await model_request(
+                OpenAIChatModel("gpt-4.1-mini"), messages_history, model_settings=model_settings
+            )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None
             if not title:
@@ -311,8 +316,8 @@ DO NOT use any HTML in your response!
 
     @staticmethod
     def attachments_to_content(urls: list[str]) -> Sequence[UserContent]:
-        user_content: Sequence[UserContent] = []
-        plain_text_content: list[dict[str, Any]] = []
+        user_contents: Sequence[UserContent] = []
+        plain_text_contents: list[dict[str, Any]] = []
         for url in urls:
             _, ext = url.rsplit(".", maxsplit=1)
             media_type = ChatService.ext_to_mime.get(ext.lower())
@@ -327,13 +332,13 @@ DO NOT use any HTML in your response!
             # https://platform.openai.com/docs/guides/pdf-files?api-mode=responses
             # https://docs.anthropic.com/en/docs/build-with-claude/files#working-with-other-file-formats
             if media_type == "application/pdf" or media_type.startswith("image"):
-                user_content.append(BinaryContent(data=data, media_type=media_type, identifier=url))
+                user_contents.append(BinaryContent(data=data, media_type=media_type, identifier=url))
                 continue
             # So we attach rest as text part xml string
-            plain_text_content.append({"name": url, "content": data.decode()})
-        if plain_text_content:
-            for content in plain_text_content:
-                user_content.append(
+            plain_text_contents.append({"name": url, "content": data.decode()})
+        if plain_text_contents:
+            for content in plain_text_contents:
+                user_contents.append(
                     f"""
 <attachment>
     <name>{content["name"]}</name>
@@ -343,7 +348,7 @@ DO NOT use any HTML in your response!
 </attachment>
                     """.strip()
                 )
-        return user_content
+        return user_contents
 
     async def prepare_context(self, chat_request: UserMessage) -> UserContent:
         # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
@@ -380,26 +385,28 @@ DO NOT use any HTML in your response!
 
     @staticmethod
     def prepare_user_message(chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
-        user_content: Sequence[UserContent] = []
-        user_content.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
-        user_content.append("")
+        user_contents: Sequence[UserContent] = []
+        user_contents.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
 
         if context:
-            user_content.append(context)
+            user_contents.append(context)
 
         if chat_request.attachments_processed:
             for key in sorted(chat_request.attachments_processed.keys()):
-                urls_src = chat_request.attachments_processed[key]
-                urls = list(urls_src)
-                user_content.extend(ChatService.attachments_to_content(urls))
+                if key.endswith(".pdf"):
+                    user_contents.extend(ChatService.attachments_to_content([key]))
+                else:
+                    urls_src = chat_request.attachments_processed[key]
+                    urls = list(urls_src)
+                    user_contents.extend(ChatService.attachments_to_content(urls))
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
                 chat_request.inline_context,
                 root_tag="selection_from_document",
             )
-            user_content.append(inline_context)
-        return user_content
+            user_contents.append(inline_context)
+        return user_contents
 
     def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
         message_history: list[dict[str, Any]] = []
@@ -413,9 +420,13 @@ DO NOT use any HTML in your response!
                             part["content"] = [part["content"]]
                         if row.attachments_processed and not skip_attachment:
                             for key in sorted(row.attachments_processed.keys()):
-                                urls = row.attachments_processed[key]
-                                content: list[UserContent] = self.attachments_to_content(urls)
-                                part["content"].extend(content)
+                                if key.endswith(".pdf"):
+                                    content: list[UserContent] = self.attachments_to_content([key])
+                                    part["content"].extend(content)
+                                else:
+                                    urls = row.attachments_processed[key]
+                                    content: list[UserContent] = self.attachments_to_content(urls)
+                                    part["content"].extend(content)
 
             message_history.append(row_dict)
 
