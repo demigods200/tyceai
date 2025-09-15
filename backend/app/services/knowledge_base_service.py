@@ -609,7 +609,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             conditions: list[ColumnElement[bool]] = []
 
             for deleted_document in deleted_documents:
-                if deleted_document.s3_key is not None and deleted_document.is_folder:
+                if deleted_document.s3_key is not None:
                     s3_keys.append(deleted_document.s3_key)
                     continue
 
