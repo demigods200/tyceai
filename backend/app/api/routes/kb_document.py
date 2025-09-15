@@ -140,23 +140,11 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
     try:
         # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
         knowledge_base_service = KnowledgeBaseService()
-        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
-
-        # 2. Delete scheduled jobs if they exist
-        for s3_key in s3_keys_to_delete:
-            job_id = f"{s3_key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.pause_job(job_id)
-                scheduler.remove_job(job_id)
+        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, [document_id])
 
         # 3. Delete from S3
         try:
-            for s3_key in s3_keys_to_delete:
-                # folders have None values, folders are not stored in S3
-                if s3_key is None:
-                    continue
-                _ = bucket.Object(s3_key).delete()
-
+            bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
             # 4. If S3 deletion succeeds, commit the database transaction
             await session.commit()
         except ClientError as e:
@@ -167,7 +155,7 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
                 detail=f"Failed to delete from S3, database operation rolled back: {str(e)}",
             )
 
-        return Response(status_code=204)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     except HTTPException:
         raise
     except Exception as e:
@@ -185,17 +173,9 @@ async def bulk_operation(payload: BulkDocumentOperationRequest, session: Databas
     knowledge_base_service = KnowledgeBaseService()
 
     if payload.operation == "delete":
-        for document_id in payload.document_ids:
-            s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
-            for s3_key in s3_keys_to_delete:
-                if not s3_key:
-                    continue
-                _ = bucket.Object(s3_key).delete()
-                job_id = f"{s3_key}-ingestion"
-                if scheduler.get_job(job_id):
-                    scheduler.pause_job(job_id)
-                    scheduler.remove_job(job_id)
-            await session.commit()
+        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, payload.document_ids)
+        bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
+        await session.commit()
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
