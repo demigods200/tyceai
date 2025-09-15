@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { renameDocument as renameDocumentService, S3Folder, uploadToKnowledgeBase } from "@/services/allServices"
+import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
-import { applyUniqueIds } from "@/tiptap/extensions/UniqueID"
+import type { DocumentItem, DocumentMetadata } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
-import type { Node } from "@tiptap/pm/model"
 import { EditorState } from "@tiptap/pm/state"
-import { createNodeFromContent, useCurrentEditor, type EditorEvents } from "@tiptap/react"
+import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
 import dayjs from "dayjs"
 import ky, { HTTPError } from "ky"
 import { useSearchParams } from "react-router"
@@ -31,8 +30,49 @@ export default function useDocument() {
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
   const currentTab = useTabStore((store) => store.currentTab)
   const { openById } = useTabs()
+  const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
+
+  function updateFileList(metadata?: DocumentMetadata) {
+    queryClient.setQueryData<{ documents: DocumentItem[] }>(
+      ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
+      (response) => {
+        if (!metadata) {
+          return response
+        }
+
+        const fileObj = {
+          id: metadata.id,
+          virtual_path: metadata.virtualPath,
+          file_name: metadata.virtualPath.split("/").at(-1)!,
+          is_folder: metadata.isFolder,
+          ingestion_status: "pending" as const,
+          updated_at: metadata.updatedAt!,
+          created_at: metadata.createdAt!,
+          last_opened_at: new Date().toISOString(),
+        }
+
+        if (!response) {
+          return { documents: [fileObj] }
+        }
+        const currDoc = response.documents.findIndex((doc) => doc.id === metadata?.id)
+        if (currDoc === 0) {
+          return response
+        }
+
+        if (currDoc === -1) {
+          return {
+            documents: [fileObj, ...response.documents],
+          }
+        }
+
+        return {
+          documents: [fileObj, ...response.documents.filter((doc) => doc.id !== metadata?.id)],
+        }
+      },
+    )
+  }
 
   const saveDocument = async (contentString: string, documentName?: string) => {
     if (isSaving) return
@@ -42,7 +82,6 @@ export default function useDocument() {
     // lazy initialize document
     if (!currentTab?.documentId) {
       sessionStorage.setItem("initialSave", "true")
-      queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
 
     try {
@@ -51,9 +90,19 @@ export default function useDocument() {
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
-      const metadata = await uploadToKnowledgeBase(file, folderPath, undefined, currentTab?.documentId || undefined)
+      const metadata = await uploadToKnowledgeBase(
+        file,
+        folderPath,
+        undefined,
+        currentTab?.documentId || undefined,
+        false,
+        abortController.current,
+      )
       // set metadata for documentId
       queryClient.setQueryData(["metadata", currentTab?.id, metadata.id], () => metadata)
+      if (!currentTab?.documentId) {
+        updateFileList(metadata)
+      }
       if (currentTab) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
@@ -97,7 +146,7 @@ export default function useDocument() {
 
     try {
       if (currentTab.metadata) {
-        const documentResponse = await ky(currentTab.metadata.url)
+        const documentResponse = await ky(currentTab.metadata.url, { signal: abortController.current.signal })
 
         if (documentResponse.ok) {
           documentContent = await documentResponse.json()
@@ -117,12 +166,12 @@ export default function useDocument() {
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {
-        editor?.commands.setContent(documentContent, true)
+        editor?.commands.setContent(documentContent, false)
         editor?.view.updateState(EditorState.create(editor.state))
       }
 
       setDocumentStatus({ status: "loaded" })
-      await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
+      updateFileList(currentTab.metadata)
     }
   }
 
@@ -138,7 +187,7 @@ export default function useDocument() {
     setDocumentMeta(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
 
     try {
-      await renameDocumentService(tab.metadata.id, newVirtualPath)
+      await renameDocumentService(tab.metadata.id, newVirtualPath, abortController.current)
       setLastSaved(0)
 
       // No need to update search params since we're using document IDs
@@ -174,20 +223,6 @@ export default function useDocument() {
   }
 
   function onEditorCreate({ editor }: EditorEvents["create"]) {
-    const { currentTab } = useTabStore.getState()
-    const tr = applyUniqueIds(editor.state.tr, editor.state.tr.doc)
-    if (!currentTab?.documentId) {
-      // only prevent save for unsaved documents
-      tr.setMeta("preventSave", true)
-    }
-
-    // Only dispatch if editor view is available and id is assigned
-    if (editor.view) {
-      editor.view.dispatch(tr)
-      // calling update here manually because editor events are not bound yet
-      onEditorUpdate({ transaction: tr, editor })
-    }
-
     const content = editor.getJSON()
     setEditor(editor)
     setEditorJSONContent(content)
@@ -221,10 +256,21 @@ export default function useDocument() {
         toast.error("Failed to prepare document for saving.")
       }
     }, 2000)
+    abortController.current.signal.addEventListener("abort", () => clearTimeout(timeoutRef.current ?? undefined), {
+      once: true,
+    })
   }
 
   function onEditorDestroy() {
+    abortController.current.abort()
     clearState()
+    abortController.current = new AbortController()
+    document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)
+    if (editor) {
+      editor.off("create", onEditorCreate)
+      editor.off("update", onEditorUpdate)
+      editor.off("destroy", onEditorDestroy)
+    }
   }
 
   async function initDocument() {
@@ -250,17 +296,7 @@ export default function useDocument() {
     }, 10_000) // update every 10s
     return () => {
       onEditorDestroy()
-      if (editor) {
-        onEditorDestroy()
-        editor.off("create", onEditorCreate)
-        editor.off("update", onEditorUpdate)
-        editor.off("destroy", onEditorDestroy)
-      }
-      document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)
       clearInterval(interval)
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
-      }
     }
   }, [currentTab?.id])
 
