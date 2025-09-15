@@ -24,7 +24,7 @@ from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
-from sqlalchemy import asc, delete, desc, func, select, text, update
+from sqlalchemy import ColumnElement, asc, delete, desc, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +33,7 @@ from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
+    CreateFolderResponse,
     DocumentListItemResponse,
     KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
@@ -47,7 +48,7 @@ from app.services.document_parser.parser import DocumentParser
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
-from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from app.utils.documents import all_ancestor_dirs, extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.splitter import CustomHTMLSplitter
@@ -591,56 +592,47 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         except Exception as status_update_error:
             logger.error(f"Failed to update document status to failed: {status_update_error}")
 
-    async def delete_document(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
+    async def delete_document(self, session: AsyncSession, user_id: UUID, document_ids: list[str]) -> list[str]:
         """Delete a document or folder from the knowledge base tables by document_id."""
         try:
-            # First, find the document by document_id
-            query = select(KnowledgeBaseDocumentNew).where(
-                KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id == document_id
+            query = (
+                delete(KnowledgeBaseDocumentNew)
+                .where(KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id.in_(document_ids))
+                .returning(KnowledgeBaseDocumentNew)
             )
-            document_to_delete = await session.scalar(query)
 
-            if not document_to_delete:
+            deleted_documents = await session.scalars(query)
+
+            if not deleted_documents:
                 return []
 
-            is_folder = document_to_delete.is_folder
-            s3_keys_to_delete = []
+            s3_keys: list[str] = []
+            conditions: list[ColumnElement[bool]] = []
 
-            if is_folder:
+            for deleted_document in deleted_documents:
+                if deleted_document.s3_key is not None:
+                    s3_keys.append(deleted_document.s3_key)
+                    continue
+
                 # For folders, find all documents that start with the folder's virtual_path
-                virtual_path = document_to_delete.virtual_path
+                virtual_path = deleted_document.virtual_path
                 if not virtual_path.endswith("/"):
                     virtual_path += "/"
+                conditions.append(KnowledgeBaseDocumentNew.virtual_path.startswith(virtual_path))
 
+            if conditions:
                 # Find all documents in this folder
-                folder_query = select(KnowledgeBaseDocumentNew).where(
-                    KnowledgeBaseDocumentNew.user_id == user_id,
-                    KnowledgeBaseDocumentNew.virtual_path.startswith(virtual_path),
+                folder_query = (
+                    delete(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.user_id == user_id, or_(*conditions))
+                    .returning(KnowledgeBaseDocumentNew)
                 )
-                documents_in_folder = await session.execute(folder_query)
-                documents_list = documents_in_folder.scalars().all()
+                deleted_documents = await session.scalars(folder_query)
+                s3_keys.extend([doc.s3_key for doc in deleted_documents if doc.s3_key is not None])
 
-                if documents_list:
-                    document_ids = [doc.id for doc in documents_list]
-                    s3_keys_to_delete = [doc.s3_key for doc in documents_list]
-
-                    # Delete the documents (chunks will cascade delete)
-                    delete_query = delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id.in_(document_ids))
-                    await session.execute(delete_query)
-            else:
-                # For single files, delete just this document
-                s3_keys_to_delete = [document_to_delete.s3_key]
-
-                # Delete the document (chunks will cascade delete)
-                delete_query = delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
-                await session.execute(delete_query)
-
-            return s3_keys_to_delete
-
-        except HTTPException:
-            raise
+            return s3_keys
         except Exception as e:
-            logger.error(f"Error deleting from database for document_id {document_id}: {e}", exc_info=True)
+            logger.error(f"Error deleting from database for document_ids {document_ids}: {e}", exc_info=True)
             raise e
 
     async def create_folder(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
@@ -667,6 +659,35 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             else:
                 folder_id = await self._create_single_folder(session, user_id, path)
                 return folder_id, path
+
+    def _build_bulk_folder_insert_stmt(self):
+        return """
+        WITH input_paths AS (
+            SELECT DISTINCT UNNEST(CAST(:paths AS text[])) AS virtual_path
+        ),
+        ins AS (
+            INSERT INTO knowledge_base_document_new
+                (user_id, virtual_path, s3_key, ingestion_status, created_at, updated_at)
+            SELECT :user_id, p.virtual_path, NULL, NULL, now(), now()
+            FROM input_paths p
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM knowledge_base_document_new k
+                WHERE k.user_id = :user_id
+                AND k.virtual_path = p.virtual_path
+            )
+            RETURNING id, virtual_path
+        )
+        SELECT id, virtual_path FROM ins;
+        """
+
+    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[tuple[str, str]]:
+        paths_to_create = all_ancestor_dirs(folders)
+        async with get_db_session() as session:
+            insert_stmt = text(self._build_bulk_folder_insert_stmt())
+            result = await session.execute(insert_stmt, {"paths": paths_to_create, "user_id": user_id})
+            result = result.mappings().all()
+        return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
 
     async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
         """Create all folders in the path recursively, including the target folder."""

@@ -156,3 +156,18 @@ async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | 
     except Exception as e:
         logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)
         return ""
+
+
+def all_ancestor_dirs(paths: list[str]) -> list[str]:
+    """
+    Return a flattened list of all ancestor directories of the given paths.
+    """
+    ancestors = set()
+    for s in paths:
+        p = Path(s)
+        ancestors.add(str(p))
+        for anc in p.parents:
+            if anc == anc.parent:
+                continue
+            ancestors.add(str(anc))
+    return [dir + "/" for dir in ancestors]
