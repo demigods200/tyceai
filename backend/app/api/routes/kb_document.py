@@ -174,7 +174,7 @@ async def create_bulk_folder(
         logger.error(f"Error creating bulk folder: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Failed to create bulk folder: {str(e)}")
 
-    return CreateBulkFolderResponse(paths=[row[1] for row in service_result], failed_paths=failed_paths)
+    return CreateBulkFolderResponse(paths=[row.virtual_path for row in service_result], failed_paths=failed_paths)
 
 
 @router.delete("/{document_id}")

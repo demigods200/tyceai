@@ -33,6 +33,7 @@ from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
+    CreateFolderResponse,
     DocumentListItemResponse,
     KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
@@ -694,7 +695,10 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         async with get_db_session() as session:
             insert_stmt = text(self._build_bulk_folder_insert_stmt())
             result = await session.execute(insert_stmt, {"paths": paths_to_create, "user_id": user_id})
-            return [(row.id, row.virtual_path) for row in result.mappings().all()]
+            return [
+                CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path)
+                for row in result.mappings().all()
+            ]
 
     async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
         """Create all folders in the path recursively, including the target folder."""
