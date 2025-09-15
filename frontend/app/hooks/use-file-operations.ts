@@ -78,7 +78,6 @@ export function useFileOperations(path: string[]) {
       else if ((file as any).path) {
         extraPath = (file as any).path.split("/").slice(1, -1).join("/")
       }
-
       return currentPath + (extraPath ? "/" + extraPath : "")
     }
 
@@ -110,13 +109,24 @@ export function useFileOperations(path: string[]) {
     }
 
     const uniqueFolders = [...new Set(Array.from(files).map((file) => getPathToUpload(file)))]
-    await createKnowledgeBaseFolderTree(uniqueFolders)
+    const folderCreationResponse = await createKnowledgeBaseFolderTree(uniqueFolders)
+    const failedFolders = folderCreationResponse.failed_paths.map((failedPath) => failedPath.path)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
     const CONCURRENT_FILES = 5
     for (let idx = 0; idx < validFiles.length; idx += CONCURRENT_FILES) {
       const batch = validFiles.slice(idx, idx + CONCURRENT_FILES)
-      await Promise.all(batch.map(([id, file]) => upload(id, file)))
+      await Promise.all(
+        batch.map(([id, file]) => {
+          if (failedFolders.includes(getPathToUpload(file))) {
+            setUploadProgress((prev) =>
+              prev.map((f) => (f.id === id ? { ...f, error: new Error("Failed to create parent folder") } : f)),
+            )
+            return
+          }
+          return upload(id, file)
+        }),
+      )
     }
 
     if (filesUploaded > 0) {
