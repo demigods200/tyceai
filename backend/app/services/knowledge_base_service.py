@@ -33,6 +33,7 @@ from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
+    CreateFolderResponse,
     DocumentListItemResponse,
     KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
@@ -47,7 +48,7 @@ from app.services.document_parser.parser import DocumentParser
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
-from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from app.utils.documents import all_ancestor_dirs, extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.splitter import CustomHTMLSplitter
@@ -658,6 +659,35 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             else:
                 folder_id = await self._create_single_folder(session, user_id, path)
                 return folder_id, path
+
+    def _build_bulk_folder_insert_stmt(self):
+        return """
+        WITH input_paths AS (
+            SELECT DISTINCT UNNEST(CAST(:paths AS text[])) AS virtual_path
+        ),
+        ins AS (
+            INSERT INTO knowledge_base_document_new
+                (user_id, virtual_path, s3_key, ingestion_status, created_at, updated_at)
+            SELECT :user_id, p.virtual_path, NULL, NULL, now(), now()
+            FROM input_paths p
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM knowledge_base_document_new k
+                WHERE k.user_id = :user_id
+                AND k.virtual_path = p.virtual_path
+            )
+            RETURNING id, virtual_path
+        )
+        SELECT id, virtual_path FROM ins;
+        """
+
+    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[tuple[str, str]]:
+        paths_to_create = all_ancestor_dirs(folders)
+        async with get_db_session() as session:
+            insert_stmt = text(self._build_bulk_folder_insert_stmt())
+            result = await session.execute(insert_stmt, {"paths": paths_to_create, "user_id": user_id})
+            result = result.mappings().all()
+        return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
 
     async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
         """Create all folders in the path recursively, including the target folder."""

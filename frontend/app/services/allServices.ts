@@ -1,4 +1,10 @@
-import type { CreateFolderResponse, DocumentMetadata, ListByPathResponse, UploadProgress } from "@/types/s3"
+import type {
+  CreateBulkFolderResponse,
+  CreateFolderResponse,
+  DocumentMetadata,
+  ListByPathResponse,
+  UploadProgress,
+} from "@/types/s3"
 import type { Options } from "ky"
 
 import apiClient from "@/lib/ky"
@@ -147,6 +153,17 @@ export async function createKnowledgeBaseFolder(
   }
 
   return response.json<CreateFolderResponse>()
+}
+
+export async function createKnowledgeBaseFolderTree(paths: string[]): Promise<CreateBulkFolderResponse> {
+  const response = await apiClient.post("kb-document/bulk-folders", {
+    json: { paths },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to create folder tree")
+  }
+  return response.json<CreateBulkFolderResponse>()
 }
 
 export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob; filename: string }> {

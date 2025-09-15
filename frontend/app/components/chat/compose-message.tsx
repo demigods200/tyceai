@@ -516,6 +516,7 @@ export default function ComposeMessage(props: Props) {
                   }
                   setTools((old) => {
                     if (mode === "manual") {
+                      setSearchPaths([])
                       return old.includes("edit") ? [] : ["edit"]
                     }
                     // agent mode: toggle edit on/off
