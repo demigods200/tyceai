@@ -21,7 +21,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
@@ -260,8 +260,11 @@ async def send_message(
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
-            model = OpenAIResponsesModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
-            result = agent.iter(user_message, model=model, deps=deps, message_history=message_history)
+            model = OpenAIChatModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
+            model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
+            result = agent.iter(
+                user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
+            )
             last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
             async with result as run:
                 async for node in run:
