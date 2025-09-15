@@ -144,7 +144,8 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
 
         # 3. Delete from S3
         try:
-            bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
+            if s3_keys_to_delete:
+                bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
             # 4. If S3 deletion succeeds, commit the database transaction
             await session.commit()
         except ClientError as e:
@@ -174,7 +175,8 @@ async def bulk_operation(payload: BulkDocumentOperationRequest, session: Databas
 
     if payload.operation == "delete":
         s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, payload.document_ids)
-        bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
+        if s3_keys_to_delete:
+            bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
         await session.commit()
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
