@@ -81,3 +81,17 @@ test("upload files to KB and attach from KB in chat", async ({ page }) => {
   await expect(page.getByTestId("assistant-message")).toBeVisible()
   await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
 })
+
+// NOTE: this test depends on the "upload files to KB and attach from KB in chat" test
+test("search from home page", async ({ page }) => {
+  await page.goto("/")
+  await page.locator("#rich-compose").fill("Do we have any contracts?")
+  await page.getByRole("button", { name: "Search" }).click()
+  await page.getByText("folder_to_test").first().click()
+  await page.getByRole("button", { name: "Select Folders" }).click()
+
+  await page.locator("#send-button").click()
+  await page.waitForURL((url) => url.searchParams.has("chatId"))
+  await expect(page.getByTestId("assistant-message")).toBeVisible()
+  await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
+})
