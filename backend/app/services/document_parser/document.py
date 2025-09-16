@@ -183,7 +183,7 @@ class pPr(WordNSElement):
             rightIndent=self.right_indent,
             firstLineIndent=self.first_line_indent,
         )
-        attrs.merge_with(context.get_style(self.style))
+        attrs.merge_with(context.get_style(self.style), ignore_existing_value=False)
 
         # if context.merge_styles:
         #     # Merge styles in following order:
@@ -277,8 +277,6 @@ class pPr(WordNSElement):
             if not val:
                 return None
             return self.text_align_map.get(val, val)
-        else:
-            return None
 
     @property
     def before_spacing(self):
@@ -298,10 +296,9 @@ class pPr(WordNSElement):
             line = self.spacing.attrib.get(f"{{{w}}}line")
             line_rule = self.spacing.attrib.get(f"{{{w}}}lineRule", "auto")
             if not line:
-                return 1
+                return None
             if line_rule == "auto":
                 return round(float(line) / 240, 2)
-        return 1
 
     @property
     def list(self):
@@ -965,7 +962,9 @@ class rPr(WordNSElement):
         if context.merge_styles:
             if hasattr(context.styles, "run_defaults"):
                 context.merge_styles = False
-                default_text_attrs = context.styles.run_defaults.to_tiptap(context)
+                style_id = self.xpath("../../w:pPr/w:pStyle/@w:val", namespaces=namespaces)
+                attrs = context.get_style(style_id[0] if style_id else None)
+                default_text_attrs = TextStyle(attrs=TextStyle.Attrs.from_(attrs))
                 context.merge_styles = True
                 if not text_style.attrs.fontSize and not default_text_attrs.attrs.fontSize:
                     text_style.attrs.fontSize = 10
