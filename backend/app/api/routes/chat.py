@@ -40,7 +40,7 @@ from app.services.chat_service import ChatService
 from app.services.file_extraction_service import FileExtraction
 from app.utils.constants import MAX_PDF_ATTACHMENT_PAGES
 from app.utils.custom_jsonpatch import CustomJsonPatch
-from app.utils.documents import extract_images
+from app.utils.documents import compress_pdf_bytes, extract_images
 from app.utils.logger import CreditUsedLogger
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
@@ -144,7 +144,18 @@ async def upload_chat_attachment(
             file.content_type or mimetypes.guess_type(file.filename)[0] or "application/octet-stream"
         )
 
-        _ = bucket.put_object(Key=original_s3_key, Body=file_content, ContentType=original_content_type)
+        # Compress PDF files so that it fits into OpenAI's File-Input limits of 10MB for each file
+        # and 32 MB for all files combined
+        upload_content = file_content
+        compression_info = ""
+        if file_ext == ".pdf":
+            compressed_content, was_compressed, compression_msg = compress_pdf_bytes(
+                file_content, file.filename, min_size_mb=3.0
+            )
+            upload_content = compressed_content
+            compression_info = f" [{compression_msg}]"
+
+        _ = bucket.put_object(Key=original_s3_key, Body=upload_content, ContentType=original_content_type)
 
         processed_contents: list[bytes] | list[str] = []
         processed_extension: str = ""
@@ -180,7 +191,9 @@ async def upload_chat_attachment(
                 logger.error(f"Failed to upload processed content to {processed_s3_key}: {upload_err}", exc_info=True)
                 raise HTTPException(status_code=500, detail="Failed to upload processed file content")
 
-        logger.info(f"Successfully uploaded {len(processed_s3_keys)} processed file(s) for {file.filename}.")
+        logger.info(
+            f"Successfully uploaded {len(processed_s3_keys)} processed file(s) for {file.filename}.{compression_info}"
+        )
 
         return ChatAttachmentUploadResponse(
             original_url=original_s3_key,
@@ -211,16 +224,6 @@ async def send_message(
     mode: Literal["agent", "manual"] = "agent",
     tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
-    """
-    Handles either:
-    1. Assistant message without tool_calls -> {"content": "..."}
-    2. Tool call flow consisting of 3 steps:
-        - Assistant message with tool_calls -> {"content": "...", "tool_calls": [{"id": "...", "type": "function", "function": {"name": "...", "arguments": "..."}}]}
-        - Tool messages -> [{"role": "tool", "tool_call_id": "...", "name": "...", "content": "..."}]
-        - Assistant message w/ tool_choice="none" -> {"content": "..."}
-
-    Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
-    """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (

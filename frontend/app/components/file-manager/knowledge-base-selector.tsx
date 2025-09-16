@@ -109,6 +109,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
               {!isLoading &&
                 files.map((file, i) => (
                   <div
+                    data-testid="kb-selector-file-item"
                     key={file.documentId}
                     className={cn(
                       "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
@@ -234,7 +235,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                   paths = selectedFiles.map(
                     (documentId) => files.find((file) => file.documentId === documentId)?.path || "",
                   )
-                } else if (currentPath.join("/") !== "documents") {
+                } else {
                   paths = [`${currentPath.join("/")}/`]
                 }
                 onPick(paths, { kind: selectionMode })

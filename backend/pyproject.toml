@@ -48,7 +48,7 @@ dependencies = [
     "psycopg[binary,pool]>=3.2.4",
     "pydantic>=2.10.6",
     "pydantic-settings>=2.7.1",
-    "pypdf>=5.4.0",
+    "pypdf[full,image]<6.0.0",
     "python-multipart>=0.0.20",
     "sentry-sdk[fastapi,sqlalchemy]>=2.29.1",
     "sqlalchemy[asyncio]>=2",
@@ -103,6 +103,7 @@ dev = [
     "google-api-python-client-stubs>=1.29.0",
     "alembic>=1.15.1",
     "types-lxml>=2025.3.30",
+    "pytest-cov>=6.2.1",
 ]
 
 [tool.black]
@@ -115,3 +116,9 @@ extend-exclude = '''
 [tool.isort]
 line_length = 120
 profile = "black"
+
+[tool.pytest.ini_options]
+addopts = "--asyncio-mode=auto"
+filterwarnings =  [
+    "ignore::DeprecationWarning"
+]

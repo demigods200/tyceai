@@ -185,7 +185,7 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
       <Button
-        data-testid="home-nav-button"
+        data-testid="home-button-in-breadcrumbs"
         variant="ghost"
         size="icon"
         className="size-9 cursor-pointer"

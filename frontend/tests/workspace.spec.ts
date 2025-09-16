@@ -32,13 +32,49 @@ test.describe("send chat message", () => {
     await page.getByTestId("upload-from-computer").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
     await expect(page.getByText("Contract.pdf")).toBeVisible()
 
-    await page.locator("#rich-compose").fill("Can you give a very short summary of this document?")
+    await page.locator("#rich-compose").fill("Can you give a very short summary of this attachment in 1 sentence?")
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
 
     // Wait for the send button to not be in loading state (assistant finished responding)
     await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
     await expect(page.getByTestId("assistant-message")).toBeVisible()
+  })
+
+  test("attach docx file", async ({ page }) => {
+    await page.getByRole("button", { name: "Add" }).click()
+    await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-from-computer").setInputFiles(path.join(__dirname, "files/Meeting Notes.docx"))
+    await expect(page.getByText("Meeting Notes.docx")).toBeVisible()
+
+    await page.locator("#rich-compose").fill("Can you give a very short summary of this attachment in 1 sentence?")
+    await page.locator("#send-button").click()
+    await page.waitForURL((url) => url.searchParams.has("chatId"))
+
+    // Wait for the send button to not be in loading state (assistant finished responding)
+    await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
+    await expect(page.getByTestId("assistant-message")).toBeVisible()
+  })
+
+  test("attach many files of different formats", async ({ page }) => {
+    await page.getByRole("button", { name: "Add" }).click()
+    await page.getByRole("button", { name: "Upload" }).click()
+    await page
+      .getByTestId("upload-from-computer")
+      .setInputFiles([
+        path.join(__dirname, "files/Contract.pdf"),
+        path.join(__dirname, "files/Meeting Notes.docx"),
+        path.join(__dirname, "files/Supplier Assurance Questionnaire.xlsx"),
+        path.join(__dirname, "files/Tyce Pitch Deck - Feb 2025.pptx"),
+      ])
+    await expect(page.getByText("Contract.pdf")).toBeVisible()
+    await expect(page.getByText("Meeting Notes.docx")).toBeVisible()
+    await expect(page.getByText("Supplier Assurance Questionnaire.xlsx")).toBeVisible()
+    await expect(page.getByText("Tyce Pitch Deck - Feb 2025.pptx")).toBeVisible()
+
+    await page.locator("#rich-compose").fill("Can you give a very short summary of each attachment in 1 sentence?")
+    await page.locator("#send-button").click()
+    await page.waitForURL((url) => url.searchParams.has("chatId"))
   })
 })
 

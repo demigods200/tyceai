@@ -4,12 +4,14 @@ import logging
 import tempfile
 from io import BytesIO, StringIO
 from pathlib import Path
+from typing import Tuple
 
 from fastapi import HTTPException, UploadFile
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
 from pdfminer.high_level import extract_text_to_fp
 from PIL import Image, ImageDraw, ImageFont
+from pypdf import PdfWriter
 
 logger = logging.getLogger(__name__)
 
@@ -156,6 +158,71 @@ async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | 
     except Exception as e:
         logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)
         return ""
+
+
+def compress_pdf_bytes(
+    pdf_bytes: bytes,
+    filename: str,
+    compression_level: int = 6,
+    compress_images: bool = True,
+    image_quality: int = 80,
+    min_size_mb: float = 3.0,
+) -> Tuple[bytes, bool, str]:
+    """
+    Compress PDF bytes if the file is larger than min_size_mb.
+
+    Args:
+        pdf_bytes: The PDF content as bytes
+        filename: The filename for logging purposes
+        compression_level: zlib compression level (0-9, where 9 is highest compression)
+        compress_images: Whether to compress images in the PDF, this is the main contributing factor to the file size reduction
+        image_quality: JPEG quality for image compression (1-100)
+        min_size_mb: Minimum file size in MB to trigger compression
+
+    Returns:
+        Tuple of (compressed_bytes_or_original, was_compressed, compression_info)
+    """
+    original_size = len(pdf_bytes)
+    original_size_mb = original_size / (1024 * 1024)
+
+    # Skip compression for files smaller than min_size_mb
+    if original_size_mb < min_size_mb:
+        return pdf_bytes, False, f"Skipped compression: {original_size_mb:.1f}MB < {min_size_mb}MB"
+
+    try:
+        input_stream = BytesIO(pdf_bytes)
+        writer = PdfWriter(clone_from=input_stream)
+
+        for page_idx, page in enumerate(writer.pages):
+            page.compress_content_streams(level=compression_level)
+
+            if compress_images:
+                for img_idx, img in enumerate(page.images):
+                    try:
+                        if img.name.endswith((".jpg", ".jpeg", ".png", ".jp2")):
+                            img.replace(img.image, quality=image_quality)
+                        else:  # some other image formats like `.tiff` don't support `quality` parameter
+                            img.replace(img.image)
+                    except Exception as img_error:
+                        # logger.warning(f"Skipped image {img_idx + 1} on page {page_idx + 1} of {filename}: {str(img_error)}")
+                        pass
+
+        writer.compress_identical_objects(remove_identicals=True, remove_orphans=True)
+
+        output_stream = BytesIO()
+        writer.write(output_stream)
+        compressed_bytes = output_stream.getvalue()
+
+        compressed_size = len(compressed_bytes)
+        compressed_size_mb = compressed_size / (1024 * 1024)
+        reduction_percent = ((original_size - compressed_size) / original_size) * 100
+
+        compression_info = f"Compressed from {original_size_mb:.1f}MB to {compressed_size_mb:.1f}MB ({reduction_percent:.1f}% reduction)"
+        return compressed_bytes, True, compression_info
+
+    except Exception as e:
+        logger.error(f"Failed to compress PDF {filename} ({original_size_mb:.1f}MB): {e}", exc_info=True)
+        return pdf_bytes, False, f"Compression failed: {str(e)}"
 
 
 def all_ancestor_dirs(paths: list[str]) -> list[str]:
