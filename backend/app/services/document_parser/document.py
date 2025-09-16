@@ -133,7 +133,7 @@ class p(WordNSElement):
                 context.no_defaults = True
             attrs = self.properties.to_tiptap(context)
             context.no_defaults = False
-        elif hasattr(context.styles, "paragraph_defaults"):
+        elif context.styles.paragraph_defaults is not None:
             attrs = context.styles.paragraph_defaults.to_tiptap(context)
             if context.no_defaults:
                 attrs.afterSpacing = 0
@@ -449,8 +449,7 @@ class tbl(WordNSElement):
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
         table = self.apply_rowspan(table)
-        if self.properties and self.properties.borders:
-            logger.warning(self.properties.borders.to_tiptap(context))
+        if self.properties is not None and self.properties.borders is not None:
             table = self.apply_borders(table, self.properties.borders.to_tiptap(context))
         return table
 
@@ -747,7 +746,7 @@ class tcPr(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         cell_attrs = TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
-        if self.borders:
+        if self.borders is not None:
             borders = self.borders.to_tiptap(context)
             if borders.top:
                 cell_attrs.borderTop = borders.top.get_html()
@@ -829,9 +828,13 @@ class r(WordNSElement):
             if default_styles is not None and default_styles.run is not None:
                 marks = marks.union(default_styles.run.tiptap_marks)
                 text_style.attrs.merge_with(default_styles.run.to_tiptap(context).attrs)
+            logger.warning(text_style.attrs)
         if self.properties is not None:
             marks = marks.union(self.properties.tiptap_marks.copy())
-            text_style.attrs.merge_with(self.properties.to_tiptap(context).attrs)
+            text_style.attrs = self.properties.to_tiptap(context).attrs.merge_with(
+                text_style.attrs, ignore_existing_value=True
+            )
+
         marks.add(text_style)
 
         children = list(filter(lambda x: not isinstance(x, rPr), self.getchildren()))
@@ -959,20 +962,17 @@ class rPr(WordNSElement):
                 color=self.color_,
             )
         )
+
         if context.merge_styles:
-            if hasattr(context.styles, "run_defaults"):
-                context.merge_styles = False
-                style_id = self.xpath("../../w:pPr/w:pStyle/@w:val", namespaces=namespaces)
-                attrs = context.get_style(style_id[0] if style_id else None)
-                default_text_attrs = TextStyle(attrs=TextStyle.Attrs.from_(attrs))
-                context.merge_styles = True
-                if not text_style.attrs.fontSize and not default_text_attrs.attrs.fontSize:
-                    text_style.attrs.fontSize = 10
-                default_text_attrs.attrs.merge_with(text_style.attrs)
-                return default_text_attrs
-            else:
-                if not text_style.attrs.fontSize:
-                    text_style.attrs.fontSize = 10
+            context.merge_styles = False
+            style_id = self.xpath("../../w:pPr/w:pStyle/@w:val", namespaces=namespaces)
+            attrs = context.get_style(style_id[0] if style_id else None)
+            default_text_attrs = TextStyle(attrs=TextStyle.Attrs.from_(attrs))
+            context.merge_styles = True
+            if not text_style.attrs.fontSize and not default_text_attrs.attrs.fontSize:
+                text_style.attrs.fontSize = 10
+            default_text_attrs.attrs.merge_with(text_style.attrs)
+            return default_text_attrs
         return text_style
 
     @property
