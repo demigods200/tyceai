@@ -80,9 +80,23 @@ class CreateFolderRequest(BaseModel):
     recursive: bool = Field(False, description="If True, creates all parent folders if they don't exist")
 
 
+class CreateBulkFolderRequest(BaseModel):
+    paths: list[str]
+
+
 class CreateFolderResponse(BaseModel):
     folder_id: str
     virtual_path: str
+
+
+class FailedPath(BaseModel):
+    path: str
+    reason: str
+
+
+class CreateBulkFolderResponse(BaseModel):
+    paths: list[str]
+    failed_paths: list[FailedPath]
 
 
 class RenameDocumentRequest(BaseModel):

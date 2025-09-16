@@ -16,13 +16,18 @@ _ = logfire.configure(
 logfire.install_auto_tracing(modules=["app"], min_duration=0.1)
 
 from app.config import settings
+from app.db.session import engine
 from app.server import app
 
 log_level = "DEBUG" if settings.ENVIRONMENT == "local" else "WARN"
 basicConfig(handlers=[logfire.LogfireLoggingHandler()], level=log_level)
 
 _ = logfire.instrument_fastapi(app)
+logfire.instrument_sqlalchemy(engine)
 logfire.instrument_pydantic_ai()
+logfire.instrument_pydantic()
+logfire.instrument_system_metrics()
+logfire.instrument_requests()  # For Stripe's synchronous requests, async requests handled by httpx instrumentation
 logfire.instrument_httpx(capture_all=True)  # capture raw http requests to model providers
 
 

@@ -2,14 +2,22 @@ import uuid
 
 from pydantic_ai import RunContext
 from pydantic_ai.messages import ToolReturn
+from pydantic_ai.tools import ToolDefinition
 
 from app.agent.context import Dependencies
+from app.db.session import get_db_session
 from app.models.knowledge_base_document import SearchKnowledgeBaseRequest
 from app.services.chat_service import ChatService
 from app.services.knowledge_base_service import KnowledgeBaseService
 
 
-async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_documents: int):
+async def prepare_search_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
+    filters_str = "|%TYCE%|".join(ctx.deps.search_filters)
+    tool_def.parameters_json_schema["properties"]["paths"]["enum"] = [filters_str]
+    return tool_def
+
+
+async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_documents: int, paths: str):
     """
     Knowledge Base is a database of documents of a company, think of it like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, etc. This tool could be triggered when user specifically asks to search for relevant past documents from a knowledge base. The search will be based on the `query_text`. This information `query_text` is extracted from user's messages/conversation from the current chat thread/history. User can also specify how many documents they are searching for which will be the `max_num_documents` parameter. The function call will return a list of Documents, where Document is a JSON object. The type of search that will be performed is a hybrid search - keyword and semantic search. If someone is not asking a query and sending random message, reply that they need to specify proper query to search information.
 
@@ -24,15 +32,16 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
         max_num_documents (int): The maximum number of documents of the hybrid search to return. Use an appropriate number according to the user's intent. If it cannot be easily determined from the context of the conversation then the default is 8. Maximum is 10, minimum is 1.
     """
     service = KnowledgeBaseService()
-    result = await service.search_documents(
-        user_id=uuid.UUID(ctx.deps.user_id),
-        session=ctx.deps.db,
-        query=SearchKnowledgeBaseRequest(
-            query_text=query_text,
-            max_num_documents=max_num_documents,
-            path_prefixes=ctx.deps.search_filters,
-        ),
-    )
+    async with get_db_session() as session:
+        result = await service.search_documents(
+            user_id=uuid.UUID(ctx.deps.user_id),
+            session=session,
+            query=SearchKnowledgeBaseRequest(
+                query_text=query_text,
+                max_num_documents=max_num_documents,
+                path_prefixes=paths.split("|%TYCE%|"),
+            ),
+        )
 
     user_contents = await ChatService.build_user_message_from_kb_docs(result)
 

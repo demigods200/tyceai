@@ -9,7 +9,7 @@ from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import numpy as np
 import sentry_sdk
@@ -25,7 +25,7 @@ from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
-from sqlalchemy import asc, delete, desc, func, select, text, update
+from sqlalchemy import ColumnElement, asc, delete, desc, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,6 +34,7 @@ from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
+    CreateFolderResponse,
     DocumentListItemResponse,
     KnowledgeBaseDocumentResponse,
     ListByPathItemResponse,
@@ -48,7 +49,7 @@ from app.services.document_parser.parser import DocumentParser
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
-from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from app.utils.documents import all_ancestor_dirs, extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.splitter import CustomHTMLSplitter
@@ -293,9 +294,14 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         return contextualized_chunks
 
     async def upload_and_ingest_document(
-        self, document_id: str | None, user_id: UUID, folder_path: str, file: UploadFile
+        self,
+        document_id: str | None,
+        user_id: UUID,
+        folder_path: str,
+        file: UploadFile,
+        create_folders: bool = True,
     ) -> Document:
-        """Upload a document to S3 and save metadata to database atomically, then schedule ingestion job."""
+        """Upload to S3 first, then write DB metadata, then schedule ingestion."""
 
         if not file.filename:
             raise HTTPException(status_code=400, detail="File must have a filename.")
@@ -307,15 +313,17 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             raise HTTPException(status_code=400, detail="Unsupported file format")
 
         try:
-            # The file pointer is reset once its read, so we keep a copy of the file content in memory as we need it twice
+            # The file pointer is reset once it's read, so keep a copy in memory
             file_content = await file.read()
+            original_file_key: str | None = None
 
-            # If a DOCX file is uploaded, convert it to Tyce (.tc) format server-side
+            # If a DOCX file is uploaded, convert it to Tyce (.tc) format
             try:
                 if Path(actual_filename).suffix.lower() == ".docx":
+                    original_file_key = f"original_doc/{uuid4()}.docx"
+                    _ = bucket.put_object(Key=original_file_key, Body=file_content)
                     parser = DocumentParser(BytesIO(file_content))
                     tiptap_document = parser.parse()
-                    # Persist Tyce document JSON to storage and change the filename extension to .tc
                     file_content = tiptap_document.model_dump_json().encode("utf-8")
                     actual_filename = Path(actual_filename).with_suffix(f".{TyceFile.Document}").name
             except Exception as conversion_error:
@@ -325,29 +333,44 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 )
                 raise HTTPException(status_code=400, detail="Failed to convert DOCX file to Tyce format")
 
-            # 1. Set virtual path (user-facing path, can have duplicates)
             virtual_path = str(Path(folder_path) / actual_filename)
+            fixed_document_id = document_id or str(uuid4())
+            s3_key = self.get_document_s3_key(fixed_document_id, virtual_path)
 
-            # 2. Use a single transaction for both database and S3 operations
-            async with get_db_session() as session:
-                # Ensure parent folders exist in the database
-                await self._create_folders_recursive(session, user_id, folder_path)
+            # 1. Upload to S3 BEFORE touching the DB to avoid holding a DB connection
+            try:
+                _ = bucket.put_object(Key=s3_key, Body=file_content)
+            except ClientError as e:
+                error_code = e.response.get("Error", {}).get("Code", "Unknown")
+                if error_code == "NoSuchBucket":
+                    raise HTTPException(status_code=503, detail="S3 bucket not found")
+                elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
+                    raise HTTPException(status_code=503, detail="Invalid S3 credentials")
+                else:
+                    raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
 
-                # Save document metadata (but don't commit yet)
-                document = await self._save_document(session, document_id, user_id, virtual_path, folder_path)
+            # 2. Write DB metadata
+            try:
+                async with get_db_session() as session:
+                    if create_folders:
+                        await self._create_folders_recursive(session, user_id, folder_path)
 
+                    document = await self._save_document(
+                        session=session,
+                        document_id=fixed_document_id,
+                        user_id=user_id,
+                        virtual_path=virtual_path,
+                        original_file_key=original_file_key,
+                    )
+                    # Ensure returned key matches what we uploaded
+                    document.key = s3_key
+            except Exception:
+                # Roll back S3 object since DB failed
                 try:
-                    # Upload to S3 - if this fails, the transaction will auto-rollback
-                    _ = bucket.put_object(Key=document.key, Body=file_content)
-                except ClientError as e:
-                    # Let the transaction auto-rollback by re-raising the exception
-                    error_code = e.response.get("Error", {}).get("Code", "Unknown")
-                    if error_code == "NoSuchBucket":
-                        raise HTTPException(status_code=503, detail="S3 bucket not found")
-                    elif error_code in ["InvalidAccessKeyId", "SignatureDoesNotMatch"]:
-                        raise HTTPException(status_code=503, detail="Invalid S3 credentials")
-                    else:
-                        raise HTTPException(status_code=500, detail=f"Failed to upload to S3: {str(e)}")
+                    _ = bucket.Object(s3_key).delete()
+                except Exception as delete_err:
+                    logger.error(f"Failed to delete S3 object after DB error: {delete_err}", exc_info=True)
+                raise
 
                 # If we reach here, both operations succeeded - transaction will auto-commit
 
@@ -368,12 +391,16 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         except HTTPException:
             raise
         except Exception as e:
-            # Handle any other unexpected errors
             logger.error(e, exc_info=True)
             raise HTTPException(status_code=500, detail=f"Unexpected error during upload: {str(e)}")
 
     async def _save_document(
-        self, session: AsyncSession, document_id: str | None, user_id: UUID, virtual_path: str, folder_path: str
+        self,
+        session: AsyncSession,
+        document_id: str | None,
+        user_id: UUID,
+        virtual_path: str,
+        original_file_key: str | None = None,
     ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         if document_id:
@@ -383,6 +410,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 user_id=user_id,
                 virtual_path=virtual_path,
                 s3_key=s3_key,
+                original_file_key=original_file_key,
                 ingestion_status=IngestionStatus.pending,
             )
 
@@ -493,6 +521,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         The document metadata should already exist in the database."""
 
         try:
+            logger.info(f"Getting document content for document_id {document_id}")
             # Update document status to ingesting
             async with get_db_session() as session:
                 document_path, document_content = await self.get_document_content(
@@ -508,6 +537,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
 
+            logger.info(f"Processing document {document_id}")
             summary = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
@@ -549,6 +579,7 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                 embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
             html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
+            logger.info(f"Saving chunks for document {document_id}")
             await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, html_chunks_to_save)
 
         except Exception as e:
@@ -572,56 +603,47 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         except Exception as status_update_error:
             logger.error(f"Failed to update document status to failed: {status_update_error}")
 
-    async def delete_document(self, session: AsyncSession, user_id: UUID, document_id: str) -> list[str]:
+    async def delete_document(self, session: AsyncSession, user_id: UUID, document_ids: list[str]) -> list[str]:
         """Delete a document or folder from the knowledge base tables by document_id."""
         try:
-            # First, find the document by document_id
-            query = select(KnowledgeBaseDocumentNew).where(
-                KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id == document_id
+            query = (
+                delete(KnowledgeBaseDocumentNew)
+                .where(KnowledgeBaseDocumentNew.user_id == user_id, KnowledgeBaseDocumentNew.id.in_(document_ids))
+                .returning(KnowledgeBaseDocumentNew)
             )
-            document_to_delete = await session.scalar(query)
 
-            if not document_to_delete:
+            deleted_documents = await session.scalars(query)
+
+            if not deleted_documents:
                 return []
 
-            is_folder = document_to_delete.is_folder
-            s3_keys_to_delete = []
+            s3_keys: list[str] = []
+            conditions: list[ColumnElement[bool]] = []
 
-            if is_folder:
+            for deleted_document in deleted_documents:
+                if deleted_document.s3_key is not None:
+                    s3_keys.append(deleted_document.s3_key)
+                    continue
+
                 # For folders, find all documents that start with the folder's virtual_path
-                virtual_path = document_to_delete.virtual_path
+                virtual_path = deleted_document.virtual_path
                 if not virtual_path.endswith("/"):
                     virtual_path += "/"
+                conditions.append(KnowledgeBaseDocumentNew.virtual_path.startswith(virtual_path))
 
+            if conditions:
                 # Find all documents in this folder
-                folder_query = select(KnowledgeBaseDocumentNew).where(
-                    KnowledgeBaseDocumentNew.user_id == user_id,
-                    KnowledgeBaseDocumentNew.virtual_path.startswith(virtual_path),
+                folder_query = (
+                    delete(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.user_id == user_id, or_(*conditions))
+                    .returning(KnowledgeBaseDocumentNew)
                 )
-                documents_in_folder = await session.execute(folder_query)
-                documents_list = documents_in_folder.scalars().all()
+                deleted_documents = await session.scalars(folder_query)
+                s3_keys.extend([doc.s3_key for doc in deleted_documents if doc.s3_key is not None])
 
-                if documents_list:
-                    document_ids = [doc.id for doc in documents_list]
-                    s3_keys_to_delete = [doc.s3_key for doc in documents_list]
-
-                    # Delete the documents (chunks will cascade delete)
-                    delete_query = delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id.in_(document_ids))
-                    await session.execute(delete_query)
-            else:
-                # For single files, delete just this document
-                s3_keys_to_delete = [document_to_delete.s3_key]
-
-                # Delete the document (chunks will cascade delete)
-                delete_query = delete(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
-                await session.execute(delete_query)
-
-            return s3_keys_to_delete
-
-        except HTTPException:
-            raise
+            return s3_keys
         except Exception as e:
-            logger.error(f"Error deleting from database for document_id {document_id}: {e}", exc_info=True)
+            logger.error(f"Error deleting from database for document_ids {document_ids}: {e}", exc_info=True)
             raise e
 
     async def create_folder(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
@@ -648,6 +670,35 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             else:
                 folder_id = await self._create_single_folder(session, user_id, path)
                 return folder_id, path
+
+    def _build_bulk_folder_insert_stmt(self):
+        return """
+        WITH input_paths AS (
+            SELECT DISTINCT UNNEST(CAST(:paths AS text[])) AS virtual_path
+        ),
+        ins AS (
+            INSERT INTO knowledge_base_document_new
+                (user_id, virtual_path, s3_key, ingestion_status, created_at, updated_at)
+            SELECT :user_id, p.virtual_path, NULL, NULL, now(), now()
+            FROM input_paths p
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM knowledge_base_document_new k
+                WHERE k.user_id = :user_id
+                AND k.virtual_path = p.virtual_path
+            )
+            RETURNING id, virtual_path
+        )
+        SELECT id, virtual_path FROM ins;
+        """
+
+    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[tuple[str, str]]:
+        paths_to_create = all_ancestor_dirs(folders)
+        async with get_db_session() as session:
+            insert_stmt = text(self._build_bulk_folder_insert_stmt())
+            result = await session.execute(insert_stmt, {"paths": paths_to_create, "user_id": user_id})
+            result = result.mappings().all()
+        return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
 
     async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
         """Create all folders in the path recursively, including the target folder."""
@@ -847,6 +898,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         FROM knowledge_base_document_new
         WHERE user_id = :user_id
             AND ingestion_status = 'success'
+            AND RIGHT(knowledge_base_document_new.virtual_path, 1) != '/'
             AND (
                 cardinality(CAST(:path_prefixes AS text[])) = 0
                 OR knowledge_base_document_new.virtual_path LIKE ANY (CAST(:path_prefixes AS text[]))

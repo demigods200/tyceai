@@ -105,7 +105,7 @@ class KnowledgeBaseDocumentNew(Base):
     virtual_path: Mapped[str] = mapped_column(Text, nullable=False)
     # Actual S3 key where file is stored (S3Folder.DOCUMENTS/<id>.<extension>), folders are not stored in S3 so folders are null
     # TODO: make s3_key computed column from id and virtual_path?
-    s3_key: Mapped[str] = mapped_column(Text, nullable=True)
+    s3_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     # SQL computed column - computed by database
     is_folder: Mapped[bool] = column_property(func.right(virtual_path, 1) == "/")
     # ingestion status is null for folders
@@ -116,6 +116,8 @@ class KnowledgeBaseDocumentNew(Base):
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # Document summary, used for contextualizing chunks (null for folders and when not ingested)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Original file for docx files
+    original_file_key: Mapped[str | None] = mapped_column(Text, default=None, nullable=True)
 
     user: Mapped[User] = relationship("User")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
@@ -123,6 +125,12 @@ class KnowledgeBaseDocumentNew(Base):
     __table_args__ = (
         # Index for efficient folder listing queries
         Index("kb_doc_user_folder_query_idx", "user_id", "virtual_path"),
+        # Index for prefix search
+        Index(
+            "kb_doc_path_prefix_idx",
+            "virtual_path",
+            postgresql_ops={"virtual_path": "text_pattern_ops"},
+        ),
     )
 
 

@@ -1,4 +1,10 @@
-import type { CreateFolderResponse, DocumentMetadata, ListByPathResponse, UploadProgress } from "@/types/s3"
+import type {
+  CreateBulkFolderResponse,
+  CreateFolderResponse,
+  DocumentMetadata,
+  ListByPathResponse,
+  UploadProgress,
+} from "@/types/s3"
 import type { Options } from "ky"
 
 import apiClient from "@/lib/ky"
@@ -101,16 +107,21 @@ export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
-  documentId?: string, // if null then new document, else update existing document
+  documentId?: string, // if null then new document, else update existing document,
+  createFolders: boolean = true,
+  abortController?: AbortController,
 ) {
   const formData = new FormData()
   formData.append("file", file)
   formData.append("path", path)
+  formData.append("create_folders", createFolders.toString())
   if (documentId) {
     formData.append("document_id", documentId)
   }
 
-  const abortController = new AbortController()
+  if (!abortController) {
+    abortController = new AbortController()
+  }
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
 
   const response = await apiClient
@@ -142,6 +153,17 @@ export async function createKnowledgeBaseFolder(
   }
 
   return response.json<CreateFolderResponse>()
+}
+
+export async function createKnowledgeBaseFolderTree(paths: string[]): Promise<CreateBulkFolderResponse> {
+  const response = await apiClient.post("kb-document/bulk-folders", {
+    json: { paths },
+  })
+
+  if (response.status !== 200) {
+    throw new Error("Failed to create folder tree")
+  }
+  return response.json<CreateBulkFolderResponse>()
 }
 
 export async function downloadFiles(documentIds: string[]): Promise<{ blob: Blob; filename: string }> {
@@ -193,6 +215,7 @@ export function getDocument(documentId: string, options?: Options) {
 export async function renameDocument(
   documentId: string,
   newVirtualPath: string,
+  abortController?: AbortController,
 ): Promise<{
   document_id: string
   new_virtual_path: string
@@ -202,6 +225,7 @@ export async function renameDocument(
       document_id: documentId,
       new_virtual_path: newVirtualPath,
     },
+    signal: abortController?.signal,
   })
 
   if (response.status !== 200) {

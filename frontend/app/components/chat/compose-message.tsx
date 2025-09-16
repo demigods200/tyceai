@@ -15,12 +15,7 @@ import {
   IconBook,
   IconBrandGoogleDrive,
   IconCircleXFilled,
-  IconFile,
-  IconFileText,
   IconFileTextSpark,
-  IconFileTypeDocx,
-  IconFileTypePdf,
-  IconFileTypeTxt,
   IconLink,
   IconLoader2,
   IconPaperclip,
@@ -72,6 +67,7 @@ declare global {
       tools: AgentTool[]
       mode?: AgentMode
       attachments: Attachment[]
+      searchPaths: Array<string>
     }) => Promise<void>
   }
 }
@@ -127,6 +123,9 @@ export default function ComposeMessage(props: Props) {
         if (storedMessage.tools) {
           setTools(storedMessage.tools)
         }
+        if (storedMessage.searchPaths) {
+          setSearchPaths(storedMessage.searchPaths)
+        }
         onSend(storedMessage)
         sessionStorage.removeItem("message")
       }, 100)
@@ -172,7 +171,13 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pendingSources, removePendingSource, addAttachments, attachments])
 
-  const onSend = async (args: { message: string; tools: AgentTool[]; mode?: AgentMode; attachments: Attachment[] }) => {
+  const onSend = async (args: {
+    message: string
+    tools: AgentTool[]
+    mode?: AgentMode
+    attachments: Attachment[]
+    searchPaths: Array<string>
+  }) => {
     if (props.isLoading || attachments.some((att) => att.status === "uploading")) {
       return
     }
@@ -214,6 +219,9 @@ export default function ComposeMessage(props: Props) {
       // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
       if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
         payload.document_context = getFormattedHTML(editor)
+      } else {
+        // remove edit tool when interacting with non tyce document
+        args.tools = args.tools.filter((tool) => tool !== "edit")
       }
     }
 
@@ -221,7 +229,7 @@ export default function ComposeMessage(props: Props) {
       payload.inline_context = inlineContext.context
     }
 
-    payload.search_filters = searchPaths
+    payload.search_filters = args.searchPaths
 
     props.sendMessage?.(chatId, payload, mode, args.tools)
     setMessage("")
@@ -368,7 +376,7 @@ export default function ComposeMessage(props: Props) {
             // tiptap v3 will have markdown support in future then we can remove this
             const markdown = turndownService.turndown(message).trim()
             if (markdown) {
-              onSend({ message: markdown, tools, mode, attachments })
+              onSend({ message: markdown, tools, mode, attachments, searchPaths })
               e.preventDefault()
             }
           }
@@ -508,6 +516,7 @@ export default function ComposeMessage(props: Props) {
                   }
                   setTools((old) => {
                     if (mode === "manual") {
+                      setSearchPaths([])
                       return old.includes("edit") ? [] : ["edit"]
                     }
                     // agent mode: toggle edit on/off
@@ -537,7 +546,7 @@ export default function ComposeMessage(props: Props) {
             } else {
               const markdown = turndownService.turndown(message).trim()
               if (markdown) {
-                onSend({ message: markdown, tools, mode, attachments })
+                onSend({ message: markdown, tools, mode, attachments, searchPaths })
               }
             }
           }}>

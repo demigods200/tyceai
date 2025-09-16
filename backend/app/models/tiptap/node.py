@@ -271,6 +271,10 @@ class TableCellAttrs(CustomModel):
     colwidth: list[int] | None = Field(default=None)
     background: str | None = Field(default=None)
     color: str | None = Field(default=None)
+    borderTop: str | None = Field(default=None)
+    borderBottom: str | None = Field(default=None)
+    borderLeft: str | None = Field(default=None)
+    borderRight: str | None = Field(default=None)
 
 
 class TableHeader(CustomModel):
@@ -345,8 +349,29 @@ class TableRow(CustomModel):
             block.cleanup()
 
 
+class Border(CustomModel):
+    type: str = "single"
+    width: int | float = 1
+    color: str = "#000000"
+
+    def get_html(self):
+        return f"{self.width}px solid {self.color}"
+
+
+class Borders(CustomModel):
+    top: Border | None = None
+    bottom: Border | None = None
+    left: Border | None = None
+    right: Border | None = None
+
+
 class TableAttrs(CustomModel):
+    class TableBorders(Borders):
+        inside_horizontal: Border | None = None
+        inside_vertical: Border | None = None
+
     id: str | None = Field(default_factory=lambda: generate(size=8))
+    borders: TableBorders | None = None
 
 
 class Table(CustomModel):

@@ -3,11 +3,13 @@ from typing import TYPE_CHECKING, Literal, cast, override
 
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
+from lxml.objectify import ObjectifiedElement
 
 from app.models.tiptap.marks import Bold, Highlight, Italic, Link, Marks, Strike, TextStyle, Underline
 from app.models.tiptap.node import (
     Block,
     BlockStyleAttrs,
+    Border,
     Document,
     HardBreak,
     Heading,
@@ -17,6 +19,7 @@ from app.models.tiptap.node import (
     Paragraph,
     Tab,
     Table,
+    TableAttrs,
     TableCell,
     TableCellAttrs,
     TableRow,
@@ -27,10 +30,10 @@ from app.services.document_parser.registry import r as rel
 from app.services.document_parser.registry import w, word_element
 from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 
-if TYPE_CHECKING:
-    from app.services.document_parser.parser import DocumentContext
-
 logger = logging.getLogger(__name__)
+
+if TYPE_CHECKING:
+    from app.services.document_parser.context import DocumentContext
 
 
 @word_element
@@ -81,6 +84,13 @@ class body(WordNSElement):
             if not isinstance(child, (p, tbl, sdt)):
                 continue
             if node := child.to_tiptap(context):
+                if (
+                    isinstance(node, (Paragraph, ListItem))
+                    and child.properties is not None
+                    and child.properties.is_deleted
+                ):
+                    # This content was deleted.
+                    continue
                 if isinstance(node, list):
                     page.content.extend(node)
                 elif isinstance(node, ListItem):
@@ -90,6 +100,7 @@ class body(WordNSElement):
                     context.handle_list_item(num_id, level, node, page)
                 else:
                     context.clear_list_node_cache(None)
+                    context.clear_list_level_cache(None)
                     page.content.append(node)
         return page
 
@@ -157,6 +168,10 @@ class pPr(WordNSElement):
         "distribute": "justify",
     }
 
+    @property
+    def is_deleted(self):
+        return self.run is not None and hasattr(self.run, "del")
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         attrs = BlockStyleAttrs(
@@ -168,35 +183,36 @@ class pPr(WordNSElement):
             rightIndent=self.right_indent,
             firstLineIndent=self.first_line_indent,
         )
+        attrs.merge_with(context.get_style(self.style))
 
-        if context.merge_styles:
-            # Merge styles in following order:
-            # doc defaults > predefined > local paragraph > local run
-            context.merge_styles = False
-            default_styles = BlockStyleAttrs()
-            if hasattr(context.styles, "paragraph_defaults"):
-                default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
-                if context.no_defaults:
-                    # Word doesn't care about default after spacing / line spacing if it's inside table cell
-                    # So we shouldn't as well :)
-                    default_styles.afterSpacing = self.after_spacing or 0
-                    default_styles.lineSpacing = self.line_spacing or 1
-
-            if hasattr(context.styles, "run_defaults"):
-                default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
-            style = context.styles.get_by_id(self.style)
-            if style is not None:
-                if style.paragraph is not None:
-                    default_styles.merge_with(style.paragraph.to_tiptap(context))
-                if style.run is not None:
-                    default_styles.merge_with(style.run.to_tiptap(context).attrs)
-            context.merge_styles = True
-            default_styles.merge_with(attrs)
-            attrs = default_styles
+        # if context.merge_styles:
+        #     # Merge styles in following order:
+        #     # doc defaults > predefined > local paragraph > local run
+        #     context.merge_styles = False
+        #     default_styles = BlockStyleAttrs()
+        #     if hasattr(context.styles, "paragraph_defaults"):
+        #         default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
+        #         if context.no_defaults:
+        #             # Word doesn't care about default after spacing / line spacing if it's inside table cell
+        #             # So we shouldn't as well :)
+        #             default_styles.afterSpacing = self.after_spacing or 0
+        #             default_styles.lineSpacing = self.line_spacing or 1
+        #
+        #     if hasattr(context.styles, "run_defaults"):
+        #         default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
+        #     style = context.styles.get_by_id(self.style)
+        #     if style is not None:
+        #         if style.paragraph is not None:
+        #             default_styles.merge_with(style.paragraph.to_tiptap(context))
+        #         if style.run is not None:
+        #             default_styles.merge_with(style.run.to_tiptap(context).attrs)
+        #     context.merge_styles = True
+        #     default_styles.merge_with(attrs)
+        #     attrs = default_styles
 
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
-            attrs.merge_with(run_attrs)
+            attrs = run_attrs.merge_with(attrs)
 
         return attrs
 
@@ -210,7 +226,13 @@ class pPr(WordNSElement):
     def heading_level(self) -> Literal[1, 2, 3, 4, 5, 6] | None:
         if style := self.style:
             if style.startswith("Heading"):
-                return int(style.replace("Heading", "") or "1")
+                try:
+                    level = int(style.replace("Heading", "") or "1")
+                    if level > 6 or level < 1:
+                        return None
+                    return level  # pyright: ignore[reportReturnType]
+                except ValueError:
+                    return None
 
     @property
     def indentation(self):
@@ -390,6 +412,38 @@ class tbl(WordNSElement):
                 j += cell.attrs.colspan
         return table
 
+    def apply_borders(self, table: Table, borders: TableAttrs.TableBorders):
+        for i, row in enumerate(table.content):
+            for j, cell in enumerate(row.content):
+                if cell.attrs.borderTop is None:
+                    if i == 0:
+                        if borders.top:
+                            cell.attrs.borderTop = borders.top.get_html()
+                    elif borders.inside_horizontal:
+                        cell.attrs.borderTop = borders.inside_horizontal.get_html()
+
+                if cell.attrs.borderBottom is None:
+                    if i == len(table.content) - 1:
+                        if borders.bottom:
+                            cell.attrs.borderBottom = borders.bottom.get_html()
+                    elif borders.inside_horizontal:
+                        cell.attrs.borderBottom = borders.inside_horizontal.get_html()
+
+                if cell.attrs.borderLeft is None:
+                    if j == 0:
+                        if borders.left:
+                            cell.attrs.borderLeft = borders.left.get_html()
+                    elif borders.inside_vertical:
+                        cell.attrs.borderLeft = borders.inside_vertical.get_html()
+
+                if cell.attrs.borderRight is None:
+                    if j == len(row.content) - 1:
+                        if borders.right:
+                            cell.attrs.borderRight = borders.right.get_html()
+                    elif borders.inside_vertical:
+                        cell.attrs.borderRight = borders.inside_vertical.get_html()
+        return table
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table = Table()
@@ -397,7 +451,11 @@ class tbl(WordNSElement):
         for row in self.rows:
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
-        return self.apply_rowspan(table)
+        table = self.apply_rowspan(table)
+        if self.properties and self.properties.borders:
+            logger.warning(self.properties.borders.to_tiptap(context))
+            table = self.apply_borders(table, self.properties.borders.to_tiptap(context))
+        return table
 
 
 @word_element
@@ -478,6 +536,87 @@ class tblPr(WordNSElement):
             return self.tblStyle.attrib.get(f"{{{w}}}val", "Normal")
         return "Normal"
 
+    @property
+    def borders(self):
+        if not hasattr(self, "tblBorders"):
+            return
+        assert isinstance(self.tblBorders, tblBorders)
+        return self.tblBorders
+
+
+@word_element
+class tblBorders(WordNSElement):
+    def get_border(self, element: ObjectifiedElement):
+        border = Border()
+        if color := element.attrib.get(f"{{{w}}}color"):
+            if color == "auto":
+                border.color = "auto"
+                return border
+            border.color = "#" + color
+        if width := element.attrib.get(f"{{{w}}}sz"):
+            border.width = float(width) // 2
+        if type_ := element.attrib.get(f"{{{w}}}val"):
+            border.type = type_
+        return border
+
+    @property
+    def top_(self):
+        if not hasattr(self, "top"):
+            return
+        return self.get_border(self.top)
+
+    @property
+    def bottom_(self):
+        if not hasattr(self, "bottom"):
+            return
+        return self.get_border(self.bottom)
+
+    @property
+    def left_(self):
+        ele = None
+        if hasattr(self, "left"):
+            ele = self.left
+        if hasattr(self, "start"):
+            ele = self.start
+        if ele is None:
+            return
+        return self.get_border(ele)
+
+    @property
+    def right_(self):
+        ele = None
+        if hasattr(self, "right"):
+            ele = self.right
+        if hasattr(self, "end"):
+            ele = self.end
+        if ele is None:
+            return
+        return self.get_border(ele)
+
+    @property
+    def inside_h(self):
+        if not hasattr(self, "insideH"):
+            return
+        return self.get_border(self.insideH)
+
+    @property
+    def inside_v(self):
+        if not hasattr(self, "insideV"):
+            return
+        return self.get_border(self.insideV)
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        border = TableAttrs.TableBorders(
+            top=self.top_,
+            bottom=self.bottom_,
+            left=self.left_,
+            right=self.right_,
+            inside_horizontal=self.inside_h,
+            inside_vertical=self.inside_v,
+        )
+        return border
+
 
 @word_element
 class tr(WordNSElement):
@@ -535,6 +674,7 @@ class tc(WordNSElement):
                 context.handle_list_item(num_id, level, node, table_cell)
             else:
                 context.clear_list_node_cache(None)
+                context.clear_list_level_cache(None)
                 table_cell.content.append(node)
         # clear level cache because once table cell is ended we shouldn't add levels to the lists inside that cell
         context.clear_list_node_cache(None)
@@ -601,9 +741,31 @@ class tcPr(WordNSElement):
         if hasattr(self, "vAlign"):
             return self.vAlign.attrib.get(f"{{{w}}}val")
 
+    @property
+    def borders(self):
+        if hasattr(self, "tcBorders"):
+            assert isinstance(self.tcBorders, tcBorders)
+            return self.tcBorders
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        return TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
+        cell_attrs = TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
+        if self.borders:
+            borders = self.borders.to_tiptap(context)
+            if borders.top:
+                cell_attrs.borderTop = borders.top.get_html()
+            if borders.bottom:
+                cell_attrs.borderBottom = borders.bottom.get_html()
+            if borders.left:
+                cell_attrs.borderLeft = borders.left.get_html()
+            if borders.right:
+                cell_attrs.borderRight = borders.right.get_html()
+        return cell_attrs
+
+
+@word_element
+class tcBorders(tblBorders):
+    pass
 
 
 @word_element
@@ -725,6 +887,9 @@ class rPr(WordNSElement):
             family = self.rFonts.attrib.get(f"{{{w}}}ascii")
             if family:
                 return family
+            family = self.rFonts.attrib.get(f"{{{w}}}cs")
+            if family:
+                return family
             family = self.rFonts.attrib.get(f"{{{w}}}asciiTheme")
             return family
 
@@ -744,6 +909,8 @@ class rPr(WordNSElement):
     def color_(self):
         if hasattr(self, "color"):
             if color := self.color.attrib.get(f"{{{w}}}val"):
+                if color == "auto":
+                    return "auto"
                 return "#" + color
 
     @property

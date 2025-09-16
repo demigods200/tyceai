@@ -68,6 +68,16 @@ export type UploadKnowledgeBaseResponse = {
   file_path: string
 }
 
+export type FailedPath = {
+  path: string
+  reason: string
+}
+
+export type CreateBulkFolderResponse = {
+  paths: string[]
+  failed_paths: FailedPath[]
+}
+
 export type DocumentMetadata = {
   id: string
   url: string

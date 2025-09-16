@@ -3,7 +3,7 @@ from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.messages import ToolCallPart
-from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.toolsets import AbstractToolset, CombinedToolset
 
 from app.agent.context import Dependencies
@@ -11,12 +11,11 @@ from app.agent.prompts.edit import EDIT_SYS_PROMPT
 from app.agent.tools import edit_toolset, search_toolset
 from app.config import settings
 
-model_settings = OpenAIResponsesModelSettings(
-    temperature=settings.TEMPERATURE,
-)
+model = OpenAIChatModel(settings.MODEL)
+model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
 
 agent = Agent(
-    OpenAIResponsesModel(settings.MODEL),
+    model,
     deps_type=Dependencies,
     toolsets=[search_toolset],
     model_settings=model_settings,

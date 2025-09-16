@@ -30,4 +30,4 @@ EXPOSE $PORT
 
 RUN chmod +x /app/run_tests.sh
 
-CMD uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload --log-level debug
+CMD uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload --log-level debug --timeout-keep-alive 30

@@ -19,5 +19,5 @@ COPY . .
 ENV PORT=8000
 EXPOSE $PORT
 
-# Note: we use single worker/process uvicorn server, scaling is done on the orchestration layer
-CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Note: we use single worker/process uvicorn server, scaling is done on the orchestration layer in App Platform
+CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-keep-alive", "30"]

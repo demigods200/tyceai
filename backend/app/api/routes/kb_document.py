@@ -12,9 +12,12 @@ from app.config import settings
 from app.db.session import DatabaseSession
 from app.models.knowledge_base_document import (
     BulkDocumentOperationRequest,
+    CreateBulkFolderRequest,
+    CreateBulkFolderResponse,
     CreateFolderRequest,
     CreateFolderResponse,
     DownloadDocumentRequest,
+    FailedPath,
     ListByPathResponse,
     ListDocumentsResponse,
     ListDocumentsSortBy,
@@ -68,6 +71,15 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
             status_code=400, detail="Path traversal attempts (..) are not allowed for security reasons."
         )
 
+    # Enforce maximum depth of 20 levels under the allowed parent folder
+    try:
+        parts = Path(path_str).parts
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid path format: {str(e)}")
+
+    if len(parts) > 20:
+        raise HTTPException(status_code=400, detail="Path depth exceeds maximum of 20 levels")
+
     # Ensure path is within the allowed parent folder
     if not path_str.startswith(allowed_parent_folder):
         if path_str == "." or not path_str:
@@ -84,6 +96,7 @@ async def upload_knowledge_base_file(
     path: Annotated[str, Form(...)],
     file: Annotated[UploadFile, File(...)],
     document_id: Annotated[str | None, Form()] = None,
+    create_folders: Annotated[bool, Form()] = True,
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
     file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
@@ -99,6 +112,7 @@ async def upload_knowledge_base_file(
         user_id=current_user.id,
         folder_path=validated_path,
         file=file,
+        create_folders=create_folders,
     )
 
     url = bucket.meta.client.generate_presigned_url(
@@ -132,29 +146,49 @@ async def create_folder(
     return CreateFolderResponse(folder_id=folder_id, virtual_path=virtual_path)
 
 
+@router.post("/bulk-folders", response_model=CreateBulkFolderResponse)
+async def create_bulk_folder(
+    request: CreateBulkFolderRequest,
+    current_user: DBUser,
+):
+    normalized_paths: list[str] = []
+    failed_paths: list[FailedPath] = []
+
+    # Validate and normalize each requested path
+    for raw_path in request.paths:
+        try:
+            normalized_paths.append(validate_documents_path(raw_path))
+        except HTTPException as e:
+            if e.status_code == 400:
+                failed_paths.append(FailedPath(path=raw_path, reason=str(e.detail)))
+                continue
+            raise e
+
+    knowledge_base_service = KnowledgeBaseService()
+    try:
+        service_result = await knowledge_base_service.create_bulk_folders(
+            user_id=current_user.id,
+            folders=normalized_paths,
+        )
+    except Exception as e:
+        logger.error(f"Error creating bulk folder: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to create bulk folder: {str(e)}")
+
+    return CreateBulkFolderResponse(paths=[row.virtual_path for row in service_result], failed_paths=failed_paths)
+
+
 @router.delete("/{document_id}")
 async def delete_knowledge_base_file(current_user: DBUser, document_id: str, session: DatabaseSession):
     """Delete a file from S3 and database atomically."""
     try:
         # 1. Delete from database first (but don't commit yet) and get S3 keys to delete
         knowledge_base_service = KnowledgeBaseService()
-        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
-
-        # 2. Delete scheduled jobs if they exist
-        for s3_key in s3_keys_to_delete:
-            job_id = f"{s3_key}-ingestion"
-            if scheduler.get_job(job_id):
-                scheduler.pause_job(job_id)
-                scheduler.remove_job(job_id)
+        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, [document_id])
 
         # 3. Delete from S3
         try:
-            for s3_key in s3_keys_to_delete:
-                # folders have None values, folders are not stored in S3
-                if s3_key is None:
-                    continue
-                _ = bucket.Object(s3_key).delete()
-
+            if s3_keys_to_delete:
+                bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
             # 4. If S3 deletion succeeds, commit the database transaction
             await session.commit()
         except ClientError as e:
@@ -165,7 +199,7 @@ async def delete_knowledge_base_file(current_user: DBUser, document_id: str, ses
                 detail=f"Failed to delete from S3, database operation rolled back: {str(e)}",
             )
 
-        return Response(status_code=204)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     except HTTPException:
         raise
     except Exception as e:
@@ -183,17 +217,10 @@ async def bulk_operation(payload: BulkDocumentOperationRequest, session: Databas
     knowledge_base_service = KnowledgeBaseService()
 
     if payload.operation == "delete":
-        for document_id in payload.document_ids:
-            s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, document_id)
-            for s3_key in s3_keys_to_delete:
-                if not s3_key:
-                    continue
-                _ = bucket.Object(s3_key).delete()
-                job_id = f"{s3_key}-ingestion"
-                if scheduler.get_job(job_id):
-                    scheduler.pause_job(job_id)
-                    scheduler.remove_job(job_id)
-            await session.commit()
+        s3_keys_to_delete = await knowledge_base_service.delete_document(session, current_user.id, payload.document_ids)
+        if s3_keys_to_delete:
+            bucket.delete_objects(Delete={"Objects": [{"Key": key} for key in s3_keys_to_delete]})
+        await session.commit()
 
     return Response(status_code=status.HTTP_202_ACCEPTED)
 

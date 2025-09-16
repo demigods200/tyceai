@@ -21,7 +21,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.openai import OpenAIResponsesModel
+from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
@@ -33,7 +33,7 @@ from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
 from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
-from app.db.session import AsyncSessionLocal, DatabaseSession
+from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from app.models.s3 import S3Folder
 from app.services.chat_service import ChatService
@@ -208,7 +208,6 @@ async def send_message(
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
-    session: DatabaseSession,
     mode: Literal["agent", "manual"] = "agent",
     tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
@@ -231,9 +230,11 @@ async def send_message(
         .options(joinedload(Message.document))  # Re-join chat to get potentially updated chat attributes like name
     )
 
-    messages = await session.scalars(stmt)
+    async with get_db_session() as session:
+        messages = await session.scalars(stmt)
+        messages = messages.all()
 
-    message_history = chat_service.prepare_message_history(messages.all())
+    message_history = chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)
     user_message = chat_service.prepare_user_message(chat_request, context)
 
@@ -246,11 +247,10 @@ async def send_message(
         # timeout defaults taken from openai constants
         # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
         client = httpx.AsyncClient(timeout=httpx.Timeout(timeout=600, connect=5))
-        async with client, AsyncSessionLocal() as db_session:
+        async with client:
             deps = Dependencies(
                 user_id=current_user.id,
                 user_name=current_user.user_metadata.get("name"),
-                db=db_session,
                 document_id=document_id,
                 document_path=document_path,
                 mode=mode,
@@ -260,8 +260,11 @@ async def send_message(
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
-            model = OpenAIResponsesModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
-            result = agent.iter(user_message, model=model, deps=deps, message_history=message_history)
+            model = OpenAIChatModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
+            model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
+            result = agent.iter(
+                user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
+            )
             last_message: dict[str, Any] = {}  # pyright: ignore[reportExplicitAny]
             async with result as run:
                 async for node in run:
@@ -283,8 +286,8 @@ async def send_message(
                             attachments=chat_request.attachments,
                             attachments_processed=chat_request.attachments_processed,
                         )
-                        session.add(message)
-                        await session.commit()
+                        async with get_db_session() as msg_session:
+                            msg_session.add(message)
                     elif agent.is_model_request_node(node):
                         message = Message(id=uuid.uuid4(), kind="response", parts=[], chat_id=chat_id)
                         async with node.stream(run.ctx) as request_stream:
@@ -348,8 +351,8 @@ async def send_message(
                                     continue
                                 last_message = to_jsonable_dict(message)
                                 yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
-                        session.add(message)
-                        await session.commit()
+                        async with get_db_session() as msg_session:
+                            msg_session.add(message)
                     elif agent.is_call_tools_node(node):
                         message = Message(id=uuid.uuid4(), kind="request", parts=[], chat_id=chat_id)
                         async with node.stream(run.ctx) as handle_stream:
@@ -375,8 +378,8 @@ async def send_message(
                                 yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
                                 last_message = message_json.copy()
                         if message.parts:
-                            session.add(message)
-                            await session.commit()
+                            async with get_db_session() as msg_session:
+                                msg_session.add(message)
                     elif agent.is_end_node(node):
                         pass
             await chat_service.generate_and_save_chat_title(chat_id=chat_id)
