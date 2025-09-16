@@ -82,8 +82,8 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
     if ctx.deps.toolsets:
         prompt += dedent(
             f"""
-            - You **MUST** make **EXACT** one call to a {"".join(ctx.deps.toolsets)}_tool.
-            - Do NOT stop before making a tool call.
+            - You **MUST** a call to the {"".join(ctx.deps.toolsets)}_tool.
+            - DO NOT stop before making a {"".join(ctx.deps.toolsets)}_tool call.
             """
         ).strip()
     return prompt.strip()
