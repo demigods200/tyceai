@@ -7,7 +7,8 @@ LABEL version="0.1.0"
 WORKDIR /app
 
 # Install poppler-utils which is required by pdf2image package
-RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils
+# jbig2dec is required by pypdf package for pdf image compression
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils jbig2dec
 
 COPY pyproject.toml uv.lock ./
 

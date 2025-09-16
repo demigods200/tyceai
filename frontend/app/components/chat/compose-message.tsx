@@ -295,7 +295,7 @@ export default function ComposeMessage(props: Props) {
         </div>
       )}
 
-      {searchPaths.length > 0 && (
+      {tools.includes("search") && (
         <div
           className={cn(
             "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 mt-1 rounded-lg animate-in fade-in slide-in-from-bottom",
@@ -328,6 +328,7 @@ export default function ComposeMessage(props: Props) {
             variant="secondary"
             className="size-6"
             onClick={() => {
+              setTools((old) => old.filter((m) => m !== "search"))
               setSearchPaths([])
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
@@ -339,6 +340,7 @@ export default function ComposeMessage(props: Props) {
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
             <div
+              data-testid="attachment-item"
               key={attachment.name}
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
@@ -440,6 +442,7 @@ export default function ComposeMessage(props: Props) {
             ) : (
               <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
                 <Button
+                  data-testid="upload-from-kb-button-in-compose-message"
                   variant="ghost"
                   className="p-1.5 rounded-md h-8 justify-start"
                   onClick={() => setPicker("knowledge-base")}>
@@ -473,19 +476,14 @@ export default function ComposeMessage(props: Props) {
                       "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                   )}
                   onClick={() => {
-                    setTools((old) => {
-                      if (!old.includes("search")) {
-                        setPicker("search-path")
-                      } else {
-                        setSearchPaths([])
+                    if (!tools.includes("search")) {
+                      setPicker("search-path")
+                    } else {
+                      if (tools.includes("search")) {
+                        setTools((old) => old.filter((m) => m !== "search"))
                       }
-
-                      if (mode === "manual") {
-                        return old.includes("search") ? [] : ["search"]
-                      }
-                      // agent mode: toggle search on/off
-                      return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
-                    })
+                      setSearchPaths([])
+                    }
                     document.getElementById("rich-compose")?.focus()
                   }}>
                   <IconBook />
@@ -622,6 +620,16 @@ export default function ComposeMessage(props: Props) {
         selectionMode={picker === "knowledge-base" ? "files" : "folders"}
         onPick={async (selectedFiles, meta) => {
           if (meta?.kind === "folders") {
+            if (selectedFiles.length === 0) {
+              return
+            }
+            setTools((old) => {
+              if (mode === "manual") {
+                return old.includes("search") ? [] : ["search"]
+              }
+              // agent mode: toggle search on/off
+              return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
+            })
             setSearchPaths(selectedFiles)
             return
           }
