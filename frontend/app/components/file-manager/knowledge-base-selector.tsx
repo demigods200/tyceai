@@ -234,7 +234,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                   paths = selectedFiles.map(
                     (documentId) => files.find((file) => file.documentId === documentId)?.path || "",
                   )
-                } else if (currentPath.join("/") !== "documents") {
+                } else {
                   paths = [`${currentPath.join("/")}/`]
                 }
                 onPick(paths, { kind: selectionMode })
