@@ -117,14 +117,8 @@ class GoogleDriveService:
             self.credentials.refresh(Request())
 
         if office_mime := self.MIME_MAP.get(mime_type):
-            file = (
-                self.service.files()
-                .get(fileId=file_id, supportsTeamDrives=True, supportsAllDrives=True, fields="exportLinks")
-                .execute()
-            )
-            link = file.get("exportLinks", {}).get(office_mime, "")
-            resp = httpx.get(link, headers={"Authorization": f"Bearer {self.credentials.token}"}, follow_redirects=True)
-            return BytesIO(resp.read())
+            file = self.service.files().export_media(fileId=file_id, mimeType=office_mime).execute()
+            return BytesIO(file)
 
         request = self.service.files().get_media(fileId=file_id)
         file = BytesIO()

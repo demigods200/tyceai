@@ -133,7 +133,7 @@ class p(WordNSElement):
                 context.no_defaults = True
             attrs = self.properties.to_tiptap(context)
             context.no_defaults = False
-        elif hasattr(context.styles, "paragraph_defaults"):
+        elif context.styles.paragraph_defaults is not None:
             attrs = context.styles.paragraph_defaults.to_tiptap(context)
             if context.no_defaults:
                 attrs.afterSpacing = 0
@@ -183,7 +183,7 @@ class pPr(WordNSElement):
             rightIndent=self.right_indent,
             firstLineIndent=self.first_line_indent,
         )
-        attrs.merge_with(context.get_style(self.style))
+        attrs.merge_with(context.get_style(self.style), ignore_existing_value=False)
 
         # if context.merge_styles:
         #     # Merge styles in following order:
@@ -277,8 +277,6 @@ class pPr(WordNSElement):
             if not val:
                 return None
             return self.text_align_map.get(val, val)
-        else:
-            return None
 
     @property
     def before_spacing(self):
@@ -298,10 +296,9 @@ class pPr(WordNSElement):
             line = self.spacing.attrib.get(f"{{{w}}}line")
             line_rule = self.spacing.attrib.get(f"{{{w}}}lineRule", "auto")
             if not line:
-                return 1
+                return None
             if line_rule == "auto":
                 return round(float(line) / 240, 2)
-        return 1
 
     @property
     def list(self):
@@ -452,8 +449,7 @@ class tbl(WordNSElement):
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
         table = self.apply_rowspan(table)
-        if self.properties and self.properties.borders:
-            logger.warning(self.properties.borders.to_tiptap(context))
+        if self.properties is not None and self.properties.borders is not None:
             table = self.apply_borders(table, self.properties.borders.to_tiptap(context))
         return table
 
@@ -750,7 +746,7 @@ class tcPr(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         cell_attrs = TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
-        if self.borders:
+        if self.borders is not None:
             borders = self.borders.to_tiptap(context)
             if borders.top:
                 cell_attrs.borderTop = borders.top.get_html()
@@ -827,14 +823,16 @@ class r(WordNSElement):
         marks: set[Marks] = set()
 
         text_style = TextStyle()
-        if self.style:
-            default_styles = context.styles.get_by_id(self.style)
-            if default_styles is not None and default_styles.run is not None:
-                marks = marks.union(default_styles.run.tiptap_marks)
-                text_style.attrs.merge_with(default_styles.run.to_tiptap(context).attrs)
+
+        default_styles = context.styles.get_by_id(self.style)
+        if default_styles is not None and default_styles.run is not None:
+            marks = marks.union(default_styles.run.tiptap_marks)
+            text_style.attrs.merge_with(default_styles.run.to_tiptap(context).attrs)
+
         if self.properties is not None:
             marks = marks.union(self.properties.tiptap_marks.copy())
             text_style.attrs.merge_with(self.properties.to_tiptap(context).attrs)
+
         marks.add(text_style)
 
         children = list(filter(lambda x: not isinstance(x, rPr), self.getchildren()))
@@ -962,18 +960,7 @@ class rPr(WordNSElement):
                 color=self.color_,
             )
         )
-        if context.merge_styles:
-            if hasattr(context.styles, "run_defaults"):
-                context.merge_styles = False
-                default_text_attrs = context.styles.run_defaults.to_tiptap(context)
-                context.merge_styles = True
-                if not text_style.attrs.fontSize and not default_text_attrs.attrs.fontSize:
-                    text_style.attrs.fontSize = 10
-                default_text_attrs.attrs.merge_with(text_style.attrs)
-                return default_text_attrs
-            else:
-                if not text_style.attrs.fontSize:
-                    text_style.attrs.fontSize = 10
+
         return text_style
 
     @property
