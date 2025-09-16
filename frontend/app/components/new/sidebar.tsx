@@ -146,13 +146,16 @@ export default function Sidebar() {
             <SidebarMenuItem>
               <Popover open={openPopover} onOpenChange={setOpenPopover}>
                 <PopoverTrigger asChild>
-                  <SidebarMenuButton className="justify-start h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px] bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!">
+                  <SidebarMenuButton
+                    className="justify-start h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px] bg-primary text-neutral-50 hover:text-neutral-50! hover:bg-[#0137C1]!"
+                    data-testid="new-button-in-sidebar">
                     <IconPlus />
                     New
                   </SidebarMenuButton>
                 </PopoverTrigger>
                 <PopoverContent className="max-h-min w-52 p-1 rounded-lg" side="right" align="start">
                   <Button
+                    data-testid="new-document-button-in-sidebar"
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
@@ -162,6 +165,7 @@ export default function Sidebar() {
                     Document
                   </Button>
                   <Button
+                    data-testid="new-chat-button-in-sidebar"
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {

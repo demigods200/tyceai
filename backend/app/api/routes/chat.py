@@ -211,16 +211,6 @@ async def send_message(
     mode: Literal["agent", "manual"] = "agent",
     tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
 ) -> StreamingResponse:
-    """
-    Handles either:
-    1. Assistant message without tool_calls -> {"content": "..."}
-    2. Tool call flow consisting of 3 steps:
-        - Assistant message with tool_calls -> {"content": "...", "tool_calls": [{"id": "...", "type": "function", "function": {"name": "...", "arguments": "..."}}]}
-        - Tool messages -> [{"role": "tool", "tool_call_id": "...", "name": "...", "content": "..."}]
-        - Assistant message w/ tool_choice="none" -> {"content": "..."}
-
-    Everything is streamed using SSE. We stream json patches whenever we get new data from LLM. It is handled by `Streamer` class.
-    """
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (

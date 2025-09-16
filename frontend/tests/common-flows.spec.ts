@@ -43,3 +43,55 @@ test("fill up order form using meeting notes and prep", async ({ page }) => {
   await page.getByTestId("edit-tool-accept-all").click()
   await page.waitForURL((url) => url.searchParams.has("documentId"))
 })
+
+test("upload files to KB and attach from KB in chat", async ({ page }) => {
+  await page.goto("/files")
+
+  await page.getByRole("button", { name: "Upload" }).click()
+  await page.getByTestId("upload-folder").waitFor({ state: "attached" })
+  await page.getByTestId("upload-folder").setInputFiles(path.join(__dirname, "files/folder_to_test"))
+  const item = page
+    .getByRole("listitem")
+    .filter({ hasText: /^folder_to_test$/ })
+    .first()
+  await expect(item).toBeVisible()
+
+  await page.locator("body").hover({ position: { x: 10, y: 10 } })
+  await page.getByTestId("new-button-in-sidebar").click()
+  await page.getByTestId("new-chat-button-in-sidebar").click()
+  await page.waitForURL((url) => url.pathname === "/workspace" && !url.searchParams.has("chatId"))
+  await page.getByRole("button", { name: "Add" }).click()
+  await page.getByTestId("upload-from-kb-button-in-compose-message").click()
+
+  await page.getByText("folder_to_test").first().dblclick()
+  await page.getByTestId("kb-selector-file-item").filter({ hasText: "Meeting Notes.tc" }).first().click()
+  await page
+    .getByTestId("kb-selector-file-item")
+    .filter({ hasText: "Contract.pdf" })
+    .first()
+    .click({ modifiers: ["ControlOrMeta"] })
+  await page.getByRole("button", { name: "Select" }).click()
+
+  await expect(page.getByTestId("attachment-item").filter({ hasText: "Meeting Notes.tc" })).toBeVisible()
+  await expect(page.getByTestId("attachment-item").filter({ hasText: "Contract.pdf" })).toBeVisible()
+
+  await page.locator("#rich-compose").fill("Can you give a very short summary of these attachments in 1 sentence each?")
+  await page.locator("#send-button").click()
+  await page.waitForURL((url) => url.searchParams.has("chatId"))
+  await expect(page.getByTestId("assistant-message")).toBeVisible()
+  await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
+})
+
+// NOTE: this test depends on the "upload files to KB and attach from KB in chat" test
+test("search from home page", async ({ page }) => {
+  await page.goto("/")
+  await page.locator("#rich-compose").fill("Do we have any contracts?")
+  await page.getByRole("button", { name: "Search" }).click()
+  await page.getByText("folder_to_test").first().click()
+  await page.getByRole("button", { name: "Select Folders" }).click()
+
+  await page.locator("#send-button").click()
+  await page.waitForURL((url) => url.searchParams.has("chatId"))
+  await expect(page.getByTestId("assistant-message")).toBeVisible()
+  await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
+})

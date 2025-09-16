@@ -89,6 +89,7 @@ dev = [
     "google-api-python-client-stubs>=1.29.0",
     "alembic>=1.15.1",
     "types-lxml>=2025.3.30",
+    "pytest-cov>=6.2.1",
 ]
 
 [tool.black]
@@ -101,3 +102,9 @@ extend-exclude = '''
 [tool.isort]
 line_length = 120
 profile = "black"
+
+[tool.pytest.ini_options]
+addopts = "--asyncio-mode=auto"
+filterwarnings =  [
+    "ignore::DeprecationWarning"
+]
