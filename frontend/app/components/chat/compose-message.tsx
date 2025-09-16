@@ -339,6 +339,7 @@ export default function ComposeMessage(props: Props) {
         <div className="flex flex-wrap py-1 gap-2 px-1.5 w-full">
           {attachments.map((attachment) => (
             <div
+              data-testid="attachment-item"
               key={attachment.name}
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
@@ -440,6 +441,7 @@ export default function ComposeMessage(props: Props) {
             ) : (
               <PopoverContent className="p-1 gap-1 rounded-xl flex flex-col w-max">
                 <Button
+                  data-testid="upload-from-kb-button-in-compose-message"
                   variant="ghost"
                   className="p-1.5 rounded-md h-8 justify-start"
                   onClick={() => setPicker("knowledge-base")}>

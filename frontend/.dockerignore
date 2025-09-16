@@ -1,7 +1,7 @@
 .react-router
 build
-node_modules
-README.md
+**/node_modules
+**/README.md
 
 test-results
 playwright
