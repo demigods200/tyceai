@@ -621,7 +621,6 @@ export default function ComposeMessage(props: Props) {
             if (selectedFiles.length === 0) {
               return
             }
-            console.log("folders", selectedFiles)
             setTools((old) => {
               if (mode === "manual") {
                 return old.includes("search") ? [] : ["search"]
