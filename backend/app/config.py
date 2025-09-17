@@ -69,6 +69,16 @@ class Settings(BaseSettings):
     SENTRY_DSN: str
     SENTRY_AUTH_TOKEN: str  # (Optional) for Sentry stack traces with source maps
 
+    # Redis/Valkey Configuration for Celery
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = 6379
+    REDIS_USER: str = "default"
+    REDIS_PASSWORD: str = ""
+    REDIS_SSL_CERT_REQS: str = "CERT_OPTIONAL"
+
+    # Celery Worker Configuration
+    CELERY_WORKER_CONCURRENCY: int = 8
+
     class Config:
         case_sensitive = True
         env_file = ".env"

@@ -52,7 +52,6 @@ wheels/
 .installed.cfg
 *.egg
 .env
-.env.lambda
 
 # sst
 __pycache__
