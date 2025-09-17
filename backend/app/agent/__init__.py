@@ -17,7 +17,6 @@ model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
 agent = Agent(
     model,
     deps_type=Dependencies,
-    toolsets=[search_toolset],
     model_settings=model_settings,
 )
 
@@ -28,6 +27,8 @@ def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset[Dependencies]
 
     if "edit" in ctx.deps.toolsets:
         toolsets.append(edit_toolset)
+    else:
+        toolsets.append(search_toolset)
 
     base = CombinedToolset(toolsets)
     return base
@@ -81,8 +82,8 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
     if ctx.deps.toolsets:
         prompt += dedent(
             f"""
-            - You **MUST** make **EXACT** one call to a {"".join(ctx.deps.toolsets)}_tool.
-            - Do NOT stop before making a tool call.
+            - You **MUST** make a call to the {"".join(ctx.deps.toolsets)}_tool after every user message.
+            - DO NOT stop before making a {"".join(ctx.deps.toolsets)}_tool call.
             """
         ).strip()
     return prompt.strip()
