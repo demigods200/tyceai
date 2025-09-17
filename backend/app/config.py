@@ -81,6 +81,10 @@ class Settings(BaseSettings):
 
     POPPLER_PATH: str | None = None
 
+    @property
+    def poppler_path(self) -> str | None:
+        return None if self.ENVIRONMENT != "local" else self.POPPLER_PATH
+
     class Config:
         case_sensitive = True
         env_file = ".env"

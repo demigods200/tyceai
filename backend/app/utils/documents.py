@@ -92,7 +92,7 @@ def convert_pdf_to_images_bytes(
                 output_file="page",
                 paths_only=True,
                 size=max_size,
-                poppler_path=settings.POPPLER_PATH,
+                poppler_path=settings.poppler_path,
             )
 
             for i, path in enumerate(sorted(paths), 1):
