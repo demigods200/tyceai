@@ -1,12 +1,5 @@
-<<<<<<< HEAD
-.venv
-__pycache__
-
-.sst
-=======
 **/.venv
 **/__pycache__
 **/rag
-**/README.md
 tests
->>>>>>> dev
+.sst

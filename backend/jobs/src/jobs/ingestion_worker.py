@@ -13,7 +13,7 @@ logger.propagate = False
 
 
 def handler(event, context):
-    from app.services.knowledge_base_service import KnowledgeBaseService
+    from app.services.ingestion_service import IngestionService
 
     records = event.get("Records") or []
     if not records:
@@ -35,9 +35,9 @@ def handler(event, context):
         logger.warning(f"missing fields; msg={message_id}")
         return {"statusCode": 200, "body": "skipped-missing-fields"}
 
-    kb_service = KnowledgeBaseService()
+    svc = IngestionService()
     try:
-        asyncio.run(kb_service.ingest_document(doc_id, user_id))
+        asyncio.run(svc.ingest_document(doc_id, user_id))
         logger.info(f"ingestion completed; doc={doc_id} msg={message_id}")
         return {"statusCode": 200, "body": json.dumps({"message": "success"})}
     except Exception as exc:

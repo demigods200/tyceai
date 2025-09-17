@@ -55,4 +55,6 @@ wheels/
 .env.lambda
 
 # sst
+__pycache__
 .sst
+.venv

@@ -10,7 +10,7 @@ WORKDIR /app
 # jbig2dec is required by pypdf package for pdf image compression
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils jbig2dec
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md ./
 
 # Enable bytecode compilation to improve startup time
 ENV UV_COMPILE_BYTECODE=1

@@ -8,14 +8,10 @@ WORKDIR /app
 
 # Install poppler-utils which is required by pdf2image package
 # build-essential and pkg-config are just essential packages for installing other packages
-<<<<<<< HEAD
-RUN apt-get update && apt-get install -y --no-install-recommends git build-essential pkg-config poppler-utils
-=======
 # jbig2dec is required by pypdf package for pdf image compression
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config poppler-utils jbig2dec
->>>>>>> dev
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev
 
 COPY . .

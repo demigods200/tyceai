@@ -12,12 +12,12 @@ export default $config({
     const { readFileSync, existsSync } = await import("node:fs");
     const { resolve } = await import("node:path");
 
-    // tiny .env parser (KEY=VALUE with optional quotes)
+    // .env parser (KEY=VALUE with optional quotes)
     const parseEnv = (text: string) => {
       const out: Record<string, string> = {};
       for (const line of text.split(/\r?\n/)) {
         const s = line.trim();
-        if (!s || s.startsWith("#") || !s.includes("=")) continue;
+        if (!s || s.startsWith("#") || !s.includes("=") || s.startsWith("AWS_")) continue;
         const i = s.indexOf("=");
         const k = s.slice(0, i).trim();
         let v = s.slice(i + 1).trim();
@@ -31,7 +31,7 @@ export default $config({
       return out;
     };
 
-    const envPath = resolve(".env.lambda");
+    const envPath = resolve(".env");
     const fileEnv = existsSync(envPath)
       ? parseEnv(readFileSync(envPath, "utf8"))
       : {};
@@ -45,9 +45,10 @@ export default $config({
       visibilityTimeout: "8 hours",
     });
 
-    const bucketArn = process.env.BUCKET_ARN!;
     const kmsArn = process.env.KMS_ARN!;
-    const bucket = ["dev", "prod"].includes($app.stage) ? sst.aws.Bucket.get("Files", `tyce-${$app.stage}`) : new sst.aws.Bucket("Files")
+    const buckets = ["dev", "prod"].includes($app.stage)
+      ? [sst.aws.Bucket.get("Files", `tyce-${$app.stage}`)]
+      : [];
 
     // Subscribe the Python container worker that lives in jobs/
     queue.subscribe({
@@ -56,8 +57,8 @@ export default $config({
       python: {
         container: true,
       },
-      environment: fileEnv,
-      link: [bucket],
+      environment: { ...fileEnv, PYTHONPYCACHEPREFIX: ".pyc" },
+      link: buckets,
       permissions: [
         // KMS for SSE-KMS encrypted objects
         {
