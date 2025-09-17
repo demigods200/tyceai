@@ -81,14 +81,17 @@ class Settings(BaseSettings):
 
     POPPLER_PATH: str | None = None
 
-    @property
-    def poppler_path(self) -> str | None:
-        return None if self.ENVIRONMENT != "local" else self.POPPLER_PATH
+    # Automatically added by sst dev
+    SST_DEV: bool = False
 
     class Config:
         case_sensitive = True
         env_file = ".env"
         extra = "allow"
+
+    @property
+    def poppler_path(self) -> str | None:
+        return self.POPPLER_PATH if self.SST_DEV else None
 
     @property
     def allowed_domain_for_drive_folder(self):
