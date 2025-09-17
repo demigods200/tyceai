@@ -18,7 +18,7 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { useDropzone } from "react-dropzone"
-import { useNavigate } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 
 import dayjs from "@/lib/dayjs"
 import { cn } from "@/lib/utils"
@@ -42,8 +42,12 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
 
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const query = searchParams.get("q") ?? ""
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
+    disabled: Boolean(query),
     onDrop(files) {
       handleFileUpload(files, path)
     },
@@ -53,7 +57,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)
-  const { files, error, isLoading } = useFileList({ path, sort })
+  const { files, error, isLoading } = useFileList({ path, sort, query })
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
@@ -145,24 +149,29 @@ export default function FileList({ path, selection, setSelection }: Props) {
                   </div>
                 </div>
               ))}
-          {!isLoading && files.length === 0 && !isDragActive && (
-            <div className="flex flex-col gap-2 items-center justify-center min-h-full">
-              <IconCloudUpload />
-              <p className="text-sm">Drag & Drop your files here</p>
-              <p className="text-sm">or</p>
-              <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
-                <input
-                  type="file"
-                  className="absolute inset-0 opacity-0 file:cursor-pointer"
-                  title=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], path)}
-                  multiple
-                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                />
-                Upload File
-              </Button>
-            </div>
-          )}
+          {!isLoading &&
+            files.length === 0 &&
+            !isDragActive &&
+            (query ? (
+              <div className="flex items-center justify-center h-full">Can't find "{query}"</div>
+            ) : (
+              <div className="flex flex-col gap-2 items-center justify-center min-h-full">
+                <IconCloudUpload />
+                <p className="text-sm">Drag & Drop your files here</p>
+                <p className="text-sm">or</p>
+                <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
+                  <input
+                    type="file"
+                    className="absolute inset-0 opacity-0 file:cursor-pointer"
+                    title=""
+                    onChange={(e) => handleFileUpload(e.target.files ?? [], path)}
+                    multiple
+                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                  />
+                  Upload File
+                </Button>
+              </div>
+            ))}
 
           {/* Table Rows */}
           {!isLoading &&

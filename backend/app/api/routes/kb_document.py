@@ -28,7 +28,6 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
-from app.scheduler import scheduler
 from app.services.file_extraction_service import FileExtraction
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.utils.s3 import bucket
@@ -230,9 +229,9 @@ async def list_documents(
     current_user: DBUser,
     session: DatabaseSession,
     sort_by: Annotated[
-        ListDocumentsSortBy,
+        ListDocumentsSortBy | None,
         Query(description="Field to sort documents by."),
-    ] = ListDocumentsSortBy.LAST_OPENED_AT,
+    ] = None,
     order: Annotated[OrderDirection, Query(description="Sort direction (asc or desc).")] = OrderDirection.DESC,
     limit: Annotated[
         int | None,
@@ -246,7 +245,13 @@ async def list_documents(
         bool,
         Query(description="Whether to include documents that are still being ingested."),
     ] = True,
+    path: Annotated[str | None, Query(description="The folder path to list")] = None,
+    query: Annotated[str | None, Query(description="Search query")] = None,
+    depth: Annotated[int | None, Query(description="Max traversal depth. 0 = full tree")] = 1,
 ):
+    if path:
+        path = validate_documents_path(path)
+
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
     documents = await knowledge_base_service.list_documents(
@@ -257,6 +262,9 @@ async def list_documents(
         limit=limit,
         include_folders=include_folders,
         include_pending=include_pending,
+        query=query,
+        path=path,
+        depth=depth,
     )
 
     return ListDocumentsResponse(documents=documents)

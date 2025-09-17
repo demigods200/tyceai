@@ -14,10 +14,11 @@ import {
   IconHome,
   IconLoader2,
   IconPlus,
+  IconSearch,
 } from "@tabler/icons-react"
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
-import { useLocation, useNavigate } from "react-router"
+import { useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
@@ -35,7 +36,7 @@ export default function FileManager() {
   const pathname = location.pathname
   const queryClient = useQueryClient()
   const currentPath = decodeURI(pathname).split("/")
-  const searchParams = new URLSearchParams(location.search)
+  const [searchParams, setSearchParams] = useSearchParams()
   currentPath.splice(0, 2, "documents")
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
@@ -69,6 +70,12 @@ export default function FileManager() {
           }}
         />
         <div className="flex items-center gap-3">
+          <Button
+            size="icon"
+            variant="outline"
+            onClick={() => setSearchParams((params) => (params.set("q", "Middle"), params))}>
+            <IconSearch />
+          </Button>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">

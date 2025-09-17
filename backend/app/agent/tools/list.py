@@ -71,9 +71,9 @@ async def list_tool(
         {
             "name": item.name,
             "path": item.path,
-            "document_id": item.document_id,
+            "document_id": item.id,
             "extension": "folder" if item.isFolder else Path(item.path).suffix,
-            "modified_at": item.uploadDate,
+            "modified_at": item.createdAt,
         }
         for item in items
     ]
