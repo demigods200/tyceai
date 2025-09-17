@@ -62,6 +62,13 @@ class IngestionService:
             logger.info(f"Getting document content for document_id {document_id}")
             # Update document status to ingesting
             async with get_db_session() as session:
+                if await self._get_ingestion_status(document_id, session) not in [
+                    IngestionStatus.ingesting,
+                    IngestionStatus.failed,
+                ]:
+                    logger.info(f"Document {document_id} is already ingested")
+                    return
+
                 document_path, document_content = await self.get_document_content(
                     user_id=user_id, session=session, document_id=document_id
                 )
@@ -366,6 +373,14 @@ The summary will be used to help contextualize individual chunks of this documen
             except Exception:
                 logger.error(f"Failed to ingest chunks for document_id {document_id}")
                 raise
+
+    async def _get_ingestion_status(self, document_id: str, session: AsyncSession) -> IngestionStatus:
+        document = await session.scalar(
+            select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
+        )
+        if document is None:
+            raise ValueError(f"Document with ID {document_id} not found")
+        return document.ingestion_status
 
     async def _update_document_status(self, document_id: str, status: IngestionStatus):
         try:
