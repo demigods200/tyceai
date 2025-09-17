@@ -259,7 +259,7 @@ dependencies = [
     { name = "langchain-text-splitters" },
     { name = "langcodes" },
     { name = "litellm" },
-    { name = "logfire", extra = ["celery", "fastapi", "httpx", "sqlalchemy", "system-metrics"] },
+    { name = "logfire", extra = ["aws-lambda", "celery", "fastapi", "httpx", "sqlalchemy", "system-metrics"] },
     { name = "lxml" },
     { name = "markdown" },
     { name = "markdownify" },
@@ -337,7 +337,7 @@ requires-dist = [
     { name = "langchain-text-splitters", specifier = ">=0.3.8" },
     { name = "langcodes", specifier = ">=3.5.0" },
     { name = "litellm", specifier = "~=1.72.4" },
-    { name = "logfire", extras = ["celery", "fastapi", "httpx", "sqlalchemy", "system-metrics"], specifier = ">=4.0.1" },
+    { name = "logfire", extras = ["aws-lambda", "celery", "fastapi", "httpx", "sqlalchemy", "system-metrics"], specifier = ">=4.0.1" },
     { name = "lxml", specifier = ">=5.3.0" },
     { name = "markdown", specifier = ">=3.7" },
     { name = "markdownify", specifier = ">=1.2.0" },
@@ -1913,6 +1913,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+aws-lambda = [
+    { name = "opentelemetry-instrumentation-aws-lambda" },
+]
 celery = [
     { name = "opentelemetry-instrumentation-celery" },
 ]
@@ -2553,6 +2556,20 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/7b/e2/03ff707d881d590c7adaed5e9d1979aed7e5e53fc1ed89035e5ed9f304af/opentelemetry_instrumentation_asgi-0.58b0.tar.gz", hash = "sha256:3ccc0c9c1c8c71e8d9da5945c6dcd9c0c8d147839f208536b7042c6dd98e65c9", size = 25116, upload-time = "2025-09-11T11:42:18.437Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8c/71/a00884c6655387c70070138acbf79a6616ad5d4489680f40708d75b598a7/opentelemetry_instrumentation_asgi-0.58b0-py3-none-any.whl", hash = "sha256:508a6d79e333d648d2afee0e140b6e80eb5d443be183be58e81d9ff88373168a", size = 16798, upload-time = "2025-09-11T11:41:08.105Z" },
+]
+
+[[package]]
+name = "opentelemetry-instrumentation-aws-lambda"
+version = "0.58b0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-instrumentation" },
+    { name = "opentelemetry-propagator-aws-xray" },
+    { name = "opentelemetry-semantic-conventions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/78/e3/5c53bebd52d2e9ad2678c88bb6ab9c7181b05155a5322f4ee6b63029f0f6/opentelemetry_instrumentation_aws_lambda-0.58b0.tar.gz", hash = "sha256:d139de60357081bdd766e7685636dfe5659bd954d5b73b6a782ec371bff565d5", size = 17896, upload-time = "2025-09-11T11:42:21.982Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c8/7d/2139b10a8e091938fc3c3235cd6c58fe40835260bd860c43a09e888dbc0f/opentelemetry_instrumentation_aws_lambda-0.58b0-py3-none-any.whl", hash = "sha256:6ad82aef56eb6a382a1f41158d567de996cf64373739c6b052a89ee94e7be713", size = 12519, upload-time = "2025-09-11T11:41:13.621Z" },
 ]
 
 [[package]]

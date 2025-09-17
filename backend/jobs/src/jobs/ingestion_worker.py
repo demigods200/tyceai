@@ -1,28 +1,29 @@
 import asyncio
 import json
 import logging
-import os
 
 import logfire
 
+_ = logfire.configure(
+    send_to_logfire="if-token-present",
+    service_name="ingestion_worker",
+    code_source=logfire.CodeSource(
+        repository="https://github.com/TyceIO/tyce",
+        revision="main",
+        root_path="/backend",
+    ),
+)
+
+logfire.install_auto_tracing(
+    modules=["app"], min_duration=0.1, check_imported_modules="ignore"
+)
+logger = logging.getLogger()
+logger.addHandler(logfire.LogfireLoggingHandler())
+logger.setLevel(logging.INFO)
+
 
 def handler(event, context):
-    _ = logfire.configure(
-        send_to_logfire="if-token-present",
-        service_name="ingestion_worker",
-        code_source=logfire.CodeSource(
-            repository="https://github.com/TyceIO/tyce",
-            revision="main",
-            root_path="/backend",
-        ),
-    )
 
-    logfire.install_auto_tracing(modules=["app"], min_duration=0.1, check_imported_modules="ignore")
-    logger = logging.getLogger()
-    logger.addHandler(logfire.LogfireLoggingHandler())
-    logger.setLevel(logging.INFO)
-
-    logger.warning(f"PATH PRINTING: {os.environ['PATH']}")
     from app.services.ingestion_service import IngestionService
 
     records = event.get("Records") or []
@@ -58,3 +59,6 @@ def handler(event, context):
         # everything else -> retry this message only
         logger.exception(f"ingestion failed; will retry; doc={doc_id} msg={message_id}")
         return {"batchItemFailures": [{"itemIdentifier": message_id}]}
+
+
+logfire.instrument_aws_lambda(handler)
