@@ -6,11 +6,12 @@ class Resource:
     class App:
         name: str
         stage: str
-
+    class Files:
+        name: str
+        type: str
     class IngestionDLQ:
         type: str
         url: str
-
     class IngestionQueue:
         type: str
         url: str
