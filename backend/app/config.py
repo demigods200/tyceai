@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     # Celery Worker Configuration
     CELERY_WORKER_CONCURRENCY: int = 8
 
+    POPPLER_PATH: str | None = None
+
     class Config:
         case_sensitive = True
         env_file = ".env"

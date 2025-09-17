@@ -17,7 +17,8 @@ export default $config({
       const out: Record<string, string> = {};
       for (const line of text.split(/\r?\n/)) {
         const s = line.trim();
-        if (!s || s.startsWith("#") || !s.includes("=") || s.startsWith("AWS_")) continue;
+        if (!s || s.startsWith("#") || !s.includes("=") || s.startsWith("AWS_"))
+          continue;
         const i = s.indexOf("=");
         const k = s.slice(0, i).trim();
         let v = s.slice(i + 1).trim();
@@ -57,7 +58,10 @@ export default $config({
       python: {
         container: true,
       },
-      environment: { ...fileEnv, PYTHONPYCACHEPREFIX: ".pyc" },
+      environment: {
+        ...fileEnv,
+        PYTHONPYCACHEPREFIX: ".pyc",
+      },
       link: buckets,
       permissions: [
         // KMS for SSE-KMS encrypted objects

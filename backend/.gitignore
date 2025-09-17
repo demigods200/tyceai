@@ -56,4 +56,5 @@ wheels/
 # sst
 __pycache__
 .sst
+sst.pyi
 .venv

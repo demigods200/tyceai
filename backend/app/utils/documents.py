@@ -13,6 +13,8 @@ from pdfminer.high_level import extract_text_to_fp
 from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfWriter
 
+from app.config import settings
+
 logger = logging.getLogger(__name__)
 
 
@@ -90,6 +92,7 @@ def convert_pdf_to_images_bytes(
                 output_file="page",
                 paths_only=True,
                 size=max_size,
+                poppler_path=settings.POPPLER_PATH,
             )
 
             for i, path in enumerate(sorted(paths), 1):
