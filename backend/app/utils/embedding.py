@@ -5,7 +5,7 @@ import time
 import numpy as np
 from litellm import embedding
 
-from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
+from app.utils.constants import EMBEDDING_DIMENSION, MAX_COHERE_BATCH_SIZE
 
 logger = logging.getLogger(__name__)
 
@@ -51,12 +51,10 @@ def embed_with_retry(max_retries: int = 2, base_delay: float = 2.0, **embed_kwar
 
 
 async def embed_with_batching(input: list[str], **kwargs) -> list[np.ndarray]:
-    semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
 
     async def embed_batch(batch: list[str]) -> list[np.ndarray]:
         try:
-            async with semaphore:
-                return embed_with_retry(input=batch, **kwargs)
+            return embed_with_retry(input=batch, **kwargs)
         except Exception:
             raise
 

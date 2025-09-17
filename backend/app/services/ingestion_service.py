@@ -25,7 +25,6 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.constants import INGESTION_MAX_CONCURRENCY
 from app.utils.documents import extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
@@ -298,13 +297,11 @@ The summary will be used to help contextualize individual chunks of this documen
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
             return chunks
-        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
 
         async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():
                 try:
-                    async with semaphore:
-                        chunk_context = await self.get_chunk_context(summary, chunk)
+                    chunk_context = await self.get_chunk_context(summary, chunk)
                     return f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
                 except Exception as e:
                     logger.warning(f"Failed to contextualize chunk: {e}")

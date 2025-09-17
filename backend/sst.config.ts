@@ -46,7 +46,6 @@ export default $config({
       visibilityTimeout: "8 hours",
     });
 
-    // const kmsArn = process.env.KMS_ARN!;
     const buckets = ["dev", "prod"].includes($app.stage)
       ? [sst.aws.Bucket.get("Files", `tyce-${$app.stage}`)]
       : [];
@@ -63,13 +62,6 @@ export default $config({
         PYTHONPYCACHEPREFIX: ".pyc",
       },
       link: buckets,
-      // permissions: [
-      //   // KMS for SSE-KMS encrypted objects
-      //   {
-      //     actions: ["kms:Decrypt", "kms:DescribeKey", "kms:GenerateDataKey"],
-      //     resources: [kmsArn],
-      //   },
-      // ],
       timeout: "15 minutes",
       memory: "1024 MB",
       storage: "1 GB",
