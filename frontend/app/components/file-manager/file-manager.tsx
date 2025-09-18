@@ -59,7 +59,7 @@ export default function FileManager() {
   })
   const [selection, setSelection] = useState<string[]>([])
   const [isSearching, setIsSearching] = useState(Boolean(query))
-  const throttledSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
+  const debouncedSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
@@ -101,7 +101,7 @@ export default function FileManager() {
                   defaultValue={query ?? ""}
                   onBlur={() => setIsSearching(false)}
                   onKeyDown={(e) => e.key === "Escape" && setIsSearching(false)}
-                  onChange={(e) => throttledSetSearchParams({ q: e.currentTarget.value })}
+                  onChange={(e) => debouncedSetSearchParams({ q: e.currentTarget.value })}
                   className="focus:ring-0! focus:ring-offset-0!"
                   autoFocus
                 />
