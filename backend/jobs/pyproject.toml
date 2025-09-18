@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "jobs"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "Lambda/SQS workers"
+dependencies = [
+  "backend",
+  "boto3>=1.36.11",
+  "sst>=0.2.0",
+]
+
+[tool.uv.sources]
+backend = { workspace = true }
+sst = { git = "https://github.com/sst/sst.git", branch = "dev", subdirectory = "sdk/python" }
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jobs"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/jobs/**", "pyproject.toml", "README.md"]

@@ -8,7 +8,7 @@ from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
 from app.db.session import get_db_session
-from app.services.knowledge_base_service import KnowledgeBaseService
+from app.services.ingestion_service import IngestionService
 from app.utils.constants import AVG_CHARS_PER_PAGE, MAX_PDF_ATTACHMENT_PAGES
 from app.utils.documents import extract_images_from_pdf_bytes
 
@@ -43,10 +43,10 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     except ValueError:
         raise ModelRetry("Document ID is not valid. Use a valid Document ID.")
 
-    kb_service = KnowledgeBaseService()
+    ingestion_service = IngestionService()
     try:
         async with get_db_session() as session:
-            document_path, document_bytes = await kb_service.get_document_content(
+            document_path, document_bytes = await ingestion_service.get_document_content(
                 user_id=uuid.UUID(user_id), session=session, document_id=document_id
             )
     except HTTPException as e:
@@ -64,7 +64,7 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
         ]
     else:
         upload_file = UploadFile(file=BytesIO(document_bytes), filename=Path(document_path).name)
-        html_content = await kb_service.file_extraction.extract_html(upload_file)
+        html_content = await ingestion_service.file_extraction.extract_html(upload_file)
 
         # Trim to avoid polluting context
         trim_length = MAX_PDF_ATTACHMENT_PAGES * AVG_CHARS_PER_PAGE
