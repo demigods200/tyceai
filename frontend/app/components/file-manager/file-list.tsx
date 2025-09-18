@@ -14,6 +14,7 @@ import {
   IconFolder,
   IconLoader2,
   IconRefresh,
+  IconSelectAll,
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
@@ -294,6 +295,13 @@ export default function FileList({ path, selection, setSelection }: Props) {
         <div className="flex items-center gap-2 fixed bottom-0 mb-12 left-1/2 -translate-x-1/2 bg-primary text-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all">
           <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => setSelection?.([])}>
             <IconX />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8 hover:text-primary mr-2"
+            onClick={() => setSelection?.(files.map((file) => file.documentId))}>
+            <IconSelectAll />
           </Button>
           {selection.length} item{selection.length > 1 && "s"} selected
           <DeleteConfirmation
