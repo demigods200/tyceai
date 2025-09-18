@@ -1,36 +1,23 @@
-import asyncio
 import io
+import json
 import logging
-import time
 import zipfile
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from textwrap import dedent
-from typing import Any
 from uuid import UUID, uuid4
 
-import numpy as np
-import sentry_sdk
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from jinja2 import Template
-from litellm import embedding
 from openai import OpenAI
-from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel
-from pydantic_ai.direct import model_request
-from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
-from pydantic_ai.models.openai import OpenAIModel
-from pydantic_ai.providers.openai import OpenAIProvider
-from pydantic_ai.settings import ModelSettings
 from sqlalchemy import ColumnElement, asc, case, delete, desc, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
+from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
@@ -45,12 +32,11 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
 from app.services.file_extraction_service import FileExtraction
-from app.utils.clients import create_retrying_client
-from app.utils.constants import EMBEDDING_DIMENSION, INGESTION_MAX_CONCURRENCY, MAX_COHERE_BATCH_SIZE
-from app.utils.documents import all_ancestor_dirs, extract_images, extract_text_from_pdf, image_bytes_to_base64_uri
+from app.utils.documents import all_ancestor_dirs
+from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
-from app.utils.splitter import CustomHTMLSplitter
+from app.utils.sqs import sqs_queue
 
 logging.basicConfig(level=logging.INFO)
 
@@ -82,213 +68,11 @@ class KnowledgeBaseService:
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
-        self.openai_model = OpenAIModel("gpt-4.1-nano", provider=OpenAIProvider(http_client=create_retrying_client()))
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
         return f"{S3Folder.DOCUMENTS.value}/{document_id}{dot_extension}"
-
-    def _embed_with_retry(self, max_retries: int = 2, base_delay: float = 2.0, **embed_kwargs) -> list[np.ndarray]:
-        """
-        Helper method to call litellm embed API with retry logic.
-        Args:
-            max_retries: Maximum number of retry attempts
-            base_delay: Base delay in seconds between retries (will be exponentially increased)
-            **embed_kwargs: Arguments to pass to litellm.embedding()
-        """
-        # TODO we should have a "retry" queue later for retry ingestion jobs
-        last_exception = None
-
-        for attempt in range(max_retries + 1):
-            try:
-                response = embedding(
-                    model="cohere/embed-v4.0",
-                    encoding_format="float",
-                    dimensions=EMBEDDING_DIMENSION,
-                    timeout=10,  # seconds
-                    **embed_kwargs,
-                )
-                return [np.array(item["embedding"]) for item in response["data"]]
-            except Exception as e:
-                last_exception = e
-
-                if attempt < max_retries:
-                    # Calculate delay with exponential backoff
-                    delay = base_delay * (2**attempt)
-                    logger.warning(
-                        f"LiteLLM embedding API failed (attempt {attempt + 1}/{max_retries + 1}): {e}. "
-                        + f"Retrying in {delay} seconds..."
-                    )
-                    time.sleep(delay)
-                else:
-                    logger.error(f"LiteLLM embedding API failed after {max_retries + 1} attempts: {e}", exc_info=True)
-
-        raise Exception(f"LiteLLM embedding API failed after {max_retries + 1} attempts. Last error: {last_exception}")
-
-    async def _embed_with_batching(self, input: list[str], **kwargs) -> list[np.ndarray]:
-        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
-
-        async def embed_batch(batch: list[str]) -> list[np.ndarray]:
-            try:
-                async with semaphore:
-                    return self._embed_with_retry(input=batch, **kwargs)
-            except Exception:
-                raise
-
-        n_batches = int(np.ceil(len(input) / MAX_COHERE_BATCH_SIZE))
-        batches = [batch.tolist() for batch in np.array_split(input, n_batches)]
-        tasks = [embed_batch(batch) for batch in batches]
-        results = await asyncio.gather(*tasks)
-        return [embedding for embeddings in results for embedding in embeddings]
-
-    async def _generate_document_summary(self, content: str, filename: str) -> str:
-        SUMMARY_PROMPT = dedent(
-            f"""
-        You are analyzing a document titled '{filename}'.
-        <document_content>
-        {content}
-        </document_content>
-
-        Your task is to create a comprehensive summary that includes:
-        1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
-        2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if there is no structure.
-
-        The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.
-        """
-        )
-
-        try:
-            user_request = ModelRequest.user_text_prompt(SUMMARY_PROMPT)
-            user_request.instructions = (
-                "You are a document analysis assistant. Create comprehensive yet concise summaries."
-            )
-
-            response = await model_request(
-                model=self.openai_model,
-                messages=[user_request],
-                model_settings=ModelSettings(
-                    max_tokens=2000,
-                    temperature=0.3,
-                ),
-            )
-            summary = response.parts[0].content
-            return summary
-
-        except Exception as e:
-            logger.error(f"Failed to generate summary for {filename}: {e}")
-            # Return a fallback summary if generation fails
-            return f"Document: {filename}\n\nContent summary unavailable due to processing error."
-
-    async def _generate_pdf_summary(self, file: UploadFile) -> str:
-        """
-        Generate a document summary for PDF using binary content with pydantic-ai.
-
-        Args:
-            file: PDF file to analyze
-
-        Returns:
-            Summary string with table of contents
-        """
-        try:
-            file.file.seek(0)
-            pdf_content = await file.read()
-            file.file.seek(0)  # Reset for future use
-
-            prompt_text = dedent(
-                f"""You are analyzing a PDF document titled '{file.filename}'.
-
-Your task is to create a comprehensive summary that includes:
-1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
-2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if it's a single page document for example.
-
-The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes."""
-            )
-
-            user_request = ModelRequest(
-                parts=[
-                    UserPromptPart(
-                        content=[prompt_text, BinaryContent(data=pdf_content, media_type="application/pdf")]
-                    ),
-                ],
-            )
-
-            response = await model_request(
-                model=self.openai_model,
-                messages=[user_request],
-                model_settings=ModelSettings(
-                    max_tokens=2000,
-                    temperature=0.3,
-                ),
-            )
-
-            summary = response.parts[0].content
-            return summary
-
-        except Exception as e:
-            logger.error(f"Failed to generate PDF summary for {file.filename}: {e}")
-            # Return a fallback summary if generation fails
-            return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
-
-    async def get_chunk_context(self, doc_summary: str, chunk: str) -> str:
-        """
-        Situate a chunk within the context of the document summary for better retrieval.
-        Uses document summary instead of full document content for efficiency.
-        """
-        prompt = dedent(
-            f"""<document_summary>
-{doc_summary}
-</document_summary>
-
-<chunk>
-{chunk}
-</chunk>
-
-Please give a short succinct context to situate this chunk within the overall document for the purposes of improving search retrieval of the chunk. Try to keep as much of the meaning of the original chunk as possible, as well as the keywords used in the original chunk. Also include the "location" of the chunk in the original document in the beginning of the context, such as the page number or section/chapter name wrt table of contents of the document_summary if it exists.
-Answer only with the succinct content and nothing else. Don't mention the word 'chunk', just return the context."""
-        )
-
-        try:
-            user_request = ModelRequest.user_text_prompt(prompt)
-            user_request.instructions = (
-                "You are a document analysis assistant. Provide concise contextual descriptions."
-            )
-
-            response = await model_request(
-                model=self.openai_model,
-                messages=[user_request],
-                model_settings=ModelSettings(
-                    max_tokens=1000,
-                    temperature=0.3,
-                ),
-            )
-            return response.parts[0].content.strip()
-
-        except Exception as e:
-            logger.error(f"Failed to situate context for chunk: {e}")
-            # Return the original chunk if contextualization fails
-            return chunk
-
-    async def _contextualize_chunks(self, chunks: list[str], summary: str | None) -> list[str]:
-        """Apply contextual retrieval to chunks if summary is available."""
-        if not summary:
-            return chunks
-        semaphore = asyncio.Semaphore(INGESTION_MAX_CONCURRENCY)
-
-        async def contextualize_chunk(chunk: str) -> str:
-            if chunk and chunk.strip():
-                try:
-                    async with semaphore:
-                        chunk_context = await self.get_chunk_context(summary, chunk)
-                    return f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
-                except Exception as e:
-                    logger.warning(f"Failed to contextualize chunk: {e}")
-                    return chunk
-            else:
-                return chunk
-
-        contextualized_chunks = await asyncio.gather(*[contextualize_chunk(chunk) for chunk in chunks])
-        return contextualized_chunks
 
     async def upload_and_ingest_document(
         self,
@@ -369,13 +153,22 @@ Answer only with the succinct content and nothing else. Don't mention the word '
                     logger.error(f"Failed to delete S3 object after DB error: {delete_err}", exc_info=True)
                 raise
 
-            # 3. Schedule ingestion with a short delay, it will start Celery task
-            from background.tasks.document_ingestion import ingest_document_task
+                # If we reach here, both operations succeeded - transaction will auto-commit
 
-            ingest_document_task.apply_async(
-                args=(fixed_document_id, user_id), countdown=2, task_id=f"{s3_key}-ingestion"
+            # 3. Only after both DB and S3 operations succeed, schedule the background job
+            message_body = json.dumps(
+                {
+                    "document_id": str(document.id),
+                    "user_id": str(user_id),
+                }
             )
+            logger.info("Sending SQS message: %s", message_body)
+            response = sqs_queue.send_message(
+                MessageBody=message_body,
+            )
+            logger.info("Ingestion queued! Message ID: %s", response["MessageId"])
             return document  # Return the user-facing path
+
         except HTTPException:
             raise
         except Exception as e:
@@ -449,136 +242,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
             is_folder=False,
             virtual_path=virtual_path,
         )
-
-    async def _save_chunks(
-        self,
-        document_id: str,
-        contents: list[str],
-        embeddings: list[np.ndarray],
-        summary: str | None = None,
-        html_contents: list[str] | None = None,
-    ) -> None:
-        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
-        async with get_db_session() as session:
-            try:
-                # Delete existing chunks for this document
-                await session.execute(delete(Chunk).where(Chunk.knowledge_base_document_id == document_id))
-
-                if contents and embeddings:
-                    chunk_rows = []
-                    for i, (content_chunk, embedding_chunk) in enumerate(zip(contents, embeddings)):
-                        # Compute FTS for each chunk if content exists
-                        fts_value = None
-                        if content_chunk:
-                            fts_result = await session.execute(
-                                text("SELECT to_tsvector('english', :content)"), {"content": content_chunk}
-                            )
-                            fts_value = fts_result.scalar()
-
-                        html_content_chunk = html_contents[i] if html_contents else None
-
-                        chunk_rows.append(
-                            {
-                                "knowledge_base_document_id": document_id,
-                                "content": content_chunk,
-                                "html_content": html_content_chunk,
-                                "fts": fts_value,
-                                "embedding": embedding_chunk,
-                                "chunk_index": i,
-                            }
-                        )
-
-                    await session.execute(insert(Chunk).values(chunk_rows))
-
-                # Update document status to success and save summary if provided
-                update_values: dict[str, Any] = {"ingestion_status": IngestionStatus.success}
-                if summary is not None:
-                    update_values["summary"] = summary
-
-                await session.execute(
-                    update(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(**update_values)
-                )
-            except Exception:
-                logger.error(f"Failed to ingest chunks for document_id {document_id}")
-                raise
-
-    async def ingest_document(self, document_id: str, user_id: str) -> None:
-        """Process and ingest a document into the knowledge base architecture.
-        The document metadata should already exist in the database."""
-
-        try:
-            logger.info(f"Getting document content for document_id {document_id}")
-            # Update document status to ingesting
-            async with get_db_session() as session:
-                document_path, document_content = await self.get_document_content(
-                    user_id=user_id, session=session, document_id=document_id
-                )
-                filename = Path(document_path).name
-                file = UploadFile(filename=filename, file=BytesIO(document_content))
-
-                file_ext = Path(filename).suffix.lower()
-                await session.execute(
-                    update(KnowledgeBaseDocumentNew)
-                    .where(KnowledgeBaseDocumentNew.id == document_id)
-                    .values(ingestion_status=IngestionStatus.ingesting)
-                )
-
-            logger.info(f"Processing document {document_id}")
-            summary = None
-            if file_ext == ".pdf":  # as images and extracted text
-                extracted_contents = await extract_images(file)
-                base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-
-                splitted_chunks = []
-                # TODO: use LLM api to extract text from PDF because text extraction doesn't work for scanned PDFs
-                for i in range(len(extracted_contents)):
-                    page_text = await extract_text_from_pdf(file, page_numbers=[i])
-                    splitted_chunks.append(page_text)
-
-                summary = await self._generate_pdf_summary(file)
-                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = await self._embed_with_batching(input=base64_uris, input_type="image")
-            elif file_ext == f".{TyceFile.Document}":
-                extracted_html = await self.file_extraction.extract_html(file)
-                extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
-
-                html_splitter = CustomHTMLSplitter(min_chunk_size=500)
-                html_chunks = html_splitter.split(extracted_html)
-                html_chunks = html_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-
-                # convert HTML chunks to markdown for embedding and for re-ranking later
-                markdown_chunks: list[str] = []
-                for html_chunk in html_chunks:
-                    markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
-                    markdown_chunks.append(markdown_chunk)
-
-                contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
-                embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
-            else:  # as markdown
-                extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
-                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
-                splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-                splitted_chunks = splitted_chunks[:MAX_COHERE_BATCH_SIZE]  # TODO: remove this to allow all chunks
-
-                summary = await self._generate_document_summary(extracted_markdown, file.filename)
-                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = await self._embed_with_batching(input=contextualized_chunks, input_type="search_document")
-
-            html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
-            logger.info(f"Saving chunks for document {document_id}")
-            await self._save_chunks(document_id, contextualized_chunks, embeddings, summary, html_chunks_to_save)
-
-        except Exception as e:
-            await self._update_document_status(document_id, IngestionStatus.failed)
-            logger.error(f"Failed to ingest document {document_id}: {e}")
-            # Document has been deleted by the user, so we can ignore the ForeignKeyViolation
-            if isinstance(e, IntegrityError) and isinstance(e.orig, ForeignKeyViolation):
-                logger.warning(f"Document {document_id} does not exist")
-                return
-            sentry_sdk.capture_exception(e)
-            raise
 
     async def _update_document_status(self, document_id: str, status: IngestionStatus):
         try:
@@ -782,33 +445,6 @@ Answer only with the succinct content and nothing else. Don't mention the word '
         )
         await session.execute(update_stmt)
 
-    async def get_document_content(
-        self, user_id: UUID, session: AsyncSession, document_id: str
-    ) -> tuple[str, bytes | None]:
-        """Get document name and content bytes by document ID."""
-        query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.id == document_id,
-            KnowledgeBaseDocumentNew.user_id == user_id,
-            KnowledgeBaseDocumentNew.is_folder == False,
-        )
-        document = await session.scalar(query)
-
-        if not document:
-            raise HTTPException(status_code=404, detail="Document not found or you don't have access to it")
-
-        document_path = document.virtual_path
-        document_bytes = None
-        if document.s3_key:
-            try:
-                s3_object = bucket.Object(document.s3_key)
-                file_response = s3_object.get()
-                document_bytes = file_response["Body"].read()
-            except Exception as e:
-                logger.error(f"Error fetching document content for {document_id}: {e}")
-                raise HTTPException(status_code=500, detail=f"Failed to fetch document content: {e}")
-
-        return document_path, document_bytes
-
     async def _llm_rerank_documents(
         self, documents: list[dict], query_text: str
     ) -> list[KnowledgeBaseDocumentResponse]:
@@ -847,7 +483,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         prompt = prompt_template.render(
             documents=documents,
             query=query_text,
-            num_chunk_sentences=self.file_extraction.num_chunk_sentences,
+            num_chunk_sentences=self.file_extraction.num_chunk_sentences,  # Move this to constants to remove FileExtraction as a dependency
         )
 
         # TODO: restrict the context window size
@@ -991,7 +627,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         3) Rerank documents with LLM using chunks and document summaries
         """
         try:
-            query_embedding = self._embed_with_retry(input=[query.query_text], input_type="search_query")[0]
+            query_embedding = embed_with_retry(input=[query.query_text], input_type="search_query")[0]
         except Exception as e:
             logger.error(f"Failed to embed search query: {e}", exc_info=True)
             raise HTTPException(

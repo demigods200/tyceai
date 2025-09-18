@@ -52,3 +52,9 @@ wheels/
 .installed.cfg
 *.egg
 .env
+
+# sst
+__pycache__
+.sst
+sst.pyi
+.venv
