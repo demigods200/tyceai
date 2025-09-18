@@ -33,6 +33,12 @@ To stop docker containers and delete named volumes, run with `-v` flag:
 docker compose down -v
 ```
 
+To run the ingestion service, use SST:
+```bash
+npx sst dev --stage=<your-name>
+```
+from inside the `backend` directory.
+
 To listen to Stripe webhook events:
 ```bash
 stripe listen --forward-to localhost:8000/stripe/webhook
