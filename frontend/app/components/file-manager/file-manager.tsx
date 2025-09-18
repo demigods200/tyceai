@@ -3,6 +3,7 @@ import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
 import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
+import { Portal } from "@radix-ui/react-portal"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -18,7 +19,6 @@ import {
   IconSearch,
 } from "@tabler/icons-react"
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
-import { createPortal } from "react-dom"
 import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
@@ -46,14 +46,17 @@ export default function FileManager() {
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
-  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
+    currentPath,
+    query ?? "",
+  )
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
-      const documentMeta = await uploadToKnowledgeBase(file, currentPath.join("/"))
-      await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
+      const documentMeta = await uploadToKnowledgeBase(file, query ? "" : currentPath.join("/"))
+      await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
       openById(documentMeta.id)
     },
   })
@@ -197,9 +200,8 @@ export default function FileManager() {
             </PopoverContent>
           </Popover>
         </div>
-        {showGoogleDrive &&
-          !isServer &&
-          createPortal(
+        {showGoogleDrive && !isServer && (
+          <Portal key="dialog-picker">
             <GoogleDrivePicker
               title="Select File/Folder to Import"
               token={token}
@@ -211,17 +213,16 @@ export default function FileManager() {
                 const filesToImport = files.map((file) => ({
                   file_id: file.id,
                   file_name: file.name,
-                  file_path: currentPath.join("/"),
+                  file_path: query ? "documents" : currentPath.join("/"),
                   mime_type: file.mimeType,
                 }))
                 await apiClient.post("google/files/import", { json: filesToImport })
                 await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
-                await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
+                await queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : currentPath] })
               }}
-            />,
-            document.body,
-            "drive-dialog",
-          )}
+            />
+          </Portal>
+        )}
       </header>
 
       <FileList path={currentPath} selection={selection} setSelection={setSelection} />
