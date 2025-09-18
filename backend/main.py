@@ -2,6 +2,15 @@ from logging import basicConfig
 
 import logfire
 
+logfire.install_auto_tracing(modules=["app"], min_duration=0.1)  # 'app' needs to be imported after  auto tracing
+
+from app.config import settings
+from app.db.session import engine
+from app.server import app
+
+log_level = "DEBUG" if settings.ENVIRONMENT == "local" else "WARN"
+basicConfig(handlers=[logfire.LogfireLoggingHandler()], level=log_level)
+
 _ = logfire.configure(
     send_to_logfire="if-token-present",
     service_name="backend",
@@ -10,17 +19,8 @@ _ = logfire.configure(
         revision="main",
         root_path="/backend",
     ),
+    scrubbing=settings.ENVIRONMENT == "prod",
 )
-
-
-logfire.install_auto_tracing(modules=["app"], min_duration=0.1)
-
-from app.config import settings
-from app.db.session import engine
-from app.server import app
-
-log_level = "DEBUG" if settings.ENVIRONMENT == "local" else "WARN"
-basicConfig(handlers=[logfire.LogfireLoggingHandler()], level=log_level)
 
 _ = logfire.instrument_fastapi(app)
 logfire.instrument_sqlalchemy(engine)
