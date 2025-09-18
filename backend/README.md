@@ -11,10 +11,11 @@ This is the backend API for the Tyce project built with FastAPI.
 ## Installation
 0. (ON MACOS ONLY!) install poppler for `pdf2image` package: `brew install poppler`
 1. Install uv (if not already installed) by following the instructions [here](https://github.com/astral-sh/uv#installation).
-2. Install the dependencies:
+2. Install sst `npm i sst`
+3. Install the dependencies:
    `uv venv` (and activate the environment)
-3. [Install Stripe CLI](https://docs.stripe.com/stripe-cli#install), login into Stripe and get a STRIPE_WEBHOOK_KEY for local development to put into `.env` file by running `stripe listen --forward-to localhost:8000/stripe/webhook`. You can test trigger events with `stripe trigger invoice.paid`.
-4. Create a `.env` file by copying `.env.example` and filling in the values.
+4. [Install Stripe CLI](https://docs.stripe.com/stripe-cli#install), login into Stripe and get a STRIPE_WEBHOOK_KEY for local development to put into `.env` file by running `stripe listen --forward-to localhost:8000/stripe/webhook`. You can test trigger events with `stripe trigger invoice.paid`.
+5. Create a `.env` file by copying `.env.example` and filling in the values.
 
 ## Running locally
 
@@ -25,6 +26,13 @@ This is the backend API for the Tyce project built with FastAPI.
 
 1. `docker build -t tyce-backend .`
 2. `docker run -p 8000:8000 --env-file .env tyce-backend`
+
+## Running ingestion with SST
+1. Add AWS secrets to `.env`.
+2. Run `npx sst dev --stage=<your-name>`.
+3. Once the `.sst` dir has been made, you can specify the default stage in `.sst/stage`.
+4. For deployment, change the .env values in backend to match the production values, and run `npx sst deploy --stage=<stage>`.
+5. Run `npx sst refresh --stage=<stage>` to sync the stack with the cloud provider, in case another user has made changes to the stack.
 
 ## Poetry Commands
 
