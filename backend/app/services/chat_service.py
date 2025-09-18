@@ -2,7 +2,6 @@ import io
 import logging
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, Callable
@@ -12,7 +11,7 @@ from fastapi import HTTPException, UploadFile, status
 from jinja2 import Template
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ImageUrl, ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -384,7 +383,9 @@ DO NOT use any HTML in your response!
             )
 
     @staticmethod
-    def prepare_user_message(chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
+    def prepare_user_message(
+        chat_request: UserMessage, context: UserContent, toolset_choice: list[str] | None = None
+    ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
         user_contents.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
 
@@ -406,6 +407,15 @@ DO NOT use any HTML in your response!
                 root_tag="selection_from_document",
             )
             user_contents.append(inline_context)
+
+        if toolset_choice:
+            tool_instructions = ""
+            for tool in toolset_choice:
+                tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
+            tool_instructions += "Do NOT stop before making a tool call."
+            user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
+        logger.info(user_contents)
+
         return user_contents
 
     def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):

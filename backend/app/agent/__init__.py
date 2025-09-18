@@ -26,7 +26,7 @@ agent = Agent(
 def pick_toolset(ctx: RunContext[Dependencies]) -> AbstractToolset[Dependencies]:
     toolsets: list[AbstractToolset[Dependencies]] = []
 
-    if "edit" in ctx.deps.toolsets:
+    if "edit" in ctx.deps.toolset_choice:
         toolsets.append(edit_toolset)
 
     base = CombinedToolset(toolsets)
@@ -78,19 +78,12 @@ def manual_mode_prompt(ctx: RunContext[Dependencies]) -> str:
         - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
     """
     )
-    if ctx.deps.toolsets:
-        prompt += dedent(
-            f"""
-            - You **MUST** make **EXACT** one call to a {"".join(ctx.deps.toolsets)}_tool.
-            - Do NOT stop before making a tool call.
-            """
-        ).strip()
     return prompt.strip()
 
 
 @agent.instructions
 def edit_prompt(ctx: RunContext[Dependencies]) -> str:
-    if "edit" not in ctx.deps.toolsets:
+    if "edit" not in ctx.deps.toolset_choice:
         return ""
     return EDIT_SYS_PROMPT
 
