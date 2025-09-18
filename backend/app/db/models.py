@@ -164,7 +164,9 @@ class Chat(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     name: Mapped[str] = mapped_column(default="")
-    messages: Mapped[list["Message"]] = relationship("Message", back_populates="chat", cascade="all, delete")
+    messages: Mapped[list["Message"]] = relationship(
+        "Message", back_populates="chat", cascade="all, delete", order_by=lambda: (Message.created_at, Message.id)
+    )
     user_id: Mapped[UUID] = mapped_column(nullable=False)
 
 
