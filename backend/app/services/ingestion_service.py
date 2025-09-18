@@ -63,10 +63,10 @@ class IngestionService:
             # Update document status to ingesting
             async with get_db_session() as session:
                 if await self._get_ingestion_status(document_id, session) not in [
-                    IngestionStatus.ingesting,
+                    IngestionStatus.pending,
                     IngestionStatus.failed,
                 ]:
-                    logger.info(f"Document {document_id} is already ingested")
+                    logger.info(f"Document {document_id} is already ingested.")
                     return
 
                 document_path, document_content = await self.get_document_content(
