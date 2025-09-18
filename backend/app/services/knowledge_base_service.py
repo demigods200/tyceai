@@ -1161,9 +1161,6 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         if limit is not None:
             stmt = stmt.limit(limit)
 
-        logger.warning("")
-        logger.warning(str(stmt))
-        logger.warning("")
         result = await session.execute(stmt)
         documents_orm = list(result.scalars().all())
 

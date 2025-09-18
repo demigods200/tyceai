@@ -6,6 +6,7 @@ import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
+  IconChevronLeft,
   IconChevronsRight,
   IconCloud,
   IconDots,
@@ -18,14 +19,16 @@ import {
 } from "@tabler/icons-react"
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
 import { createPortal } from "react-dom"
-import { useLocation, useNavigate, useSearchParams } from "react-router"
+import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import apiClient from "@/lib/ky"
+import { cn } from "@/lib/utils"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
+import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import FileList from "./file-list"
 import ImportProgress from "./import-progress"
@@ -37,6 +40,7 @@ export default function FileManager() {
   const queryClient = useQueryClient()
   const currentPath = decodeURI(pathname).split("/")
   const [searchParams, setSearchParams] = useSearchParams()
+  const query = searchParams.get("q")
   currentPath.splice(0, 2, "documents")
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
@@ -53,29 +57,66 @@ export default function FileManager() {
     },
   })
   const [selection, setSelection] = useState<string[]>([])
+  const [isSearching, setIsSearching] = useState(Boolean(query))
+  const [searchQuery, setSearchQuery] = useState("")
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
       {/* Top Navigation Bar */}
       <header className="flex items-center justify-between">
-        <Breadcrumbs
-          path={currentPath}
-          setPath={(path) => {
-            if (path.length > 1) {
-              navigate("/files/" + path.slice(1).join("/"))
-            } else {
-              navigate("/files")
-            }
-            setSelection([])
-          }}
-        />
+        {query ? (
+          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="[&>svg]:size-6 size-8"
+              onClick={() => {
+                setIsSearching(false)
+                setSearchQuery("")
+                setSearchParams((params) => (params.delete("q"), params))
+              }}>
+              <IconChevronLeft />
+            </Button>
+            Search Results
+          </div>
+        ) : (
+          <Breadcrumbs
+            path={currentPath}
+            setPath={(path) => {
+              if (path.length > 1) {
+                navigate("/files/" + path.slice(1).join("/"))
+              } else {
+                navigate("/files")
+              }
+              setSelection([])
+            }}
+          />
+        )}
         <div className="flex items-center gap-3">
-          <Button
-            size="icon"
-            variant="outline"
-            onClick={() => setSearchParams((params) => (params.set("q", "Middle"), params))}>
-            <IconSearch />
-          </Button>
+          <div className={cn("relative transition-[width]", isSearching ? "w-60" : "w-10")}>
+            <Form method="get">
+              <Input
+                name="q"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.currentTarget.value)}
+                className={cn(!isSearching && "hidden")}
+              />
+              <Button
+                variant={isSearching ? "ghost" : "outline"}
+                className={cn(
+                  "absolute top-1/2 -translate-y-1/2 [&>svg]:size-5 p-2",
+                  isSearching ? "size-8 right-1" : "size-10 right-0",
+                )}
+                onClick={(e) => {
+                  if (!isSearching) {
+                    e.preventDefault()
+                    setIsSearching(true)
+                  }
+                }}>
+                <IconSearch />
+              </Button>
+            </Form>
+          </div>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">

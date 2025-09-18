@@ -153,7 +153,10 @@ export default function FileList({ path, selection, setSelection }: Props) {
             files.length === 0 &&
             !isDragActive &&
             (query ? (
-              <div className="flex items-center justify-center h-full">Can't find "{query}"</div>
+              <div className="flex flex-col gap-2 items-center justify-center h-full">
+                <p className="text-xl font-bold">No matching results</p>
+                <p>Try another search query</p>
+              </div>
             ) : (
               <div className="flex flex-col gap-2 items-center justify-center min-h-full">
                 <IconCloudUpload />
