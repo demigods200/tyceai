@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
 import useTabs from "@/hooks/use-tabs"
@@ -25,6 +25,7 @@ import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
+import { debounce } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
@@ -58,7 +59,7 @@ export default function FileManager() {
   })
   const [selection, setSelection] = useState<string[]>([])
   const [isSearching, setIsSearching] = useState(Boolean(query))
-  const [searchQuery, setSearchQuery] = useState("")
+  const throttledSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
@@ -72,7 +73,6 @@ export default function FileManager() {
               className="[&>svg]:size-6 size-8"
               onClick={() => {
                 setIsSearching(false)
-                setSearchQuery("")
                 setSearchParams((params) => (params.delete("q"), params))
               }}>
               <IconChevronLeft />
@@ -95,12 +95,17 @@ export default function FileManager() {
         <div className="flex items-center gap-3">
           <div className={cn("relative transition-[width]", isSearching ? "w-60" : "w-10")}>
             <Form method="get">
-              <Input
-                name="q"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.currentTarget.value)}
-                className={cn(!isSearching && "hidden")}
-              />
+              {isSearching && (
+                <Input
+                  name="q"
+                  defaultValue={query ?? ""}
+                  onBlur={() => setIsSearching(false)}
+                  onKeyDown={(e) => e.key === "Escape" && setIsSearching(false)}
+                  onChange={(e) => throttledSetSearchParams({ q: e.currentTarget.value })}
+                  className="focus:ring-0! focus:ring-offset-0!"
+                  autoFocus
+                />
+              )}
               <Button
                 variant={isSearching ? "ghost" : "outline"}
                 className={cn(
@@ -133,7 +138,7 @@ export default function FileManager() {
                   title=""
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], currentPath)}
+                  onChange={(e) => handleFileUpload(e.target.files ?? [], query ? [] : currentPath)}
                 />
                 <IconFolder />
                 Upload Folder
@@ -144,7 +149,7 @@ export default function FileManager() {
                   data-testid="upload-file"
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], currentPath)}
+                  onChange={(e) => handleFileUpload(e.target.files ?? [], query ? [] : currentPath)}
                   multiple
                   accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                 />

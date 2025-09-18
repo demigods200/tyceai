@@ -202,7 +202,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                       }
                       if (file.isFolder) {
                         setSelection?.([])
-                        navigate("/files/" + path.slice(1).concat([file.name]).join("/"))
+                        navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {

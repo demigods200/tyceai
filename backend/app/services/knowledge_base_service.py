@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import re
 import zipfile
 from datetime import datetime
 from io import BytesIO
@@ -752,12 +753,14 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
         if path:
-            stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{Path(path)}/"))
+            stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
             if depth:
                 depth += path.count("/")
 
         if query:
-            stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"[^/]*{query}[^/]*/?$", "i"))
+            stmt = stmt.where(
+                KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"[^/]*{re.escape(query)}[^/]*/?$", "i")
+            )
 
         if not include_folders:
             stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)

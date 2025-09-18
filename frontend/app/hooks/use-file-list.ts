@@ -130,8 +130,8 @@ export function useFileList({
   })
 
   useEffect(() => {
-    queryClient.setQueryData(["files", path], sorter(sort))
-  }, [sort])
+    queryClient.setQueryData(["files", path, query], sorter(sort))
+  }, [sort, query])
 
   return {
     files: data ?? [],
