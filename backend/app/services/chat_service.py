@@ -421,7 +421,6 @@ DO NOT use any HTML in your response!
                 tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
-        logger.info(user_contents)
 
         return user_contents
 
