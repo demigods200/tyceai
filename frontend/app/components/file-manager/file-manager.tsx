@@ -42,7 +42,7 @@ export default function FileManager() {
   const currentPath = decodeURI(pathname).split("/")
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get("q")
-  currentPath.splice(0, 2, "documents")
+  currentPath.splice(0, 2, S3Folder.DOCUMENTS)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
@@ -213,7 +213,7 @@ export default function FileManager() {
                 const filesToImport = files.map((file) => ({
                   file_id: file.id,
                   file_name: file.name,
-                  file_path: query ? "documents" : currentPath.join("/"),
+                  file_path: query ? S3Folder.DOCUMENTS : currentPath.join("/"),
                   mime_type: file.mimeType,
                 }))
                 await apiClient.post("google/files/import", { json: filesToImport })

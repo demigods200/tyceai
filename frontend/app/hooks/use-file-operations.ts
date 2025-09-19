@@ -1,4 +1,9 @@
-import { createKnowledgeBaseFolder, createKnowledgeBaseFolderTree, uploadToKnowledgeBase } from "@/services/allServices"
+import {
+  createKnowledgeBaseFolder,
+  createKnowledgeBaseFolderTree,
+  S3Folder,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
@@ -15,7 +20,7 @@ export function useFileOperations(path: string[], query?: string) {
     if (name.includes("/") || name.includes("\\")) {
       throw new Error(`Folder name cannot contain "/" or "\\"`)
     }
-    let fullPath = query ? ["documents", name].join("/") : [...path, name].join("/")
+    let fullPath = query ? [S3Folder.DOCUMENTS, name].join("/") : [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
     queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : path] })
   }

@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import { useFileList } from "@/hooks/use-file-list"
+import { S3Folder } from "@/services/allServices"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
   IconArrowDown,
@@ -35,7 +36,7 @@ type Props = {
 
 export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
-  const [currentPath, setCurrentPath] = useState(["documents"])
+  const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [query, setQuery] = useState("")
   const [debouncedQuery, setDebouncedQuery] = useState("")
@@ -52,7 +53,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFiles([])
-      setCurrentPath(["documents"])
+      setCurrentPath([S3Folder.DOCUMENTS])
     }
     props.onOpenChange?.(open)
   }
@@ -62,7 +63,13 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
       <DialogContent className="max-w-5/6 lg:max-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
         <div className="px-6">
           <DialogHeader>
-            <Breadcrumbs path={currentPath} setPath={setCurrentPath} maxCrumbs={4} />
+            {debouncedQuery ? (
+              <DialogTitle className="text-base font-semibold text-[#333333] capitalize py-1.5">
+                Search Results
+              </DialogTitle>
+            ) : (
+              <Breadcrumbs path={currentPath} setPath={setCurrentPath} maxCrumbs={4} />
+            )}
           </DialogHeader>
         </div>
         <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
@@ -285,7 +292,7 @@ function Breadcrumbs({
   maxCrumbs: number
 }) {
   return (
-    <DialogTitle className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
+    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize">
       <Button
         size="sm"
         variant="link"

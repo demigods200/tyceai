@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { listDocumentsByPath } from "@/services/allServices"
+import { listDocumentsByPath, S3Folder } from "@/services/allServices"
 import type { FileListResponse, ImportProgress, S3File } from "@/types/s3"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
@@ -72,7 +72,7 @@ export function useFileList({
         const response = await apiClient
           .get("kb-document/list", {
             searchParams: {
-              path: !query ? fullPath : "documents",
+              path: !query ? fullPath : S3Folder.DOCUMENTS,
               include_folders: true,
               query,
               depth: !query ? 1 : 0,
