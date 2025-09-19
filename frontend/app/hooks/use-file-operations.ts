@@ -12,7 +12,7 @@ import { toast } from "sonner"
 
 import apiClient from "@/lib/ky"
 
-export function useFileOperations(path: string[], query?: string) {
+export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
   const queryClient = useQueryClient()
 
