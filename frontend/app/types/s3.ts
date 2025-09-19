@@ -44,18 +44,20 @@ export type DocumentItem = {
   last_opened_at: string | null
 }
 
-export type ListByPathItem = {
+export type FileResponse = {
+  id: string // UUID for files and folders
   name: string
   path: string
-  document_id: string // UUID for files and folders
-  uploadDate: string | null // ISO string or null for folders
   size: number
   isFolder: boolean
   isIngested: boolean | null // True/False for files, None for folders
+  createdAt: string | null // ISO string or null for folders
+  updatedAt: string | null // ISO string or null for folders
+  lastOpenedAt: string | null // ISO string or null for folders
 }
 
-export type ListByPathResponse = {
-  documents: ListByPathItem[]
+export type FileListResponse = {
+  documents: FileResponse[]
 }
 
 export type CreateFolderResponse = {

@@ -341,6 +341,7 @@ export default function TopMenu() {
         open={open}
         onOpenChange={setOpen}
         convertDocx
+        selectionMode="files"
         onPick={(selectedFiles) => {
           const documentId = selectedFiles.at(0)
           if (documentId) {

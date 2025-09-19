@@ -68,7 +68,7 @@ class BulkDocumentOperationRequest(BaseModel):
 
 
 class ListDocumentsResponse(BaseModel):
-    documents: list[DocumentListItemResponse]
+    documents: list["FileResponse"]
 
 
 class DownloadDocumentRequest(BaseModel):
@@ -111,17 +111,19 @@ class RenameDocumentResponse(BaseModel):
     new_virtual_path: str
 
 
-class ListByPathItemResponse(BaseModel):
+class FileResponse(BaseModel):
+    id: str  # UUID str for files and folders
     name: str
     path: str
-    document_id: str  # UUID str for files and folders
-    uploadDate: str | None  # ISO string or None for folders, this is last updated date actually
     size: int
     isFolder: bool
     isIngested: bool | None  # True/False for files, None for folders
+    createdAt: datetime | None  # ISO string or None for folders, this is last updated date actually
+    updatedAt: datetime | None
+    lastOpenedAt: datetime | None
 
 
 class ListByPathResponse(BaseModel):
     """Response model for the list-by-path endpoint."""
 
-    documents: list[ListByPathItemResponse]
+    documents: list[FileResponse]

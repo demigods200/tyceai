@@ -74,6 +74,7 @@ export default function useTabs() {
   }
 
   function updateSearch(documentId: string | undefined, params: URLSearchParams, switchMode: boolean) {
+    params.delete("q")
     if (!params.get("mode")) {
       params.set("mode", "editor")
     } else if (params.get("mode") === "chat" && switchMode) {
