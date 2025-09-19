@@ -226,6 +226,9 @@ async def send_message(
         list[Literal["search", "edit"]], Query(alias="toolset_choice", default_factory=list)
     ] = [],
 ) -> StreamingResponse:
+    if mode == "agent":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Agent mode is not supported.")
+
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (
