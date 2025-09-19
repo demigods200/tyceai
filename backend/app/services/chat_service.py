@@ -20,6 +20,7 @@ from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
+from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
@@ -364,9 +365,9 @@ DO NOT use any HTML in your response!
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
             return chat_request.document_context or ""
-        kb_service = KnowledgeBaseService()
+        ingestion_service = IngestionService()
         async with self.session_maker() as session:
-            document_path, document_bytes = await kb_service.get_document_content(
+            document_path, document_bytes = await ingestion_service.get_document_content(
                 user_id=uuid.UUID(self.current_user.id),
                 session=session,
                 document_id=str(chat_request.document_id),
@@ -378,7 +379,7 @@ DO NOT use any HTML in your response!
         if document_path.endswith(".pdf"):
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
-            context = await kb_service.file_extraction.extract_html(upload_file)
+            context = await ingestion_service.file_extraction.extract_html(upload_file)
             return format_as_xml(
                 {
                     "id": chat_request.document_id,
