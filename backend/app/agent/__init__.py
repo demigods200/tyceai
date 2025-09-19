@@ -72,7 +72,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
                 - BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
                 - ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
-                - After the tool, when you are responding to it, don't repeat the tool itself, you can just provide a short summary or explanation / reasoning.
+                - After the tool, when you are responding to it, DO NOT repeat the tool content itself, you can just provide a short summary or explanation / reasoning.
 
                 ## Restriction:
                 - DO NOT call `edit_tool` multiple times for same `document_id`. Always group the edits by `document_id`.
