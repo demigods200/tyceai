@@ -14,11 +14,12 @@ import {
   IconFolder,
   IconLoader2,
   IconRefresh,
+  IconSelectAll,
   IconTrash,
   IconX,
 } from "@tabler/icons-react"
 import { useDropzone } from "react-dropzone"
-import { useNavigate } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 
 import dayjs from "@/lib/dayjs"
 import { cn } from "@/lib/utils"
@@ -42,8 +43,12 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
 
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const query = searchParams.get("q") ?? ""
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     noClick: true,
+    disabled: Boolean(query),
     onDrop(files) {
       handleFileUpload(files, path)
     },
@@ -53,7 +58,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)
-  const { files, error, isLoading } = useFileList({ path, sort })
+  const { files, error, isLoading } = useFileList({ path, sort, query })
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
@@ -145,24 +150,32 @@ export default function FileList({ path, selection, setSelection }: Props) {
                   </div>
                 </div>
               ))}
-          {!isLoading && files.length === 0 && !isDragActive && (
-            <div className="flex flex-col gap-2 items-center justify-center min-h-full">
-              <IconCloudUpload />
-              <p className="text-sm">Drag & Drop your files here</p>
-              <p className="text-sm">or</p>
-              <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
-                <input
-                  type="file"
-                  className="absolute inset-0 opacity-0 file:cursor-pointer"
-                  title=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], path)}
-                  multiple
-                  accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                />
-                Upload File
-              </Button>
-            </div>
-          )}
+          {!isLoading &&
+            files.length === 0 &&
+            !isDragActive &&
+            (query ? (
+              <div className="flex flex-col gap-2 items-center justify-center h-full">
+                <p className="text-xl font-bold">No matching results</p>
+                <p>Try another search query</p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 items-center justify-center min-h-full">
+                <IconCloudUpload />
+                <p className="text-sm">Drag & Drop your files here</p>
+                <p className="text-sm">or</p>
+                <Button variant="link" className="h-4 px-2 [&_svg]:size-6 w-min justify-start relative underline">
+                  <input
+                    type="file"
+                    className="absolute inset-0 opacity-0 file:cursor-pointer"
+                    title=""
+                    onChange={(e) => handleFileUpload(e.target.files ?? [], path)}
+                    multiple
+                    accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
+                  />
+                  Upload File
+                </Button>
+              </div>
+            ))}
 
           {/* Table Rows */}
           {!isLoading &&
@@ -190,7 +203,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                       }
                       if (file.isFolder) {
                         setSelection?.([])
-                        navigate("/files/" + path.slice(1).concat([file.name]).join("/"))
+                        navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {
@@ -282,6 +295,13 @@ export default function FileList({ path, selection, setSelection }: Props) {
         <div className="flex items-center gap-2 fixed bottom-0 mb-12 left-1/2 -translate-x-1/2 bg-primary text-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all">
           <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => setSelection?.([])}>
             <IconX />
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8 hover:text-primary mr-2"
+            onClick={() => setSelection?.(files.map((file) => file.documentId))}>
+            <IconSelectAll />
           </Button>
           {selection.length} item{selection.length > 1 && "s"} selected
           <DeleteConfirmation

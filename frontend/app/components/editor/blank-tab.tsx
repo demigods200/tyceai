@@ -25,6 +25,7 @@ export default function BlankTab() {
       <KnowledgeBaseSelector
         open={open}
         onOpenChange={setOpen}
+        selectionMode="files"
         onPick={async (selectedFiles) => {
           openById(selectedFiles.at(0)!)
           setOpen(false)

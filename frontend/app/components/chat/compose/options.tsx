@@ -77,6 +77,7 @@ function DocumentItem({ onSelect }: Props) {
       <KnowledgeBaseSelector
         open={open}
         onOpenChange={setOpen}
+        selectionMode="files"
         onPick={async (selectedFiles) => {
           const file = selectedFiles.at(0)
           if (!file) {

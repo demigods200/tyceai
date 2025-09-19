@@ -6,6 +6,7 @@ import "shepherd.js/dist/css/shepherd.css"
 import "./onboarding-custom.css"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { type FileListResponse } from "@/types/s3"
 
 import apiClient from "@/lib/ky"
 
@@ -54,9 +55,9 @@ export function useOnboardingTour() {
             },
             timeout: 7000, // in milliseconds
           })
-          .json<{ documents: Array<{ id: string; file_name: string; virtual_path: string }> }>()
+          .json<FileListResponse>()
 
-        const onboardingDoc = response.documents.find((doc) => doc.virtual_path.endsWith(ONBOARDING_DOCUMENT_NAME))
+        const onboardingDoc = response.documents.find((doc) => doc.path.endsWith(ONBOARDING_DOCUMENT_NAME))
 
         if (onboardingDoc) {
           const params = new URLSearchParams(searchParams)

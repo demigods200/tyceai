@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import re
 import zipfile
 from datetime import datetime
 from io import BytesIO
@@ -12,7 +13,7 @@ from fastapi import HTTPException, UploadFile
 from jinja2 import Template
 from openai import OpenAI
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, asc, delete, desc, func, or_, select, text, update
+from sqlalchemy import ColumnElement, asc, case, delete, desc, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,9 +22,8 @@ from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
-    DocumentListItemResponse,
+    FileResponse,
     KnowledgeBaseDocumentResponse,
-    ListByPathItemResponse,
     ListDocumentsSortBy,
     OrderDirection,
     RankedDocuments,
@@ -344,7 +344,7 @@ class KnowledgeBaseService:
         SELECT id, virtual_path FROM ins;
         """
 
-    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[tuple[str, str]]:
+    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[CreateFolderResponse]:
         paths_to_create = all_ancestor_dirs(folders)
         async with get_db_session() as session:
             insert_stmt = text(self._build_bulk_folder_insert_stmt())
@@ -740,14 +740,27 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         self,
         user_id: UUID,
         session: AsyncSession,
-        sort_by: ListDocumentsSortBy = ListDocumentsSortBy.LAST_OPENED_AT,
+        sort_by: ListDocumentsSortBy | None = None,
         order: OrderDirection = OrderDirection.DESC,
         limit: int | None = None,
         include_folders: bool = True,
         include_pending: bool = True,
-    ) -> list[DocumentListItemResponse]:
+        query: str | None = None,
+        path: str | None = None,
+        depth: int | None = 1,
+    ) -> list[FileResponse]:
         """Lists documents for a user with sorting, ordering, and limiting."""
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+
+        if path:
+            stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
+            if depth:
+                depth += path.count("/")
+
+        if query:
+            stmt = stmt.where(
+                KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"[^/]*{re.escape(query)}[^/]*/?$", "i")
+            )
 
         if not include_folders:
             stmt = stmt.where(KnowledgeBaseDocumentNew.is_folder == False)
@@ -755,44 +768,60 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         if not include_pending:
             stmt = stmt.where(KnowledgeBaseDocumentNew.ingestion_status == IngestionStatus.success)
 
-        if sort_by == ListDocumentsSortBy.LAST_OPENED_AT:
-            stmt = stmt.where(KnowledgeBaseDocumentNew.last_opened_at != None)
+        def get_depth():
+            return func.length(KnowledgeBaseDocumentNew.virtual_path) - func.length(
+                func.replace(KnowledgeBaseDocumentNew.virtual_path, "/", "")
+            )
 
-        # Handle sorting - need to map sort_by to the correct column
-        if sort_by == ListDocumentsSortBy.FILE_NAME:
-            # For virtual_path, we'll sort by the virtual_path itself since file_name is derived
-            sort_column = KnowledgeBaseDocumentNew.virtual_path
-        else:
-            sort_column = getattr(KnowledgeBaseDocumentNew, sort_by.value)
+        if depth:
+            stmt = stmt.where(
+                case(
+                    (KnowledgeBaseDocumentNew.virtual_path.regexp_match("/$"), get_depth() - 1 == depth),
+                    else_=get_depth() == depth,
+                )
+            )
 
-        if order == OrderDirection.DESC:
-            stmt = stmt.order_by(desc(sort_column))
-        else:
-            stmt = stmt.order_by(asc(sort_column))
+        if sort_by:
+            if sort_by == ListDocumentsSortBy.LAST_OPENED_AT:
+                stmt = stmt.where(KnowledgeBaseDocumentNew.last_opened_at != None)
+
+            # Handle sorting - need to map sort_by to the correct column
+            if sort_by == ListDocumentsSortBy.FILE_NAME:
+                # For virtual_path, we'll sort by the virtual_path itself since file_name is derived
+                sort_column = KnowledgeBaseDocumentNew.virtual_path
+            else:
+                sort_column = getattr(KnowledgeBaseDocumentNew, sort_by.value)
+
+            if order == OrderDirection.DESC:
+                stmt = stmt.order_by(desc(sort_column))
+            else:
+                stmt = stmt.order_by(asc(sort_column))
 
         if limit is not None:
             stmt = stmt.limit(limit)
 
         result = await session.execute(stmt)
-        documents_orm = result.scalars().all()
+        documents_orm = list(result.scalars().all())
 
         # Convert ORM objects to Pydantic models with derived file_name
-        documents = []
+        documents: list[FileResponse] = []
         for doc in documents_orm:
             # Derive file_name from virtual_path using pathlib
             file_name = Path(doc.virtual_path.rstrip("/")).name
-
-            doc_dict = {
-                "id": str(doc.id),
-                "virtual_path": doc.virtual_path,
-                "file_name": file_name,
-                "is_folder": doc.is_folder,
-                "ingestion_status": doc.ingestion_status.value if doc.ingestion_status else None,
-                "updated_at": doc.updated_at,
-                "created_at": doc.created_at,
-                "last_opened_at": doc.last_opened_at,
-            }
-            documents.append(DocumentListItemResponse(**doc_dict))
+            documents.append(
+                FileResponse(
+                    id=str(doc.id),
+                    name=file_name,
+                    path=doc.virtual_path,
+                    size=0,  # We don't store file size in the database
+                    isFolder=doc.is_folder,
+                    isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                    createdAt=doc.created_at,
+                    updatedAt=doc.updated_at,
+                    lastOpenedAt=doc.last_opened_at,
+                )
+            )
+        logger.warning("Length: " + str(len(documents)))
 
         return documents
 
@@ -803,7 +832,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         path: str,
         include_folders: bool = True,
         depth: int = 1,
-    ) -> list[ListByPathItemResponse]:
+    ) -> list[FileResponse]:
         """Lists files and folders in a specific path (non-recursive)."""
 
         query_path = Path(path)
@@ -819,7 +848,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         result = await session.execute(stmt)
         documents = result.scalars().all()
 
-        items = []
+        items: list[FileResponse] = []
         for doc in documents:
             doc_path = Path(doc.virtual_path.rstrip("/"))
 
@@ -838,14 +867,16 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                 item_name = doc_path.name
 
             items.append(
-                ListByPathItemResponse(
+                FileResponse(
                     name=item_name,
                     path=doc.virtual_path,
-                    document_id=str(doc.id),
-                    uploadDate=doc.updated_at.isoformat() if doc.updated_at else None,
+                    id=str(doc.id),
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,
                     isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                    createdAt=doc.created_at,
+                    updatedAt=doc.updated_at,
+                    lastOpenedAt=doc.last_opened_at,
                 )
             )
 

@@ -2,7 +2,7 @@ import type {
   CreateBulkFolderResponse,
   CreateFolderResponse,
   DocumentMetadata,
-  ListByPathResponse,
+  FileListResponse,
   UploadProgress,
 } from "@/types/s3"
 import type { Options } from "ky"
@@ -88,8 +88,8 @@ export async function uploadToPresignedUrl(presignedUrl: string, file: File, onP
   })
 }
 
-export async function listDocumentsByPath(path: string, includefolders = true): Promise<ListByPathResponse> {
-  const response = await apiClient.get("kb-document/list-by-path", {
+export async function listDocumentsByPath(path: string, includefolders = true): Promise<FileListResponse> {
+  const response = await apiClient.get("kb-document/list", {
     searchParams: {
       path: path,
       include_folders: includefolders,
@@ -100,7 +100,7 @@ export async function listDocumentsByPath(path: string, includefolders = true): 
     throw new Error("Failed to fetch files")
   }
 
-  return response.json<ListByPathResponse>()
+  return response.json<FileListResponse>()
 }
 
 export async function uploadToKnowledgeBase(
