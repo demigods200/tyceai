@@ -41,11 +41,11 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - UNDER NO CIRCUMSTANCES can you output JSON or HTML, or any form of HTML tags or code, in chat. DO NOT output JSON or HTML or any HTML tags in chat for any reason.
             - DO NOT MENTION anything about document structure, Node Ids or HTML.
             - DO NOT use emojis.
-        </formatting_instructions>
+        </formatting_and_style_instructions>
 
         <tool_use_instructions>
             - You have access to the 2 tools: 'edit_tool' and 'search_tool'.
-            - You will use only the specific tool selected for this request. Do not use any other tools under any circumstances.
+            - You will use only the specific tool selected by the user. Do not use any other tools under any circumstances.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
 
