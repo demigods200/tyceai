@@ -821,7 +821,6 @@ I want you to only keep the documents that are relevant to the user's query. Ret
                     lastOpenedAt=doc.last_opened_at,
                 )
             )
-        logger.warning("Length: " + str(len(documents)))
 
         return documents
 
