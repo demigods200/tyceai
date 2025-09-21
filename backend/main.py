@@ -1,7 +1,6 @@
 from logging import basicConfig
 
 import logfire
-from logfire.scrubbing import ScrubbingOptions
 
 logfire.install_auto_tracing(modules=["app"], min_duration=0.1)  # 'app' needs to be imported after  auto tracing
 
