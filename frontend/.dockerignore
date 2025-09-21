@@ -4,5 +4,5 @@ build
 **/README.md
 
 test-results
-playwright
-playwright-report
+**/playwright
+**/playwright-report
