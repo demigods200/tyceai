@@ -12,6 +12,7 @@ import {
   IconLoader2,
   IconRefresh,
   IconSearch,
+  IconX,
 } from "@tabler/icons-react"
 
 import dayjs from "@/lib/dayjs"
@@ -22,6 +23,7 @@ import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
@@ -55,24 +57,24 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
       setSelectedFiles([])
       setCurrentPath([S3Folder.DOCUMENTS])
     }
+    setQuery("")
+    setDebouncedQuery("")
     props.onOpenChange?.(open)
   }
 
   return (
     <Dialog {...props} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5/6 lg:max-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
-        <div className="px-6">
-          <DialogHeader>
-            {debouncedQuery ? (
-              <DialogTitle className="text-base font-semibold text-[#333333] capitalize py-1.5">
-                Search Results
-              </DialogTitle>
-            ) : (
-              <Breadcrumbs path={currentPath} setPath={setCurrentPath} maxCrumbs={4} />
-            )}
-          </DialogHeader>
-        </div>
-        <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
+        <DialogHeader className="px-6">
+          {debouncedQuery ? (
+            <DialogTitle className="text-base font-semibold text-[#333333] capitalize py-1.5">
+              Search Results
+            </DialogTitle>
+          ) : (
+            <Breadcrumbs path={currentPath} setPath={setCurrentPath} maxCrumbs={4} />
+          )}
+        </DialogHeader>
+        <div className="flex-1 p-6 bg-[#F6F7F8]">
           <div className="relative">
             <IconSearch className="absolute top-1/2 -translate-y-1/2 size-8 p-2 mx-2" />
             <Input
@@ -85,9 +87,22 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
               className="focus:ring-0! focus:ring-offset-0! rounded-full h-12 mb-4 px-4 pl-10"
               autoFocus
             />
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute top-1/2 right-1 -translate-y-1/2 size-8 p-2 mx-2 rounded-full"
+              onClick={() => {
+                setQuery("")
+                setDebouncedQuery("")
+              }}>
+              <IconX />
+            </Button>
           </div>
-          <div className="flex flex-col gap-3 bg-white py-4 px-6 rounded-2xl">
-            <div className={cn("grid gap-6 items-center p-2 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]")}>
+          <div className="flex flex-col gap-3 bg-white py-4 rounded-2xl">
+            <div
+              className={cn(
+                "grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]",
+              )}>
               <Button
                 className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
                 variant="link"
@@ -109,7 +124,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
               <div className="w-10"></div>
             </div>
 
-            <div>
+            <ScrollArea className="h-[calc(90dvh_-_350px)] px-6">
               {isLoading &&
                 Array.from({ length: 5 })
                   .fill(null)
@@ -238,7 +253,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     </div>
                   </div>
                 ))}
-            </div>
+            </ScrollArea>
           </div>
         </div>
         <DialogFooter className="p-4 border-t">
