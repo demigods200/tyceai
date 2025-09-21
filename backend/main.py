@@ -19,7 +19,7 @@ _ = logfire.configure(
         revision="main",
         root_path="/backend",
     ),
-    scrubbing=settings.ENVIRONMENT == "prod",
+    scrubbing=logfire.ScrubbingOptions() if settings.ENVIRONMENT == "prod" else False,
 )
 
 _ = logfire.instrument_fastapi(app)
