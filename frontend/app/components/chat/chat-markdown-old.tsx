@@ -10,6 +10,18 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
   const { openOrSwitchTab } = useTabs()
   const setNodeHighlights = useEditorStore(({ setNodeHighlights }) => setNodeHighlights)
 
+  const parseTyceUrl = (href: string): { id: string; nodeIds: string[] } => {
+    const [baseUrl, queryString] = href.split("?")
+    const pathParts = baseUrl.split("/")
+    const id = pathParts[pathParts.length - 1] // tyce://doc/{id}
+
+    const searchParams = new URLSearchParams(queryString || "")
+    const nodeIdsParam = searchParams.get("node_ids")
+    const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
+
+    return { id, nodeIds }
+  }
+
   const applyHighlights = (documentId: string, nodeIds: string[]) => {
     if (nodeIds.length > 0) {
       let interval = setInterval(() => {
@@ -51,10 +63,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
           if (href && href.startsWith("tyce://doc/")) {
-            const url = new URL(href)
-            const id = url.pathname.split("/").at(1)
-            const nodeIdsParam = url.searchParams.get("node_ids")
-            const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
+            const { id, nodeIds } = parseTyceUrl(href)
 
             return (
               <>
@@ -65,8 +74,14 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   onClick={(e) => {
                     e.preventDefault()
                     if (id) {
-                      openOrSwitchTab(id)
-                      // applyHighlights(id, nodeIds)
+                      try {
+                        openOrSwitchTab(id)
+                        // applyHighlights(id, nodeIds)
+                      } catch (error) {
+                        console.error("Failed to open tab for document:", id, error)
+                      }
+                    } else {
+                      console.error("No document ID found in link:", href)
                     }
                   }}
                   className={cn(

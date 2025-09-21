@@ -2,7 +2,6 @@ import io
 import logging
 import uuid
 from collections.abc import Sequence
-from dataclasses import asdict
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, Callable
@@ -12,7 +11,7 @@ from fastapi import HTTPException, UploadFile, status
 from jinja2 import Template
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ImageUrl, ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
@@ -21,6 +20,7 @@ from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
+from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
@@ -294,11 +294,19 @@ class ChatService:
         prompt = """
 Use these documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question. Note that pdf documents are passed as images and extracted text.
 
+Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points or tables whenever possible.
+
 If the search results are empty or unhelpful, answer the query as well as you can with existing knowledge.
 
-When generating a response, you must add in-line 'Tyce Citations' (aka references) to the original documents. Tyce Citation is an inline citation that references parts of the document. There could be many Tyce Citations per document in your response, and each citation can reference multiple parts of the document. You should add citations directly after each sentence where the source information was used in. When generating citations, only use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
+When generating a response, you must add in-line 'Tyce Citations' (aka references) to the original documents. Tyce Citation is an inline citation that references a document. You should add citations directly after each sentence where the source information was used in. When generating citations, only use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
 
-Use a link format ` [n](tyce://doc/<document_id>)` to cite the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the citation and `n` is the index of the citation starting from 1 and increasing by 1 for each citation afterwards, it's not related to the oerder of the source documents. The inline citation should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline citation at the end of that sentence.
+Use a link format ` [n](tyce://doc/<document_id>)` to cite the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the citation and `n` is the index of the citation starting from 1 and increasing by 1 for each citation afterwards, it's not related to the order of the source documents. Never output just `[n]`, it has to be the incrementing index/number like `[1]` or `[9]` that is non-repeating. The inline citation should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline citation at the end of that sentence.
+
+<short_example_of_citations>
+The agreement incorporates the SOW and attached terms and conditions, including warranty disclaimers and liability limitations [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a) [3](tyce://doc/03c21323-e556-47e8-8ab5-443cd6c10e4b).
+
+SOW Services: This section describes the implementation services, including an executive summary of the vendor, the value of the project, and an overview of the scope. It also details the implementation fee and payment terms [4](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1).
+</short_example_of_citations>
 
 DO NOT use any HTML in your response!
 """
@@ -359,9 +367,9 @@ DO NOT use any HTML in your response!
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
             return chat_request.document_context or ""
-        kb_service = KnowledgeBaseService()
+        ingestion_service = IngestionService()
         async with self.session_maker() as session:
-            document_path, document_bytes = await kb_service.get_document_content(
+            document_path, document_bytes = await ingestion_service.get_document_content(
                 user_id=uuid.UUID(self.current_user.id),
                 session=session,
                 document_id=str(chat_request.document_id),
@@ -373,7 +381,7 @@ DO NOT use any HTML in your response!
         if document_path.endswith(".pdf"):
             return BinaryContent(data=document_bytes, media_type="application/pdf")
         else:
-            context = await kb_service.file_extraction.extract_html(upload_file)
+            context = await ingestion_service.file_extraction.extract_html(upload_file)
             return format_as_xml(
                 {
                     "id": chat_request.document_id,
@@ -384,7 +392,9 @@ DO NOT use any HTML in your response!
             )
 
     @staticmethod
-    def prepare_user_message(chat_request: UserMessage, context: UserContent) -> Sequence[UserContent]:
+    def prepare_user_message(
+        chat_request: UserMessage, context: UserContent, toolset_choice: list[str] | None = None
+    ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
         user_contents.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
 
@@ -406,6 +416,14 @@ DO NOT use any HTML in your response!
                 root_tag="selection_from_document",
             )
             user_contents.append(inline_context)
+
+        if toolset_choice:
+            tool_instructions = ""
+            for tool in toolset_choice:
+                tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
+            tool_instructions += "Do NOT stop before making a tool call."
+            user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
+
         return user_contents
 
     def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):

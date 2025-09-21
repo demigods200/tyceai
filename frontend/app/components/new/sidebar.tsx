@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import type { DocumentItem } from "@/types/s3"
+import type { FileListResponse, FileResponse } from "@/types/s3"
 import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router"
@@ -27,10 +27,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "../ui/avatar"
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Separator } from "../ui/separator"
-
-interface ListDocumentsResponse {
-  documents: DocumentItem[]
-}
 
 interface ChatListItem {
   id: string
@@ -72,7 +68,7 @@ export default function Sidebar() {
     data: documentsResponse = { documents: [] },
     isLoading: isLoadingDocuments,
     error: documentsError,
-  } = useQuery<ListDocumentsResponse>({
+  } = useQuery<FileListResponse>({
     queryKey: ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
     queryFn: () =>
       apiClient
@@ -85,7 +81,7 @@ export default function Sidebar() {
             include_pending: true,
           },
         })
-        .json<ListDocumentsResponse>(),
+        .json<FileListResponse>(),
     enabled: !!user,
     placeholderData: { documents: [] },
   })
@@ -220,7 +216,7 @@ export default function Sidebar() {
                       onClick={() => {
                         openById(doc.id)
                       }}>
-                      <span className="truncate">{doc.file_name}</span>
+                      <span className="truncate">{doc.name}</span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}

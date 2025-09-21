@@ -48,17 +48,23 @@ export default function DeleteConfirmation({
         </DialogHeader>
 
         {documentIds.length === 1 ? (
-          <div className="gap-2 px-4">
+          <div className="gap-2 px-4 break-all">
             Delete <b>{filenames[0]}</b>?
           </div>
-        ) : (
+        ) : documentIds.length < 15 ? (
           <div className="grid gap-2 px-4">
             Delete following files:
             <ul className="list-disc list-inside">
               {documentIds.map((documentId) => (
-                <li key={documentId}>{filenames[documentIds.indexOf(documentId)]}</li>
+                <li key={documentId} className="break-all">
+                  {filenames[documentIds.indexOf(documentId)]}
+                </li>
               ))}
             </ul>
+          </div>
+        ) : (
+          <div className="gap-2 px-4 break-all">
+            Delete <b>{documentIds.length} Files</b>?
           </div>
         )}
 

@@ -221,9 +221,14 @@ async def send_message(
     chat_request: UserMessage,
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
-    mode: Literal["agent", "manual"] = "agent",
-    tool_choice: Annotated[list[Literal["search", "edit"]], Query(alias="tool_choice", default_factory=list)] = [],
+    mode: Literal["agent", "manual"] = "manual",
+    toolset_choice: Annotated[
+        list[Literal["search", "edit"]], Query(alias="toolset_choice", default_factory=list)
+    ] = [],
 ) -> StreamingResponse:
+    if mode == "agent":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Agent mode is not supported.")
+
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
 
     stmt = (
@@ -239,7 +244,7 @@ async def send_message(
 
     message_history = chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)
-    user_message = chat_service.prepare_user_message(chat_request, context)
+    user_message = chat_service.prepare_user_message(chat_request, context, toolset_choice)
 
     document_context = chat_request.document_context
     document_id = chat_request.document_id
@@ -257,7 +262,7 @@ async def send_message(
                 document_id=document_id,
                 document_path=document_path,
                 mode=mode,
-                toolsets=tool_choice,
+                toolset_choice=toolset_choice,
                 search_filters=chat_request.search_filters,
             )
             # providing model here with fresh client to fix "Event loop is closed" error
@@ -288,6 +293,7 @@ async def send_message(
                             inline_context=inline_context,
                             attachments=chat_request.attachments,
                             attachments_processed=chat_request.attachments_processed,
+                            toolset_choice=toolset_choice,
                         )
                         async with get_db_session() as msg_session:
                             msg_session.add(message)

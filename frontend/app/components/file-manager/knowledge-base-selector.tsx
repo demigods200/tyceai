@@ -1,6 +1,7 @@
-import { Fragment, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import { useFileList } from "@/hooks/use-file-list"
+import { S3Folder } from "@/services/allServices"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
   IconArrowDown,
@@ -10,14 +11,19 @@ import {
   IconFolder,
   IconLoader2,
   IconRefresh,
+  IconSearch,
+  IconX,
 } from "@tabler/icons-react"
 
 import dayjs from "@/lib/dayjs"
+import { debounce } from "@/lib/functions"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog"
+import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { ScrollArea } from "../ui/scroll-area"
 import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
@@ -32,9 +38,11 @@ type Props = {
 
 export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
-  const [currentPath, setCurrentPath] = useState(["documents"])
+  const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const { files, isLoading } = useFileList({ path: currentPath, sort })
+  const [query, setQuery] = useState("")
+  const [debouncedQuery, setDebouncedQuery] = useState("")
+  const { files, isLoading } = useFileList({ path: currentPath, sort, query: debouncedQuery })
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
@@ -42,25 +50,59 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
     },
   })
 
+  const debouncedSetQuery = useMemo(() => debounce(setDebouncedQuery, 300), [])
+
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFiles([])
-      setCurrentPath(["documents"])
+      setCurrentPath([S3Folder.DOCUMENTS])
     }
+    setQuery("")
+    setDebouncedQuery("")
     props.onOpenChange?.(open)
   }
 
   return (
     <Dialog {...props} onOpenChange={onOpenChange}>
-      <DialogContent className="min-w-5/6 lg:min-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
-        <div className="px-6">
-          <DialogHeader>
-            <Breadcrumbs path={currentPath} setPath={setCurrentPath} />
-          </DialogHeader>
-        </div>
-        <div className="flex-1 overflow-y-auto p-6 bg-[#F6F7F8]">
-          <div className="flex flex-col gap-3 bg-white py-4 px-6 rounded-2xl">
-            <div className={cn("grid gap-6 items-center p-2 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]")}>
+      <DialogContent className="max-w-5/6 lg:max-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
+        <DialogHeader className="px-6">
+          {debouncedQuery ? (
+            <DialogTitle className="text-base font-semibold text-[#333333] capitalize py-1.5">
+              Search Results
+            </DialogTitle>
+          ) : (
+            <Breadcrumbs path={currentPath} setPath={setCurrentPath} maxCrumbs={4} />
+          )}
+        </DialogHeader>
+        <div className="flex-1 p-6 bg-[#F6F7F8]">
+          <div className="relative">
+            <IconSearch className="absolute top-1/2 -translate-y-1/2 size-8 p-2 mx-2" />
+            <Input
+              value={query}
+              placeholder="Search a file or folder"
+              onChange={(e) => {
+                setQuery(e.currentTarget.value)
+                debouncedSetQuery(e.currentTarget.value)
+              }}
+              className="focus:ring-0! focus:ring-offset-0! rounded-full h-12 mb-4 px-4 pl-10"
+              autoFocus
+            />
+            <Button
+              size="icon"
+              variant="ghost"
+              className="absolute top-1/2 right-1 -translate-y-1/2 size-8 p-2 mx-2 rounded-full"
+              onClick={() => {
+                setQuery("")
+                setDebouncedQuery("")
+              }}>
+              <IconX />
+            </Button>
+          </div>
+          <div className="flex flex-col gap-3 bg-white py-4 rounded-2xl">
+            <div
+              className={cn(
+                "grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]",
+              )}>
               <Button
                 className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
                 variant="link"
@@ -82,7 +124,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
               <div className="w-10"></div>
             </div>
 
-            <div>
+            <ScrollArea className="h-[calc(90dvh_-_350px)] px-6">
               {isLoading &&
                 Array.from({ length: 5 })
                   .fill(null)
@@ -119,7 +161,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                       e.preventDefault()
                       if (file.isFolder) {
                         setSelectedFiles([])
-                        setCurrentPath(currentPath.concat([file.name]))
+                        setCurrentPath(file.path.split("/").slice(0, -1))
                       } else if (!multiple) {
                         if (file.path.endsWith(".docx") && convertDocx) {
                           openDocxFile({ documentId: file.documentId, filePath: file.path })
@@ -128,6 +170,8 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                           onPick([file.documentId])
                         }
                       }
+                      setQuery("")
+                      setDebouncedQuery("")
                     }}
                     onClick={(e) => {
                       e.preventDefault()
@@ -209,7 +253,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     </div>
                   </div>
                 ))}
-            </div>
+            </ScrollArea>
           </div>
         </div>
         <DialogFooter className="p-4 border-t">
@@ -253,9 +297,17 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
   )
 }
 
-function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
+function Breadcrumbs({
+  path,
+  setPath,
+  maxCrumbs,
+}: {
+  path: string[]
+  setPath: (path: string[]) => void
+  maxCrumbs: number
+}) {
   return (
-    <DialogTitle className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
+    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-[#333333] capitalize">
       <Button
         size="sm"
         variant="link"
@@ -263,7 +315,7 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
         onClick={() => setPath([path.at(0)!])}>
         Documents
       </Button>
-      {path.length > 5 && (
+      {path.length > maxCrumbs && (
         <>
           <IconChevronsRight className="size-6 stroke-[1.5]" />
           <Popover>
@@ -273,7 +325,7 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
               </Button>
             </PopoverTrigger>
             <PopoverContent className="flex flex-col max-h-min p-1 w-max rounded-xl" align="start">
-              {path.slice(1, -3).map((part, idx) => (
+              {path.slice(1, -maxCrumbs + 2).map((part, idx) => (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -286,7 +338,7 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
           </Popover>
         </>
       )}
-      {path.slice(path.length > 5 ? -3 : 1).map((part, idx) => (
+      {path.slice(path.length > maxCrumbs ? -maxCrumbs + 2 : 1).map((part, idx) => (
         <Fragment key={part}>
           <IconChevronsRight className="size-6 stroke-[1.5]" />
           <Button

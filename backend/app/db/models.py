@@ -164,7 +164,9 @@ class Chat(Base):
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     name: Mapped[str] = mapped_column(default="")
-    messages: Mapped[list["Message"]] = relationship("Message", back_populates="chat", cascade="all, delete")
+    messages: Mapped[list["Message"]] = relationship(
+        "Message", back_populates="chat", cascade="all, delete", order_by=lambda: (Message.created_at, Message.id)
+    )
     user_id: Mapped[UUID] = mapped_column(nullable=False)
 
 
@@ -211,7 +213,7 @@ class Message(Base):
     parts: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
     """ [Pydantic Reference](https://ai.pydantic.dev/api/messages/) """
 
-    # for kind="request" message, our custom added fields, i.e. not native to OpenAI API
+    # for kind="request" message, our custom added fields, i.e. not native to OpenAI API. null for kind="response"
     attachments: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
     # Stores processed outputs linked to the original S3 key
     # Example: {"user-id/chat/original/file.docx": ["user-id/chat/processed/abc123-abc123.md"],
@@ -225,6 +227,7 @@ class Message(Base):
     )  # set up relationship to access document's virtual_path
     document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
+    toolset_choice: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
 
     chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id", ondelete="CASCADE"))
     chat: Mapped[Chat] = relationship("Chat", back_populates="messages")

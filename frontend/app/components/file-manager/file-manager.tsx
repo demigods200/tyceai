@@ -1,11 +1,13 @@
-import { Fragment, useState } from "react"
+import { Fragment, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
 import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
+import { Portal } from "@radix-ui/react-portal"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
+  IconChevronLeft,
   IconChevronsRight,
   IconCloud,
   IconDots,
@@ -14,17 +16,20 @@ import {
   IconHome,
   IconLoader2,
   IconPlus,
+  IconSearch,
 } from "@tabler/icons-react"
 import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
-import { createPortal } from "react-dom"
-import { useLocation, useNavigate } from "react-router"
+import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
+import { debounce } from "@/lib/functions"
 import apiClient from "@/lib/ky"
+import { cn } from "@/lib/utils"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
+import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import FileList from "./file-list"
 import ImportProgress from "./import-progress"
@@ -35,40 +40,91 @@ export default function FileManager() {
   const pathname = location.pathname
   const queryClient = useQueryClient()
   const currentPath = decodeURI(pathname).split("/")
-  const searchParams = new URLSearchParams(location.search)
-  currentPath.splice(0, 2, "documents")
+  const [searchParams, setSearchParams] = useSearchParams()
+  const query = searchParams.get("q")
+  currentPath.splice(0, 2, S3Folder.DOCUMENTS)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openById } = useTabs()
-  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(currentPath)
+  const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
+    currentPath,
+    query ?? "",
+  )
   const navigate = useNavigate()
   const { mutate, isPending } = useMutation({
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
-      const documentMeta = await uploadToKnowledgeBase(file, currentPath.join("/"))
-      await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
+      const documentMeta = await uploadToKnowledgeBase(file, query ? "" : currentPath.join("/"))
+      await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
       openById(documentMeta.id)
     },
   })
   const [selection, setSelection] = useState<string[]>([])
+  const [isSearching, setIsSearching] = useState(Boolean(query))
+  const debouncedSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
       {/* Top Navigation Bar */}
       <header className="flex items-center justify-between">
-        <Breadcrumbs
-          path={currentPath}
-          setPath={(path) => {
-            if (path.length > 1) {
-              navigate("/files/" + path.slice(1).join("/"))
-            } else {
-              navigate("/files")
-            }
-            setSelection([])
-          }}
-        />
+        {query ? (
+          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="[&>svg]:size-6 size-8"
+              onClick={() => {
+                setIsSearching(false)
+                setSearchParams((params) => (params.delete("q"), params))
+              }}>
+              <IconChevronLeft />
+            </Button>
+            Search Results
+          </div>
+        ) : (
+          <Breadcrumbs
+            path={currentPath}
+            setPath={(path) => {
+              if (path.length > 1) {
+                navigate("/files/" + path.slice(1).join("/"))
+              } else {
+                navigate("/files")
+              }
+              setSelection([])
+            }}
+          />
+        )}
         <div className="flex items-center gap-3">
+          <div className={cn("relative transition-[width]", isSearching ? "w-60" : "w-10")}>
+            <Form method="get">
+              {isSearching && (
+                <Input
+                  name="q"
+                  defaultValue={query ?? ""}
+                  onBlur={() => setIsSearching(false)}
+                  onKeyDown={(e) => e.key === "Escape" && setIsSearching(false)}
+                  onChange={(e) => debouncedSetSearchParams({ q: e.currentTarget.value })}
+                  className="focus:ring-0! focus:ring-offset-0!"
+                  autoFocus
+                />
+              )}
+              <Button
+                variant={isSearching ? "ghost" : "outline"}
+                className={cn(
+                  "absolute top-1/2 -translate-y-1/2 [&>svg]:size-5 p-2",
+                  isSearching ? "size-8 right-1" : "size-10 right-0",
+                )}
+                onClick={(e) => {
+                  if (!isSearching) {
+                    e.preventDefault()
+                    setIsSearching(true)
+                  }
+                }}>
+                <IconSearch />
+              </Button>
+            </Form>
+          </div>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
@@ -85,7 +141,7 @@ export default function FileManager() {
                   title=""
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], currentPath)}
+                  onChange={(e) => handleFileUpload(e.target.files ?? [], query ? [] : currentPath)}
                 />
                 <IconFolder />
                 Upload Folder
@@ -96,7 +152,7 @@ export default function FileManager() {
                   data-testid="upload-file"
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], currentPath)}
+                  onChange={(e) => handleFileUpload(e.target.files ?? [], query ? [] : currentPath)}
                   multiple
                   accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                 />
@@ -144,9 +200,8 @@ export default function FileManager() {
             </PopoverContent>
           </Popover>
         </div>
-        {showGoogleDrive &&
-          !isServer &&
-          createPortal(
+        {showGoogleDrive && !isServer && (
+          <Portal key="dialog-picker">
             <GoogleDrivePicker
               title="Select File/Folder to Import"
               token={token}
@@ -158,17 +213,16 @@ export default function FileManager() {
                 const filesToImport = files.map((file) => ({
                   file_id: file.id,
                   file_name: file.name,
-                  file_path: currentPath.join("/"),
+                  file_path: query ? S3Folder.DOCUMENTS : currentPath.join("/"),
                   mime_type: file.mimeType,
                 }))
                 await apiClient.post("google/files/import", { json: filesToImport })
                 await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
-                await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
+                await queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : currentPath] })
               }}
-            />,
-            document.body,
-            "drive-dialog",
-          )}
+            />
+          </Portal>
+        )}
       </header>
 
       <FileList path={currentPath} selection={selection} setSelection={setSelection} />

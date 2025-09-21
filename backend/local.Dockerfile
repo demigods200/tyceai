@@ -10,7 +10,7 @@ WORKDIR /app
 # jbig2dec is required by pypdf package for pdf image compression
 RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils jbig2dec
 
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md ./
 
 # Enable bytecode compilation to improve startup time
 ENV UV_COMPILE_BYTECODE=1
@@ -31,4 +31,4 @@ EXPOSE $PORT
 
 RUN chmod +x /app/run_tests.sh
 
-CMD uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload --log-level debug --timeout-keep-alive 30
+CMD uv run uvicorn main:app --host 0.0.0.0 --port 8000 --reload --log-level debug --timeout-keep-alive 30  --reload-dir app/

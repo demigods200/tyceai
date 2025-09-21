@@ -262,7 +262,7 @@ export default function useDocument() {
   }
 
   function onEditorDestroy() {
-    abortController.current.abort()
+    abortController.current.abort("editor destroyed")
     clearState()
     abortController.current = new AbortController()
     document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)

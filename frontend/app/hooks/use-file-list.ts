@@ -1,11 +1,12 @@
 import { useEffect } from "react"
-import { listDocumentsByPath } from "@/services/allServices"
-import type { ImportProgress, S3File } from "@/types/s3"
+import { listDocumentsByPath, S3Folder } from "@/services/allServices"
+import type { FileListResponse, ImportProgress, S3File } from "@/types/s3"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
 
 import dayjs from "@/lib/dayjs"
+import apiClient from "@/lib/ky"
 
 function sorter(sort: { [k: string]: "asc" | "desc" }) {
   return (files?: S3File[]) => {
@@ -52,9 +53,11 @@ function sortByUpdateDate(a: S3File, b: S3File, direction: "asc" | "desc") {
 
 export function useFileList({
   path,
+  query = "",
   sort = { updateDate: "desc" },
 }: {
   path: string[]
+  query?: string
   sort: { [k: string]: "asc" | "desc" }
 }) {
   const location = useLocation()
@@ -62,18 +65,27 @@ export function useFileList({
   const queryClient = useQueryClient()
 
   const { data, error, isFetching, isRefetching } = useQuery({
-    queryKey: ["files", path],
+    queryKey: ["files", path, query],
     queryFn: async () => {
       try {
         const fullPath = path.join("/")
-        const response = await listDocumentsByPath(fullPath, true)
+        const response = await apiClient
+          .get("kb-document/list", {
+            searchParams: {
+              path: !query ? fullPath : S3Folder.DOCUMENTS,
+              include_folders: true,
+              query,
+              depth: !query ? 1 : 0,
+            },
+          })
+          .json<FileListResponse>()
 
         // Transform the response to match the expected S3File format
         const transformedFiles = response.documents.map((item) => ({
           name: item.name,
           path: item.path, // virtual_path
-          documentId: item.document_id,
-          uploadDate: item.uploadDate ? dayjs.utc(item.uploadDate).toISOString() : "",
+          documentId: item.id,
+          uploadDate: item.createdAt ? dayjs.utc(item.createdAt).toISOString() : "",
           size: item.size.toString(),
           isFolder: item.isFolder,
           isIngested: item.isIngested,
@@ -89,8 +101,12 @@ export function useFileList({
         throw error
       }
     },
-    refetchInterval: (query) => {
+    refetchInterval: (context) => {
       if (!pathname.startsWith("/files")) {
+        return false
+      }
+
+      if (query) {
         return false
       }
 
@@ -105,7 +121,7 @@ export function useFileList({
         return 2000
       }
 
-      const ingestingFiles = query.state.data?.filter((file) => file.isIngested === false) ?? []
+      const ingestingFiles = context.state.data?.filter((file) => file.isIngested === false) ?? []
       if (ingestingFiles.length) {
         return 2000 // refetch every 2 seconds
       }
@@ -114,8 +130,8 @@ export function useFileList({
   })
 
   useEffect(() => {
-    queryClient.setQueryData(["files", path], sorter(sort))
-  }, [sort])
+    queryClient.setQueryData(["files", path, query], sorter(sort))
+  }, [sort, query])
 
   return {
     files: data ?? [],

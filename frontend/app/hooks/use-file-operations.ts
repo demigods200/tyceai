@@ -1,4 +1,9 @@
-import { createKnowledgeBaseFolder, createKnowledgeBaseFolderTree, uploadToKnowledgeBase } from "@/services/allServices"
+import {
+  createKnowledgeBaseFolder,
+  createKnowledgeBaseFolderTree,
+  S3Folder,
+  uploadToKnowledgeBase,
+} from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
@@ -7,7 +12,7 @@ import { toast } from "sonner"
 
 import apiClient from "@/lib/ky"
 
-export function useFileOperations(path: string[]) {
+export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
   const queryClient = useQueryClient()
 
@@ -15,9 +20,9 @@ export function useFileOperations(path: string[]) {
     if (name.includes("/") || name.includes("\\")) {
       throw new Error(`Folder name cannot contain "/" or "\\"`)
     }
-    const fullPath = [...path, name].join("/")
+    let fullPath = query ? [S3Folder.DOCUMENTS, name].join("/") : [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
-    queryClient.invalidateQueries({ queryKey: ["files", path] })
+    queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : path] })
   }
 
   const handleFileUpload = async (files: FileList | File[], path: string[], silent = false) => {
@@ -137,7 +142,7 @@ export function useFileOperations(path: string[]) {
 
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      const files = queryClient.getQueryData<S3File[]>(["files", path])!
+      const files = queryClient.getQueryData<S3File[]>(["files", path, query])!
       const filesToDelete = files.filter((file) => file.documentId && documentIds.includes(file.documentId))
 
       const response = await apiClient.post("kb-document/bulk", {
@@ -145,7 +150,7 @@ export function useFileOperations(path: string[]) {
       })
 
       if (response.ok) {
-        queryClient.setQueryData(["files", path], (files: S3File[] = []) =>
+        queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
           files.filter((file) => !documentIds.includes(file.documentId)),
         )
         await queryClient.invalidateQueries({
