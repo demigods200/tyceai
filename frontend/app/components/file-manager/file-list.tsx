@@ -5,6 +5,7 @@ import { useFileList } from "@/hooks/use-file-list"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useTabs from "@/hooks/use-tabs"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import * as Sentry from "@sentry/react-router"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -65,6 +66,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
   }
 
   if (error) {
+    Sentry.captureException(error)
     return (
       <main>
         <div className="flex flex-col border border-zinc-200 rounded-2xl items-center justify-center gap-3 focus-visible:outline-none h-[calc(100dvh_-_120px)]">
