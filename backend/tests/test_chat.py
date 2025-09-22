@@ -17,9 +17,8 @@ def test_prepare_user_message_basic_content(chat_service: ChatService):
 
     result = chat_service.prepare_user_message(chat_request, context)
 
-    assert len(result) == 2
+    assert len(result) == 1
     assert result[0] == "<user_instructions>Hello, world!</user_instructions>"
-    assert result[1] == ""
 
 
 @patch.object(ChatService, "attachments_to_content")
@@ -49,7 +48,7 @@ def test_prepare_user_message_complex_content(mock_attachments_to_content, chat_
 
     result = chat_service.prepare_user_message(chat_request, context)
 
-    assert len(result) == 5
+    assert len(result) == 4
     assert (
         "".join(result)
         == "<user_instructions>Compare attached document with the current document!</user_instructions><current_document><id>11111111-1111-1111-1111-111111111111</id><filepath>random/folder/current_document.tc</filepath><html_content><p>Sample HTML content</p></html_content></current_document><attachment><name>test.pdf</name><content>Sample PDF content</content></attachment><selection_from_document>This is a test inline context</selection_from_document>"
