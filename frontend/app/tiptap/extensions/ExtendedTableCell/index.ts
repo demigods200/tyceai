@@ -41,7 +41,7 @@ const ExtendedTableCell = TableCell.extend({
       borderTop: {
         default: "1px solid black",
         parseHTML(element) {
-          return element.style.borderTop
+          return element.style.borderTop || "1px solid black"
         },
         renderHTML({ borderTop }) {
           if (!borderTop) {
@@ -56,7 +56,7 @@ const ExtendedTableCell = TableCell.extend({
       borderBottom: {
         default: "1px solid black",
         parseHTML(element) {
-          return element.style.borderBottom
+          return element.style.borderBottom || "1px solid black"
         },
         renderHTML({ borderBottom }) {
           if (!borderBottom) {
@@ -71,7 +71,7 @@ const ExtendedTableCell = TableCell.extend({
       borderLeft: {
         default: "1px solid black",
         parseHTML(element) {
-          return element.style.borderLeft
+          return element.style.borderLeft || "1px solid black"
         },
         renderHTML({ borderLeft }) {
           if (!borderLeft) {
@@ -86,7 +86,7 @@ const ExtendedTableCell = TableCell.extend({
       borderRight: {
         default: "1px solid black",
         parseHTML(element) {
-          return element.style.borderRight
+          return element.style.borderRight || "1px solid black"
         },
         renderHTML({ borderRight }) {
           if (!borderRight) {
