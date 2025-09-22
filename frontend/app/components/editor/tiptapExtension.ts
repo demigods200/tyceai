@@ -58,7 +58,7 @@ const tiptapExtensions = [
     types: ["heading", "paragraph", "listItem"],
   }),
   // NodeHighlight,
-  Highlight,
+  Highlight.configure({ multicolor: true }),
   Superscript,
   Subscript,
   ExtendedList,
@@ -105,7 +105,7 @@ export const readonlyExtension = [
   Indentation.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
-  Highlight,
+  Highlight.configure({ multicolor: true }),
   Superscript,
   Subscript,
   ExtendedList,
