@@ -102,6 +102,7 @@ dev = [
     "alembic>=1.15.1",
     "types-lxml>=2025.3.30",
     "pytest-cov>=6.2.1",
+    "httpx>=0.28.1",
 ]
 
 [tool.black]

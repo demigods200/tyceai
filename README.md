@@ -38,7 +38,13 @@ To listen to Stripe webhook events:
 stripe listen --forward-to localhost:8000/stripe/webhook
 ```
 
-E2E Testing:
+# Tests
+We have 3 types of tests in the codebase (and of course QA testing done by humans):
+- E2E tests with Playwright
+- Backend API tests with Pytest
+- Backend Unit tests with Pytest
+
+## E2E Tests:
 To install:
 `npx playwright install`
 
@@ -51,3 +57,8 @@ npm test -- --headed # to run test with browser open
 npm test -- --ui # to open playwright ui that lets you run individual tests
 npm test -- --project=chromium --headed # to run test with chromium browser open
 ```
+
+## Backend API Tests
+
+- Prefer to use sync tests for most endpoints, async for specifically async behaviour like streaming or websockets.
+- Use `AnyIO` instead of `AsyncIO` for async tests: https://anyio.readthedocs.io/en/stable/why.html
