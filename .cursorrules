@@ -4,12 +4,16 @@ Frontend uses Typescript, Tailwind CSS, Shadcn UI, and Supabase Auth for authent
 Backend uses `uv` as package manager, FastAPI with Pydantic, SQLAlchemy for database ORM, pgvector extension for vector search, I write API tests with Postman.
 Python backend service is deployed on DigitalOcean App Platform with Docker, database is a managed PostgreSQL deployed on DigitalOcean, object storage is on AWS S3. Using Github for code collaboration, Sentry for error tracking and logs, PostHog for product analytics.
 We are early stage startup, there are 3 developers including myself, so I need to be fast but at the same time make reasonable trade-offs between quality and speed, and be aware of the trade-offs.
-The application is a platform for generating and managing sales documents with AI (LLMs), called "Tyce". The app contains an AI chatbot with whom an employee can chat with; AI chatbot can generate word documents like Statement of Work, and employee can review and edit it with AI in the editor. Editor is a full word processor that has functionality to import/export docx documents, edit with features like indentation, ruler, font, etc; it's based on Tiptap open-source editor... Chatbot also has an ability to search the knowledge base of company documents. I have another container that runs Celery workers consuming tasks from Redis queue, they are running ingestion jobs, each job is ingesting a document into keyword and embedding store. The celery workers run in separate managed containers on App Platform and Redis (actually it's Valkey) is running on Managed Database in DigitalOcean.
+The application is a platform for generating and managing sales documents with AI (LLMs), called "Tyce". The app contains an AI chatbot with whom an employee can chat with; AI chatbot can generate word documents like Statement of Work, and employee can review and edit it with AI in the editor. Editor is a full word processor that has functionality to import/export docx documents, edit with features like indentation, ruler, font, etc; it's based on Tiptap open-source editor... Chatbot also has an ability to search the knowledge base of company documents. The ingestion of documents (extraction of content, chunking and running embedding on models on them) is run asynchronously, first passed to SQS queue on AWS and then the messages are consumed by AWS Lambda. The SQS and Lambda is deployed with SST=3.17.13.
 
 We have `dev` and `prod` environments linked to `dev` and `main` branches, and `dev.tyce.ai` and `app.tyce.ai` respectively. Developers develop in their local environment with Docker Compose (4 containers: backend, frontend, s3 with localstack and db of PostgresQL), once ready they open PRs to `dev` branch and once approved, PRs are merged with merge commit to `dev`, and later to `main` branch.
+Tests are very minimal, we prefer to increase new feature velocity, but now we have Playwright e2e tests, and need to add pytest unit tests on backend.
+
 We use Stripe for payments, accepting credit cards for a monthly subscription of $20.
 Our application should handle on the scale of 10s of thousands of registered users, and hundreds of active users at any given time.
+</content-about-project>
 
+<some-frontend-dependencies>
 Some of the core frontend packages used with npm 10.8.2:
 "react": "^18.3.1",
 "react-router": "^7.5.3",
@@ -25,26 +29,29 @@ Some of the core frontend packages used with npm 10.8.2:
 
 Some of the devDependencies:
 "vite": "^6.3.3",
+"@playwright/test": "^1.54.1"
+</some-frontend-dependencies>
 
+<some-backend-dependencies>
 Some of the core backend packages used with uv 0.5.25:
 "boto3>=1.36.11",
 "docling>=2.18.0",
-"fastapi>=0.115.8"
+"fastapi>=0.115.8",
 "litellm>=1.60.0",
 "logfire>=4.0.1",
 "pgvector>=0.3.6",
-"pydantic>=2.10.6"
+"pydantic>=2.10.6",
 "pydantic-ai-slim[evals,openai,retries]>=0.7.0,<1.0.0",
 "sqlalchemy[asyncio]>=2",
-"psycopg[binary,pool]>=3.2.4"
+"psycopg[binary,pool]>=3.2.4",
 "pgvector>=0.3.6",
+"pypdf[full,image]<6.0.0",
 "stripe>=12.1.0",
 "supabase>=2.13.0"
-"uvicorn>=0.34.0"
+"uvicorn>=0.34.0",
 "alembic>=1.15.1"
-"celery[redis]>=5.5.3"
-"redis>=5.0.0",
-</context-about-project>
+</some-backend-dependencies>
+
 
 <general-guidelines>
 - You are an expert full stack software engineer.
@@ -57,7 +64,7 @@ Some of the core backend packages used with uv 0.5.25:
 - Use the most latest knowledge available to you that is cohesive with the environment information (python version, library versions, etc...) I provided, avoid using deprecated functionality.
 </general-guidelines>
 
-<coding-instructions>
+<coding-guidelines>
 Follow these rules when writing code:
 - My local dev environment is on MacOS Sonoma, M2 MacBook Air 15 inch, 16GB RAM
 - Try to use Typescript instead of Javascript
@@ -76,4 +83,4 @@ Follow these rules when writing code:
 - Always write correct, up to date, bug free, fully functional and working, secure, performant and efficient code.
 - Generally I prefer readability, simplicity and extensibility over performance and efficiency, but if you think there is a performance gain, then go for it.
 - Follow the instructions carefully, do NOT make additional changes if I didn't request them! DO NOT make changes like refactorings or improvements that are outside of my instructions to you.
-</coding-instructions>
+</coding-guidelines>
