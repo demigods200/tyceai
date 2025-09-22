@@ -4,10 +4,10 @@ import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomTextAlign from "@/tiptap/extensions/CustomTextAlign"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
-import ExtendedTableCell from "@/tiptap/extensions/ExtendedTableCell"
+import ExtendedTableCell from "@/tiptap/extensions/ExtendedTable/cell"
+import ExtendedTableHeader from "@/tiptap/extensions/ExtendedTable/header"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
-import NodeHighlight from "@/tiptap/extensions/NodeHighlight"
 import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
@@ -75,7 +75,7 @@ const tiptapExtensions = [
     allowTableNodeSelection: true,
   }),
   TableRow,
-  TableHeader,
+  ExtendedTableHeader,
   ExtendedTableCell,
   AIEdit,
   Tab,
@@ -116,7 +116,7 @@ export const readonlyExtension = [
   }),
   Table,
   TableRow,
-  TableHeader,
+  ExtendedTableHeader,
   ExtendedTableCell,
   Tab,
 ]

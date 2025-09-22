@@ -106,6 +106,7 @@ content_prompt = """
   | span                   | N/A                        | color, font-size, font-family                                                                                             |
   | table                  | N/A                        | N/A                                                                                                                       |
   | tr                     | N/A                        | N/A                                                                                                                       |
+  | th                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
   | td                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
   | hr                     | N/A                        | N/A                                                                                                                       |
 
