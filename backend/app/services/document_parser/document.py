@@ -28,7 +28,7 @@ from app.models.tiptap.node import (
 from app.services.document_parser.registry import WordNSElement, namespaces
 from app.services.document_parser.registry import r as rel
 from app.services.document_parser.registry import w, word_element
-from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
+from app.services.document_parser.units import pt_to_pixels, twips_to_centimeters, twips_to_pixels, twips_to_pt
 
 logger = logging.getLogger(__name__)
 
@@ -550,7 +550,7 @@ class tblBorders(WordNSElement):
                 return border
             border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
-            border.width = float(width) // 2
+            border.width = pt_to_pixels(float(width) // 8)
         if type_ := element.attrib.get(f"{{{w}}}val"):
             border.type = type_
         return border
