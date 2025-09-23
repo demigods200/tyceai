@@ -185,11 +185,10 @@ export default function FileList({ path, selection, setSelection }: Props) {
               const isNextSelected = selection?.includes(files.at(i + 1)?.documentId ?? "") && i < files.length - 1
 
               return (
-                <FileContextMenu file={file} path={path} onDelete={removeFromSelected}>
+                <FileContextMenu file={file} path={path} onDelete={removeFromSelected} key={file.documentId}>
                   <div
                     role="listitem"
                     aria-description={file.name}
-                    key={file.documentId}
                     className={cn(
                       "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
                       isSelected ? "bg-primary/10" : "hover:bg-[#f2f2f2] data-[state=open]:bg-[#f2f2f2]",

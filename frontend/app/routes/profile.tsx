@@ -7,13 +7,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { createClient as createClientClientSide } from "@/lib/supabase/client"
-import { createClient } from "@/lib/supabase/server"
+import { createClient, createClient as createClientClientSide } from "@/lib/supabase/client"
 import type { Route } from "./+types/profile"
 
-export async function action({ request }: Route.ActionArgs) {
+export async function clientAction({ request }: Route.ClientActionArgs) {
   const formData = await request.formData()
-  const { supabase } = createClient(request)
+  const supabase = createClient()
   const firstName = formData.get("firstName")
   const lastName = formData.get("lastName")
   await supabase.auth.updateUser({
@@ -23,8 +22,8 @@ export async function action({ request }: Route.ActionArgs) {
   })
 }
 
-export async function loader({ request }: Route.LoaderArgs) {
-  const { supabase } = createClient(request)
+export async function clientLoader({ request }: Route.LoaderArgs) {
+  const supabase = createClient()
   const userResponse = await supabase.auth.getSession()
   const userInfo = userResponse.data.session?.user
   if (!userInfo) {

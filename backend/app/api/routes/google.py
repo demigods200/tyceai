@@ -7,6 +7,7 @@ from fastapi.responses import RedirectResponse
 from google.auth.exceptions import RefreshError
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from supabase import create_async_client
 
 from app.background_jobs.drive_import import import_from_drive
 from app.config import settings
@@ -23,18 +24,29 @@ router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
 @router.get("/")
 async def get_auth_url(
     request: Request,
-    current_user: SupabaseUser,
+    token: Annotated[str | None, Cookie()] = None,
     referer: Annotated[str | None, Header()] = None,
     _next: Annotated[str | None, Query(alias="next")] = None,
 ):
+    if _next:
+        _next = unquote(str(request.url).split("next=")[1])
+
+    if not token:
+        return RedirectResponse(url=_next or referer or "")
+
+    supabase = await create_async_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET)
+    user_resp = await supabase.auth.get_user(token)
+    if user_resp is None:
+        return RedirectResponse(url=_next or referer or "")
+    current_user = user_resp.user
+
     host = request.url.hostname or ""
     if port := request.url.port:
         host = "http://" + host + ":" + str(port)
     else:
         host = "https://" + host
     path = f"{host}/google/callback"
-    if _next:
-        _next = unquote(str(request.url).split("next=")[1])
+
     drive_service = GoogleDriveService(email=current_user.email or "")
     auth_url = drive_service.get_auth_url(path)
     response = RedirectResponse(url=auth_url)
