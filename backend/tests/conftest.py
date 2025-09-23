@@ -85,10 +85,10 @@ async def transient_db_session():
 
         # Cleanup test data after each test
         cleanup_statements = [
-            "DELETE FROM knowledge_base_document_new WHERE user_id = :user_id",
             "DELETE FROM chunk WHERE knowledge_base_document_id IN (SELECT id FROM knowledge_base_document_new WHERE user_id = :user_id)",
-            "DELETE FROM chat WHERE user_id = :user_id",
+            "DELETE FROM knowledge_base_document_new WHERE user_id = :user_id",
             "DELETE FROM message WHERE chat_id IN (SELECT id FROM chat WHERE user_id = :user_id)",
+            "DELETE FROM chat WHERE user_id = :user_id",
             "DELETE FROM file_import_progress WHERE user_id = :user_id",
         ]
 
