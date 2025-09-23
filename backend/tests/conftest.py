@@ -12,7 +12,7 @@ from app.server import app
 from app.utils.constants import TEST_USER_EMAIL, TEST_USER_FULL_NAME, TEST_USER_ID
 from app.utils.users import get_db_user, get_supabase_user
 
-# < for manual use in tests >
+# < for unit tests >
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ def mock_session():
     return session
 
 
-# </ for manual use in tests >
+# </ for unit tests >
 
 # < for integration / api tests that can involve multiple components like db >
 
