@@ -1,6 +1,18 @@
-import type { Attributes } from "@tiptap/core"
+import type { Attributes, RawCommands } from "@tiptap/core"
 
 import { rgbToHex } from "@/lib/docx/utils"
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    tableCell: {
+      /**
+       * Set border style
+       * @example editor.commands.setBorderStyle()
+       */
+      setBorderStyle: () => ReturnType
+    }
+  }
+}
 
 export const extendedAttrs: Attributes | {} = {
   background: {
@@ -96,3 +108,9 @@ export const extendedAttrs: Attributes | {} = {
     },
   },
 }
+
+export const extendedCommands = {
+  setBorderStyle: () => () => {
+    return true
+  },
+} satisfies Partial<RawCommands>

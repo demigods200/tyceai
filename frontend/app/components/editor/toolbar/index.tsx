@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup } from "@/components/ui/toggle-group"
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils"
 import Alignment from "./alignment"
 import Bold from "./bold"
 import BulletList from "./bullet-list"
+import CellBorder from "./cell-border"
 import ClearFormatting from "./clear-formatting"
 import FontColor from "./font-color"
 import FontFamily from "./font-family"
@@ -27,6 +28,13 @@ import Undo from "./undo"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
+  const isTable =
+    useEditorState({
+      editor,
+      selector({ editor }) {
+        return editor?.isActive("table")
+      },
+    }) ?? false
 
   if (!editor) {
     return null
@@ -52,6 +60,10 @@ export default function Toolbar() {
       <ClearFormatting key="clear-formatting" />,
     ],
   ]
+
+  if (isTable) {
+    controlGroups.push([<CellBorder key="cell-border" />])
+  }
 
   const [difference, setDifference] = useState(controlGroups.length)
 
@@ -92,7 +104,7 @@ export default function Toolbar() {
       size="sm"
       type="single"
       className="flex !justify-start px-2 bg-white h-auto min-h-10 w-full items-center gap-x-1 border-b">
-      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink w-[1000px]" ref={hideMoreOnResize}>
+      <div className="flex flex-nowrap gap-x-1 overflow-hidden items-center shrink w-[1200px]" ref={hideMoreOnResize}>
         {controlGroups.map((group, idx) => (
           <div
             key={idx}

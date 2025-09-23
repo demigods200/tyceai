@@ -1,9 +1,9 @@
 import { IconTable } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"
 
+import TableGrid from "@/components/editor/table-grid"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Toggle } from "@/components/ui/toggle"
-import TableGrid from "../table-grid"
 
 export default function Table() {
   const { editor } = useCurrentEditor()
