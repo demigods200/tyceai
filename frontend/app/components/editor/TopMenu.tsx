@@ -28,6 +28,7 @@ import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import LinkForm from "./LinkForm"
+import TableGrid from "./table-grid"
 
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
@@ -230,6 +231,12 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
+              <MenubarSub>
+                <MenubarSubTrigger>Table</MenubarSubTrigger>
+                <MenubarSubContent>
+                  <TableGrid onSelect={(rows, cols) => editor?.chain().focus().insertTable({ rows, cols }).run()} />
+                </MenubarSubContent>
+              </MenubarSub>
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
