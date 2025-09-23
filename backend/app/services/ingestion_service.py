@@ -221,7 +221,6 @@ class IngestionService:
             instructions_text = dedent(
                 """
                 You are an expert OCR and document parser.
-                You are a careful Image to Markdown transcriber.
 
                 Task: Convert the attached page image into faithful, clean Markdown.
 
