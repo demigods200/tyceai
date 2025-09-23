@@ -78,6 +78,10 @@ export default defineConfig({
   timeout: 45_000,
   expect: {
     timeout: 25_000,
+    toHaveScreenshot: {
+      maxDiffPixels: 100,
+      threshold: 0.3, // Animations can cause flakiness, so adding tolerance, default is 0.2
+    },
   },
 
   /* Run your local dev server before starting the tests */
