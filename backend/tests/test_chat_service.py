@@ -37,7 +37,6 @@ def test_prepare_user_message_complex_content(mock_attachments_to_content, chat_
         document=KBDocument(virtual_path="random/folder/current_document.tc"),
         inline_context="This is a test inline context",
     )
-
     context = (
         "<current_document>"
         "<id>11111111-1111-1111-1111-111111111111</id>"
@@ -45,11 +44,12 @@ def test_prepare_user_message_complex_content(mock_attachments_to_content, chat_
         "<html_content><p>Sample HTML content</p></html_content>"
         "</current_document>"
     )
+    toolset_choice = ["edit"]
 
-    result = chat_service.prepare_user_message(chat_request, context)
+    result = chat_service.prepare_user_message(chat_request, context, toolset_choice=toolset_choice)
 
-    assert len(result) == 4
+    assert len(result) == 5
     assert (
         "".join(result)
-        == "<user_instructions>Compare attached document with the current document!</user_instructions><current_document><id>11111111-1111-1111-1111-111111111111</id><filepath>random/folder/current_document.tc</filepath><html_content><p>Sample HTML content</p></html_content></current_document><attachment><name>test.pdf</name><content>Sample PDF content</content></attachment><selection_from_document>This is a test inline context</selection_from_document>"
+        == "<user_instructions>Compare attached document with the current document!</user_instructions><current_document><id>11111111-1111-1111-1111-111111111111</id><filepath>random/folder/current_document.tc</filepath><html_content><p>Sample HTML content</p></html_content></current_document><attachment><name>test.pdf</name><content>Sample PDF content</content></attachment><selection_from_document>This is a test inline context</selection_from_document><tool_use_instructions>You MUST use at least 1 call to the 'edit' tool.\nDo NOT stop before making a tool call.</tool_use_instructions>"
     )
