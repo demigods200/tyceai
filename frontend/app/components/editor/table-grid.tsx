@@ -18,14 +18,16 @@ export default function TableGrid({ onSelect }: Props) {
         {Array.from({ length: MAX_ROWS })
           .fill(null)
           .map((_, idx) => (
-            <div className="grid" style={{ gridTemplateColumns: `repeat(${MAX_COLS}, minmax(0, 1fr))` }}>
+            <div className="grid group" style={{ gridTemplateColumns: `repeat(${MAX_COLS}, minmax(0, 1fr))` }}>
               {Array.from({ length: MAX_COLS })
                 .fill(null)
                 .map((_, jdx) => (
                   <div
                     className={cn(
                       "size-4 border",
-                      activeCell && activeCell[0] > idx && activeCell[1] > jdx && "bg-primary/30",
+                      "group-first:first:rounded-tl-sm group-first:last:rounded-tr-sm",
+                      "group-last:first:rounded-bl-sm group-last:last:rounded-br-sm",
+                      activeCell && activeCell[0] > idx && activeCell[1] > jdx && "bg-primary/50",
                     )}
                     onMouseOver={() => setActiveCell([idx + 1, jdx + 1])}
                     onClick={() => onSelect(idx + 1, jdx + 1)}
@@ -34,7 +36,7 @@ export default function TableGrid({ onSelect }: Props) {
             </div>
           ))}
       </div>
-      <p className="text-center text-sm tabular-nums">{activeCell?.join(" x ")}</p>
+      {activeCell && <p className="text-center text-xs tabular-nums">{activeCell.join(" x ")}</p>}
     </div>
   )
 }

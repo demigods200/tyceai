@@ -233,7 +233,7 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarSub>
                 <MenubarSubTrigger>Table</MenubarSubTrigger>
-                <MenubarSubContent>
+                <MenubarSubContent className="rounded-md">
                   <TableGrid onSelect={(rows, cols) => editor?.chain().focus().insertTable({ rows, cols }).run()} />
                 </MenubarSubContent>
               </MenubarSub>
