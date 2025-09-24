@@ -5,9 +5,9 @@ test.describe("home", () => {
     await page.goto("/")
   })
 
-  test("chat", async ({ page }) => {
+  test("1-chat", async ({ page }) => {
     // Take screenshot of initial home page
-    await expect(page).toHaveScreenshot("home-page-initial.png")
+    await expect(page).toHaveScreenshot("1-1-home-page-initial.png")
 
     await page.locator("#rich-compose").fill("Hi")
     await page.locator("#send-button").click()
@@ -15,22 +15,20 @@ test.describe("home", () => {
     await expect(page.getByTestId("assistant-message")).toBeVisible()
     await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
 
-    // Take screenshot of workspace with chat response
-    await expect(page).toHaveScreenshot("workspace-with-chat-response.png", {
+    await expect(page).toHaveScreenshot("1-2-workspace-with-chat-response.png", {
       maxDiffPixels: 300,
       mask: [page.getByTestId("assistant-message")],
     })
   })
 
-  test("draft a document", async ({ page }) => {
+  test("2-draft-a-document", async ({ page }) => {
     // Take screenshot of initial home page
-    await expect(page).toHaveScreenshot("home-page-initial.png")
+    await expect(page).toHaveScreenshot("2-1-home-page-initial.png")
 
     await page.getByRole("button", { name: "Draft a document Create a" }).click()
     await page.waitForURL("/workspace?mode=editor")
     await page.locator("#tiptap-editor").waitFor()
 
-    // Take screenshot of editor workspace
-    await expect(page).toHaveScreenshot("workspace-editor-mode.png")
+    await expect(page).toHaveScreenshot("2-2-workspace-editor-mode.png")
   })
 })

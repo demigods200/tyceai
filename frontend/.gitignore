@@ -42,6 +42,5 @@ playwright-report/
 blob-report/
 playwright/.cache/
 playwright/.auth/
-tests/*-snapshots
 
 public/.well-known/
