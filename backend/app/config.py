@@ -142,11 +142,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_env_settings(self):
-        if self.ENVIRONMENT == "local" and (self.TEMPERATURE != 0.0 or self.SEED is not None):
+        if self.ENVIRONMENT == "local" and (self.TEMPERATURE != 0.0 or self.SEED is None):
             warnings.warn(
                 "TEMPERATURE must be 0.0 and SEED must be set to int for local environment so that we can reproduce tests and run reproducible environment btw developers."
             )
-        if self.ENVIRONMENT != "local" and (self.SEED is not None or self.TEMPERATURE == 0.0):
+        if self.ENVIRONMENT != "local" and (self.TEMPERATURE == 0.0 or self.SEED is not None):
             raise ValueError("SEED must be set to None and TEMPERATURE must be >0.0 for non-local environments.")
         return self
 

@@ -59,6 +59,4 @@ npm test -- --project=chromium --headed # to run test with chromium browser open
 ```
 
 ## Backend API Tests
-
 - Prefer to use sync tests for most endpoints, async for specifically async behaviour like streaming or websockets.
-- Use `AnyIO` instead of `AsyncIO` for async tests: https://anyio.readthedocs.io/en/stable/why.html
