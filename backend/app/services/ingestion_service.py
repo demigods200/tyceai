@@ -84,6 +84,7 @@ class IngestionService:
 
             logger.info(f"Processing document {document_id}")
             summary = None
+            visual_embeddings = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
@@ -93,7 +94,8 @@ class IngestionService:
 
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = await embed_with_batching(input=base64_uris, input_type="image")
+                embeddings = await embed_with_batching(input=splitted_chunks, input_type="image")
+                visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
             elif file_ext == f".{TyceFile.Document}":
                 extracted_html = await self.file_extraction.extract_html(file)
                 extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
@@ -123,6 +125,7 @@ class IngestionService:
                 document_id,
                 contextualized_chunks,
                 embeddings,
+                visual_embeddings,
                 summary,
                 html_chunks_to_save,
             )
@@ -377,6 +380,7 @@ class IngestionService:
         document_id: str,
         contents: list[str],
         embeddings: list[np.ndarray],
+        visual_embeddings: list[np.ndarray] | None = None,
         summary: str | None = None,
         html_contents: list[str] | None = None,
     ) -> None:
@@ -388,7 +392,10 @@ class IngestionService:
 
                 if contents and embeddings:
                     chunk_rows = []
-                    for i, (content_chunk, embedding_chunk) in enumerate(zip(contents, embeddings)):
+                    visual_embeddings = visual_embeddings or [None] * len(embeddings)
+                    for i, (content_chunk, embedding_chunk, visual_embedding_chunk) in enumerate(
+                        zip(contents, embeddings, visual_embeddings)
+                    ):
                         # Compute FTS for each chunk if content exists
                         fts_value = None
                         if content_chunk:
@@ -407,6 +414,7 @@ class IngestionService:
                                 "html_content": html_content_chunk,
                                 "fts": fts_value,
                                 "embedding": embedding_chunk,
+                                "visual_embedding": visual_embedding_chunk,
                                 "chunk_index": i,
                             }
                         )
