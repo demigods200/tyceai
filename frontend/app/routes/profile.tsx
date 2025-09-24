@@ -7,7 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { createClient, createClient as createClientClientSide } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/client"
 import type { Route } from "./+types/profile"
 
 export async function clientAction({ request }: Route.ClientActionArgs) {
@@ -59,7 +59,7 @@ export default function Profile({ loaderData }: Route.ComponentProps) {
           variant="ghost"
           className="text-neutral-500 text-base [&_svg]:size-5"
           onClick={async () => {
-            const supabase = createClientClientSide()
+            const supabase = createClient()
             // clear query client cache on logout
             queryClient.clear()
             await supabase.auth.signOut()
