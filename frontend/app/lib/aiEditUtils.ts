@@ -187,7 +187,7 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Tran
   const aiEditNode = schema.nodes.AIEdit.create({
     "data-ai-edit-id": editId,
     operation_type,
-    addition: content,
+    addition: operation_type !== "delete" ? content : "",
     deletion: oldNode?.outerHTML ?? "",
     changes,
   })
