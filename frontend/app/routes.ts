@@ -9,7 +9,6 @@ export default [
   ]),
 
   layout("routes/auth/layout.tsx", [
-    route("/drive", "routes/auth/drive.tsx"),
     route("/forgot", "routes/auth/forgot-password.tsx"),
     route("/reset", "routes/auth/reset-password.tsx"),
     route("/signin", "routes/auth/signin.tsx"),
