@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
-import type { DocumentItem, DocumentMetadata } from "@/types/s3"
+import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
 import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
@@ -35,22 +35,23 @@ export default function useDocument() {
   const [_, setSearchParams] = useSearchParams()
 
   function updateFileList(metadata?: DocumentMetadata) {
-    queryClient.setQueryData<{ documents: DocumentItem[] }>(
+    queryClient.setQueryData<FileListResponse>(
       ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
       (response) => {
         if (!metadata) {
           return response
         }
 
-        const fileObj = {
+        const fileObj: FileResponse = {
           id: metadata.id,
-          virtual_path: metadata.virtualPath,
-          file_name: metadata.virtualPath.split("/").at(-1)!,
-          is_folder: metadata.isFolder,
-          ingestion_status: "pending" as const,
-          updated_at: metadata.updatedAt!,
-          created_at: metadata.createdAt!,
-          last_opened_at: new Date().toISOString(),
+          name: metadata.virtualPath.split("/").at(-1)!,
+          path: metadata.virtualPath,
+          size: 0,
+          isFolder: metadata.isFolder,
+          isIngested: false,
+          updatedAt: metadata.updatedAt!,
+          createdAt: metadata.createdAt!,
+          lastOpenedAt: new Date().toISOString(),
         }
 
         if (!response) {

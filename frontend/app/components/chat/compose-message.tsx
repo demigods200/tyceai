@@ -38,6 +38,7 @@ import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
+import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
@@ -414,7 +415,13 @@ export default function ComposeMessage(props: Props) {
                       if (token) {
                         setPicker("drive")
                       } else {
-                        window.location.assign("/drive?next=" + window.location.toString())
+                        const supabase = createClient()
+                        const session = await supabase.auth.getSession()
+                        const apiHost = new URL(import.meta.env.VITE_API_URL).hostname
+                        document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${apiHost}; Secure`
+                        window.location.assign(
+                          `${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`,
+                        )
                       }
                     }}>
                     <IconBrandGoogleDrive />
