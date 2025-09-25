@@ -16,16 +16,16 @@ import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
 
 function getBorder(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" | "Right"): IBorderOptions | undefined {
-  const size = attrs[`border${side}Width`]
-  const style = attrs[`border${side}Style`]
-  const color = attrs[`border${side}Color`]
+  const size = attrs[`border${side}`].width
+  const style = attrs[`border${side}`].style
+  const color = attrs[`border${side}`].color
 
   if (!size && !style && !color) {
     return
   }
 
   return {
-    size: size ? parseInt(size) * 2 : undefined,
+    size: size ? parseInt(size) * 8 : undefined,
     style: style === "solid" ? "single" : style,
     color: color ? (color === "auto" ? color : color) : "#000000",
   }
