@@ -3,8 +3,8 @@ import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
 import { useChatStore } from "@/stores/chat-store"
 import { useTabStore } from "@/stores/tab-store"
-import type { FileListResponse, FileResponse } from "@/types/s3"
-import { IconBallpen, IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
+import type { FileListResponse } from "@/types/s3"
+import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router"
 
@@ -115,8 +115,31 @@ export default function Sidebar() {
     return `/workspace?${params.toString()}`
   }
 
-  const getWorkspaceLink = (documentId?: string, chatId?: string, mode?: "chat" | "editor" | "both"): string => {
-    const params = new URLSearchParams(searchParams.toString())
+  const getWorkspaceUrl = (newDocument: boolean = false, newChat: boolean = false): string => {
+    const params = new URLSearchParams()
+
+    if (!newDocument) {
+      // Handle document/tab - prioritize current tab, then most recent tab
+      const { currentTab, tabs } = useTabStore.getState()
+      if (currentTab?.documentId) {
+        params.set("documentId", currentTab.documentId)
+      } else if (tabs.length > 0 && tabs[0]?.documentId) {
+        console.log("THIS SHOULDN'T HAPPEN! ", currentTab, tabs)
+        params.set("documentId", tabs[0].documentId)
+      }
+    }
+
+    if (!newChat) {
+      const { lastActiveChatId } = useChatStore.getState()
+      if (lastActiveChatId) {
+        params.set("chatId", lastActiveChatId)
+      }
+    }
+
+    const { lastActiveMode } = useChatStore.getState()
+    if (lastActiveMode) {
+      params.set("mode", lastActiveMode)
+    }
 
     return `/workspace?${params.toString()}`
   }
@@ -174,7 +197,7 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      const link = getChatLink()
+                      const link = getWorkspaceUrl(true, false)
                       setLastActiveChatId(null)
                       navigate(link)
                     }}>
@@ -189,28 +212,8 @@ export default function Sidebar() {
               <SidebarMenuButton
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
                 onClick={() => {
-                  const params = new URLSearchParams()
-
-                  // Handle document/tab - prioritize current tab, then most recent tab
-                  const { currentTab, tabs } = useTabStore.getState()
-                  if (currentTab?.documentId) {
-                    params.set("documentId", currentTab.documentId)
-                  } else if (tabs.length > 0 && tabs[0]?.documentId) {
-                    console.log("THIS SHOULDN'T HAPPEN! ", currentTab, tabs)
-                    params.set("documentId", tabs[0].documentId)
-                  }
-
-                  const { lastActiveChatId } = useChatStore.getState()
-                  if (lastActiveChatId) {
-                    params.set("chatId", lastActiveChatId)
-                  }
-
-                  const { lastActiveMode } = useChatStore.getState()
-                  if (lastActiveMode) {
-                    params.set("mode", lastActiveMode)
-                  }
-
-                  navigate(`/workspace?${params.toString()}`)
+                  const link = getWorkspaceUrl()
+                  navigate(link)
                 }}
                 asChild>
                 <div>
