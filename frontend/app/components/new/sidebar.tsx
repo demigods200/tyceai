@@ -1,8 +1,10 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
+import { useChatStore } from "@/stores/chat-store"
+import { useTabStore } from "@/stores/tab-store"
 import type { FileListResponse, FileResponse } from "@/types/s3"
-import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
+import { IconBallpen, IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router"
 
@@ -47,6 +49,7 @@ export default function Sidebar() {
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const { openNewTab, openById } = useTabs()
   const navigate = useNavigate()
+  const { setLastActiveChatId } = useChatStore()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -112,6 +115,12 @@ export default function Sidebar() {
     return `/workspace?${params.toString()}`
   }
 
+  const getWorkspaceLink = (documentId?: string, chatId?: string, mode?: "chat" | "editor" | "both"): string => {
+    const params = new URLSearchParams(searchParams.toString())
+
+    return `/workspace?${params.toString()}`
+  }
+
   return (
     <SidebarComponent
       className="z-50"
@@ -166,6 +175,7 @@ export default function Sidebar() {
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
                       const link = getChatLink()
+                      setLastActiveChatId(null)
                       navigate(link)
                     }}>
                     <IconMessageSparkle />
@@ -173,6 +183,41 @@ export default function Sidebar() {
                   </Button>
                 </PopoverContent>
               </Popover>
+            </SidebarMenuItem>
+
+            <SidebarMenuItem id="workspace-sidebar-item">
+              <SidebarMenuButton
+                className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                onClick={() => {
+                  const params = new URLSearchParams()
+
+                  // Handle document/tab - prioritize current tab, then most recent tab
+                  const { currentTab, tabs } = useTabStore.getState()
+                  if (currentTab?.documentId) {
+                    params.set("documentId", currentTab.documentId)
+                  } else if (tabs.length > 0 && tabs[0]?.documentId) {
+                    console.log("THIS SHOULDN'T HAPPEN! ", currentTab, tabs)
+                    params.set("documentId", tabs[0].documentId)
+                  }
+
+                  const { lastActiveChatId } = useChatStore.getState()
+                  if (lastActiveChatId) {
+                    params.set("chatId", lastActiveChatId)
+                  }
+
+                  const { lastActiveMode } = useChatStore.getState()
+                  if (lastActiveMode) {
+                    params.set("mode", lastActiveMode)
+                  }
+
+                  navigate(`/workspace?${params.toString()}`)
+                }}
+                asChild>
+                <div>
+                  <IconEdit />
+                  Workspace
+                </div>
+              </SidebarMenuButton>
             </SidebarMenuItem>
 
             <SidebarMenuItem id="documents-sidebar-item">

@@ -11,7 +11,7 @@ Tests are very minimal, we prefer to increase new feature velocity, but now we h
 
 We use Stripe for payments, accepting credit cards for a monthly subscription of $20.
 Our application should handle on the scale of 10s of thousands of registered users, and hundreds of active users at any given time.
-</content-about-project>
+</context-about-project>
 
 <some-frontend-dependencies>
 Some of the core frontend packages used with npm 10.8.2:

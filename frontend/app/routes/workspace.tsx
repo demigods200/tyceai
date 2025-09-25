@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
+import { useChatStore } from "@/stores/chat-store"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation } from "react-router"
@@ -41,6 +42,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const chatId = searchParams.get("chatId") ?? ""
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading, stopGeneration } = useChat()
+  const { setLastActiveMode } = useChatStore()
 
   const { isSettingUpOnboarding } = useOnboardingTour()
 
@@ -60,6 +62,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   useEffect(() => {
     const sizes = getDefaultSizes(mode)
     ref.current?.setLayout(sizes)
+    setLastActiveMode(mode)
   }, [mode, getDefaultSizes])
 
   if (isSettingUpOnboarding) {
