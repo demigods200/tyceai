@@ -170,7 +170,8 @@ export default function FileManager() {
                   } else {
                     const supabase = createClient()
                     const session = await supabase.auth.getSession()
-                    document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${import.meta.env.VITE_API_URL}; Secure`
+                    const apiHost = new URL(import.meta.env.VITE_API_URL).hostname
+                    document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${apiHost}; Secure`
                     window.location.assign(`${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`)
                   }
                 }}>

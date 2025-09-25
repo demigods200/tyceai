@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import type { FileListResponse, FileResponse } from "@/types/s3"
+import type { FileListResponse } from "@/types/s3"
 import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate, useSearchParams } from "react-router"

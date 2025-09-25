@@ -4,6 +4,7 @@ import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration }
 
 import { Toaster as SonnerToaster } from "@/components/ui/sonner"
 import type { Route } from "./+types/root"
+import LoadingOverlay from "./components/ui/loading-overlay"
 import PostHogProvider from "./providers/posthog-provider"
 import QueryProvider from "./providers/query-provider"
 
@@ -78,6 +79,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return <Outlet />
+}
+
+export function HydrateFallback() {
+  return <LoadingOverlay />
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
