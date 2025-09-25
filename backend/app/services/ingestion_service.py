@@ -25,6 +25,7 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
+from app.utils.constants import INGESTION_CONCURRENCY_LIMIT
 from app.utils.documents import extract_images, image_bytes_to_base64_uri
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
@@ -49,9 +50,9 @@ class IngestionService:
             "gpt-4.1-nano",
             provider=OpenAIProvider(http_client=create_retrying_client()),
         )
+        self.semaphore = asyncio.Semaphore(INGESTION_CONCURRENCY_LIMIT)
 
         s3 = boto3.resource("s3", endpoint_url=settings.s3_endpoint)
-
         self.bucket = s3.Bucket(settings.s3_bucket_name)
 
     async def ingest_document(self, document_id: str, user_id: str) -> None:
@@ -247,14 +248,14 @@ class IngestionService:
                 parts=parts,
                 instructions=instructions_text,
             )
-
-            response = await model_request(
-                model="gpt-4.1-mini",
-                messages=[user_request],
-                model_settings=ModelSettings(
-                    max_tokens=2000,
-                ),
-            )
+            async with self.semaphore:
+                response = await model_request(
+                    model="gpt-4.1-mini",
+                    messages=[user_request],
+                    model_settings=ModelSettings(
+                        max_tokens=2000,
+                    ),
+                )
 
             summary = response.parts[0].content
             return summary
@@ -363,12 +364,13 @@ class IngestionService:
 
         async def contextualize_chunk(chunk: str) -> str:
             if chunk and chunk.strip():
-                try:
-                    chunk_context = await self.get_chunk_context(summary, chunk)
-                    return f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
-                except Exception as e:
-                    logger.warning(f"Failed to contextualize chunk: {e}")
-                    return chunk
+                async with self.semaphore:
+                    try:
+                        chunk_context = await self.get_chunk_context(summary, chunk)
+                        return f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
+                    except Exception as e:
+                        logger.warning(f"Failed to contextualize chunk: {e}")
+                        return chunk
             else:
                 return chunk
 
