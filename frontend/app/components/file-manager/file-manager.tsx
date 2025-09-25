@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import { debounce } from "@/lib/functions"
 import apiClient from "@/lib/ky"
+import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Input } from "../ui/input"
@@ -167,7 +168,10 @@ export default function FileManager() {
                   if (token) {
                     setShowGoogleDrive(true)
                   } else {
-                    window.location.assign("/drive?next=" + window.location.toString())
+                    const supabase = createClient()
+                    const session = await supabase.auth.getSession()
+                    document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${import.meta.env.VITE_API_URL}; Secure`
+                    window.location.assign(`${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`)
                   }
                 }}>
                 <IconBrandGoogleDrive />
