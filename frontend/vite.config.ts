@@ -23,7 +23,7 @@ export default defineConfig((config) => ({
     },
   },
   ssr: {
-    noExternal: ["html-diff-ts", "streamdown"],
+    noExternal: ["html-diff-ts", "streamdown", "posthog-js", "posthog-js/react"],
   },
   plugins: [
     tailwindcss(),
