@@ -6,6 +6,7 @@ import zipfile
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
+from textwrap import dedent
 from uuid import UUID, uuid4
 
 from botocore.exceptions import ClientError
@@ -32,14 +33,12 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
-from app.services.file_extraction_service import FileExtraction
+from app.utils.constants import NUM_CHUNK_SENTENCES
 from app.utils.documents import all_ancestor_dirs
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.sqs import sqs_queue
-
-logging.basicConfig(level=logging.INFO)
 
 logger = logging.getLogger(__name__)
 
@@ -59,13 +58,9 @@ class ChunkSearchResult(BaseModel):
 class KnowledgeBaseService:
     def __init__(
         self,
-        file_extraction: FileExtraction | None = None,
         k: int = 60,
         chunks_limit: int = 50,
     ):
-        if not file_extraction:
-            file_extraction = FileExtraction()
-        self.file_extraction = file_extraction
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
@@ -460,31 +455,33 @@ class KnowledgeBaseService:
             Re-ranked list of documents with chunks
         """
         prompt_template = Template(
-            """
-<retrieved_documents>
-{%- for doc in documents %}
-    <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
-        <summary>{{ doc.summary }}</summary>
-        {%- for chunk in doc.chunks %}
-        <chunk>{{ chunk }}</chunk>
-        {%- endfor %}
-    </document>
-{%- endfor %}
-</retrieved_documents>
+            dedent(
+                """
+                <retrieved_documents>
+                {%- for doc in documents %}
+                    <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
+                        <summary>{{ doc.summary }}</summary>
+                        {%- for chunk in doc.chunks %}
+                        <chunk>{{ chunk }}</chunk>
+                        {%- endfor %}
+                    </document>
+                {%- endfor %}
+                </retrieved_documents>
 
-<query>
-{{ query }}
-</query>
-I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and actual chunk content from the document as <content>...</content>. Each chunk is prefixed with <chunk_index>X</chunk_index> where X is the index of the chunk in the original document, which starts from 0 and indicates the order and position of the chunk within the original full document. Chunks are approximately of size {{num_chunk_sentences}} sentences.
+                <query>
+                {{ query }}
+                </query>
+                I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and actual chunk content from the document as <content>...</content>. Each chunk is prefixed with <chunk_index>X</chunk_index> where X is the index of the chunk in the original document, which starts from 0 and indicates the order and position of the chunk within the original full document. Chunks are approximately of size {{num_chunk_sentences}} sentences.
 
-I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
-"""
+                I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
+                """
+            ),
         )
 
         prompt = prompt_template.render(
             documents=documents,
             query=query_text,
-            num_chunk_sentences=self.file_extraction.num_chunk_sentences,  # Move this to constants to remove FileExtraction as a dependency
+            num_chunk_sentences=NUM_CHUNK_SENTENCES,
         )
 
         # TODO: restrict the context window size
@@ -560,6 +557,20 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         LIMIT :chunks_limit
         """
 
+    def _visual_chunks_cte(self) -> str:
+        """Find chunks with visual embeddings."""
+        return """
+        SELECT
+            c.id as chunk_id,
+            d.id as doc_id,
+            d.virtual_path,
+            ROW_NUMBER() OVER (ORDER BY c.visual_embedding <=> :query_embedding) AS rank
+        FROM chunk c
+        JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id
+        ORDER BY c.visual_embedding <=> :query_embedding
+        LIMIT :chunks_limit
+        """
+
     def _chunk_fusion_rrf_cte(self) -> str:
         """Fuse chunks from semantic and keyword search with RRF."""
         return f"""
@@ -568,9 +579,11 @@ I want you to only keep the documents that are relevant to the user's query. Ret
             COALESCE(s.doc_id, k.doc_id) as doc_id,
             COALESCE(s.virtual_path, k.virtual_path) as virtual_path,
             COALESCE(1.0 / ({self.k} + s.rank), 0.0) +
-            COALESCE(1.0 / ({self.k} + k.rank), 0.0) AS chunk_score
+            COALESCE(1.0 / ({self.k} + k.rank), 0.0) +
+            COALESCE(1.0 / ({self.k} + v.rank), 0.0) AS chunk_score
         FROM semantic_chunks s
         FULL OUTER JOIN keyword_chunks k ON s.chunk_id = k.chunk_id
+        FULL OUTER JOIN visual_chunks v ON s.chunk_id = v.chunk_id
         ORDER BY chunk_score DESC
         """
 
@@ -610,6 +623,7 @@ I want you to only keep the documents that are relevant to the user's query. Ret
         WITH knowledge_base_document_new AS ({self._knowledge_base_cte()}),
              semantic_chunks AS ({self._semantic_chunks_cte()}),
              keyword_chunks AS ({self._keyword_chunks_cte()}),
+             visual_chunks AS ({self._visual_chunks_cte()}),
              fused_chunks AS ({self._chunk_fusion_rrf_cte()}),
              top_documents AS ({self._top_documents_by_chunk_score_cte()})
         {self._final_select()}

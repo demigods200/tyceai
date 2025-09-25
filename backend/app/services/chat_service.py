@@ -1,5 +1,6 @@
 import io
 import logging
+import re
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
@@ -24,7 +25,7 @@ from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
-from app.utils.documents import image_bytes_to_base64_uri
+from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
@@ -255,6 +256,13 @@ class ChatService:
             logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
 
     @staticmethod
+    def parse_chunk_index(self, text: str) -> int:
+        m = re.search(r"<chunk_index>\s*(\d+)\s*</chunk_index>", text)
+        if not m:
+            raise ValueError("chunk_index not found")
+        return int(m.group(1))
+
+    @staticmethod
     async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) -> Sequence[UserContent]:
         """Build a user message from a list of knowledge base documents, including images of PDFs."""
         user_contents: Sequence[UserContent] = []
@@ -265,20 +273,23 @@ class ChatService:
             file_name = doc.file_name or file_path.split("/")[-1]
             if file_name.lower().endswith(".pdf"):
                 try:
-                    # TODO: only pass pdf chunks/pages to the LLM instead of the whole pdf
                     key = KnowledgeBaseService.get_document_s3_key(doc.id, file_name)
                     s3_obj = bucket.Object(key).get()
                     pdf_bytes = s3_obj["Body"].read()
-
-                    user_contents.append(BinaryContent(data=pdf_bytes, media_type="application/pdf"))
+                    for chunk in doc.chunks:
+                        try:
+                            page_num = ChatService.parse_chunk_index(chunk)
+                        except ValueError:
+                            logger.error(f"Failed to parse chunk index from {chunk}")
+                            continue
+                        images = await extract_images_from_pdf_bytes(pdf_bytes, first_page=page_num, last_page=page_num)
+                        if len(images) != 1:
+                            logger.error(f"Failed to extract image from PDF document {file_path} from S3: {images}")
+                            continue
+                        user_contents.append(BinaryContent(data=images[0], media_type="image/jpeg"))
                     document_data = {"name": file_name, "document_id": doc.id}
                     document_contents.append(document_data)
 
-                    # stem, _ = file_name.rsplit(".", maxsplit=1)
-                    # images = await extract_images_from_pdf_bytes(pdf_bytes, draw_file_path=file_name)
-                    # for idx, img_bytes in enumerate(images):
-                    #     user_content.append(f"This is {stem} [Page {idx + 1}].jpg")
-                    #     user_content.append(BinaryContent(data=img_bytes, media_type="image/jpeg"))
                 except Exception as e:
                     logger.error(e, exc_info=True)
                     logger.error(f"Failed to process PDF document {file_path} from S3: {e}")

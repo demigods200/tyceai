@@ -94,7 +94,7 @@ class IngestionService:
 
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = await embed_with_batching(input=splitted_chunks, input_type="image")
+                embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
                 visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
             elif file_ext == f".{TyceFile.Document}":
                 extracted_html = await self.file_extraction.extract_html(file)
