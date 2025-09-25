@@ -90,7 +90,10 @@ class IngestionService:
                 extracted_contents = await extract_images(file)
                 base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
                 splitted_chunks = await asyncio.gather(
-                    *[self._extract_markdown_from_image(image_bytes) for image_bytes in extracted_contents]
+                    *[
+                        self._extract_markdown_from_image(image_bytes, i + 1)
+                        for i, image_bytes in enumerate(extracted_contents)
+                    ]
                 )
 
                 summary = await self._generate_pdf_summary(file)
@@ -211,7 +214,7 @@ class IngestionService:
             logger.error(f"Failed to situate context for chunk: {e}")
             return chunk
 
-    async def _extract_markdown_from_image(self, image: bytes) -> str:
+    async def _extract_markdown_from_image(self, image: bytes, page_number: int | None = None) -> str:
         """
         Extracts text content from an image (JPEG) using an LLM.
 
@@ -257,8 +260,10 @@ class IngestionService:
                     ),
                 )
 
-            summary = response.parts[0].content
-            return summary
+            markdown = (
+                f"## Page {page_number}:\n{response.parts[0].content}" if page_number else response.parts[0].content
+            )
+            return markdown
 
         except Exception as e:
             logger.error(f"Failed to extract image contents: {e}")
