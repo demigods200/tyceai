@@ -7,7 +7,10 @@ import { cn } from "@/lib/utils"
 import Alignment from "./alignment"
 import Bold from "./bold"
 import BulletList from "./bullet-list"
-import CellBorder from "./cell-border"
+import CellBackgroundColor from "./cell-background-color"
+import CellBorderColor from "./cell-border-color"
+import CellBorderStyle from "./cell-border-style"
+import CellBorderWidth from "./cell-border-width"
 import ClearFormatting from "./clear-formatting"
 import FontColor from "./font-color"
 import FontFamily from "./font-family"
@@ -62,7 +65,13 @@ export default function Toolbar() {
   ]
 
   if (isTable) {
-    controlGroups.push([<CellBorder key="cell-border" />])
+    const tableControls = [
+      <CellBackgroundColor key="cell-background-color" />,
+      <CellBorderColor key="cell-border-color" />,
+      <CellBorderWidth key="cell-border-width" />,
+      <CellBorderStyle key="cell-border-style" />,
+    ]
+    controlGroups.push(tableControls)
   }
 
   const [difference, setDifference] = useState(controlGroups.length)

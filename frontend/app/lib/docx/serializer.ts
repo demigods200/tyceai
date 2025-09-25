@@ -15,16 +15,18 @@ import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./st
 import { createNumbering } from "./styles/numbering"
 import { ptToTwips, pxToTwips } from "./utils"
 
-function getBorder(borderDef: string | undefined): IBorderOptions | undefined {
-  if (!borderDef) {
-    return undefined
-  }
+function getBorder(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" | "Right"): IBorderOptions | undefined {
+  const size = attrs[`border${side}Width`]
+  const style = attrs[`border${side}Style`]
+  const color = attrs[`border${side}Color`]
 
-  const [size, _type, color] = borderDef.split(" ")
+  if (!size && !style && !color) {
+    return
+  }
 
   return {
     size: size ? parseInt(size) * 2 : undefined,
-    style: "single",
+    style: style === "solid" ? "single" : style,
     color: color ? (color === "auto" ? color : color) : "#000000",
   }
 }
@@ -180,10 +182,10 @@ const nodeSerializer: NodeSerializer = {
           width: { type: "dxa", size: pxToTwips(width) },
           verticalAlign: "center",
           borders: {
-            top: getBorder(cell.attrs.borderTop),
-            bottom: getBorder(cell.attrs.borderBottom),
-            left: getBorder(cell.attrs.borderLeft),
-            right: getBorder(cell.attrs.borderRight),
+            top: getBorder(cell.attrs, "Top"),
+            bottom: getBorder(cell.attrs, "Bottom"),
+            left: getBorder(cell.attrs, "Left"),
+            right: getBorder(cell.attrs, "Right"),
           },
           margins: {
             marginUnitType: "dxa",

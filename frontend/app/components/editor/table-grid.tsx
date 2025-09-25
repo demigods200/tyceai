@@ -18,11 +18,15 @@ export default function TableGrid({ onSelect }: Props) {
         {Array.from({ length: MAX_ROWS })
           .fill(null)
           .map((_, idx) => (
-            <div className="grid group" style={{ gridTemplateColumns: `repeat(${MAX_COLS}, minmax(0, 1fr))` }}>
+            <div
+              key={idx}
+              className="grid group"
+              style={{ gridTemplateColumns: `repeat(${MAX_COLS}, minmax(0, 1fr))` }}>
               {Array.from({ length: MAX_COLS })
                 .fill(null)
                 .map((_, jdx) => (
                   <div
+                    key={jdx}
                     className={cn(
                       "size-4 border",
                       "group-first:first:rounded-tl-sm group-first:last:rounded-tr-sm",

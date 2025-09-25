@@ -154,6 +154,9 @@ export default function useDocument() {
         setLastSaved(0)
       }
     } catch (error) {
+      if (error === "editor destroyed") {
+        return
+      }
       console.error("Error loading document:", error)
       let message = "There was some issue while loading document"
       if (error instanceof HTTPError) {

@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING, Literal, cast, override
 
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
+from lxml import etree
 from lxml.objectify import ObjectifiedElement
 
 from app.models.tiptap.marks import Bold, Highlight, Italic, Link, Marks, Strike, TextStyle, Underline
@@ -28,7 +29,7 @@ from app.models.tiptap.node import (
 from app.services.document_parser.registry import WordNSElement, namespaces
 from app.services.document_parser.registry import r as rel
 from app.services.document_parser.registry import w, word_element
-from app.services.document_parser.units import pt_to_pixels, twips_to_centimeters, twips_to_pixels, twips_to_pt
+from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
 
 logger = logging.getLogger(__name__)
 
@@ -415,30 +416,30 @@ class tbl(WordNSElement):
                 if cell.attrs.borderTop is None:
                     if i == 0:
                         if borders.top:
-                            cell.attrs.borderTop = borders.top.get_html()
+                            cell.attrs.borderTop = borders.top
                     elif borders.inside_horizontal:
-                        cell.attrs.borderTop = borders.inside_horizontal.get_html()
+                        cell.attrs.borderTop = borders.inside_horizontal
 
                 if cell.attrs.borderBottom is None:
                     if i == len(table.content) - 1:
                         if borders.bottom:
-                            cell.attrs.borderBottom = borders.bottom.get_html()
+                            cell.attrs.borderBottom = borders.bottom
                     elif borders.inside_horizontal:
-                        cell.attrs.borderBottom = borders.inside_horizontal.get_html()
+                        cell.attrs.borderBottom = borders.inside_horizontal
 
                 if cell.attrs.borderLeft is None:
                     if j == 0:
                         if borders.left:
-                            cell.attrs.borderLeft = borders.left.get_html()
+                            cell.attrs.borderLeft = borders.left
                     elif borders.inside_vertical:
-                        cell.attrs.borderLeft = borders.inside_vertical.get_html()
+                        cell.attrs.borderLeft = borders.inside_vertical
 
                 if cell.attrs.borderRight is None:
                     if j == len(row.content) - 1:
                         if borders.right:
-                            cell.attrs.borderRight = borders.right.get_html()
+                            cell.attrs.borderRight = borders.right
                     elif borders.inside_vertical:
-                        cell.attrs.borderRight = borders.inside_vertical.get_html()
+                        cell.attrs.borderRight = borders.inside_vertical
         return table
 
     @override
@@ -542,17 +543,20 @@ class tblPr(WordNSElement):
 
 @word_element
 class tblBorders(WordNSElement):
+    border_type_map: dict[str, str] = {"single": "solid"}
+
     def get_border(self, element: ObjectifiedElement):
         border = Border()
         if color := element.attrib.get(f"{{{w}}}color"):
             if color == "auto":
-                border.color = "auto"
-                return border
+                return None
             border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
-            border.width = pt_to_pixels(float(width) // 8)
+            border.width = float(width) / 8
+            if border.width == 0:
+                return None
         if type_ := element.attrib.get(f"{{{w}}}val"):
-            border.type = type_
+            border.style = self.border_type_map.get(type_, type_)
         return border
 
     @property
@@ -749,13 +753,13 @@ class tcPr(WordNSElement):
         if self.borders is not None:
             borders = self.borders.to_tiptap(context)
             if borders.top:
-                cell_attrs.borderTop = borders.top.get_html()
+                cell_attrs.borderTop = borders.top
             if borders.bottom:
-                cell_attrs.borderBottom = borders.bottom.get_html()
+                cell_attrs.borderBottom = borders.bottom
             if borders.left:
-                cell_attrs.borderLeft = borders.left.get_html()
+                cell_attrs.borderLeft = borders.left
             if borders.right:
-                cell_attrs.borderRight = borders.right.get_html()
+                cell_attrs.borderRight = borders.right
         return cell_attrs
 
 
