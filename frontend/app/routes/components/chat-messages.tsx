@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useChatStore } from "@/stores/chat-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
@@ -25,7 +25,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     enabled: Boolean(chatId),
     placeholderData: [],
   })
-  const { setLastActiveChatId } = useChatStore()
+  const { setLastActiveChatId } = useWorkspaceStore()
 
   useEffect(() => {
     setShowScrollToBottom(false)

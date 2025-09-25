@@ -1,8 +1,8 @@
 import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import { useChatStore } from "@/stores/chat-store"
 import { useTabStore } from "@/stores/tab-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -49,7 +49,7 @@ export default function Sidebar() {
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const { openNewTab, openById } = useTabs()
   const navigate = useNavigate()
-  const { setLastActiveChatId } = useChatStore()
+  const { setLastActiveChatId } = useWorkspaceStore()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -130,13 +130,13 @@ export default function Sidebar() {
     }
 
     if (!newChat) {
-      const { lastActiveChatId } = useChatStore.getState()
+      const { lastActiveChatId } = useWorkspaceStore.getState()
       if (lastActiveChatId) {
         params.set("chatId", lastActiveChatId)
       }
     }
 
-    const { lastActiveMode } = useChatStore.getState()
+    const { lastActiveMode } = useWorkspaceStore.getState()
     if (lastActiveMode) {
       params.set("mode", lastActiveMode)
     }
