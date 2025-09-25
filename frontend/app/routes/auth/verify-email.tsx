@@ -3,12 +3,12 @@ import { Link, redirect, useLocation } from "react-router"
 
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
-import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/client"
 import type { Route } from "./+types/verify-email"
 import VerifyForm from "./components/verify-email-form"
 
-export async function loader({ request }: Route.LoaderArgs) {
-  const { supabase } = createClient(request)
+export async function clientLoader({ request }: Route.LoaderArgs) {
+  const supabase = createClient()
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user
 

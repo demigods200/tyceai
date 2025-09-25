@@ -3,65 +3,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
-"""
-Example List[Message] object with tool calling to illustrate the flow of the chat.
-[
-    {
-        "role": "system",
-        "content": "You are an AI assistant for sales teams called Tyce...",
-        "tool_calls": None
-    },
-    {
-        "role": "user",
-        "content": "I want to generate a contract with a template Contract.json in location 'templates/Contract.json'.",
-        "attachments": [],
-        "attachments_md": []
-    },
-    {
-        "role": "assistant",
-        "content": "Please provide or attach any relevant information about the deal or project that will be used in the contract generation.",
-        "tool_calls": None
-    },
-    {
-        "role": "user",
-        "content": "See attached: transcript and email thread. Now let's search the knowledge base for relevant documents",
-        "attachments": [
-            "chat-uploads-markdown/Introductory Call - Jul 26 2024.docx.md",
-            "chat-uploads-markdown/Data Migration - Scope and Timeline.pdf.md"
-        ],
-        "attachments_md": [
-            "Some file content of Introductory Call - Jul 26 2024.docx...",
-            "Some file content of Data Migration - Scope and Timeline.pdf..."
-        ]
-    },
-    {
-        "role": "assistant",
-        "content": "",
-        "tool_calls": [{
-            "id": "call_xxx",
-            "type": "function",
-            "function": {
-                "name": "search_knowledge_base",
-                "arguments": {
-                    "query_text": "CIBC cloud migration project...",
-                    "max_num_documents": 3
-                }
-            }
-        }]
-    },
-    {
-        "role": "tool",
-        "content": "{\"documents\":[...]}",
-        "tool_call_id": "call_xxx"
-    },
-    {
-        "role": "assistant",
-        "content": "I found some relevant documents from the knowledge base...",
-        "tool_calls": None
-    }
-]
-"""
-
 
 class FilterParams(BaseModel):
     """Query parameters for the GET /chats endpoint."""
@@ -150,6 +91,10 @@ content_prompt = """
   | margin-left      | 0pt              | -       |
   | margin-right     | 0pt              | -       |
   | padding-left     | 14.17pt          | -       |
+  | border-top       | from source node | -       |
+  | border-bottom    | from source node | -       |
+  | border-left      | from source node | -       |
+  | border-right     | from source node | -       |
 
 # Allowed Attributes
 
@@ -161,7 +106,8 @@ content_prompt = """
   | span                   | N/A                        | color, font-size, font-family                                                                                             |
   | table                  | N/A                        | N/A                                                                                                                       |
   | tr                     | N/A                        | N/A                                                                                                                       |
-  | td                     | colspan, rowspan, colwidth | color, background                                                                                                         |
+  | th                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
+  | td                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
   | hr                     | N/A                        | N/A                                                                                                                       |
 
 # Rules

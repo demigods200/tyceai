@@ -87,16 +87,18 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
               className="focus:ring-0! focus:ring-offset-0! rounded-full h-12 mb-4 px-4 pl-10"
               autoFocus
             />
-            <Button
-              size="icon"
-              variant="ghost"
-              className="absolute top-1/2 right-1 -translate-y-1/2 size-8 p-2 mx-2 rounded-full"
-              onClick={() => {
-                setQuery("")
-                setDebouncedQuery("")
-              }}>
-              <IconX />
-            </Button>
+            {debouncedQuery && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="absolute top-1/2 right-1 -translate-y-1/2 size-8 p-2 mx-2 rounded-full"
+                onClick={() => {
+                  setQuery("")
+                  setDebouncedQuery("")
+                }}>
+                <IconX />
+              </Button>
+            )}
           </div>
           <div className="flex flex-col gap-3 bg-white py-4 rounded-2xl">
             <div
