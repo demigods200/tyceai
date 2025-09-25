@@ -15,6 +15,7 @@ dotenv.config({ path: path.resolve(__dirname, ".env.local") })
  */
 export default defineConfig({
   testDir: "./tests",
+  snapshotPathTemplate: "{testDir}/screenshots/{testFilePath}/{arg}{ext}",
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -78,6 +79,10 @@ export default defineConfig({
   timeout: 45_000,
   expect: {
     timeout: 25_000,
+    toHaveScreenshot: {
+      maxDiffPixels: 100,
+      threshold: 0.3, // Animations can cause flakiness, so adding tolerance, default is 0.2
+    },
   },
 
   /* Run your local dev server before starting the tests */

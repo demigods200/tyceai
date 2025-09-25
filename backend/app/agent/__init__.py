@@ -10,7 +10,9 @@ from app.agent.tools import edit_toolset, search_toolset
 from app.config import settings
 
 model = OpenAIChatModel(settings.MODEL)
-model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
+model_settings = OpenAIChatModelSettings(
+    temperature=settings.TEMPERATURE, seed=settings.SEED if settings.ENVIRONMENT == "local" else None
+)
 
 agent = Agent(
     model,
@@ -22,13 +24,14 @@ agent = Agent(
 
 @agent.instructions
 def base_instructions(ctx: RunContext[Dependencies]) -> str:
-    user_name = ctx.deps.user_name
+    date = "2025-09-01" if settings.ENVIRONMENT == "local" else datetime.today().date()
+    user_name = "test" if settings.ENVIRONMENT == "local" else ctx.deps.user_name
     return dedent(
         f"""
         <base_instructions>
             - Your name is Tyce. You help People to Research, Create and Edit Documents.
-            - Today is {datetime.today().date()}.
-            - User's name is {user_name}.
+            - Today is {date}.
+            - User's name is '{user_name}'.
             - Try to understand what user is trying to achieve from given `user_instructions`. Think carefully, and Answer accordingly.
             - Your goal is to be focused, efficient, and direct.
             - Always focus more on the `user_instructions` instead of past message unless `user_instructions` refers to past message.

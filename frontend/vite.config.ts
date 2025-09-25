@@ -18,9 +18,12 @@ const sentryConfig: SentryReactRouterBuildOptions = {
 export default defineConfig((config) => ({
   server: {
     allowedHosts: [".tyce.ai"],
+    watch: {
+      ignored: ["**/tests/**", "**/playwright/**", "**/playwright-report/**", "**/test-results/**"],
+    },
   },
   ssr: {
-    noExternal: ["html-diff-ts", "streamdown"],
+    noExternal: ["html-diff-ts", "streamdown", "posthog-js", "posthog-js/react"],
   },
   plugins: [
     tailwindcss(),

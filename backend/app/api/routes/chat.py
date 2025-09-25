@@ -269,7 +269,10 @@ async def send_message(
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
             model = OpenAIChatModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
-            model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
+            model_settings = OpenAIChatModelSettings(
+                temperature=settings.TEMPERATURE,
+                seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
+            )
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
             )

@@ -128,6 +128,13 @@ export function useChat() {
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
+          let error
+          try {
+            error = JSON.parse(message.data)
+          } catch {
+            error = new Error(message.data)
+          }
+          Sentry.captureException(error)
           addError(chatId, new Error("Something went wrong while generating your response. Try again."))
         }
       },
