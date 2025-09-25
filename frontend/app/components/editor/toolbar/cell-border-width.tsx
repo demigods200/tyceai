@@ -1,5 +1,6 @@
-import { IconBorderStyle, IconBorderStyle2, IconCheck } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { getAttrFromCellSelection } from "@/tiptap/extensions/ExtendedTable/utils"
+import { IconBorderStyle, IconCheck } from "@tabler/icons-react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -19,6 +20,17 @@ const BORDER_WIDTHS = [
 
 export default function CellBorderWidth() {
   const { editor } = useCurrentEditor()
+  const selectedWidth = useEditorState({
+    editor,
+    selector({ editor }) {
+      return getAttrFromCellSelection<number>(editor, (attrs) => [
+        attrs?.borderTop?.width,
+        attrs?.borderBottom?.width,
+        attrs?.borderLeft?.width,
+        attrs?.borderRight?.width,
+      ])
+    },
+  })
 
   return (
     <Popover>
@@ -33,9 +45,9 @@ export default function CellBorderWidth() {
             key={width.value}
             variant="ghost"
             size="sm"
-            className="w-24 px-2"
+            className="w-full justify-start font-normal px-2"
             onClick={() => editor?.chain().setBorderWidth(width.value).run()}>
-            <IconCheck className={width.value !== 0 ? "opacity-0" : undefined} />
+            <IconCheck className={!selectedWidth || width.value !== selectedWidth ? "opacity-0" : undefined} />
             {width.label}
           </Button>
         ))}

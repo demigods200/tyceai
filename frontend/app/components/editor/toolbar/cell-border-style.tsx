@@ -1,5 +1,6 @@
+import { getAttrFromCellSelection } from "@/tiptap/extensions/ExtendedTable/utils"
 import { IconBorderStyle2, IconCheck } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -12,13 +13,24 @@ const BORDER_TYPES = [
   // { label: "Double", value: "double" },
 ] as const
 
-export default function CellBorder() {
+export default function CellBorderStyle() {
   const { editor } = useCurrentEditor()
+  const selectedStyle = useEditorState({
+    editor,
+    selector({ editor }) {
+      return getAttrFromCellSelection<string>(editor, (attrs) => [
+        attrs?.borderTop?.style,
+        attrs?.borderBottom?.style,
+        attrs?.borderLeft?.style,
+        attrs?.borderRight?.style,
+      ])
+    },
+  })
 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Toggle value="cell-border" key="cell-border" size="sm" aria-label="Toggle cell border" pressed={false}>
+        <Toggle size="sm" aria-label="Toggle cell border style" pressed={false}>
           <IconBorderStyle2 />
         </Toggle>
       </PopoverTrigger>
@@ -30,7 +42,7 @@ export default function CellBorder() {
             size="sm"
             className="w-24 px-2"
             onClick={() => editor?.chain().setBorderStyle(type.value).run()}>
-            <IconCheck className={type.value !== "solid" ? "opacity-0" : undefined} />
+            <IconCheck className={!selectedStyle || type.value !== selectedStyle ? "opacity-0" : undefined} />
             <span className="w-full h-px border-b-1 border-b-black" style={{ borderBottomStyle: type.value }} />
           </Button>
         ))}

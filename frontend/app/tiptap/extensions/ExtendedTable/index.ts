@@ -1,12 +1,23 @@
-import { type Attribute, type Attributes, type Command, type RawCommands } from "@tiptap/core"
-import { CellSelection, TableMap } from "@tiptap/pm/tables"
+import { type Attributes, type Command, type RawCommands } from "@tiptap/core"
+import { cellAround, CellSelection, TableMap } from "@tiptap/pm/tables"
 
-import { convertCSSUnits, rgbToHex } from "@/lib/docx/utils"
+import { rgbToHex } from "@/lib/docx/utils"
+import { makeBorderAttr } from "./utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     tableCell: {
       /**
+       * Unset cell background
+       * @example editor.commands.unsetCellBackground()
+       */
+      unsetCellBackground: () => ReturnType
+      /**
+       * Set cell background
+       * @example editor.commands.setCellBackground()
+       */
+      setCellBackground: (color: string) => ReturnType
+      /**
        * Set border style
        * @example editor.commands.setBorderStyle()
        */
@@ -21,9 +32,24 @@ declare module "@tiptap/core" {
        * @example editor.commands.setBorderColor()
        */
       setBorderColor: (color: string) => ReturnType
+      /**
+       * Set border
+       * @example editor.commands.setBorder()
+       */
+      setBorder: (side: "none" | "top" | "bottom" | "left" | "right" | "inner" | "outer" | "all") => ReturnType
     }
     tableHeader: {
       /**
+       * Unset cell background
+       * @example editor.commands.unsetCellBackground()
+       */
+      unsetCellBackground: () => ReturnType
+      /**
+       * Set cell background
+       * @example editor.commands.setCellBackground()
+       */
+      setCellBackground: (color: string) => ReturnType
+      /**
        * Set border style
        * @example editor.commands.setBorderStyle()
        */
@@ -38,61 +64,12 @@ declare module "@tiptap/core" {
        * @example editor.commands.setBorderColor()
        */
       setBorderColor: (color: string) => ReturnType
+      /**
+       * Set border
+       * @example editor.commands.setBorder()
+       */
+      setBorder: (side: "none" | "top" | "bottom" | "left" | "right" | "inner" | "outer" | "all") => ReturnType
     }
-  }
-}
-
-const BORDER_PROPS = ["Width", "Style", "Color"] as const
-
-function parseBorderProp(
-  element: HTMLElement,
-  side: "Top" | "Bottom" | "Left" | "Right",
-  prop: (typeof BORDER_PROPS)[number],
-) {
-  let value: string | undefined = element.style[`border${side}${prop}`]
-  if (!value) {
-    value = element.style[`border${side}`]?.split(" ").at(BORDER_PROPS.indexOf(prop))
-  }
-  if (!value) {
-    value = element.style.borderColor
-  }
-  if (!value) {
-    value = element.style.border?.split(" ").at(BORDER_PROPS.indexOf(prop))
-  }
-  if (value) {
-    if (prop === "Color") {
-      return rgbToHex(value)
-    }
-    if (prop === "Width") {
-      return convertCSSUnits(value, "pt")
-    }
-    return value
-  }
-}
-
-function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attribute {
-  return {
-    default: {
-      width: 1,
-      style: "solid",
-      color: "#000000",
-    },
-    parseHTML(element: HTMLElement) {
-      return {
-        width: parseBorderProp(element, side, "Width"),
-        style: parseBorderProp(element, side, "Style"),
-        color: parseBorderProp(element, side, "Color"),
-      }
-    },
-    renderHTML(attrs) {
-      const border = attrs[`border${side}`]
-      if (!border) return null
-
-      const { width, style, color } = border
-      return {
-        style: `border-${side.toLowerCase()}: ${width}pt ${style} ${color}`,
-      }
-    },
   }
 }
 
@@ -139,12 +116,20 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
   return ({ chain }) => {
     return chain()
       .command(({ state, tr }) => {
-        if (state.selection instanceof CellSelection) {
-          const { $headCell } = state.selection
-          const table = $headCell.node($headCell.depth - 1)
-          const tablePos = $headCell.before($headCell.depth - 1) + 1
+        let selection = state.selection
+        if (!(selection instanceof CellSelection)) {
+          const $cell = cellAround(state.selection.$anchor)
+          if (!$cell) {
+            return false
+          }
+          selection = CellSelection.create(state.doc, $cell.pos)
+        }
+        if (selection instanceof CellSelection) {
+          const { $headCell } = selection
+          const table = $headCell.node(-1)
+          const tablePos = $headCell.before(-1) + 1
           const tableMap = TableMap.get(table)
-          state.selection.forEachCell((node, pos) => {
+          selection.forEachCell((node, pos) => {
             const borders = ["borderTop", "borderBottom", "borderLeft", "borderRight"]
             const $pos = state.doc.resolve(pos)
             const row = $pos.index(2)
@@ -191,7 +176,67 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
 }
 
 export const extendedCommands = {
+  unsetCellBackground:
+    () =>
+    ({ chain }) =>
+      chain()
+        .command(({ state, tr }) => {
+          let selection = state.selection
+          if (!(selection instanceof CellSelection)) {
+            const $cell = cellAround(state.selection.$anchor)
+            if (!$cell) {
+              return false
+            }
+            selection = CellSelection.create(state.doc, $cell.pos)
+          }
+          if (selection instanceof CellSelection) {
+            selection.forEachCell((_, pos) => {
+              tr.setNodeAttribute(pos, "background", null)
+            })
+          }
+          return true
+        })
+        .run(),
+  setCellBackground:
+    (background) =>
+    ({ chain }) =>
+      chain()
+        .command(({ state, tr }) => {
+          let selection = state.selection
+          if (!(selection instanceof CellSelection)) {
+            const $cell = cellAround(state.selection.$anchor)
+            if (!$cell) {
+              return false
+            }
+            selection = CellSelection.create(state.doc, $cell.pos)
+          }
+          if (selection instanceof CellSelection) {
+            selection.forEachCell((_, pos) => {
+              tr.setNodeAttribute(pos, "background", background)
+            })
+          }
+          return true
+        })
+        .run(),
   setBorderStyle: (style) => tableBorderCommand("style", style),
   setBorderWidth: (width) => tableBorderCommand("width", width),
   setBorderColor: (color) => tableBorderCommand("color", color),
+  setBorder:
+    (side) =>
+    ({ chain }) =>
+      chain()
+        .command(({ state, tr }) => {
+          let selection = state.selection
+          if (!(selection instanceof CellSelection)) {
+            const $cell = cellAround(state.selection.$anchor)
+            if (!$cell) {
+              return false
+            }
+            selection = CellSelection.create(state.doc, $cell.pos)
+          }
+          if (selection instanceof CellSelection) {
+          }
+          return true
+        })
+        .run(),
 } satisfies Partial<RawCommands>

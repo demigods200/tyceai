@@ -1,5 +1,6 @@
+import { getAttrFromCellSelection } from "@/tiptap/extensions/ExtendedTable/utils"
 import { IconBucketDroplet, IconDropletOff } from "@tabler/icons-react"
-import { useCurrentEditor } from "@tiptap/react"
+import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import * as ReactColor from "react-color"
 
 import { Button } from "@/components/ui/button"
@@ -9,6 +10,12 @@ import { colors } from "./constants"
 
 export default function CellBackgroundColor() {
   const { editor } = useCurrentEditor()
+  const selectedColor = useEditorState({
+    editor,
+    selector({ editor }) {
+      return getAttrFromCellSelection<string>(editor, (attrs) => [attrs?.background])
+    },
+  })
 
   return (
     <Popover>
@@ -22,16 +29,17 @@ export default function CellBackgroundColor() {
           className="w-full justify-start mb-2 px-2"
           variant="ghost"
           size="sm"
-          onClick={() => editor?.chain().focus().unsetHighlight().run()}>
+          onClick={() => editor?.chain().focus().unsetCellBackground().run()}>
           <IconDropletOff />
           None
         </Button>
         <ReactColor.CirclePicker
           width="100%"
+          color={selectedColor || undefined}
           colors={colors}
           circleSize={18}
           circleSpacing={4}
-          onChange={(color) => editor?.chain().focus().setBorderColor(color.hex).run()}
+          onChange={(color) => editor?.chain().focus().setCellBackground(color.hex).run()}
         />
       </PopoverContent>
     </Popover>

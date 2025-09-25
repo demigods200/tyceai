@@ -8,6 +8,7 @@ import Alignment from "./alignment"
 import Bold from "./bold"
 import BulletList from "./bullet-list"
 import CellBackgroundColor from "./cell-background-color"
+import CellBorder from "./cell-border"
 import CellBorderColor from "./cell-border-color"
 import CellBorderStyle from "./cell-border-style"
 import CellBorderWidth from "./cell-border-width"
@@ -70,6 +71,7 @@ export default function Toolbar() {
       <CellBorderColor key="cell-border-color" />,
       <CellBorderWidth key="cell-border-width" />,
       <CellBorderStyle key="cell-border-style" />,
+      <CellBorder key="cell-border" />,
     ]
     controlGroups.push(tableControls)
   }
