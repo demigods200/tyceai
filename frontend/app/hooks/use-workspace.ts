@@ -28,7 +28,7 @@ export default function useWorkspace() {
       if (currentTab?.documentId) {
         params.set("documentId", currentTab.documentId)
       } else if (tabs.length > 0 && tabs[0]?.documentId) {
-        console.log("THIS CASE SHOULDN'T HAPPEN! ", currentTab, tabs)
+        console.error("THIS CASE SHOULDN'T HAPPEN! ", currentTab, tabs)
         params.set("documentId", tabs[0].documentId)
       }
     }
@@ -61,9 +61,9 @@ export default function useWorkspace() {
       }
     } else if (options.mode === undefined) {
       // Use current URL mode or recent mode (default behavior)
-      const currentMode = searchParams.get("mode")
-      if (currentMode) {
-        params.set("mode", currentMode)
+      const currentUrlMode = searchParams.get("mode")
+      if (currentUrlMode) {
+        params.set("mode", currentUrlMode)
       } else {
         const { currentMode } = useTabStore.getState()
         params.set("mode", currentMode || "both")
