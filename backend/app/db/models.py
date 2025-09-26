@@ -149,6 +149,8 @@ class Chunk(Base):
     html_content: Mapped[str] = mapped_column(Text, nullable=True)
     fts: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)  # tsvector is pre-computed in app layer
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
+
+    # only available for PDFs
     visual_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=True)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
 

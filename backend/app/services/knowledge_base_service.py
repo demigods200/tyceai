@@ -567,23 +567,37 @@ class KnowledgeBaseService:
             ROW_NUMBER() OVER (ORDER BY c.visual_embedding <=> :query_embedding) AS rank
         FROM chunk c
         JOIN knowledge_base_document_new d ON c.knowledge_base_document_id = d.id
+        WHERE c.visual_embedding IS NOT NULL
         ORDER BY c.visual_embedding <=> :query_embedding
         LIMIT :chunks_limit
+        """
+
+    def _semantic_visual_rrf_cte(self) -> str:
+        """Fuse chunks from semantic and visual search with RRF."""
+        return f"""
+        SELECT
+            COALESCE(s.chunk_id, v.chunk_id) as chunk_id,
+            COALESCE(s.doc_id, v.doc_id) as doc_id,
+            COALESCE(s.virtual_path, v.virtual_path) as virtual_path,
+            ROW_NUMBER() OVER (
+                ORDER BY (COALESCE(1.0 / ({self.k} + s.rank), 0.0) +
+                          COALESCE(1.0 / ({self.k} + v.rank), 0.0))
+            ) AS rank
+        FROM semantic_chunks s
+        FULL OUTER JOIN visual_chunks v ON s.chunk_id = v.chunk_id
         """
 
     def _chunk_fusion_rrf_cte(self) -> str:
         """Fuse chunks from semantic and keyword search with RRF."""
         return f"""
         SELECT
-            COALESCE(s.chunk_id, k.chunk_id) as chunk_id,
-            COALESCE(s.doc_id, k.doc_id) as doc_id,
-            COALESCE(s.virtual_path, k.virtual_path) as virtual_path,
-            COALESCE(1.0 / ({self.k} + s.rank), 0.0) +
-            COALESCE(1.0 / ({self.k} + k.rank), 0.0) +
-            COALESCE(1.0 / ({self.k} + v.rank), 0.0) AS chunk_score
-        FROM semantic_chunks s
-        FULL OUTER JOIN keyword_chunks k ON s.chunk_id = k.chunk_id
-        FULL OUTER JOIN visual_chunks v ON s.chunk_id = v.chunk_id
+            COALESCE(sf.chunk_id, k.chunk_id) as chunk_id,
+            COALESCE(sf.doc_id, k.doc_id) as doc_id,
+            COALESCE(sf.virtual_path, k.virtual_path) as virtual_path,
+            COALESCE(1.0 / ({self.k} + sf.rank), 0.0) +
+            COALESCE(1.0 / ({self.k} + k.rank), 0.0) AS chunk_score
+        FROM semantic_fusion sf
+        FULL OUTER JOIN keyword_chunks k ON sf.chunk_id = k.chunk_id
         ORDER BY chunk_score DESC
         """
 
@@ -624,6 +638,7 @@ class KnowledgeBaseService:
              semantic_chunks AS ({self._semantic_chunks_cte()}),
              keyword_chunks AS ({self._keyword_chunks_cte()}),
              visual_chunks AS ({self._visual_chunks_cte()}),
+             semantic_fusion AS ({self._semantic_visual_rrf_cte()}),
              fused_chunks AS ({self._chunk_fusion_rrf_cte()}),
              top_documents AS ({self._top_documents_by_chunk_score_cte()})
         {self._final_select()}

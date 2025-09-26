@@ -25,7 +25,7 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.constants import INGESTION_CONCURRENCY_LIMIT
+from app.utils.constants import INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT
 from app.utils.documents import extract_images, image_bytes_to_base64_uri
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
@@ -50,7 +50,7 @@ class IngestionService:
             "gpt-4.1-nano",
             provider=OpenAIProvider(http_client=create_retrying_client()),
         )
-        self.semaphore = asyncio.Semaphore(INGESTION_CONCURRENCY_LIMIT)
+        self.semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
 
         s3 = boto3.resource("s3", endpoint_url=settings.s3_endpoint)
         self.bucket = s3.Bucket(settings.s3_bucket_name)
@@ -214,7 +214,12 @@ class IngestionService:
             logger.error(f"Failed to situate context for chunk: {e}")
             return chunk
 
-    async def _extract_markdown_from_image(self, image: bytes, page_number: int | None = None) -> str:
+    async def _extract_markdown_from_image(
+        self,
+        image: bytes,
+        page_number: int | None = None,
+        total_pages: int | None = None,
+    ) -> str:
         """
         Extracts text content from an image (JPEG) using an LLM.
 
@@ -229,7 +234,7 @@ class IngestionService:
                 """
                 You are an expert OCR and document parser.
 
-                Task: Convert the attached page image into faithful, clean Markdown.
+                Task: Convert the attached page image into clean Markdown.
 
                 Rules (prioritize accuracy):
                 1) Fidelity: Transcribe text exactly and in correct reading order. Do not summarize or omit content. Keep the original language/script.
@@ -259,10 +264,13 @@ class IngestionService:
                         max_tokens=2000,
                     ),
                 )
-
-            markdown = (
-                f"## Page {page_number}:\n{response.parts[0].content}" if page_number else response.parts[0].content
-            )
+            if page_number and total_pages:
+                page_info = f"## Page {page_number}/{total_pages}:\n"
+            elif page_number:
+                page_info = f"## Page {page_number}:\n"
+            else:
+                page_info = ""
+            markdown = f"{page_info}{response.parts[0].content}"
             return markdown
 
         except Exception as e:
