@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useWorkspaceStore } from "@/stores/workspace-store"
+import { useTabStore } from "@/stores/tab-store"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
@@ -25,15 +25,15 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     enabled: Boolean(chatId),
     placeholderData: [],
   })
-  const { setLastActiveChatId } = useWorkspaceStore()
+  const { setCurrentChatId } = useTabStore()
 
   useEffect(() => {
     setShowScrollToBottom(false)
     if (isSuccess) {
       scrollRef.current?.scrollBy({ top: scrollRef.current.scrollHeight })
-      setLastActiveChatId(chatId)
+      setCurrentChatId(chatId)
     }
-  }, [chatId, isSuccess, setLastActiveChatId])
+  }, [chatId, isSuccess, setCurrentChatId])
 
   return (
     <ScrollArea

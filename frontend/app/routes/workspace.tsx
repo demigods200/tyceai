@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react"
 import { useChat } from "@/hooks/use-chat"
-import { useWorkspaceStore } from "@/stores/workspace-store"
+import { useTabStore } from "@/stores/tab-store"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation } from "react-router"
@@ -42,7 +42,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const chatId = searchParams.get("chatId") ?? ""
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading, stopGeneration } = useChat()
-  const { setLastActiveMode } = useWorkspaceStore()
+  const { setCurrentMode } = useTabStore()
 
   const { isSettingUpOnboarding } = useOnboardingTour()
 
@@ -62,7 +62,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   useEffect(() => {
     const sizes = getDefaultSizes(mode)
     ref.current?.setLayout(sizes)
-    setLastActiveMode(mode)
+    setCurrentMode(mode)
   }, [mode, getDefaultSizes])
 
   if (isSettingUpOnboarding) {

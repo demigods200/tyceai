@@ -2,7 +2,6 @@ import { useState } from "react"
 import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
 import { useTabStore } from "@/stores/tab-store"
-import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -49,7 +48,8 @@ export default function Sidebar() {
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const { openNewTab, openById } = useTabs()
   const navigate = useNavigate()
-  const { setLastActiveChatId } = useWorkspaceStore()
+  const { setCurrentChatId } = useTabStore()
+  const { getWorkspaceUrl } = useTabs()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -115,35 +115,6 @@ export default function Sidebar() {
     return `/workspace?${params.toString()}`
   }
 
-  const getWorkspaceUrl = (newDocument: boolean = false, newChat: boolean = false): string => {
-    const params = new URLSearchParams()
-
-    if (!newDocument) {
-      // Handle document/tab - prioritize current tab, then most recent tab
-      const { currentTab, tabs } = useTabStore.getState()
-      if (currentTab?.documentId) {
-        params.set("documentId", currentTab.documentId)
-      } else if (tabs.length > 0 && tabs[0]?.documentId) {
-        console.log("THIS SHOULDN'T HAPPEN! ", currentTab, tabs)
-        params.set("documentId", tabs[0].documentId)
-      }
-    }
-
-    if (!newChat) {
-      const { lastActiveChatId } = useWorkspaceStore.getState()
-      if (lastActiveChatId) {
-        params.set("chatId", lastActiveChatId)
-      }
-    }
-
-    const { lastActiveMode } = useWorkspaceStore.getState()
-    if (lastActiveMode) {
-      params.set("mode", lastActiveMode)
-    }
-
-    return `/workspace?${params.toString()}`
-  }
-
   return (
     <SidebarComponent
       className="z-50"
@@ -187,7 +158,7 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      openNewTab()
+                      openNewTab("editor")
                     }}>
                     <IconFile />
                     Document
@@ -197,8 +168,8 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      const link = getWorkspaceUrl(true, false)
-                      setLastActiveChatId(null)
+                      const link = getWorkspaceUrl({ chatId: null, mode: "chat" })
+                      setCurrentChatId(null)
                       navigate(link)
                     }}>
                     <IconMessageSparkle />
