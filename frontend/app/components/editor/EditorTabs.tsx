@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
   const { tabs, currentTab } = useTabStore((state) => state)
-  const { closeAll, closeTab, closeOther, openNewTab, switchTab } = useWorkspace()
+  const { closeAll, closeTab, closeOther, openTab, switchTab } = useWorkspace()
   const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
 
@@ -148,7 +148,7 @@ export default function EditorTabs() {
             size="icon"
             className={clsx("min-w-8 size-8 mx-1")}
             onClick={() => {
-              openNewTab()
+              openTab({ documentId: null, forceNewTab: true })
               setIsRenaming(false)
             }}>
             <IconPlus />

@@ -29,7 +29,7 @@ export default function useDocument() {
   const clearState = useEditorStore((state) => state.clearState)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
   const currentTab = useTabStore((store) => store.currentTab)
-  const { openById } = useWorkspace()
+  const { openTab } = useWorkspace()
   const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
@@ -110,7 +110,7 @@ export default function useDocument() {
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
       } else {
-        openById(metadata.id)
+        openTab({ documentId: metadata.id })
       }
       setLastSaved(0)
     } catch (error) {

@@ -24,14 +24,14 @@ export async function clientLoader({ request }: Route.LoaderArgs) {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { salutation } = loaderData
-  const { openNewTab } = useWorkspace()
+  const { openTab } = useWorkspace()
 
   const features = [
     {
       title: "Draft a document",
       description: "Create a document from scratch",
       icon: IconFileDescriptionFilled,
-      onClick: () => openNewTab(),
+      onClick: () => openTab(),
       enabled: true,
     },
     {

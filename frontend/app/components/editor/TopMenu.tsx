@@ -33,7 +33,7 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openNewTab, openInPlace } = useWorkspace()
+  const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
 
   if (!editor) {
@@ -62,7 +62,7 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
+              <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
               <MenubarSeparator />
               <MenubarItem
@@ -345,7 +345,7 @@ export default function TopMenu() {
         onPick={(selectedFiles) => {
           const documentId = selectedFiles.at(0)
           if (documentId) {
-            openInPlace(documentId)
+            openTab({ documentId, inPlace: true })
           }
           setOpen(false)
         }}

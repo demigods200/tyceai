@@ -1,20 +1,19 @@
 import { useTabStore, type Tab, type WorkspaceMode } from "@/stores/workspace-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
-import { toast } from "sonner"
 
 import { NEW_DOCUMENT_ID } from "@/lib/constants"
-
-type WorkspaceUrlOptions = {
-  documentId?: string | null // specific ID, null = new document, undefined = use current/recent
-  chatId?: string | null // specific ID, null = new chat, undefined = use current/recent
-  mode?: WorkspaceMode // specific mode, null = use default, undefined = use current/recent
-}
 
 export default function useWorkspace() {
   const { tabs, currentTab, setDocumentMeta, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
+
+  type WorkspaceUrlOptions = {
+    documentId?: string | null // specific ID, null = new/blank document, undefined = use current/recent
+    chatId?: string | null // specific ID, null = new chat, undefined = use current/recent else both
+    mode?: WorkspaceMode // specific mode, null = use default "both", undefined = use current/recent
+  }
 
   const getWorkspaceUrl = (options: WorkspaceUrlOptions = {}): string => {
     const params = new URLSearchParams()
@@ -29,7 +28,7 @@ export default function useWorkspace() {
       if (currentTab?.documentId) {
         params.set("documentId", currentTab.documentId)
       } else if (tabs.length > 0 && tabs[0]?.documentId) {
-        console.log("THIS SHOULDN'T HAPPEN! ", currentTab, tabs)
+        console.log("THIS CASE SHOULDN'T HAPPEN! ", currentTab, tabs)
         params.set("documentId", tabs[0].documentId)
       }
     }
@@ -79,42 +78,58 @@ export default function useWorkspace() {
     navigate(url, { replace })
   }
 
+  type OpenTabOptions = {
+    documentId?: string | null
+    mode?: WorkspaceMode
+    inPlace?: boolean
+    forceNewTab?: boolean
+  }
+
   /**
-   * Creates a new empty document tab without creating the document in the DB
+   * Opens a document in a tab or navigates to it
+   * @param documentId - specific ID, null = new/blank document, undefined = active or blank document
+   * @param mode - workspace mode to switch to, undefined = use current mode else "both"
+   * @param inPlace - if true, navigate without creating/switching tabs, false = create/switch tabs normally
+   * @param forceNewTab - if true, always open a new tab even if the current tab is a new document
    */
-  function openNewTab(mode: WorkspaceMode = "editor") {
-    const tab = { id: crypto.randomUUID(), documentId: undefined }
-    setTabs(tabs.concat([tab]))
-    switchTab(tab, mode)
-  }
+  function openTab(options: OpenTabOptions = { inPlace: false, forceNewTab: false }): void {
+    const { documentId, mode, inPlace, forceNewTab } = options
 
-  async function openById(documentId: string, mode: WorkspaceMode = "editor") {
-    try {
-      let tab = tabs.find((tab) => tab.documentId === documentId)
-      if (!tab) {
-        tab = {
-          id: crypto.randomUUID(),
-          documentId,
-        }
-        setTabs(tabs.concat([tab]))
-      }
-      switchTab(tab, mode)
-    } catch (error) {
-      console.error("Failed to fetch document metadata:", error)
-      // Fallback: open new tab
-      openNewTab(mode)
-      toast.error("Failed to fetch document!")
-    }
-  }
-
-  async function openInPlace(documentId: string) {
-    try {
+    // In-place navigation: do not touch tabs, just replace URL
+    if (inPlace && documentId) {
       setDocumentMeta(documentId, undefined)
       navigateWorkspace({ documentId }, true)
-    } catch (error) {
-      console.error("Failed to fetch document metadata:", error)
-      toast.error("Failed to fetch document!")
+      return
     }
+
+    // New / blank document
+    if (!documentId || documentId === NEW_DOCUMENT_ID) {
+      // this case: when Apply Edit on same blank document!
+      if (!forceNewTab && currentTab && !currentTab.documentId) {
+        switchTab(currentTab, mode)
+        return
+      }
+      const tab: Tab = { id: crypto.randomUUID(), documentId: undefined }
+      setTabs(tabs.concat([tab]))
+      switchTab(tab, mode)
+      return
+    }
+
+    // Existing document
+    if (currentTab?.documentId === documentId) {
+      switchTab(currentTab, mode)
+      return
+    }
+
+    const existing = tabs.find((t) => t.documentId === documentId)
+    if (existing) {
+      switchTab(existing, mode)
+      return
+    }
+
+    const tab: Tab = { id: crypto.randomUUID(), documentId }
+    setTabs(tabs.concat([tab]))
+    switchTab(tab, mode)
   }
 
   function closeTab(tab: Tab) {
@@ -152,38 +167,12 @@ export default function useWorkspace() {
     setTabs([tab])
   }
 
-  function openOrSwitchTab(document_id: string, mode: WorkspaceMode = "editor") {
-    // 1. New document case (when document_id is NEW_DOCUMENT_ID or falsy)
-    if (!document_id || document_id === NEW_DOCUMENT_ID) {
-      // If current tab is already a new document, just switch to it
-      if (currentTab && !currentTab.documentId) {
-        return switchTab(currentTab)
-      }
-      // Otherwise open a new tab
-      return openNewTab(mode)
-    }
-
-    // 2. Existing document case
-    if (currentTab && currentTab.documentId === document_id) {
-      return switchTab(currentTab)
-    }
-    const tab = tabs.find((tab) => tab.documentId === document_id)
-    if (tab) {
-      switchTab(tab)
-    } else {
-      openById(document_id, mode)
-    }
-  }
-
   return {
     getWorkspaceUrl,
-    openNewTab,
-    openById,
-    openInPlace,
+    openTab,
     closeTab,
     closeAll,
     closeOther,
     switchTab,
-    openOrSwitchTab,
   }
 }

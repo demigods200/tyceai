@@ -16,12 +16,12 @@ export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
   const { tabs, currentTab } = useTabStore()
-  const { openById } = useWorkspace()
+  const { openTab } = useWorkspace()
   const { isLoading, isError } = useDocumentMeta()
 
   useEffect(() => {
     if (documentId && tabs.length === 0) {
-      openById(documentId, false)
+      openTab({ documentId: documentId })
     }
   }, [])
 

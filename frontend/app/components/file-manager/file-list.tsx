@@ -55,8 +55,8 @@ export default function FileList({ path, selection, setSelection }: Props) {
     },
   })
 
-  const { openById } = useWorkspace()
-  const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
+  const { openTab } = useWorkspace()
+  const { openDocxFile, docxPath } = useDocxFile({ callback: (documentId) => openTab({ documentId }) })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)
   const { files, error, isLoading } = useFileList({ path, sort, query })
@@ -208,7 +208,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {
-                        openById(file.documentId)
+                        openTab({ documentId: file.documentId })
                       }
                     }}
                     onClick={(e) => {

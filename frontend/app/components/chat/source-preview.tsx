@@ -20,10 +20,10 @@ type KnowledgeBaseDocument = {
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
   const { download, isDownloading, variables } = useDownloadFile()
   const [open, setOpen] = useState(false)
-  const { openById } = useWorkspace()
+  const { openTab } = useWorkspace()
   const { openDocxFile, isOpening, docxDocumentId } = useDocxFile({
     callback(documentId) {
-      openById(documentId)
+      openTab({ documentId: documentId })
       setOpen(false)
     },
   })
@@ -61,7 +61,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     if (document.file_name.endsWith(".docx")) {
       openDocxFile({ documentId: document.id, filePath: document.file_path })
     } else {
-      openById(document.id)
+      openTab({ documentId: document.id })
     }
   }
 

@@ -46,7 +46,7 @@ export default function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
-  const { openNewTab, openById } = useWorkspace()
+  const { openTab } = useWorkspace()
   const navigate = useNavigate()
   const { setCurrentChatId } = useTabStore()
   const { getWorkspaceUrl } = useWorkspace()
@@ -158,7 +158,7 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      openNewTab("editor")
+                      openTab({ mode: "editor", forceNewTab: true })
                     }}>
                     <IconFile />
                     Document
@@ -233,7 +233,7 @@ export default function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        openById(doc.id)
+                        openTab({ documentId: doc.id })
                       }}>
                       <span className="truncate">{doc.name}</span>
                     </SidebarMenuButton>
