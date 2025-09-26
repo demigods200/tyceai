@@ -2,7 +2,7 @@ import { useTabStore, type Tab, type WorkspaceMode } from "@/stores/workspace-st
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import { DEFAULT_DOCUMENT_PATH, NEW_DOCUMENT_ID } from "@/lib/constants"
+import { NEW_DOCUMENT_ID } from "@/lib/constants"
 
 type WorkspaceUrlOptions = {
   documentId?: string | null // specific ID, null = new document, undefined = use current/recent
@@ -74,11 +74,16 @@ export default function useWorkspace() {
     return `/workspace?${params.toString()}`
   }
 
+  function navigateWorkspace(options: WorkspaceUrlOptions, replace: boolean = false) {
+    const url = getWorkspaceUrl(options)
+    navigate(url, { replace })
+  }
+
   /**
    * Creates a new empty document tab without creating the document in the DB
    */
   function openNewTab(mode: WorkspaceMode = "editor") {
-    const tab = { id: crypto.randomUUID(), documentId: undefined, documentPath: DEFAULT_DOCUMENT_PATH }
+    const tab = { id: crypto.randomUUID(), documentId: undefined }
     setTabs(tabs.concat([tab]))
     switchTab(tab, mode)
   }
@@ -105,10 +110,7 @@ export default function useWorkspace() {
   async function openInPlace(documentId: string) {
     try {
       setDocumentMeta(documentId, undefined)
-      const url = getWorkspaceUrl({
-        documentId,
-      })
-      navigate(url, { replace: true })
+      navigateWorkspace({ documentId }, true)
     } catch (error) {
       console.error("Failed to fetch document metadata:", error)
       toast.error("Failed to fetch document!")
@@ -126,8 +128,7 @@ export default function useWorkspace() {
         switchTab(prevTab)
       } else {
         setCurrentTab(undefined)
-        const url = getWorkspaceUrl({ documentId: null })
-        navigate(url, { replace: true })
+        navigateWorkspace({ documentId: null }, true)
       }
     }
     setTabs(tabs.filter((t) => t !== tab))
@@ -140,17 +141,9 @@ export default function useWorkspace() {
 
   function switchTab(tab: Tab, mode?: WorkspaceMode) {
     setCurrentTab(tab)
-
     const documentId = tab.documentId ? tab.documentId : null
-    if (location.pathname === "/workspace") {
-      console.log("IN WORKSPACE, setting documentId to", documentId, "and mode to", mode)
-      // setSearchParams((params) => updateSearch(tab.documentId, params, switchMode), { replace: true })
-      navigate(getWorkspaceUrl({ documentId, mode }), { replace: true })
-    } else {
-      console.log("IN OTHER PAGE, setting documentId to", documentId, "and mode to", mode)
-      const url = getWorkspaceUrl({ documentId, mode })
-      navigate(url)
-    }
+    const shouldReplace = location.pathname === "/workspace"
+    navigateWorkspace({ documentId, mode }, shouldReplace)
   }
 
   function closeOther(tab: Tab) {
