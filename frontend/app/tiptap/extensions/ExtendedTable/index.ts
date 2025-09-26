@@ -125,49 +125,65 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
           selection = CellSelection.create(state.doc, $cell.pos)
         }
         if (selection instanceof CellSelection) {
-          const { $headCell } = selection
+          const { $headCell, $anchorCell } = selection
           const table = $headCell.node(-1)
           const tablePos = $headCell.before(-1) + 1
           const tableMap = TableMap.get(table)
-          selection.forEachCell((node, pos) => {
-            const borders = ["borderTop", "borderBottom", "borderLeft", "borderRight"]
-            const $pos = state.doc.resolve(pos)
-            const row = $pos.index(2)
-            const col = $pos.index(3)
-            if (row + 1 < $pos.node($pos.depth - 1).children.length) {
-              // Row Below Selection
-              const pos = tableMap.positionAt(row + 1, col, table)
-              const { borderTop: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
-              newBorder[prop] = value
-              tr.setNodeAttribute(tablePos + pos, "borderTop", newBorder)
+
+          const minRow = Math.min($headCell.index(2), $anchorCell.index(2))
+          const maxRow = Math.max($headCell.index(2), $anchorCell.index(2))
+          const minCol = Math.min($headCell.index(3), $anchorCell.index(3))
+          const maxCol = Math.max($headCell.index(3), $anchorCell.index(3))
+
+          const borders = ["borderTop", "borderBottom", "borderLeft", "borderRight"]
+          for (let i = minRow; i <= maxRow; i++) {
+            for (let j = minCol; j <= maxCol; j++) {
+              const cellPos = tableMap.positionAt(i, j, table)
+              const node = table.nodeAt(cellPos)!
+              // apply attr to adjacent cells
+              if (i === minRow) {
+                // cells above first selected row
+                const pos = tableMap.nextCell(cellPos, "vert", -1)
+                if (pos) {
+                  const { borderBottom: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder[prop] = value
+                  tr.setNodeAttribute(tablePos + pos, "borderBottom", newBorder)
+                }
+              }
+              if (i === maxRow) {
+                // cells below last selected row
+                const pos = tableMap.nextCell(cellPos, "vert", 1)
+                if (pos) {
+                  const { borderTop: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder[prop] = value
+                  tr.setNodeAttribute(tablePos + pos, "borderTop", newBorder)
+                }
+              }
+              if (j === minCol) {
+                // cells before first selected col
+                const pos = tableMap.nextCell(cellPos, "horiz", -1)
+                if (pos) {
+                  const { borderRight: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder[prop] = value
+                  tr.setNodeAttribute(tablePos + pos, "borderRight", newBorder)
+                }
+              }
+              if (j === maxCol) {
+                // cells after last selected col
+                const pos = tableMap.nextCell(cellPos, "horiz", 1)
+                if (pos) {
+                  const { borderLeft: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
+                  newBorder[prop] = value
+                  tr.setNodeAttribute(tablePos + pos, "borderLeft", newBorder)
+                }
+              }
+              for (const border of borders) {
+                const newBorder = structuredClone(node.attrs[border]) ?? {}
+                newBorder[prop] = value
+                tr.setNodeAttribute(tablePos + cellPos, border, newBorder)
+              }
             }
-            if (row - 1 >= 0) {
-              // Row Above Selection
-              const pos = tableMap.positionAt(row - 1, col, table)
-              const { borderBottom: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
-              newBorder[prop] = value
-              tr.setNodeAttribute(tablePos + pos, "borderBottom", newBorder)
-            }
-            if (col + 1 < $pos.node($pos.depth).children.length) {
-              // Column After Selection
-              const pos = tableMap.positionAt(row, col + 1, table)
-              const { borderLeft: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
-              newBorder[prop] = value
-              tr.setNodeAttribute(tablePos + pos, "borderLeft", newBorder)
-            }
-            if (col - 1 >= 0) {
-              // Column Before Selection
-              const pos = tableMap.positionAt(row, col - 1, table)
-              const { borderRight: newBorder } = structuredClone(table.nodeAt(pos)?.attrs) ?? {}
-              newBorder[prop] = value
-              tr.setNodeAttribute(tablePos + pos, "borderRight", newBorder)
-            }
-            for (const border of borders) {
-              const newBorder = structuredClone(node.attrs[border])
-              newBorder[prop] = value
-              tr.setNodeAttribute(pos, border, newBorder)
-            }
-          })
+          }
         }
         return true
       })
@@ -226,6 +242,11 @@ export const extendedCommands = {
     ({ chain }) =>
       chain()
         .command(({ state, tr }) => {
+          const defaultBorder = {
+            width: 1,
+            style: "solid",
+            color: "#000000",
+          }
           let selection = state.selection
           if (!(selection instanceof CellSelection)) {
             const $cell = cellAround(state.selection.$anchor)
@@ -235,6 +256,98 @@ export const extendedCommands = {
             selection = CellSelection.create(state.doc, $cell.pos)
           }
           if (selection instanceof CellSelection) {
+            const { $headCell, $anchorCell } = selection
+            const table = $headCell.node(-1)
+            const tablePos = $headCell.before(-1) + 1
+            const tableMap = TableMap.get(table)
+
+            const minRow = Math.min($headCell.index(2), $anchorCell.index(2))
+            const maxRow = Math.max($headCell.index(2), $anchorCell.index(2))
+            const minCol = Math.min($headCell.index(3), $anchorCell.index(3))
+            const maxCol = Math.max($headCell.index(3), $anchorCell.index(3))
+
+            const borders = ["top", "bottom", "left", "right"]
+            for (let i = minRow; i <= maxRow; i++) {
+              for (let j = minCol; j <= maxCol; j++) {
+                const cellPos = tableMap.positionAt(i, j, table)
+                // apply attr to adjacent cells
+                if (i === minRow) {
+                  // cells above top selected row
+                  const pos = tableMap.nextCell(cellPos, "vert", -1)
+                  if (pos) {
+                    const border = table.nodeAt(pos)!.attrs.borderBottom ?? defaultBorder
+                    const newBorder = ["none", "inner", "bottom", "left", "right"].includes(side) ? null : border
+                    tr.setNodeAttribute(tablePos + pos, "borderBottom", newBorder)
+                  }
+                }
+                if (i === maxRow) {
+                  // cells below bottom selected row
+                  const pos = tableMap.nextCell(cellPos, "vert", 1)
+                  if (pos) {
+                    const border = table.nodeAt(pos)!.attrs.borderTop ?? defaultBorder
+                    const newBorder = ["none", "inner", "top", "left", "right"].includes(side) ? null : border
+                    tr.setNodeAttribute(tablePos + pos, "borderTop", newBorder)
+                  }
+                }
+                if (j === minCol) {
+                  // cells before first selected col
+                  const pos = tableMap.nextCell(cellPos, "horiz", -1)
+                  if (pos) {
+                    const border = table.nodeAt(pos)!.attrs.borderRight ?? defaultBorder
+                    const newBorder = ["none", "inner", "top", "bottom", "right"].includes(side) ? null : border
+                    tr.setNodeAttribute(tablePos + pos, "borderRight", newBorder)
+                  }
+                }
+                if (j === maxCol) {
+                  // cells after last selected col
+                  const pos = tableMap.nextCell(cellPos, "horiz", 1)
+                  if (pos) {
+                    const border = table.nodeAt(pos)!.attrs.borderLeft ?? defaultBorder
+                    const newBorder = ["none", "inner", "top", "bottom", "left"].includes(side) ? null : border
+                    tr.setNodeAttribute(tablePos + pos, "borderLeft", newBorder)
+                  }
+                }
+
+                for (const borderSide of borders) {
+                  const attrName = "border" + borderSide[0].toUpperCase() + borderSide.slice(1)
+                  const border = table.nodeAt(cellPos)!.attrs[attrName] ?? defaultBorder
+                  let newBorder = ["all", "inner"].includes(side) ? border : null
+                  if (i === minRow && borderSide === "top") {
+                    if (side === borderSide || side === "outer") {
+                      newBorder = border
+                    }
+                    if (side === "inner") {
+                      newBorder = null
+                    }
+                  }
+                  if (i === maxRow && borderSide === "bottom") {
+                    if (side === borderSide || side === "outer") {
+                      newBorder = border
+                    }
+                    if (side === "inner") {
+                      newBorder = null
+                    }
+                  }
+                  if (j === minCol && borderSide === "left") {
+                    if (side === borderSide || side === "outer") {
+                      newBorder = border
+                    }
+                    if (side === "inner") {
+                      newBorder = null
+                    }
+                  }
+                  if (j === maxCol && borderSide === "right") {
+                    if (side === borderSide || side === "outer") {
+                      newBorder = border
+                    }
+                    if (side === "inner") {
+                      newBorder = null
+                    }
+                  }
+                  tr.setNodeAttribute(tablePos + cellPos, attrName, newBorder)
+                }
+              }
+            }
           }
           return true
         })
