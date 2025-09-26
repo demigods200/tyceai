@@ -1,10 +1,10 @@
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { Streamdown } from "streamdown"
 
 import { cn } from "@/lib/utils"
 
 export default function ChatMarkdown(props: React.ComponentProps<typeof Streamdown>) {
-  const { openById } = useTabs()
+  const { openById } = useWorkspace()
 
   return (
     <Streamdown

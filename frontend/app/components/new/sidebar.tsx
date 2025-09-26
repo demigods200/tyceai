@@ -1,7 +1,7 @@
 import { useState } from "react"
-import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -46,10 +46,10 @@ export default function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
-  const { openNewTab, openById } = useTabs()
+  const { openNewTab, openById } = useWorkspace()
   const navigate = useNavigate()
   const { setCurrentChatId } = useTabStore()
-  const { getWorkspaceUrl } = useTabs()
+  const { getWorkspaceUrl } = useWorkspace()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],

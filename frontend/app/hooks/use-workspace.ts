@@ -1,4 +1,4 @@
-import { useTabStore, type Tab, type WorkspaceMode } from "@/stores/tab-store"
+import { useTabStore, type Tab, type WorkspaceMode } from "@/stores/workspace-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 
@@ -10,7 +10,7 @@ type WorkspaceUrlOptions = {
   mode?: WorkspaceMode // specific mode, null = use default, undefined = use current/recent
 }
 
-export default function useTabs() {
+export default function useWorkspace() {
   const { tabs, currentTab, setDocumentMeta, setCurrentTab, setTabs } = useTabStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()

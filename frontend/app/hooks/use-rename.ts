@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useTabStore, type Tab } from "@/stores/tab-store"
+import { useTabStore, type Tab } from "@/stores/workspace-store"
 import { useQueryClient } from "@tanstack/react-query"
 import { useSearchParams } from "react-router"
 

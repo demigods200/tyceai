@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { IconDownload, IconFile, IconFiles, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import FileTypeIcon from "../icons/file-type-icon"
@@ -20,7 +20,7 @@ type KnowledgeBaseDocument = {
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
   const { download, isDownloading, variables } = useDownloadFile()
   const [open, setOpen] = useState(false)
-  const { openById } = useTabs()
+  const { openById } = useWorkspace()
   const { openDocxFile, isOpening, docxDocumentId } = useDocxFile({
     callback(documentId) {
       openById(documentId)

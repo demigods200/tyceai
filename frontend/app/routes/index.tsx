@@ -1,4 +1,4 @@
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
 import { redirect } from "react-router"
 
@@ -24,7 +24,7 @@ export async function clientLoader({ request }: Route.LoaderArgs) {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { salutation } = loaderData
-  const { openNewTab } = useTabs()
+  const { openNewTab } = useWorkspace()
 
   const features = [
     {

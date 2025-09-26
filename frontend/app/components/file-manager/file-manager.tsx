@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import { Portal } from "@radix-ui/react-portal"
 import {
@@ -46,7 +46,7 @@ export default function FileManager() {
   currentPath.splice(0, 2, S3Folder.DOCUMENTS)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
-  const { openById } = useTabs()
+  const { openById } = useWorkspace()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
     query ?? "",

@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import useDocumentMeta from "@/hooks/use-document-meta"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useSearchParams } from "react-router"
 
@@ -16,7 +16,7 @@ export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
   const { tabs, currentTab } = useTabStore()
-  const { openById } = useTabs()
+  const { openById } = useWorkspace()
   const { isLoading, isError } = useDocumentMeta()
 
   useEffect(() => {

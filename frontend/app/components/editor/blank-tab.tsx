@@ -1,12 +1,12 @@
 import { useState } from "react"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { IconFileDescriptionFilled, IconFolderFilled } from "@tabler/icons-react"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 
 export default function BlankTab() {
   const [open, setOpen] = useState(false)
-  const { openNewTab, openById } = useTabs()
+  const { openNewTab, openById } = useWorkspace()
 
   return (
     <div className="h-full flex flex-col items-center justify-center z-50 gap-6">

@@ -3,7 +3,7 @@ import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
 import { useFileOperations } from "@/hooks/use-file-operations"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import * as Sentry from "@sentry/react-router"
 import {
@@ -55,7 +55,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
     },
   })
 
-  const { openById } = useTabs()
+  const { openById } = useWorkspace()
   const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)

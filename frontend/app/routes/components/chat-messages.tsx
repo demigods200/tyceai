@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useTabStore } from "@/stores/tab-store"
+import { useTabStore } from "@/stores/workspace-store"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 

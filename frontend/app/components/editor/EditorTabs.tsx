@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore, type Tab } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore, type Tab } from "@/stores/workspace-store"
 import { IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 import { flushSync } from "react-dom"
@@ -14,7 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
   const { tabs, currentTab } = useTabStore((state) => state)
-  const { closeAll, closeTab, closeOther, openNewTab, switchTab } = useTabs()
+  const { closeAll, closeTab, closeOther, openNewTab, switchTab } = useWorkspace()
   const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
 

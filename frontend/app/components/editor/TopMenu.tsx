@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
@@ -33,7 +33,7 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openNewTab, openInPlace } = useTabs()
+  const { openNewTab, openInPlace } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
 
   if (!editor) {

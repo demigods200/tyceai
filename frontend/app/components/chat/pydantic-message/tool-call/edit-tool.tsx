@@ -1,6 +1,6 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import type { ChatEdit } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
@@ -19,7 +19,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
 
   const editor = useEditorStore((state) => state.editor)
   let fileName = document_path?.split("/").at(-1)
-  const { openOrSwitchTab } = useTabs()
+  const { openOrSwitchTab } = useWorkspace()
 
   return (
     <div

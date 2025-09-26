@@ -6,7 +6,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
-import { useTabStore } from "@/stores/tab-store"
+import { useTabStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
