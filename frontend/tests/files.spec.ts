@@ -104,4 +104,73 @@ test.describe("files", () => {
     const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
     await deletePromise
   })
+
+  test("rename", async ({ page }) => {
+    await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-file").waitFor({ state: "attached" })
+    await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
+    const item = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
+    await expect(item).toBeVisible()
+
+    await item.getByTestId("file-options").click()
+    await page.getByText("Rename").click()
+
+    const renameInput = page.getByRole("textbox", { name: "Name" })
+    await renameInput.clear()
+    await renameInput.fill("TestRenamed")
+    await renameInput.press('Enter')
+
+    await page.waitForTimeout(2000)
+
+    // verify the rename
+    const renamedFile = page.getByRole("listitem").filter({ hasText: "TestRenamed" }).first()
+    await expect(renamedFile).toBeVisible() // fail if rename doesn't work
+
+    await expect(item).toBeHidden()
+
+    // delete the renamed file
+    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+    await renamedFile.getByTestId("file-options").click()
+    await page.getByTestId("delete-file").click()
+    await page.getByTestId("confirm-delete").click()
+    await deletePromise
+  })
+
+
+  test("move file to folder", async ({ page }) => {
+    await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-file").waitFor({ state: "attached" })
+    await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
+    const fileItem = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
+    await expect(fileItem).toBeVisible()
+
+    await page.getByTestId("new-file-button").click()
+    await page.getByRole("button", { name: "New Folder" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("MoveTestFolder")
+    await page.getByRole("button", { name: "Create" }).click()
+    const folderItem = page.getByRole("listitem").filter({ hasText: "MoveTestFolder" }).first()
+    await expect(folderItem).toBeVisible()
+
+    const filesBeforeMove = await page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).count()
+
+    await fileItem.getByTestId("file-options").click()
+    await page.getByRole("button", { name: "Move" }).click()
+    await expect(page.getByRole("button", { name: "Move Here" })).toBeVisible()
+    const folderInDialog = page.getByLabel('Documents').getByText('MoveTestFolder')
+    await expect(folderInDialog).toBeVisible()
+    await folderInDialog.click()
+    await page.getByRole("button", { name: "Move Here" }).click()
+    await page.waitForTimeout(2000)
+
+    const filesAfterMove = await page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).count()
+
+    expect(filesAfterMove).toBe(filesBeforeMove - 1)
+
+    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+    await folderItem.getByTestId("file-options").click()
+    await page.getByTestId("delete-file").click()
+    await page.getByTestId("confirm-delete").click()
+    await deletePromise
+  })
+
 })
