@@ -78,6 +78,7 @@ export default function RenameDialog({
     },
     onSuccess: async () => {
       setOpen(false)
+      onPopoverClose()
       toast.success(`${isFolder ? "Folder" : "File"} renamed successfully`)
       // Invalidate queries to refresh the file list
       await queryClient.invalidateQueries({ queryKey: ["files", currentPath] })
@@ -153,12 +154,10 @@ export default function RenameDialog({
                 Cancel
               </Button>
             </DialogClose>
-            <DialogClose asChild>
               <Button type="submit" variant="primary" disabled={isPending || !newName.trim()}>
                 {isPending ? <IconLoader2 className="animate-spin mr-2" /> : null}
                 Rename
               </Button>
-            </DialogClose>
           </DialogFooter>
         </form>
       </DialogContent>
