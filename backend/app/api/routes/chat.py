@@ -34,7 +34,7 @@ from app.agent.tools.edit import edit_tool
 from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
-from app.models.chat import ChatAttachmentUploadResponse, DeleteChatResponse, FilterParams, UserMessage
+from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
 from app.models.s3 import S3Folder
 from app.services.chat_service import ChatService
 from app.services.file_extraction_service import FileExtraction
@@ -203,10 +203,13 @@ async def upload_chat_attachment(
         )
 
 
-@router.delete("/{chat_id}/{message_id}")
-async def delete_chat_message(
+@router.put("/{chat_id}/{message_id}")
+async def update_chat_message(
     chat_id: str,
     message_id: str,
+    chat_request: UpdateChatMessageRequest,
+    request: Request,
+    credit_used_id: CreditUsedLogger,
     session: DatabaseSession,
     current_user: SupabaseUser,
 ):
@@ -227,19 +230,15 @@ async def delete_chat_message(
     if str(message.chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
 
-    # # Delete all messages from chat chat_id after message inclusive
+    # Delete all messages from chat chat_id after message inclusive
     stmt = delete(Message).where(Message.chat_id == chat_id, Message.created_at >= message.created_at)
     await session.execute(stmt)
-    try:
-        content = message.parts[0]["content"]
-    except Exception:
-        content = ""
 
-    logger.info(f"{type(message), message}")
-    return DeleteChatResponse(
+    # Create UserMessage from the edited message data
+    user_message = UserMessage(
         id=str(message.id),
         role="user",
-        content=content,
+        content=chat_request.content,  # Use the new content from the request
         attachments=message.attachments or [],
         attachments_processed=message.attachments_processed,
         document_id=str(message.document_id) if message.document_id else None,
@@ -247,8 +246,16 @@ async def delete_chat_message(
         document_context=message.document_context,
         inline_context=message.inline_context,
         search_filters=message.search_filters or [],
+    )
+
+    return await send_message(
+        chat_id=chat_id,
+        request=request,
+        chat_request=user_message,
+        current_user=current_user,
+        credit_used_id=credit_used_id,
+        mode="manual",
         toolset_choice=message.toolset_choice or [],
-        mode=None,  # TODO: Take mode from db
     )
 
 

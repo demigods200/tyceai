@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react"
-import { SendMessageProvider } from "@/contexts/send-message-context"
+import { EditMessageProvider } from "@/contexts/edit-message-context"
 import { useChat } from "@/hooks/use-chat"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
@@ -41,7 +41,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const mode = (searchParams.get("mode") as "both" | "chat" | "editor") ?? "both"
   const chatId = searchParams.get("chatId") ?? ""
   const ref = useRef<ImperativePanelGroupHandle>(null)
-  const { sendMessage, isLoading, stopGeneration } = useChat()
+  const { sendMessage, editMessage, isLoading, stopGeneration } = useChat()
 
   const { isSettingUpOnboarding } = useOnboardingTour()
 
@@ -102,9 +102,9 @@ export default function Workspace(_props: Route.ComponentProps) {
           minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
           <div id="chat-container" className="pt-0 flex flex-col h-full">
-            <SendMessageProvider sendMessage={sendMessage}>
+            <EditMessageProvider editMessage={editMessage}>
               <ChatMessages chatId={chatId} isStreaming={isLoading} />
-            </SendMessageProvider>
+            </EditMessageProvider>
             <div className="container max-w-4xl mx-auto p-4 pt-0">
               <ComposeMessage
                 placeholder="Ask Anything, use + to add documents"

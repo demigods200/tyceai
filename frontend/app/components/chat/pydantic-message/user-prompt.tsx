@@ -1,6 +1,5 @@
 import { useState } from "react"
-import { useSendMessage } from "@/contexts/send-message-context"
-import { useEditMessage } from "@/hooks/use-edit-message"
+import { useEditMessage } from "@/contexts/edit-message-context"
 import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconEdit, IconQuote } from "@tabler/icons-react"
 import { useLocation } from "react-router"
@@ -20,7 +19,6 @@ export default function UserPrompt({ content, inline_context, document, attachme
   const [editedContent, setEditedContent] = useState(content)
   const [isHovered, setIsHovered] = useState(false)
   const editMessage = useEditMessage()
-  const sendMessage = useSendMessage()
   const location = useLocation()
 
   const handleSave = async () => {
@@ -33,33 +31,10 @@ export default function UserPrompt({ content, inline_context, document, attachme
     }
 
     try {
-      const response = await editMessage.mutateAsync({
-        chatId: chat_id,
-        messageId: message_id,
-        content: editedContent,
-      })
       setIsEditing(false)
       setIsHovered(false)
-
-      sendMessage(
-        chat_id,
-        {
-          id: crypto.randomUUID(),
-          role: "user",
-          content: editedContent,
-          attachments: response.attachments,
-          attachments_processed: response.attachments_processed,
-          document_id: response.document_id,
-          document: response.document,
-          document_context: response.document_context,
-          inline_context: response.inline_context,
-          search_filters: response.search_filters,
-        },
-        response.mode || "manual",
-        response.toolset_choices || [],
-      )
+      await editMessage(chat_id, message_id, editedContent)
     } catch (error) {
-      console.error("Failed to save message:", error)
       toast("Failed to edit message")
     }
   }
@@ -110,7 +85,7 @@ export default function UserPrompt({ content, inline_context, document, attachme
               <Button
                 variant="outline"
                 size="sm"
-                className="bg-gray-700 border-gray-700 text-white hover:bg-gray-800 rounded-full px-3 py-1 h-7"
+                className="bg-gray-700 border-gray-700 text-white hover:bg-gray-800 hover:text-white rounded-full px-3 py-1 h-7"
                 onClick={handleSave}>
                 Save
               </Button>

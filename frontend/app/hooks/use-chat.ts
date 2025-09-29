@@ -83,13 +83,6 @@ export function useChat() {
       }
     })
 
-    const supabase = createClient()
-    const session = await supabase.auth.getSession()
-    if (!session.data.session) {
-      console.log("Can't find user session. Redirecting back to login page.")
-      return navigate("/signin")
-    }
-
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
     url.searchParams.set("mode", mode)
     for (const choice of toolChoices) {
@@ -98,9 +91,75 @@ export function useChat() {
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source
+    await streamChat(chatId, { ...message, id: messageId }, url, "POST")
+  }
+
+  const editMessage = async (chatId: string, messageId: string, content: string) => {
+    // Cancel the query so it doesn't overwrite the data
+    await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
+
+    // Update the message cache with edited content FIRST (before any UI changes)
+    queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (oldMessages = []) => {
+      const editedMessageIndex = oldMessages.findIndex((msg) => msg.id === messageId)
+      if (editedMessageIndex === -1) {
+        console.warn(`Message with ID ${messageId} not found in cache`)
+        return oldMessages
+      }
+
+      // Keep messages up to the edited one, then append the edited message with new content
+      const messagesBeforeEdit = oldMessages.slice(0, editedMessageIndex)
+      const originalMessage = oldMessages[editedMessageIndex]
+
+      const firstPart = originalMessage.parts[0]
+      const originalContent = firstPart && "content" in firstPart ? firstPart.content : "No content"
+      console.log("Editing message:", { messageId, originalContent, newContent: content })
+
+      const editedMessage = {
+        ...originalMessage,
+        parts: originalMessage.parts.map((part) => {
+          if (part.part_kind === "user-prompt") {
+            return {
+              ...part,
+              content: content,
+              timestamp: Date.now(),
+            }
+          }
+          return part
+        }),
+      } as ModelMessage
+
+      const newMessages = [...messagesBeforeEdit, editedMessage]
+      console.log("Updated cache with new messages:", newMessages.length, "messages")
+      return newMessages
+    })
+
+    setLoading(true)
+    controller.current = new AbortController()
+
+    setTimeout(() => {
+      const userNodes = document.querySelectorAll("[data-type='user']")
+      const lastUserNode = userNodes.item(userNodes.length - 1)
+      if (lastUserNode) {
+        lastUserNode.scrollIntoView({ block: "start" })
+      }
+    })
+
+    const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/${messageId}`)
+
+    await streamChat(chatId, { content }, url, "PUT")
+  }
+
+  const streamChat = async (chatId: string, body: any, url: URL, method: string) => {
+    const supabase = createClient()
+    const session = await supabase.auth.getSession()
+    if (!session.data.session) {
+      console.log("Can't find user session. Redirecting back to login page.")
+      return navigate("/signin")
+    }
+
     await fetchEventSource(url.toString(), {
-      method: "POST",
-      body: JSON.stringify({ ...message, id: messageId }),
+      method: method,
+      body: JSON.stringify(body),
       openWhenHidden: true,
       headers: {
         "Content-Type": "application/json",
@@ -162,6 +221,7 @@ export function useChat() {
   }
 
   return {
+    editMessage,
     isLoading,
     sendMessage,
     stopGeneration,
