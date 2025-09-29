@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
-import { useTabStore, type Tab } from "@/stores/tab-store"
+import { useTabStore, type Tab } from "@/stores/workspace-store"
 import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
@@ -13,7 +13,7 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
-import useTabs from "./use-tabs"
+import useWorkspace from "./use-workspace"
 
 export default function useDocument() {
   const { editor } = useCurrentEditor()
@@ -29,7 +29,7 @@ export default function useDocument() {
   const clearState = useEditorStore((state) => state.clearState)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
   const currentTab = useTabStore((store) => store.currentTab)
-  const { openById } = useTabs()
+  const { openTab } = useWorkspace()
   const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
@@ -110,7 +110,7 @@ export default function useDocument() {
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
       } else {
-        openById(metadata.id)
+        openTab({ documentId: metadata.id })
       }
       setLastSaved(0)
     } catch (error) {
@@ -167,6 +167,7 @@ export default function useDocument() {
         }
       }
       setDocumentStatus({ status: "error", message })
+      toast.error(message)
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {

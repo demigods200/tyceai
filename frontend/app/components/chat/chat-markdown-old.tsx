@@ -1,13 +1,13 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { cn } from "@/lib/utils"
 
 export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMarkdown>) {
-  const { openOrSwitchTab } = useTabs()
+  const { openTab } = useWorkspace()
   const setNodeHighlights = useEditorStore(({ setNodeHighlights }) => setNodeHighlights)
 
   const parseTyceUrl = (href: string): { id: string; nodeIds: string[] } => {
@@ -75,7 +75,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                     e.preventDefault()
                     if (id) {
                       try {
-                        openOrSwitchTab(id)
+                        openTab({ documentId: id, mode: "editor" })
                         // applyHighlights(id, nodeIds)
                       } catch (error) {
                         console.error("Failed to open tab for document:", id, error)
