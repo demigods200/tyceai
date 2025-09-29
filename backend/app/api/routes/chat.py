@@ -335,6 +335,7 @@ async def send_message(
                             attachments=chat_request.attachments,
                             attachments_processed=chat_request.attachments_processed,
                             toolset_choice=toolset_choice,
+                            search_filters=chat_request.search_filters,
                         )
                         async with get_db_session() as msg_session:
                             msg_session.add(message)
