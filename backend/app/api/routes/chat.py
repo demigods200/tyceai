@@ -25,16 +25,16 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import joinedload
 
 from app.agent import agent
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
 from app.config import settings
-from app.db.models import Chat, ChatMessage, Message
+from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
-from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from app.models.chat import ChatAttachmentUploadResponse, DeleteChatResponse, FilterParams, UserMessage
 from app.models.s3 import S3Folder
 from app.services.chat_service import ChatService
 from app.services.file_extraction_service import FileExtraction
@@ -100,17 +100,6 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
     if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat_messages
-
-
-@router.put("/{chat_id}/{message_id}")
-async def update_chat_message(chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession):
-    message = await session.get(ChatMessage, message_id)
-    if not message or message.chat_id == chat_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    message.content = data.content
-    await session.commit()
-    await session.refresh(message)
-    return message
 
 
 @router.post("/upload")
@@ -214,6 +203,55 @@ async def upload_chat_attachment(
         )
 
 
+@router.delete("/{chat_id}/{message_id}")
+async def delete_chat_message(
+    chat_id: str,
+    message_id: str,
+    session: DatabaseSession,
+    current_user: SupabaseUser,
+):
+    # Get message with chat and document relationships to check ownership
+    stmt = (
+        select(Message).where(Message.id == message_id).options(joinedload(Message.chat), joinedload(Message.document))
+    )
+    result = await session.scalars(stmt)
+    message = result.first()
+
+    if not message or str(message.chat_id) != chat_id:
+        logger.info(
+            f"{message_id} {message}, {str(message and message.chat_id)} {type(message and message.chat_id)} {chat_id}"
+        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+
+    # Check if user owns this chat
+    if str(message.chat.user_id) != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
+
+    # # Delete all messages from chat chat_id after message inclusive
+    stmt = delete(Message).where(Message.chat_id == chat_id, Message.created_at >= message.created_at)
+    await session.execute(stmt)
+    try:
+        content = message.parts[0]["content"]
+    except Exception:
+        content = ""
+
+    logger.info(f"{type(message), message}")
+    return DeleteChatResponse(
+        id=str(message.id),
+        role="user",
+        content=content,
+        attachments=message.attachments or [],
+        attachments_processed=message.attachments_processed,
+        document_id=str(message.document_id) if message.document_id else None,
+        document={"virtual_path": message.document.virtual_path} if message.document else None,
+        document_context=message.document_context,
+        inline_context=message.inline_context,
+        search_filters=message.search_filters or [],
+        toolset_choice=message.toolset_choice or [],
+        mode=None,  # TODO: Take mode from db
+    )
+
+
 @router.post("/{chat_id}/send")
 async def send_message(
     chat_id: str,
@@ -287,7 +325,7 @@ async def send_message(
                             continue
                         part = UserPromptPart(chat_request.content)
                         message = Message(
-                            id=uuid.uuid4(),
+                            id=chat_request.id or uuid.uuid4(),
                             kind="request",
                             parts=[to_jsonable_dict(part)],
                             chat_id=chat_id,

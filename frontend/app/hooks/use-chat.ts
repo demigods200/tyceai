@@ -58,11 +58,13 @@ export function useChat() {
 
     // Cancel the query so it doesn't overwrite the data
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
+    const messageId = crypto.randomUUID()
+
     // Add the user message to the conversation history
     queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (old = []) =>
       old.concat({
         ...message,
-        id: crypto.randomUUID(),
+        id: messageId,
         kind: "request",
         parts: [
           {
@@ -98,7 +100,7 @@ export function useChat() {
     // We use fetchEventSource to make post request to event source
     await fetchEventSource(url.toString(), {
       method: "POST",
-      body: JSON.stringify(message),
+      body: JSON.stringify({ ...message, id: messageId }),
       openWhenHidden: true,
       headers: {
         "Content-Type": "application/json",
