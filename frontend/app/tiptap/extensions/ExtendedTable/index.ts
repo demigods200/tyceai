@@ -178,9 +178,11 @@ function tableBorderCommand(prop: "style" | "width" | "color", value: any): Comm
                 }
               }
               for (const border of borders) {
-                const newBorder = structuredClone(node.attrs[border]) ?? {}
-                newBorder[prop] = value
-                tr.setNodeAttribute(tablePos + cellPos, border, newBorder)
+                const newBorder = structuredClone(node.attrs[border])
+                if (newBorder) {
+                  newBorder[prop] = value
+                  tr.setNodeAttribute(tablePos + cellPos, border, newBorder)
+                }
               }
             }
           }
