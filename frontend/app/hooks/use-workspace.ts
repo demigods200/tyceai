@@ -28,7 +28,6 @@ export default function useWorkspace() {
       if (currentTab?.documentId) {
         params.set("documentId", currentTab.documentId)
       } else if (tabs.length > 0 && tabs[0]?.documentId) {
-        console.error("THIS CASE SHOULDN'T HAPPEN! ", currentTab, tabs)
         params.set("documentId", tabs[0].documentId)
       }
     }
