@@ -447,5 +447,10 @@ DO NOT use any HTML in your response!
                                     part["content"].extend(content)
 
             message_history.append(row_dict)
-
-        return ModelMessagesTypeAdapter.validate_python(message_history[::-1])
+        message_history = message_history[::-1]
+        try:
+            while message_history and message_history[-1]["parts"][0]["part_kind"] == "tool-call":
+                message_history.pop()
+        except (IndexError, KeyError):
+            pass
+        return ModelMessagesTypeAdapter.validate_python(message_history)
