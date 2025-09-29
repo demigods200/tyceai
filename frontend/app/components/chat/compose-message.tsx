@@ -417,8 +417,8 @@ export default function ComposeMessage(props: Props) {
                       } else {
                         const supabase = createClient()
                         const session = await supabase.auth.getSession()
-                        const apiHost = new URL(import.meta.env.VITE_API_URL).hostname
-                        document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${apiHost}; Secure`
+                        const domain = new URL(import.meta.env.VITE_API_URL).hostname.split(".").slice(-2).join(".")
+                        document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${domain}; Secure`
                         window.location.assign(
                           `${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`,
                         )

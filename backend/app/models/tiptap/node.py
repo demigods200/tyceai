@@ -19,6 +19,22 @@ def is_prompt_field(x: Any) -> TypeGuard["PromptField"]:
     return isinstance(x, PromptField)
 
 
+class Border(CustomModel):
+    style: str = "solid"
+    width: int | float = 1
+    color: str = "#000000"
+
+    def get_html(self):
+        return f"{self.width}pt solid {self.color}"
+
+
+class Borders(CustomModel):
+    top: Border | None = None
+    bottom: Border | None = None
+    left: Border | None = None
+    right: Border | None = None
+
+
 class BlockStyleAttrs(TextStyle.Attrs):
     id: str = Field(default_factory=lambda: generate(size=8))
     leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
@@ -271,10 +287,26 @@ class TableCellAttrs(CustomModel):
     colwidth: list[int] | None = Field(default=None)
     background: str | None = Field(default=None)
     color: str | None = Field(default=None)
-    borderTop: str | None = Field(default=None)
-    borderBottom: str | None = Field(default=None)
-    borderLeft: str | None = Field(default=None)
-    borderRight: str | None = Field(default=None)
+    borderTop: Border | None = Field(default=None)
+    borderBottom: Border | None = Field(default=None)
+    borderLeft: Border | None = Field(default=None)
+    borderRight: Border | None = Field(default=None)
+
+    def get_css(self):
+        styles: list[str] = []
+        if self.background:
+            styles.append(f"background: {self.background}")
+        if self.color:
+            styles.append(f"color: {self.color}")
+        if self.borderTop:
+            styles.append(f"border-top: {self.borderTop.get_html()}")
+        if self.borderBottom:
+            styles.append(f"border-bottom: {self.borderBottom.get_html()}")
+        if self.borderLeft:
+            styles.append(f"border-left: {self.borderLeft.get_html()}")
+        if self.borderRight:
+            styles.append(f"border-right: {self.borderRight.get_html()}")
+        return styles
 
 
 class TableHeader(CustomModel):
@@ -291,7 +323,17 @@ class TableHeader(CustomModel):
         return "".join(map(lambda x: x.get_html(), self.content))
 
     def get_html(self):
-        return f'<th rowspan="{self.attrs.rowspan}" colspan="{self.attrs.rowspan}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</th>'
+        html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}" style="{style}">{content}</td>'
+
+        content = "\n\t".join(map(lambda x: x.get_html(), self.content))
+        styles = self.attrs.get_css()
+        return html.format(
+            rowspan=self.attrs.rowspan,
+            colspan=self.attrs.colspan,
+            colwidth=",".join(map(str, self.attrs.colwidth)) if self.attrs.colwidth else "",
+            style=";".join(styles),
+            content=content,
+        )
 
     def cleanup(self):
         for block in self.content:
@@ -314,13 +356,8 @@ class TableCell(CustomModel):
     def get_html(self):
         html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}" style="{style}">{content}</td>'
 
-        styles: list[str] = []
-        if self.attrs.background:
-            styles.append(f"background: {self.attrs.background}")
-        if self.attrs.color:
-            styles.append(f"color: {self.attrs.color}")
-
         content = "\n\t".join(map(lambda x: x.get_html(), self.content))
+        styles = self.attrs.get_css()
         return html.format(
             rowspan=self.attrs.rowspan,
             colspan=self.attrs.colspan,
@@ -347,22 +384,6 @@ class TableRow(CustomModel):
     def cleanup(self):
         for block in self.content:
             block.cleanup()
-
-
-class Border(CustomModel):
-    type: str = "single"
-    width: int | float = 1
-    color: str = "#000000"
-
-    def get_html(self):
-        return f"{self.width}px solid {self.color}"
-
-
-class Borders(CustomModel):
-    top: Border | None = None
-    bottom: Border | None = None
-    left: Border | None = None
-    right: Border | None = None
 
 
 class TableAttrs(CustomModel):
