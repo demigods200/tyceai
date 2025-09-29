@@ -2,11 +2,11 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.messages import ToolCallPart
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
-from app.agent.tools import edit_toolset, search_toolset
+from app.agent.tools import search_toolset
+from app.agent.toolsets.edit import edit_toolset
 from app.config import settings
 
 model = OpenAIChatModel(settings.MODEL)
@@ -51,7 +51,18 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You will use only the specific tool selected by the user. Do not use any other tools under any circumstances.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
+            <search_tool>
+                - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce.
+                - This tool can be triggered when user is asking to "Search" or "Find" documents.
+                - This tool will return the most relevant documents based on the given user's query.
+                - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
+            </search_tool>
+        </tool_use_instructions>
+    """
+    ).strip()
 
+
+"""
             <edit_tool>
                 - This tool can be triggered when user is asking to "Edit" or "Generate" on a document.
 
@@ -80,16 +91,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 ## Restriction:
                 - DO NOT call `edit_tool` multiple times for same `document_id`. Always group the edits by `document_id`.
             </edit_tool>
-            <search_tool>
-                - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce.
-                - This tool can be triggered when user is asking to "Search" or "Find" documents.
-                - This tool will return the most relevant documents based on the given user's query.
-                - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
-            </search_tool>
-        </tool_use_instructions>
-    """
-    ).strip()
-
+"""
 
 # @agent.instructions
 # def agent_mode_prompt(ctx: RunContext[Dependencies]) -> str:
@@ -105,7 +107,3 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 #         - When using edit_tool group edits by document_id. There should be only 1 tool call per document_id.
 #     """
 #     )
-
-
-def count_tool_calls(ctx: RunContext[Dependencies]) -> int:
-    return sum(1 for message in ctx.messages for part in message.parts if isinstance(part, ToolCallPart))

@@ -1,5 +1,6 @@
 import type { CommonProps, ToolCallPart } from "../types"
 import EditToolCall from "./edit-tool"
+import GenerateContentTool from "./generate-content-tool"
 import ListToolCall from "./list-tool"
 import ReadToolCall from "./read-tool"
 import SearchToolCall from "./search-tool"
@@ -9,6 +10,7 @@ const TOOL_MESSAGE_COMPONENTS = {
   edit_tool: EditToolCall,
   read_tool: ReadToolCall,
   list_tool: ListToolCall,
+  generate_content_tool: GenerateContentTool,
 } as const
 
 type ToolName = keyof typeof TOOL_MESSAGE_COMPONENTS
