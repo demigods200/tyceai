@@ -167,6 +167,7 @@ export default function useDocument() {
         }
       }
       setDocumentStatus({ status: "error", message })
+      toast.error(message)
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {
