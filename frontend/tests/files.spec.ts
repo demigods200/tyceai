@@ -117,7 +117,7 @@ test.describe("files", () => {
     const renameInput = page.getByRole("textbox", { name: "Name" })
     await renameInput.clear()
     await renameInput.fill("TestRenamed")
-    await renameInput.press('Enter')
+    await renameInput.press("Enter")
     // verify the rename
     const renamedFile = page.getByRole("listitem").filter({ hasText: "TestRenamed" }).first()
     await expect(renamedFile).toBeVisible() // fail if rename doesn't work
@@ -128,7 +128,6 @@ test.describe("files", () => {
     const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
     await deletePromise
   })
-
 
   test("move file to folder", async ({ page }) => {
     await page.getByRole("button", { name: "Upload" }).click()
@@ -147,7 +146,7 @@ test.describe("files", () => {
     await fileItem.getByTestId("file-options").click()
     await page.getByRole("button", { name: "Move" }).click()
     await expect(page.getByRole("button", { name: "Move Here" })).toBeVisible()
-    const folderInDialog = page.getByLabel('Documents').getByText('MoveTestFolder')
+    const folderInDialog = page.getByLabel("Documents").getByText("MoveTestFolder")
     await expect(folderInDialog).toBeVisible()
     await folderInDialog.click()
     await page.getByRole("button", { name: "Move Here" }).click()
@@ -158,5 +157,4 @@ test.describe("files", () => {
     const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
     await deletePromise
   })
-
 })
