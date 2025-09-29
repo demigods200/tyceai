@@ -118,6 +118,7 @@ export const readonlyExtension = [
   ExtendedTableHeader,
   ExtendedTableCell,
   Tab,
+  UniqueID,
 ]
 
 export default tiptapExtensions

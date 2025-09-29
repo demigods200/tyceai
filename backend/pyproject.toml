@@ -60,6 +60,7 @@ dependencies = [
     "xlsx2html>=0.6.2",
     "pydantic-ai>=1.0.6",
     "pydantic-ai-slim[retries]>=1.0.6",
+    "tinycss2>=1.4.0",
 ]
 
 

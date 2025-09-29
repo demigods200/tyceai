@@ -16,22 +16,39 @@ def generate_content_tool(
     content: str,
 ):
     """
-    Tool to generate only content in HTML.
+    Tool to generate content in HTML
+
+    | Tag                    | Attributes                 |
+    | ---------------------- | -------------------------- |
+    | p                      | N/A                        |
+    | h1, h2, h3, h4, h5, h6 | N/A                        |
+    | li                     | N/A                        |
+    | span                   | N/A                        |
+    | table                  | N/A                        |
+    | tr                     | N/A                        |
+    | th                     | colspan, rowspan, colwidth |
+    | td                     | colspan, rowspan, colwidth |
+    | hr                     | N/A                        |
 
     Args:
         operation_type (str): Type of operation to perform on the document
         node_id (str): Node ID from given document
-        content (str): New HTML Content. (Supported tags: p, h1, h2, h3, h4, h5, h6, table, ol, ul)
+        content (str): New HTML Content.
     """
 
     doc = ctx.deps.document
-    if not doc:
+    if doc is None:
         raise ModelRetry("Missing document. Read document before calling generate_content_tool")
 
-    old_element = doc.get_element_by_id(node_id)
+    try:
+        old_element = doc.get_element_by_id(node_id)
+    except KeyError:
+        raise ModelRetry("Invalid node_id. Use node_id that is inside document")
+
     new_element = html.fromstring(content)
 
-    for element in new_element.iter(["p", "h1", "h2", "h3", "h4", "h5", "h6"]):
+    editable_tags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table"]
+    for element in new_element.iter(editable_tags):
         element.set("id", generate(size=8))
 
     getLogger().warning(f"{html.tostring(old_element, pretty_print=True)=}")
