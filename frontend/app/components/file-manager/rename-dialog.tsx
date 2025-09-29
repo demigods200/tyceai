@@ -154,10 +154,10 @@ export default function RenameDialog({
                 Cancel
               </Button>
             </DialogClose>
-              <Button type="submit" variant="primary" disabled={isPending || !newName.trim()}>
-                {isPending ? <IconLoader2 className="animate-spin mr-2" /> : null}
-                Rename
-              </Button>
+            <Button type="submit" variant="primary" disabled={isPending || !newName.trim()}>
+              {isPending ? <IconLoader2 className="animate-spin mr-2" /> : null}
+              Rename
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
