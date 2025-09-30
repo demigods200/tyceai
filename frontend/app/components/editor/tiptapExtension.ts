@@ -11,6 +11,7 @@ import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
+import { TrailingNode } from "@/tiptap/extensions/TrailingNode"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
@@ -79,6 +80,7 @@ const tiptapExtensions = [
   AIEdit,
   Tab,
   UniqueID,
+  TrailingNode,
 ]
 
 export const readonlyExtension = [

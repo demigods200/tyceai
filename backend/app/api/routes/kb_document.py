@@ -28,7 +28,6 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
-from app.services.file_extraction_service import FileExtraction
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.utils.s3 import bucket
 from app.utils.users import DBUser
@@ -98,14 +97,10 @@ async def upload_knowledge_base_file(
     create_folders: Annotated[bool, Form()] = True,
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
-    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
-    if not file_extraction_service:
-        logger.error("FileExtraction service not found in app state during upload.")
-
     validated_path = validate_documents_path(path)
     logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
 
-    kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+    kb_service = KnowledgeBaseService()
     document = await kb_service.upload_and_ingest_document(
         document_id=document_id,
         user_id=current_user.id,
