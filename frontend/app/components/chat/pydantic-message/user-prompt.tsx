@@ -1,6 +1,6 @@
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import { Portal } from "@radix-ui/react-tooltip"
-import { IconArrowForward, IconEdit, IconQuote } from "@tabler/icons-react"
+import { IconArrowForward, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Button } from "@/components/ui/button"
@@ -12,18 +12,20 @@ type Props = UserPromptProps
 
 export default function UserPrompt(props: Props) {
   const { content, inline_context, document, attachments, id: message_id } = props
-  const { setEditMessage } = useEditMessageState()
+  const { editMessage, setEditMessage } = useEditMessageState()
 
   return (
-    <div data-testid="user-message" data-type="user" className="@container">
-      <div className="group relative flex flex-col p-4 my-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform opacity-0 scale-95 translate-y-1 pointer-events-none group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto"
-          onClick={() => setEditMessage(props)}>
-          <IconEdit className="h-3 w-3" />
-        </Button>
+    <div data-testid="user-message" data-type="user" className="@container group">
+      <div className="relative flex flex-col p-4 mt-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
+        {editMessage?.id == message_id && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform scale-85 translate-y-1"
+            onClick={() => setEditMessage(null)}>
+            <IconX className="h-3 w-3" />
+          </Button>
+        )}
         <ChatMarkdown>{content}</ChatMarkdown>
         {document && (
           <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
@@ -65,6 +67,19 @@ export default function UserPrompt(props: Props) {
             })}
           </div>
         )}
+      </div>
+      <div className="flex items-center justify-end mt-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className={`h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform scale-95 translate-y-1 pointer-events-none ${
+            editMessage?.id !== message_id
+              ? "opacity-0 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto"
+              : "invisible"
+          }`}
+          onClick={() => setEditMessage(props)}>
+          <IconEdit className="h-3 w-3" />
+        </Button>
       </div>
     </div>
   )

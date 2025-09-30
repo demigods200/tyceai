@@ -296,30 +296,6 @@ export default function ComposeMessage(props: Props) {
     <div
       id="compose-message"
       className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
-      {inlineContext && (
-        <div
-          className={cn(
-            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
-          )}>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" className="px-1 h-6">
-                <IconMessageSparkle />
-                Quote
-              </Button>
-            </TooltipTrigger>
-            <Portal>
-              <TooltipContent className="max-w-xl editor-ui">
-                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
-              </TooltipContent>
-            </Portal>
-          </Tooltip>
-          <Button size="icon" variant="secondary" className="size-6" onClick={() => setInlineContext(undefined)}>
-            <IconCircleXFilled className="text-[#9D9EB2]" />
-          </Button>
-        </div>
-      )}
-
       {editMessage && (
         <div
           className={cn(
@@ -348,6 +324,30 @@ export default function ComposeMessage(props: Props) {
             onClick={() => {
               setEditMessage(null)
             }}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
+      {inlineContext && (
+        <div
+          className={cn(
+            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconMessageSparkle />
+                Quote
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xl editor-ui">
+                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+          <Button size="icon" variant="secondary" className="size-6" onClick={() => setInlineContext(undefined)}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>
         </div>
