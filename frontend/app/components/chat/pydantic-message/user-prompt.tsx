@@ -72,6 +72,7 @@ export default function UserPrompt(props: Props) {
         <Button
           variant="ghost"
           size="sm"
+          data-testid="edit-message-button"
           className={`h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform scale-95 translate-y-1 pointer-events-none ${
             editMessage?.id !== message_id
               ? "opacity-0 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto"
