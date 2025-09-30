@@ -1,24 +1,19 @@
-import { createContext, useContext, type ReactNode } from "react"
-import type { useChat } from "@/hooks/use-chat"
+import { createContext, useContext, useState, type ReactNode } from "react"
 
-type EditMessageFunction = ReturnType<typeof useChat>["editMessage"]
+import type { UserPromptProps } from "@/components/chat/pydantic-message/types"
 
-const EditMessageContext = createContext<EditMessageFunction | null>(null)
+const EditMessageContext = createContext<{
+  editMessage: UserPromptProps | null
+  setEditMessage: (props: UserPromptProps | null) => void
+} | null>(null)
 
-export function EditMessageProvider({
-  children,
-  editMessage,
-}: {
-  children: ReactNode
-  editMessage: EditMessageFunction
-}) {
-  return <EditMessageContext.Provider value={editMessage}>{children}</EditMessageContext.Provider>
+export function EditMessageProvider({ children }: { children: ReactNode }) {
+  const [editMessage, setEditMessage] = useState<UserPromptProps | null>(null)
+  return <EditMessageContext.Provider value={{ editMessage, setEditMessage }}>{children}</EditMessageContext.Provider>
 }
 
-export function useEditMessage() {
-  const editMessage = useContext(EditMessageContext)
-  if (!editMessage) {
-    throw new Error("useEditMessage must be used within a EditMessageProvider")
-  }
-  return editMessage
+export function useEditMessageState() {
+  const context = useContext(EditMessageContext)
+  if (!context) throw new Error("useEditMessageState must be used within EditMessageProvider")
+  return context
 }

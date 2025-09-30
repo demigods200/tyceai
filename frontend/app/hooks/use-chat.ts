@@ -47,24 +47,51 @@ export function useChat() {
     )
   }
 
+  const trimChatUptoMessage = async (chatId: string, messageId: string, content: string) => {
+    // Trim the chat up to the message inclusive
+
+    // Cancel the query so it doesn't overwrite the data
+    await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
+
+    // Update the message cache with edited content FIRST (before any UI changes)
+    queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (oldMessages = []) => {
+      const editedMessageIndex = oldMessages.findIndex((msg) => msg.id === messageId)
+      if (editedMessageIndex === -1) {
+        console.warn(`Message with ID ${messageId} not found in cache`)
+        return oldMessages
+      }
+      return oldMessages.slice(0, editedMessageIndex)
+    })
+  }
+
   function stopGeneration() {
     setLoading(false)
     controller.current.abort()
   }
 
-  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, toolChoices: Array<AgentTool>) => {
+  const sendMessage = async (
+    chatId: string,
+    message: UserMessage,
+    mode: AgentMode,
+    toolChoices: Array<AgentTool>,
+    messageId?: string,
+  ) => {
     setLoading(true)
     controller.current = new AbortController()
 
+    if (messageId) {
+      await trimChatUptoMessage(chatId, messageId, message.content)
+    }
+
     // Cancel the query so it doesn't overwrite the data
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
-    const messageId = crypto.randomUUID()
+    const userMessageId = messageId ?? crypto.randomUUID()
 
     // Add the user message to the conversation history
     queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (old = []) =>
       old.concat({
         ...message,
-        id: messageId,
+        id: userMessageId,
         kind: "request",
         parts: [
           {
@@ -91,65 +118,10 @@ export function useChat() {
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source
-    await streamChat(chatId, { ...message, id: messageId }, url, "POST")
+    await streamChat(chatId, { ...message, id: userMessageId }, url)
   }
 
-  const editMessage = async (chatId: string, messageId: string, content: string) => {
-    // Cancel the query so it doesn't overwrite the data
-    await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
-
-    // Update the message cache with edited content FIRST (before any UI changes)
-    queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (oldMessages = []) => {
-      const editedMessageIndex = oldMessages.findIndex((msg) => msg.id === messageId)
-      if (editedMessageIndex === -1) {
-        console.warn(`Message with ID ${messageId} not found in cache`)
-        return oldMessages
-      }
-
-      // Keep messages up to the edited one, then append the edited message with new content
-      const messagesBeforeEdit = oldMessages.slice(0, editedMessageIndex)
-      const originalMessage = oldMessages[editedMessageIndex]
-
-      const firstPart = originalMessage.parts[0]
-      const originalContent = firstPart && "content" in firstPart ? firstPart.content : "No content"
-      console.log("Editing message:", { messageId, originalContent, newContent: content })
-
-      const editedMessage = {
-        ...originalMessage,
-        parts: originalMessage.parts.map((part) => {
-          if (part.part_kind === "user-prompt") {
-            return {
-              ...part,
-              content: content,
-              timestamp: Date.now(),
-            }
-          }
-          return part
-        }),
-      } as ModelMessage
-
-      const newMessages = [...messagesBeforeEdit, editedMessage]
-      console.log("Updated cache with new messages:", newMessages.length, "messages")
-      return newMessages
-    })
-
-    setLoading(true)
-    controller.current = new AbortController()
-
-    setTimeout(() => {
-      const userNodes = document.querySelectorAll("[data-type='user']")
-      const lastUserNode = userNodes.item(userNodes.length - 1)
-      if (lastUserNode) {
-        lastUserNode.scrollIntoView({ block: "start" })
-      }
-    })
-
-    const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/${messageId}`)
-
-    await streamChat(chatId, { content }, url, "PUT")
-  }
-
-  const streamChat = async (chatId: string, body: any, url: URL, method: string) => {
+  const streamChat = async (chatId: string, body: any, url: URL) => {
     const supabase = createClient()
     const session = await supabase.auth.getSession()
     if (!session.data.session) {
@@ -158,7 +130,7 @@ export function useChat() {
     }
 
     await fetchEventSource(url.toString(), {
-      method: method,
+      method: "POST",
       body: JSON.stringify(body),
       openWhenHidden: true,
       headers: {
@@ -221,7 +193,6 @@ export function useChat() {
   }
 
   return {
-    editMessage,
     isLoading,
     sendMessage,
     stopGeneration,

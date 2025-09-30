@@ -25,7 +25,7 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
 from app.agent import agent
@@ -34,7 +34,7 @@ from app.agent.tools.edit import edit_tool
 from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
-from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
 from app.models.s3 import S3Folder
 from app.services.chat_service import ChatService
 from app.services.file_extraction_service import FileExtraction
@@ -203,62 +203,6 @@ async def upload_chat_attachment(
         )
 
 
-@router.put("/{chat_id}/{message_id}")
-async def update_chat_message(
-    chat_id: str,
-    message_id: str,
-    chat_request: UpdateChatMessageRequest,
-    request: Request,
-    credit_used_id: CreditUsedLogger,
-    session: DatabaseSession,
-    current_user: SupabaseUser,
-):
-    # Get message with chat and document relationships to check ownership
-    stmt = (
-        select(Message).where(Message.id == message_id).options(joinedload(Message.chat), joinedload(Message.document))
-    )
-    result = await session.scalars(stmt)
-    message = result.first()
-
-    if not message or str(message.chat_id) != chat_id:
-        logger.info(
-            f"{message_id} {message}, {str(message and message.chat_id)} {type(message and message.chat_id)} {chat_id}"
-        )
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-
-    # Check if user owns this chat
-    if str(message.chat.user_id) != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN)
-
-    # Delete all messages from chat chat_id after message inclusive
-    stmt = delete(Message).where(Message.chat_id == chat_id, Message.created_at >= message.created_at)
-    await session.execute(stmt)
-
-    # Create UserMessage from the edited message data
-    user_message = UserMessage(
-        id=str(message.id),
-        role="user",
-        content=chat_request.content,  # Use the new content from the request
-        attachments=message.attachments or [],
-        attachments_processed=message.attachments_processed,
-        document_id=str(message.document_id) if message.document_id else None,
-        document={"virtual_path": message.document.virtual_path} if message.document else None,
-        document_context=message.document_context,
-        inline_context=message.inline_context,
-        search_filters=message.search_filters or [],
-    )
-
-    return await send_message(
-        chat_id=chat_id,
-        request=request,
-        chat_request=user_message,
-        current_user=current_user,
-        credit_used_id=credit_used_id,
-        mode="manual",
-        toolset_choice=message.toolset_choice or [],
-    )
-
-
 @router.post("/{chat_id}/send")
 async def send_message(
     chat_id: str,
@@ -275,6 +219,7 @@ async def send_message(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Agent mode is not supported.")
 
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
+    await chat_service.delete_messages_after_timestamp(chat_id, chat_request.id)
 
     stmt = (
         select(Message)

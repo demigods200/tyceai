@@ -64,10 +64,6 @@ Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discrimi
 ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
 
 
-class UpdateChatMessageRequest(BaseModel):
-    content: str
-
-
 class ChatAttachmentUploadResponse(BaseModel):
     """Response model for chat attachment upload and processing"""
 

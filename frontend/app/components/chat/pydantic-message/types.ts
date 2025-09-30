@@ -111,3 +111,4 @@ export type MessageMeta = {
 }
 
 export type ModelMessage = (ModelRequest | ModelResponse) & MessageMeta
+export type UserPromptProps = CommonProps & UserPromptPart & MessageMeta & { id: string }

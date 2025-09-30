@@ -13,6 +13,7 @@ from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
@@ -454,3 +455,32 @@ DO NOT use any HTML in your response!
         except (IndexError, KeyError):
             pass
         return ModelMessagesTypeAdapter.validate_python(message_history)
+
+    async def delete_messages_after_timestamp(self, chat_id: str, message_id: str) -> bool:
+        """
+        Delete all messages from chat chat_id after message_id inclusive
+        Args:
+            chat_id: ID of the chat
+            message_id: ID of the message
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        # Get message with chat and document relationships to check ownership
+        async with self.session_maker() as session:
+            stmt = (
+                select(Message)
+                .where(Message.id == message_id)
+                .options(joinedload(Message.chat), joinedload(Message.document))
+            )
+            result = await session.scalars(stmt)
+            message = result.first()
+
+            if not message or str(message.chat_id) != chat_id:
+                return False
+
+            # Delete all messages from chat chat_id after message inclusive
+            stmt = delete(Message).where(Message.chat_id == chat_id, Message.created_at >= message.created_at)
+            await session.execute(stmt)
+            await session.commit()
+
+        return True
