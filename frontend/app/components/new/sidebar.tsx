@@ -5,7 +5,7 @@ import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import {
   Sidebar as SidebarComponent,
@@ -50,6 +50,7 @@ export default function Sidebar() {
   const navigate = useNavigate()
   const { setCurrentChatId } = useTabStore()
   const { getWorkspaceUrl } = useWorkspace()
+  const location = useLocation()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -182,13 +183,14 @@ export default function Sidebar() {
             <SidebarMenuItem id="workspace-sidebar-item">
               <SidebarMenuButton
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                isActive={location.pathname === "/workspace"}
                 onClick={() => {
                   const link = getWorkspaceUrl()
                   navigate(link)
                 }}
                 asChild>
                 <div>
-                  <IconEdit />
+                  <img src="/workspace.svg" alt="Workspace" className="size-[26px] scale-x-[-1]" />
                   Workspace
                 </div>
               </SidebarMenuButton>
@@ -197,9 +199,10 @@ export default function Sidebar() {
             <SidebarMenuItem id="documents-sidebar-item">
               <SidebarMenuButton
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                isActive={location.pathname === "/files"}
                 asChild>
                 <Link to="/files">
-                  <IconFolder />
+                  <IconFolder color="black" />
                   Documents
                 </Link>
               </SidebarMenuButton>
