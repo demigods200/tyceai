@@ -1,3 +1,5 @@
+import type { AgentTool } from "@/types/chat"
+
 type UserContent = string
 
 type Usage = {
@@ -25,6 +27,8 @@ export type CommonProps = {
 export type UserPromptPart = BasePart & {
   part_kind: "user-prompt"
   content: UserContent
+  search_filters?: string[]
+  toolset_choice?: AgentTool[]
 }
 
 export type SystemPromptPart = BasePart & {
@@ -111,3 +115,4 @@ export type MessageMeta = {
 }
 
 export type ModelMessage = (ModelRequest | ModelResponse) & MessageMeta
+export type UserPromptProps = CommonProps & UserPromptPart & MessageMeta & { id: string }

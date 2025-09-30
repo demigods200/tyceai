@@ -47,22 +47,51 @@ export function useChat() {
     )
   }
 
+  const trimChatUptoMessage = async (chatId: string, messageId: string) => {
+    // Trim the chat up to the message inclusive
+
+    // Cancel the query so it doesn't overwrite the data
+    await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
+
+    // Update the message cache with edited content FIRST (before any UI changes)
+    queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (oldMessages = []) => {
+      const editedMessageIndex = oldMessages.findIndex((msg) => msg.id === messageId)
+      if (editedMessageIndex === -1) {
+        console.warn(`Message with ID ${messageId} not found in cache`)
+        return oldMessages
+      }
+      return oldMessages.slice(0, editedMessageIndex)
+    })
+  }
+
   function stopGeneration() {
     setLoading(false)
     controller.current.abort()
   }
 
-  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, toolChoices: Array<AgentTool>) => {
+  const sendMessage = async (
+    chatId: string,
+    message: UserMessage,
+    mode: AgentMode,
+    toolChoices: Array<AgentTool>,
+    messageId?: string,
+  ) => {
     setLoading(true)
     controller.current = new AbortController()
 
+    if (messageId) {
+      await trimChatUptoMessage(chatId, messageId)
+    }
+
     // Cancel the query so it doesn't overwrite the data
     await queryClient.cancelQueries({ queryKey: ["chat", chatId] })
+    const userMessageId = messageId ?? crypto.randomUUID()
+
     // Add the user message to the conversation history
     queryClient.setQueryData<ModelMessage[]>(["chat", chatId], (old = []) =>
       old.concat({
         ...message,
-        id: crypto.randomUUID(),
+        id: userMessageId,
         kind: "request",
         parts: [
           {
@@ -81,13 +110,6 @@ export function useChat() {
       }
     })
 
-    const supabase = createClient()
-    const session = await supabase.auth.getSession()
-    if (!session.data.session) {
-      console.log("Can't find user session. Redirecting back to login page.")
-      return navigate("/signin")
-    }
-
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
     url.searchParams.set("mode", mode)
     for (const choice of toolChoices) {
@@ -96,9 +118,20 @@ export function useChat() {
 
     // Default EventSource API doesn't allow making POST requests
     // We use fetchEventSource to make post request to event source
+    await streamChat(chatId, { ...message, id: userMessageId }, url)
+  }
+
+  const streamChat = async (chatId: string, body: UserMessage, url: URL) => {
+    const supabase = createClient()
+    const session = await supabase.auth.getSession()
+    if (!session.data.session) {
+      console.log("Can't find user session. Redirecting back to login page.")
+      return navigate("/signin")
+    }
+
     await fetchEventSource(url.toString(), {
       method: "POST",
-      body: JSON.stringify(message),
+      body: JSON.stringify(body),
       openWhenHidden: true,
       headers: {
         "Content-Type": "application/json",

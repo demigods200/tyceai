@@ -135,6 +135,42 @@ test.describe("send chat message", () => {
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
   })
+
+  test("6-edit-user-message", async ({ page }) => {
+    await page.locator("#rich-compose").fill("Do we have any contracts?")
+    await page.getByRole("button", { name: "Search" }).click()
+    await expect(page.getByTestId("kb-selector-file-item").first()).toBeVisible()
+    await page.getByRole("button", { name: "Select All" }).click()
+    await page.locator("#send-button").click()
+    await page.waitForURL((url) => url.searchParams.has("chatId"))
+    await expect(page.getByTestId("knowledge-tool-message")).toBeVisible()
+    await expect(page.getByTestId("assistant-message")).toBeVisible()
+    await expect(page.locator("#send-button")).toBeDisabled()
+
+    // Hover over the user message and click edit button
+    const userMessage = page.getByTestId("user-message")
+    await userMessage.hover()
+    await page.getByTestId("edit-message-button").click()
+
+    await expect(page).toHaveScreenshot("6-1-edit-message-mode.png", {
+      maxDiffPixelRatio: 0.4,
+      maxDiffPixels: 25000,
+    })
+
+    // Edit and resend the message
+    await page.locator("#rich-compose").fill("Search for RFPs")
+    await expect(page.locator("#send-button")).toBeEnabled()
+    await page.locator("#send-button").click()
+
+    // Previous message should be removed
+    await expect(page.getByTestId("assistant-message")).toHaveCount(1)
+    await expect(page.locator("#send-button")).toBeDisabled()
+
+    await expect(page).toHaveScreenshot("6-2-edit-message-mode.png", {
+      maxDiffPixelRatio: 0.4,
+      maxDiffPixels: 25000,
+    })
+  })
 })
 
 test.describe("generate (from chat)", () => {

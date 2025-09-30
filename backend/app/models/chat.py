@@ -28,6 +28,7 @@ class KBDocument(BaseModel):
 
 
 class UserMessage(BaseModel):
+    id: str | None = None
     role: Literal["user"] = "user"
     content: str
     attachments: list[str] | None = None  # list of original paths in S3
@@ -61,10 +62,6 @@ class ToolMessage(BaseModel):
 Message = Annotated[UserMessage | AssistantMessage | ToolMessage, Field(discriminator="role")]
 
 ChatRequest = Annotated[UserMessage | ToolMessage, Field(discriminator="role")]
-
-
-class UpdateChatMessageRequest(BaseModel):
-    content: str
 
 
 class ChatAttachmentUploadResponse(BaseModel):

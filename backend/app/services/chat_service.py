@@ -14,11 +14,13 @@ from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
+from app.db.session import get_db_session
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
 from app.services.ingestion_service import IngestionService
@@ -428,5 +430,40 @@ class ChatService:
                                     part["content"].extend(content)
 
             message_history.append(row_dict)
+        message_history = message_history[::-1]
+        try:
+            while message_history and message_history[-1]["parts"][0]["part_kind"] == "tool-call":
+                message_history.pop()
+        except (IndexError, KeyError):
+            pass
+        return ModelMessagesTypeAdapter.validate_python(message_history)
 
-        return ModelMessagesTypeAdapter.validate_python(message_history[::-1])
+    async def delete_messages_after_timestamp(self, chat_id: str, message_id: str) -> bool:
+        """
+        Delete all messages from chat chat_id after message_id inclusive. Used for re-sending past user message
+
+        Args:
+            chat_id: ID of the chat
+            message_id: ID of the message
+        Returns:
+            bool: True if successful, False otherwise
+        """
+        # Get message with chat and document relationships to check ownership
+        async with get_db_session() as session:
+            stmt = (
+                select(Message)
+                .where(Message.id == message_id)
+                .options(joinedload(Message.chat), joinedload(Message.document))
+            )
+            result = await session.scalars(stmt)
+            message = result.first()
+
+            if not message or str(message.chat_id) != chat_id:
+                return False
+
+            # Delete all messages from chat chat_id after message inclusive
+            stmt = delete(Message).where(Message.chat_id == chat_id, Message.created_at >= message.created_at)
+            await session.execute(stmt)
+            await session.commit()
+
+        return True
