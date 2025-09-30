@@ -440,7 +440,9 @@ class ChatService:
 
     async def delete_messages_after_timestamp(self, chat_id: str, message_id: str) -> bool:
         """
-        Delete all messages from chat chat_id after message_id inclusive. Used for re-sending past user message        Args:
+        Delete all messages from chat chat_id after message_id inclusive. Used for re-sending past user message
+
+        Args:
             chat_id: ID of the chat
             message_id: ID of the message
         Returns:

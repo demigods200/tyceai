@@ -17,7 +17,7 @@ export default function UserPrompt(props: Props) {
   return (
     <div data-testid="user-message" data-type="user" className="@container group">
       <div className="relative flex flex-col p-4 mt-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
-        {editMessage?.id == message_id && (
+        {editMessage?.id === message_id && (
           <Button
             variant="ghost"
             size="sm"

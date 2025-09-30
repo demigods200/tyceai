@@ -47,7 +47,7 @@ export function useChat() {
     )
   }
 
-  const trimChatUptoMessage = async (chatId: string, messageId: string, content: string) => {
+  const trimChatUptoMessage = async (chatId: string, messageId: string) => {
     // Trim the chat up to the message inclusive
 
     // Cancel the query so it doesn't overwrite the data
@@ -80,7 +80,7 @@ export function useChat() {
     controller.current = new AbortController()
 
     if (messageId) {
-      await trimChatUptoMessage(chatId, messageId, message.content)
+      await trimChatUptoMessage(chatId, messageId)
     }
 
     // Cancel the query so it doesn't overwrite the data
@@ -121,7 +121,7 @@ export function useChat() {
     await streamChat(chatId, { ...message, id: userMessageId }, url)
   }
 
-  const streamChat = async (chatId: string, body: any, url: URL) => {
+  const streamChat = async (chatId: string, body: UserMessage, url: URL) => {
     const supabase = createClient()
     const session = await supabase.auth.getSession()
     if (!session.data.session) {

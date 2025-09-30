@@ -1,7 +1,7 @@
 """added search filters to chat message
 
 Revision ID: 3d97dc9a24af
-Revises: fa4c8386e761
+Revises: d2440bd503f1
 Create Date: 2025-09-29 06:19:08.820622
 
 """

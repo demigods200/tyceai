@@ -16,6 +16,7 @@ import {
   IconBook,
   IconBrandGoogleDrive,
   IconCircleXFilled,
+  IconEdit,
   IconFileTextSpark,
   IconLink,
   IconLoader2,
@@ -115,7 +116,7 @@ export default function ComposeMessage(props: Props) {
       // Pre-fill the compose message with the content to edit
       setMessage(messageProps.content)
       setTools(messageProps.toolset_choice || [])
-      if (messageProps.search_filters?.length != 0) {
+      if (messageProps.search_filters?.length !== 0) {
         setSearchPaths(messageProps.search_filters || [])
       }
 
@@ -299,12 +300,12 @@ export default function ComposeMessage(props: Props) {
       {editMessage && (
         <div
           className={cn(
-            "flex item-center justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+            "flex justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
           )}>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button variant="ghost" className="px-1 h-6">
-                <IconMessageSparkle />
+                <IconEdit />
                 Editing message
               </Button>
             </TooltipTrigger>
