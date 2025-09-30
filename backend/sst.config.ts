@@ -32,10 +32,13 @@ export default $config({
       return out;
     };
 
-    const envPath = resolve(".env");
-    const fileEnv = existsSync(envPath)
-      ? parseEnv(readFileSync(envPath, "utf8"))
-      : {};
+    // Try to load stage-specific .env file first, then fall back to .env
+    const envPath = [
+      resolve(`.env.${$app.stage}`),
+      resolve(".env")
+    ].find(path => existsSync(path));
+
+    const fileEnv = envPath ? parseEnv(readFileSync(envPath, "utf8")) : {};
 
     // Optional DLQ (recommended)
     const dlq = new sst.aws.Queue("IngestionDLQ");

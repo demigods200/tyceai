@@ -1,0 +1,82 @@
+import type { Attribute, Editor } from "@tiptap/core"
+import { cellAround, CellSelection } from "@tiptap/pm/tables"
+
+import { convertCSSUnits, rgbToHex } from "@/lib/docx/utils"
+
+const BORDER_PROPS = ["Width", "Style", "Color"] as const
+
+export function parseBorderProp(
+  element: HTMLElement,
+  side: "Top" | "Bottom" | "Left" | "Right",
+  prop: (typeof BORDER_PROPS)[number],
+) {
+  let value: string | undefined = element.style[`border${side}${prop}`]
+  if (!value) {
+    value = element.style[`border${side}`]?.split(" ").at(BORDER_PROPS.indexOf(prop))
+  }
+  if (!value) {
+    value = element.style.borderColor
+  }
+  if (!value) {
+    value = element.style.border?.split(" ").at(BORDER_PROPS.indexOf(prop))
+  }
+  if (value) {
+    if (prop === "Color") {
+      return rgbToHex(value)
+    }
+    if (prop === "Width") {
+      return convertCSSUnits(value, "pt")
+    }
+    return value
+  }
+}
+
+export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attribute {
+  return {
+    default: {
+      width: 1,
+      style: "solid",
+      color: "#000000",
+    },
+    parseHTML(element: HTMLElement) {
+      return {
+        width: parseBorderProp(element, side, "Width"),
+        style: parseBorderProp(element, side, "Style"),
+        color: parseBorderProp(element, side, "Color"),
+      }
+    },
+    renderHTML(attrs) {
+      const border = attrs[`border${side}`]
+      if (!border) return null
+
+      const { width, style, color } = border
+      return {
+        style: `border-${side.toLowerCase()}: ${width}pt ${style} ${color}`,
+      }
+    },
+  }
+}
+
+export function getAttrFromCellSelection<T>(editor: Editor | null, getter: (attrs?: any) => T[]): T | null {
+  if (!editor) {
+    return null
+  }
+  let values = new Set()
+  let selection = editor.state.selection
+  if (!(selection instanceof CellSelection)) {
+    const $cell = cellAround(selection.$anchor)
+    if (!$cell) {
+      return null
+    }
+    selection = CellSelection.create(editor.state.doc, $cell.pos)
+  }
+  if (selection instanceof CellSelection) {
+    selection.forEachCell((node) => {
+      values = values.union(new Set(getter(node.attrs)))
+    })
+  }
+  if (values.size > 1) {
+    return null
+  }
+  return [...values.values()][0] as T
+}

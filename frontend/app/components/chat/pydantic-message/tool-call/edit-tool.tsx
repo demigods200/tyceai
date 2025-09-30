@@ -1,6 +1,6 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import type { ChatEdit } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
@@ -19,7 +19,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
 
   const editor = useEditorStore((state) => state.editor)
   let fileName = document_path?.split("/").at(-1)
-  const { openOrSwitchTab } = useTabs()
+  const { openTab } = useWorkspace()
 
   return (
     <div
@@ -50,7 +50,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
               <Button
                 variant="link"
                 className="flex items-center gap-2 flex-1 min-w-0 mb-2 p-0 h-min"
-                onClick={() => openOrSwitchTab(document_id)}>
+                onClick={() => openTab({ documentId: document_id, mode: "editor" })}>
                 <IconArrowForward className="size-4" />
                 <span className="text-sm text-gray-700 truncate">{fileName}</span>
               </Button>
@@ -85,7 +85,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
           className="ml-auto"
           variant="primary"
           onClick={() => {
-            openOrSwitchTab(document_id)
+            openTab({ documentId: document_id, mode: "editor" })
             // wait for editor to be available and document to be loaded
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
