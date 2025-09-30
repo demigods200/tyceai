@@ -20,6 +20,7 @@ from sqlalchemy.orm import joinedload
 
 from app.config import settings
 from app.db.models import Chat, ChatMessage, Message
+from app.db.session import get_db_session
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
 from app.services.ingestion_service import IngestionService
@@ -439,15 +440,14 @@ class ChatService:
 
     async def delete_messages_after_timestamp(self, chat_id: str, message_id: str) -> bool:
         """
-        Delete all messages from chat chat_id after message_id inclusive
-        Args:
+        Delete all messages from chat chat_id after message_id inclusive. Used for re-sending past user message        Args:
             chat_id: ID of the chat
             message_id: ID of the message
         Returns:
             bool: True if successful, False otherwise
         """
         # Get message with chat and document relationships to check ownership
-        async with self.session_maker() as session:
+        async with get_db_session() as session:
             stmt = (
                 select(Message)
                 .where(Message.id == message_id)
