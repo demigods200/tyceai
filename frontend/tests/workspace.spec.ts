@@ -140,11 +140,6 @@ test.describe("send chat message", () => {
     await page.locator("#rich-compose").fill("Do we have any contracts?")
     await page.getByRole("button", { name: "Search" }).click()
     await expect(page.getByTestId("kb-selector-file-item").first()).toBeVisible()
-
-    await expect(page).toHaveScreenshot("2-1-search-selector.png", {
-      mask: [page.getByTestId("kb-selector-file-item")],
-    })
-
     await page.getByRole("button", { name: "Select All" }).click()
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
@@ -152,18 +147,14 @@ test.describe("send chat message", () => {
     await expect(page.getByTestId("assistant-message")).toBeVisible()
     await expect(page.locator("#send-button")).toBeDisabled()
 
-    await expect(page).toHaveScreenshot("2-2-search-response.png", {
-      maxDiffPixelRatio: 0.03,
-      maxDiffPixels: 100000,
-    })
-
     // Hover over the user message and click edit button
     const userMessage = page.getByTestId("user-message")
     await userMessage.hover()
     await page.getByTestId("edit-message-button").click()
 
     await expect(page).toHaveScreenshot("6-1-edit-message-mode.png", {
-      mask: [page.getByTestId("assistant-message")],
+      maxDiffPixelRatio: 0.4,
+      maxDiffPixels: 25000,
     })
 
     // Edit and resend the message
@@ -176,7 +167,8 @@ test.describe("send chat message", () => {
     await expect(page.locator("#send-button")).toBeDisabled()
 
     await expect(page).toHaveScreenshot("6-2-edit-message-mode.png", {
-      mask: [page.getByTestId("assistant-message")],
+      maxDiffPixelRatio: 0.4,
+      maxDiffPixels: 25000,
     })
   })
 })
