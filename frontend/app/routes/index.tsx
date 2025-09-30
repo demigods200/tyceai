@@ -1,3 +1,4 @@
+import { EditMessageProvider } from "@/contexts/edit-message-context"
 import useWorkspace from "@/hooks/use-workspace"
 import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
 import { redirect } from "react-router"
@@ -79,7 +80,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </button>
           ))}
         </div>
-        <ComposeMessage placeholder="Ask Tyce a question or generate a document." />
+        <EditMessageProvider>
+          <ComposeMessage placeholder="Ask Tyce a question or generate a document." />
+        </EditMessageProvider>
       </div>
     </div>
   )
