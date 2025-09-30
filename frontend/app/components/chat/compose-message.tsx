@@ -114,6 +114,10 @@ export default function ComposeMessage(props: Props) {
     if (messageProps) {
       // Pre-fill the compose message with the content to edit
       setMessage(messageProps.content)
+      if (messageProps.search_filters?.length != 0) {
+        setSearchPaths(messageProps.search_filters || [])
+        setTools((prevTools) => (prevTools.includes("search") ? prevTools : ["search", ...prevTools]))
+      }
 
       // Set attachments from the message (convert strings to Attachment objects)
       if (messageProps.attachments && messageProps.attachments.length > 0) {
@@ -276,6 +280,7 @@ export default function ComposeMessage(props: Props) {
 
     props.sendMessage?.(chatId, payload, mode, args.tools, editMessage?.id)
     setMessage("")
+    setEditMessage(null)
     setAttachments([])
     setInlineContext(undefined)
   }

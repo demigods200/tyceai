@@ -25,6 +25,7 @@ export type CommonProps = {
 export type UserPromptPart = BasePart & {
   part_kind: "user-prompt"
   content: UserContent
+  search_filters?: string[]
 }
 
 export type SystemPromptPart = BasePart & {
