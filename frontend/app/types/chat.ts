@@ -50,17 +50,6 @@ export interface ErrorMessage extends BaseMessage {
   error_message: string
 }
 
-export interface EditMessageRequest {
-  chatId: string
-  messageId: string
-  content: string
-}
-
-export interface EditMessageResponse extends UserMessage {
-  mode?: AgentMode
-  toolset_choices?: AgentTool[]
-}
-
 export type ChatMessage = UserMessage | AssistantMessage | ToolMessage | ErrorMessage
 
 export interface ChatStore {

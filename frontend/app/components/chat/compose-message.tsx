@@ -114,9 +114,9 @@ export default function ComposeMessage(props: Props) {
     if (messageProps) {
       // Pre-fill the compose message with the content to edit
       setMessage(messageProps.content)
+      setTools(messageProps.toolset_choice || [])
       if (messageProps.search_filters?.length != 0) {
         setSearchPaths(messageProps.search_filters || [])
-        setTools((prevTools) => (prevTools.includes("search") ? prevTools : ["search", ...prevTools]))
       }
 
       // Set attachments from the message (convert strings to Attachment objects)

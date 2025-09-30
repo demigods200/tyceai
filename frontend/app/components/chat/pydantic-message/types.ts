@@ -1,3 +1,5 @@
+import type { AgentTool } from "@/types/chat"
+
 type UserContent = string
 
 type Usage = {
@@ -26,6 +28,7 @@ export type UserPromptPart = BasePart & {
   part_kind: "user-prompt"
   content: UserContent
   search_filters?: string[]
+  toolset_choice?: AgentTool[]
 }
 
 export type SystemPromptPart = BasePart & {
