@@ -80,7 +80,7 @@ const tiptapExtensions = [
   AIEdit,
   Tab,
   UniqueID,
-  TrailingNode,
+  TrailingNode.configure({ notAfter: ["AIEdit"] }),
 ]
 
 export const readonlyExtension = [
