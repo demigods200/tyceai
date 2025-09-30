@@ -1,6 +1,7 @@
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import { Portal } from "@radix-ui/react-tooltip"
-import { IconArrowForward, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
+import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
+import { toast } from "sonner"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Button } from "@/components/ui/button"
@@ -13,6 +14,15 @@ type Props = UserPromptProps
 export default function UserPrompt(props: Props) {
   const { content, inline_context, document, attachments, id: message_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
+
+  const handleCopyToClipboard = async () => {
+    try {
+      await navigator.clipboard.writeText(content)
+      toast.success("Message copied to clipboard")
+    } catch (error) {
+      toast.error("Failed to copy message")
+    }
+  }
 
   return (
     <div data-testid="user-message" data-type="user" className="@container group">
@@ -68,19 +78,45 @@ export default function UserPrompt(props: Props) {
           </div>
         )}
       </div>
-      <div className="flex items-center justify-end mt-2">
-        <Button
-          variant="ghost"
-          size="sm"
-          data-testid="edit-message-button"
-          className={`h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform scale-95 translate-y-1 pointer-events-none ${
-            editMessage?.id !== message_id
-              ? "opacity-0 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto"
-              : "invisible"
-          }`}
-          onClick={() => setEditMessage(props)}>
-          <IconEdit className="h-3 w-3" />
-        </Button>
+      <div className="flex items-center justify-end gap-2 mt-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="copy-message-button"
+              className={`h-8 w-8 p-2 rounded-full transition-all duration-200 ease-in-out transform scale-95 translate-y-1 pointer-events-none hover:bg-black/10 hover:shadow-lg ${
+                editMessage?.id !== message_id
+                  ? "opacity-0 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto"
+                  : "invisible"
+              }`}
+              onClick={handleCopyToClipboard}>
+              <IconCopy className="h-3 w-3" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Copy message</p>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              data-testid="edit-message-button"
+              className={`h-8 w-8 p-2 rounded-full transition-all duration-200 ease-in-out transform scale-95 translate-y-1 pointer-events-none hover:bg-black/10 hover:shadow-lg ${
+                editMessage?.id !== message_id
+                  ? "opacity-0 group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto"
+                  : "invisible"
+              }`}
+              onClick={() => setEditMessage(props)}>
+              <IconEdit className="h-3 w-3" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Edit message</p>
+          </TooltipContent>
+        </Tooltip>
       </div>
     </div>
   )
