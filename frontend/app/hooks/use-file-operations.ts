@@ -185,7 +185,6 @@ export function useFileOperations(path: string[], query: string = "") {
 
   const handleMakeCopy = async (file: S3File) => {
     try {
-      // Get download URL
       await apiClient.post(`kb-document/${file.documentId}/duplicate`)
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
 

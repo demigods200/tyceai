@@ -211,7 +211,7 @@ async def duplicate_document(current_user: DBUser, document_id: str):
         file=BytesIO(document_content),
     )
 
-    await knowledge_base_service.upload_and_ingest_document(
+    return await knowledge_base_service.upload_and_ingest_document(
         document_id=None,
         user_id=current_user.id,
         folder_path=parent,
