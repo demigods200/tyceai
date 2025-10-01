@@ -49,7 +49,9 @@ export default function MoveSelector({
 
   // Reset currentPath when sourcePath changes (after a move operation)
   useEffect(() => {
-    const newInitialPath = sourcePath.split("/").slice(0, -1)
+    const newInitialPath = sourcePath.endsWith("/")
+      ? sourcePath.split("/").slice(0, -2) // Extra slash at the end of folders
+      : sourcePath.split("/").slice(0, -1)
     setCurrentPath(newInitialPath.length > 0 ? newInitialPath : [S3Folder.DOCUMENTS])
     setSelectedFolder(null) // Also reset selected folder
   }, [sourcePath])
@@ -73,12 +75,11 @@ export default function MoveSelector({
       })
     },
     onSuccess: (_, variables) => {
-      const destinationPath = variables.destinationFolder.split("/")
-      onMove(destinationPath.join("/"))
-
       queryClient.invalidateQueries({ queryKey: ["files", sourcePath] })
+      const destinationPath = variables.destinationFolder.split("/")
       queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
 
+      onMove()
       toast.success("File moved successfully")
     },
     onError: (error) => {
