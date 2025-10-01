@@ -3,6 +3,7 @@ from typing import Annotated
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Cookie, Depends, Header, HTTPException, Query, Request, Response, status
+from fastapi.datastructures import URL
 from fastapi.responses import RedirectResponse
 from google.auth.exceptions import RefreshError
 from sqlalchemy import delete, insert, select
@@ -29,7 +30,7 @@ async def get_auth_url(
     _next: Annotated[str | None, Query(alias="next")] = None,
 ):
     if _next:
-        _next = unquote(str(request.url).split("next=")[1])
+        _next = str(URL(unquote(str(request.url).split("next=")[1])).include_query_params(drive=""))
 
     if not token:
         return RedirectResponse(url=_next or referer or "")
