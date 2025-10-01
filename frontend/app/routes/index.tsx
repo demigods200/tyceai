@@ -32,7 +32,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       title: "Draft a document",
       description: "Create a document from scratch",
       icon: IconFileDescriptionFilled,
-      onClick: () => openTab(),
+      onClick: () => openTab({ mode: "editor" }),
       enabled: true,
     },
     {

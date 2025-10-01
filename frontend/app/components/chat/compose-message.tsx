@@ -150,8 +150,16 @@ export default function ComposeMessage(props: Props) {
   useEffect(() => {
     if (editMessage) {
       handleUserPromptPart(editMessage)
+    } else {
+      // Clear all states when exiting edit mode
+      setMessage("")
+      setTools([])
+      setSearchPaths([])
+      setAttachments([])
+      setInlineContext(undefined)
+      setAddDocumentContext(pageMode === "both")
     }
-  }, [editMessage])
+  }, [editMessage, pageMode])
 
   useEffect(() => {
     setAddDocumentContext(pageMode === "both")

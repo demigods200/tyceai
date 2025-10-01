@@ -10,6 +10,7 @@ test.describe("send chat message", () => {
   })
 
   test("1-normal-conversation", async ({ page }) => {
+    await page.waitForLoadState("networkidle")
     await expect(page).toHaveScreenshot("1-1-chat-initial.png")
 
     await page.locator("#rich-compose").fill("Hi")
@@ -239,11 +240,13 @@ test.describe("generate (from chat)", () => {
   test("8-accept-multiple-edits", async ({ page }) => {
     test.setTimeout(2 * 60_000)
     await page.getByRole("button", { name: "Generate" }).click()
+    const toGenerate = ["joke", "anecdote", "haiku"]
 
     // Initial 3 paragraph generation
     for (let idx = 0; idx < 3; idx++) {
-      await page.locator("#rich-compose").fill("Can you generate a small paragraph?")
+      await page.locator("#rich-compose").fill(`Can you generate a 1 sentence ${toGenerate[idx]}?`)
       await expect(page.locator("#send-button")).toBeEnabled()
+      await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
       await page.locator("#send-button").click()
       await expect(page.getByTestId("edit-tool-message")).toHaveCount(idx + 1)
       await expect(page.getByTestId("edit-tool-apply").nth(idx)).toBeVisible()
