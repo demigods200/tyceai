@@ -33,17 +33,6 @@ export type UploadProgress = {
   abortController?: AbortController
 }
 
-export type DocumentItem = {
-  id: string // UUID as string
-  virtual_path: string
-  file_name: string
-  is_folder: boolean
-  ingestion_status: "pending" | "ingesting" | "failed" | "success" | null // null for folders
-  updated_at: string
-  created_at: string
-  last_opened_at: string | null
-}
-
 export type FileResponse = {
   id: string // UUID for files and folders
   name: string

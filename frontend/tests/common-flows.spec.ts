@@ -35,7 +35,6 @@ test("fill up order form using meeting notes and prep", async ({ page }) => {
   await expect(page.getByTestId("edit-tool-message")).toHaveCount(1)
   const endTime = performance.now()
   const loadTime = (endTime - startTime) / 1000
-  console.log(`Order Form Generation took ${loadTime.toFixed(2)}s`)
 
   // Apply edit in Editor
   await page.getByTestId("edit-tool-apply").click()

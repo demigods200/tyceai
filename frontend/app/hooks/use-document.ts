@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
-import { useTabStore, type Tab } from "@/stores/tab-store"
-import type { DocumentItem, DocumentMetadata } from "@/types/s3"
+import { useTabStore, type Tab } from "@/stores/workspace-store"
+import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
 import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
@@ -13,7 +13,7 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
-import useTabs from "./use-tabs"
+import useWorkspace from "./use-workspace"
 
 export default function useDocument() {
   const { editor } = useCurrentEditor()
@@ -29,28 +29,29 @@ export default function useDocument() {
   const clearState = useEditorStore((state) => state.clearState)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
   const currentTab = useTabStore((store) => store.currentTab)
-  const { openById } = useTabs()
+  const { openTab } = useWorkspace()
   const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
 
   function updateFileList(metadata?: DocumentMetadata) {
-    queryClient.setQueryData<{ documents: DocumentItem[] }>(
+    queryClient.setQueryData<FileListResponse>(
       ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
       (response) => {
         if (!metadata) {
           return response
         }
 
-        const fileObj = {
+        const fileObj: FileResponse = {
           id: metadata.id,
-          virtual_path: metadata.virtualPath,
-          file_name: metadata.virtualPath.split("/").at(-1)!,
-          is_folder: metadata.isFolder,
-          ingestion_status: "pending" as const,
-          updated_at: metadata.updatedAt!,
-          created_at: metadata.createdAt!,
-          last_opened_at: new Date().toISOString(),
+          name: metadata.virtualPath.split("/").at(-1)!,
+          path: metadata.virtualPath,
+          size: 0,
+          isFolder: metadata.isFolder,
+          isIngested: false,
+          updatedAt: metadata.updatedAt!,
+          createdAt: metadata.createdAt!,
+          lastOpenedAt: new Date().toISOString(),
         }
 
         if (!response) {
@@ -109,7 +110,7 @@ export default function useDocument() {
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
       } else {
-        openById(metadata.id)
+        openTab({ documentId: metadata.id })
       }
       setLastSaved(0)
     } catch (error) {
@@ -154,6 +155,9 @@ export default function useDocument() {
         setLastSaved(0)
       }
     } catch (error) {
+      if (error === "editor destroyed") {
+        return
+      }
       console.error("Error loading document:", error)
       let message = "There was some issue while loading document"
       if (error instanceof HTTPError) {
@@ -163,6 +167,7 @@ export default function useDocument() {
         }
       }
       setDocumentStatus({ status: "error", message })
+      toast.error(message)
     } finally {
       // Always set content (either loaded or empty) and finish loading
       if (editor) {

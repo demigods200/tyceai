@@ -32,10 +32,13 @@ export default $config({
       return out;
     };
 
-    const envPath = resolve(".env");
-    const fileEnv = existsSync(envPath)
-      ? parseEnv(readFileSync(envPath, "utf8"))
-      : {};
+    // Try to load stage-specific .env file first, then fall back to .env
+    const envPath = [
+      resolve(`.env.${$app.stage}`),
+      resolve(".env")
+    ].find(path => existsSync(path));
+
+    const fileEnv = envPath ? parseEnv(readFileSync(envPath, "utf8")) : {};
 
     // Optional DLQ (recommended)
     const dlq = new sst.aws.Queue("IngestionDLQ");
@@ -63,7 +66,7 @@ export default $config({
       },
       link: buckets,
       timeout: "15 minutes",
-      memory: "1024 MB",
+      memory: "2048 MB",  // Docling requires at least 2GB of memory
       storage: "1 GB",
     });
 

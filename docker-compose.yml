@@ -12,8 +12,8 @@ services:
     develop:
       watch:
         - action: sync
-          path: ./frontend
-          target: /app
+          path: ./frontend/app
+          target: /app/app
         - action: rebuild
           path: ./frontend/package-lock.json
     network_mode: host

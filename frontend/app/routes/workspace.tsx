@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
+import { EditMessageProvider } from "@/contexts/edit-message-context"
 import { useChat } from "@/hooks/use-chat"
+import { useTabStore } from "@/stores/workspace-store"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation } from "react-router"
@@ -41,6 +43,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const chatId = searchParams.get("chatId") ?? ""
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading, stopGeneration } = useChat()
+  const { setCurrentMode } = useTabStore()
 
   const { isSettingUpOnboarding } = useOnboardingTour()
 
@@ -60,6 +63,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   useEffect(() => {
     const sizes = getDefaultSizes(mode)
     ref.current?.setLayout(sizes)
+    setCurrentMode(mode)
   }, [mode, getDefaultSizes])
 
   if (isSettingUpOnboarding) {
@@ -101,15 +105,17 @@ export default function Workspace(_props: Route.ComponentProps) {
           minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
           <div id="chat-container" className="pt-0 flex flex-col h-full">
-            <ChatMessages chatId={chatId} isStreaming={isLoading} />
-            <div className="container max-w-4xl mx-auto p-4 pt-0">
-              <ComposeMessage
-                placeholder="Ask Anything, use + to add documents"
-                sendMessage={sendMessage}
-                stopGeneration={stopGeneration}
-                isLoading={isLoading}
-              />
-            </div>
+            <EditMessageProvider>
+              <ChatMessages chatId={chatId} isStreaming={isLoading} />
+              <div className="container max-w-4xl mx-auto p-4 pt-0">
+                <ComposeMessage
+                  placeholder="Ask Anything, use + to add documents"
+                  sendMessage={sendMessage}
+                  stopGeneration={stopGeneration}
+                  isLoading={isLoading}
+                />
+              </div>
+            </EditMessageProvider>
           </div>
         </ResizablePanel>
       </ResizablePanelGroup>

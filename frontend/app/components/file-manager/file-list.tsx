@@ -3,8 +3,9 @@ import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
 import { useFileOperations } from "@/hooks/use-file-operations"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import * as Sentry from "@sentry/react-router"
 import {
   IconArrowDown,
   IconArrowUp,
@@ -54,8 +55,8 @@ export default function FileList({ path, selection, setSelection }: Props) {
     },
   })
 
-  const { openById } = useTabs()
-  const { openDocxFile, docxPath } = useDocxFile({ callback: openById })
+  const { openTab } = useWorkspace()
+  const { openDocxFile, docxPath } = useDocxFile({ callback: (documentId) => openTab({ documentId }) })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)
   const { files, error, isLoading } = useFileList({ path, sort, query })
@@ -65,6 +66,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
   }
 
   if (error) {
+    Sentry.captureException(error)
     return (
       <main>
         <div className="flex flex-col border border-zinc-200 rounded-2xl items-center justify-center gap-3 focus-visible:outline-none h-[calc(100dvh_-_120px)]">
@@ -185,11 +187,10 @@ export default function FileList({ path, selection, setSelection }: Props) {
               const isNextSelected = selection?.includes(files.at(i + 1)?.documentId ?? "") && i < files.length - 1
 
               return (
-                <FileContextMenu file={file} path={path} onDelete={removeFromSelected}>
+                <FileContextMenu file={file} path={path} onDelete={removeFromSelected} key={file.documentId}>
                   <div
                     role="listitem"
                     aria-description={file.name}
-                    key={file.documentId}
                     className={cn(
                       "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
                       isSelected ? "bg-primary/10" : "hover:bg-[#f2f2f2] data-[state=open]:bg-[#f2f2f2]",
@@ -207,7 +208,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {
-                        openById(file.documentId)
+                        openTab({ documentId: file.documentId })
                       }
                     }}
                     onClick={(e) => {

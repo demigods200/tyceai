@@ -1,5 +1,5 @@
 import useRename from "@/hooks/use-rename"
-import { useTabStore } from "@/stores/tab-store"
+import { useTabStore } from "@/stores/workspace-store"
 import { IconCircleX } from "@tabler/icons-react"
 
 export default function FilePreview() {

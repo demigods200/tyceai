@@ -1,7 +1,7 @@
 import { Fragment, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import { Portal } from "@radix-ui/react-portal"
 import {
@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import { debounce } from "@/lib/functions"
 import apiClient from "@/lib/ky"
+import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
 import NewFolderDialog from "../file-manager/new-folder-dialog"
 import { Input } from "../ui/input"
@@ -45,7 +46,7 @@ export default function FileManager() {
   currentPath.splice(0, 2, S3Folder.DOCUMENTS)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
-  const { openById } = useTabs()
+  const { openTab } = useWorkspace()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
     query ?? "",
@@ -57,7 +58,7 @@ export default function FileManager() {
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const documentMeta = await uploadToKnowledgeBase(file, query ? "" : currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
-      openById(documentMeta.id)
+      openTab({ documentId: documentMeta.id })
     },
   })
   const [selection, setSelection] = useState<string[]>([])
@@ -167,7 +168,11 @@ export default function FileManager() {
                   if (token) {
                     setShowGoogleDrive(true)
                   } else {
-                    window.location.assign("/drive?next=" + window.location.toString())
+                    const supabase = createClient()
+                    const session = await supabase.auth.getSession()
+                    const domain = new URL(import.meta.env.VITE_API_URL).hostname.split(".").slice(-2).join(".")
+                    document.cookie = `token=${session.data.session?.access_token}; SameSite=None; Domain=${domain}; Secure`
+                    window.location.assign(`${import.meta.env.VITE_API_URL}/google/?next=${window.location.toString()}`)
                   }
                 }}>
                 <IconBrandGoogleDrive />

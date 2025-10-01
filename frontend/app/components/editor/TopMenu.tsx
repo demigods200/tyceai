@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
@@ -28,12 +28,13 @@ import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import LinkForm from "./LinkForm"
+import TableGrid from "./table-grid"
 
 export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openNewTab, openInPlace } = useTabs()
+  const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
 
   if (!editor) {
@@ -62,7 +63,7 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
+              <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
               <MenubarSeparator />
               <MenubarItem
@@ -230,6 +231,12 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
+              <MenubarSub>
+                <MenubarSubTrigger>Table</MenubarSubTrigger>
+                <MenubarSubContent className="rounded-md">
+                  <TableGrid onSelect={(rows, cols) => editor?.chain().focus().insertTable({ rows, cols }).run()} />
+                </MenubarSubContent>
+              </MenubarSub>
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
@@ -345,7 +352,7 @@ export default function TopMenu() {
         onPick={(selectedFiles) => {
           const documentId = selectedFiles.at(0)
           if (documentId) {
-            openInPlace(documentId)
+            openTab({ documentId, inPlace: true })
           }
           setOpen(false)
         }}

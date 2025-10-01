@@ -1,10 +1,11 @@
 import { useState } from "react"
-import useTabs from "@/hooks/use-tabs"
 import useUser from "@/hooks/use-user"
-import type { FileListResponse, FileResponse } from "@/types/s3"
-import { IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
+import type { FileListResponse } from "@/types/s3"
+import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import {
   Sidebar as SidebarComponent,
@@ -45,8 +46,11 @@ export default function Sidebar() {
   const [displayedDocCount, setDisplayedDocCount] = useState(ITEMS_PER_PAGE)
   const [displayedChatCount, setDisplayedChatCount] = useState(ITEMS_PER_PAGE)
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
-  const { openNewTab, openById } = useTabs()
+  const { openTab } = useWorkspace()
   const navigate = useNavigate()
+  const { setCurrentChatId } = useTabStore()
+  const { getWorkspaceUrl } = useWorkspace()
+  const location = useLocation()
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -155,7 +159,7 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      openNewTab()
+                      openTab({ mode: "editor", forceNewTab: true })
                     }}>
                     <IconFile />
                     Document
@@ -165,7 +169,8 @@ export default function Sidebar() {
                     variant="ghost"
                     className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                     onClick={() => {
-                      const link = getChatLink()
+                      const link = getWorkspaceUrl({ chatId: null, mode: "chat" })
+                      setCurrentChatId(null)
                       navigate(link)
                     }}>
                     <IconMessageSparkle />
@@ -175,12 +180,29 @@ export default function Sidebar() {
               </Popover>
             </SidebarMenuItem>
 
+            <SidebarMenuItem id="workspace-sidebar-item">
+              <SidebarMenuButton
+                className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                isActive={location.pathname === "/workspace"}
+                onClick={() => {
+                  const link = getWorkspaceUrl()
+                  navigate(link)
+                }}
+                asChild>
+                <div>
+                  <img src="/workspace.svg" alt="Workspace" className="size-[26px] scale-x-[-1]" />
+                  Workspace
+                </div>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+
             <SidebarMenuItem id="documents-sidebar-item">
               <SidebarMenuButton
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                isActive={location.pathname === "/files"}
                 asChild>
                 <Link to="/files">
-                  <IconFolder />
+                  <IconFolder color="black" />
                   Documents
                 </Link>
               </SidebarMenuButton>
@@ -214,7 +236,7 @@ export default function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        openById(doc.id)
+                        openTab({ documentId: doc.id })
                       }}>
                       <span className="truncate">{doc.name}</span>
                     </SidebarMenuButton>

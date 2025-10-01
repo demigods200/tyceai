@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import useDocumentMeta from "@/hooks/use-document-meta"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useSearchParams } from "react-router"
 
@@ -16,12 +16,12 @@ export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
   const { tabs, currentTab } = useTabStore()
-  const { openById } = useTabs()
+  const { openTab } = useWorkspace()
   const { isLoading, isError } = useDocumentMeta()
 
   useEffect(() => {
     if (documentId && tabs.length === 0) {
-      openById(documentId, false)
+      openTab({ documentId: documentId })
     }
   }, [])
 
@@ -31,10 +31,8 @@ export default function Editor() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center outline-0 inset-0 h-full bg-black/30 z-20">
-        <div className="absolute inset-0" />
-        <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
-          {" "}
+      <div className="relative flex items-center justify-center h-full bg-black/30">
+        <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg z-10">
           <IconLoader2 className="animate-spin" />
           Opening Document
         </p>
@@ -44,9 +42,8 @@ export default function Editor() {
 
   if (isError) {
     return (
-      <div className="flex items-center justify-center outline-0 inset-0 h-full bg-black/30 z-20 ">
-        <div className="absolute inset-0" />
-        <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
+      <div className="relative flex items-center justify-center h-full bg-black/30">
+        <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg z-10">
           <IconCircleX />
           Can&apos;t load document
         </p>
