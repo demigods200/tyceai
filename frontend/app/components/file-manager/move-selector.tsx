@@ -73,11 +73,12 @@ export default function MoveSelector({
       })
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["files", sourcePath] })
       const destinationPath = variables.destinationFolder.split("/")
+      onMove(destinationPath.join("/"))
+
+      queryClient.invalidateQueries({ queryKey: ["files", sourcePath] })
       queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
 
-      onMove(destinationPath.join("/"))
       toast.success("File moved successfully")
     },
     onError: (error) => {
@@ -194,6 +195,7 @@ export default function MoveSelector({
                     )}
                     onDoubleClick={(e) => {
                       e.preventDefault()
+                      e.stopPropagation()
                       setSelectedFolder(null)
                       setCurrentPath(currentPath.concat([folder.name]))
                     }}
