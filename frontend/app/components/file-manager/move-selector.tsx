@@ -79,7 +79,7 @@ export default function MoveSelector({
       const destinationPath = variables.destinationFolder.split("/")
       queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
 
-      onMove()
+      onMove(variables.destinationFolder)
       toast.success("File moved successfully")
     },
     onError: (error) => {
