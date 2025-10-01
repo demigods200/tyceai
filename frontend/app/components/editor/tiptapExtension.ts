@@ -11,12 +11,14 @@ import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
+import { TrackChanges } from "@/tiptap/extensions/TrackChanges"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
 import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
+import Paragraph from "@tiptap/extension-paragraph"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
@@ -32,6 +34,10 @@ const tiptapExtensions = [
     document: false,
     code: false,
     codeBlock: false,
+    paragraph: false,
+  }),
+  Paragraph.extend({
+    marks: "insertion deletion modification",
   }),
   Page,
   Underline,
@@ -79,6 +85,7 @@ const tiptapExtensions = [
   AIEdit,
   Tab,
   UniqueID,
+  TrackChanges,
 ]
 
 export const readonlyExtension = [

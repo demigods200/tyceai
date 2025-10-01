@@ -3,6 +3,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/tab-store"
 import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s3"
+import { addSuggestionMarks, withSuggestChanges } from "@handlewithcare/prosemirror-suggest-changes"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
 import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
@@ -129,6 +130,9 @@ export default function useDocument() {
     if (!currentTab?.documentId) {
       editor?.commands.setContent("", true)
       editor?.view.updateState(EditorState.create(editor.state))
+      editor?.view.setProps({
+        dispatchTransaction: withSuggestChanges(),
+      })
       return setDocumentStatus({ status: "loaded" })
     }
 
@@ -172,6 +176,9 @@ export default function useDocument() {
       if (editor) {
         editor?.commands.setContent(documentContent, false)
         editor?.view.updateState(EditorState.create(editor.state))
+        editor?.view.setProps({
+          dispatchTransaction: withSuggestChanges(),
+        })
       }
 
       setDocumentStatus({ status: "loaded" })

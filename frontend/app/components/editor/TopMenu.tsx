@@ -3,6 +3,7 @@ import useDocument from "@/hooks/use-document"
 import useTabs from "@/hooks/use-tabs"
 import { useTabStore } from "@/stores/tab-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
+import { toggleSuggestChanges } from "@handlewithcare/prosemirror-suggest-changes"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
@@ -64,6 +65,7 @@ export default function TopMenu() {
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
               <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
+              <MenubarItem onSelect={() => editor.commands.toggleTrackChanges()}>Track</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
               <MenubarSeparator />
               <MenubarItem
