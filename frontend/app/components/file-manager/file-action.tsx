@@ -73,7 +73,7 @@ export function FileActions({ file, path, onDelete }: Props) {
             variant="ghost"
             onClick={(e) => {
               e.stopPropagation()
-              handleMakeCopy(file)
+              handleMakeCopy(file.documentId)
               setOpen(false)
             }}>
             <IconCopy />

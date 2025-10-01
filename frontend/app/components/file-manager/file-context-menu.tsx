@@ -54,7 +54,7 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
           </ContextMenuItem>
         </MoveSelector>
         {!file.isFolder && (
-          <ContextMenuItem onSelect={() => handleMakeCopy(file)}>
+          <ContextMenuItem onSelect={() => handleMakeCopy(file.documentId)}>
             <IconCopy />
             Make a Copy
           </ContextMenuItem>

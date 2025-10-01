@@ -173,11 +173,14 @@ async def create_bulk_folder(
     return CreateBulkFolderResponse(paths=[row.virtual_path for row in service_result], failed_paths=failed_paths)
 
 
-@router.post("/{document_id}/duplicate")
-async def duplicate_document(current_user: DBUser, document_id: str):
+@router.post("/{document_id}/copy")
+async def copy_document(current_user: DBUser, document_id: str):
+    # Makes a copy in the same folder
     knowledge_base_service = KnowledgeBaseService()
     async with get_db_session() as session:
         kb_document = await knowledge_base_service.get_document_by_id(current_user.id, session, document_id)
+        if not kb_document:
+            raise HTTPException(status_code=404, detail="Document not found")
         if kb_document.is_folder:
             raise HTTPException(status_code=400, detail="Duplicate a folder is not supported yet")
         document_content, _, _ = await knowledge_base_service.download_documents(
@@ -214,7 +217,7 @@ async def duplicate_document(current_user: DBUser, document_id: str):
     return await knowledge_base_service.upload_and_ingest_document(
         document_id=None,
         user_id=current_user.id,
-        folder_path=parent,
+        folder_path=str(parent) + "/",
         file=file,
         create_folders=False,
     )

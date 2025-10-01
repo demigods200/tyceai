@@ -183,9 +183,13 @@ export function useFileOperations(path: string[], query: string = "") {
     }
   }
 
-  const handleMakeCopy = async (file: S3File) => {
+  const handleMakeCopy = async (document_id: string) => {
+    if (!document_id) {
+      toast.error("Document ID is not available")
+      return
+    }
     try {
-      await apiClient.post(`kb-document/${file.documentId}/duplicate`)
+      await apiClient.post(`kb-document/${document_id}/copy`)
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
       toast.success("File copied successfully")

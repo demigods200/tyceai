@@ -1,5 +1,6 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
+import { useFileOperations } from "@/hooks/use-file-operations"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
@@ -36,6 +37,7 @@ export default function TopMenu() {
   const [open, setOpen] = useState(false)
   const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
+  const { handleMakeCopy } = useFileOperations(currentTab?.metadata?.virtualPath?.split("/") ?? [])
 
   if (!editor) {
     return null
@@ -65,6 +67,11 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
+              <MenubarItem
+                disabled={!currentTab?.documentId}
+                onSelect={() => handleMakeCopy(currentTab?.documentId ?? "")}>
+                Make A Copy
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
                 onSelect={() => {
