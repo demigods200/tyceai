@@ -2,7 +2,7 @@ import { useRef } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
-import { IconArrowForward, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
+import { IconArrowForward, IconCopy, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
 import DeleteConfirmation from "./delete-confirmation"
@@ -18,7 +18,7 @@ type Props = {
 
 export default function FileContextMenu({ children, file, path, onDelete }: Props) {
   const { download, isDownloading } = useDownloadFile()
-  const { handleDelete } = useFileOperations(path)
+  const { handleDelete, handleMakeCopy } = useFileOperations(path)
   const closeRef = useRef<HTMLDivElement>(null)
 
   // trigger select event on hidden context menu item to close context menu
@@ -53,6 +53,12 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
             Move
           </ContextMenuItem>
         </MoveSelector>
+        {!file.isFolder && (
+          <ContextMenuItem onSelect={() => handleMakeCopy(file)}>
+            <IconCopy />
+            Make a Copy
+          </ContextMenuItem>
+        )}
         {!file.isFolder && (
           <ContextMenuItem disabled={isDownloading} onClick={() => download([file.documentId])}>
             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}

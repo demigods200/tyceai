@@ -2,7 +2,15 @@ import { useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
-import { IconArrowForward, IconDots, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
+import {
+  IconArrowForward,
+  IconCopy,
+  IconDots,
+  IconDownload,
+  IconEdit,
+  IconLoader2,
+  IconTrash,
+} from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -19,7 +27,7 @@ type Props = {
 export function FileActions({ file, path, onDelete }: Props) {
   const { download, isDownloading } = useDownloadFile()
   const [open, setOpen] = useState(false)
-  const { handleDelete } = useFileOperations(path)
+  const { handleDelete, handleMakeCopy } = useFileOperations(path)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -59,6 +67,19 @@ export function FileActions({ file, path, onDelete }: Props) {
             Move
           </Button>
         </MoveSelector>
+        {!file.isFolder && (
+          <Button
+            className="justify-start gap-4 p-2 rounded-xl"
+            variant="ghost"
+            onClick={(e) => {
+              e.stopPropagation()
+              handleMakeCopy(file)
+              setOpen(false)
+            }}>
+            <IconCopy />
+            Make a Copy
+          </Button>
+        )}
         {!file.isFolder && (
           <Button
             className="justify-start gap-4 p-2 rounded-xl"

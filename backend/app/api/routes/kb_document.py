@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+from io import BytesIO
 from pathlib import Path
 from typing import Annotated
 
@@ -9,7 +10,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Respon
 from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
-from app.db.session import DatabaseSession
+from app.db.session import DatabaseSession, get_db_session
 from app.models.knowledge_base_document import (
     BulkDocumentOperationRequest,
     CreateBulkFolderRequest,
@@ -29,6 +30,7 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.constants import DUPLICATE_LIMIT
 from app.utils.s3 import bucket
 from app.utils.users import DBUser
 
@@ -169,6 +171,53 @@ async def create_bulk_folder(
         raise HTTPException(status_code=500, detail=f"Failed to create bulk folder: {str(e)}")
 
     return CreateBulkFolderResponse(paths=[row.virtual_path for row in service_result], failed_paths=failed_paths)
+
+
+@router.post("/{document_id}/duplicate")
+async def duplicate_document(current_user: DBUser, document_id: str):
+    knowledge_base_service = KnowledgeBaseService()
+    async with get_db_session() as session:
+        kb_document = await knowledge_base_service.get_document_by_id(current_user.id, session, document_id)
+        if kb_document.is_folder:
+            raise HTTPException(status_code=400, detail="Duplicate a folder is not supported yet")
+        document_content, _, _ = await knowledge_base_service.download_documents(
+            current_user.id, session, [document_id]
+        )
+
+        file_path = Path(kb_document.virtual_path)
+        parent, stem, suffix = file_path.parent, file_path.stem, file_path.suffix
+
+        # Get all existing files in the directory with one DB call
+        existing_files = await knowledge_base_service.list_by_path(
+            user_id=current_user.id, session=session, path=str(parent), include_folders=True, depth=1
+        )
+        existing_names = {file.name for file in existing_files}
+
+        base_name = f"Copy of {stem}"
+        candidate_name = f"{base_name}{suffix}"
+
+        # If the candidate name already exists, keep adding (1), (2), etc. until a unique name is found
+        counter = 1
+        while counter < DUPLICATE_LIMIT and candidate_name in existing_names:
+            candidate_name = f"{base_name} ({counter}){suffix}"
+            counter += 1
+        if counter == DUPLICATE_LIMIT:
+            raise HTTPException(status_code=400, detail="Failed to duplicate document (Too many duplicates)")
+
+        filename = candidate_name
+
+    file = UploadFile(
+        filename=filename,
+        file=BytesIO(document_content),
+    )
+
+    await knowledge_base_service.upload_and_ingest_document(
+        document_id=None,
+        user_id=current_user.id,
+        folder_path=parent,
+        file=file,
+        create_folders=False,
+    )
 
 
 @router.delete("/{document_id}")
