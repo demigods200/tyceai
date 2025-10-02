@@ -10,6 +10,7 @@ import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 
 import TableControls from "@/components/editor/table-controls"
+import CopyDialog from "@/components/file-manager/copy-dialog"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import {
   Menubar,
@@ -37,7 +38,6 @@ export default function TopMenu() {
   const [open, setOpen] = useState(false)
   const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
-  const { handleMakeCopy } = useFileOperations(currentTab?.metadata?.virtualPath?.split("/") ?? [])
 
   if (!editor) {
     return null
@@ -67,11 +67,15 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
-              <MenubarItem
-                disabled={!currentTab?.documentId}
-                onSelect={() => handleMakeCopy(currentTab?.documentId ?? "")}>
-                Make A Copy
-              </MenubarItem>
+              {currentTab?.documentId && (
+                <CopyDialog
+                  documentId={currentTab.documentId}
+                  currentName={fileName}
+                  currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
+                  onPopoverClose={() => {}}>
+                  <MenubarItem onSelect={(e) => e.preventDefault()}>Make A Copy</MenubarItem>
+                </CopyDialog>
+              )}
               <MenubarSeparator />
               <MenubarItem
                 onSelect={() => {

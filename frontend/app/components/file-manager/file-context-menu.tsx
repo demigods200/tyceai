@@ -5,6 +5,7 @@ import type { S3File } from "@/types/s3"
 import { IconArrowForward, IconCopy, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
+import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
@@ -18,7 +19,7 @@ type Props = {
 
 export default function FileContextMenu({ children, file, path, onDelete }: Props) {
   const { download, isDownloading } = useDownloadFile()
-  const { handleDelete, handleMakeCopy } = useFileOperations(path)
+  const { handleDelete } = useFileOperations(path)
   const closeRef = useRef<HTMLDivElement>(null)
 
   // trigger select event on hidden context menu item to close context menu
@@ -54,10 +55,16 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
           </ContextMenuItem>
         </MoveSelector>
         {!file.isFolder && (
-          <ContextMenuItem onSelect={() => handleMakeCopy(file.documentId)}>
-            <IconCopy />
-            Make a Copy
-          </ContextMenuItem>
+          <CopyDialog
+            documentId={file.documentId}
+            currentName={file.name}
+            currentPath={path}
+            onPopoverClose={closeContextMenu}>
+            <ContextMenuItem onSelect={(e) => e.preventDefault()}>
+              <IconCopy />
+              Make a Copy
+            </ContextMenuItem>
+          </CopyDialog>
         )}
         {!file.isFolder && (
           <ContextMenuItem disabled={isDownloading} onClick={() => download([file.documentId])}>

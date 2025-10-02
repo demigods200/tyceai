@@ -183,13 +183,16 @@ export function useFileOperations(path: string[], query: string = "") {
     }
   }
 
-  const handleMakeCopy = async (document_id: string) => {
+  const handleMakeCopy = async (document_id: string, customName: string) => {
     if (!document_id) {
       toast.error("Document ID is not available")
       return
     }
     try {
-      await apiClient.post(`kb-document/${document_id}/copy`)
+      const requestBody = { new_name: customName }
+      await apiClient.post(`kb-document/${document_id}/copy`, {
+        json: requestBody,
+      })
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
       toast.success("File copied successfully")

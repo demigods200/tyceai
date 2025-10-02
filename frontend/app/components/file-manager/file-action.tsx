@@ -14,6 +14,7 @@ import {
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
@@ -27,7 +28,7 @@ type Props = {
 export function FileActions({ file, path, onDelete }: Props) {
   const { download, isDownloading } = useDownloadFile()
   const [open, setOpen] = useState(false)
-  const { handleDelete, handleMakeCopy } = useFileOperations(path)
+  const { handleDelete } = useFileOperations(path)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -68,17 +69,16 @@ export function FileActions({ file, path, onDelete }: Props) {
           </Button>
         </MoveSelector>
         {!file.isFolder && (
-          <Button
-            className="justify-start gap-4 p-2 rounded-xl"
-            variant="ghost"
-            onClick={(e) => {
-              e.stopPropagation()
-              handleMakeCopy(file.documentId)
-              setOpen(false)
-            }}>
-            <IconCopy />
-            Make a Copy
-          </Button>
+          <CopyDialog
+            documentId={file.documentId}
+            currentName={file.name}
+            currentPath={path}
+            onPopoverClose={() => setOpen(false)}>
+            <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
+              <IconCopy />
+              Make a Copy
+            </Button>
+          </CopyDialog>
         )}
         {!file.isFolder && (
           <Button
