@@ -22,6 +22,8 @@ const CustomDocument = Document.extend({
   topNode: true,
   selectable: false,
 
+  marks: "insertion deletion modification",
+
   addCommands() {
     return {
       setTextStyleAndAttr(attrs) {

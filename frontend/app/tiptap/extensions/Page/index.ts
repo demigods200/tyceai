@@ -21,6 +21,7 @@ const Page = Node.create({
   group: "page",
   content: "block+",
   topNode: false,
+  marks: "insertion deletion modification",
   parseHTML() {
     return [
       {

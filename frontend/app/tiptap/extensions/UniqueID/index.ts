@@ -1,10 +1,23 @@
 import { Extension } from "@tiptap/core"
 import type { Node } from "@tiptap/pm/model"
-import { Plugin, PluginKey, Transaction } from "@tiptap/pm/state"
+import { Plugin, PluginKey, TextSelection, Transaction } from "@tiptap/pm/state"
 import { nanoid } from "nanoid"
+
+import { getRangeByNodeId } from "./utils"
 
 export const UniqueIDKey = new PluginKey("uniqueID")
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    uniqueID: {
+      /**
+       * Select node by nodeId
+       * @example editor.commands.selectByNodeId()
+       */
+      selectByNodeId: (nodeId: string) => ReturnType
+    }
+  }
+}
 const ID_TARGET_NODES = new Set([
   "paragraph",
   "heading",
@@ -68,6 +81,22 @@ export const UniqueID = Extension.create({
         },
       },
     ]
+  },
+
+  addCommands() {
+    return {
+      selectByNodeId:
+        (nodeId: string) =>
+        ({ state, dispatch }) => {
+          const range = getRangeByNodeId(state, nodeId)
+          if (!range) return false
+          if (!dispatch) return true
+          const { from, to } = range
+
+          dispatch(state.tr.setSelection(TextSelection.create(state.doc, from, to)).scrollIntoView())
+          return true
+        },
+    }
   },
 
   // Use a ProseMirror plugin to assign IDs to newly created nodes

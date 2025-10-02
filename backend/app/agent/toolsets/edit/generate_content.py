@@ -63,4 +63,4 @@ def generate_content_tool(
         case "delete":
             old_element.drop_tree()
 
-    return ToolReturn(return_value=None, content=html.tostring(doc).decode())
+    return ToolReturn(return_value=html.tostring(new_element), content=html.tostring(doc).decode())
