@@ -105,7 +105,6 @@ export default function MoveSelector({
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFolder(null)
-      setCurrentPath(initialPath.length > 0 ? initialPath : [S3Folder.DOCUMENTS])
       onMove()
     }
     setOpen(open)

@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import { Portal } from "@radix-ui/react-tooltip"
 import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
@@ -15,7 +14,6 @@ type Props = UserPromptProps
 export default function UserPrompt(props: Props) {
   const { content, inline_context, document, attachments, id: message_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
-  const [isHovered, setIsHovered] = useState(false)
 
   const handleCopyToClipboard = async () => {
     try {
@@ -27,12 +25,7 @@ export default function UserPrompt(props: Props) {
   }
 
   return (
-    <div
-      data-testid="user-message"
-      data-type="user"
-      className="@container"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}>
+    <div data-testid="user-message" data-type="user" className="@container group">
       <div className="relative flex flex-col p-4 mt-4 bg-[#F6F6F8] ml-auto max-w-max rounded-2xl border-2 border-white">
         {editMessage?.id === message_id && (
           <Button
@@ -41,7 +34,6 @@ export default function UserPrompt(props: Props) {
             className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform scale-85 translate-y-1"
             onClick={() => {
               setEditMessage(null)
-              setIsHovered(false)
             }}>
             <IconX className="h-3 w-3" />
           </Button>
@@ -95,11 +87,9 @@ export default function UserPrompt(props: Props) {
               variant="ghost"
               size="sm"
               data-testid="copy-message-button"
-              className={`h-8 w-8 p-2 rounded-full transition-all duration-200 hover:bg-black/10 ${
+              className={`h-8 w-8 p-2 rounded-full hover:bg-black/10 transition-all duration-200 ${
                 editMessage?.id !== message_id
-                  ? isHovered
-                    ? "opacity-100 translate-y-0"
-                    : "opacity-0 translate-y-1"
+                  ? "opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
                   : "opacity-0 pointer-events-none translate-y-1"
               }`}
               onClick={handleCopyToClipboard}>
@@ -116,11 +106,9 @@ export default function UserPrompt(props: Props) {
               variant="ghost"
               size="sm"
               data-testid="edit-message-button"
-              className={`h-8 w-8 p-2 rounded-full transition-all duration-200 hover:bg-black/10 ${
+              className={`h-8 w-8 p-2 rounded-full hover:bg-black/10 transition-all duration-200 ${
                 editMessage?.id !== message_id
-                  ? isHovered
-                    ? "opacity-100 translate-y-0"
-                    : "opacity-0 translate-y-1"
+                  ? "opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0"
                   : "opacity-0 pointer-events-none translate-y-1"
               }`}
               onClick={() => setEditMessage(props)}>
