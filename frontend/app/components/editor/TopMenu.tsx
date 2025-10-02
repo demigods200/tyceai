@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import useDocument from "@/hooks/use-document"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useWorkspace from "@/hooks/use-workspace"
@@ -12,6 +12,7 @@ import { writeDocx } from "prosemirror-docx"
 import TableControls from "@/components/editor/table-controls"
 import CopyDialog from "@/components/file-manager/copy-dialog"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import MoveSelector from "@/components/file-manager/move-selector"
 import {
   Menubar,
   MenubarContent,
@@ -36,8 +37,10 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
+  const moveButtonRef = useRef<HTMLButtonElement>(null)
   const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
+  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
 
   if (!editor) {
     return null
@@ -83,6 +86,7 @@ export default function TopMenu() {
                 }}>
                 Rename
               </MenubarItem>
+              <MenubarItem onSelect={() => moveButtonRef.current?.click()}>Move</MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
@@ -368,6 +372,22 @@ export default function TopMenu() {
           setOpen(false)
         }}
       />
+      {currentTab?.documentId && currentTab?.metadata && (
+        <MoveSelector
+          sourceDocumentId={currentTab.documentId}
+          sourceIsFolder={currentTab.metadata.isFolder}
+          sourcePath={currentTab.metadata.virtualPath}
+          sourceName={fileName}
+          onMove={(path?: string) => {
+            if (!path || !currentTab.metadata) {
+              return
+            }
+            const newVirtualPath = `${path}/${fileName}`
+            setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
+          }}>
+          <button ref={moveButtonRef} className="hidden" />
+        </MoveSelector>
+      )}
     </div>
   )
 }

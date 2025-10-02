@@ -114,4 +114,64 @@ test.describe("editor tabs", () => {
   //   await expect(page.getByTestId("tab")).toHaveCount(0)
   //   await expect(page.getByTestId("editor")).toBeHidden()
   // })
+
+  test("move document from editor menu", async ({ page }) => {
+    // Create a document first
+    await page.getByTestId("new-tab").click()
+    await page.getByTestId("editor").click()
+    await page.getByTestId("editor").pressSequentially("Test document content")
+    await page.waitForURL((url) => url.searchParams.has("documentId"))
+
+    // Create a folder to move to
+    await page.getByRole("link", { name: "Documents" }).click()
+    await page.getByTestId("new-file-button").click()
+    await page.getByRole("button", { name: "New Folder" }).click()
+    await page.getByRole("textbox", { name: "Name" }).fill("EditorMoveTest")
+    await page.getByRole("button", { name: "Create" }).click()
+
+    // Go back to editor and test move via menu
+    await page.locator("#workspace-sidebar-item").click()
+
+    // Click in the editor area to ensure focus and move mouse away from sidebar
+    await page.getByTestId("editor").click()
+
+    // Open File menu and click Move
+    await page.getByRole("menubar").getByText("File").click()
+    await page.getByRole("menuitem", { name: "Move" }).click()
+
+    // Verify move dialog opens
+    await expect(page.getByRole("button", { name: "Move Here" })).toBeVisible()
+
+    // Select the folder and move
+    const folderInDialog = page.getByLabel("Documents").getByText("EditorMoveTest")
+    await expect(folderInDialog).toBeVisible()
+    await folderInDialog.click()
+    await page.getByRole("button", { name: "Move Here" }).click()
+
+    // Wait for success toast
+    await expect(page.getByText("File moved successfully")).toBeVisible()
+
+    // Verify dialog closes
+    await expect(page.getByRole("button", { name: "Move Here" })).not.toBeVisible()
+
+    // Verify that the document is moved to the folder
+    await page.getByRole("link", { name: "Documents" }).click()
+    await page.getByText("EditorMoveTest").dblclick()
+    await page.waitForURL((url) => url.pathname.includes("/files/EditorMoveTest"))
+
+    await expect(page.getByTitle("New Document.tc")).toBeVisible()
+
+    // Clean up: go back and delete the folder
+    await page.getByTestId("home-button-in-breadcrumbs").click()
+    await page.waitForURL((url) => url.pathname.includes("/files"))
+    const folderItem = page
+      .getByRole("listitem")
+      .filter({ hasText: /^EditorMoveTest$/ })
+      .first()
+    await folderItem.getByTestId("file-options").click()
+    await page.getByTestId("delete-file").click()
+    await page.getByTestId("confirm-delete").click()
+    const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+    await deletePromise
+  })
 })
