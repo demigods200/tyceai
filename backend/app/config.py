@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     SENTRY_DSN: str
     SENTRY_AUTH_TOKEN: str  # (Optional) for Sentry stack traces with source maps
 
+    LOGFIRE_ENVIRONMENT: Literal["local", "dev", "prod"]  # automatically sets `environment` in all logfire configure()s
+    LOGFIRE_TOKEN: str
+
     POPPLER_PATH: str | None = None
 
     # Automatically added by sst dev

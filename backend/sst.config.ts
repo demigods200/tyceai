@@ -34,7 +34,7 @@ export default $config({
 
     // Try to load stage-specific .env file first, then fall back to .env
     const envPath = [
-      resolve(`.env.${$app.stage}`),
+      resolve(`.env.lambda.${$app.stage}`),
       resolve(".env")
     ].find(path => existsSync(path));
 
