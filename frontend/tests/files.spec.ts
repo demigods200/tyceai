@@ -157,4 +157,53 @@ test.describe("files", () => {
     const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
     await deletePromise
   })
+
+  test("copy file from file list", async ({ page }) => {
+    // Upload a file to copy
+    await page.getByRole("button", { name: "Upload" }).click()
+    await page.getByTestId("upload-file").waitFor({ state: "attached" })
+    await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
+    const fileItem = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
+    await expect(fileItem).toBeVisible()
+
+    // Click the file options menu and select "Make a Copy"
+    await fileItem.getByTestId("file-options").click()
+    await page.getByRole("button", { name: "Make a Copy" }).click()
+
+    // Verify copy dialog opens
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Make a Copy" })).toBeVisible()
+
+    // Verify the input is pre-filled with "Copy of Contract"
+    const nameInput = page.getByRole("textbox", { name: "New file name" })
+    await expect(nameInput).toBeVisible()
+    await expect(nameInput).toHaveValue("Copy of Contract")
+
+    // Change the name to something custom
+    await nameInput.fill("Contract Copy Test")
+
+    // Click the Copy button
+    await page.getByRole("button", { name: "Copy" }).click()
+
+    // Wait for success toast
+    await expect(page.getByText("File copied successfully")).toBeVisible()
+
+    // Verify dialog closes
+    await expect(page.getByRole("dialog")).not.toBeVisible()
+
+    // Check that both original and copy exist
+    await expect(page.getByTitle("Contract.pdf")).toBeVisible()
+    await expect(page.getByTitle("Contract Copy Test.pdf")).toBeVisible()
+
+    // Clean up: delete both files
+    for (let filename of ["Contract.pdf", "Contract Copy Test.pdf"]) {
+      const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+      const item = page.getByRole("listitem").filter({ hasText: filename }).first()
+      await expect(item).toBeVisible()
+      await item.getByTestId("file-options").click()
+      await page.getByTestId("delete-file").click()
+      await page.getByTestId("confirm-delete").click()
+      await deletePromise
+    }
+  })
 })

@@ -47,6 +47,61 @@ test.describe("editor tabs", () => {
     await expect(page.getByTestId("editor")).toBeHidden()
   })
 
+  test("copy document from editor menu", async ({ page }) => {
+    // Create a document first
+    await page.getByTestId("new-tab").click()
+    await page.getByTestId("editor").click()
+    await page.getByTestId("editor").pressSequentially("Test document content for copy")
+    await page.waitForURL((url) => url.searchParams.has("documentId"))
+
+    // Click in the editor area to ensure focus
+    await page.getByTestId("editor").click()
+
+    // Open File menu and click Make A Copy
+    await page.getByRole("menubar").getByText("File").click()
+    await page.getByRole("menuitem", { name: "Make A Copy" }).click()
+
+    // Verify copy dialog opens
+    await expect(page.getByRole("dialog")).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Make a Copy" })).toBeVisible()
+
+    // Verify the input is pre-filled with "Copy of New Document"
+    const nameInput = page.getByRole("textbox", { name: "New file name" })
+    await expect(nameInput).toBeVisible()
+    await expect(nameInput).toHaveValue("Copy of New Document")
+
+    // Change the name to something custom
+    await nameInput.fill("My Custom Copy")
+
+    // Click the Copy button
+    await page.getByRole("button", { name: "Copy" }).click()
+
+    // Wait for success toast
+    await expect(page.getByText("File copied successfully")).toBeVisible()
+
+    // Verify dialog closes
+    await expect(page.getByRole("dialog")).not.toBeVisible()
+
+    // Verify that the copied document exists in the file manager
+    await page.getByRole("link", { name: "Documents" }).click()
+    await page.waitForURL((url) => url.pathname.includes("/files"))
+
+    // Check that both original and copy exist
+    await expect(page.getByTitle("New Document.tc")).toBeVisible()
+    await expect(page.getByTitle("My Custom Copy.tc")).toBeVisible()
+
+    // Clean up: delete the original copied file
+    for (let filename of ["My Custom Copy.tc", "New Document.tc"]) {
+      const deletePromise = page.waitForResponse((res) => res.request().method() === "POST")
+      const item = page.getByRole("listitem").filter({ hasText: filename }).first()
+      await expect(item).toBeVisible()
+      await item.getByTestId("file-options").click()
+      await page.getByTestId("delete-file").click()
+      await page.getByTestId("confirm-delete").click()
+      await deletePromise
+    }
+  })
+
   // test("file preview tab", async ({ page }) => {
   //   await page.getByTestId("new-tab").click()
   //   await page.getByTestId("editor").fill("Hello!")

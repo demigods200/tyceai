@@ -111,6 +111,10 @@ class RenameDocumentResponse(BaseModel):
     new_virtual_path: str
 
 
+class CopyDocumentRequest(BaseModel):
+    new_name: str | None = Field(None, description="Optional custom name for the copied document")
+
+
 class FileResponse(BaseModel):
     id: str  # UUID str for files and folders
     name: str
