@@ -65,11 +65,10 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
+              <MenubarItem onSelect={() => editor.commands.enableTrackChanges()}>Track</MenubarItem>
+              <MenubarItem onSelect={() => editor.commands.disableTrackChanges()}>Stop Track</MenubarItem>
               <MenubarSeparator />
-              <MenubarItem
-                onSelect={() => {
-                  document.dispatchEvent(new CustomEvent("onrenamestart"))
-                }}>
+              <MenubarItem onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
                 Rename
               </MenubarItem>
               <MenubarSeparator />

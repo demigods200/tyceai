@@ -1,11 +1,8 @@
-import { useRef } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useMessageStream from "@/hooks/use-message-stream"
-import { getChanges } from "@/tiptap/extensions/TrackChanges/utils"
+import { getChange } from "@/tiptap/extensions/TrackChanges/utils"
 import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
 import { IconEditCircle, IconLoader2 } from "@tabler/icons-react"
-import { createNodeFromContent } from "@tiptap/core"
-import { Node } from "@tiptap/pm/model"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
@@ -13,42 +10,45 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils"
 import type { CommonProps, ToolCallPart } from "../types"
 
-export default function GenerateContentTool({ args, isLoading, isLast }: CommonProps & ToolCallPart) {
+export default function GenerateContentTool(props: CommonProps & ToolCallPart) {
+  const { args, isLoading, isLast } = props
+
   const { editor } = useEditorStore()
-  const oldContent = useRef<string | undefined>(undefined)
-  const from = useRef<number | null>(null)
 
   useMessageStream({
-    args,
-    isLast,
-    isLoading,
+    ...props,
     onStreamStart() {
-      oldContent.current = editor?.getHTML()
       editor?.commands.enableTrackChanges()
     },
     onStream() {
-      // if (document_path) {
-      //   openOrSwitchTab()
-      // }
+      if (!args?.content || !args?.node_id || !editor) {
+        return
+      }
 
-      if (args && editor) {
-        if (!args.content || !args.node_id) {
-          return
-        }
-        const range = getRangeByNodeId(editor.state, args.node_id)
-        const newChangeId = getChanges(editor!.state)
-
-        try {
-          if (!from.current && range) {
-            from.current = range.from
-            editor.chain().insertContentAt(range, args.content).run()
-          } else if (from.current) {
-            editor.chain().rejectChange(newChangeId.at(-1)!).run()
-            editor.chain().insertContentAt(from.current, args.content).run()
+      try {
+        console.log(`applying ${props.tool_call_id}`)
+        const range = getChange(editor.state, props.tool_call_id)
+        if (range) {
+          editor.commands.rejectChange(props.tool_call_id)
+          editor.chain().setMeta("suggestionId", props.tool_call_id).insertContentAt(range.from, args.content).run()
+        } else {
+          const nodeRange = getRangeByNodeId(editor.state, args.node_id)
+          if (nodeRange) {
+            let chain = editor.chain().setMeta("suggestionId", props.tool_call_id)
+            if (args.operation_type === "insert") {
+              chain = chain.insertContentAt(nodeRange.to + 1, args.content)
+            }
+            if (args.operation_type === "replace") {
+              chain = chain.insertContentAt(nodeRange, args.content)
+            }
+            if (args.operation_type === "delete") {
+              chain = chain.deleteRange(nodeRange)
+            }
+            chain.run()
           }
-        } catch (e) {
-          console.log({ e })
         }
+      } catch (e) {
+        console.log({ e })
       }
     },
     onStreamEnd() {
@@ -70,9 +70,14 @@ export default function GenerateContentTool({ args, isLoading, isLast }: CommonP
             {isLoading && isLast && <IconLoader2 className="inline size-4 animate-spin" />}
           </span>
         </CollapsibleTrigger>
-        <CollapsibleContent className="text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
+        <CollapsibleContent className="text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
           {args?.node_id && (
             <div key={args.node_id} className="w-full group relative p-2 rounded-2xl">
+              tool_id: {props.tool_call_id}
+              <br />
+              id: {args.node_id}
+              <br />
+              op: {args.operation_type}
               {newContent && (
                 <EditorPreview
                   className={cn("max-w-[100cqi] bg-green-200 px-6 rounded-xl [*]:border [*]:border-transparent")}>

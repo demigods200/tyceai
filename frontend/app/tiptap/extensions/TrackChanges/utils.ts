@@ -14,3 +14,29 @@ export function getChanges(state: EditorState) {
   })
   return [...new Set(changeIds)]
 }
+
+export function getChange(state: EditorState, changeId: string) {
+  let from = null as number | null
+  let to = null as number | null
+  state.doc.descendants((node, pos) => {
+    const mark = node.marks.find(
+      (mark) => mark.type.name === "insertion" || mark.type.name === "deletion" || mark.type.name === "modification",
+    )
+    if (mark?.attrs["id"] !== changeId) return true
+    if (from === null) {
+      from = pos
+      to = pos + node.nodeSize
+      return false
+    }
+    to = pos + node.nodeSize
+    return false
+  })
+  if (from === null || to === null) {
+    return null
+  }
+
+  return {
+    from,
+    to,
+  }
+}

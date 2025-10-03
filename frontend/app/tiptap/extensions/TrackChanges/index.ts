@@ -11,7 +11,10 @@ import {
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
 import { Extension } from "@tiptap/core"
-import type { SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
+import {
+  generateNextNumberId,
+  type SuggestionId,
+} from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
@@ -26,12 +29,12 @@ declare module "@tiptap/core" {
        */
       toggleTrackChanges: () => ReturnType
       /**
-       * Toggle track changes
+       * Enable track changes
        * @example editor.commands.enableTrackChanges()
        */
       enableTrackChanges: () => ReturnType
       /**
-       * Toggle track changes
+       * Disable track changes
        * @example editor.commands.disableTrackChanges()
        */
       disableTrackChanges: () => ReturnType
@@ -46,12 +49,12 @@ declare module "@tiptap/core" {
        */
       rejectAllChanges: () => ReturnType
       /**
-       * Accept all the changes
+       * Accept change by changeId
        * @example editor.commands.acceptChange()
        */
       acceptChange: (changeId: SuggestionId) => ReturnType
       /**
-       * reject all the changes
+       * reject change by changeId
        * @example editor.commands.rejectChange()
        */
       rejectChange: (changeId: SuggestionId) => ReturnType
@@ -107,7 +110,14 @@ export const TrackChanges = Extension.create({
   },
   onCreate() {
     this.editor.view.setProps({
-      dispatchTransaction: withSuggestChanges(),
+      dispatchTransaction(tr) {
+        withSuggestChanges(undefined, function (schema, doc) {
+          const id = tr.getMeta("suggestionId") ?? generateNextNumberId(schema, doc)
+          console.log("from plugin", { id })
+          tr.setMeta("suggestionId", null)
+          return id
+        }).call(this, tr)
+      },
     })
   },
   addProseMirrorPlugins() {
