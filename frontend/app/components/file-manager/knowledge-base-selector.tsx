@@ -46,7 +46,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
-      onPick([documentId])
+      onPick([documentId || ""])
     },
   })
 

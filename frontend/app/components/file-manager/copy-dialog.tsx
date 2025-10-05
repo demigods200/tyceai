@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
+import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
 import { toast } from "sonner"
@@ -32,7 +33,8 @@ export default function CopyDialog({
   currentPath,
   children,
   onPopoverClose,
-}: CopyDialogProps) {
+  ...props
+}: CopyDialogProps & DialogProps) {
   const [open, setOpen] = useState(false)
 
   // Extract name and extension for files
@@ -53,10 +55,11 @@ export default function CopyDialog({
 
   // Reset the input when dialog opens
   useEffect(() => {
-    if (open) {
+    if (props.open) {
       setNewName(`Copy of ${currentNameWithoutExt}`)
+      setOpen(true)
     }
-  }, [open, currentNameWithoutExt])
+  }, [props.open, currentNameWithoutExt])
 
   const { mutate: copyDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
@@ -89,15 +92,16 @@ export default function CopyDialog({
     copyDocument(finalName)
   }
 
+  const handleOpenChange = (newOpen: boolean) => {
+    setOpen(newOpen)
+    if (!newOpen) {
+      onPopoverClose()
+    }
+    props.onOpenChange?.(newOpen)
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(newOpen) => {
-        setOpen(newOpen)
-        if (!newOpen) {
-          onPopoverClose()
-        }
-      }}>
+    <Dialog {...props} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>{children}</DialogTrigger>
 
       <DialogContent
