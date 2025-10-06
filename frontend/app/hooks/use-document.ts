@@ -271,7 +271,7 @@ export default function useDocument() {
     }
   }
 
-  async function initDocument() {
+  function attachEditorListeners() {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
@@ -282,12 +282,14 @@ export default function useDocument() {
     document.addEventListener("onrenameend", renameDocument as unknown as EventListener)
   }
 
+  // Initialize editor listeners when tab changes (not when metadata loads)
+  // This effect sets up event listeners but doesn't load document content
   useEffect(() => {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
 
-    initDocument()
+    attachEditorListeners()
     const interval = setInterval(() => {
       setLastSaved((last) => last + 10)
     }, 10_000) // update every 10s
@@ -297,13 +299,12 @@ export default function useDocument() {
     }
   }, [currentTab?.id])
 
-  // Watch for metadata changes to trigger document load
+  // Load document content when tab or metadata changes
   useEffect(() => {
     if (!editor || !currentTab?.id) {
       return
     }
 
-    // Load document when we have a new tab
     loadDocument()
   }, [currentTab?.id, currentTab?.metadata?.id])
 
