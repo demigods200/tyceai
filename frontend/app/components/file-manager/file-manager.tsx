@@ -58,7 +58,6 @@ export default function FileManager() {
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
       const documentMeta = await uploadToKnowledgeBase(file, query ? "" : currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
-      openTab({ documentId: documentMeta.id })
     },
   })
   const [selection, setSelection] = useState<string[]>([])
@@ -158,7 +157,7 @@ export default function FileManager() {
                   accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                 />
                 <IconFile />
-                Upload File
+                Upload Files
               </Button>
               <Button
                 variant="ghost"
