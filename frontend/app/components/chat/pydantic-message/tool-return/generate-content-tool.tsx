@@ -10,14 +10,12 @@ export default function GenerateContentTool(props: CommonProps & ToolReturnPart)
   useMessageStream({
     ...props,
     onStreamStart() {
-      if (editor) {
-        const range = getChange(editor!.state, props.tool_call_id)
-        if (range) {
-          editor.chain().rejectChange(props.tool_call_id).run()
-          editor.commands.enableTrackChanges()
-          editor.chain().setMeta("suggestionId", props.tool_call_id).insertContentAt(range.from, props.content).run()
-        }
+      if (!editor) {
+        return
       }
+      editor.commands.enableTrackChanges()
+      editor.commands.applyAiChange(props.tool_call_id, props.content)
+      editor.commands.disableTrackChanges()
     },
   })
 

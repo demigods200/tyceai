@@ -18,7 +18,6 @@ import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
 import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
-import Paragraph from "@tiptap/extension-paragraph"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
@@ -34,10 +33,6 @@ const tiptapExtensions = [
     document: false,
     code: false,
     codeBlock: false,
-    paragraph: false,
-  }),
-  Paragraph.extend({
-    marks: "insertion deletion modification",
   }),
   Page,
   Underline,
@@ -85,6 +80,7 @@ const tiptapExtensions = [
   AIEdit,
   Tab,
   UniqueID,
+  // ManuTrackChanges,
   TrackChanges,
 ]
 

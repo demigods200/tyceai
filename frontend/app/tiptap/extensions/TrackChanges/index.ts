@@ -3,26 +3,30 @@ import {
   applySuggestions,
   disableSuggestChanges,
   enableSuggestChanges,
-  revertSuggestion,
-  revertSuggestions,
   selectSuggestion,
   suggestChanges,
   toggleSuggestChanges,
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
-import { Extension } from "@tiptap/core"
-import {
-  generateNextNumberId,
-  type SuggestionId,
-} from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
+import { createNodeFromContent, Extension, type Range } from "@tiptap/core"
+import { Node } from "@tiptap/pm/model"
+import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
+import { getRangeByNodeId } from "../UniqueID/utils"
+import { revertSuggestion, revertSuggestions } from "./internal"
 import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
-    trackChanges: {
+    aiChanges: {
+      applyAiChange: (
+        id: string,
+        content: string,
+        nodeId?: string,
+        operation?: "insert" | "replace" | "delete",
+      ) => ReturnType
       /**
        * Toggle track changes
        * @example editor.commands.toggleTrackChanges()
@@ -47,7 +51,7 @@ declare module "@tiptap/core" {
        * reject all the changes
        * @example editor.commands.rejectAllChanges()
        */
-      rejectAllChanges: () => ReturnType
+      rejectAllChanges: (from?: number, to?: number) => ReturnType
       /**
        * Accept change by changeId
        * @example editor.commands.acceptChange()
@@ -57,7 +61,7 @@ declare module "@tiptap/core" {
        * reject change by changeId
        * @example editor.commands.rejectChange()
        */
-      rejectChange: (changeId: SuggestionId) => ReturnType
+      rejectChange: (changeId: SuggestionId, from?: number, to?: number) => ReturnType
       /**
        * select change
        * @example editor.commands.selectChange()
@@ -67,13 +71,64 @@ declare module "@tiptap/core" {
   }
 }
 
-export const TrackChanges = Extension.create({
-  name: "trackChanges",
+type ChangeMeta = { nodeId: string; range: Range }
+
+type AIChangesStorage = { changes: Record<string, ChangeMeta | undefined> }
+
+declare module "@tiptap/core" {
+  interface ExtensionStorage {
+    aiChanges: AIChangesStorage
+  }
+}
+
+export const TrackChanges = Extension.create<any, AIChangesStorage>({
+  name: "aiChanges",
   addExtensions() {
     return [Insertion, Deletion, Modification]
   },
+  addStorage() {
+    return { changes: {} }
+  },
   addCommands() {
     return {
+      applyAiChange:
+        (id: string, content: string, nodeId?: string, operation?: "insert" | "replace" | "delete") =>
+        ({ state, editor }) => {
+          let result = false
+          const meta = this.storage.changes[id]
+
+          const node = createNodeFromContent(content, editor.schema)
+          try {
+            if (meta) {
+              this.editor.commands.rejectAllChanges(meta.range.from, meta.range.to)
+              this.editor.commands.insertContentAt(meta.range.from, node)
+              meta.range.to = meta.range.from + (node instanceof Node ? node.nodeSize : node.size)
+              return result
+            } else if (nodeId && operation) {
+              const range = getRangeByNodeId(state, nodeId)
+              if (!range) {
+                console.log(`Cannot find node with id "${nodeId}"`)
+                return false
+              }
+              if (operation === "insert") {
+                this.editor.commands.insertContentAt(range.to + 1, node)
+              }
+              if (operation === "replace") {
+                this.editor.commands.insertContentAt(range, node)
+              }
+              if (operation === "delete") {
+                this.editor.commands.deleteRange(range)
+              }
+              range.to = range.from + (node instanceof Node ? node.nodeSize : node.size)
+              this.storage.changes[id] = { nodeId, range }
+            }
+          } catch (e) {
+            if (!(e instanceof RangeError)) {
+              throw e
+            }
+          }
+          return true
+        },
       toggleTrackChanges:
         () =>
         ({ state, dispatch }) =>
@@ -91,17 +146,17 @@ export const TrackChanges = Extension.create({
         ({ state, dispatch }) =>
           applySuggestions(state, dispatch),
       rejectAllChanges:
-        () =>
+        (from, to) =>
         ({ state, dispatch }) =>
-          revertSuggestions(state, dispatch),
+          revertSuggestions(from, to)(state, dispatch),
       acceptChange:
         (changeId) =>
         ({ state, dispatch }) =>
           applySuggestion(changeId)(state, dispatch),
       rejectChange:
-        (changeId) =>
+        (changeId, from, to) =>
         ({ state, dispatch }) =>
-          revertSuggestion(changeId)(state, dispatch),
+          revertSuggestion(changeId, from, to)(state, dispatch),
       selectChange:
         (changeId) =>
         ({ state, dispatch }) =>
@@ -110,14 +165,7 @@ export const TrackChanges = Extension.create({
   },
   onCreate() {
     this.editor.view.setProps({
-      dispatchTransaction(tr) {
-        withSuggestChanges(undefined, function (schema, doc) {
-          const id = tr.getMeta("suggestionId") ?? generateNextNumberId(schema, doc)
-          console.log("from plugin", { id })
-          tr.setMeta("suggestionId", null)
-          return id
-        }).call(this, tr)
-      },
+      dispatchTransaction: withSuggestChanges(),
     })
   },
   addProseMirrorPlugins() {

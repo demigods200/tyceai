@@ -1,7 +1,5 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useMessageStream from "@/hooks/use-message-stream"
-import { getChange } from "@/tiptap/extensions/TrackChanges/utils"
-import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
 import { IconEditCircle, IconLoader2 } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 
@@ -17,43 +15,17 @@ export default function GenerateContentTool(props: CommonProps & ToolCallPart) {
 
   useMessageStream({
     ...props,
-    onStreamStart() {
-      editor?.commands.enableTrackChanges()
-    },
+    onStreamStart() {},
     onStream() {
       if (!args?.content || !args?.node_id || !editor) {
         return
       }
-
-      try {
-        console.log(`applying ${props.tool_call_id}`)
-        const range = getChange(editor.state, props.tool_call_id)
-        if (range) {
-          editor.commands.rejectChange(props.tool_call_id)
-          editor.chain().setMeta("suggestionId", props.tool_call_id).insertContentAt(range.from, args.content).run()
-        } else {
-          const nodeRange = getRangeByNodeId(editor.state, args.node_id)
-          if (nodeRange) {
-            let chain = editor.chain().setMeta("suggestionId", props.tool_call_id)
-            if (args.operation_type === "insert") {
-              chain = chain.insertContentAt(nodeRange.to + 1, args.content)
-            }
-            if (args.operation_type === "replace") {
-              chain = chain.insertContentAt(nodeRange, args.content)
-            }
-            if (args.operation_type === "delete") {
-              chain = chain.deleteRange(nodeRange)
-            }
-            chain.run()
-          }
-        }
-      } catch (e) {
-        console.log({ e })
-      }
+      editor.commands.enableTrackChanges()
+      editor.commands.applyAiChange(props.tool_call_id, args.content, args.node_id, args.operation_type)
+      editor.commands.disableTrackChanges()
+      editor.chain().selectByNodeId(args.node_id).deleteSelection().run()
     },
-    onStreamEnd() {
-      editor?.commands.disableTrackChanges()
-    },
+    onStreamEnd() {},
   })
 
   const suffix = isLoading && isLast ? "ing" : "ed"
