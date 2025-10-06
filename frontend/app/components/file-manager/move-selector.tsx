@@ -57,6 +57,8 @@ export default function MoveSelector({
   // Sync with external open prop
   useEffect(() => {
     if (props.open) {
+      const newPath = sourcePath.split("/").slice(0, -1)
+      setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
       setOpen(true)
     }
   }, [props.open])
