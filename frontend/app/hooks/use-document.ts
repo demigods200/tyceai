@@ -240,6 +240,12 @@ export default function useDocument() {
       return
     }
 
+    // Don't auto-save NEW blank documents
+    const isNewBlankDocument = !currentTab?.documentId && editor.isEmpty
+    if (isNewBlankDocument) {
+      return
+    }
+
     timeoutRef.current = setTimeout(() => {
       try {
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)

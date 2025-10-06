@@ -208,7 +208,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {
-                        openTab({ documentId: file.documentId })
+                        openTab({ documentId: file.documentId, mode: "editor" })
                       }
                     }}
                     onClick={(e) => {
