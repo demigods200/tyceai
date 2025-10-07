@@ -1,6 +1,5 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import useDocument from "@/hooks/use-document"
-import { useFileOperations } from "@/hooks/use-file-operations"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
@@ -37,7 +36,8 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const moveButtonRef = useRef<HTMLButtonElement>(null)
+  const [showCopyDialog, setShowCopyDialog] = useState(false)
+  const [showMoveDialog, setShowMoveDialog] = useState(false)
   const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
@@ -70,15 +70,9 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
-              {currentTab?.documentId && (
-                <CopyDialog
-                  documentId={currentTab.documentId}
-                  currentName={fileName}
-                  currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
-                  onPopoverClose={() => {}}>
-                  <MenubarItem onSelect={(e) => e.preventDefault()}>Make A Copy</MenubarItem>
-                </CopyDialog>
-              )}
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowCopyDialog(true)}>
+                Make A Copy
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
                 onSelect={() => {
@@ -86,7 +80,9 @@ export default function TopMenu() {
                 }}>
                 Rename
               </MenubarItem>
-              <MenubarItem onSelect={() => moveButtonRef.current?.click()}>Move</MenubarItem>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
+                Move
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
@@ -372,22 +368,32 @@ export default function TopMenu() {
           setOpen(false)
         }}
       />
-      {currentTab?.documentId && currentTab?.metadata && (
-        <MoveSelector
-          sourceDocumentId={currentTab.documentId}
-          sourceIsFolder={currentTab.metadata.isFolder}
-          sourcePath={currentTab.metadata.virtualPath}
-          sourceName={fileName}
-          onMove={(path?: string) => {
-            if (!path || !currentTab.metadata) {
-              return
-            }
-            const newVirtualPath = `${path}/${fileName}`
-            setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
-          }}>
-          <button ref={moveButtonRef} className="hidden" />
-        </MoveSelector>
-      )}
+      <CopyDialog
+        open={showCopyDialog}
+        documentId={currentTab?.documentId}
+        currentName={fileName}
+        currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
+        onPopoverClose={() => setShowCopyDialog(false)}>
+        <div />
+      </CopyDialog>
+      <MoveSelector
+        open={showMoveDialog}
+        sourceDocumentId={currentTab?.documentId}
+        sourceIsFolder={currentTab?.metadata?.isFolder ?? false}
+        sourcePath={currentTab?.metadata?.virtualPath ?? ""}
+        sourceName={fileName}
+        onMove={(path?: string) => {
+          if (!path || !currentTab?.metadata) {
+            setShowMoveDialog(false)
+            return
+          }
+          const newVirtualPath = `${path}/${fileName}`
+          setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
+          setShowMoveDialog(false)
+        }}
+        onOpenChange={() => setShowMoveDialog(false)}>
+        <div />
+      </MoveSelector>
     </div>
   )
 }
