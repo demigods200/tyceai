@@ -16,6 +16,7 @@ from app.models.knowledge_base_document import (
     CopyDocumentRequest,
     CreateBulkFolderRequest,
     CreateBulkFolderResponse,
+    CreateDocumentFromS3Request,
     CreateFolderRequest,
     CreateFolderResponse,
     DownloadDocumentRequest,
@@ -24,6 +25,8 @@ from app.models.knowledge_base_document import (
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
+    PresignedUploadRequest,
+    PresignedUploadResponse,
     RenameDocumentRequest,
     RenameDocumentResponse,
     SearchKnowledgeBaseRequest,
@@ -87,6 +90,51 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
         raise HTTPException(status_code=400, detail=f"Path must be within the allowable folders!")
 
     return path_str
+
+
+@router.post("/presigned-upload", response_model=PresignedUploadResponse)
+async def get_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
+    """Get a presigned URL for uploading a file directly to S3."""
+    validate_documents_path(request.path)
+
+    kb_service = KnowledgeBaseService()
+    document_id, presigned_url, s3_key = await kb_service.generate_presigned_upload_url(
+        document_id=request.document_id,
+        filename=request.filename,
+        content_type=request.content_type,
+    )
+
+    return PresignedUploadResponse(
+        document_id=document_id,
+        upload_url=presigned_url,
+        s3_key=s3_key,
+        expires_in=3600,
+    )
+
+
+@router.post("/create-from-s3")
+async def create_document_from_s3(
+    request: CreateDocumentFromS3Request,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Create a database entry for a file that was uploaded directly to S3."""
+    validated_path = validate_documents_path(request.path)
+    kb_service = KnowledgeBaseService()
+    try:
+        document = await kb_service.create_document_from_s3(
+            user_id=current_user.id,
+            document_id=request.document_id,
+            session=session,
+            s3_key=request.s3_key,
+            virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
+        )
+        return await get_document(document.id, current_user, session)
+
+    except Exception as e:
+        await session.rollback()
+        logger.error(f"Error creating document from S3: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create document: {str(e)}")
 
 
 @router.post("/")

@@ -103,6 +103,28 @@ export async function listDocumentsByPath(path: string, includefolders = true): 
   return response.json<FileListResponse>()
 }
 
+export async function getPresignedUploadUrl(
+  path: string,
+  filename: string,
+  contentType: string,
+  documentId?: string,
+): Promise<{
+  document_id: string
+  upload_url: string
+  s3_key: string
+  expires_in: number
+}> {
+  const response = await apiClient.post("kb-document/presigned-upload", {
+    json: {
+      path,
+      filename,
+      content_type: contentType,
+      document_id: documentId,
+    },
+  })
+  return await response.json()
+}
+
 export async function uploadToKnowledgeBase(
   file: File,
   path: string,
@@ -110,30 +132,48 @@ export async function uploadToKnowledgeBase(
   documentId?: string, // if null then new document, else update existing document,
   createFolders: boolean = true,
   abortController?: AbortController,
-) {
-  const formData = new FormData()
-  formData.append("file", file)
-  formData.append("path", path)
-  formData.append("create_folders", createFolders.toString())
-  if (documentId) {
-    formData.append("document_id", documentId)
-  }
-
+): Promise<DocumentMetadata> {
+  const contentType = file.type || "application/octet-stream"
   if (!abortController) {
     abortController = new AbortController()
   }
+
   onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
 
-  const response = await apiClient
-    .post("kb-document/", {
-      body: formData,
-      timeout: 30000,
-      signal: abortController.signal,
-    })
-    .json<DocumentMetadata>()
+  try {
+    onProgress?.(file.name, { progress: 10, abortController, size: file.size })
+    const { document_id, upload_url, s3_key } = await getPresignedUploadUrl(path, file.name, contentType, documentId)
 
-  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.virtualPath })
-  return response
+    onProgress?.(file.name, { progress: 20, abortController, size: file.size })
+    await uploadToPresignedUrl(upload_url, file, (progress) => {
+      // Map S3 upload progress (20-80%)
+      const mappedProgress = 20 + progress * 0.6
+      onProgress?.(file.name, { progress: mappedProgress, abortController, size: file.size })
+    })
+
+    onProgress?.(file.name, { progress: 90, abortController, size: file.size })
+    const document = await apiClient
+      .post<DocumentMetadata>("kb-document/create-from-s3", {
+        json: {
+          document_id,
+          s3_key,
+          path,
+          filename: file.name,
+          file_size: file.size,
+          content_type: contentType,
+          create_folders: createFolders,
+        },
+      })
+      .json()
+
+    onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: document.virtualPath })
+    return document
+  } catch (error) {
+    if (error instanceof Error) {
+      onProgress?.(file.name, { error, abortController, size: file.size })
+    }
+    throw error
+  }
 }
 
 export async function deleteDocumentById(documentId: string) {
@@ -231,6 +271,5 @@ export async function renameDocument(
   if (response.status !== 200) {
     throw new Error("Failed to rename document")
   }
-
   return await response.json()
 }
