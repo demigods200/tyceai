@@ -82,6 +82,7 @@ def convert_pdf_to_images_bytes(
     format: str = "JPEG",
     quality: int = 85,
     max_size: tuple[int, int] = (544, 544),
+    **pdf2image_kwargs,
 ) -> list[bytes]:
     try:
         images_bytes: list[bytes] = []
@@ -93,6 +94,7 @@ def convert_pdf_to_images_bytes(
                 paths_only=True,
                 size=max_size,
                 poppler_path=settings.poppler_path,
+                **pdf2image_kwargs,
             )
 
             for i, path in enumerate(sorted(paths), 1):
@@ -107,7 +109,7 @@ def convert_pdf_to_images_bytes(
         raise RuntimeError(f"Error converting PDF to images: {e}")
 
 
-async def extract_images(file: UploadFile, draw_file_path: str | None = None) -> list[bytes]:
+async def extract_images(file: UploadFile, draw_file_path: str | None = None, **kwargs) -> list[bytes]:
     """
     Extracts images from a PDF file.
 
@@ -133,7 +135,7 @@ async def extract_images(file: UploadFile, draw_file_path: str | None = None) ->
         logger.info(f"Converting PDF to images for image extraction: {file.filename}")
         try:
             image_bytes_list = convert_pdf_to_images_bytes(
-                file_content, draw_file_path=draw_file_path, format="JPEG", quality=85
+                file_content, draw_file_path=draw_file_path, format="JPEG", quality=85, **kwargs
             )
         except Exception as e:
             logger.error(f"Unexpected error during PDF to image conversion {file.filename}: {e}", exc_info=True)
@@ -144,9 +146,9 @@ async def extract_images(file: UploadFile, draw_file_path: str | None = None) ->
     return image_bytes_list
 
 
-async def extract_images_from_pdf_bytes(pdf_bytes: bytes, draw_file_path: str | None = None) -> list[bytes]:
+async def extract_images_from_pdf_bytes(pdf_bytes: bytes, draw_file_path: str | None = None, **kwargs) -> list[bytes]:
     upload_file = UploadFile(filename="temp.pdf", file=BytesIO(pdf_bytes))
-    return await extract_images(upload_file, draw_file_path)
+    return await extract_images(upload_file, draw_file_path, **kwargs)
 
 
 async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | None = None) -> str:

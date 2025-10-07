@@ -15,6 +15,7 @@ from xlsx2html import xlsx2html
 
 from app.models.tiptap.node import Document
 from app.services.document_parser.parser import DocumentParser
+from app.utils.constants import NUM_CHUNK_SENTENCES
 from app.utils.files import TyceFile
 from app.utils.soup import cleanup_excel_soup
 
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 class FileExtraction:
-    def __init__(self, num_chunk_sentences: int = 30):
+    def __init__(self, num_chunk_sentences: int = NUM_CHUNK_SENTENCES):
         self.non_convertible_extensions = ["txt", "md", "html"]
         # some pptx files have a bug when they are not recognized as of docling=2.30.0
         # https://github.com/docling-project/docling/issues/802

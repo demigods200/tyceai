@@ -183,6 +183,25 @@ export function useFileOperations(path: string[], query: string = "") {
     }
   }
 
+  const handleMakeCopy = async (document_id: string, customName: string) => {
+    if (!document_id) {
+      toast.error("Document ID is not available")
+      return
+    }
+    try {
+      const requestBody = { new_name: customName }
+      await apiClient.post(`kb-document/${document_id}/copy`, {
+        json: requestBody,
+      })
+      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+
+      toast.success("File copied successfully")
+    } catch (error) {
+      console.error("Copy failed:", error)
+      toast.error("Failed to copy file")
+    }
+  }
+
   const resetFileProgress = () => {
     setUploadProgress([])
   }
@@ -193,5 +212,6 @@ export function useFileOperations(path: string[], query: string = "") {
     createFolder,
     handleFileUpload,
     handleDelete,
+    handleMakeCopy,
   }
 }

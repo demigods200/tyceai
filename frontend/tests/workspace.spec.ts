@@ -10,6 +10,7 @@ test.describe("send chat message", () => {
   })
 
   test("1-normal-conversation", async ({ page }) => {
+    await page.waitForLoadState("networkidle")
     await expect(page).toHaveScreenshot("1-1-chat-initial.png")
 
     await page.locator("#rich-compose").fill("Hi")
@@ -135,6 +136,42 @@ test.describe("send chat message", () => {
     await page.locator("#send-button").click()
     await page.waitForURL((url) => url.searchParams.has("chatId"))
   })
+
+  test("6-edit-user-message", async ({ page }) => {
+    await page.locator("#rich-compose").fill("Do we have any contracts?")
+    await page.getByRole("button", { name: "Search" }).click()
+    await expect(page.getByTestId("kb-selector-file-item").first()).toBeVisible()
+    await page.getByRole("button", { name: "Select All" }).click()
+    await page.locator("#send-button").click()
+    await page.waitForURL((url) => url.searchParams.has("chatId"))
+    await expect(page.getByTestId("knowledge-tool-message")).toBeVisible()
+    await expect(page.getByTestId("assistant-message")).toBeVisible()
+    await expect(page.locator("#send-button")).toBeDisabled()
+
+    // Hover over the user message and click edit button
+    const userMessage = page.getByTestId("user-message")
+    await userMessage.hover()
+    await page.getByTestId("edit-message-button").click()
+
+    await expect(page).toHaveScreenshot("6-1-edit-message-mode.png", {
+      maxDiffPixelRatio: 0.4,
+      maxDiffPixels: 25000,
+    })
+
+    // Edit and resend the message
+    await page.locator("#rich-compose").fill("Search for RFPs")
+    await expect(page.locator("#send-button")).toBeEnabled()
+    await page.locator("#send-button").click()
+
+    // Previous message should be removed
+    await expect(page.getByTestId("assistant-message")).toHaveCount(1)
+    await expect(page.locator("#send-button")).toBeDisabled()
+
+    await expect(page).toHaveScreenshot("6-2-edit-message-mode.png", {
+      maxDiffPixelRatio: 0.4,
+      maxDiffPixels: 25000,
+    })
+  })
 })
 
 test.describe("generate (from chat)", () => {
@@ -203,11 +240,13 @@ test.describe("generate (from chat)", () => {
   test("8-accept-multiple-edits", async ({ page }) => {
     test.setTimeout(2 * 60_000)
     await page.getByRole("button", { name: "Generate" }).click()
+    const toGenerate = ["joke", "anecdote", "haiku"]
 
     // Initial 3 paragraph generation
     for (let idx = 0; idx < 3; idx++) {
-      await page.locator("#rich-compose").fill("Can you generate a small paragraph?")
+      await page.locator("#rich-compose").fill(`Can you generate a 1 sentence ${toGenerate[idx]}?`)
       await expect(page.locator("#send-button")).toBeEnabled()
+      await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
       await page.locator("#send-button").click()
       await expect(page.getByTestId("edit-tool-message")).toHaveCount(idx + 1)
       await expect(page.getByTestId("edit-tool-apply").nth(idx)).toBeVisible()

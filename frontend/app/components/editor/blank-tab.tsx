@@ -1,18 +1,20 @@
 import { useState } from "react"
-import useTabs from "@/hooks/use-tabs"
+import useWorkspace from "@/hooks/use-workspace"
 import { IconFileDescriptionFilled, IconFolderFilled } from "@tabler/icons-react"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 
 export default function BlankTab() {
   const [open, setOpen] = useState(false)
-  const { openNewTab, openById } = useTabs()
+  const { openTab } = useWorkspace()
 
   return (
     <div className="h-full flex flex-col items-center justify-center z-50 gap-6">
       <button
         className="w-xs relative flex flex-col items-center rounded-lg border border-[#f2f2f2] p-8 shadow-sm transition-all cursor-pointer bg-gradient-to-l from-white to-[#FCFCFD] hover:shadow-md"
-        onClick={() => openNewTab()}>
+        onClick={() => {
+          openTab()
+        }}>
         <IconFileDescriptionFilled className="size-16 mb-6 text-white drop-shadow-lg" />
         <h2 className="mb-1 text-base font-semibold text-[#08091b]">Draft a document</h2>
       </button>
@@ -27,7 +29,7 @@ export default function BlankTab() {
         onOpenChange={setOpen}
         selectionMode="files"
         onPick={async (selectedFiles) => {
-          openById(selectedFiles.at(0)!)
+          openTab({ documentId: selectedFiles.at(0)! })
           setOpen(false)
         }}
       />

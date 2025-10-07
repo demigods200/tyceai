@@ -12,6 +12,7 @@ import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
 import { TrackChanges } from "@/tiptap/extensions/TrackChanges"
+import { TrailingNode } from "@/tiptap/extensions/TrailingNode"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
@@ -80,7 +81,7 @@ const tiptapExtensions = [
   AIEdit,
   Tab,
   UniqueID,
-  // ManuTrackChanges,
+  TrailingNode.configure({ notAfter: ["AIEdit"] }),
   TrackChanges,
 ]
 

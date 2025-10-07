@@ -1,7 +1,7 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import useDocument from "@/hooks/use-document"
-import useTabs from "@/hooks/use-tabs"
-import { useTabStore } from "@/stores/tab-store"
+import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { type JSONContent } from "@tiptap/core"
@@ -9,7 +9,9 @@ import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 
 import TableControls from "@/components/editor/table-controls"
+import CopyDialog from "@/components/file-manager/copy-dialog"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import MoveSelector from "@/components/file-manager/move-selector"
 import {
   Menubar,
   MenubarContent,
@@ -34,8 +36,10 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const { openNewTab, openInPlace } = useTabs()
+  const moveButtonRef = useRef<HTMLButtonElement>(null)
+  const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
+  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
 
   if (!editor) {
     return null
@@ -63,14 +67,22 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">File</MenubarTrigger>
             <MenubarContent>
-              <MenubarItem onSelect={() => openNewTab()}>New</MenubarItem>
+              <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
-              <MenubarItem onSelect={() => editor.commands.enableTrackChanges()}>Track</MenubarItem>
-              <MenubarItem onSelect={() => editor.commands.disableTrackChanges()}>Stop Track</MenubarItem>
+              {currentTab?.documentId && (
+                <CopyDialog
+                  documentId={currentTab.documentId}
+                  currentName={fileName}
+                  currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
+                  onPopoverClose={() => {}}>
+                  <MenubarItem onSelect={(e) => e.preventDefault()}>Make A Copy</MenubarItem>
+                </CopyDialog>
+              )}
               <MenubarSeparator />
               <MenubarItem onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
                 Rename
               </MenubarItem>
+              <MenubarItem onSelect={() => moveButtonRef.current?.click()}>Move</MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
@@ -351,11 +363,27 @@ export default function TopMenu() {
         onPick={(selectedFiles) => {
           const documentId = selectedFiles.at(0)
           if (documentId) {
-            openInPlace(documentId)
+            openTab({ documentId, inPlace: true })
           }
           setOpen(false)
         }}
       />
+      {currentTab?.documentId && currentTab?.metadata && (
+        <MoveSelector
+          sourceDocumentId={currentTab.documentId}
+          sourceIsFolder={currentTab.metadata.isFolder}
+          sourcePath={currentTab.metadata.virtualPath}
+          sourceName={fileName}
+          onMove={(path?: string) => {
+            if (!path || !currentTab.metadata) {
+              return
+            }
+            const newVirtualPath = `${path}/${fileName}`
+            setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
+          }}>
+          <button ref={moveButtonRef} className="hidden" />
+        </MoveSelector>
+      )}
     </div>
   )
 }

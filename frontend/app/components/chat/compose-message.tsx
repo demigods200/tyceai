@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useEditMessageState } from "@/contexts/edit-message-context"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
@@ -6,7 +7,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
-import { useTabStore } from "@/stores/tab-store"
+import { useTabStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import { Portal } from "@radix-ui/react-tooltip"
 import {
@@ -15,6 +16,7 @@ import {
   IconBook,
   IconBrandGoogleDrive,
   IconCircleXFilled,
+  IconEdit,
   IconFileTextSpark,
   IconLink,
   IconLoader2,
@@ -46,6 +48,7 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
+import type { UserPromptProps } from "./pydantic-message/types"
 
 type Attachment = {
   name: string
@@ -102,9 +105,61 @@ export default function ComposeMessage(props: Props) {
   const { attachments, setAttachments, initAttachments } = useAttachmentStore((state) => state)
   const { addAttachments } = useAttachments()
 
+  const { editMessage, setEditMessage } = useEditMessageState()
+
   function listener(e: CustomEvent<typeof inlineContext>) {
     setInlineContext(e.detail)
   }
+
+  const handleUserPromptPart = (messageProps: UserPromptProps) => {
+    if (messageProps) {
+      // Pre-fill the compose message with the content to edit
+      setMessage(messageProps.content)
+      setTools(messageProps.toolset_choice || [])
+      if (messageProps.search_filters?.length !== 0) {
+        setSearchPaths(messageProps.search_filters || [])
+      }
+
+      // Set attachments from the message (convert strings to Attachment objects)
+      if (messageProps.attachments && messageProps.attachments.length > 0) {
+        const attachmentObjects = messageProps.attachments.map((url) => ({
+          name: url.split("/").pop() || url,
+          url: url,
+          status: "completed" as const,
+          original_url: url,
+          processed_urls: [],
+        }))
+        setAttachments(attachmentObjects)
+      }
+
+      // Set inline context if available
+      if (messageProps.inline_context) {
+        setInlineContext({
+          documentId: messageProps.document_id || "",
+          context: messageProps.inline_context,
+        })
+      }
+
+      // Set document context flag if document exists
+      if (messageProps.document_context) {
+        setAddDocumentContext(true)
+      }
+    }
+  }
+
+  useEffect(() => {
+    if (editMessage) {
+      handleUserPromptPart(editMessage)
+    } else {
+      // Clear all states when exiting edit mode
+      setMessage("")
+      setTools([])
+      setSearchPaths([])
+      setAttachments([])
+      setInlineContext(undefined)
+      setAddDocumentContext(pageMode === "both")
+    }
+  }, [editMessage, pageMode])
 
   useEffect(() => {
     setAddDocumentContext(pageMode === "both")
@@ -241,8 +296,9 @@ export default function ComposeMessage(props: Props) {
 
     payload.search_filters = args.searchPaths
 
-    props.sendMessage?.(chatId, payload, mode, args.tools)
+    props.sendMessage?.(chatId, payload, mode, args.tools, editMessage?.id)
     setMessage("")
+    setEditMessage(null)
     setAttachments([])
     setInlineContext(undefined)
   }
@@ -258,6 +314,39 @@ export default function ComposeMessage(props: Props) {
     <div
       id="compose-message"
       className="relative rounded-xl border border-[#f1f1f1] bg-white shadow-sm py-1 px-0.5 @container">
+      {editMessage && (
+        <div
+          className={cn(
+            "flex justify-between bg-[#F6F7F8] p-1 mx-1.5 my-1 rounded-lg animate-in fade-in slide-in-from-bottom",
+          )}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" className="px-1 h-6">
+                <IconEdit />
+                Editing message
+              </Button>
+            </TooltipTrigger>
+            <Portal>
+              <TooltipContent className="max-w-xl editor-ui">
+                <div className="text-sm">
+                  <div className="font-medium mb-1">Original message:</div>
+                  <div className="text-gray-600">{editMessage?.content}</div>
+                </div>
+              </TooltipContent>
+            </Portal>
+          </Tooltip>
+          <Button
+            size="icon"
+            variant="secondary"
+            className="size-6"
+            onClick={() => {
+              setEditMessage(null)
+            }}>
+            <IconCircleXFilled className="text-[#9D9EB2]" />
+          </Button>
+        </div>
+      )}
+
       {inlineContext && (
         <div
           className={cn(

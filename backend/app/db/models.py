@@ -149,6 +149,9 @@ class Chunk(Base):
     html_content: Mapped[str] = mapped_column(Text, nullable=True)
     fts: Mapped[str | None] = mapped_column(TSVECTOR, nullable=True)  # tsvector is pre-computed in app layer
     embedding: Mapped[list[float]] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=False)
+
+    # only available for PDFs
+    visual_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=True)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
 
     document: Mapped[KnowledgeBaseDocumentNew] = relationship("KnowledgeBaseDocumentNew", back_populates="chunks")
@@ -228,6 +231,7 @@ class Message(Base):
     document_context: Mapped[str | None] = mapped_column(nullable=True)
     inline_context: Mapped[str | None] = mapped_column(nullable=True)  # HTML snippet from editor
     toolset_choice: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
+    search_filters: Mapped[list[str]] = mapped_column(ARRAY(String), server_default="{}", nullable=True)
 
     chat_id: Mapped[UUID] = mapped_column(ForeignKey("chat.id", ondelete="CASCADE"))
     chat: Mapped[Chat] = relationship("Chat", back_populates="messages")

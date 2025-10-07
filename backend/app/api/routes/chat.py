@@ -32,9 +32,9 @@ from app.agent import agent
 from app.agent.context import Dependencies
 from app.agent.tools.edit import edit_tool
 from app.config import settings
-from app.db.models import Chat, ChatMessage, Message
+from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
-from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UpdateChatMessageRequest, UserMessage
+from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
 from app.models.s3 import S3Folder
 from app.services.chat_service import ChatService
 from app.services.file_extraction_service import FileExtraction
@@ -100,17 +100,6 @@ async def get_chat_thread(chat_id: str, session: DatabaseSession, current_user: 
     if chat_messages and str(chat_messages[0].chat.user_id) != current_user.id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
     return chat_messages
-
-
-@router.put("/{chat_id}/{message_id}")
-async def update_chat_message(chat_id: str, message_id: str, data: UpdateChatMessageRequest, session: DatabaseSession):
-    message = await session.get(ChatMessage, message_id)
-    if not message or message.chat_id == chat_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
-    message.content = data.content
-    await session.commit()
-    await session.refresh(message)
-    return message
 
 
 @router.post("/upload")
@@ -230,6 +219,7 @@ async def send_message(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Agent mode is not supported.")
 
     chat_service = ChatService(current_user, AsyncSessionLocal, credit_used_id)
+    await chat_service.delete_messages_after_timestamp(chat_id, chat_request.id)
 
     stmt = (
         select(Message)
@@ -288,7 +278,7 @@ async def send_message(
                             continue
                         part = UserPromptPart(chat_request.content)
                         message = Message(
-                            id=uuid.uuid4(),
+                            id=chat_request.id or uuid.uuid4(),
                             kind="request",
                             parts=[to_jsonable_dict(part)],
                             chat_id=chat_id,
@@ -298,6 +288,7 @@ async def send_message(
                             attachments=chat_request.attachments,
                             attachments_processed=chat_request.attachments_processed,
                             toolset_choice=toolset_choice,
+                            search_filters=chat_request.search_filters,
                         )
                         async with get_db_session() as msg_session:
                             msg_session.add(message)

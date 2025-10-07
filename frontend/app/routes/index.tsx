@@ -1,4 +1,5 @@
-import useTabs from "@/hooks/use-tabs"
+import { EditMessageProvider } from "@/contexts/edit-message-context"
+import useWorkspace from "@/hooks/use-workspace"
 import { IconFileDescriptionFilled, IconTemplate } from "@tabler/icons-react"
 import { redirect } from "react-router"
 
@@ -24,14 +25,14 @@ export async function clientLoader({ request }: Route.LoaderArgs) {
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { salutation } = loaderData
-  const { openNewTab } = useTabs()
+  const { openTab } = useWorkspace()
 
   const features = [
     {
       title: "Draft a document",
       description: "Create a document from scratch",
       icon: IconFileDescriptionFilled,
-      onClick: () => openNewTab(),
+      onClick: () => openTab({ mode: "editor" }),
       enabled: true,
     },
     {
@@ -79,7 +80,9 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </button>
           ))}
         </div>
-        <ComposeMessage placeholder="Ask Tyce a question or generate a document." />
+        <EditMessageProvider>
+          <ComposeMessage placeholder="Ask Tyce a question or generate a document." />
+        </EditMessageProvider>
       </div>
     </div>
   )

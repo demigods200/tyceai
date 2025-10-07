@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+from io import BytesIO
 from pathlib import Path
 from typing import Annotated
 
@@ -9,9 +10,10 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Respon
 from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
-from app.db.session import DatabaseSession
+from app.db.session import DatabaseSession, get_db_session
 from app.models.knowledge_base_document import (
     BulkDocumentOperationRequest,
+    CopyDocumentRequest,
     CreateBulkFolderRequest,
     CreateBulkFolderResponse,
     CreateFolderRequest,
@@ -28,7 +30,6 @@ from app.models.knowledge_base_document import (
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
-from app.services.file_extraction_service import FileExtraction
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.utils.s3 import bucket
 from app.utils.users import DBUser
@@ -98,14 +99,10 @@ async def upload_knowledge_base_file(
     create_folders: Annotated[bool, Form()] = True,
 ):
     """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
-    file_extraction_service: FileExtraction | None = getattr(request.app.state, "file_extraction", None)
-    if not file_extraction_service:
-        logger.error("FileExtraction service not found in app state during upload.")
-
     validated_path = validate_documents_path(path)
     logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
 
-    kb_service = KnowledgeBaseService(file_extraction=file_extraction_service)
+    kb_service = KnowledgeBaseService()
     document = await kb_service.upload_and_ingest_document(
         document_id=document_id,
         user_id=current_user.id,
@@ -174,6 +171,37 @@ async def create_bulk_folder(
         raise HTTPException(status_code=500, detail=f"Failed to create bulk folder: {str(e)}")
 
     return CreateBulkFolderResponse(paths=[row.virtual_path for row in service_result], failed_paths=failed_paths)
+
+
+@router.post("/{document_id}/copy")
+async def copy_document(current_user: DBUser, document_id: str, request: CopyDocumentRequest | None = None):
+    # Makes a copy in the same folder
+    knowledge_base_service = KnowledgeBaseService()
+    async with get_db_session() as session:
+        kb_document = await knowledge_base_service.get_document_by_id(current_user.id, session, document_id)
+        if not kb_document:
+            raise HTTPException(status_code=404, detail="Document not found")
+        if kb_document.is_folder:
+            raise HTTPException(status_code=400, detail="Duplicate a folder is not supported yet")
+        document_content, _, _ = await knowledge_base_service.download_documents(
+            current_user.id, session, [document_id]
+        )
+
+        file_path = Path(kb_document.virtual_path)
+        parent = file_path.parent
+
+    file = UploadFile(
+        filename=request.new_name,
+        file=BytesIO(document_content),
+    )
+
+    return await knowledge_base_service.upload_and_ingest_document(
+        document_id=None,
+        user_id=current_user.id,
+        folder_path=str(parent) + "/",
+        file=file,
+        create_folders=False,
+    )
 
 
 @router.delete("/{document_id}")

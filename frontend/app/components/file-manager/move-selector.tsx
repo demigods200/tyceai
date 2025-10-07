@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
 import type { DialogProps } from "@radix-ui/react-dialog"
@@ -27,7 +27,7 @@ type Props = {
   sourceIsFolder: boolean
   sourcePath: string
   sourceName: string
-  onMove: () => void
+  onMove: (path?: string) => void
 } & DialogProps
 
 export default function MoveSelector({
@@ -40,11 +40,21 @@ export default function MoveSelector({
   ...props
 }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
-  const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
+  const initialPath = sourcePath.split("/").slice(0, -1) // Remove filename, keep directory path
+  const [currentPath, setCurrentPath] = useState(initialPath.length > 0 ? initialPath : [S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileList({ path: currentPath, sort })
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
+
+  // Reset currentPath when sourcePath changes (after a move operation)
+  useEffect(() => {
+    const newInitialPath = sourcePath.endsWith("/")
+      ? sourcePath.split("/").slice(0, -2) // Extra slash at the end of folders
+      : sourcePath.split("/").slice(0, -1)
+    setCurrentPath(newInitialPath.length > 0 ? newInitialPath : [S3Folder.DOCUMENTS])
+    setSelectedFolder(null) // Also reset selected folder
+  }, [sourcePath])
 
   const { mutate: moveDocumentOrFolder, isPending: isMoving } = useMutation({
     mutationFn: async ({
@@ -69,7 +79,7 @@ export default function MoveSelector({
       const destinationPath = variables.destinationFolder.split("/")
       queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
 
-      onMove()
+      onMove(variables.destinationFolder)
       toast.success("File moved successfully")
     },
     onError: (error) => {
@@ -95,7 +105,6 @@ export default function MoveSelector({
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFolder(null)
-      setCurrentPath([S3Folder.DOCUMENTS])
       onMove()
     }
     setOpen(open)
@@ -186,6 +195,7 @@ export default function MoveSelector({
                     )}
                     onDoubleClick={(e) => {
                       e.preventDefault()
+                      e.stopPropagation()
                       setSelectedFolder(null)
                       setCurrentPath(currentPath.concat([folder.name]))
                     }}

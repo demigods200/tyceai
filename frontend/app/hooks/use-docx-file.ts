@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import apiClient from "@/lib/ky"
 
 type Props = {
-  callback: (documentId: string) => void
+  callback: (documentId: string | null) => void
 }
 
 export default function useDocxFile(props: Props) {
