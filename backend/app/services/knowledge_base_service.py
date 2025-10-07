@@ -205,7 +205,7 @@ class KnowledgeBaseService:
     async def create_document_from_s3(
         self,
         user_id: UUID,
-        document_id: str | None,
+        document_id: str,
         virtual_path: str,
     ) -> Document:
         """Create a document entry in the database for a file that was uploaded directly to S3."""
