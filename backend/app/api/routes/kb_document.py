@@ -125,7 +125,6 @@ async def create_document_from_s3(
         document = await kb_service.create_document_from_s3(
             user_id=current_user.id,
             document_id=request.document_id,
-            session=session,
             s3_key=request.s3_key,
             virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
         )

@@ -206,7 +206,6 @@ class KnowledgeBaseService:
         self,
         user_id: UUID,
         document_id: str | None,
-        session: AsyncSession,
         s3_key: str,
         virtual_path: str,
     ) -> Document:
@@ -228,7 +227,7 @@ class KnowledgeBaseService:
                     file_response = s3_object.get()
                     original_file_content = file_response["Body"].read()
 
-                    # Conver to .tc
+                    # Convert to .tc
                     parser = DocumentParser(BytesIO(original_file_content))
                     tiptap_document = parser.parse()
                     file_content = tiptap_document.model_dump_json().encode("utf-8")
@@ -272,6 +271,7 @@ class KnowledgeBaseService:
                         _ = bucket.Object(original_file_key).delete()
                 except Exception as delete_err:
                     logger.error(f"Failed to delete S3 object after DB error: {delete_err}", exc_info=True)
+                raise
 
             message_body = json.dumps(
                 {

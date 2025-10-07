@@ -126,7 +126,7 @@ export function useFileOperations(path: string[], query: string = "") {
           setUploadProgress((prev) =>
             prev.map((f) => (f.id === id ? { ...f, error: new Error("Failed to create parent folder") } : f)),
           )
-          return
+          return Promise.resolve()
         }
         return concurrency_limit(() => upload(id, file))
       }),
