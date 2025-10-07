@@ -57,7 +57,6 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
   // Invalidate queries when dialog opens
   useEffect(() => {
     if (props.open) {
-      console.log("Dialog opened, invalidating files")
       queryClient.invalidateQueries({ queryKey: ["files"] })
     }
   }, [props.open, queryClient])
