@@ -184,7 +184,7 @@ export default function EditorTabs() {
       </TabsList>
       <CopyDialog
         open={!!copyDialogTab}
-        documentId={copyDialogTab?.documentId ?? ""}
+        documentId={copyDialogTab?.documentId}
         currentName={copyDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}
         currentPath={copyDialogTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
         onPopoverClose={() => setCopyDialogTab(null)}>
@@ -192,7 +192,7 @@ export default function EditorTabs() {
       </CopyDialog>
       <MoveSelector
         open={!!moveDialogTab}
-        sourceDocumentId={moveDialogTab?.documentId ?? ""}
+        sourceDocumentId={moveDialogTab?.documentId}
         sourceIsFolder={moveDialogTab?.metadata?.isFolder ?? false}
         sourcePath={moveDialogTab?.metadata?.virtualPath ?? ""}
         sourceName={moveDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}

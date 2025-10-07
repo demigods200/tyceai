@@ -23,7 +23,7 @@ import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
-  sourceDocumentId: string
+  sourceDocumentId?: string
   sourceIsFolder: boolean
   sourcePath: string
   sourceName: string
@@ -127,8 +127,8 @@ export default function MoveSelector({
         destinationPath = `${destinationPath}/${selectedFolderData.name}`
       }
     }
-
-    moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
+    if (sourceDocumentId)
+      moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
     onOpenChange(false)
   }
 

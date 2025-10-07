@@ -20,7 +20,7 @@ import {
 } from "../ui/dialog"
 
 interface CopyDialogProps {
-  documentId: string
+  documentId?: string
   currentName: string
   currentPath: string[]
   children: React.ReactNode
@@ -63,7 +63,7 @@ export default function CopyDialog({
 
   const { mutate: copyDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
-      await handleMakeCopy(documentId, name)
+      if (documentId) await handleMakeCopy(documentId, name)
     },
     onSuccess: async () => {
       setOpen(false)

@@ -80,9 +80,7 @@ export default function TopMenu() {
                 }}>
                 Rename
               </MenubarItem>
-              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
-                Move
-              </MenubarItem>
+              <MenubarItem onSelect={() => setShowMoveDialog(true)}>Move</MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
@@ -370,7 +368,7 @@ export default function TopMenu() {
       />
       <CopyDialog
         open={showCopyDialog}
-        documentId={currentTab?.documentId ?? ""}
+        documentId={currentTab?.documentId}
         currentName={fileName}
         currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
         onPopoverClose={() => setShowCopyDialog(false)}>
@@ -378,7 +376,7 @@ export default function TopMenu() {
       </CopyDialog>
       <MoveSelector
         open={showMoveDialog}
-        sourceDocumentId={currentTab?.documentId ?? ""}
+        sourceDocumentId={currentTab?.documentId}
         sourceIsFolder={currentTab?.metadata?.isFolder ?? false}
         sourcePath={currentTab?.metadata?.virtualPath ?? ""}
         sourceName={fileName}
