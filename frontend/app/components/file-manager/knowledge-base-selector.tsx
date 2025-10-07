@@ -111,9 +111,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
           </div>
           <div className="flex flex-col gap-3 bg-white py-4 rounded-2xl">
             <div
-              className={cn(
-                "grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]",
-              )}>
+              className={cn("grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[3fr_1fr_auto]")}>
               <Button
                 className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
                 variant="link"
@@ -142,7 +140,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                   .map((_, idx) => (
                     <div
                       key={idx}
-                      className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[1.5fr_1fr_auto]")}>
+                      className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[3fr_1fr_auto]")}>
                       <div className="place-items-center flex align-center gap-6">
                         <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
                         <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
@@ -165,7 +163,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     data-testid="kb-selector-file-item"
                     key={file.documentId}
                     className={cn(
-                      "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                      "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
                       selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                     )}
                     onDoubleClick={(e) => {
