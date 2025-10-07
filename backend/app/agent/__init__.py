@@ -48,7 +48,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
         <tool_use_instructions>
             - You have access to the 2 tools: 'edit_tool' and 'search_tool'.
-            - You will use only the specific tool selected by the user. Do not use any other tools under any circumstances.
+            - You will use only 1 specific tool at a time. Do not use any other tools under any circumstances.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
             <search_tool>
@@ -76,6 +76,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - Complete the given task in SINGLE `edit_tool` call.
 
                 ## Rules:
+                - This tool can be triggered when user is asking to "generate" or "draft" or "write" or "edit" a document.
                 - Try to use <ol> or <ul> whenever possible. DO NOT create fake lists like "1. Item 1", "i. Item 1", "(1) item 1".
                 - DO NOT generate text without tag. Always wrap text in some tag.
                 - You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.

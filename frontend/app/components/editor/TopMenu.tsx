@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import useDocument from "@/hooks/use-document"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
@@ -36,7 +36,8 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
-  const moveButtonRef = useRef<HTMLButtonElement>(null)
+  const [showCopyDialog, setShowCopyDialog] = useState(false)
+  const [showMoveDialog, setShowMoveDialog] = useState(false)
   const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
@@ -49,13 +50,13 @@ export default function TopMenu() {
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
-      {["opening", "error"].includes(documentStatus?.status ?? "") ? (
+      {["loading", "error"].includes(documentStatus?.status ?? "") ? (
         <div
           className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20 animate-in fade-in fill-mode-both delay-100"
           aria-describedby="">
           <div className="absolute inset-0" />
           <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
-            {documentStatus?.status === "opening" && <IconLoader2 className="animate-spin" />}
+            {documentStatus?.status === "loading" && <IconLoader2 className="animate-spin" />}
             {documentStatus?.status === "error" && <IconCircleX />}
             {documentStatus?.message}
           </p>
@@ -69,20 +70,16 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
-              {currentTab?.documentId && (
-                <CopyDialog
-                  documentId={currentTab.documentId}
-                  currentName={fileName}
-                  currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
-                  onPopoverClose={() => {}}>
-                  <MenubarItem onSelect={(e) => e.preventDefault()}>Make A Copy</MenubarItem>
-                </CopyDialog>
-              )}
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowCopyDialog(true)}>
+                Make A Copy
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
                 Rename
               </MenubarItem>
-              <MenubarItem onSelect={() => moveButtonRef.current?.click()}>Move</MenubarItem>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
+                Move
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
@@ -368,22 +365,32 @@ export default function TopMenu() {
           setOpen(false)
         }}
       />
-      {currentTab?.documentId && currentTab?.metadata && (
-        <MoveSelector
-          sourceDocumentId={currentTab.documentId}
-          sourceIsFolder={currentTab.metadata.isFolder}
-          sourcePath={currentTab.metadata.virtualPath}
-          sourceName={fileName}
-          onMove={(path?: string) => {
-            if (!path || !currentTab.metadata) {
-              return
-            }
-            const newVirtualPath = `${path}/${fileName}`
-            setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
-          }}>
-          <button ref={moveButtonRef} className="hidden" />
-        </MoveSelector>
-      )}
+      <CopyDialog
+        open={showCopyDialog}
+        documentId={currentTab?.documentId}
+        currentName={fileName}
+        currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
+        onPopoverClose={() => setShowCopyDialog(false)}>
+        <div />
+      </CopyDialog>
+      <MoveSelector
+        open={showMoveDialog}
+        sourceDocumentId={currentTab?.documentId}
+        sourceIsFolder={currentTab?.metadata?.isFolder ?? false}
+        sourcePath={currentTab?.metadata?.virtualPath ?? ""}
+        sourceName={fileName}
+        onMove={(path?: string) => {
+          if (!path || !currentTab?.metadata) {
+            setShowMoveDialog(false)
+            return
+          }
+          const newVirtualPath = `${path}/${fileName}`
+          setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
+          setShowMoveDialog(false)
+        }}
+        onOpenChange={() => setShowMoveDialog(false)}>
+        <div />
+      </MoveSelector>
     </div>
   )
 }

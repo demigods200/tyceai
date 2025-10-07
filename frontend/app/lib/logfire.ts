@@ -10,6 +10,7 @@ export function initializeLogfire() {
     console.log("Logfire browser tracing disabled in local environment")
     return
   }
+
   const proxyUrl = `${import.meta.env.VITE_API_URL}/logfire-proxy`
 
   logfire.configure({

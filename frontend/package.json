@@ -90,6 +90,7 @@
     "marked": "^15.0.12",
     "mime": "^4.0.6",
     "nanoid": "^5.1.5",
+    "p-limit": "^7.1.1",
     "posthog-js": "^1.246.0",
     "posthog-node": "^4.17.2",
     "prosemirror-docx": "^0.2.0",

@@ -1,7 +1,7 @@
 import { Editor } from "@tiptap/core"
 import { create } from "zustand"
 
-type DocumentStatus = { status: "opening" | "loading" | "error" | "loaded"; message?: string }
+type DocumentStatus = { status: "loading" | "error" | "loaded"; message?: string }
 
 // This store's purpose is to pass the current document's editor state variables to the Chat
 // Note, we are only storing fields like `content` or `schema` as `editor` instance is very nested

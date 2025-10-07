@@ -16,6 +16,7 @@ from app.models.knowledge_base_document import (
     CopyDocumentRequest,
     CreateBulkFolderRequest,
     CreateBulkFolderResponse,
+    CreateDocumentFromS3Request,
     CreateFolderRequest,
     CreateFolderResponse,
     DownloadDocumentRequest,
@@ -24,6 +25,8 @@ from app.models.knowledge_base_document import (
     ListDocumentsResponse,
     ListDocumentsSortBy,
     OrderDirection,
+    PresignedUploadRequest,
+    PresignedUploadResponse,
     RenameDocumentRequest,
     RenameDocumentResponse,
     SearchKnowledgeBaseRequest,
@@ -89,38 +92,48 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     return path_str
 
 
-@router.post("/")
-async def upload_knowledge_base_file(
-    current_user: DBUser,
-    request: Request,
-    path: Annotated[str, Form(...)],
-    file: Annotated[UploadFile, File(...)],
-    document_id: Annotated[str | None, Form()] = None,
-    create_folders: Annotated[bool, Form()] = True,
-):
-    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
-    validated_path = validate_documents_path(path)
-    logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
+@router.post("/presigned-upload", response_model=PresignedUploadResponse)
+async def generate_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
+    validate_documents_path(request.path)
 
     kb_service = KnowledgeBaseService()
-    document = await kb_service.upload_and_ingest_document(
+    document_id, presigned_url = await kb_service.generate_presigned_upload_url(
+        document_id=request.document_id,
+        filename=request.filename,
+        content_type=request.content_type,
+    )
+
+    return PresignedUploadResponse(
         document_id=document_id,
-        user_id=current_user.id,
-        folder_path=validated_path,
-        file=file,
-        create_folders=create_folders,
+        upload_url=presigned_url,
+        expires_in=3600,
     )
 
-    url = bucket.meta.client.generate_presigned_url(
-        "get_object",
-        Params={
-            "Bucket": bucket.name,
-            "Key": document.key,
-        },
-    )
 
-    document.url = url
-    return document
+@router.post("/create-from-s3")
+async def create_document_from_s3(
+    request: CreateDocumentFromS3Request,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Create a database entry for a file that was uploaded directly to S3."""
+    validated_path = validate_documents_path(request.path)
+    kb_service = KnowledgeBaseService()
+    try:
+        document = await kb_service.create_document_from_s3(
+            user_id=current_user.id,
+            document_id=request.document_id,
+            virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
+        )
+        return await get_document(document.id, current_user, session)
+    except HTTPException as e:
+        await session.rollback()
+        logger.error(f"Error creating document from S3: {str(e)}")
+        raise e
+    except Exception as e:
+        await session.rollback()
+        logger.error(f"Error creating document from S3: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create document: {str(e)}")
 
 
 @router.post("/folder", response_model=CreateFolderResponse)

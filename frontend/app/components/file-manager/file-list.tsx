@@ -104,7 +104,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
         )}
 
         {/* Table Header */}
-        <div className="grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
+        <div className="grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
           <Button
             className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
             variant="link"
@@ -131,7 +131,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
             Array.from({ length: 5 })
               .fill(null)
               .map((_, idx) => (
-                <div key={idx} className={cn("grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2")}>
+                <div key={idx} className={cn("grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2")}>
                   <div className="place-items-center flex align-center gap-6">
                     <Button
                       size="icon"
@@ -192,7 +192,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                     role="listitem"
                     aria-description={file.name}
                     className={cn(
-                      "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
+                      "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
                       isSelected ? "bg-primary/10" : "hover:bg-[#f2f2f2] data-[state=open]:bg-[#f2f2f2]",
                       isSelected && isPrevSelected && "rounded-t-none",
                       isSelected && isNextSelected && "rounded-b-none",
@@ -208,7 +208,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {
-                        openTab({ documentId: file.documentId })
+                        openTab({ documentId: file.documentId, mode: "editor" })
                       }
                     }}
                     onClick={(e) => {

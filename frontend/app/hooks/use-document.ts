@@ -80,11 +80,6 @@ export default function useDocument() {
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
-    // lazy initialize document
-    if (!currentTab?.documentId) {
-      sessionStorage.setItem("initialSave", "true")
-    }
-
     try {
       const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentName || documentPath.split("/").at(-1)!
@@ -132,28 +127,25 @@ export default function useDocument() {
       return setDocumentStatus({ status: "loaded" })
     }
 
-    let status: "opening" | "loading" = "opening"
-    if (sessionStorage.getItem("initialSave")) {
-      status = "loading"
-      sessionStorage.removeItem("initialSave")
-    }
-
     setDocumentStatus({
-      status,
-      message: `Opening Document`,
+      status: "loading",
+      message: "Loading Document...",
     })
+
+    // If we still don't have metadata, wait for metadata to load...
+    if (!currentTab.metadata) {
+      return
+    }
 
     let documentContent = ""
 
     try {
-      if (currentTab.metadata) {
-        const documentResponse = await ky(currentTab.metadata.url, { signal: abortController.current.signal })
+      const documentResponse = await ky(currentTab.metadata.url, { signal: abortController.current.signal })
 
-        if (documentResponse.ok) {
-          documentContent = await documentResponse.json()
-        }
-        setLastSaved(0)
+      if (documentResponse.ok) {
+        documentContent = await documentResponse.json()
       }
+      setLastSaved(0)
     } catch (error) {
       if (error === "editor destroyed") {
         return
@@ -168,16 +160,17 @@ export default function useDocument() {
       }
       setDocumentStatus({ status: "error", message })
       toast.error(message)
-    } finally {
-      // Always set content (either loaded or empty) and finish loading
-      if (editor) {
-        editor?.commands.setContent(documentContent, false)
-        editor?.view.updateState(EditorState.create(editor.state))
-      }
-
-      setDocumentStatus({ status: "loaded" })
-      updateFileList(currentTab.metadata)
+      return // Don't set content on error
     }
+
+    // Only set content if we successfully loaded it
+    if (editor) {
+      editor?.commands.setContent(documentContent, false)
+      editor?.view.updateState(EditorState.create(editor.state))
+    }
+
+    setDocumentStatus({ status: "loaded" })
+    updateFileList(currentTab.metadata)
   }
 
   async function runRename(tab: Tab, name: string) {
@@ -247,6 +240,12 @@ export default function useDocument() {
       return
     }
 
+    // Don't auto-save NEW blank documents
+    const isNewBlankDocument = !currentTab?.documentId && editor.isEmpty
+    if (isNewBlankDocument) {
+      return
+    }
+
     timeoutRef.current = setTimeout(() => {
       try {
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
@@ -278,11 +277,10 @@ export default function useDocument() {
     }
   }
 
-  async function initDocument() {
+  function attachEditorListeners() {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
-    await loadDocument()
     onEditorCreate({ editor })
     editor.on("create", onEditorCreate)
     editor.on("update", onEditorUpdate)
@@ -290,12 +288,14 @@ export default function useDocument() {
     document.addEventListener("onrenameend", renameDocument as unknown as EventListener)
   }
 
+  // Initialize editor listeners when tab changes (not when metadata loads)
+  // This effect sets up event listeners but doesn't load document content
   useEffect(() => {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
 
-    initDocument()
+    attachEditorListeners()
     const interval = setInterval(() => {
       setLastSaved((last) => last + 10)
     }, 10_000) // update every 10s
@@ -304,6 +304,15 @@ export default function useDocument() {
       clearInterval(interval)
     }
   }, [currentTab?.id])
+
+  // Load document content when tab or metadata changes
+  useEffect(() => {
+    if (!editor || !currentTab?.id) {
+      return
+    }
+
+    loadDocument()
+  }, [currentTab?.id, currentTab?.metadata?.id])
 
   return {
     documentId: currentTab?.documentId,

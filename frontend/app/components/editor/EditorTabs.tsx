@@ -7,9 +7,17 @@ import { flushSync } from "react-dom"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
+import CopyDialog from "../file-manager/copy-dialog"
+import MoveSelector from "../file-manager/move-selector"
 import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "../ui/context-menu"
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
@@ -17,6 +25,9 @@ export default function EditorTabs() {
   const { closeAll, closeTab, closeOther, openTab, switchTab } = useWorkspace()
   const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
+  const [moveDialogTab, setMoveDialogTab] = useState<Tab | null>(null)
+  const [copyDialogTab, setCopyDialogTab] = useState<Tab | null>(null)
+  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
 
   function onRenameStart() {
     setIsRenaming(true)
@@ -124,6 +135,14 @@ export default function EditorTabs() {
               </TabsTrigger>
               <ContextMenuContent className="bg-white" onCloseAutoFocus={(e) => e.preventDefault()}>
                 <ContextMenuItem
+                  disabled={!tab.documentId}
+                  onClick={() => {
+                    setCopyDialogTab(tab)
+                  }}>
+                  Make a Copy
+                </ContextMenuItem>
+                <ContextMenuSeparator />
+                <ContextMenuItem
                   onClick={() => {
                     if (tab.id !== currentTab?.id) {
                       flushSync(() => {
@@ -134,6 +153,14 @@ export default function EditorTabs() {
                   }}>
                   Rename
                 </ContextMenuItem>
+                <ContextMenuItem
+                  disabled={!tab.documentId}
+                  onClick={() => {
+                    setMoveDialogTab(tab)
+                  }}>
+                  Move
+                </ContextMenuItem>
+                <ContextMenuSeparator />
                 <ContextMenuItem onClick={() => closeTab(tab)}>Close</ContextMenuItem>
                 <ContextMenuItem onClick={() => closeOther(tab)}>Close Other Tabs</ContextMenuItem>
                 <ContextMenuItem onClick={closeAll}>Close All</ContextMenuItem>
@@ -155,6 +182,33 @@ export default function EditorTabs() {
           </Button>
         </div>
       </TabsList>
+      <CopyDialog
+        open={!!copyDialogTab}
+        documentId={copyDialogTab?.documentId}
+        currentName={copyDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}
+        currentPath={copyDialogTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
+        onPopoverClose={() => setCopyDialogTab(null)}>
+        <div />
+      </CopyDialog>
+      <MoveSelector
+        open={!!moveDialogTab}
+        sourceDocumentId={moveDialogTab?.documentId}
+        sourceIsFolder={moveDialogTab?.metadata?.isFolder ?? false}
+        sourcePath={moveDialogTab?.metadata?.virtualPath ?? ""}
+        sourceName={moveDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}
+        onMove={(path?: string) => {
+          if (!path || !moveDialogTab?.metadata) {
+            setMoveDialogTab(null)
+            return
+          }
+          const fileName = moveDialogTab.metadata.virtualPath?.split("/").at(-1) ?? "New Document.tc"
+          const newVirtualPath = `${path}/${fileName}`
+          setDocumentMeta(moveDialogTab.documentId, { ...moveDialogTab.metadata, virtualPath: newVirtualPath })
+          setMoveDialogTab(null)
+        }}
+        onOpenChange={() => setMoveDialogTab(null)}>
+        <div />
+      </MoveSelector>
     </Tabs>
   )
 }

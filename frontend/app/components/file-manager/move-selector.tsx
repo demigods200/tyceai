@@ -23,7 +23,7 @@ import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
-  sourceDocumentId: string
+  sourceDocumentId?: string
   sourceIsFolder: boolean
   sourcePath: string
   sourceName: string
@@ -49,12 +49,19 @@ export default function MoveSelector({
 
   // Reset currentPath when sourcePath changes (after a move operation)
   useEffect(() => {
-    const newInitialPath = sourcePath.endsWith("/")
-      ? sourcePath.split("/").slice(0, -2) // Extra slash at the end of folders
-      : sourcePath.split("/").slice(0, -1)
-    setCurrentPath(newInitialPath.length > 0 ? newInitialPath : [S3Folder.DOCUMENTS])
+    const newPath = sourcePath.split("/").slice(0, -1)
+    setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
     setSelectedFolder(null) // Also reset selected folder
   }, [sourcePath])
+
+  // Sync with external open prop
+  useEffect(() => {
+    if (props.open) {
+      const newPath = sourcePath.split("/").slice(0, -1)
+      setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
+      setOpen(true)
+    }
+  }, [props.open])
 
   const { mutate: moveDocumentOrFolder, isPending: isMoving } = useMutation({
     mutationFn: async ({
@@ -108,6 +115,7 @@ export default function MoveSelector({
       onMove()
     }
     setOpen(open)
+    props.onOpenChange?.(open)
   }
 
   const handleMove = () => {
@@ -119,8 +127,8 @@ export default function MoveSelector({
         destinationPath = `${destinationPath}/${selectedFolderData.name}`
       }
     }
-
-    moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
+    if (sourceDocumentId)
+      moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
     onOpenChange(false)
   }
 
