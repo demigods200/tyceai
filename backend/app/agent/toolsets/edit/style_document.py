@@ -8,7 +8,7 @@ from tinycss2.serializer import serialize
 from app.agent.context import Dependencies
 
 
-def generate_style_tool(ctx: RunContext[Dependencies], css: str):
+def edit_style_tool(ctx: RunContext[Dependencies], css: str):
     """
     Tool to style document using CSS
 
@@ -55,9 +55,9 @@ def generate_style_tool(ctx: RunContext[Dependencies], css: str):
     if doc is None:
         raise ModelRetry("Missing document. Read document before calling generate_style_tool")
 
-    rules: list[AtRule | QualifiedRule] = parse_stylesheet(
+    rules: list[AtRule | QualifiedRule] = parse_stylesheet(  # pyright: ignore[reportUnknownVariableType]
         css, skip_comments=True, skip_whitespace=True
-    )  # pyright: ignore[reportUnknownVariableType]
+    )
     applied = False
 
     for rule in rules:

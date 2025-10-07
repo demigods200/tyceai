@@ -1,5 +1,5 @@
 import type { CommonProps, ToolReturnPart } from "../types"
-import GenerateContentTool from "./generate-content-tool"
+import EditDocumentTool from "./edit-document-tool"
 import GenerateStyleTool from "./generate-style-tool"
 
 const TOOL_MESSAGE_COMPONENTS = {
@@ -7,7 +7,7 @@ const TOOL_MESSAGE_COMPONENTS = {
   read_tool: null,
   edit_tool: null,
   list_tool: null,
-  generate_content_tool: GenerateContentTool,
+  edit_document_tool: EditDocumentTool,
   generate_style_tool: GenerateStyleTool,
 } as const
 

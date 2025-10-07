@@ -25,8 +25,8 @@ const ID_TARGET_NODES = new Set([
   "blockquote",
   "bulletList",
   "orderedList",
+  "listItem",
   // "tableRow",
-  // "listItem",
 ])
 
 const NODE_ID_LENGTH = 8

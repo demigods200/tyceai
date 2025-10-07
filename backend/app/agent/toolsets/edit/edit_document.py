@@ -9,7 +9,7 @@ from pydantic_ai.messages import ToolReturn
 from app.agent.context import Dependencies
 
 
-def generate_content_tool(
+def edit_document_tool(
     ctx: RunContext[Dependencies],
     operation_type: Literal["insert", "delete", "replace"],
     node_id: str,
@@ -18,17 +18,19 @@ def generate_content_tool(
     """
     Tool to write or edit document using HTML
 
-    | Tag                    | Attributes                 |
-    | ---------------------- | -------------------------- |
-    | p                      | N/A                        |
-    | h1, h2, h3, h4, h5, h6 | N/A                        |
-    | li                     | N/A                        |
-    | span                   | N/A                        |
-    | table                  | N/A                        |
-    | tr                     | N/A                        |
-    | th                     | colspan, rowspan, colwidth |
-    | td                     | colspan, rowspan, colwidth |
-    | hr                     | N/A                        |
+    | Tag                    | children  | Attributes                 |
+    | ---------------------- | --------- | -------------------------- |
+    | p                      | span      | N/A                        |
+    | h1, h2, h3, h4, h5, h6 | span      | N/A                        |
+    | li                     | p, ol, ul | N/A                        |
+    | ol                     | li        | N/A                        |
+    | ul                     | li        | N/A                        |
+    | span                   | N/A       | N/A                        |
+    | table                  | tr        | N/A                        |
+    | tr                     | th, td    | N/A                        |
+    | th                     | p, ol, ul | colspan, rowspan, colwidth |
+    | td                     | p, ol, ul | colspan, rowspan, colwidth |
+    | hr                     | N/A       | N/A                        |
 
     Args:
         operation_type (str): Type of operation to perform on the document
@@ -43,7 +45,7 @@ def generate_content_tool(
     try:
         old_element = doc.get_element_by_id(node_id)
     except KeyError:
-        raise ModelRetry("Invalid node_id. Use node_id that is inside document")
+        raise ModelRetry("Invalid node_id. Use node_id from latest document")
 
     new_element = html.fromstring(content)
 

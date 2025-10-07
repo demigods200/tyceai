@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils"
 import type { CommonProps, ToolCallPart } from "../types"
 
-export default function GenerateContentTool(props: CommonProps & ToolCallPart) {
+export default function EditDocumentTool(props: CommonProps & ToolCallPart) {
   const { args, isLoading, isLast } = props
 
   const { editor } = useEditorStore()
@@ -23,7 +23,6 @@ export default function GenerateContentTool(props: CommonProps & ToolCallPart) {
       editor.commands.enableTrackChanges()
       editor.commands.applyAiChange(props.tool_call_id, args.content, args.node_id, args.operation_type)
       editor.commands.disableTrackChanges()
-      editor.chain().selectByNodeId(args.node_id).deleteSelection().run()
     },
     onStreamEnd() {},
   })
@@ -34,7 +33,8 @@ export default function GenerateContentTool(props: CommonProps & ToolCallPart) {
 
   return (
     <div>
-      <Collapsible className="w-full data-[state=open]:bg-[#F7F7F7] rounded-2xl py-2 transition-colors">
+      {props.tool_call_id}
+      <Collapsible className="w-full data-[state=open]:bg-[#F7F7F7] rounded-2xl py-2 transition-all data-[state=open]:mb-2">
         <CollapsibleTrigger className="flex gap-2 data-[state=open]:pl-3 items-center transition-all text-sm text-gray-500">
           <IconEditCircle className="size-4" />
           <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate">

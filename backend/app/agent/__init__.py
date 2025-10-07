@@ -11,7 +11,9 @@ from app.config import settings
 
 model = OpenAIChatModel(settings.MODEL)
 model_settings = OpenAIChatModelSettings(
-    temperature=settings.TEMPERATURE, seed=settings.SEED if settings.ENVIRONMENT == "local" else None
+    parallel_tool_calls=False,
+    temperature=settings.TEMPERATURE,
+    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
 )
 
 agent = Agent(
@@ -37,6 +39,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Always focus more on the `user_instructions` instead of past message unless `user_instructions` refers to past message.
             - Do not guess or fabricate information.
             - If the user's message is a greeting (such as "Hi", "Hello", "Hey", or "How are you?"), respond briefly and DO NOT repeat or summarize any document content unless specifically requested by the user.
+            - DO NOT hold back while calling tools. Call as many tools as needed.
         </base_instructions>
 
         <formatting_and_style_instructions>

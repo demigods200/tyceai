@@ -198,15 +198,17 @@ export function applySuggestionsToRange(doc: Node, from: number, to: number) {
  * Insertion marks and modification marks will be removed, and their
  * contents left in the doc.
  */
-export function applySuggestions(state: EditorState, dispatch?: EditorView["dispatch"]) {
-  const { deletion, insertion } = getSuggestionMarks(state.schema)
+export function applySuggestions(from?: number, to?: number): Command {
+  return (state, dispatch) => {
+    const { deletion, insertion } = getSuggestionMarks(state.schema)
 
-  const tr = state.tr
-  applySuggestionsToTransform(state.doc, tr, insertion, deletion)
-  applyModificationsToTransform(tr.doc, tr, 1)
-  tr.setMeta(suggestChangesKey, { skip: true })
-  dispatch?.(tr)
-  return true
+    const tr = state.tr
+    applySuggestionsToTransform(state.doc, tr, insertion, deletion, undefined, from, to)
+    applyModificationsToTransform(tr.doc, tr, 1, undefined, from, to)
+    tr.setMeta(suggestChangesKey, { skip: true })
+    dispatch?.(tr)
+    return true
+  }
 }
 
 /**

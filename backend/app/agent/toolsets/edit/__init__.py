@@ -1,6 +1,11 @@
 from pydantic_ai.toolsets import FunctionToolset
 
-from app.agent.toolsets.edit.generate_content import generate_content_tool
-from app.agent.toolsets.edit.generate_styles import generate_style_tool
+from app.agent.toolsets.edit.edit_document import edit_document_tool
+from app.agent.toolsets.edit.style_document import edit_style_tool
 
-edit_toolset = FunctionToolset(tools=[generate_content_tool, generate_style_tool], sequential=True)
+edit_toolset = FunctionToolset(
+    tools=[edit_document_tool, edit_style_tool],
+    strict=True,
+    sequential=True,
+    require_parameter_descriptions=True,
+)

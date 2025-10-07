@@ -1,6 +1,5 @@
 import {
   applySuggestion,
-  applySuggestions,
   disableSuggestChanges,
   enableSuggestChanges,
   selectSuggestion,
@@ -13,7 +12,7 @@ import { Node } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { getRangeByNodeId } from "../UniqueID/utils"
-import { revertSuggestion, revertSuggestions } from "./internal"
+import { applySuggestions, revertSuggestion, revertSuggestions } from "./internal"
 import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
@@ -46,7 +45,7 @@ declare module "@tiptap/core" {
        * Accept all the changes
        * @example editor.commands.acceptAllChanges()
        */
-      acceptAllChanges: () => ReturnType
+      acceptAllChanges: (from: number, to?: number) => ReturnType
       /**
        * reject all the changes
        * @example editor.commands.rejectAllChanges()
@@ -100,18 +99,23 @@ export const TrackChanges = Extension.create<any, AIChangesStorage>({
           const node = createNodeFromContent(content, editor.schema)
           try {
             if (meta) {
+              console.log('Processing %s call: applying %s on "%s" node', id, content, nodeId)
+              editor.commands.disableTrackChanges()
               this.editor.commands.rejectAllChanges(meta.range.from, meta.range.to)
+              editor.commands.enableTrackChanges()
               this.editor.commands.insertContentAt(meta.range.from, node)
               meta.range.to = meta.range.from + (node instanceof Node ? node.nodeSize : node.size)
               return result
             } else if (nodeId && operation) {
+              console.log('Processing %s call: performing %s on "%s" node', id, operation, nodeId)
               const range = getRangeByNodeId(state, nodeId)
               if (!range) {
                 console.log(`Cannot find node with id "${nodeId}"`)
                 return false
               }
               if (operation === "insert") {
-                this.editor.commands.insertContentAt(range.to + 1, node)
+                range.from = range.to + 1
+                this.editor.commands.insertContentAt(range.from, node)
               }
               if (operation === "replace") {
                 this.editor.commands.insertContentAt(range, node)
@@ -120,6 +124,7 @@ export const TrackChanges = Extension.create<any, AIChangesStorage>({
                 this.editor.commands.deleteRange(range)
               }
               range.to = range.from + (node instanceof Node ? node.nodeSize : node.size)
+              console.log("Range found %d-%d", range.from, range.to)
               this.storage.changes[id] = { nodeId, range }
             }
           } catch (e) {
@@ -142,9 +147,9 @@ export const TrackChanges = Extension.create<any, AIChangesStorage>({
         ({ state, dispatch }) =>
           disableSuggestChanges(state, dispatch),
       acceptAllChanges:
-        () =>
+        (from, to) =>
         ({ state, dispatch }) =>
-          applySuggestions(state, dispatch),
+          applySuggestions(from, to)(state, dispatch),
       rejectAllChanges:
         (from, to) =>
         ({ state, dispatch }) =>
