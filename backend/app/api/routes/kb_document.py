@@ -130,7 +130,10 @@ async def create_document_from_s3(
             virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
         )
         return await get_document(document.id, current_user, session)
-
+    except HTTPException as e:
+        await session.rollback()
+        logger.error(f"Error creating document from S3: {str(e)}")
+        raise e
     except Exception as e:
         await session.rollback()
         logger.error(f"Error creating document from S3: {str(e)}")

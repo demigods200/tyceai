@@ -89,7 +89,7 @@ class KnowledgeBaseService:
         actual_filename = Path(file.filename).name
 
         if not S3Folder.validate_extension(actual_filename, S3Folder.DOCUMENTS.value):
-            raise HTTPException(status_code=400, detail="Unsupported file format")
+            raise HTTPException(status_code=415, detail="Unsupported file format")
 
         try:
             # The file pointer is reset once it's read, so keep a copy in memory
@@ -214,7 +214,7 @@ class KnowledgeBaseService:
 
         filename = Path(virtual_path).name
         if not S3Folder.validate_extension(filename, S3Folder.DOCUMENTS.value):
-            raise HTTPException(status_code=400, detail="Unsupported file format")
+            raise HTTPException(status_code=415, detail="Unsupported file format")
 
         try:
             original_file_key: str | None = None
