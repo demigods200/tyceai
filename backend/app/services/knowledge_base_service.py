@@ -178,11 +178,11 @@ class KnowledgeBaseService:
         document_id: str | None,
         filename: str,
         content_type: str,
-    ) -> tuple[str, str, str]:
+    ) -> tuple[str, str]:
         """Generate a presigned URL for uploading a file directly to S3.
 
         Returns:
-            tuple: (document_id, presigned_url, s3_key)
+            tuple: (document_id, presigned_url)
         """
         document_id = document_id or str(uuid4())
         s3_key = self.get_document_s3_key(document_id, filename)
@@ -196,7 +196,7 @@ class KnowledgeBaseService:
                 },
                 ExpiresIn=3600,
             )
-            return document_id, presigned_url, s3_key
+            return document_id, presigned_url
 
         except ClientError as e:
             logger.error(f"Error generating presigned URL: {str(e)}")
@@ -206,7 +206,6 @@ class KnowledgeBaseService:
         self,
         user_id: UUID,
         document_id: str | None,
-        s3_key: str,
         virtual_path: str,
     ) -> Document:
         """Create a document entry in the database for a file that was uploaded directly to S3."""
@@ -215,64 +214,65 @@ class KnowledgeBaseService:
         if not S3Folder.validate_extension(filename, S3Folder.DOCUMENTS.value):
             raise HTTPException(status_code=415, detail="Unsupported file format")
 
+        s3_key = self.get_document_s3_key(document_id, filename)
+        original_file_key: str | None = None
+
+        # If a DOCX file is uploaded, convert it to Tyce (.tc) format
         try:
-            original_file_key: str | None = None
+            if Path(filename).suffix.lower() == ".docx":
+                # Get original document
+                original_file_key = s3_key
+                s3_object = bucket.Object(s3_key)
+                file_response = s3_object.get()
+                original_file_content = file_response["Body"].read()
 
-            # If a DOCX file is uploaded, convert it to Tyce (.tc) format
-            try:
-                if Path(filename).suffix.lower() == ".docx":
-                    # Get original document
-                    original_file_key = s3_key
-                    s3_object = bucket.Object(s3_key)
-                    file_response = s3_object.get()
-                    original_file_content = file_response["Body"].read()
+                # Convert to .tc
+                parser = DocumentParser(BytesIO(original_file_content))
+                tiptap_document = parser.parse()
+                file_content = tiptap_document.model_dump_json().encode("utf-8")
+                filename = Path(filename).with_suffix(f".{TyceFile.Document}").name
 
-                    # Convert to .tc
-                    parser = DocumentParser(BytesIO(original_file_content))
-                    tiptap_document = parser.parse()
-                    file_content = tiptap_document.model_dump_json().encode("utf-8")
-                    filename = Path(filename).with_suffix(f".{TyceFile.Document}").name
+                s3_key = self.get_document_s3_key(document_id, filename)
+                _ = bucket.put_object(Key=s3_key, Body=file_content)
 
-                    s3_key = self.get_document_s3_key(document_id, filename)
-                    _ = bucket.put_object(Key=s3_key, Body=file_content)
+        except Exception as conversion_error:
+            logger.error(
+                f"Failed to convert DOCX to Tyce format for '{filename}': {conversion_error}",
+                exc_info=True,
+            )
+            raise HTTPException(status_code=400, detail="Failed to convert DOCX file to Tyce format")
 
-            except Exception as conversion_error:
-                logger.error(
-                    f"Failed to convert DOCX to Tyce format for '{filename}': {conversion_error}",
-                    exc_info=True,
+        virtual_path = str(Path(virtual_path).parent / filename)  # In case the extension was changed
+
+        try:
+            async with get_db_session() as session:
+                document = await self._save_document(
+                    session=session,
+                    document_id=document_id,
+                    user_id=user_id,
+                    virtual_path=virtual_path,
+                    original_file_key=original_file_key,
                 )
-                raise HTTPException(status_code=400, detail="Failed to convert DOCX file to Tyce format")
-
-            virtual_path = str(Path(virtual_path).parent / filename)  # In case the extension was changed
-
+                logger.info(f"Created document from S3: {document_id}, {virtual_path}")
+                # Ensure returned key matches what we uploaded
+                document.key = s3_key
+                update_stmt = (
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id)
+                    .values(updated_at=datetime.now())
+                )
+                await session.execute(update_stmt)
+        except Exception:
+            # Roll back S3 object since DB failed
             try:
-                async with get_db_session() as session:
-                    document = await self._save_document(
-                        session=session,
-                        document_id=document_id,
-                        user_id=user_id,
-                        virtual_path=virtual_path,
-                        original_file_key=original_file_key,
-                    )
-                    logger.info(f"Created document from S3: {document_id}, {virtual_path}")
-                    # Ensure returned key matches what we uploaded
-                    document.key = s3_key
-                    update_stmt = (
-                        update(KnowledgeBaseDocumentNew)
-                        .where(KnowledgeBaseDocumentNew.id == document_id, KnowledgeBaseDocumentNew.user_id == user_id)
-                        .values(updated_at=datetime.now())
-                    )
-                    await session.execute(update_stmt)
-            except Exception:
-                # Roll back S3 object since DB failed
-                try:
-                    _ = bucket.Object(s3_key).delete()
-                    if original_file_key:
-                        _ = bucket.Object(original_file_key).delete()
-                except Exception as delete_err:
-                    logger.error(f"Failed to delete S3 object after DB error: {delete_err}", exc_info=True)
-                raise
+                _ = bucket.Object(s3_key).delete()
+                if original_file_key:
+                    _ = bucket.Object(original_file_key).delete()
+            except Exception as delete_err:
+                logger.error(f"Failed to delete S3 object after DB error: {delete_err}", exc_info=True)
+            raise
 
+        try:
             message_body = json.dumps(
                 {
                     "document_id": str(document.id),
@@ -286,10 +286,9 @@ class KnowledgeBaseService:
             logger.info("Ingestion queued! Message ID: %s", response["MessageId"])
 
             return document
-
         except Exception as e:
-            logger.error(f"Error creating document from S3: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=f"Failed to create document: {str(e)}")
+            logger.error(f"Failed to queue ingestion for document: {document_id}")
+            raise HTTPException(status_code=500, detail=f"Failed to queue ingestion for document: {str(e)}")
 
     async def _save_document(
         self,

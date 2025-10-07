@@ -119,7 +119,7 @@ export function useFileOperations(path: string[], query: string = "") {
     const failedFolders = folderCreationResponse.failed_paths.map((failedPath) => failedPath.path)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
-    const concurrency_limit = pLimit(50)
+    const concurrency_limit = pLimit(10)
     await Promise.all(
       validFiles.map(([id, file]) => {
         if (failedFolders.includes(getPathToUpload(file))) {

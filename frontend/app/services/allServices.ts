@@ -111,7 +111,6 @@ export async function getPresignedUploadUrl(
 ): Promise<{
   document_id: string
   upload_url: string
-  s3_key: string
   expires_in: number
 }> {
   const response = await apiClient.post("kb-document/presigned-upload", {
@@ -142,7 +141,7 @@ export async function uploadToKnowledgeBase(
 
   try {
     onProgress?.(file.name, { progress: 10, abortController, size: file.size })
-    const { document_id, upload_url, s3_key } = await getPresignedUploadUrl(path, file.name, contentType, documentId)
+    const { document_id, upload_url } = await getPresignedUploadUrl(path, file.name, contentType, documentId)
 
     onProgress?.(file.name, { progress: 20, abortController, size: file.size })
     await uploadToPresignedUrl(upload_url, file, (progress) => {
@@ -156,7 +155,6 @@ export async function uploadToKnowledgeBase(
       .post<DocumentMetadata>("kb-document/create-from-s3", {
         json: {
           document_id,
-          s3_key,
           path,
           filename: file.name,
           file_size: file.size,

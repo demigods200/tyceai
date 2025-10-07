@@ -93,12 +93,11 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
 
 
 @router.post("/presigned-upload", response_model=PresignedUploadResponse)
-async def get_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
-    """Get a presigned URL for uploading a file directly to S3."""
+async def generate_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
     validate_documents_path(request.path)
 
     kb_service = KnowledgeBaseService()
-    document_id, presigned_url, s3_key = await kb_service.generate_presigned_upload_url(
+    document_id, presigned_url = await kb_service.generate_presigned_upload_url(
         document_id=request.document_id,
         filename=request.filename,
         content_type=request.content_type,
@@ -107,7 +106,6 @@ async def get_presigned_upload_url(request: PresignedUploadRequest, current_user
     return PresignedUploadResponse(
         document_id=document_id,
         upload_url=presigned_url,
-        s3_key=s3_key,
         expires_in=3600,
     )
 
@@ -125,7 +123,6 @@ async def create_document_from_s3(
         document = await kb_service.create_document_from_s3(
             user_id=current_user.id,
             document_id=request.document_id,
-            s3_key=request.s3_key,
             virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
         )
         return await get_document(document.id, current_user, session)
@@ -137,40 +134,6 @@ async def create_document_from_s3(
         await session.rollback()
         logger.error(f"Error creating document from S3: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to create document: {str(e)}")
-
-
-@router.post("/")
-async def upload_knowledge_base_file(
-    current_user: DBUser,
-    request: Request,
-    path: Annotated[str, Form(...)],
-    file: Annotated[UploadFile, File(...)],
-    document_id: Annotated[str | None, Form()] = None,
-    create_folders: Annotated[bool, Form()] = True,
-):
-    """Upload a file to S3 and ingest into the database atomically (if either fails, the other is rolled back)."""
-    validated_path = validate_documents_path(path)
-    logger.info(f"Uploading file to S3 and ingesting into the database: {validated_path}")
-
-    kb_service = KnowledgeBaseService()
-    document = await kb_service.upload_and_ingest_document(
-        document_id=document_id,
-        user_id=current_user.id,
-        folder_path=validated_path,
-        file=file,
-        create_folders=create_folders,
-    )
-
-    url = bucket.meta.client.generate_presigned_url(
-        "get_object",
-        Params={
-            "Bucket": bucket.name,
-            "Key": document.key,
-        },
-    )
-
-    document.url = url
-    return document
 
 
 @router.post("/folder", response_model=CreateFolderResponse)
