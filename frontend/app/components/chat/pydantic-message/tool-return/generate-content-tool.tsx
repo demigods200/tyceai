@@ -1,7 +1,7 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useMessageStream from "@/hooks/use-message-stream"
-import { getChange } from "@/tiptap/extensions/TrackChanges/utils"
 
+import EditorPreview from "@/components/editor/editor-preview"
 import type { CommonProps, ToolReturnPart } from "../types"
 
 export default function GenerateContentTool(props: CommonProps & ToolReturnPart) {
@@ -19,5 +19,5 @@ export default function GenerateContentTool(props: CommonProps & ToolReturnPart)
     },
   })
 
-  return null
+  return <EditorPreview>{props.content}</EditorPreview>
 }

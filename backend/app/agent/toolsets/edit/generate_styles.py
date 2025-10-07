@@ -10,10 +10,9 @@ from app.agent.context import Dependencies
 
 def generate_style_tool(ctx: RunContext[Dependencies], css: str):
     """
-    Tool to style content using CSS
+    Tool to style document using CSS
 
     # Allowed Style Attributes
-
       | Style Attributes | Default          | Minimum |
       | ---------------- | ---------------  | ------- |
       | line-height      | 1.38             | 1.2     |
@@ -50,11 +49,11 @@ def generate_style_tool(ctx: RunContext[Dependencies], css: str):
     - Make sure the document uses single font-family. DO NOT mix multiple fonts in single document.
 
     Args:
-        css (str): CSS styles (only using id attr as selector)
+        css (str): CSS styles
     """
     doc = ctx.deps.document
     if doc is None:
-        raise ModelRetry("Missing document. Read document before calling generate_content_tool")
+        raise ModelRetry("Missing document. Read document before calling generate_style_tool")
 
     rules: list[AtRule | QualifiedRule] = parse_stylesheet(
         css, skip_comments=True, skip_whitespace=True

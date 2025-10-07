@@ -16,7 +16,7 @@ def generate_content_tool(
     content: str,
 ):
     """
-    Tool to generate content in HTML
+    Tool to write or edit document using HTML
 
     | Tag                    | Attributes                 |
     | ---------------------- | -------------------------- |
