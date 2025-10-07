@@ -50,13 +50,13 @@ export default function TopMenu() {
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
-      {["opening", "error"].includes(documentStatus?.status ?? "") ? (
+      {["loading", "error"].includes(documentStatus?.status ?? "") ? (
         <div
           className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20 animate-in fade-in fill-mode-both delay-100"
           aria-describedby="">
           <div className="absolute inset-0" />
           <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
-            {documentStatus?.status === "opening" && <IconLoader2 className="animate-spin" />}
+            {documentStatus?.status === "loading" && <IconLoader2 className="animate-spin" />}
             {documentStatus?.status === "error" && <IconCircleX />}
             {documentStatus?.message}
           </p>
