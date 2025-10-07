@@ -18,7 +18,7 @@ export function initializeLogfire() {
     serviceName: "frontend",
     serviceVersion: "0.1.0",
     instrumentations: [getWebAutoInstrumentations()],
-    // if useful, enable OTEL debug logs of generated spans
-    diagLogLevel: environment === "dev" ? logfire.DiagLogLevel.DEBUG : logfire.DiagLogLevel.NONE,
+    // if useful, enable OTEL debug logs of generated spans, but we don't need it for now
+    diagLogLevel: logfire.DiagLogLevel.NONE,
   })
 }

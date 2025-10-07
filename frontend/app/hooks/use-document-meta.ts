@@ -29,7 +29,7 @@ export default function useDocumentMeta() {
     },
     refetchOnWindowFocus: false,
     refetchOnMount: false,
-    staleTime: 300_000, // after 5 mins s3 url will expire
+    staleTime: 240_000, // after 5 mins s3 url will expire, so we set to 4 mins to refetch before it expires
     enabled: Boolean(currentTab?.documentId),
   })
 }
