@@ -140,13 +140,12 @@ export default function ComposeMessage(props: Props) {
         })
       }
 
-      // Set document context flag if document exists
-      if (messageProps.document_context) {
-        setAddDocumentContext(true)
-      }
+      // Set document context flag based on whether the original message had it
+      setAddDocumentContext(!!messageProps.document_context)
     }
   }
 
+  // Handle edit message state change
   useEffect(() => {
     if (editMessage) {
       handleUserPromptPart(editMessage)
@@ -159,11 +158,14 @@ export default function ComposeMessage(props: Props) {
       setInlineContext(undefined)
       setAddDocumentContext(pageMode === "both")
     }
-  }, [editMessage, pageMode])
+  }, [editMessage])
 
+  // Handle page mode changes
   useEffect(() => {
-    setAddDocumentContext(pageMode === "both")
-  }, [pageMode])
+    if (!editMessage) {
+      setAddDocumentContext(pageMode === "both")
+    }
+  }, [pageMode, editMessage])
 
   useEffect(() => {
     document.addEventListener("inlinecontext", listener as EventListener)
