@@ -80,7 +80,9 @@ export default function TopMenu() {
                 }}>
                 Rename
               </MenubarItem>
-              <MenubarItem onSelect={() => setShowMoveDialog(true)}>Move</MenubarItem>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
+                Move
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
                 <MenubarSubTrigger>Import</MenubarSubTrigger>
