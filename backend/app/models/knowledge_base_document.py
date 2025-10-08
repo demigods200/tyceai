@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -111,6 +111,10 @@ class RenameDocumentResponse(BaseModel):
     new_virtual_path: str
 
 
+class CopyDocumentRequest(BaseModel):
+    new_name: str | None = Field(None, description="Optional custom name for the copied document")
+
+
 class FileResponse(BaseModel):
     id: str  # UUID str for files and folders
     name: str
@@ -127,3 +131,22 @@ class ListByPathResponse(BaseModel):
     """Response model for the list-by-path endpoint."""
 
     documents: list[FileResponse]
+
+
+class PresignedUploadRequest(BaseModel):
+    document_id: Optional[str] = Field(None, description="The UUID of the document")
+    path: str = Field(..., description="The folder path where the file will be uploaded")
+    filename: str = Field(..., description="The name of the file to upload")
+    content_type: str = Field(..., description="The MIME type of the file")
+
+
+class PresignedUploadResponse(BaseModel):
+    document_id: str = Field(..., description="The UUID of the document")
+    upload_url: str = Field(..., description="The presigned URL for uploading the file")
+    expires_in: int = Field(..., description="Number of seconds until the URL expires")
+
+
+class CreateDocumentFromS3Request(BaseModel):
+    document_id: str = Field(..., description="The UUID of the document")
+    path: str = Field(..., description="The folder path where the file was uploaded")
+    filename: str = Field(..., description="The name of the file")

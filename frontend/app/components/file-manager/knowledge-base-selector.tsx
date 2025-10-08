@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
@@ -14,6 +14,7 @@ import {
   IconSearch,
   IconX,
 } from "@tabler/icons-react"
+import { useQueryClient } from "@tanstack/react-query"
 
 import dayjs from "@/lib/dayjs"
 import { debounce } from "@/lib/functions"
@@ -40,25 +41,33 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
-  const [query, setQuery] = useState("")
-  const [debouncedQuery, setDebouncedQuery] = useState("")
-  const { files, isLoading } = useFileList({ path: currentPath, sort, query: debouncedQuery })
+  const [searchQuery, setSearchQuery] = useState("")
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("")
+  const { files, isLoading } = useFileList({ path: currentPath, sort, query: debouncedSearchQuery })
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
       onPick([documentId])
     },
   })
+  const queryClient = useQueryClient()
 
-  const debouncedSetQuery = useMemo(() => debounce(setDebouncedQuery, 300), [])
+  const debouncedSetQuery = useMemo(() => debounce(setDebouncedSearchQuery, 300), [])
+
+  // Invalidate queries when dialog opens
+  useEffect(() => {
+    if (props.open) {
+      queryClient.invalidateQueries({ queryKey: ["files"] })
+    }
+  }, [props.open, queryClient])
 
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFiles([])
       setCurrentPath([S3Folder.DOCUMENTS])
+      setSearchQuery("")
+      setDebouncedSearchQuery("")
     }
-    setQuery("")
-    setDebouncedQuery("")
     props.onOpenChange?.(open)
   }
 
@@ -66,7 +75,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
     <Dialog {...props} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5/6 lg:max-w-3/5 h-[90dvh] flex flex-col gap-0 p-0" aria-describedby={undefined}>
         <DialogHeader className="px-6">
-          {debouncedQuery ? (
+          {debouncedSearchQuery ? (
             <DialogTitle className="text-base font-semibold text-[#333333] capitalize py-1.5">
               Search Results
             </DialogTitle>
@@ -78,23 +87,23 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
           <div className="relative">
             <IconSearch className="absolute top-1/2 -translate-y-1/2 size-8 p-2 mx-2" />
             <Input
-              value={query}
+              value={searchQuery}
               placeholder="Search a file or folder"
               onChange={(e) => {
-                setQuery(e.currentTarget.value)
+                setSearchQuery(e.currentTarget.value)
                 debouncedSetQuery(e.currentTarget.value)
               }}
               className="focus:ring-0! focus:ring-offset-0! rounded-full h-12 mb-4 px-4 pl-10"
               autoFocus
             />
-            {debouncedQuery && (
+            {debouncedSearchQuery && (
               <Button
                 size="icon"
                 variant="ghost"
                 className="absolute top-1/2 right-1 -translate-y-1/2 size-8 p-2 mx-2 rounded-full"
                 onClick={() => {
-                  setQuery("")
-                  setDebouncedQuery("")
+                  setSearchQuery("")
+                  setDebouncedSearchQuery("")
                 }}>
                 <IconX />
               </Button>
@@ -102,9 +111,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
           </div>
           <div className="flex flex-col gap-3 bg-white py-4 rounded-2xl">
             <div
-              className={cn(
-                "grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[1.5fr_1fr_auto]",
-              )}>
+              className={cn("grid gap-6 items-center py-2 px-8 border-b border-neutral-200 grid-cols-[3fr_1fr_auto]")}>
               <Button
                 className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
                 variant="link"
@@ -133,7 +140,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                   .map((_, idx) => (
                     <div
                       key={idx}
-                      className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[1.5fr_1fr_auto]")}>
+                      className={cn("grid gap-6 items-center py-3 px-2 select-none grid-cols-[3fr_1fr_auto]")}>
                       <div className="place-items-center flex align-center gap-6">
                         <Skeleton className="size-10 rounded-md bg-neutral-300 select-none" />
                         <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
@@ -156,7 +163,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     data-testid="kb-selector-file-item"
                     key={file.documentId}
                     className={cn(
-                      "grid grid-cols-[1.5fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
+                      "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
                       selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
                     )}
                     onDoubleClick={(e) => {
@@ -172,8 +179,8 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                           onPick([file.documentId])
                         }
                       }
-                      setQuery("")
-                      setDebouncedQuery("")
+                      setSearchQuery("")
+                      setDebouncedSearchQuery("")
                     }}
                     onClick={(e) => {
                       e.preventDefault()

@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react"
+import { Fragment, useEffect, useState } from "react"
 import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
 import type { DialogProps } from "@radix-ui/react-dialog"
@@ -23,11 +23,11 @@ import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
-  sourceDocumentId: string
+  sourceDocumentId?: string
   sourceIsFolder: boolean
   sourcePath: string
   sourceName: string
-  onMove: () => void
+  onMove: (path?: string) => void
 } & DialogProps
 
 export default function MoveSelector({
@@ -40,11 +40,28 @@ export default function MoveSelector({
   ...props
 }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
-  const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
+  const initialPath = sourcePath.split("/").slice(0, -1) // Remove filename, keep directory path
+  const [currentPath, setCurrentPath] = useState(initialPath.length > 0 ? initialPath : [S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileList({ path: currentPath, sort })
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
+
+  // Reset currentPath when sourcePath changes (after a move operation)
+  useEffect(() => {
+    const newPath = sourcePath.split("/").slice(0, -1)
+    setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
+    setSelectedFolder(null) // Also reset selected folder
+  }, [sourcePath])
+
+  // Sync with external open prop
+  useEffect(() => {
+    if (props.open) {
+      const newPath = sourcePath.split("/").slice(0, -1)
+      setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
+      setOpen(true)
+    }
+  }, [props.open])
 
   const { mutate: moveDocumentOrFolder, isPending: isMoving } = useMutation({
     mutationFn: async ({
@@ -69,7 +86,7 @@ export default function MoveSelector({
       const destinationPath = variables.destinationFolder.split("/")
       queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
 
-      onMove()
+      onMove(variables.destinationFolder)
       toast.success("File moved successfully")
     },
     onError: (error) => {
@@ -95,10 +112,10 @@ export default function MoveSelector({
   const onOpenChange = (open: boolean) => {
     if (!open) {
       setSelectedFolder(null)
-      setCurrentPath([S3Folder.DOCUMENTS])
       onMove()
     }
     setOpen(open)
+    props.onOpenChange?.(open)
   }
 
   const handleMove = () => {
@@ -110,8 +127,8 @@ export default function MoveSelector({
         destinationPath = `${destinationPath}/${selectedFolderData.name}`
       }
     }
-
-    moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
+    if (sourceDocumentId)
+      moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
     onOpenChange(false)
   }
 
@@ -186,6 +203,7 @@ export default function MoveSelector({
                     )}
                     onDoubleClick={(e) => {
                       e.preventDefault()
+                      e.stopPropagation()
                       setSelectedFolder(null)
                       setCurrentPath(currentPath.concat([folder.name]))
                     }}

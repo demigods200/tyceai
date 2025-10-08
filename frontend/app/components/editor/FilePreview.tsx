@@ -3,7 +3,7 @@ import { useTabStore } from "@/stores/workspace-store"
 import { IconCircleX } from "@tabler/icons-react"
 
 export default function FilePreview() {
-  const { currentTab } = useTabStore()
+  const currentTab = useTabStore((store) => store.currentTab)
   useRename()
 
   // Get file name from tab path (should already be loaded by now)

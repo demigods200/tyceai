@@ -2,10 +2,19 @@ import { useState } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
-import { IconArrowForward, IconDots, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
+import {
+  IconArrowForward,
+  IconCopy,
+  IconDots,
+  IconDownload,
+  IconEdit,
+  IconLoader2,
+  IconTrash,
+} from "@tabler/icons-react"
 
 import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
@@ -59,6 +68,18 @@ export function FileActions({ file, path, onDelete }: Props) {
             Move
           </Button>
         </MoveSelector>
+        {!file.isFolder && (
+          <CopyDialog
+            documentId={file.documentId}
+            currentName={file.name}
+            currentPath={path}
+            onPopoverClose={() => setOpen(false)}>
+            <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
+              <IconCopy />
+              Make a Copy
+            </Button>
+          </CopyDialog>
+        )}
         {!file.isFolder && (
           <Button
             className="justify-start gap-4 p-2 rounded-xl"

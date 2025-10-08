@@ -9,7 +9,9 @@ import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 
 import TableControls from "@/components/editor/table-controls"
+import CopyDialog from "@/components/file-manager/copy-dialog"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import MoveSelector from "@/components/file-manager/move-selector"
 import {
   Menubar,
   MenubarContent,
@@ -34,8 +36,11 @@ export default function TopMenu() {
   const { editor } = useCurrentEditor()
   const { documentStatus } = useDocument()
   const [open, setOpen] = useState(false)
+  const [showCopyDialog, setShowCopyDialog] = useState(false)
+  const [showMoveDialog, setShowMoveDialog] = useState(false)
   const { openTab } = useWorkspace()
   const currentTab = useTabStore((store) => store.currentTab)
+  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
 
   if (!editor) {
     return null
@@ -45,13 +50,13 @@ export default function TopMenu() {
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
-      {["opening", "error"].includes(documentStatus?.status ?? "") ? (
+      {["loading", "error"].includes(documentStatus?.status ?? "") ? (
         <div
           className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20 animate-in fade-in fill-mode-both delay-100"
           aria-describedby="">
           <div className="absolute inset-0" />
           <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
-            {documentStatus?.status === "opening" && <IconLoader2 className="animate-spin" />}
+            {documentStatus?.status === "loading" && <IconLoader2 className="animate-spin" />}
             {documentStatus?.status === "error" && <IconCircleX />}
             {documentStatus?.message}
           </p>
@@ -65,12 +70,18 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowCopyDialog(true)}>
+                Make A Copy
+              </MenubarItem>
               <MenubarSeparator />
               <MenubarItem
                 onSelect={() => {
                   document.dispatchEvent(new CustomEvent("onrenamestart"))
                 }}>
                 Rename
+              </MenubarItem>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
+                Move
               </MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
@@ -357,6 +368,32 @@ export default function TopMenu() {
           setOpen(false)
         }}
       />
+      <CopyDialog
+        open={showCopyDialog}
+        documentId={currentTab?.documentId}
+        currentName={fileName}
+        currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
+        onPopoverClose={() => setShowCopyDialog(false)}>
+        <div />
+      </CopyDialog>
+      <MoveSelector
+        open={showMoveDialog}
+        sourceDocumentId={currentTab?.documentId}
+        sourceIsFolder={currentTab?.metadata?.isFolder ?? false}
+        sourcePath={currentTab?.metadata?.virtualPath ?? ""}
+        sourceName={fileName}
+        onMove={(path?: string) => {
+          if (!path || !currentTab?.metadata) {
+            setShowMoveDialog(false)
+            return
+          }
+          const newVirtualPath = `${path}/${fileName}`
+          setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
+          setShowMoveDialog(false)
+        }}
+        onOpenChange={() => setShowMoveDialog(false)}>
+        <div />
+      </MoveSelector>
     </div>
   )
 }

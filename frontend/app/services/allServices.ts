@@ -59,7 +59,12 @@ export const getAllowedExtensions = (folder: string) => {
   return S3FolderExtensions[folder] || []
 }
 
-export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
+export async function uploadToPresignedUrl(
+  presignedUrl: string,
+  file: File,
+  contentType: string,
+  onProgress: (progress: number) => void,
+) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
@@ -83,7 +88,7 @@ export async function uploadToPresignedUrl(presignedUrl: string, file: File, onP
     })
 
     xhr.open("PUT", presignedUrl)
-    xhr.setRequestHeader("Content-Type", file.type)
+    xhr.setRequestHeader("Content-Type", contentType)
     xhr.send(file)
   })
 }
@@ -103,37 +108,70 @@ export async function listDocumentsByPath(path: string, includefolders = true): 
   return response.json<FileListResponse>()
 }
 
+export async function getPresignedUploadUrl(
+  path: string,
+  filename: string,
+  contentType: string,
+  documentId?: string,
+): Promise<{
+  document_id: string
+  upload_url: string
+  expires_in: number
+}> {
+  const response = await apiClient.post("kb-document/presigned-upload", {
+    json: {
+      path,
+      filename,
+      content_type: contentType,
+      document_id: documentId,
+    },
+  })
+  return await response.json()
+}
+
 export async function uploadToKnowledgeBase(
   file: File,
   path: string,
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document,
   createFolders: boolean = true,
-  abortController?: AbortController,
-) {
-  const formData = new FormData()
-  formData.append("file", file)
-  formData.append("path", path)
-  formData.append("create_folders", createFolders.toString())
-  if (documentId) {
-    formData.append("document_id", documentId)
-  }
+): Promise<DocumentMetadata> {
+  const contentType = file.type || "application/octet-stream"
 
-  if (!abortController) {
-    abortController = new AbortController()
-  }
-  onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
+  onProgress?.(file.name, { progress: 0, size: file.size, path: [path, file.name].join("/") })
 
-  const response = await apiClient
-    .post("kb-document/", {
-      body: formData,
-      timeout: 30000,
-      signal: abortController.signal,
+  try {
+    onProgress?.(file.name, { progress: 10, size: file.size })
+    const { document_id, upload_url } = await getPresignedUploadUrl(path, file.name, contentType, documentId)
+    onProgress?.(file.name, { progress: 20, size: file.size })
+    await uploadToPresignedUrl(upload_url, file, contentType, (progress) => {
+      // Map S3 upload progress (20-80%)
+      const mappedProgress = 20 + progress * 0.6
+      onProgress?.(file.name, { progress: mappedProgress, size: file.size })
     })
-    .json<DocumentMetadata>()
 
-  onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: response.virtualPath })
-  return response
+    onProgress?.(file.name, { progress: 90, size: file.size })
+    const document = await apiClient
+      .post<DocumentMetadata>("kb-document/create-from-s3", {
+        json: {
+          document_id,
+          path,
+          filename: file.name,
+          file_size: file.size,
+          content_type: contentType,
+          create_folders: createFolders,
+        },
+      })
+      .json()
+
+    onProgress?.(file.name, { progress: 100, size: file.size, path: document.virtualPath })
+    return document
+  } catch (error) {
+    if (error instanceof Error) {
+      onProgress?.(file.name, { error, size: file.size })
+    }
+    throw error
+  }
 }
 
 export async function deleteDocumentById(documentId: string) {
@@ -215,7 +253,6 @@ export function getDocument(documentId: string, options?: Options) {
 export async function renameDocument(
   documentId: string,
   newVirtualPath: string,
-  abortController?: AbortController,
 ): Promise<{
   document_id: string
   new_virtual_path: string
@@ -225,12 +262,10 @@ export async function renameDocument(
       document_id: documentId,
       new_virtual_path: newVirtualPath,
     },
-    signal: abortController?.signal,
   })
 
   if (response.status !== 200) {
     throw new Error("Failed to rename document")
   }
-
   return await response.json()
 }

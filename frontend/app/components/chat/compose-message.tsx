@@ -26,7 +26,9 @@ import {
   IconUpload,
 } from "@tabler/icons-react"
 import { isServer } from "@tanstack/react-query"
+import DOMPurify from "dompurify"
 import ky from "ky"
+import { marked } from "marked"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -114,7 +116,8 @@ export default function ComposeMessage(props: Props) {
   const handleUserPromptPart = (messageProps: UserPromptProps) => {
     if (messageProps) {
       // Pre-fill the compose message with the content to edit
-      setMessage(messageProps.content)
+      const html = marked(messageProps.content, { async: false })
+      setMessage(DOMPurify.sanitize(html))
       setTools(messageProps.toolset_choice || [])
       if (messageProps.search_filters?.length !== 0) {
         setSearchPaths(messageProps.search_filters || [])
@@ -140,13 +143,12 @@ export default function ComposeMessage(props: Props) {
         })
       }
 
-      // Set document context flag if document exists
-      if (messageProps.document_context) {
-        setAddDocumentContext(true)
-      }
+      // Set document context flag based on whether the original message had it
+      setAddDocumentContext(!!messageProps.document_context)
     }
   }
 
+  // Handle edit message state change
   useEffect(() => {
     if (editMessage) {
       handleUserPromptPart(editMessage)
@@ -159,11 +161,14 @@ export default function ComposeMessage(props: Props) {
       setInlineContext(undefined)
       setAddDocumentContext(pageMode === "both")
     }
-  }, [editMessage, pageMode])
+  }, [editMessage])
 
+  // Handle page mode changes
   useEffect(() => {
-    setAddDocumentContext(pageMode === "both")
-  }, [pageMode])
+    if (!editMessage) {
+      setAddDocumentContext(pageMode === "both")
+    }
+  }, [pageMode, editMessage])
 
   useEffect(() => {
     document.addEventListener("inlinecontext", listener as EventListener)
@@ -286,8 +291,9 @@ export default function ComposeMessage(props: Props) {
     }
 
     payload.search_filters = args.searchPaths
+    payload.toolset_choice = args.tools
 
-    props.sendMessage?.(chatId, payload, mode, args.tools, editMessage?.id)
+    props.sendMessage?.(chatId, payload, mode, editMessage?.id)
     setMessage("")
     setEditMessage(null)
     setAttachments([])

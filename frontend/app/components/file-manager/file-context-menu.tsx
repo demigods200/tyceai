@@ -2,9 +2,10 @@ import { useRef } from "react"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import type { S3File } from "@/types/s3"
-import { IconArrowForward, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
+import { IconArrowForward, IconCopy, IconDownload, IconEdit, IconLoader2, IconTrash } from "@tabler/icons-react"
 
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "../ui/context-menu"
+import CopyDialog from "./copy-dialog"
 import DeleteConfirmation from "./delete-confirmation"
 import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
@@ -53,6 +54,18 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
             Move
           </ContextMenuItem>
         </MoveSelector>
+        {!file.isFolder && (
+          <CopyDialog
+            documentId={file.documentId}
+            currentName={file.name}
+            currentPath={path}
+            onPopoverClose={closeContextMenu}>
+            <ContextMenuItem onSelect={(e) => e.preventDefault()}>
+              <IconCopy />
+              Make a Copy
+            </ContextMenuItem>
+          </CopyDialog>
+        )}
         {!file.isFolder && (
           <ContextMenuItem disabled={isDownloading} onClick={() => download([file.documentId])}>
             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}

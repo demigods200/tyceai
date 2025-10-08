@@ -8,6 +8,7 @@ import { useUploadStore } from "@/stores/upload-store"
 import type { S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
+import pLimit from "p-limit"
 import { toast } from "sonner"
 
 import apiClient from "@/lib/ky"
@@ -118,21 +119,18 @@ export function useFileOperations(path: string[], query: string = "") {
     const failedFolders = folderCreationResponse.failed_paths.map((failedPath) => failedPath.path)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
-    const CONCURRENT_FILES = 5
-    for (let idx = 0; idx < validFiles.length; idx += CONCURRENT_FILES) {
-      const batch = validFiles.slice(idx, idx + CONCURRENT_FILES)
-      await Promise.all(
-        batch.map(([id, file]) => {
-          if (failedFolders.includes(getPathToUpload(file))) {
-            setUploadProgress((prev) =>
-              prev.map((f) => (f.id === id ? { ...f, error: new Error("Failed to create parent folder") } : f)),
-            )
-            return
-          }
-          return upload(id, file)
-        }),
-      )
-    }
+    const concurrency_limit = pLimit(10)
+    await Promise.all(
+      validFiles.map(([id, file]) => {
+        if (failedFolders.includes(getPathToUpload(file))) {
+          setUploadProgress((prev) =>
+            prev.map((f) => (f.id === id ? { ...f, error: new Error("Failed to create parent folder") } : f)),
+          )
+          return Promise.resolve()
+        }
+        return concurrency_limit(() => upload(id, file))
+      }),
+    )
 
     if (filesUploaded > 0) {
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
@@ -183,6 +181,25 @@ export function useFileOperations(path: string[], query: string = "") {
     }
   }
 
+  const handleMakeCopy = async (document_id: string, customName: string) => {
+    if (!document_id) {
+      toast.error("Document ID is not available")
+      return
+    }
+    try {
+      const requestBody = { new_name: customName }
+      await apiClient.post(`kb-document/${document_id}/copy`, {
+        json: requestBody,
+      })
+      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+
+      toast.success("File copied successfully")
+    } catch (error) {
+      console.error("Copy failed:", error)
+      toast.error("Failed to copy file")
+    }
+  }
+
   const resetFileProgress = () => {
     setUploadProgress([])
   }
@@ -193,5 +210,6 @@ export function useFileOperations(path: string[], query: string = "") {
     createFolder,
     handleFileUpload,
     handleDelete,
+    handleMakeCopy,
   }
 }

@@ -29,7 +29,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 
   const features = [
     {
-      title: "Draft a document",
+      title: "New document",
       description: "Create a document from scratch",
       icon: IconFileDescriptionFilled,
       onClick: () => openTab({ mode: "editor" }),

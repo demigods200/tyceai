@@ -13,7 +13,6 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
-import useWorkspace from "./use-workspace"
 
 export default function useDocument() {
   const { editor } = useCurrentEditor()
@@ -28,8 +27,8 @@ export default function useDocument() {
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
+  const setTabs = useTabStore((store) => store.setTabs)
   const currentTab = useTabStore((store) => store.currentTab)
-  const { openTab } = useWorkspace()
   const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
@@ -79,11 +78,7 @@ export default function useDocument() {
     if (isSaving) return
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
-
-    // lazy initialize document
-    if (!currentTab?.documentId) {
-      sessionStorage.setItem("initialSave", "true")
-    }
+    const saveInitiatedTabId = currentTab?.id // Capture the tab ID that started this save
 
     try {
       const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
@@ -97,26 +92,32 @@ export default function useDocument() {
         undefined,
         currentTab?.documentId || undefined,
         false,
-        abortController.current,
       )
-      // set metadata for documentId
-      queryClient.setQueryData(["metadata", currentTab?.id, metadata.id], () => metadata)
+
+      // User could have switched tabs while uploadToKnowledgeBase was in progress, so we need currentTab again
+      const { currentTab: nowCurrentTab, tabs } = useTabStore.getState()
+      queryClient.setQueryData(["metadata", saveInitiatedTabId, metadata.id], () => metadata)
+
       if (!currentTab?.documentId) {
         updateFileList(metadata)
       }
-      if (currentTab) {
+
+      // Only update metadata and URL if we're still on the tab that initiated save
+      if (nowCurrentTab?.id === saveInitiatedTabId) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
       } else {
-        openTab({ documentId: metadata.id })
+        // We switched tabs - update the specific tab that was being saved
+        const tabToUpdate = tabs.find((t) => t.id === saveInitiatedTabId)
+        if (tabToUpdate) {
+          setTabs(tabs.map((t) => (t.id === saveInitiatedTabId ? { ...t, documentId: metadata.id, metadata } : t)))
+        }
       }
       setLastSaved(0)
     } catch (error) {
-      setDocumentMeta(undefined, undefined)
-      console.log(error)
-      // Error handling is already done in the onError callback
+      console.error(error)
     }
     setIsSaving(false)
   }
@@ -132,28 +133,25 @@ export default function useDocument() {
       return setDocumentStatus({ status: "loaded" })
     }
 
-    let status: "opening" | "loading" = "opening"
-    if (sessionStorage.getItem("initialSave")) {
-      status = "loading"
-      sessionStorage.removeItem("initialSave")
-    }
-
     setDocumentStatus({
-      status,
-      message: `Opening Document`,
+      status: "loading",
+      message: "Loading Document...",
     })
+
+    // If we still don't have metadata, wait for metadata to load...
+    if (!currentTab.metadata) {
+      return
+    }
 
     let documentContent = ""
 
     try {
-      if (currentTab.metadata) {
-        const documentResponse = await ky(currentTab.metadata.url, { signal: abortController.current.signal })
+      const documentResponse = await ky(currentTab.metadata.url, { signal: abortController.current.signal })
 
-        if (documentResponse.ok) {
-          documentContent = await documentResponse.json()
-        }
-        setLastSaved(0)
+      if (documentResponse.ok) {
+        documentContent = await documentResponse.json()
       }
+      setLastSaved(0)
     } catch (error) {
       if (error === "editor destroyed") {
         return
@@ -168,16 +166,17 @@ export default function useDocument() {
       }
       setDocumentStatus({ status: "error", message })
       toast.error(message)
-    } finally {
-      // Always set content (either loaded or empty) and finish loading
-      if (editor) {
-        editor?.commands.setContent(documentContent, false)
-        editor?.view.updateState(EditorState.create(editor.state))
-      }
-
-      setDocumentStatus({ status: "loaded" })
-      updateFileList(currentTab.metadata)
+      return // Don't set content on error
     }
+
+    // Only set content if we successfully loaded it
+    if (editor) {
+      editor?.commands.setContent(documentContent, false)
+      editor?.view.updateState(EditorState.create(editor.state))
+    }
+
+    setDocumentStatus({ status: "loaded" })
+    updateFileList(currentTab.metadata)
   }
 
   async function runRename(tab: Tab, name: string) {
@@ -192,7 +191,7 @@ export default function useDocument() {
     setDocumentMeta(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
 
     try {
-      await renameDocumentService(tab.metadata.id, newVirtualPath, abortController.current)
+      await renameDocumentService(tab.metadata.id, newVirtualPath)
       setLastSaved(0)
 
       // No need to update search params since we're using document IDs
@@ -222,8 +221,8 @@ export default function useDocument() {
       const rawContent = editor?.getJSON()
       await saveDocument(JSON.stringify(rawContent), name)
     } catch (err) {
-      toast.error("There was an issue saving the document")
-      console.error("There was an issue saving the document:", err)
+      toast.error("There was an issue saving new document")
+      console.error("There was an issue saving new document:", err)
     }
   }
 
@@ -247,6 +246,12 @@ export default function useDocument() {
       return
     }
 
+    // Don't auto-save NEW blank documents
+    const isNewBlankDocument = !currentTab?.documentId && editor.isEmpty
+    if (isNewBlankDocument) {
+      return
+    }
+
     timeoutRef.current = setTimeout(() => {
       try {
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
@@ -261,9 +266,6 @@ export default function useDocument() {
         toast.error("Failed to prepare document for saving.")
       }
     }, 2000)
-    abortController.current.signal.addEventListener("abort", () => clearTimeout(timeoutRef.current ?? undefined), {
-      once: true,
-    })
   }
 
   function onEditorDestroy() {
@@ -278,11 +280,10 @@ export default function useDocument() {
     }
   }
 
-  async function initDocument() {
+  function attachEditorListeners() {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
-    await loadDocument()
     onEditorCreate({ editor })
     editor.on("create", onEditorCreate)
     editor.on("update", onEditorUpdate)
@@ -290,12 +291,14 @@ export default function useDocument() {
     document.addEventListener("onrenameend", renameDocument as unknown as EventListener)
   }
 
+  // Initialize editor listeners when tab changes (not when metadata loads)
+  // This effect sets up event listeners but doesn't load document content
   useEffect(() => {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
 
-    initDocument()
+    attachEditorListeners()
     const interval = setInterval(() => {
       setLastSaved((last) => last + 10)
     }, 10_000) // update every 10s
@@ -304,6 +307,15 @@ export default function useDocument() {
       clearInterval(interval)
     }
   }, [currentTab?.id])
+
+  // Load document content when tab or metadata changes
+  useEffect(() => {
+    if (!editor || !currentTab?.id) {
+      return
+    }
+
+    loadDocument()
+  }, [currentTab?.id, currentTab?.metadata?.id])
 
   return {
     documentId: currentTab?.documentId,
