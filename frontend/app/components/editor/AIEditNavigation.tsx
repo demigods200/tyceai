@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react"
 import { NodePos } from "@tiptap/core"
@@ -11,13 +11,23 @@ export default function AIEditNavigation() {
   const editor = useEditorStore(({ editor }) => editor)
   const [edits, setEdits] = useState<NodePos[]>([])
 
-  editor?.on("update", ({ editor }) => {
-    const edits = editor.$doc.querySelectorAll("AIEdit")
-    if (counter >= edits.length) {
+  useEffect(() => {
+    editor?.on("update", ({ editor }) => {
+      const edits = editor.$doc.querySelectorAll("AIEdit")
+      if (counter >= edits.length) {
+        setCounter(0)
+      }
+      setEdits(edits)
+    })
+    editor?.on("destroy", () => {
+      setEdits([])
       setCounter(0)
+    })
+    return () => {
+      editor?.off("update")
+      editor?.off("destroy")
     }
-    setEdits(edits)
-  })
+  }, [editor])
 
   function scrollToEdit(index: number) {
     const dom = document.getElementById(edits[index].attributes["data-ai-edit-id"])
