@@ -59,7 +59,12 @@ export const getAllowedExtensions = (folder: string) => {
   return S3FolderExtensions[folder] || []
 }
 
-export async function uploadToPresignedUrl(presignedUrl: string, file: File, onProgress: (progress: number) => void) {
+export async function uploadToPresignedUrl(
+  presignedUrl: string,
+  file: File,
+  contentType: string,
+  onProgress: (progress: number) => void,
+) {
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
@@ -83,7 +88,7 @@ export async function uploadToPresignedUrl(presignedUrl: string, file: File, onP
     })
 
     xhr.open("PUT", presignedUrl)
-    xhr.setRequestHeader("Content-Type", file.type)
+    xhr.setRequestHeader("Content-Type", contentType)
     xhr.send(file)
   })
 }
@@ -142,9 +147,8 @@ export async function uploadToKnowledgeBase(
   try {
     onProgress?.(file.name, { progress: 10, abortController, size: file.size })
     const { document_id, upload_url } = await getPresignedUploadUrl(path, file.name, contentType, documentId)
-
     onProgress?.(file.name, { progress: 20, abortController, size: file.size })
-    await uploadToPresignedUrl(upload_url, file, (progress) => {
+    await uploadToPresignedUrl(upload_url, file, contentType, (progress) => {
       // Map S3 upload progress (20-80%)
       const mappedProgress = 20 + progress * 0.6
       onProgress?.(file.name, { progress: mappedProgress, abortController, size: file.size })
