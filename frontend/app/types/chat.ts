@@ -30,6 +30,7 @@ export interface UserMessage extends BaseMessage {
   document_context?: string
   inline_context?: string
   search_filters?: Array<string>
+  toolset_choice?: AgentTool[]
   isStreaming?: boolean
 }
 

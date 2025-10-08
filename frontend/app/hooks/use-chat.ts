@@ -69,13 +69,7 @@ export function useChat() {
     controller.current.abort()
   }
 
-  const sendMessage = async (
-    chatId: string,
-    message: UserMessage,
-    mode: AgentMode,
-    toolChoices: Array<AgentTool>,
-    messageId?: string,
-  ) => {
+  const sendMessage = async (chatId: string, message: UserMessage, mode: AgentMode, messageId?: string) => {
     setLoading(true)
     controller.current = new AbortController()
 
@@ -112,7 +106,7 @@ export function useChat() {
 
     const url = new URL(`${import.meta.env.VITE_API_URL}/chat/${chatId}/send`)
     url.searchParams.set("mode", mode)
-    for (const choice of toolChoices) {
+    for (const choice of message.toolset_choice || []) {
       url.searchParams.append("toolset_choice", choice)
     }
 
