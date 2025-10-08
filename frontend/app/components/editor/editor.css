@@ -9,7 +9,8 @@
 .editor-ui {
   .ProseMirror {
     font-family: "Arial", Times, serif;
-    tab-size: 0.5in; /* default tab size of word */
+    tab-size: 0.5in;
+    /* default tab size of word */
 
     * {
       white-space-collapse: collapse;
@@ -170,6 +171,14 @@
       position: relative;
     }
   }
+}
+
+.ProseMirror-search-match {
+  @apply bg-yellow-200;
+}
+
+.ProseMirror-active-search-match {
+  @apply bg-yellow-500;
 }
 
 .__prosemirror-dev-tools__ {

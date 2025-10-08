@@ -16,6 +16,7 @@ import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import { ScrollArea } from "../ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 import EditorContextMenu from "./EditorContextMenu"
+import FindReplace from "./find-replace"
 import Ruler from "./Ruler"
 import tiptapExtensions from "./tiptapExtension"
 
@@ -102,6 +103,7 @@ export default function TiptapEditor({ children, className }: { children?: React
                   />
                 )}
               </EditorConsumer>
+              <FindReplace />
             </ScrollArea>
           </ContextMenuTrigger>
           {contextOpen && <EditorContextMenu />}

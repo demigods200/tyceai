@@ -226,7 +226,7 @@ export default function TopMenu() {
                 Select all <MenubarShortcut>⌘+A</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem disabled>
+              <MenubarItem onSelect={() => editor.commands.showSearch()}>
                 Find and replace <MenubarShortcut>⌘+F</MenubarShortcut>
               </MenubarItem>
             </MenubarContent>
