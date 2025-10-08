@@ -88,7 +88,6 @@ export default function MoveSelector({
 
       const destinationPathArray = variables.destinationFolder.split("/")
       queryClient.invalidateQueries({ queryKey: ["files", destinationPathArray] })
-      console.log(sourcePathArray, destinationPathArray)
 
       onMove(variables.destinationFolder)
       toast.success("File moved successfully")

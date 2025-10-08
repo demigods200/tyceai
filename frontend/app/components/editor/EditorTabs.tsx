@@ -189,7 +189,7 @@ export default function EditorTabs() {
         currentPath={copyDialogTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
         onPopoverClose={(documentId?: string) => {
           setCopyDialogTab(null)
-          openTab({ documentId })
+          documentId && openTab({ documentId })
         }}>
         <div />
       </CopyDialog>

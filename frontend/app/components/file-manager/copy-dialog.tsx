@@ -64,12 +64,9 @@ export default function CopyDialog({
 
   const { mutate: copyDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
-      if (documentId) {
-        const response = (await handleMakeCopy(documentId, name)) as DocumentMetadata
-        return response
-      }
+      return await handleMakeCopy(documentId!, name)
     },
-    onSuccess: async (data?: DocumentMetadata) => {
+    onSuccess: async (data: DocumentMetadata) => {
       const newId = data?.id as string | undefined
       setOpen(false)
       onPopoverClose(newId)

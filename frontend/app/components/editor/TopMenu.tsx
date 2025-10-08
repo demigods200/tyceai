@@ -374,7 +374,7 @@ export default function TopMenu() {
         currentName={fileName}
         currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
         onPopoverClose={(documentId?: string) => {
-          openTab({ documentId })
+          documentId && openTab({ documentId })
           setShowCopyDialog(false)
         }}>
         <div />
