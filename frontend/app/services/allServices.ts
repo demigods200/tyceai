@@ -130,27 +130,23 @@ export async function uploadToKnowledgeBase(
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document,
   createFolders: boolean = true,
-  abortController?: AbortController,
 ): Promise<DocumentMetadata> {
   const contentType = file.type || "application/octet-stream"
-  if (!abortController) {
-    abortController = new AbortController()
-  }
 
-  onProgress?.(file.name, { progress: 0, abortController, size: file.size, path: [path, file.name].join("/") })
+  onProgress?.(file.name, { progress: 0, size: file.size, path: [path, file.name].join("/") })
 
   try {
-    onProgress?.(file.name, { progress: 10, abortController, size: file.size })
+    onProgress?.(file.name, { progress: 10, size: file.size })
     const { document_id, upload_url } = await getPresignedUploadUrl(path, file.name, contentType, documentId)
 
-    onProgress?.(file.name, { progress: 20, abortController, size: file.size })
+    onProgress?.(file.name, { progress: 20, size: file.size })
     await uploadToPresignedUrl(upload_url, file, (progress) => {
       // Map S3 upload progress (20-80%)
       const mappedProgress = 20 + progress * 0.6
-      onProgress?.(file.name, { progress: mappedProgress, abortController, size: file.size })
+      onProgress?.(file.name, { progress: mappedProgress, size: file.size })
     })
 
-    onProgress?.(file.name, { progress: 90, abortController, size: file.size })
+    onProgress?.(file.name, { progress: 90, size: file.size })
     const document = await apiClient
       .post<DocumentMetadata>("kb-document/create-from-s3", {
         json: {
@@ -164,11 +160,11 @@ export async function uploadToKnowledgeBase(
       })
       .json()
 
-    onProgress?.(file.name, { progress: 100, abortController, size: file.size, path: document.virtualPath })
+    onProgress?.(file.name, { progress: 100, size: file.size, path: document.virtualPath })
     return document
   } catch (error) {
     if (error instanceof Error) {
-      onProgress?.(file.name, { error, abortController, size: file.size })
+      onProgress?.(file.name, { error, size: file.size })
     }
     throw error
   }
@@ -253,7 +249,6 @@ export function getDocument(documentId: string, options?: Options) {
 export async function renameDocument(
   documentId: string,
   newVirtualPath: string,
-  abortController?: AbortController,
 ): Promise<{
   document_id: string
   new_virtual_path: string
@@ -263,7 +258,6 @@ export async function renameDocument(
       document_id: documentId,
       new_virtual_path: newVirtualPath,
     },
-    signal: abortController?.signal,
   })
 
   if (response.status !== 200) {

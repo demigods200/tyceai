@@ -13,7 +13,6 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
-import useWorkspace from "./use-workspace"
 
 export default function useDocument() {
   const { editor } = useCurrentEditor()
@@ -93,7 +92,6 @@ export default function useDocument() {
         undefined,
         currentTab?.documentId || undefined,
         false,
-        abortController.current,
       )
 
       // User could have switched tabs while uploadToKnowledgeBase was in progress, so we need currentTab again
@@ -193,7 +191,7 @@ export default function useDocument() {
     setDocumentMeta(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
 
     try {
-      await renameDocumentService(tab.metadata.id, newVirtualPath, abortController.current)
+      await renameDocumentService(tab.metadata.id, newVirtualPath)
       setLastSaved(0)
 
       // No need to update search params since we're using document IDs
@@ -268,9 +266,6 @@ export default function useDocument() {
         toast.error("Failed to prepare document for saving.")
       }
     }, 2000)
-    abortController.current.signal.addEventListener("abort", () => clearTimeout(timeoutRef.current ?? undefined), {
-      once: true,
-    })
   }
 
   function onEditorDestroy() {
