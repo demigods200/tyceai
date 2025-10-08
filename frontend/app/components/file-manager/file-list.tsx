@@ -63,7 +63,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
 
   // Filter selected files when files list is updated
   useEffect(() => {
-    if (selection && setSelection && files.length > 0) {
+    if (selection && setSelection) {
       const availableDocumentIds = files.map((file) => file.documentId)
       const filteredSelection = selection.filter((documentId) => availableDocumentIds.includes(documentId))
 
