@@ -71,7 +71,7 @@ export default function EditorTabs() {
       }}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
-          const fileName = tab.metadata?.virtualPath?.split("/").at(-1) ?? "Loading..."
+          const fileName = tab.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"
 
           return (
             <ContextMenu key={tab.id}>

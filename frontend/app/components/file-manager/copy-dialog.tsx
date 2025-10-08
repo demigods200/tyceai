@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
+import type { DocumentMetadata } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -63,9 +64,12 @@ export default function CopyDialog({
 
   const { mutate: copyDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
-      if (documentId) return await handleMakeCopy(documentId, name)
+      if (documentId) {
+        const response = (await handleMakeCopy(documentId, name)) as DocumentMetadata
+        return response
+      }
     },
-    onSuccess: async (data: any) => {
+    onSuccess: async (data?: DocumentMetadata) => {
       const newId = data?.id as string | undefined
       setOpen(false)
       onPopoverClose(newId)
