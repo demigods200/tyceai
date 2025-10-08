@@ -14,7 +14,7 @@ export default function Component(props: NodeViewProps) {
           width: cmToPixels(pageWidth),
           overflowX: "clip",
           color: "black",
-          fontFamily: "Times New Roman",
+          fontFamily: "Arial",
           userSelect: "none",
         }}>
         <NodeViewContent
