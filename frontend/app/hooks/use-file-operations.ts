@@ -188,12 +188,13 @@ export function useFileOperations(path: string[], query: string = "") {
     }
     try {
       const requestBody = { new_name: customName }
-      await apiClient.post(`kb-document/${document_id}/copy`, {
+      const response = await apiClient.post(`kb-document/${document_id}/copy`, {
         json: requestBody,
       })
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
       toast.success("File copied successfully")
+      return response.json()
     } catch (error) {
       console.error("Copy failed:", error)
       toast.error("Failed to copy file")

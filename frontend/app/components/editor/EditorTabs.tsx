@@ -71,7 +71,7 @@ export default function EditorTabs() {
       }}>
       <TabsList className="flex gap-0 p-0 h-full max-w-[calc(100cqi_-_80px)] justify-start">
         {tabs.map((tab) => {
-          const fileName = tab.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"
+          const fileName = tab.metadata?.virtualPath?.split("/").at(-1) ?? "Loading..."
 
           return (
             <ContextMenu key={tab.id}>
@@ -187,7 +187,10 @@ export default function EditorTabs() {
         documentId={copyDialogTab?.documentId}
         currentName={copyDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}
         currentPath={copyDialogTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
-        onPopoverClose={() => setCopyDialogTab(null)}>
+        onPopoverClose={(documentId?: string) => {
+          setCopyDialogTab(null)
+          openTab({ documentId })
+        }}>
         <div />
       </CopyDialog>
       <MoveSelector

@@ -82,9 +82,13 @@ export default function MoveSelector({
       })
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ["files", sourcePath] })
-      const destinationPath = variables.destinationFolder.split("/")
-      queryClient.invalidateQueries({ queryKey: ["files", destinationPath] })
+      // Convert source path string to array for proper query key matching
+      const sourcePathArray = sourcePath.split("/").slice(0, -1)
+      queryClient.invalidateQueries({ queryKey: ["files", sourcePathArray] })
+
+      const destinationPathArray = variables.destinationFolder.split("/")
+      queryClient.invalidateQueries({ queryKey: ["files", destinationPathArray] })
+      console.log(sourcePathArray, destinationPathArray)
 
       onMove(variables.destinationFolder)
       toast.success("File moved successfully")
@@ -241,7 +245,7 @@ export default function MoveSelector({
             onClick={handleMove}
             disabled={isMoving} // Can move to current folder even if no subfolder is selected
           >
-            Move Here
+            Move
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -24,7 +24,7 @@ interface CopyDialogProps {
   currentName: string
   currentPath: string[]
   children: React.ReactNode
-  onPopoverClose: () => void
+  onPopoverClose: (newDocumentId?: string) => void
 }
 
 export default function CopyDialog({
@@ -63,11 +63,12 @@ export default function CopyDialog({
 
   const { mutate: copyDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
-      if (documentId) await handleMakeCopy(documentId, name)
+      if (documentId) return await handleMakeCopy(documentId, name)
     },
-    onSuccess: async () => {
+    onSuccess: async (data: any) => {
+      const newId = data?.id as string | undefined
       setOpen(false)
-      onPopoverClose()
+      onPopoverClose(newId)
     },
     onError: (error) => {
       console.error("Error copying:", error)
