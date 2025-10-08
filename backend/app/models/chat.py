@@ -41,8 +41,8 @@ class UserMessage(BaseModel):
     # === current document context ===
     inline_context: str | None = None
 
-    # === search filters ===
     search_filters: list[str] = Field(default_factory=list)
+    toolset_choice: list[Literal["search", "edit"]] = Field(default_factory=list)
 
 
 class AssistantMessage(BaseModel):
