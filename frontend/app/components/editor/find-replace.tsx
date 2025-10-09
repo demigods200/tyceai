@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
-import { Portal } from "@radix-ui/react-tooltip"
-import { IconChevronDown, IconChevronUp, IconDots, IconReplaceFilled, IconX } from "@tabler/icons-react"
+import { IconChevronDown, IconChevronUp, IconDots, IconX } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { ReplaceAllIcon, ReplaceIcon } from "lucide-react"
 import { getMatchHighlights } from "prosemirror-search"
@@ -55,6 +54,12 @@ export default function FindReplace() {
               autoFocus
               placeholder="Find in document"
               onChange={(e) => setSearch(e.currentTarget.value)}
+              onKeyUp={(e) => {
+                if (e.key === "Escape") {
+                  editor?.chain().focus().setSearchQuery({ search: "" }).hideSearch().run()
+                  setShowReplace(false)
+                }
+              }}
             />
             {total !== undefined && search !== "" && (
               <span className="text-xs text-neutral-500 tabular-nums select-none text-nowrap mt-0.5">
