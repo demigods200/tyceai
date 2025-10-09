@@ -1,7 +1,6 @@
-import { Fragment, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
-import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
 import { Portal } from "@radix-ui/react-portal"
 import {
@@ -47,7 +46,6 @@ export default function FileManager() {
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
-  const { openTab } = useWorkspace()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
     query ?? "",
@@ -64,6 +62,34 @@ export default function FileManager() {
   const [selection, setSelection] = useState<string[]>([])
   const [isSearching, setIsSearching] = useState(Boolean(query))
   const debouncedSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      // "Select all files" hotkey
+      if ((e.metaKey || e.ctrlKey) && e.key === "a") {
+        const activeElement = document.activeElement
+        if (activeElement && (activeElement.tagName === "INPUT" || activeElement.tagName === "TEXTAREA")) {
+          return
+        }
+        e.preventDefault()
+        const files = queryClient.getQueryData<Array<{ documentId: string }>>(["files", currentPath, query ?? ""])
+        if (files) {
+          setSelection(files.map((file) => file.documentId))
+        }
+      }
+
+      // Un-select all files
+      if (e.key === "Escape") {
+        if (selection.length > 0) {
+          e.preventDefault()
+          setSelection([])
+        }
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [query, currentPath, queryClient, selection])
 
   return (
     <div className="min-h-screen flex flex-col gap-8 p-6">
