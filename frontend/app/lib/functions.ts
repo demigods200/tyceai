@@ -21,3 +21,12 @@ export function debounce<T extends (...args: any) => any>(fn: T, delay: number) 
     }, delay)
   }
 }
+
+export function debouncePromise<T extends (...args: any[]) => Promise<any>>(fn: T, ms: number) {
+  let t: any
+  return (...args: Parameters<T>) =>
+    new Promise<Awaited<ReturnType<T>>>((resolve, reject) => {
+      clearTimeout(t)
+      t = setTimeout(() => fn(...args).then(resolve, reject), ms)
+    })
+}
