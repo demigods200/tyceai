@@ -90,7 +90,7 @@ export default function TiptapEditor({ children, className }: { children?: React
           <Toolbar />
           <Ruler />
         </div>
-        <ContextMenu onOpenChange={(open) => setTimeout(() => setContextOpen(open), 2)} modal>
+        <ContextMenu onOpenChange={setContextOpen} modal>
           <ContextMenuTrigger>
             <ScrollArea className="h-[calc(100dvh_-_146px)]">
               <EditorConsumer>
