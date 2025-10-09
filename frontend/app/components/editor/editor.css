@@ -170,15 +170,15 @@
       border-radius: 4px;
       position: relative;
     }
+
+    .ProseMirror-search-match {
+      background-color: #ffff00;
+    }
+
+    .ProseMirror-active-search-match {
+      background-color: #ffa500;
+    }
   }
-}
-
-.ProseMirror-search-match {
-  @apply bg-yellow-200;
-}
-
-.ProseMirror-active-search-match {
-  @apply bg-yellow-500;
 }
 
 .__prosemirror-dev-tools__ {
