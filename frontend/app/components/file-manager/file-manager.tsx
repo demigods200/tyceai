@@ -44,6 +44,7 @@ export default function FileManager() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get("q")
   currentPath.splice(0, 2, S3Folder.DOCUMENTS)
+  const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
   const { openTab } = useWorkspace()
@@ -125,7 +126,7 @@ export default function FileManager() {
               </Button>
             </Form>
           </div>
-          <Popover>
+          <Popover open={isUploadOpen} onOpenChange={setIsUploadOpen}>
             <PopoverTrigger asChild>
               <Button variant="outline" className="p-2 pl-3 gap-1 bg-[#F6F7F8] border-1 font-medium">
                 Upload
@@ -141,7 +142,10 @@ export default function FileManager() {
                   title=""
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], query ? [] : currentPath)}
+                  onChange={(e) => {
+                    handleFileUpload(e.target.files ?? [], query ? [] : currentPath)
+                    setIsUploadOpen(false)
+                  }}
                 />
                 <IconFolder />
                 Upload Folder
@@ -152,7 +156,10 @@ export default function FileManager() {
                   data-testid="upload-file"
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
-                  onChange={(e) => handleFileUpload(e.target.files ?? [], query ? [] : currentPath)}
+                  onChange={(e) => {
+                    handleFileUpload(e.target.files ?? [], query ? [] : currentPath)
+                    setIsUploadOpen(false)
+                  }}
                   multiple
                   accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
                 />
@@ -164,6 +171,7 @@ export default function FileManager() {
                 data-testid="upload-from-google-drive"
                 className="h-12 p-2 [&_svg]:size-6 w-full justify-start"
                 onClick={async () => {
+                  setIsUploadOpen(false)
                   if (token) {
                     setShowGoogleDrive(true)
                   } else {
