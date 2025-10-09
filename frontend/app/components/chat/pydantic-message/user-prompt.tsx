@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import ChatMarkdown from "../chat-markdown-old"
+import ChatMarkdown from "../chat-markdown"
 import type { UserPromptProps } from "./types"
 
 type Props = UserPromptProps

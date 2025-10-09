@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils"
-import ChatMarkdown from "../chat-markdown-old"
+import ChatMarkdown from "../chat-markdown"
 import SearchTool from "./tool-return/search-tool"
 import type { CommonProps, ModelMessage, TextPart } from "./types"
 
