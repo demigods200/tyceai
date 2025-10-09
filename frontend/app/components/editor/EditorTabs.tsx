@@ -187,7 +187,10 @@ export default function EditorTabs() {
         documentId={copyDialogTab?.documentId}
         currentName={copyDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}
         currentPath={copyDialogTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
-        onPopoverClose={() => setCopyDialogTab(null)}>
+        onPopoverClose={(documentId?: string) => {
+          setCopyDialogTab(null)
+          documentId && openTab({ documentId })
+        }}>
         <div />
       </CopyDialog>
       <MoveSelector

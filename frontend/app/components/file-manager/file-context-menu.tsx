@@ -48,7 +48,9 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
           sourceIsFolder={file.isFolder}
           sourcePath={file.path}
           sourceName={file.name}
-          onMove={closeContextMenu}>
+          onMove={(_) => {
+            closeContextMenu()
+          }}>
           <ContextMenuItem onSelect={(e) => e.preventDefault()}>
             <IconArrowForward />
             Move
