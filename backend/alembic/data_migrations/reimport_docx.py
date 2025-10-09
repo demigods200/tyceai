@@ -16,6 +16,9 @@ async def main():
         for doc in docs:
             if doc.original_file_key is None or doc.s3_key is None:
                 continue
+            time_diff = doc.created_at - doc.updated_at
+            if abs(time_diff.total_seconds()) > 2:
+                continue
             try:
                 obj = bucket.Object(doc.original_file_key)
                 body = obj.get()["Body"]
