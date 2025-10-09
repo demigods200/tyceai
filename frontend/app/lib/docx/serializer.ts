@@ -1,5 +1,6 @@
 import { getSchema } from "@tiptap/core"
-import { Node } from "@tiptap/pm/model"
+import { createColGroup } from "@tiptap/extension-table"
+import { DOMSerializer, Node } from "@tiptap/pm/model"
 import { Document, SectionType, Tab, type IBorderOptions, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultMarks,
@@ -36,7 +37,7 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
   const leftIndent = node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent ?? undefined
   const rightIndent = node.attrs.rightIndent ?? undefined
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
-  const fontSize = (node.attrs.fontSize as number) || 12
+  const fontSize: number = node.attrs.fontSize || defaultOptions.run?.size || 12
   let { lineSpacing, beforeSpacing, afterSpacing } = node.attrs
 
   if (node.type.name === "listItem" && firstLineIndent) {
@@ -57,7 +58,7 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
     run: {
       color: defaultOptions.run?.color ?? node.attrs.color,
       font: defaultOptions.run?.font ?? node.attrs.fontFamily,
-      size: defaultOptions.run?.size ?? fontSize * 2,
+      size: fontSize * 2,
     },
     spacing: {
       line: defaultOptions.spacing?.line ?? (lineSpacing ? ptToTwips(lineSpacing * 12) : undefined),
@@ -113,6 +114,7 @@ const nodeSerializer: NodeSerializer = {
       state.addRunOptions(state.nextParentParagraphOpts.run)
     }
     defaultNodes.heading(state, node, parent, index)
+    state.nextRunOpts = undefined
   },
   image(state, node) {
     if (node.attrs.src.startsWith("data:image/")) {
@@ -170,6 +172,11 @@ const nodeSerializer: NodeSerializer = {
   },
   horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {
+    const dom = DOMSerializer.renderSpec(document, createColGroup(node, 25).colgroup)
+    const columnWidths = Array.from((dom.dom as HTMLElement).children).map((child) =>
+      pxToTwips(parseInt((child as HTMLElement).style.width)),
+    )
+
     state.table(node, {
       getCellOptions(cell) {
         const color = cell.attrs.color || undefined
@@ -198,7 +205,7 @@ const nodeSerializer: NodeSerializer = {
           },
         }
       },
-      tableOptions: { width: { size: "100%" } },
+      tableOptions: { width: { size: columnWidths.reduce((acc, x) => acc + x, 0) }, columnWidths },
     })
   },
   AIEdit(_state, _node) {
