@@ -129,8 +129,18 @@ export default function FileManager() {
                 <Input
                   name="q"
                   defaultValue={query ?? ""}
-                  onBlur={() => setIsSearching(false)}
-                  onKeyDown={(e) => e.key === "Escape" && setIsSearching(false)}
+                  onBlur={(e) => {
+                    if (!e.currentTarget.value) {
+                      setIsSearching(false)
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      if (!e.currentTarget.value) {
+                        setIsSearching(false)
+                      }
+                    }
+                  }}
                   onChange={(e) => debouncedSetSearchParams({ q: e.currentTarget.value })}
                   className="focus:ring-0! focus:ring-offset-0!"
                   autoFocus
