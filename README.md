@@ -59,6 +59,7 @@ npm test -- --project=chromium # to run tests only on chromium
 npm test -- --headed # to run test with browser open
 npm test -- --ui # to open playwright ui that lets you run individual tests
 npm test -- --project=chromium --headed # to run test with chromium browser open
+npm test --project=auth-setup --project=kb-setup # Run only kb setup
 ```
 
 ## Backend API Tests
