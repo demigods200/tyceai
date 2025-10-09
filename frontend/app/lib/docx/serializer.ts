@@ -45,7 +45,8 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
   const leftIndent = node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent ?? undefined
   const rightIndent = node.attrs.rightIndent ?? undefined
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
-  const fontSize: number = node.attrs.fontSize || defaultOptions.run?.size || 12
+  const fontSize: number =
+    node.attrs.fontSize || (defaultOptions.run?.size && (defaultOptions.run.size as number) / 2) || 12
   let { lineSpacing, beforeSpacing, afterSpacing } = node.attrs
 
   if (node.type.name === "listItem" && firstLineIndent) {
