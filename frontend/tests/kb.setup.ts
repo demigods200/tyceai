@@ -5,10 +5,21 @@ import { expect, test as setup } from "@playwright/test"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 setup("Upload test files to Knowledge Base", async ({ page }) => {
-  setup.setTimeout(120_000)
+  setup.setTimeout(120_000) // to allow for uploads to complete
   await page.goto("/files")
 
   await page.waitForLoadState("networkidle")
+
+  // Wait for skeleton loaders to disappear
+  await page.waitForSelector(".animate-pulse", { state: "hidden", timeout: 5000 }).catch(() => null)
+
+  // If there are already files in KB, skip setup
+  const fileCount = await page.locator("[role='listitem'][aria-description]").count()
+  console.log("Number of files in KB:", fileCount)
+  if (fileCount > 0) {
+    console.log("Files already exist in KB, skipping setup!")
+    return
+  }
 
   // Upload a PDF file for testing
   await page.getByRole("button", { name: "Upload", exact: true }).click()
@@ -52,7 +63,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
   await page.getByTestId("home-button-in-breadcrumbs").click()
   await page.waitForURL((url) => url.pathname.includes("/files") && !url.pathname.includes("folder_to_test"))
 
-  // Upload additional test folders
+  // Upload multiple test folders
   const additionalFolders = ["many_pdfs", "deeply_nested", "Copy of folder_to_test"]
   for (const folderName of additionalFolders) {
     const folderPath = path.join(__dirname, "files", folderName)

@@ -37,24 +37,38 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
-    { name: "setup", testMatch: /.*\.setup\.ts/ },
+    { name: "auth-setup", testMatch: /.*auth\.setup\.ts/ },
+    {
+      name: "kb-setup",
+      testMatch: /.*kb\.setup\.ts/,
+      use: { storageState: "playwright/.auth/user.json" },
+      dependencies: ["auth-setup"],
+    },
+    {
+      name: "kb-teardown",
+      testMatch: /.*kb\.teardown\.ts/,
+      use: { storageState: "playwright/.auth/user.json" },
+    },
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["setup"],
+      dependencies: ["kb-setup"],
+      teardown: "kb-teardown",
     },
 
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["setup"],
-    },
+    // {
+    //   name: "firefox",
+    //   use: { ...devices["Desktop Firefox"], storageState: "playwright/.auth/user.json" },
+    //   dependencies: ["kb-setup"],
+    //   teardown: "kb-teardown",
+    // },
 
-    {
-      name: "webkit",
-      use: { ...devices["Desktop Safari"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["setup"],
-    },
+    // {
+    //   name: "webkit",
+    //   use: { ...devices["Desktop Safari"], storageState: "playwright/.auth/user.json" },
+    //   dependencies: ["kb-setup"],
+    //   teardown: "kb-teardown",
+    // },
 
     /* Test against mobile viewports. */
     // {

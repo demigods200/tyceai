@@ -8,7 +8,7 @@
 First follow this README.md and then the README.md in each child folders like `/backend`. Note some things in READMEs can be out of date.
 
 1. Install pre-commit package `brew install pre-commit` and then install hooks in the repository `pre-commit install`
-1. Install `git-lfs`: `brew install git-lfs` (and run `git lfs install --skip-repo` in the repo, --skip-repo to skip installing pre-push hook which conflicts with pre-commit hooks)
+1. Install `git-lfs`: `brew install git-lfs` (and run `git lfs install --skip-repo` in the repo, --skip-repo to skip installing pre-push hook which conflicts with pre-commit existing hooks like `check-added-large-files`)
 1. Install Cursor and modify .cursorrules file and any Cursor's settings.
 1. Install relevant VSCode extensions from `.vscode/extensions.json`
 1. Clone this repo with `git clone`
