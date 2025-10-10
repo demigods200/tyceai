@@ -13,7 +13,6 @@ import { toast } from "sonner"
 
 import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
-import useWorkspace from "./use-workspace"
 
 export default function useDocument() {
   const { editor } = useCurrentEditor()
@@ -28,8 +27,8 @@ export default function useDocument() {
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
+  const setTabs = useTabStore((store) => store.setTabs)
   const currentTab = useTabStore((store) => store.currentTab)
-  const { openTab } = useWorkspace()
   const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
@@ -79,6 +78,7 @@ export default function useDocument() {
     if (isSaving) return
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
+    const saveInitiatedTabId = currentTab?.id // Capture the tab ID that started this save
 
     try {
       const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
@@ -92,26 +92,32 @@ export default function useDocument() {
         undefined,
         currentTab?.documentId || undefined,
         false,
-        abortController.current,
       )
-      // set metadata for documentId
-      queryClient.setQueryData(["metadata", currentTab?.id, metadata.id], () => metadata)
+
+      // User could have switched tabs while uploadToKnowledgeBase was in progress, so we need currentTab again
+      const { currentTab: nowCurrentTab, tabs } = useTabStore.getState()
+      queryClient.setQueryData(["metadata", saveInitiatedTabId, metadata.id], () => metadata)
+
       if (!currentTab?.documentId) {
         updateFileList(metadata)
       }
-      if (currentTab) {
+
+      // Only update metadata and URL if we're still on the tab that initiated save
+      if (nowCurrentTab?.id === saveInitiatedTabId) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
       } else {
-        openTab({ documentId: metadata.id })
+        // We switched tabs - update the specific tab that was being saved
+        const tabToUpdate = tabs.find((t) => t.id === saveInitiatedTabId)
+        if (tabToUpdate) {
+          setTabs(tabs.map((t) => (t.id === saveInitiatedTabId ? { ...t, documentId: metadata.id, metadata } : t)))
+        }
       }
       setLastSaved(0)
     } catch (error) {
-      setDocumentMeta(undefined, undefined)
-      console.log(error)
-      // Error handling is already done in the onError callback
+      console.error(error)
     }
     setIsSaving(false)
   }
@@ -185,7 +191,7 @@ export default function useDocument() {
     setDocumentMeta(tab.metadata.id, { ...metadata, virtualPath: newVirtualPath })
 
     try {
-      await renameDocumentService(tab.metadata.id, newVirtualPath, abortController.current)
+      await renameDocumentService(tab.metadata.id, newVirtualPath)
       setLastSaved(0)
 
       // No need to update search params since we're using document IDs
@@ -215,8 +221,8 @@ export default function useDocument() {
       const rawContent = editor?.getJSON()
       await saveDocument(JSON.stringify(rawContent), name)
     } catch (err) {
-      toast.error("There was an issue saving the document")
-      console.error("There was an issue saving the document:", err)
+      toast.error("There was an issue saving new document")
+      console.error("There was an issue saving new document:", err)
     }
   }
 
@@ -260,9 +266,6 @@ export default function useDocument() {
         toast.error("Failed to prepare document for saving.")
       }
     }, 2000)
-    abortController.current.signal.addEventListener("abort", () => clearTimeout(timeoutRef.current ?? undefined), {
-      once: true,
-    })
   }
 
   function onEditorDestroy() {

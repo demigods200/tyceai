@@ -26,7 +26,9 @@ import {
   IconUpload,
 } from "@tabler/icons-react"
 import { isServer } from "@tanstack/react-query"
+import DOMPurify from "dompurify"
 import ky from "ky"
+import { marked } from "marked"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -114,7 +116,8 @@ export default function ComposeMessage(props: Props) {
   const handleUserPromptPart = (messageProps: UserPromptProps) => {
     if (messageProps) {
       // Pre-fill the compose message with the content to edit
-      setMessage(messageProps.content)
+      const html = marked(messageProps.content, { async: false })
+      setMessage(DOMPurify.sanitize(html))
       setTools(messageProps.toolset_choice || [])
       if (messageProps.search_filters?.length !== 0) {
         setSearchPaths(messageProps.search_filters || [])
@@ -297,8 +300,9 @@ export default function ComposeMessage(props: Props) {
     }
 
     payload.search_filters = args.searchPaths
+    payload.toolset_choice = args.tools
 
-    props.sendMessage?.(chatId, payload, mode, args.tools, editMessage?.id)
+    props.sendMessage?.(chatId, payload, mode, editMessage?.id)
     setMessage("")
     setEditMessage(null)
     setAttachments([])

@@ -211,9 +211,6 @@ async def send_message(
     current_user: SupabaseUser,
     credit_used_id: CreditUsedLogger,
     mode: Literal["agent", "manual"] = "manual",
-    toolset_choice: Annotated[
-        list[Literal["search", "edit"]], Query(alias="toolset_choice", default_factory=list)
-    ] = [],
 ) -> StreamingResponse:
     if mode == "agent":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Agent mode is not supported.")
@@ -234,7 +231,7 @@ async def send_message(
 
     message_history = chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)
-    user_message = chat_service.prepare_user_message(chat_request, context, toolset_choice)
+    user_message = chat_service.prepare_user_message(chat_request, context, chat_request.toolset_choice)
 
     document_context = chat_request.document_context
     document_id = chat_request.document_id
@@ -253,7 +250,7 @@ async def send_message(
                 document_path=document_path,
                 document=html.fromstring(chat_request.document_context) if chat_request.document_context else None,
                 mode=mode,
-                toolset_choice=toolset_choice,
+                toolset_choice=chat_request.toolset_choice,
                 search_filters=chat_request.search_filters,
             )
             # providing model here with fresh client to fix "Event loop is closed" error
@@ -287,7 +284,7 @@ async def send_message(
                             inline_context=inline_context,
                             attachments=chat_request.attachments,
                             attachments_processed=chat_request.attachments_processed,
-                            toolset_choice=toolset_choice,
+                            toolset_choice=chat_request.toolset_choice,
                             search_filters=chat_request.search_filters,
                         )
                         async with get_db_session() as msg_session:

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
+import type { DocumentMetadata } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconLoader2 } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
@@ -24,7 +25,7 @@ interface CopyDialogProps {
   currentName: string
   currentPath: string[]
   children: React.ReactNode
-  onPopoverClose: () => void
+  onPopoverClose: (newDocumentId?: string) => void
 }
 
 export default function CopyDialog({
@@ -63,11 +64,12 @@ export default function CopyDialog({
 
   const { mutate: copyDocument, isPending } = useMutation({
     mutationFn: async (name: string) => {
-      if (documentId) await handleMakeCopy(documentId, name)
+      return await handleMakeCopy(documentId!, name)
     },
-    onSuccess: async () => {
+    onSuccess: async (data: DocumentMetadata) => {
+      const newId = data?.id as string | undefined
       setOpen(false)
-      onPopoverClose()
+      onPopoverClose(newId)
     },
     onError: (error) => {
       console.error("Error copying:", error)
