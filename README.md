@@ -8,8 +8,11 @@
 First follow this README.md and then the README.md in each child folders like `/backend`. Note some things in READMEs can be out of date.
 
 1. Install pre-commit package `brew install pre-commit` and then install hooks in the repository `pre-commit install`
+1. Install `git-lfs`: `brew install git-lfs` (and run `git lfs install --skip-repo` in the repo, --skip-repo to skip installing pre-push hook which conflicts with pre-commit existing hooks like `check-added-large-files`)
 1. Install Cursor and modify .cursorrules file and any Cursor's settings.
 1. Install relevant VSCode extensions from `.vscode/extensions.json`
+1. Clone this repo with `git clone`
+
 
 ## Run Dev Server
 
@@ -56,6 +59,7 @@ npm test -- --project=chromium # to run tests only on chromium
 npm test -- --headed # to run test with browser open
 npm test -- --ui # to open playwright ui that lets you run individual tests
 npm test -- --project=chromium --headed # to run test with chromium browser open
+npm test --project=auth-setup --project=kb-setup # Run only kb setup
 ```
 
 ## Backend API Tests

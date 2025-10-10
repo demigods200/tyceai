@@ -16,6 +16,10 @@ setup("Login", async ({ page }) => {
   await page.getByRole("textbox", { name: "Password" }).click()
   await page.getByRole("textbox", { name: "Password" }).fill(process.env.TEST_USER_PASSWORD as string)
   await page.getByRole("button", { name: "Sign in", exact: true }).click()
-  await page.waitForURL("/")
+
+  // Wait for successful redirect to home page
+  await page.waitForURL("/", { timeout: 5000 })
+  await page.waitForLoadState("networkidle")
+
   await page.context().storageState({ path: authFile })
 })

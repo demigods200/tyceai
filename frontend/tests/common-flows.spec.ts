@@ -43,26 +43,13 @@ test("fill up order form using meeting notes and prep", async ({ page }) => {
   await page.waitForURL((url) => url.searchParams.has("documentId"))
 })
 
-test("upload files to KB and attach from KB in chat", async ({ page }) => {
-  await page.goto("/files")
+test("attach files from KB in chat", async ({ page }) => {
+  await page.goto("/workspace?mode=chat")
 
-  await page.getByRole("button", { name: "Upload" }).click()
-  await page.getByTestId("upload-folder").waitFor({ state: "attached" })
-  await page.getByTestId("upload-folder").setInputFiles(path.join(__dirname, "files/folder_to_test"))
-  const item = page
-    .getByRole("listitem")
-    .filter({ hasText: /^folder_to_test$/ })
-    .first()
-  await expect(item).toBeVisible()
-
-  await page.locator("body").hover({ position: { x: 10, y: 10 } })
-  await page.getByTestId("new-button-in-sidebar").click()
-  await page.getByTestId("new-chat-button-in-sidebar").click()
-  await page.waitForURL((url) => url.pathname === "/workspace" && !url.searchParams.has("chatId"))
   await page.getByRole("button", { name: "Add" }).click()
   await page.getByTestId("upload-from-kb-button-in-compose-message").click()
 
-  await page.getByText("folder_to_test").first().dblclick()
+  await page.getByText("folder_to_test", { exact: true }).first().dblclick()
   await page.getByTestId("kb-selector-file-item").filter({ hasText: "Meeting Notes.tc" }).first().click()
   await page
     .getByTestId("kb-selector-file-item")
@@ -81,7 +68,7 @@ test("upload files to KB and attach from KB in chat", async ({ page }) => {
   await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
 })
 
-// NOTE: this test depends on the "upload files to KB and attach from KB in chat" test
+// NOTE: this test depends on KB setup having folder_to_test uploaded
 test("search from home page", async ({ page }) => {
   await page.goto("/")
   await page.locator("#rich-compose").fill("Do we have any contracts?")
