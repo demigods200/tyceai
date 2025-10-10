@@ -1,6 +1,15 @@
 import { getSchema } from "@tiptap/core"
-import { Node } from "@tiptap/pm/model"
-import { Document, SectionType, Tab, type IBorderOptions, type IParagraphOptions, type IRunOptions } from "docx"
+import { createColGroup } from "@tiptap/extension-table"
+import { DOMSerializer, Node } from "@tiptap/pm/model"
+import {
+  Document,
+  SectionType,
+  Tab,
+  TextRun,
+  type IBorderOptions,
+  type IParagraphOptions,
+  type IRunOptions,
+} from "docx"
 import {
   defaultMarks,
   defaultNodes,
@@ -36,7 +45,8 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
   const leftIndent = node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent ?? undefined
   const rightIndent = node.attrs.rightIndent ?? undefined
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
-  const fontSize = (node.attrs.fontSize as number) || 12
+  const fontSize: number =
+    node.attrs.fontSize || (defaultOptions.run?.size && (defaultOptions.run.size as number) / 2) || 12
   let { lineSpacing, beforeSpacing, afterSpacing } = node.attrs
 
   if (node.type.name === "listItem" && firstLineIndent) {
@@ -53,20 +63,20 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
 
   return {
     numbering: defaultOptions.numbering,
-    alignment: defaultOptions.alignment ?? textAlign,
+    alignment: textAlign ?? defaultOptions.alignment,
     run: {
-      color: defaultOptions.run?.color ?? node.attrs.color,
-      font: defaultOptions.run?.font ?? node.attrs.fontFamily,
-      size: defaultOptions.run?.size ?? fontSize * 2,
+      color: node.attrs.color ?? defaultOptions.run?.color,
+      font: node.attrs.fontFamily ?? defaultOptions.run?.font,
+      size: fontSize * 2,
     },
     spacing: {
-      line: defaultOptions.spacing?.line ?? (lineSpacing ? ptToTwips(lineSpacing * 12) : undefined),
-      before: defaultOptions.spacing?.before ?? (beforeSpacing ? ptToTwips(beforeSpacing) : undefined),
-      after: defaultOptions.spacing?.after ?? (afterSpacing ? ptToTwips(afterSpacing) : undefined),
+      line: (lineSpacing ? ptToTwips(lineSpacing * 12) : undefined) ?? defaultOptions.spacing?.line,
+      before: (beforeSpacing ? ptToTwips(beforeSpacing) : undefined) ?? defaultOptions.spacing?.before,
+      after: (afterSpacing ? ptToTwips(afterSpacing) : undefined) ?? defaultOptions.spacing?.after,
     },
     indent: {
-      left: defaultOptions.indent?.left ?? (leftIndent && ptToTwips(leftIndent)),
-      right: defaultOptions.indent?.right ?? (rightIndent && ptToTwips(rightIndent)),
+      left: (leftIndent && ptToTwips(leftIndent)) ?? defaultOptions.indent?.left,
+      right: (rightIndent && ptToTwips(rightIndent)) ?? defaultOptions.indent?.right,
       firstLine: defaultOptions.indent?.firstLine,
       hanging: defaultOptions.indent?.hanging,
       ...(firstLineIndent &&
@@ -113,6 +123,7 @@ const nodeSerializer: NodeSerializer = {
       state.addRunOptions(state.nextParentParagraphOpts.run)
     }
     defaultNodes.heading(state, node, parent, index)
+    state.nextRunOpts = undefined
   },
   image(state, node) {
     if (node.attrs.src.startsWith("data:image/")) {
@@ -164,12 +175,21 @@ const nodeSerializer: NodeSerializer = {
     state.addParagraphOptions(getParagraphOptions(node, parent, state.nextParentParagraphOpts))
     defaultNodes.list_item(state, node, parent, index)
   },
-  hardBreak: (state, _node, parent) => {
+  hardBreak: (state, _node, parent, index) => {
+    if (parent.children.length > 1 && index === parent.children.length - 1) {
+      state.current.push(new TextRun({ break: (state.nextRunOpts?.break ?? 0) + 1 }))
+      return
+    }
     const opts = getParagraphOptions(parent, parent, state.nextParentParagraphOpts)
     state.addRunOptions({ break: (state.nextRunOpts?.break ?? 0) + 1, ...opts?.run })
   },
   horizontalRule: defaultNodes.horizontal_rule,
   table(state, node) {
+    const dom = DOMSerializer.renderSpec(document, createColGroup(node, 25).colgroup)
+    const columnWidths = Array.from((dom.dom as HTMLElement).children).map((child) =>
+      pxToTwips(parseInt((child as HTMLElement).style.width)),
+    )
+
     state.table(node, {
       getCellOptions(cell) {
         const color = cell.attrs.color || undefined
@@ -198,7 +218,7 @@ const nodeSerializer: NodeSerializer = {
           },
         }
       },
-      tableOptions: { width: { size: "100%" } },
+      tableOptions: { width: { size: columnWidths.reduce((acc, x) => acc + x, 0) }, columnWidths },
     })
   },
   AIEdit(_state, _node) {

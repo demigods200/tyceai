@@ -96,7 +96,7 @@ export default function FontFamily() {
         editor.getAttributes("paragraph")?.fontFamily ||
         editor.getAttributes("heading")?.fontFamily ||
         editor.getAttributes("listItem")?.fontFamily ||
-        "Times New Roman"
+        "Arial"
       // trim '"' from both sides
       let start = 0,
         end = undefined
