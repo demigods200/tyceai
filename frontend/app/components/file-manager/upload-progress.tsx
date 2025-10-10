@@ -244,7 +244,11 @@ export default function UploadProgress({
             </Button>
           </DialogTrigger>
           <CancelUploadDialog uploadingFiles={uploadingFiles} resetUploadProgress={resetUploadProgress}>
-            <Button className="size-8 [&_svg]:size-6 px-0" variant="ghost" size="icon">
+            <Button
+              data-testid="cancel-upload-progress"
+              className="size-8 [&_svg]:size-6 px-0"
+              variant="ghost"
+              size="icon">
               <IconX />
             </Button>
           </CancelUploadDialog>

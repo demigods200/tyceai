@@ -93,5 +93,8 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
   await page.waitForTimeout(500)
   await expect(page.locator("text=/Uploaded \\d+ items?/")).toBeVisible()
 
+  // Close upload-progress
+  await page.getByTestId("cancel-upload-progress").click()
+
   console.log("All folders uploaded successfully")
 })

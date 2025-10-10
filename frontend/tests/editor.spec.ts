@@ -89,7 +89,7 @@ test.describe("editor tabs", () => {
     await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
 
     // Check that both original and copy exist
-    await expect(page.getByTitle("New Document.tc")).toBeVisible()
+    await expect(page.getByTitle("New Document.tc").first()).toBeVisible() // first() but there can be many...
     await expect(page.getByTitle("My Custom Copy.tc")).toBeVisible()
 
     // Clean up: delete the original copied file

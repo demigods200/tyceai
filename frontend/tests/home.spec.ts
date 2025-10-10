@@ -25,7 +25,7 @@ test.describe("home", () => {
     // Take screenshot of initial home page
     await expect(page).toHaveScreenshot("2-1-home-page-initial.png")
 
-    await page.getByRole("button", { name: "Draft a document Create a" }).click()
+    await page.getByRole("button", { name: "New document Create a" }).click()
     await page.waitForURL("/workspace?mode=editor")
     await page.locator("#tiptap-editor").waitFor()
 

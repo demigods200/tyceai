@@ -45,15 +45,23 @@ export default defineConfig({
       dependencies: ["auth-setup"],
     },
     {
+      name: "chromium",
+      testIgnore: /.*files\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
+      dependencies: ["kb-setup"],
+    },
+    // we run file-operations at the end of all tests as they modify the state of the KB and can break other tests
+    {
+      name: "file-operations",
+      testMatch: /.*files\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
+      dependencies: ["chromium"],
+      teardown: "kb-teardown",
+    },
+    {
       name: "kb-teardown",
       testMatch: /.*kb\.teardown\.ts/,
       use: { storageState: "playwright/.auth/user.json" },
-    },
-    {
-      name: "chromium",
-      use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["kb-setup"],
-      teardown: "kb-teardown",
     },
 
     // {

@@ -18,6 +18,9 @@ test.describe("files", () => {
       .filter({ hasText: /^folder_to_test$/ })
       .first()
     await expect(item).toBeVisible()
+    // Wait for upload to complete and close the progress indicator because it can cover clicks in other tests
+    await page.getByText(/Uploaded \d+ item/).waitFor({ state: "visible" })
+    await page.getByTestId("cancel-upload-progress").click()
     await item.dblclick()
     await page.waitForURL((url) => url.pathname.includes("files/folder_to_test"))
     const itemInFolder = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
@@ -64,7 +67,10 @@ test.describe("files", () => {
   test("new document", async ({ page }) => {
     await page.getByTestId("new-file-button").click()
     await page.getByRole("button", { name: "New Document" }).click()
-    const newDocuments = page.getByRole("listitem").filter({ hasText: "New Document.tc" })
+    const newDocuments = page
+      .getByRole("listitem")
+      .filter({ hasText: "New Document.tc" })
+      .filter({ hasText: /seconds ago/ })
     await expect(newDocuments).toHaveCount(1)
     const item = newDocuments.first()
     await expect(item).toBeVisible()
@@ -78,9 +84,6 @@ test.describe("files", () => {
   })
 
   test("rename", async ({ page }) => {
-    await page.getByRole("button", { name: "Upload" }).click()
-    await page.getByTestId("upload-file").waitFor({ state: "attached" })
-    await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/folder_to_test/Contract.pdf"))
     const item = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
     await expect(item).toBeVisible()
     await item.getByTestId("file-options").click()
@@ -164,7 +167,7 @@ test.describe("files", () => {
     await expect(page.getByRole("dialog")).not.toBeVisible()
 
     // Check that both original and copy exist
-    await expect(page.getByTitle("Contract.pdf")).toBeVisible()
+    await expect(page.getByTitle("Contract.pdf").first()).toBeVisible() // first() but can be few "Contract.pdf"s
     await expect(page.getByTitle("Contract Copy Test.pdf")).toBeVisible()
 
     // Clean up: delete both files
