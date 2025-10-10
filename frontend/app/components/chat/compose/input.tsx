@@ -42,15 +42,14 @@ type Props = {
   onValueChange: (value: string) => void
   placeholder?: string
   onKeyDown?: (e: KeyboardEvent) => void
-  handleMention?: (kind: string, data: string) => void
+  setMentions?: (mentions: MentionItem[]) => void
 }
 
-export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder }: Props) {
+export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder, setMentions }: Props) {
   const { openTab } = useWorkspace()
   const isMentionOpenRef = useRef(false)
-  // Mention extension with Suggestion
+  const currentItemsRef = useRef<MentionItem[]>([])
   const MentionExt = Mention.extend({
-    // Higher priority so its keymap beats your Enter override
     priority: 300,
     addAttributes() {
       return {
@@ -69,12 +68,15 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         try {
           const results = await debouncedFetchMentionItems(q)
           // Force the popup to open even if backend returns nothing
-          return results.length
+          currentItemsRef.current = results.length
             ? results
-            : [{ id: "__hint__", label: "Type to search documents...", path: "", isFolder: false }]
+            : [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
+          return currentItemsRef.current
         } catch (err) {
           // AbortError / debounced rejections / network issues
-          return [{ id: "__loading__", label: "Searching...", path: "", isFolder: false }]
+          return currentItemsRef.current.length > 0
+            ? currentItemsRef.current
+            : [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
         }
       },
 
@@ -245,7 +247,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       },
     },
   })
-  useMentions(editor, (mentions) => {})
+  useMentions(editor, (mentions) => setMentions?.(mentions))
 
   useEffect(() => {
     if (!editor) {

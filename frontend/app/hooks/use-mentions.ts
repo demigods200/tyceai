@@ -1,28 +1,16 @@
 import { useEffect, useRef } from "react"
 
+import type { MentionItem } from "@/components/chat/compose/suggestion-list"
 import { debounce } from "@/lib/functions"
 
-type MentionInfo = {
-  id: string
-  label?: string
-  path?: string
-  from: number
-  to: number
-  text: string
-}
-
-function collectMentions(doc: any): MentionInfo[] {
-  const out: MentionInfo[] = []
+function collectMentions(doc: any): MentionItem[] {
+  const out: MentionItem[] = []
   doc.descendants((node: any, pos: number) => {
     if (node.type?.name === "mention") {
-      const { id, label, path } = node.attrs ?? {}
+      const { id, label } = node.attrs ?? {}
       out.push({
         id,
         label,
-        path,
-        from: pos,
-        to: pos + node.nodeSize,
-        text: "@" + (label ?? path ?? id ?? ""),
       })
     }
     return true
@@ -30,19 +18,17 @@ function collectMentions(doc: any): MentionInfo[] {
   return out
 }
 
-function mentionsSignature(mentions: MentionInfo[]) {
-  // positions change a lot; compare only attrs
+function mentionsSignature(mentions: MentionItem[]) {
   return JSON.stringify(mentions.map((m) => ({ id: m.id, label: m.label, path: m.path })))
 }
 
-/** Fires `onMentionsChange(mentions)` ONLY when mentions set changes. */
 export function useMentions(
   editor: any,
-  onMentionsChange: (mentions: MentionInfo[]) => void,
+  onMentionsChange: (mentions: MentionItem[]) => void,
   { debounceMs = 120, emitInitial = false }: { debounceMs?: number; emitInitial?: boolean } = {},
 ) {
   const lastSigRef = useRef<string>("")
-  const debouncedEmit = useRef(debounce((mentions: MentionInfo[]) => onMentionsChange(mentions), debounceMs)).current
+  const debouncedEmit = useRef(debounce((mentions: MentionItem[]) => onMentionsChange(mentions), debounceMs)).current
 
   useEffect(() => {
     if (!editor) return

@@ -28,7 +28,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     .sort((a, b) => Number(b.isFolder ?? false) - Number(a.isFolder ?? false))
 }
 
-const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 300)
+const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
 
 function SuggestionList({
   items,

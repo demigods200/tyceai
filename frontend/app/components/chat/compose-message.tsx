@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
@@ -50,6 +50,7 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
+import type { MentionItem } from "./compose/suggestion-list"
 import type { UserPromptProps } from "./pydantic-message/types"
 
 type Attachment = {
@@ -87,6 +88,61 @@ export default function ComposeMessage(props: Props) {
   const [tools, setTools] = useState<AgentTool[]>([])
   const [searchPaths, setSearchPaths] = useState<Array<string>>([])
   const token = useGoogleToken()
+
+  const mentions = useRef<MentionItem[]>([])
+  const setMentions = (newMentions: MentionItem[]) => {
+    const currentAttachments = useAttachmentStore.getState().attachments
+    const removedMentionIds = mentions.current.filter(
+      (mention) => !newMentions.some((newMention) => newMention.id === mention.id),
+    )
+
+    removedMentionIds.forEach((mentionId) => {
+      setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== mentionId.label))
+      mentions.current = mentions.current.filter((mention) => mention.label !== mentionId.label)
+    })
+
+    const addedDocumentIds = newMentions
+      .filter((mention) => {
+        if (mentions.current.some((m) => m.id === mention.id)) {
+          return false
+        }
+        // Check if attachment already exists using functional form
+        if (currentAttachments.some((att) => att.name === mention.label)) {
+          return false
+        }
+        return true
+      })
+      .map((mention) => {
+        mentions.current.push(mention)
+        return mention.id
+      })
+
+    downloadAndAttachFiles(addedDocumentIds)
+  }
+
+  const downloadAndAttachFiles = async (documentIds: string[]) => {
+    try {
+      // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
+      const metadataPromises = documentIds.map((documentId) => getDocument(documentId))
+      const documentsInfo = await Promise.all(metadataPromises)
+
+      // Show loading state immediately with real filenames
+      initAttachments(documentsInfo.map(({ id, virtualPath }) => virtualPath.split("/").pop() || `document-${id}`))
+
+      const filePromises = documentsInfo.map(async ({ id, url, virtualPath }) => {
+        const response = await ky(url)
+
+        const content = await response.blob()
+        const filename = virtualPath.split("/").pop() || `document-${id}`
+        return new File([content], filename, { type: content.type })
+      })
+      const files = await Promise.all(filePromises)
+
+      addAttachments(files)
+    } catch (error) {
+      console.error("Failed to download documents from knowledge base:", error)
+    }
+  }
 
   const navigate = useNavigate()
   const location = useLocation()
@@ -465,6 +521,7 @@ export default function ComposeMessage(props: Props) {
         value={message}
         onValueChange={setMessage}
         placeholder={props.placeholder}
+        setMentions={setMentions}
         onKeyDown={(e) => {
           if (!e.isTrusted) {
             return
@@ -735,30 +792,7 @@ export default function ComposeMessage(props: Props) {
             setSearchPaths(selectedFiles)
             return
           }
-          try {
-            // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
-            const metadataPromises = selectedFiles.map((documentId) => getDocument(documentId))
-            const documentsInfo = await Promise.all(metadataPromises)
-
-            // Show loading state immediately with real filenames
-            initAttachments(
-              documentsInfo.map(({ id, virtualPath }) => virtualPath.split("/").pop() || `document-${id}`),
-            )
-
-            const filePromises = documentsInfo.map(async ({ id, url, virtualPath }) => {
-              const response = await ky(url)
-
-              const content = await response.blob()
-              const filename = virtualPath.split("/").pop() || `document-${id}`
-              return new File([content], filename, { type: content.type })
-            })
-            const files = await Promise.all(filePromises)
-
-            addAttachments(files)
-          } catch (error) {
-            console.error("Failed to download documents from knowledge base:", error)
-            toast.error("Failed to download documents.")
-          }
+          downloadAndAttachFiles(selectedFiles)
         }}
       />
     </div>
