@@ -85,6 +85,8 @@ test.describe("editor tabs", () => {
     // Verify that the copied document exists in the file manager
     await page.getByRole("link", { name: "Documents" }).click()
     await page.waitForURL((url) => url.pathname.includes("/files"))
+    // Move cursor away from sidebar to avoid sidebar expansion
+    await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
 
     // Check that both original and copy exist
     await expect(page.getByTitle("New Document.tc")).toBeVisible()
@@ -140,19 +142,19 @@ test.describe("editor tabs", () => {
     await page.getByRole("menuitem", { name: "Move" }).click()
 
     // Verify move dialog opens
-    await expect(page.getByRole("button", { name: "Move Here" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Move" })).toBeVisible()
 
     // Select the folder and move
     const folderInDialog = page.getByLabel("Documents").getByText("EditorMoveTest")
     await expect(folderInDialog).toBeVisible()
     await folderInDialog.click()
-    await page.getByRole("button", { name: "Move Here" }).click()
+    await page.getByRole("button", { name: "Move" }).click()
 
     // Wait for success toast
     await expect(page.getByText("File moved successfully")).toBeVisible()
 
     // Verify dialog closes
-    await expect(page.getByRole("button", { name: "Move Here" })).not.toBeVisible()
+    await expect(page.getByRole("button", { name: "Move" })).not.toBeVisible()
 
     // Verify that the document is moved to the folder
     await page.getByRole("link", { name: "Documents" }).click()

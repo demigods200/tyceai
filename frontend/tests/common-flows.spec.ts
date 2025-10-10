@@ -49,7 +49,7 @@ test("attach files from KB in chat", async ({ page }) => {
   await page.getByRole("button", { name: "Add" }).click()
   await page.getByTestId("upload-from-kb-button-in-compose-message").click()
 
-  await page.getByText("folder_to_test").first().dblclick()
+  await page.getByText("folder_to_test", { exact: true }).first().dblclick()
   await page.getByTestId("kb-selector-file-item").filter({ hasText: "Meeting Notes.tc" }).first().click()
   await page
     .getByTestId("kb-selector-file-item")
