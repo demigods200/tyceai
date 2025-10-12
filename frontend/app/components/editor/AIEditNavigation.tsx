@@ -10,6 +10,7 @@ export default function AIEditNavigation() {
   const [counter, setCounter] = useState(0)
   const editor = useEditorStore(({ editor }) => editor)
   const [edits, setEdits] = useState<NodePos[]>([])
+  const documentStatus = useEditorStore(({ documentStatus }) => documentStatus)
 
   function cleanup() {
     setEdits([])
@@ -32,6 +33,13 @@ export default function AIEditNavigation() {
       editor?.off("destroy", cleanup)
     }
   }, [editor])
+
+  // on tab switch, loadDocument()'s setContent() doesn't emit update event, so we need to update manually
+  useEffect(() => {
+    if (documentStatus?.status === "loaded" && editor) {
+      update({ editor })
+    }
+  }, [documentStatus, editor])
 
   function scrollToEdit(index: number) {
     const dom = document.getElementById(edits[index].attributes["data-ai-edit-id"])
