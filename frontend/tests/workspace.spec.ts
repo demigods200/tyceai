@@ -76,7 +76,7 @@ test.describe("send chat message", () => {
     await page.getByRole("button", { name: "Add" }).click()
     await page.getByRole("button", { name: "Upload" }).click()
     await page.getByTestId("upload-from-computer").setInputFiles(path.join(__dirname, "files/Meeting Notes.docx"))
-    await expect(page.getByText("Meeting Notes.docx")).toBeVisible()
+    await expect(page.getByTestId("attachment-item").filter({ hasText: "Meeting Notes.docx" })).toBeVisible()
     await expect(page.getByTestId("attachment-item").first().locator("button").last()).toHaveAttribute(
       "data-status",
       "completed",
@@ -109,10 +109,14 @@ test.describe("send chat message", () => {
         path.join(__dirname, "files/Supplier Assurance Questionnaire.xlsx"),
         path.join(__dirname, "files/Tyce Pitch Deck - Feb 2025.pptx"),
       ])
-    await expect(page.getByRole("button", { name: "Contract.pdf" })).toBeVisible()
-    await expect(page.getByText("Meeting Notes.docx")).toBeVisible()
-    await expect(page.getByText("Supplier Assurance Questionnaire.xlsx")).toBeVisible()
-    await expect(page.getByText("Tyce Pitch Deck - Feb 2025.pptx")).toBeVisible()
+    await expect(page.getByTestId("attachment-item").filter({ hasText: "Contract.pdf" })).toBeVisible()
+    await expect(page.getByTestId("attachment-item").filter({ hasText: "Meeting Notes.docx" })).toBeVisible()
+    await expect(
+      page.getByTestId("attachment-item").filter({ hasText: "Supplier Assurance Questionnaire.xlsx" }),
+    ).toBeVisible()
+    await expect(
+      page.getByTestId("attachment-item").filter({ hasText: "Tyce Pitch Deck - Feb 2025.pptx" }),
+    ).toBeVisible()
     await expect(page.getByTestId("attachment-item").first().locator("button").last()).toHaveAttribute(
       "data-status",
       "completed",
@@ -178,6 +182,7 @@ test.describe("send chat message", () => {
 test.describe("generate (from chat)", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/workspace?mode=chat")
+    await page.waitForLoadState("networkidle")
   })
 
   test("6-accept-edits", async ({ page }) => {
