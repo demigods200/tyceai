@@ -251,6 +251,7 @@ test.describe("generate (from chat)", () => {
       await expect(page.getByTestId("edit-tool-message")).toHaveCount(idx + 1)
       await expect(page.getByTestId("edit-tool-apply").nth(idx)).toBeVisible()
       await page.getByTestId("edit-tool-apply").nth(idx).click()
+      await page.waitForURL((url) => url.searchParams.get("mode") === "both")
       await expect(page.getByTestId("edit-tool-preview")).toBeVisible()
       await page.getByTestId("edit-tool-preview").focus()
       await page.getByTestId("edit-tool-accept").click()

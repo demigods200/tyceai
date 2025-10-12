@@ -118,7 +118,7 @@ export function applyEditOperation(editor: Editor, operation: ChatEdit, tr: Tran
   if (!node_id) {
     console.error("Missing node_id for AI edit:", operation)
     toast.error("Edit Error", { description: "No target node ID provided." })
-    throw Error("Missing node_id for AI edit: " + operation)
+    return tr
   }
 
   // --- 2. Find Node by ID ---

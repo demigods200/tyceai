@@ -9,7 +9,6 @@ import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allService
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
-import { Portal } from "@radix-ui/react-tooltip"
 import {
   IconArrowForward,
   IconArrowUp,
@@ -323,14 +322,12 @@ export default function ComposeMessage(props: Props) {
                 Editing message
               </Button>
             </TooltipTrigger>
-            <Portal>
-              <TooltipContent className="max-w-xl editor-ui">
-                <div className="text-sm">
-                  <div className="font-medium mb-1">Original message:</div>
-                  <div className="text-gray-600">{editMessage?.content}</div>
-                </div>
-              </TooltipContent>
-            </Portal>
+            <TooltipContent className="max-w-xl editor-ui">
+              <div className="text-sm">
+                <div className="font-medium mb-1">Original message:</div>
+                <div className="text-gray-600">{editMessage?.content}</div>
+              </div>
+            </TooltipContent>
           </Tooltip>
           <Button
             size="icon"
@@ -356,11 +353,9 @@ export default function ComposeMessage(props: Props) {
                 Quote
               </Button>
             </TooltipTrigger>
-            <Portal>
-              <TooltipContent className="max-w-xl editor-ui">
-                <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
-              </TooltipContent>
-            </Portal>
+            <TooltipContent className="max-w-xl editor-ui">
+              <div className="ProseMirror" dangerouslySetInnerHTML={{ __html: inlineContext.context }} />
+            </TooltipContent>
           </Tooltip>
           <Button size="icon" variant="secondary" className="size-6" onClick={() => setInlineContext(undefined)}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
@@ -405,18 +400,16 @@ export default function ComposeMessage(props: Props) {
                   : `Searching in ${searchPaths.length} folders`}
               </Button>
             </TooltipTrigger>
-            <Portal>
-              <TooltipContent className="max-w-xs">
-                <div className="text-sm">
-                  <div className="font-medium mb-1">Search folders:</div>
-                  {searchPaths.map((path, index) => (
-                    <div key={index} className="text-xs text-gray-600">
-                      {path.startsWith("documents/") ? path.slice(10) : path}
-                    </div>
-                  ))}
-                </div>
-              </TooltipContent>
-            </Portal>
+            <TooltipContent className="max-w-xs">
+              <div className="text-sm">
+                <div className="font-medium mb-1">Search folders:</div>
+                {searchPaths.map((path, index) => (
+                  <div key={index} className="text-xs text-gray-600">
+                    {path.startsWith("documents/") ? path.slice(10) : path}
+                  </div>
+                ))}
+              </div>
+            </TooltipContent>
           </Tooltip>
 
           <Button
@@ -496,9 +489,7 @@ export default function ComposeMessage(props: Props) {
                   </Button>
                 </TooltipTrigger>
               </PopoverTrigger>
-              <Portal>
-                <TooltipContent side="top">Add</TooltipContent>
-              </Portal>
+              <TooltipContent side="top">Add</TooltipContent>
             </Tooltip>
             {isUploading ? (
               <PopoverContent className="p-1 rounded-xl w-max overflow-clip">
@@ -593,9 +584,7 @@ export default function ComposeMessage(props: Props) {
                 </Button>
               </div>
             </TooltipTrigger>
-            <Portal>
-              <TooltipContent side="top">Search</TooltipContent>
-            </Portal>
+            <TooltipContent side="top">Search</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -628,9 +617,7 @@ export default function ComposeMessage(props: Props) {
                 <span>Generate</span>
               </Button>
             </TooltipTrigger>
-            <Portal>
-              <TooltipContent side="top">Generate</TooltipContent>
-            </Portal>
+            <TooltipContent side="top">Generate</TooltipContent>
           </Tooltip>
         </TooltipProvider>
 
