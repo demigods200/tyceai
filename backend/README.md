@@ -9,7 +9,7 @@ This is the backend API for the Tyce project built with FastAPI.
 - Docker and Docker Compose
 
 ## Installation
-0. (ON MACOS ONLY!) install poppler for `pdf2image` package to run `sst dev` locally: `brew install poppler`
+0. (ON MACOS ONLY!) install poppler for `pdf2image` package to run `sst dev` locally: `brew install poppler`. Add the path to your poppler executable into the `.env` file `POPPLER_PATH`.
 1. Install uv (if not already installed) by following the instructions [here](https://github.com/astral-sh/uv#installation).
 2. Install sst `npm i sst`
 3. Install the dependencies:

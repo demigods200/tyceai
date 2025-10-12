@@ -53,13 +53,13 @@ test("attach files from KB in chat", async ({ page }) => {
   await page.getByTestId("kb-selector-file-item").filter({ hasText: "Meeting Notes.tc" }).first().click()
   await page
     .getByTestId("kb-selector-file-item")
-    .filter({ hasText: "Contract.pdf" })
+    .filter({ hasText: "Contract2.pdf" })
     .first()
     .click({ modifiers: ["ControlOrMeta"] })
   await page.getByRole("button", { name: "Select" }).click()
 
   await expect(page.getByTestId("attachment-item").filter({ hasText: "Meeting Notes.tc" })).toBeVisible()
-  await expect(page.getByTestId("attachment-item").filter({ hasText: "Contract.pdf" })).toBeVisible()
+  await expect(page.getByTestId("attachment-item").filter({ hasText: "Contract2.pdf" })).toBeVisible()
 
   await page.locator("#rich-compose").fill("Can you give a very short summary of these attachments in 1 sentence each?")
   await page.locator("#send-button").click()

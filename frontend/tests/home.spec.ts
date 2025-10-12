@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 test.describe("home", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/")
+    await page.waitForLoadState("networkidle")
   })
 
   test("1-chat", async ({ page }) => {
