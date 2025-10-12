@@ -23,7 +23,7 @@ test.describe("files", () => {
     await page.getByTestId("cancel-upload-progress").click()
     await item.dblclick()
     await page.waitForURL((url) => url.pathname.includes("files/folder_to_test"))
-    const itemInFolder = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
+    const itemInFolder = page.getByRole("listitem").filter({ hasText: "Contract2.pdf" }).first()
     await expect(itemInFolder).toBeVisible()
     const itemInFolder2 = page.getByRole("listitem").filter({ hasText: "Meeting Notes.tc" }).first()
     await expect(itemInFolder2).toBeVisible()
