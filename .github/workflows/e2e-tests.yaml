@@ -1,0 +1,176 @@
+name: E2E Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Environment to test"
+        type: choice
+        options:
+          - dev
+          - prod
+        required: true
+        default: 'dev'
+
+  push:
+    branches:
+      - dev
+      - main
+
+jobs:
+  # Only runs for automatic (push) triggers - waits for deployment
+  wait-for-deployment:
+    name: Wait for deployment to complete
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wait 10 minutes for DigitalOcean deployment
+        run: |
+          echo "Waiting 10 minutes for deployment to complete..."
+          sleep 600
+          echo "Wait complete, proceeding to tests"
+
+  e2e-tests:
+    name: Run E2E Tests
+    needs: [wait-for-deployment]
+    # Run if: manual trigger OR wait-for-deployment succeeded
+    if: always() && (github.event_name == 'workflow_dispatch' || needs.wait-for-deployment.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "lts/*"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Determine environment URL
+        id: set-env
+        run: |
+          # Manual trigger - use input
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ENV="${{ github.event.inputs.environment }}"
+          # Automatic trigger - determine from branch
+          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            ENV="prod"
+          else
+            ENV="dev"
+          fi
+
+          # Set URL based on environment
+          if [ "$ENV" = "prod" ]; then
+            echo "BASE_URL=https://app.tyce.ai" >> $GITHUB_ENV
+            echo "ENVIRONMENT=prod" >> $GITHUB_ENV
+          else
+            echo "BASE_URL=https://dev.tyce.ai" >> $GITHUB_ENV
+            echo "ENVIRONMENT=dev" >> $GITHUB_ENV
+          fi
+
+          echo "Testing against: $ENV environment"
+
+      - name: Wait for environment to be ready
+        run: |
+          echo "Checking if ${{ env.BASE_URL }} is accessible..."
+          MAX_ATTEMPTS=3
+          ATTEMPT=0
+
+          until curl -f -s -o /dev/null -w "%{http_code}" ${{ env.BASE_URL }} | grep -q "200\|301\|302"; do
+            ATTEMPT=$((ATTEMPT + 1))
+            if [ $ATTEMPT -ge $MAX_ATTEMPTS ]; then
+              echo "Environment not ready after $MAX_ATTEMPTS attempts"
+              exit 1
+            fi
+            echo "Waiting for environment... (attempt $ATTEMPT/$MAX_ATTEMPTS)"
+            sleep 10
+          done
+
+          echo "✅ Environment is ready!"
+
+      - name: Run Playwright tests
+        working-directory: frontend
+        env:
+          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          BASE_URL: ${{ env.BASE_URL }}
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report-${{ env.ENVIRONMENT }}-${{ github.run_id }}
+          path: frontend/playwright-report/
+          retention-days: 30
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ env.ENVIRONMENT }}-${{ github.run_id }}
+          path: frontend/test-results/
+          retention-days: 30
+
+      - name: Post result to PR (on failure)
+        if: failure() && github.event_name == 'push'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const message = `❌ E2E tests failed on **${{ env.ENVIRONMENT }}** environment after merge
+
+            - **Branch**: \`${{ github.ref_name }}\`
+            - **Commit**: ${{ github.sha }}
+            - **View Report**: [Test Results](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
+            Please investigate and fix the failing tests.`;
+
+            // Find PRs associated with this commit
+            const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha
+            });
+
+            // Comment on each associated PR
+            for (const pr of prs) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr.number,
+                body: message
+              });
+            }
+
+      - name: Create GitHub Check
+        if: always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const conclusion = '${{ job.status }}' === 'success' ? 'success' : 'failure';
+            const summary = conclusion === 'success'
+              ? '✅ All E2E tests passed!'
+              : '❌ Some E2E tests failed. Check the artifacts for details.';
+
+            github.rest.checks.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              name: 'E2E Tests (${{ env.ENVIRONMENT }})',
+              head_sha: context.sha,
+              conclusion: conclusion,
+              output: {
+                title: 'E2E Test Results',
+                summary: summary,
+                text: 'Environment: ${{ env.ENVIRONMENT }}\nTests run against: ${{ env.BASE_URL }}'
+              }
+            });

@@ -2,7 +2,16 @@ name: GitHub Actions Demo
 run-name: ${{ github.actor }} is testing out GitHub Actions 🚀
 on:
   workflow_dispatch:  # manual trigger in Github Actions UI/CLI/API
-  push:
+    inputs:
+      environment:
+        description: "Environment/branch to run on"
+        type: choice
+        options:
+          - dev
+          - prod
+        required: true
+        default: dev
+  push:  # triggered on PR merge
     branches:
       - main
       - dev
