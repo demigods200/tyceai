@@ -1,6 +1,11 @@
 name: GitHub Actions Demo
 run-name: ${{ github.actor }} is testing out GitHub Actions 🚀
-on: [push]
+on:
+  workflow_dispatch:  # manual trigger in Github Actions UI/CLI/API
+  push:
+    branches:
+      - main
+      - dev
 jobs:
   Explore-GitHub-Actions:
     runs-on: ubuntu-latest
