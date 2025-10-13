@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
@@ -765,8 +765,8 @@ export default function ComposeMessage(props: Props) {
 
             addAttachments(files)
           } catch (error) {
-            toast.error("Failed to attach document")
             console.error("Failed to download documents from knowledge base:", error)
+            toast.error("Failed to attach document")
           }
         }}
       />
