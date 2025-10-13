@@ -8,8 +8,9 @@
 #tiptap-editor,
 .editor-ui {
   .ProseMirror {
-    font-family: "Times New Roman", Times, serif;
-    tab-size: 0.5in; /* default tab size of word */
+    font-family: "Arial", Times, serif;
+    tab-size: 0.5in;
+    /* default tab size of word */
 
     * {
       white-space-collapse: collapse;
@@ -168,6 +169,14 @@
       border: 2px solid rgb(59, 130, 246);
       border-radius: 4px;
       position: relative;
+    }
+
+    .ProseMirror-search-match {
+      background-color: #ffff00;
+    }
+
+    .ProseMirror-active-search-match {
+      background-color: #ffa500;
     }
   }
 }

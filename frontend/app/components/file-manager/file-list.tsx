@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
@@ -60,6 +60,18 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload } = useFileOperations(path)
   const { files, error, isLoading } = useFileList({ path, sort, query })
+
+  // Filter selected files when files list is updated
+  useEffect(() => {
+    if (selection && setSelection) {
+      const availableDocumentIds = files.map((file) => file.documentId)
+      const filteredSelection = selection.filter((documentId) => availableDocumentIds.includes(documentId))
+
+      if (filteredSelection.length !== selection.length) {
+        setSelection(filteredSelection)
+      }
+    }
+  }, [files, selection, setSelection])
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))

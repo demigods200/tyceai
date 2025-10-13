@@ -6,6 +6,7 @@ import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import ExtendedTableCell from "@/tiptap/extensions/ExtendedTable/cell"
 import ExtendedTableHeader from "@/tiptap/extensions/ExtendedTable/header"
+import { FindReplace } from "@/tiptap/extensions/FindReplace"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
@@ -79,6 +80,7 @@ const tiptapExtensions = [
   ExtendedTableCell,
   AIEdit,
   Tab,
+  FindReplace,
   UniqueID,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
 ]

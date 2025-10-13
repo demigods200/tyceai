@@ -5,7 +5,7 @@ import {
   uploadToKnowledgeBase,
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
-import type { S3File, UploadProgress } from "@/types/s3"
+import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import pLimit from "p-limit"
@@ -181,22 +181,24 @@ export function useFileOperations(path: string[], query: string = "") {
     }
   }
 
-  const handleMakeCopy = async (document_id: string, customName: string) => {
+  const handleMakeCopy = async (document_id: string, customName: string): Promise<DocumentMetadata> => {
     if (!document_id) {
       toast.error("Document ID is not available")
-      return
+      throw new Error("Document ID is not available")
     }
     try {
       const requestBody = { new_name: customName }
-      await apiClient.post(`kb-document/${document_id}/copy`, {
+      const response = await apiClient.post(`kb-document/${document_id}/copy`, {
         json: requestBody,
       })
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
       toast.success("File copied successfully")
+      return response.json()
     } catch (error) {
       console.error("Copy failed:", error)
       toast.error("Failed to copy file")
+      throw error
     }
   }
 
