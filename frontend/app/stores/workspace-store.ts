@@ -22,6 +22,7 @@ export type TabActions = {
   setDocumentMeta: (documentId: string | undefined, metadata: DocumentMetadata | undefined) => void
   setCurrentChatId: (chatId: string | null) => void
   setCurrentMode: (mode: WorkspaceMode) => void
+  getCurrentTabs: () => Tab[]
 }
 
 export type TabStore = TabState & TabActions
@@ -33,7 +34,7 @@ const defaultState: TabState = {
   currentMode: null,
 }
 
-export const useTabStore = create<TabStore>((set) => ({
+export const useTabStore = create<TabStore>((set, get) => ({
   ...defaultState,
   setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
   setCurrentTab: (tab: Tab | undefined) => set(() => ({ currentTab: tab })),
@@ -51,4 +52,5 @@ export const useTabStore = create<TabStore>((set) => ({
     }),
   setCurrentChatId: (chatId: string | null) => set(() => ({ currentChatId: chatId })),
   setCurrentMode: (mode: WorkspaceMode) => set(() => ({ currentMode: mode })),
+  getCurrentTabs: () => get().tabs,
 }))

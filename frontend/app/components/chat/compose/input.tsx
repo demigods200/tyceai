@@ -48,7 +48,6 @@ type Props = {
 export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder, setMentions }: Props) {
   const { openTab } = useWorkspace()
   const isMentionOpenRef = useRef(false)
-  const currentItemsRef = useRef<MentionItem[]>([])
   const MentionExt = Mention.extend({
     priority: 300,
     addAttributes() {
@@ -67,16 +66,11 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         const q = query.trim()
         try {
           const results = await debouncedFetchMentionItems(q)
-          // Force the popup to open even if backend returns nothing
-          currentItemsRef.current = results.length
+          return results.length
             ? results
             : [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
-          return currentItemsRef.current
-        } catch (err) {
-          // AbortError / debounced rejections / network issues
-          return currentItemsRef.current.length > 0
-            ? currentItemsRef.current
-            : [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
+        } catch {
+          return [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
         }
       },
 
@@ -87,7 +81,6 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
 
         // cache across lifecycle methods
         let currentItems: MentionItem[] = []
-        let isLoading = true
 
         let editorRef: Editor | null = null
         let runCommand: ((item: MentionItem) => void) | null = null
@@ -99,7 +92,6 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
 
         return {
           onStart(props) {
-            isLoading = true
             isMentionOpenRef.current = true
             editorRef = props.editor
             currentItems = props.items
@@ -111,7 +103,6 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
                 command: (item: MentionItem) => runCommand?.(item),
                 selectedIndex,
                 setSelectedIndex,
-                isLoading,
               },
               editor: props.editor,
             })
@@ -130,7 +121,6 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
 
           onUpdate(props) {
             currentItems = props.items
-            isLoading = false
             component?.updateProps({ items: currentItems })
             popup?.[0].setProps({ getReferenceClientRect: props.clientRect as any })
           },

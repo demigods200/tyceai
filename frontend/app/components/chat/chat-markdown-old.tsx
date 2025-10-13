@@ -62,6 +62,24 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline"
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
+          if (href && href.startsWith("tyce://mention/")) {
+            const mentionJson = href.replace("tyce://mention/", "")
+            const { document_id, filename } = JSON.parse(decodeURIComponent(mentionJson))
+            return (
+              <a
+                href={href}
+                onClick={(e) => {
+                  e.preventDefault()
+                  openTab({ documentId: document_id })
+                }}
+                className={cn("mention !no-underline", (aProps as any).className)}
+                aria-label={`Open ${filename}`}
+                data-id={document_id}
+                rel="noopener">
+                {filename}
+              </a>
+            )
+          }
           if (href && href.startsWith("tyce://doc/")) {
             const { id, nodeIds } = parseTyceUrl(href)
 

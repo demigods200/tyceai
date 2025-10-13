@@ -80,6 +80,16 @@ declare global {
 }
 const turndownService = new TurndownService()
 turndownService.use(gfmPlugin.gfm)
+turndownService.addRule("mention", {
+  filter: (node) => node.nodeName === "SPAN" && node.classList?.contains("mention"),
+  replacement: (_content, node: TurndownService.Node) => {
+    const element = node as HTMLElement
+    const id = element.getAttribute("data-id") || element.getAttribute("id") || ""
+    const label = (element.getAttribute("data-label") || element.textContent || "").trim()
+    const fileJson = { document_id: id, filename: label }
+    return `[${label}](tyce://mention/${encodeURIComponent(JSON.stringify(fileJson))})`
+  },
+})
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
@@ -171,7 +181,7 @@ export default function ComposeMessage(props: Props) {
 
   const handleUserPromptPart = (messageProps: UserPromptProps) => {
     if (messageProps) {
-      // Pre-fill the compose message with the content to edit
+      console.log("messageProps", messageProps.content)
       const html = marked(messageProps.content, { async: false })
       setMessage(DOMPurify.sanitize(html))
       setTools(messageProps.toolset_choice || [])
