@@ -48,7 +48,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
 
   // Upload a PDF file for testing
   await page.getByRole("button", { name: "Upload", exact: true }).click()
-  await page.getByTestId("upload-file").waitFor({ state: "visible", timeout: 5000 })
+  await page.getByText("Upload Files").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
 
   // Wait for PDF upload to complete
@@ -57,7 +57,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
 
   // Upload a DOCX file for testing
   await page.getByRole("button", { name: "Upload" }).click()
-  await page.getByTestId("upload-file").waitFor({ state: "visible", timeout: 5000 })
+  await page.getByText("Upload Files").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Meeting Notes.docx"))
 
   // Wait for DOCX upload to complete
@@ -66,7 +66,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
 
   // Upload a folder with multiple files for testing
   await page.getByRole("button", { name: "Upload" }).click()
-  await page.getByTestId("upload-folder").waitFor({ state: "visible", timeout: 5000 })
+  await page.getByText("Upload Folder").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("upload-folder").setInputFiles(path.join(__dirname, "files/folder_to_test"))
 
   // Wait for folder to be created in the file list
@@ -94,7 +94,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
     const folderPath = path.join(__dirname, "files", folderName)
     console.log("Uploading folder", folderPath)
     await page.getByRole("button", { name: "Upload", exact: true }).click()
-    await page.getByTestId("upload-folder").waitFor({ state: "visible", timeout: 5000 })
+    await page.getByText("Upload Folder").waitFor({ state: "visible", timeout: 5000 })
     await page.getByTestId("upload-folder").setInputFiles(folderPath)
     await page.waitForTimeout(2500) // Wait for upload to start
   }
