@@ -106,7 +106,7 @@ test.describe("files", () => {
 
   test("move file to folder", async ({ page }) => {
     await page.getByRole("button", { name: "Upload" }).click()
-    await page.getByTestId("upload-file").waitFor({ state: "attached" })
+    await page.getByText("Upload Files").waitFor({ state: "visible", timeout: 5000 })
     await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
     const fileItem = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
     await expect(fileItem).toBeVisible()
@@ -136,7 +136,7 @@ test.describe("files", () => {
   test("copy file from file list", async ({ page }) => {
     // Upload a file to copy
     await page.getByRole("button", { name: "Upload" }).click()
-    await page.getByTestId("upload-file").waitFor({ state: "attached" })
+    await page.getByText("Upload Files").waitFor({ state: "visible", timeout: 5000 })
     await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
     const fileItem = page.getByRole("listitem").filter({ hasText: "Contract.pdf" }).first()
     await expect(fileItem).toBeVisible()
