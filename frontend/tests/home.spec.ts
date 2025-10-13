@@ -4,6 +4,9 @@ test.describe("home", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/")
     await page.waitForLoadState("networkidle")
+    
+    // so that sidebar is closed
+    await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
   })
 
   test("1-chat", async ({ page }) => {
