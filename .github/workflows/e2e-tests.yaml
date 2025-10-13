@@ -17,6 +17,12 @@ on:
       - dev
       - main
 
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: write
+
 jobs:
   # Only runs for automatic (push) triggers - waits for deployment
   wait-for-deployment:
