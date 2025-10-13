@@ -8,7 +8,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
 
   useMessageStream({
     ...props,
-    onStreamStart() {
+    onStreamEnd() {
       if (!editor) {
         return
       }

@@ -14,12 +14,12 @@ export default function useMessageStream(props: Props) {
   const streamStarted = useRef(false)
 
   useEffect(() => {
-    if (!props.isLoading && !props.isLast) {
+    if (!props.isLast) {
       if (streamStarted.current) {
         streamStarted.current = false
         props.onStreamEnd?.()
       }
-    } else if (!streamStarted.current) {
+    } else if (!streamStarted.current && props.isLoading) {
       streamStarted.current = true
       props.onStreamStart?.()
     } else {

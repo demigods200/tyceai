@@ -47,7 +47,7 @@ def edit_document_tool(
     except KeyError:
         raise ModelRetry("Invalid node_id. Use node_id from latest document")
 
-    new_element = html.fromstring(content)
+    new_element = html.fromstring(content or "<p></p>")
 
     editable_tags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table"]
     for element in new_element.iter(editable_tags):

@@ -17,12 +17,10 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart) {
     ...props,
     onStreamStart() {},
     onStream() {
-      if (!args?.content || !args?.node_id || !editor) {
+      if (!args?.node_id || !editor) {
         return
       }
-      editor.commands.enableTrackChanges()
-      editor.commands.applyAiChange(props.tool_call_id, args.content, args.node_id, args.operation_type)
-      editor.commands.disableTrackChanges()
+      editor.commands.setAIChangeAttr(props.tool_call_id, args.node_id, args.operation_type)
     },
     onStreamEnd() {},
   })
