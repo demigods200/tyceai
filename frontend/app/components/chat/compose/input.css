@@ -1,4 +1,4 @@
-compose.ProseMirror {
+.compose.ProseMirror {
   span[data-type="mention"] {
     color: color-mix(in oklab, var(--color-primary) 90%, transparent);
     background-color: color-mix(in oklab, var(--color-primary) 10%, transparent);
