@@ -31,11 +31,11 @@ export default defineConfig((config) => ({
     tsconfigPaths(),
     sentryReactRouter(sentryConfig, config),
     // remove data-testid from production builds
-    process.env.NODE_ENV === "production" &&
-      removeAttr({
-        extensions: ["tsx"],
-        attributes: ["data-testid"],
-      }),
+    // process.env.NODE_ENV === "production" &&
+    //   removeAttr({
+    //     extensions: ["tsx"],
+    //     attributes: ["data-testid"],
+    //   }),
   ],
   resolve: {
     alias: {
