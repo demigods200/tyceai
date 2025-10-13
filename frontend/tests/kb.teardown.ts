@@ -28,7 +28,7 @@ teardown("Clean up Knowledge Base test files", async ({ page }) => {
     .filter({ has: page.locator("svg") })
     .nth(2)
   await deleteButton.click()
-  
+
   await page.getByText("Delete Confirmation").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("confirm-delete").click()
 
