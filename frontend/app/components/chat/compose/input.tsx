@@ -42,10 +42,9 @@ type Props = {
   onValueChange: (value: string) => void
   placeholder?: string
   onKeyDown?: (e: KeyboardEvent) => void
-  setMentions?: (mentions: MentionItem[]) => void
 }
 
-export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder, setMentions }: Props) {
+export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder }: Props) {
   const { openTab } = useWorkspace()
   const isMentionOpenRef = useRef(false)
   const MentionExt = Mention.extend({
@@ -61,7 +60,6 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
     suggestion: {
       char: "@",
       allowSpaces: true,
-      // Filter dummy users
       items: async ({ query }) => {
         const q = query.trim()
         try {
@@ -69,8 +67,8 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
           return results.length
             ? results
             : [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
-        } catch {
-          return [{ id: "__no_results__", label: "No results found...", path: "", isFolder: false }]
+        } catch (error) {
+          return [{ id: "__aborted__", label: "__aborted__", path: "", isFolder: false }]
         }
       },
 
@@ -120,6 +118,10 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
           },
 
           onUpdate(props) {
+            if (props.items.length === 0) {
+              return
+            }
+
             currentItems = props.items
             component?.updateProps({ items: currentItems })
             popup?.[0].setProps({ getReferenceClientRect: props.clientRect as any })
@@ -237,7 +239,8 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       },
     },
   })
-  useMentions(editor, (mentions) => setMentions?.(mentions))
+
+  useMentions(editor)
 
   useEffect(() => {
     if (!editor) {

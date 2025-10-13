@@ -23,9 +23,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     .get("kb-document/list", { searchParams, signal: inflight.signal })
     .json<FileListResponse>()
 
-  return res.documents
-    .map((d) => ({ id: d.id, label: d.name, subtitle: d.path, path: d.path, isFolder: d.isFolder }))
-    .sort((a, b) => Number(b.isFolder ?? false) - Number(a.isFolder ?? false))
+  return res.documents.map((d) => ({ id: d.id, label: d.name, subtitle: d.path, path: d.path, isFolder: d.isFolder }))
 }
 
 const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
@@ -47,6 +45,10 @@ function SuggestionList({
     const el = containerRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${selectedIndex}"]`)
     el?.scrollIntoView({ block: "nearest" })
   }, [selectedIndex, items])
+
+  if (items.length === 0) {
+    return <div className="min-w-56 max-w-96 px-3 py-2 text-sm text-gray-500">No documents found</div>
+  }
 
   return (
     <div ref={containerRef} className="min-w-56 max-w-96 max-h-64 overflow-auto">
