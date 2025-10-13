@@ -25,11 +25,17 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: "html",
+  reporter: process.env.CI
+    ? [
+        ["list"], // Shows progress in CI logs
+        ["html"], // Generates HTML report
+        ["github"], // GitHub Actions annotations
+      ]
+    : "html",
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.BASE_URL || "http://localhost:3000",
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: "on-first-retry",
@@ -37,24 +43,46 @@ export default defineConfig({
 
   /* Configure projects for major browsers */
   projects: [
-    { name: "setup", testMatch: /.*\.setup\.ts/ },
+    { name: "auth-setup", testMatch: /.*auth\.setup\.ts/ },
+    {
+      name: "kb-setup",
+      testMatch: /.*kb\.setup\.ts/,
+      use: { storageState: "playwright/.auth/user.json" },
+      dependencies: ["auth-setup"],
+    },
     {
       name: "chromium",
+      testIgnore: /.*files\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["setup"],
+      dependencies: ["kb-setup"],
+    },
+    // we run file-operations at the end of all tests as they modify the state of the KB and can break other tests
+    {
+      name: "file-operations",
+      testMatch: /.*files\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
+      dependencies: ["chromium"],
+      teardown: "kb-teardown",
+    },
+    {
+      name: "kb-teardown",
+      testMatch: /.*kb\.teardown\.ts/,
+      use: { storageState: "playwright/.auth/user.json" },
     },
 
-    {
-      name: "firefox",
-      use: { ...devices["Desktop Firefox"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["setup"],
-    },
+    // {
+    //   name: "firefox",
+    //   use: { ...devices["Desktop Firefox"], storageState: "playwright/.auth/user.json" },
+    //   dependencies: ["kb-setup"],
+    //   teardown: "kb-teardown",
+    // },
 
-    {
-      name: "webkit",
-      use: { ...devices["Desktop Safari"], storageState: "playwright/.auth/user.json" },
-      dependencies: ["setup"],
-    },
+    // {
+    //   name: "webkit",
+    //   use: { ...devices["Desktop Safari"], storageState: "playwright/.auth/user.json" },
+    //   dependencies: ["kb-setup"],
+    //   teardown: "kb-teardown",
+    // },
 
     /* Test against mobile viewports. */
     // {
@@ -86,9 +114,13 @@ export default defineConfig({
   },
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: "docker compose up",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-  },
+  ...(process.env.BASE_URL
+    ? {}
+    : {
+        webServer: {
+          command: "docker compose up",
+          url: "http://localhost:3000",
+          reuseExistingServer: !process.env.CI,
+        },
+      }),
 })

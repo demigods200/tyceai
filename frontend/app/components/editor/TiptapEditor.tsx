@@ -17,6 +17,7 @@ import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import { ScrollArea } from "../ui/scroll-area"
 import BubbleMenu from "./BubbleMenu"
 import EditorContextMenu from "./EditorContextMenu"
+import FindReplace from "./find-replace"
 import Ruler from "./Ruler"
 import tiptapExtensions from "./tiptapExtension"
 
@@ -90,7 +91,7 @@ export default function TiptapEditor({ children, className }: { children?: React
           <Toolbar />
           <Ruler />
         </div>
-        <ContextMenu onOpenChange={(open) => setTimeout(() => setContextOpen(open), 2)} modal>
+        <ContextMenu onOpenChange={setContextOpen} modal>
           <ContextMenuTrigger>
             <ScrollArea className="h-[calc(100dvh_-_146px)]">
               <EditorConsumer>
@@ -103,6 +104,7 @@ export default function TiptapEditor({ children, className }: { children?: React
                   />
                 )}
               </EditorConsumer>
+              <FindReplace />
             </ScrollArea>
           </ContextMenuTrigger>
           {contextOpen && <EditorContextMenu />}

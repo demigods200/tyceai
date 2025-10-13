@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 test.describe("home", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/")
+    await page.waitForLoadState("networkidle")
   })
 
   test("1-chat", async ({ page }) => {
@@ -25,7 +26,7 @@ test.describe("home", () => {
     // Take screenshot of initial home page
     await expect(page).toHaveScreenshot("2-1-home-page-initial.png")
 
-    await page.getByRole("button", { name: "Draft a document Create a" }).click()
+    await page.getByRole("button", { name: "New document Create a" }).click()
     await page.waitForURL("/workspace?mode=editor")
     await page.locator("#tiptap-editor").waitFor()
 

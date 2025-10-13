@@ -1,4 +1,5 @@
 import { BubbleMenu as TiptapBubbleMenu, useCurrentEditor } from "@tiptap/react"
+import { getMatchHighlights } from "prosemirror-search"
 import { useNavigate, useSearchParams } from "react-router"
 
 import IconMessageSparkle from "@/components/icons/IconMessageSparkle"
@@ -34,6 +35,11 @@ export default function BubbleMenu() {
         zIndex: 50,
       }}
       shouldShow={(props) => {
+        const activeSearch = getMatchHighlights(props.state)
+        const [decor] = activeSearch.find(props.from, props.to)
+        if (decor?.from === props.from && decor?.to === props.to) {
+          return false
+        }
         if (props.from === 0 || props.from === props.to) {
           return false
         }

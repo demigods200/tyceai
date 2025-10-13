@@ -47,12 +47,12 @@ function InlineFileStatus({ file, error }: { file: UploadProgress; error?: strin
 function CancelUploadDialog({
   className,
   children,
-  pendingFiles,
+  uploadingFiles,
   resetUploadProgress,
 }: {
   className?: string
   children: React.ReactNode
-  pendingFiles: UploadProgress[]
+  uploadingFiles: UploadProgress[]
   resetUploadProgress: () => void
 }) {
   return (
@@ -61,13 +61,13 @@ function CancelUploadDialog({
         asChild
         className={className}
         onClick={async () => {
-          if (pendingFiles.length === 0) {
+          if (uploadingFiles.length === 0) {
             resetUploadProgress()
           }
         }}>
         {children}
       </DialogTrigger>
-      {pendingFiles.length > 0 && (
+      {uploadingFiles.length > 0 && (
         <DialogContent aria-describedby={undefined}>
           <DialogHeader className="space-y-0">
             <DialogTitle className="flex items-center gap-2">Cancel all uploads</DialogTitle>
@@ -80,7 +80,7 @@ function CancelUploadDialog({
             <DialogClose asChild>
               <Button
                 onClick={() => {
-                  for (const file of pendingFiles) {
+                  for (const file of uploadingFiles) {
                     file.abortController?.abort("canceled")
                   }
                   resetUploadProgress()
@@ -200,17 +200,17 @@ export default function UploadProgress({
   resetUploadProgress: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const pendingFiles = fileProgress.filter((file) => file.progress === 0 && !file.error)
+  const uploadingFiles = fileProgress.filter((file) => file.progress < 100 && !file.error)
 
   const grouped = Object.groupBy?.(fileProgress, (obj) => obj.relativePath?.split("/").at(0) ?? "")
-  const pendingGrouped = Object.groupBy?.(pendingFiles, (obj) => obj.relativePath?.split("/").at(0) ?? "")
+  const uploadingGrouped = Object.groupBy?.(uploadingFiles, (obj) => obj.relativePath?.split("/").at(0) ?? "")
 
   if (!fileProgress.length) {
     return null
   }
 
   const completedItemCount = (grouped[""]?.length ?? 0) + Object.keys(grouped).filter(Boolean).length
-  const pendingItemCount = (pendingGrouped[""]?.length ?? 0) + Object.keys(pendingGrouped).filter(Boolean).length
+  const uploadingItemCount = (uploadingGrouped[""]?.length ?? 0) + Object.keys(uploadingGrouped).filter(Boolean).length
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -221,10 +221,10 @@ export default function UploadProgress({
           open && "hidden",
         )}>
         <span className="inline-flex gap-2">
-          {pendingItemCount > 0 ? (
+          {uploadingItemCount > 0 ? (
             <>
               <IconLoader2 className={cn("animate-spin")} />
-              Uploading {pendingItemCount} item{pendingItemCount > 1 && "s"}
+              Uploading {uploadingItemCount} item{uploadingItemCount > 1 && "s"}
             </>
           ) : (
             <>
@@ -235,12 +235,20 @@ export default function UploadProgress({
         </span>
         <span className="inline-flex gap-2">
           <DialogTrigger asChild>
-            <Button className="size-8 [&_svg]:size-6 px-0 ml-6" variant="ghost" size="icon">
+            <Button
+              data-testid="expand-upload-progress"
+              className="size-8 [&_svg]:size-6 px-0 ml-6"
+              variant="ghost"
+              size="icon">
               <IconChevronUp />
             </Button>
           </DialogTrigger>
-          <CancelUploadDialog pendingFiles={pendingFiles} resetUploadProgress={resetUploadProgress}>
-            <Button className="size-8 [&_svg]:size-6 px-0" variant="ghost" size="icon">
+          <CancelUploadDialog uploadingFiles={uploadingFiles} resetUploadProgress={resetUploadProgress}>
+            <Button
+              data-testid="cancel-upload-progress"
+              className="size-8 [&_svg]:size-6 px-0"
+              variant="ghost"
+              size="icon">
               <IconX />
             </Button>
           </CancelUploadDialog>
@@ -249,9 +257,9 @@ export default function UploadProgress({
       <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
-            {pendingItemCount > 0 ? (
+            {uploadingItemCount > 0 ? (
               <>
-                Uploading {pendingItemCount} item{pendingItemCount > 1 && "s"}
+                Uploading {uploadingItemCount} item{uploadingItemCount > 1 && "s"}
               </>
             ) : (
               <>
@@ -276,7 +284,7 @@ export default function UploadProgress({
         </ScrollArea>
         <DialogFooter>
           <DialogClose asChild>
-            <CancelUploadDialog pendingFiles={pendingFiles} resetUploadProgress={resetUploadProgress}>
+            <CancelUploadDialog uploadingFiles={uploadingFiles} resetUploadProgress={resetUploadProgress}>
               <Button variant="secondary">Cancel</Button>
             </CancelUploadDialog>
           </DialogClose>
