@@ -285,15 +285,6 @@ export default function ComposeMessage(props: Props) {
       }
     }
 
-    const { editor } = useEditorStore.getState()
-    // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-    if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
-      payload.document_context = getFormattedHTML(editor)
-    } else {
-      // remove edit tool when interacting with non tyce document
-      args.tools = args.tools.filter((tool) => tool !== "edit")
-    }
-
     if (inlineContext) {
       payload.inline_context = inlineContext.context
     }
