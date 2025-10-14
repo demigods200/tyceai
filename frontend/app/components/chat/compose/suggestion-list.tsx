@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react"
 import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
+import { cn } from "@/lib/utils"
 
 type MentionItem = { id: string; label: string; subtitle?: string; path?: string; isFolder?: boolean }
 
@@ -52,7 +52,10 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
   const tabIds = new Set(tabItems.map((t) => t.id))
   const filteredApiItems = apiItems.filter((item) => !tabIds.has(item.id))
 
-  return [...tabItems, ...filteredApiItems]
+  return [...tabItems, ...filteredApiItems].map((item) => ({
+    ...item,
+    subtitle: item.subtitle?.split("/").slice(0, -1).join("/") + "/",
+  }))
 }
 
 const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
@@ -68,30 +71,31 @@ function SuggestionList({
   selectedIndex: number
   setSelectedIndex: (i: number) => void
 }) {
-  const containerRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const el = containerRef.current?.querySelector<HTMLButtonElement>(`[data-idx="${selectedIndex}"]`)
-    el?.scrollIntoView({ block: "nearest" })
-  }, [selectedIndex, items])
-
   if (items.length === 0) {
-    return <div className="min-w-56 max-w-96 px-3 py-2 text-sm text-gray-500">No documents found</div>
+    return (
+      <div className="min-w-56 max-w-96">
+        <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
+          <div className="flex-1 truncate">
+            <div className="truncate text-gray-500">Loading...</div>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   return (
-    <div ref={containerRef} className="min-w-56 max-w-96 max-h-64 overflow-auto">
+    <div className="min-w-56 max-w-96 max-h-64 overflow-auto">
       {items.map((item, i) => (
         <button
           key={item.id}
           data-idx={i}
-          className={[
+          className={cn(
             "w-full px-3 py-1.5 text-left flex items-center gap-2",
             "text-sm leading-5",
             "hover:bg-gray-50 focus:bg-gray-50",
             i === selectedIndex ? "bg-gray-100" : "",
             "focus:outline-none focus:ring-1 focus:ring-gray-200",
-          ].join(" ")}
+          )}
           onMouseEnter={() => setSelectedIndex(i)}
           onMouseDown={(e) => {
             e.preventDefault()
@@ -99,7 +103,7 @@ function SuggestionList({
           }}>
           <div className="flex-1 truncate">
             <div className="truncate font-medium text-gray-900">{item.label || item.path}</div>
-            {item.path && <div className="text-xs text-gray-500 truncate">{item.path}</div>}
+            {item.subtitle && <div className="text-xs text-gray-500 truncate">{item.subtitle}</div>}
           </div>
         </button>
       ))}
