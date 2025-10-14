@@ -19,7 +19,7 @@ def edit_document_tool(
     """
     Tool to write or edit document using HTML
 
-    | Tag                    | children  | Attributes                 |
+    | Tag                    | children  | Allowed Attributes         |
     | ---------------------- | --------- | -------------------------- |
     | p                      | span      | N/A                        |
     | h1, h2, h3, h4, h5, h6 | span      | N/A                        |
@@ -32,6 +32,9 @@ def edit_document_tool(
     | th                     | p, ol, ul | colspan, rowspan, colwidth |
     | td                     | p, ol, ul | colspan, rowspan, colwidth |
     | hr                     | N/A       | N/A                        |
+
+    - DO NOT add style attributes to nodes.
+    - ONLY generate allowed attributes
 
     Args:
         operation_type (str): Type of operation to perform on the document

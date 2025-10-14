@@ -15,30 +15,31 @@ def style_document_tool(
     css: str,
 ):
     """
-    Tool to style document using CSS
+    Tool to style document using CSS.
 
-    # Allowed Style Attributes
-      | Style Attributes | Default          | Minimum |
-      | ---------------- | ---------------  | ------- |
-      | line-height      | 1.38             | 1.2     |
-      | margin-top       | 10pt             | -       |
-      | margin-bottom    | 10pt             | -       |
-      | text-align       | left             | -       |
-      | color            | black            | -       |
-      | font-size        | 12pt             | -       |
-      | font-family      | Times New Roman  | -       |
-      | text-indent      | 0pt              | -       |
-      | margin-left      | 0pt              | -       |
-      | margin-right     | 0pt              | -       |
-      | padding-left     | 14.17pt          | -       |
-      | border-top       | 1px solid black  | -       |
-      | border-bottom    | 1px solid black  | -       |
-      | border-left      | 1px solid black  | -       |
-      | border-right     | 1px solid black  | -       |
+    # Allowed Style Property
 
-    # Allowed Attributes
+      | Style Property | Default           | Minimum |
+      | ---------------- | ----------------- | ------- |
+      | line-height      | 1.38              | 1.2     |
+      | margin-top       | 10pt              | -       |
+      | margin-bottom    | 10pt              | -       |
+      | text-align       | left              | -       |
+      | color            | #000000           | -       |
+      | font-size        | 12pt              | -       |
+      | font-family      | Times New Roman   | -       |
+      | text-indent      | 0pt               | -       |
+      | margin-left      | 0pt               | -       |
+      | margin-right     | 0pt               | -       |
+      | padding-left     | 14.17pt           | -       |
+      | border-top       | 1px solid #000000 | -       |
+      | border-bottom    | 1px solid #000000 | -       |
+      | border-left      | 1px solid #000000 | -       |
+      | border-right     | 1px solid #000000 | -       |
 
-      | Tag                    | Style Attributes                                                                                                          |
+    # Rules
+
+      | Tag                    | Allowed Style Property                                                                                                    |
       | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
       | p                      | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
       | h1, h2, h3, h4, h5, h6 | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
@@ -50,6 +51,7 @@ def style_document_tool(
       | td                     | color, background, border-top, border-bottom, border-left, border-right                                                   |
       | hr                     | N/A                                                                                                                       |
 
+    - Document background color is white. Think about readability while choosing colors.
     - Use single font-family. DO NOT add fallback to font-family.
     - Make sure the document uses single font-family. DO NOT mix multiple fonts in single document.
     - ALWAYS use 6 char hex codes for colors. DO NOT use anything else.
