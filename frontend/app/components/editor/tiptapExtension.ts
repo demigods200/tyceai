@@ -104,13 +104,21 @@ const tiptapExtensions = [
     defaultAlignment: "left",
     types: ["heading", "paragraph"],
   }),
-  Table.configure({
+  Table.extend({
+    marks: "insertion deletion modification",
+  }).configure({
     resizable: true,
     allowTableNodeSelection: true,
   }),
-  TableRow,
-  ExtendedTableHeader,
-  ExtendedTableCell,
+  TableRow.extend({
+    marks: "insertion deletion modification",
+  }),
+  ExtendedTableHeader.extend({
+    marks: "insertion deletion modification",
+  }),
+  ExtendedTableCell.extend({
+    marks: "insertion deletion modification",
+  }),
   AIEdit,
   Tab,
   FindReplace,
