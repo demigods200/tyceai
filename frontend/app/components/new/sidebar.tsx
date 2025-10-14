@@ -201,13 +201,14 @@ export default function Sidebar() {
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
                 isActive={location.pathname.startsWith("/files")}
                 onClick={() => {
-                  const lastPath = sessionStorage.getItem("currentPath")
-                  sessionStorage.removeItem("currentPath")
+                  const lastPath = sessionStorage.getItem("latestDocumentsPath")
                   // If already in "files", go to root
                   if (location.pathname.startsWith("/files")) {
                     navigate("/files")
+                  } else if (lastPath && lastPath.trim() !== "") {
+                    navigate(lastPath)
                   } else {
-                    navigate(lastPath!)
+                    navigate("/files")
                   }
                 }}>
                 <IconFolder color="black" />

@@ -41,7 +41,7 @@ export default function FileManager() {
   const queryClient = useQueryClient()
   const currentPath = decodeURI(pathname).split("/")
   const [searchParams, setSearchParams] = useSearchParams()
-  sessionStorage.setItem("currentPath", currentPath.join("/"))
+  sessionStorage.setItem("latestDocumentsPath", currentPath.join("/"))
   currentPath.splice(0, 2, S3Folder.DOCUMENTS)
   const query = searchParams.get("q")
   const [isUploadOpen, setIsUploadOpen] = useState(false)
