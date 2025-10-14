@@ -5,6 +5,9 @@ import StarterKit from "@tiptap/starter-kit"
 
 import "./input.css"
 
+import { useMentions } from "@/hooks/use-mentions"
+import useWorkspace from "@/hooks/use-workspace"
+import { MentionExt } from "@/tiptap/extensions/Mention"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
 
@@ -16,6 +19,8 @@ type Props = {
 }
 
 export default function ComposeInput({ value, onValueChange, onKeyDown, placeholder }: Props) {
+  const { openTab } = useWorkspace()
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ hardBreak: false, code: false, codeBlock: false }).extend({
@@ -38,6 +43,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       Placeholder.configure({
         placeholder,
       }),
+      MentionExt,
     ],
     immediatelyRender: false,
     onUpdate(props) {
@@ -58,18 +64,44 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         return view.pasteHTML(cleanHTML)
       },
       handleKeyDown(_view, event) {
+        // Don't call parent onKeyDown if mention suggestion popup is active
+        const mentionPopup = document.querySelector(".mention-popup")
+        if (mentionPopup && mentionPopup.classList.contains("visible")) {
+          return
+        }
         onKeyDown?.(event)
+      },
+      handleClick(view, _pos, event) {
+        const el = (event.target as HTMLElement)?.closest(".mention") as HTMLElement | null
+        if (!el) return false
+        const pos = view.posAtDOM(el, 0)
+        const node = view.state.doc.nodeAt(pos)
+
+        if (node && node.type.name === "mention") {
+          const documentId = node.attrs.id
+          openTab({ documentId })
+          event.preventDefault()
+          return true
+        }
+
+        return false
       },
     },
   })
+
+  useMentions(editor)
 
   useEffect(() => {
     if (!editor) {
       return
     }
 
-    const pos = editor.state.selection.anchor
-    editor?.chain().setContent(value, false, { preserveWhitespace: "full" }).setTextSelection(pos).run()
+    // Only update if content differs - prevents race condition with mention insertion
+    const currentContent = editor.getHTML()
+    if (currentContent !== value) {
+      const pos = editor.state.selection.anchor
+      editor?.chain().setContent(value, false, { preserveWhitespace: "full" }).setTextSelection(pos).run()
+    }
   }, [editor, value])
 
   return (

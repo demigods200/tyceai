@@ -78,6 +78,15 @@ declare global {
 }
 const turndownService = new TurndownService()
 turndownService.use(gfmPlugin.gfm)
+turndownService.addRule("mention", {
+  filter: (node) => node.nodeName === "SPAN" && node.classList?.contains("mention"),
+  replacement: (_content, node: TurndownService.Node) => {
+    const element = node as HTMLElement
+    const id = element.getAttribute("data-id") || ""
+    const label = (element.getAttribute("data-label") || "").trim()
+    return `[${label}](tyce://mention/${encodeURIComponent(id)})`
+  },
+})
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
@@ -114,7 +123,6 @@ export default function ComposeMessage(props: Props) {
 
   const handleUserPromptPart = (messageProps: UserPromptProps) => {
     if (messageProps) {
-      // Pre-fill the compose message with the content to edit
       const html = marked(messageProps.content, { async: false })
       setMessage(DOMPurify.sanitize(html))
       setTools(messageProps.toolset_choice || [])
@@ -744,7 +752,7 @@ export default function ComposeMessage(props: Props) {
             addAttachments(files)
           } catch (error) {
             console.error("Failed to download documents from knowledge base:", error)
-            toast.error("Failed to download documents.")
+            toast.error("Failed to attach document")
           }
         }}
       />

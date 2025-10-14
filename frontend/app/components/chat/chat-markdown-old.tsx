@@ -93,6 +93,24 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
               </>
             )
           }
+          if (href && href.startsWith("tyce://mention/")) {
+            const { id } = parseTyceUrl(href)
+
+            return (
+              <a
+                href={href}
+                onClick={(e) => {
+                  e.preventDefault()
+                  openTab({ documentId: id })
+                }}
+                className={cn("mention !no-underline", (aProps as any).className)}
+                aria-label={`Open ${children}`}
+                data-id={id}
+                rel="noopener">
+                @{children}
+              </a>
+            )
+          }
           return (
             <a {...aProps} href={href}>
               {children}
