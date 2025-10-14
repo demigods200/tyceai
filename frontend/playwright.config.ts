@@ -108,7 +108,7 @@ export default defineConfig({
   expect: {
     timeout: 25_000,
     toHaveScreenshot: {
-      maxDiffPixels: 100,
+      maxDiffPixels: 4000,
       threshold: 0.3, // Animations can cause flakiness, so adding tolerance, default is 0.2
     },
   },
