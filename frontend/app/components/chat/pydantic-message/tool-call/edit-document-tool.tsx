@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useMessageStream from "@/hooks/use-message-stream"
 import { IconEditCircle, IconLoader2 } from "@tabler/icons-react"
@@ -12,17 +13,22 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart) {
   const { args, isLoading, isLast } = props
 
   const { editor } = useEditorStore()
+  const [open, setOpen] = useState(false)
 
   useMessageStream({
     ...props,
-    onStreamStart() {},
+    onStreamStart() {
+      setOpen(true)
+    },
     onStream() {
       if (!args?.node_id || !editor) {
         return
       }
       editor.commands.setAIChangeAttr(props.tool_call_id, args.node_id, args.operation_type)
     },
-    onStreamEnd() {},
+    onStreamEnd() {
+      setOpen(false)
+    },
   })
 
   const suffix = isLoading && isLast ? "ing" : "ed"
@@ -32,7 +38,10 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart) {
   return (
     <div>
       {props.tool_call_id}
-      <Collapsible className="w-full data-[state=open]:bg-[#F7F7F7] rounded-2xl py-2 transition-all data-[state=open]:mb-2">
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
+        className="w-full data-[state=open]:bg-[#F7F7F7] rounded-2xl py-2 transition-all data-[state=open]:mb-2">
         <CollapsibleTrigger className="flex gap-2 data-[state=open]:pl-3 items-center transition-all text-sm text-gray-500">
           <IconEditCircle className="size-4" />
           <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate">

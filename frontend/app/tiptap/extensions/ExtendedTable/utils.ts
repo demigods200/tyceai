@@ -39,10 +39,17 @@ export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attri
       color: "#000000",
     },
     parseHTML(element: HTMLElement) {
+      const width = parseBorderProp(element, side, "Width")
+      const style = parseBorderProp(element, side, "Style")
+      const color = parseBorderProp(element, side, "Color")
+      if (!width && !style && !color) {
+        return null
+      }
+
       return {
-        width: parseBorderProp(element, side, "Width"),
-        style: parseBorderProp(element, side, "Style"),
-        color: parseBorderProp(element, side, "Color"),
+        width,
+        style,
+        color,
       }
     },
     renderHTML(attrs) {

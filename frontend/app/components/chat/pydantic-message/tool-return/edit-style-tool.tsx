@@ -1,8 +1,15 @@
+import useMessageStream from "@/hooks/use-message-stream"
+
 import EditorPreview from "@/components/editor/editor-preview"
 import { cn } from "@/lib/utils"
 import type { CommonProps, ToolReturnPart } from "../types"
 
-export default function GenerateStyleTool({ content }: CommonProps & ToolReturnPart) {
+export default function EditStyleTool(props: CommonProps & ToolReturnPart) {
+  const { content } = props
+  useMessageStream({
+    ...props,
+    onStreamEnd() {},
+  })
   return (
     <div>
       After Styles

@@ -8,6 +8,7 @@ import {
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
 import { createNodeFromContent, Extension, type Range } from "@tiptap/core"
+import { Node } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { getRangeByNodeId } from "../UniqueID/utils"
@@ -15,6 +16,10 @@ import { applySuggestions, revertSuggestion, revertSuggestions } from "./interna
 import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
+
+export type ChangeMeta = { nodeId: string; operation: "insert" | "replace" | "delete"; range?: Range }
+
+export type AIChangesStorage = { changes: Record<string, ChangeMeta> }
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -65,23 +70,15 @@ declare module "@tiptap/core" {
   }
 }
 
-export type ChangeMeta = { nodeId: string; operation: "insert" | "replace" | "delete"; range?: Range }
-
-export type AIChangesStorage = { changes: Record<string, ChangeMeta> }
-
-declare module "@tiptap/core" {
-  interface ExtensionStorage {
-    aiChanges: AIChangesStorage
-  }
-}
-
-export const TrackChanges = Extension.create<any, AIChangesStorage>({
+export const AIChanges = Extension.create<any, AIChangesStorage>({
   name: "aiChanges",
   addExtensions() {
     return [Insertion, Deletion, Modification]
   },
   addStorage() {
-    return { changes: {} }
+    return {
+      changes: {},
+    }
   },
   addCommands() {
     return {
@@ -92,39 +89,51 @@ export const TrackChanges = Extension.create<any, AIChangesStorage>({
       applyAiChange:
         (id: string, content: string) =>
         ({ state, editor }) => {
-          const meta = this.storage.changes[id]
+          const meta = this.storage.changes[id] ?? {}
           if (!meta) {
             return false
           }
 
           const node = createNodeFromContent(content, editor.schema)
-
-          try {
-            console.log('Processing %s call: performing %s on "%s" node', id, meta.operation, meta.nodeId)
-            const range = getRangeByNodeId(state, meta.nodeId)
-            if (!range) {
-              console.log(`Cannot find node with id "${meta.nodeId}"`)
-              return false
-            }
-            if (meta.operation === "insert") {
-              this.editor.commands.rejectAllChanges(range.to)
-              this.editor.commands.insertContentAt(range.to, node)
-            }
-            if (meta.operation === "replace") {
-              this.editor.commands.rejectAllChanges(range.from, range.to)
-              this.editor.commands.insertContentAt(range, node)
-            }
-            if (meta.operation === "delete") {
-              this.editor.commands.rejectAllChanges(range.from, range.to)
-              this.editor.commands.deleteRange(range)
-            }
-            meta.range = range
-            console.log(`Performed edit on range ${range.from}-${range.to}`)
-          } catch (e) {
-            if (!(e instanceof RangeError)) {
-              throw e
-            }
+          let range: Range | null
+          if (!state.doc.textContent) {
+            // when editor is empty apply the edit to first paragraph
+            const firstParagraph = state.doc.nodeAt(1)!
+            meta.operation = "replace"
+            console.log(`Processing ${id} call: performing ${meta.operation} on empty document`)
+            range = { from: 1, to: 1 + firstParagraph.nodeSize }
+          } else {
+            console.log(`Processing ${id} call: performing ${meta.operation} on "${meta.nodeId}" node`)
+            // get node range by id
+            range = getRangeByNodeId(state, meta.nodeId)
           }
+
+          if (!range) {
+            console.log(`Cannot find node with id "${meta.nodeId}"`)
+            return false
+          }
+
+          if (meta.operation === "insert") {
+            range.from = range.to
+          }
+
+          meta.range = { from: range.from, to: range.from + (node instanceof Node ? node.nodeSize : node.size) }
+          this.storage.changes[id] = meta
+
+          if (meta.operation === "insert") {
+            this.editor.commands.rejectAllChanges(range.to)
+            this.editor.commands.insertContentAt(range.to, node)
+          }
+          if (meta.operation === "replace") {
+            this.editor.commands.rejectAllChanges(range.from, range.to)
+            this.editor.commands.insertContentAt(range, node)
+          }
+          if (meta.operation === "delete") {
+            this.editor.commands.rejectAllChanges(range.from, range.to)
+            this.editor.commands.deleteRange(range)
+          }
+
+          console.log(`Performed edit on range ${range.from}-${range.to}`)
           return true
         },
       toggleTrackChanges:
@@ -165,8 +174,10 @@ export const TrackChanges = Extension.create<any, AIChangesStorage>({
     }
   },
   onCreate() {
+    // @ts-expect-error tiptap doesn't expose dispatchTransaction
+    const dispatch = this.editor.dispatchTransaction.bind(this.editor)
     this.editor.view.setProps({
-      dispatchTransaction: withSuggestChanges(),
+      dispatchTransaction: withSuggestChanges(dispatch),
     })
   },
   addProseMirrorPlugins() {

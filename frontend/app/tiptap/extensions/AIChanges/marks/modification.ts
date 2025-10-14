@@ -10,7 +10,7 @@ export const Modification = Mark.create({
     return {
       id: {
         default: null,
-        parseHTML: (element) => JSON.parse(element.dataset.id!),
+        parseHTML: (element) => element.dataset.id && JSON.parse(element.dataset.id),
         renderHTML: (attrs) => ({ "data-id": JSON.stringify(attrs.id) }),
       },
       type: {
@@ -35,7 +35,7 @@ export const Modification = Mark.create({
     return [{ tag: "span[data-type='modification']" }, { tag: "div[data-type='modification']" }]
   },
 
-  renderHTML({ mark, HTMLAttributes }) {
+  renderHTML({ mark: _, HTMLAttributes }) {
     const tag = "div"
     return [tag, mergeAttributes({ "data-type": "modification" }, HTMLAttributes), 0]
   },

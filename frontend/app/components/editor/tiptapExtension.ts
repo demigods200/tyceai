@@ -1,3 +1,4 @@
+import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
@@ -12,7 +13,6 @@ import Indentation from "@/tiptap/extensions/Indentation"
 import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
-import { TrackChanges } from "@/tiptap/extensions/TrackChanges"
 import { TrailingNode } from "@/tiptap/extensions/TrailingNode"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
@@ -28,6 +28,23 @@ import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
+
+export const editSupported = [
+  Underline,
+  Link,
+  CustomColor,
+  CustomFontFamily,
+  FontSize,
+  Spacing,
+  ExtendedList,
+  Indentation.configure({
+    types: ["heading", "paragraph"],
+  }),
+  CustomTextAlign.configure({
+    types: ["heading", "paragraph"],
+  }),
+  ExtendedTableCell,
+]
 
 const tiptapExtensions = [
   CustomDocument,
@@ -83,8 +100,8 @@ const tiptapExtensions = [
   Tab,
   FindReplace,
   UniqueID,
+  AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
-  TrackChanges,
 ]
 
 export const readonlyExtension = [

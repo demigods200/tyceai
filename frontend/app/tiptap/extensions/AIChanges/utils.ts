@@ -15,7 +15,7 @@ export function getChanges(state: EditorState) {
   return [...new Set(changeIds)]
 }
 
-export function getChange(state: EditorState, changeId: string) {
+export function getChange(state: EditorState, changeId: string | number) {
   let from = null as number | null
   let to = null as number | null
   state.doc.descendants((node, pos) => {
