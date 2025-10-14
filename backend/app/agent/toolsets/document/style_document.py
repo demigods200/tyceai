@@ -8,7 +8,12 @@ from tinycss2.serializer import serialize
 from app.agent.context import Dependencies
 
 
-def edit_style_tool(ctx: RunContext[Dependencies], css: str):
+def style_document_tool(
+    ctx: RunContext[Dependencies],
+    document_id: str | None,
+    document_path: str | None,
+    css: str,
+):
     """
     Tool to style document using CSS
 

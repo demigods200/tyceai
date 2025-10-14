@@ -1,5 +1,6 @@
 import type { Attribute, Editor } from "@tiptap/core"
 import { cellAround, CellSelection } from "@tiptap/pm/tables"
+import toHex from "colornames"
 
 import { convertCSSUnits, rgbToHex } from "@/lib/docx/utils"
 
@@ -22,7 +23,8 @@ export function parseBorderProp(
   }
   if (value) {
     if (prop === "Color") {
-      return rgbToHex(value)
+      let color = rgbToHex(value)
+      return toHex(color) ?? color
     }
     if (prop === "Width") {
       return convertCSSUnits(value, "pt")

@@ -6,7 +6,7 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
 from app.agent.tools import search_toolset
-from app.agent.toolsets.edit import edit_toolset
+from app.agent.toolsets.document import document_toolset
 from app.config import settings
 
 model = OpenAIChatModel(settings.MODEL)
@@ -19,7 +19,7 @@ model_settings = OpenAIChatModelSettings(
 agent = Agent(
     model,
     deps_type=Dependencies,
-    toolsets=[search_toolset, edit_toolset],
+    toolsets=[search_toolset, document_toolset],
     model_settings=model_settings,
 )
 

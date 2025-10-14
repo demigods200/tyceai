@@ -11,7 +11,9 @@ from app.agent.context import Dependencies
 
 def edit_document_tool(
     ctx: RunContext[Dependencies],
-    operation_type: Literal["insert", "delete", "replace"],
+    document_id: str | None,
+    document_path: str | None,
+    operation: Literal["insert", "delete", "replace"],
     node_id: str,
     content: str,
 ):
@@ -53,9 +55,7 @@ def edit_document_tool(
     for element in new_element.iter(editable_tags):
         element.set("id", generate(size=8))
 
-    getLogger().warning(f"{html.tostring(old_element, pretty_print=True)=}")
-    getLogger().warning(f"{html.tostring(new_element, pretty_print=True)=}")
-    match operation_type:
+    match operation:
         case "insert":
             old_element.addnext(new_element)
         case "replace":
