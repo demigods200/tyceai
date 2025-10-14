@@ -1,8 +1,7 @@
 import { type Attributes, type Command, type RawCommands } from "@tiptap/core"
 import { cellAround, CellSelection, TableMap } from "@tiptap/pm/tables"
-import toHex from "colornames"
 
-import { rgbToHex } from "@/lib/docx/utils"
+import { parseColor } from "@/lib/docx/utils"
 import { makeBorderAttr } from "./utils"
 
 declare module "@tiptap/core" {
@@ -78,8 +77,7 @@ export const extendedAttrs: Attributes | {} = {
   background: {
     default: null,
     parseHTML(element) {
-      let background = toHex(element.style.background) ?? element.style.background
-      background = rgbToHex(background)
+      let background = parseColor(element.style.backgroundColor || element.style.background)
       return background || null
     },
     renderHTML(attributes) {
@@ -94,8 +92,7 @@ export const extendedAttrs: Attributes | {} = {
   color: {
     default: null,
     parseHTML(element) {
-      let color = toHex(element.style.color) ?? element.style.color
-      color = rgbToHex(color)
+      let color = parseColor(element.style.color)
       return color || null
     },
     renderHTML(attributes) {

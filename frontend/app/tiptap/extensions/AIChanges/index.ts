@@ -108,7 +108,7 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
         },
       applyStyle:
         (css: string) =>
-        ({ editor, tr, commands }) => {
+        ({ editor, tr }) => {
           const ast = parse(css)
           const rules: Array<PosRules> = []
           const entries = getAttributesFromExtensions(editSupported)

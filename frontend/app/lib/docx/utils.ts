@@ -1,3 +1,5 @@
+import toHex from "colornames"
+
 export function ptToTwips(pt: number) {
   return Math.round(pt * 20)
 }
@@ -92,16 +94,23 @@ export function convertCSSUnits(from: string, to: "px" | "cm" | "pt", emSize: nu
   return size
 }
 
-export function rgbToHex(rgb: string) {
+export function parseColor(color: string) {
   // When you copy content from google docs it has color in rgb(x, x, x) format, convert it to hex code
-  const match = rgb.match(/\brgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i)
+  const match = color.match(/\brgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i)
   if (match) {
     const hex = match.slice(1).map((color) => {
       const hexValue = parseInt(color, 10).toString(16)
       return hexValue.length === 1 ? "0" + hexValue : hexValue
     })
 
-    return rgb.replace(match[0], "#" + hex.join(""))
+    return color.replace(match[0], "#" + hex.join(""))
   }
-  return rgb
+  if (color === "transparent") {
+    return ""
+  }
+  const colorHex = toHex(color)
+  if (colorHex) {
+    return colorHex
+  }
+  return color
 }

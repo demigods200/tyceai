@@ -11,7 +11,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   async function applyEdit() {
     const { document_id, operation, node_id, content } = props.content
     openTab({ documentId: document_id, mode: "both" })
-    const editor = await waitForDocument(document_id)
+    const editor = await waitForDocument(document_id ?? undefined)
 
     editor.commands.enableTrackChanges()
     editor.commands.applyContent(props.tool_call_id, node_id, operation, content)

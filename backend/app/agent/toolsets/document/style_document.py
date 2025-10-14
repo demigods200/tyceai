@@ -52,6 +52,7 @@ def style_document_tool(
 
     - Use single font-family. DO NOT add fallback to font-family.
     - Make sure the document uses single font-family. DO NOT mix multiple fonts in single document.
+    - ALWAYS use 6 char hex codes for colors. DO NOT use anything else.
 
     Args:
         css (str): CSS styles
