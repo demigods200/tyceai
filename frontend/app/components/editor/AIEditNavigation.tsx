@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
+import type { AIChangesStorage } from "@/tiptap/extensions/AIChanges"
+import { getChange, getChanges } from "@/tiptap/extensions/AIChanges/utils"
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react"
-import { Editor, NodePos } from "@tiptap/core"
+import { Editor, useCurrentEditor, type Range } from "@tiptap/react"
 
-import { acceptAllAIEdit, rejectAllAIEdit } from "@/lib/aiEditUtils"
 import { Button } from "../ui/button"
 
 export default function AIEditNavigation() {
   const [counter, setCounter] = useState(0)
-  const editor = useEditorStore(({ editor }) => editor)
-  const [edits, setEdits] = useState<NodePos[]>([])
-  const documentStatus = useEditorStore(({ documentStatus }) => documentStatus)
+  const { editor } = useCurrentEditor()
+  const [edits, setEdits] = useState<Range[]>([])
+  const { documentStatus } = useEditorStore()
 
   function cleanup() {
     setEdits([])
@@ -18,7 +19,16 @@ export default function AIEditNavigation() {
   }
 
   function update({ editor }: { editor: Editor }) {
-    const edits = editor.$doc.querySelectorAll("AIEdit")
+    let edits = Object.values((editor.storage.aiChanges as AIChangesStorage).changes)
+      .map((meta) => meta.range)
+      .filter((range) => range !== undefined)
+
+    if (edits.length === 0) {
+      edits = getChanges(editor.state)
+        .map((id) => getChange(editor.state, id))
+        .filter((range) => range !== null)
+    }
+
     if (counter >= edits.length) {
       setCounter(0)
     }
@@ -42,12 +52,7 @@ export default function AIEditNavigation() {
   }, [documentStatus, editor])
 
   function scrollToEdit(index: number) {
-    const dom = document.getElementById(edits[index].attributes["data-ai-edit-id"])
-    if (!dom) {
-      return
-    }
-    dom.scrollIntoView({ behavior: "smooth", block: "start" })
-    dom.focus()
+    editor?.commands.focus(edits[index].from, { scrollIntoView: true })
   }
 
   if (!edits.length) {
@@ -67,7 +72,7 @@ export default function AIEditNavigation() {
         data-testid="edit-tool-reject-all"
         variant="ghost"
         className="tracking-tight text-[#EC6060] border border-[#F8D2D2] text-xs hover:bg-red-600 hover:text-white px-2 h-8 gap-1"
-        onClick={() => rejectAllAIEdit(editor)}>
+        onClick={() => editor.commands.rejectAllChanges()}>
         <IconX />
         Reject All
       </Button>
@@ -119,7 +124,7 @@ export default function AIEditNavigation() {
         id="accept-all-edits-button"
         variant="ghost"
         className="tracking-tight bg-[#DFF7DF] text-[#3D663D] text-xs hover:bg-green-600 hover:text-white px-2 h-8 gap-1"
-        onClick={() => acceptAllAIEdit(editor)}>
+        onClick={() => editor.commands.acceptAllChanges()}>
         <IconCheck />
         Accept All
       </Button>

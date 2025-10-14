@@ -24,7 +24,7 @@ function parseLineHeight(element: HTMLElement) {
   const lineHeight = element.style.lineHeight
   const fontSize = element.style.fontSize
   if (!lineHeight) {
-    return 1
+    return null
   }
   if (!fontSize || parseFloat(lineHeight).toString() === lineHeight) {
     const htmlLineHeight = parseFloat(lineHeight)
@@ -83,7 +83,7 @@ const Spacing = Extension.create({
               if (element.parentElement?.tagName === "TD") {
                 defaultValue = 0
               }
-              return parseInt(element.style.marginTop) || defaultValue
+              return parseInt(element.style.marginTop) || null
             },
             renderHTML: (attributes) => {
               if (!attributes.beforeSpacing) {
@@ -103,7 +103,7 @@ const Spacing = Extension.create({
               if (element.parentElement?.tagName === "TD") {
                 defaultValue = 0
               }
-              return parseInt(element.style.marginBottom) || defaultValue
+              return parseInt(element.style.marginBottom) || null
             },
             renderHTML: (attributes) => {
               if (!attributes.afterSpacing) {
@@ -137,7 +137,7 @@ const Spacing = Extension.create({
           },
           beforeSpacing: {
             default: 0,
-            parseHTML: (element) => parseInt(element.style.marginTop) || 10,
+            parseHTML: (element) => parseInt(element.style.marginTop) || null,
             renderHTML: (attributes) => {
               if (!attributes.beforeSpacing) {
                 return {}
@@ -151,7 +151,7 @@ const Spacing = Extension.create({
           },
           afterSpacing: {
             default: 0,
-            parseHTML: (element) => parseInt(element.style.marginBottom) || 10,
+            parseHTML: (element) => parseInt(element.style.marginBottom) || null,
             renderHTML: (attributes) => {
               if (!attributes.afterSpacing) {
                 return {}

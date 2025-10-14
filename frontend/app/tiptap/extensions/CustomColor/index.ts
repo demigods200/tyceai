@@ -1,4 +1,5 @@
 import Color from "@tiptap/extension-color"
+import toHex from "colornames"
 
 import { rgbToHex } from "@/lib/docx/utils"
 
@@ -17,7 +18,7 @@ const CustomColor = Color.extend({
           color: {
             default: null,
             parseHTML(element) {
-              let color = element.style.color
+              let color = toHex(element.style.color) ?? element.style.color
 
               if (!color && element.parentElement) {
                 return this.parseHTML?.(element.parentElement)

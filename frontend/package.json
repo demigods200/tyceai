@@ -14,8 +14,10 @@
     "validate:docx": "ooxml-validate"
   },
   "dependencies": {
+    "@adobe/css-tools": "^4.4.4",
     "@floating-ui/dom": "^1.7.1",
     "@googleworkspace/drive-picker-element": "^0.4.1",
+    "@handlewithcare/prosemirror-suggest-changes": "^0.1.7",
     "@microsoft/fetch-event-source": "^2.0.1",
     "@opentelemetry/auto-instrumentations-web": "^0.51.3",
     "@pydantic/logfire-browser": "^0.9.1",
@@ -77,6 +79,7 @@
     "buffer": "^6.0.3",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
+    "colornames": "^1.1.1",
     "dayjs": "^1.11.13",
     "dompurify": "^3.2.5",
     "html-diff-ts": "^1.4.2",
@@ -121,6 +124,7 @@
     "@react-router/dev": "^7.5.3",
     "@tailwindcss/vite": "^4.1.4",
     "@tanstack/react-query-devtools": "^5.80.7",
+    "@types/colornames": "^1.1.5",
     "@types/json8-patch": "^1.0.4",
     "@types/node": "^20",
     "@types/react": "^19.1.2",

@@ -9,8 +9,21 @@
 .editor-ui {
   .ProseMirror {
     font-family: "Arial", Times, serif;
-    tab-size: 0.5in;
     /* default tab size of word */
+    tab-size: 0.5in;
+
+    ins,
+    [data-node-insertion] {
+      text-decoration: none;
+      background-color: #baffdf;
+      color: #00973c;
+    }
+
+    del,
+    [data-node-deletion] {
+      color: #9f003e;
+      background-color: #ffb7dc;
+    }
 
     * {
       white-space-collapse: collapse;

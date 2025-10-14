@@ -71,10 +71,10 @@ export type TextPart = {
   content: string
 }
 
-export type ToolCallPart = {
+export type ToolCallPart<T extends Record<string, any> = Record<string, any>> = {
   part_kind: "tool-call"
   tool_name: string
-  args?: Record<string, any>
+  args?: Partial<T>
   tool_call_id: string
 }
 

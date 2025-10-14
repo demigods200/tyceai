@@ -1,3 +1,4 @@
+import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
@@ -27,6 +28,23 @@ import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
+
+export const editSupported = [
+  Underline,
+  Link,
+  CustomColor,
+  CustomFontFamily,
+  FontSize,
+  Spacing,
+  ExtendedList,
+  Indentation.configure({
+    types: ["heading", "paragraph"],
+  }),
+  CustomTextAlign.configure({
+    types: ["heading", "paragraph"],
+  }),
+  ExtendedTableCell,
+]
 
 const tiptapExtensions = [
   CustomDocument,
@@ -82,6 +100,7 @@ const tiptapExtensions = [
   Tab,
   FindReplace,
   UniqueID,
+  AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
 ]
 
@@ -122,6 +141,7 @@ export const readonlyExtension = [
   ExtendedTableHeader,
   ExtendedTableCell,
   Tab,
+  UniqueID,
 ]
 
 export default tiptapExtensions

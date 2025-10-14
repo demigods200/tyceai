@@ -1,3 +1,4 @@
+import type { ChangeMeta } from "@/tiptap/extensions/AIChanges"
 import { Editor } from "@tiptap/core"
 import { create } from "zustand"
 
@@ -10,21 +11,25 @@ export const useEditorStore = create<{
   JSONContent: object | undefined
   documentStatus?: DocumentStatus
   nodeHighlights: string[] | undefined
+  aiEdits: ChangeMeta[]
   setDocumentStatus: (status: DocumentStatus | undefined) => void
 
   setEditor: (editor: Editor) => void
   setJSONContent: (content: object) => void
   setNodeHighlights: (highlights: string[]) => void
+  addAiEdits: (aiEdit: ChangeMeta) => void
   clearState: () => void
 }>((set) => ({
   editor: undefined,
   JSONContent: undefined,
   nodeHighlights: undefined,
+  aiEdits: [],
 
   setEditor: (editor) => set({ editor }),
   setJSONContent: (content) => set({ JSONContent: content }),
   setNodeHighlights: (nodes) => set({ nodeHighlights: nodes }),
   setDocumentStatus: (status) => set({ documentStatus: status }),
+  addAiEdits: (aiEdit) => set((store) => ({ aiEdits: store.aiEdits.concat([aiEdit]) })),
   clearState: () =>
     set({
       editor: undefined,

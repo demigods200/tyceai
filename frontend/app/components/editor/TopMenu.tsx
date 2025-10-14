@@ -74,10 +74,7 @@ export default function TopMenu() {
                 Make A Copy
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem
-                onSelect={() => {
-                  document.dispatchEvent(new CustomEvent("onrenamestart"))
-                }}>
+              <MenubarItem onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
                 Rename
               </MenubarItem>
               <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
