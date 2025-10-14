@@ -26,6 +26,9 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
       selector = selector.join(", ")
     }
 
+    // fix id selector see: https://developer.mozilla.org/en-US/docs/Web/API/Element/querySelector#selectors
+    selector = selector.replaceAll(/#(.{8})/g, (_, val) => "#" + CSS.escape(val))
+
     const elements = editor?.view.dom.querySelectorAll(selector)
     if (!editor || !elements?.length) {
       return []
