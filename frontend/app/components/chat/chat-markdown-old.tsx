@@ -62,6 +62,24 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       className="prose text-black prose-li:marker:text-black prose-hr:my-4 prose-headings:mt-0 prose-headings:mb-2 [&_a]:text-primary [&_a]:hover:underline [&_pre]:text-wrap"
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
+          if (href && href.startsWith("tyce://mention/")) {
+            const { id } = parseTyceUrl(href)
+
+            return (
+              <a
+                href={href}
+                onClick={(e) => {
+                  e.preventDefault()
+                  openTab({ documentId: id })
+                }}
+                className={cn("mention !no-underline", (aProps as any).className)}
+                aria-label={`Open ${children}`}
+                data-id={id}
+                rel="noopener">
+                @{children}
+              </a>
+            )
+          }
           if (href && href.startsWith("tyce://doc/")) {
             const { id } = parseTyceUrl(href)
             return (
@@ -71,7 +89,10 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   e.preventDefault()
                   openTab({ documentId: id, mode: "editor" })
                 }}
-                className={cn("mention !no-underline", (aProps as any).className)}
+                className={cn(
+                  "inline-flex items-center px-1.5 py-0.5 rounded-md border border-gray-300 bg-gray-100 text-xs font-medium text-gray-800 hover:bg-gray-200 cursor-pointer",
+                  (aProps as any).className,
+                )}
                 aria-label={`Open ${children}`}
                 data-id={id}
                 rel="noopener">

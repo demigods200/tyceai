@@ -84,7 +84,7 @@ turndownService.addRule("mention", {
     const element = node as HTMLElement
     const id = element.getAttribute("data-id") || ""
     const label = (element.getAttribute("data-label") || "").trim()
-    return `[${label}](tyce://doc/${encodeURIComponent(id)})`
+    return `[${label}](tyce://mention/${encodeURIComponent(id)})`
   },
 })
 

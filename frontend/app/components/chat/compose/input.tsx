@@ -7,10 +7,9 @@ import "./input.css"
 
 import { useMentions } from "@/hooks/use-mentions"
 import useWorkspace from "@/hooks/use-workspace"
+import { MentionExt } from "@/tiptap/extensions/Mention"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-
-import { MentionExt } from "./mention-extension"
 
 type Props = {
   value: string

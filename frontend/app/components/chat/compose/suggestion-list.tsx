@@ -65,11 +65,13 @@ function SuggestionList({
   command,
   selectedIndex,
   setSelectedIndex,
+  isLoading,
 }: {
   items: MentionItem[]
   command: (item: MentionItem) => void
   selectedIndex: number
   setSelectedIndex: (i: number) => void
+  isLoading?: boolean
 }) {
   if (items.length === 0) {
     return (
@@ -85,6 +87,15 @@ function SuggestionList({
 
   return (
     <div className="min-w-56 max-w-96 max-h-64 overflow-auto">
+      {isLoading && (
+        <div className="absolute right-2 top-2 flex items-center gap-2 pointer-events-none">
+          <div
+            className="h-4 w-4 rounded-full border border-gray-500 border-t-transparent animate-spin"
+            aria-hidden="true"
+          />
+          <span className="sr-only">Loading suggestions…</span>
+        </div>
+      )}
       {items.map((item, i) => (
         <button
           key={item.id}

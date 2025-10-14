@@ -2,9 +2,11 @@ import { computePosition, flip, offset, shift } from "@floating-ui/dom"
 import Mention from "@tiptap/extension-mention"
 import { ReactRenderer } from "@tiptap/react"
 
-import "./input.css"
-
-import { debouncedFetchMentionItems, SuggestionList, type MentionItem } from "./suggestion-list"
+import {
+  debouncedFetchMentionItems,
+  SuggestionList,
+  type MentionItem,
+} from "../../../components/chat/compose/suggestion-list"
 
 type MentionNodeAttrs = {
   id?: string | null
@@ -114,6 +116,7 @@ export const MentionExt = Mention.extend({
               command: (item: MentionItem) => runCommand?.(item),
               selectedIndex,
               setSelectedIndex,
+              isLoading: false,
             },
             editor: props.editor,
           })
@@ -138,6 +141,10 @@ export const MentionExt = Mention.extend({
           requestAnimationFrame(tick)
         },
 
+        onBeforeUpdate(props) {
+          component?.updateProps({ isLoading: true })
+        },
+
         onUpdate(props) {
           if (props.items.length === 0) {
             return
@@ -146,7 +153,7 @@ export const MentionExt = Mention.extend({
           runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label })
 
           currentItems = props.items
-          component?.updateProps({ items: currentItems })
+          component?.updateProps({ items: currentItems, isLoading: false })
           updatePosition(props.clientRect)
         },
 
