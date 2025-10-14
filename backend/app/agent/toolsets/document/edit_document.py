@@ -42,7 +42,7 @@ def edit_document_tool(
 
     doc = ctx.deps.document
     if doc is None:
-        raise ModelRetry("Missing document. Read document before calling generate_content_tool")
+        raise ModelRetry("Missing document. Read document before calling edit_document_tool")
 
     try:
         old_element = doc.get_element_by_id(node_id)

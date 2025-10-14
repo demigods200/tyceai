@@ -58,7 +58,7 @@ def style_document_tool(
     """
     doc = ctx.deps.document
     if doc is None:
-        raise ModelRetry("Missing document. Read document before calling generate_style_tool")
+        raise ModelRetry("Missing document. Read document before calling style_document_tool")
 
     rules: list[AtRule | QualifiedRule] = parse_stylesheet(  # pyright: ignore[reportUnknownVariableType]
         css, skip_comments=True, skip_whitespace=True
