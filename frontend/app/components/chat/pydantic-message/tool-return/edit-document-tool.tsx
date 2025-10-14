@@ -1,17 +1,20 @@
-import { useEditorStore } from "@/hooks/use-editor-store"
 import useMessageStream from "@/hooks/use-message-stream"
+import useWorkspace from "@/hooks/use-workspace"
 
+import { Button } from "@/components/ui/button"
+import { waitForDocument } from "@/lib/tiptap"
 import type { CommonProps, ToolReturnPart } from "../types"
 
 export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
-  const { editor } = useEditorStore()
+  const { openTab } = useWorkspace()
 
-  function applyEdit() {
-    if (!editor) {
-      return
-    }
+  async function applyEdit() {
+    const { document_id, operation, node_id, content } = props.content
+    openTab({ documentId: document_id, mode: "both" })
+    const editor = await waitForDocument(document_id)
+
     editor.commands.enableTrackChanges()
-    editor.commands.applyAiChange(props.tool_call_id, props.content)
+    editor.commands.applyContent(props.tool_call_id, node_id, operation, content)
     editor.commands.disableTrackChanges()
   }
 
@@ -20,5 +23,9 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
     onStreamEnd: applyEdit,
   })
 
-  return <button onClick={applyEdit}>Apply</button>
+  return (
+    <Button variant="ghost" size="sm" onClick={applyEdit}>
+      Apply
+    </Button>
+  )
 }

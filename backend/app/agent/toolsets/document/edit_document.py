@@ -1,4 +1,3 @@
-from logging import getLogger
 from typing import Literal
 
 from lxml import html
@@ -65,4 +64,12 @@ def edit_document_tool(
         case "delete":
             old_element.drop_tree()
 
-    return ToolReturn(return_value=html.tostring(new_element), content=html.tostring(doc).decode())
+    return ToolReturn(
+        return_value={
+            "document_id": document_id,
+            "node_id": node_id,
+            "operation": operation,
+            "content": html.tostring(new_element),
+        },
+        content=html.tostring(doc).decode(),
+    )

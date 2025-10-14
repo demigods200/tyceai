@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { useEditorStore } from "@/hooks/use-editor-store"
 import useMessageStream from "@/hooks/use-message-stream"
 import { IconEditCircle, IconLoader2 } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
@@ -19,20 +18,12 @@ type EditDocumentArgs = {
 
 export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditDocumentArgs>) {
   const { args, isLoading, isLast } = props
-
-  const { editor } = useEditorStore()
   const [open, setOpen] = useState(false)
 
   useMessageStream({
     ...props,
     onStreamStart() {
       setOpen(true)
-    },
-    onStream() {
-      if (!args?.node_id || !args?.operation || !editor) {
-        return
-      }
-      editor.commands.setAIChangeAttr(props.tool_call_id, args.node_id, args.operation)
     },
     onStreamEnd() {
       setOpen(false)
