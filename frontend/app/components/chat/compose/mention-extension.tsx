@@ -151,7 +151,6 @@ export const MentionExt = Mention.extend({
         },
 
         onKeyDown(props) {
-          console.log("onKeyDown", props.event.key)
           const len = currentItems.length
           if (len === 0) return false
 
@@ -166,9 +165,6 @@ export const MentionExt = Mention.extend({
             return true
           }
           if (props.event.key === "Enter") {
-            console.log("enter")
-            console.log("selectedIndex", selectedIndex)
-            console.log("currentItems", currentItems)
             props.event.stopPropagation()
             props.event.preventDefault()
             const picked = currentItems[selectedIndex]

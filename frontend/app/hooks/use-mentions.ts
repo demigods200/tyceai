@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { getDocument } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
+import { useTabStore } from "@/stores/workspace-store"
 import type { Editor, EditorEvents } from "@tiptap/react"
 import ky from "ky"
 
@@ -91,6 +92,7 @@ export function useMentions(editor: Editor | null) {
     if (!editor) return
 
     const initialMentions = collectMentions(editor.state.doc)
+
     lastSigRef.current = mentionsSignature(initialMentions)
 
     const handler = ({ editor: ed, transaction }: EditorEvents["update"]) => {
@@ -98,11 +100,13 @@ export function useMentions(editor: Editor | null) {
 
       // Only trigger if the mentions have changed
       const currentMentions = collectMentions(ed.state.doc)
-      const sig = mentionsSignature(currentMentions)
+      const { id: documentId } = useTabStore.getState().currentTab?.metadata ?? {}
+      const filteredMentions = currentMentions.filter((mention) => mention.id !== documentId)
+      const sig = mentionsSignature(filteredMentions)
       if (sig === lastSigRef.current) return
 
       lastSigRef.current = sig
-      handleMentionChanges(currentMentions)
+      handleMentionChanges(filteredMentions)
     }
 
     editor.on("update", handler)
