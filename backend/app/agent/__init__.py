@@ -69,11 +69,13 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - This tool can be called when user explicitly asks to "Generate" or "Edit" or "Draft" on a document".
                 - DO NOT return draft content in response to this tool, instead ALWAYS call this tool to edit document's content.
                 - DO NOT keep asking user while calling document tools. Call as many tools as needed to complete user request.
+                - After the tool calls, when you are responding to it, DO NOT repeat the tool content itself, you can just provide a short summary or explanation / reasoning.
                 - After calling edit_document_tool use style_document_tool to match style of new content according to rest of the document.
             </edit_document_tool>
             <style_document_tool>
                 - This tool can style the document's content with CSS.
                 - This tool can be called when user wants to change the styling or formatting of the document.
+                - This tool could be called either: 1) on its own in isolation or 2) run after 'edit_document_tool' to style the contents of that tool.
             </style_document_tool>
         </tool_use_instructions>
     """
