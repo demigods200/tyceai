@@ -19,7 +19,7 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
   const document_id = args?.document_id
   const fileName = args?.document_path?.split("/").at(-1)
 
-  async function parseCSS() {
+  async function applyStyle() {
     if (!args?.css) {
       return
     }
@@ -30,7 +30,7 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
 
   useMessageStream({
     ...props,
-    onStreamEnd: parseCSS,
+    onStreamEnd: applyStyle,
   })
 
   return (

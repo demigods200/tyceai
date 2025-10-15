@@ -33,13 +33,12 @@ def edit_document_tool(
     | td                     | p, ol, ul | colspan, rowspan, colwidth |
     | hr                     | N/A       | N/A                        |
 
-    - DO NOT add style attributes to nodes.
-    - ONLY generate allowed attributes
-
     Args:
         operation_type (str): Type of operation to perform on the document
         node_id (str): Node ID from given document
         content (str): New HTML Content.
+                       - DO NOT add style attributes to nodes.
+                       - ONLY generate allowed attributes
     """
 
     doc = ctx.deps.document
