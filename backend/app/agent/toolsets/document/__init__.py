@@ -19,5 +19,6 @@ document_toolset = FunctionToolset(
     ],
     strict=True,
     sequential=True,
+    docstring_format="google",
     require_parameter_descriptions=True,
 )

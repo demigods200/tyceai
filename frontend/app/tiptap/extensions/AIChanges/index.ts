@@ -1,3 +1,4 @@
+import { CssTypes, parse } from "@adobe/css-tools"
 import {
   applySuggestion,
   disableSuggestChanges,
@@ -7,10 +8,12 @@ import {
   toggleSuggestChanges,
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
-import { createNodeFromContent, Extension, type Range } from "@tiptap/core"
+import { createNodeFromContent, Extension, getAttributesFromExtensions, type Range } from "@tiptap/core"
 import { Node } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
+import { editSupported } from "@/components/editor/tiptapExtension"
+import { cssSelectorToPos } from "@/lib/tiptap"
 import { getRangeByNodeId } from "../UniqueID/utils"
 import { applySuggestions, revertSuggestion, revertSuggestions } from "./internal"
 import { Deletion } from "./marks/deletion"
@@ -21,50 +24,26 @@ export type ChangeMeta = { nodeId: string; operation: "insert" | "replace" | "de
 
 export type AIChangesStorage = { changes: Record<string, ChangeMeta> }
 
+type PosRules = { pos: number[]; attr: string; value: string }
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     aiChanges: {
-      applyAiChange: (id: string, content: string) => ReturnType
-      setAIChangeAttr: (id: string, nodeId: string, operation: "insert" | "replace" | "delete") => ReturnType
-      /**
-       * Toggle track changes
-       * @example editor.commands.toggleTrackChanges()
-       */
+      applyContent: (
+        id: string,
+        nodeId: string,
+        operation: "insert" | "replace" | "delete",
+        content: string,
+      ) => ReturnType
+      applyStyle: (css: string) => ReturnType
       toggleTrackChanges: () => ReturnType
-      /**
-       * Enable track changes
-       * @example editor.commands.enableTrackChanges()
-       */
       enableTrackChanges: () => ReturnType
-      /**
-       * Disable track changes
-       * @example editor.commands.disableTrackChanges()
-       */
       disableTrackChanges: () => ReturnType
-      /**
-       * Accept all the changes
-       * @example editor.commands.acceptAllChanges()
-       */
       acceptAllChanges: (from?: number, to?: number) => ReturnType
-      /**
-       * reject all the changes
-       * @example editor.commands.rejectAllChanges()
-       */
-      rejectAllChanges: (from?: number, to?: number) => ReturnType
-      /**
-       * Accept change by changeId
-       * @example editor.commands.acceptChange()
-       */
+      rejectAllChanges: () => ReturnType
+      rejectAllChangesInRange: (from?: number, to?: number) => ReturnType
       acceptChange: (changeId: SuggestionId) => ReturnType
-      /**
-       * reject change by changeId
-       * @example editor.commands.rejectChange()
-       */
       rejectChange: (changeId: SuggestionId, from?: number, to?: number) => ReturnType
-      /**
-       * select change
-       * @example editor.commands.selectChange()
-       */
       selectChange: (changeId: SuggestionId) => ReturnType
     }
   }
@@ -82,58 +61,98 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
   },
   addCommands() {
     return {
-      setAIChangeAttr: (id: string, nodeId: string, operation: "insert" | "replace" | "delete") => () => {
-        this.storage.changes[id] = { nodeId, operation }
-        return true
-      },
-      applyAiChange:
-        (id: string, content: string) =>
+      applyContent:
+        (id, nodeId, operation, content) =>
         ({ state, editor }) => {
-          const meta = this.storage.changes[id] ?? {}
-          if (!meta) {
-            return false
-          }
-
           const node = createNodeFromContent(content, editor.schema)
           let range: Range | null
           if (!state.doc.textContent) {
             // when editor is empty apply the edit to first paragraph
             const firstParagraph = state.doc.nodeAt(1)!
-            meta.operation = "replace"
-            console.log(`Processing ${id} call: performing ${meta.operation} on empty document`)
+            operation = "replace"
+            console.log(`Processing ${id} call: performing ${operation} on empty document`)
             range = { from: 1, to: 1 + firstParagraph.nodeSize }
           } else {
-            console.log(`Processing ${id} call: performing ${meta.operation} on "${meta.nodeId}" node`)
+            console.log(`Processing ${id} call: performing ${operation} on "${nodeId}" node`)
             // get node range by id
-            range = getRangeByNodeId(state, meta.nodeId)
+            range = getRangeByNodeId(state, nodeId)
           }
 
           if (!range) {
-            console.log(`Cannot find node with id "${meta.nodeId}"`)
+            console.log(`Cannot find node with id "${nodeId}"`)
             return false
           }
 
-          if (meta.operation === "insert") {
+          if (operation === "insert") {
             range.from = range.to
           }
 
-          meta.range = { from: range.from, to: range.from + (node instanceof Node ? node.nodeSize : node.size) }
-          this.storage.changes[id] = meta
+          const appliedRange = { from: range.from, to: range.from + (node instanceof Node ? node.nodeSize : node.size) }
+          this.storage.changes[id] = { range: appliedRange, nodeId, operation }
 
-          if (meta.operation === "insert") {
-            this.editor.commands.rejectAllChanges(range.to)
+          if (operation === "insert") {
+            this.editor.commands.rejectAllChangesInRange(range.to)
             this.editor.commands.insertContentAt(range.to, node)
           }
-          if (meta.operation === "replace") {
-            this.editor.commands.rejectAllChanges(range.from, range.to)
+          if (operation === "replace") {
+            this.editor.commands.rejectAllChangesInRange(range.from, range.to)
             this.editor.commands.insertContentAt(range, node)
           }
-          if (meta.operation === "delete") {
-            this.editor.commands.rejectAllChanges(range.from, range.to)
+          if (operation === "delete") {
+            this.editor.commands.rejectAllChangesInRange(range.from, range.to)
             this.editor.commands.deleteRange(range)
           }
 
           console.log(`Performed edit on range ${range.from}-${range.to}`)
+          return true
+        },
+      applyStyle:
+        (css: string) =>
+        ({ editor, tr }) => {
+          const ast = parse(css)
+          const rules: Array<PosRules> = []
+          const entries = getAttributesFromExtensions(editSupported)
+
+          for (const rule of ast.stylesheet.rules) {
+            if (rule.type !== CssTypes.rule) {
+              continue
+            }
+            const pos = cssSelectorToPos(editor, rule.selectors).filter((x) => x !== undefined)
+            for (const decl of rule.declarations) {
+              if (decl.type !== CssTypes.declaration) {
+                continue
+              }
+
+              // create dummy html element
+              const dummyElement = document.createElement("div")
+              // assign styles
+              dummyElement.style = `${decl.property}: ${decl.value}`
+              // try to parse it using extension attributes
+              // this will return which attr matches the style
+              const ext = entries.find((ext) => ext.attribute.parseHTML?.(dummyElement))
+
+              if (!ext) {
+                continue
+              }
+
+              rules.push({
+                pos,
+                attr: ext.name,
+                value: ext.attribute.parseHTML?.(dummyElement),
+              })
+            }
+          }
+
+          for (const rule of rules) {
+            for (const p of rule.pos) {
+              const node = editor.state.doc.nodeAt(p)
+              if (node?.isText) {
+                // skip text nodes for now. we need to set marks on them later
+              } else {
+                tr.setNodeAttribute(p, rule.attr, rule.value)
+              }
+            }
+          }
           return true
         },
       toggleTrackChanges:
@@ -156,6 +175,13 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
           return result
         },
       rejectAllChanges:
+        () =>
+        ({ state, dispatch }) => {
+          const result = revertSuggestions()(state, dispatch)
+          this.storage.changes = {}
+          return result
+        },
+      rejectAllChangesInRange:
         (from, to) =>
         ({ state, dispatch }) =>
           revertSuggestions(from, to)(state, dispatch),

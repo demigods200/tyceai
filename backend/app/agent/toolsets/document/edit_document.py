@@ -1,4 +1,3 @@
-from logging import getLogger
 from typing import Literal
 
 from lxml import html
@@ -20,7 +19,7 @@ def edit_document_tool(
     """
     Tool to write or edit document using HTML
 
-    | Tag                    | children  | Attributes                 |
+    | Tag                    | children  | Allowed Attributes         |
     | ---------------------- | --------- | -------------------------- |
     | p                      | span      | N/A                        |
     | h1, h2, h3, h4, h5, h6 | span      | N/A                        |
@@ -38,6 +37,8 @@ def edit_document_tool(
         operation_type (str): Type of operation to perform on the document
         node_id (str): Node ID from given document
         content (str): New HTML Content.
+                       - DO NOT add style attributes to nodes.
+                       - ONLY generate allowed attributes
     """
 
     doc = ctx.deps.document
@@ -65,4 +66,12 @@ def edit_document_tool(
         case "delete":
             old_element.drop_tree()
 
-    return ToolReturn(return_value=html.tostring(new_element), content=html.tostring(doc).decode())
+    return ToolReturn(
+        return_value={
+            "document_id": document_id,
+            "node_id": node_id,
+            "operation": operation,
+            "content": html.tostring(new_element),
+        },
+        content=html.tostring(doc).decode(),
+    )
