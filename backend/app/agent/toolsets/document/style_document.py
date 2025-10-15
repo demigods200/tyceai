@@ -70,7 +70,7 @@ def style_document_tool(
 
     for rule in rules:
         if isinstance(rule, ParseError):
-            raise ModelRetry(f"Invalid CSS: {rule.message}@{rule.source_line}:{rule.source_line}")
+            raise ModelRetry(f"Invalid CSS: {rule.message}@{rule.source_line}:{rule.source_column}")
 
         selector = serialize(rule.prelude).strip()
         styles = serialize(rule.content).strip()
