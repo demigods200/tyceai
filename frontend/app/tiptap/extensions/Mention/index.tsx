@@ -69,6 +69,7 @@ export const MentionExt = Mention.extend({
 
       // cache across lifecycle methods
       let currentItems: MentionItem[] = []
+      let fuzzyItems: MentionItem[] = []
 
       let runCommand: ((item: MentionItem) => void) | null = null
 
@@ -153,8 +154,8 @@ export const MentionExt = Mention.extend({
             return items.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
           }
 
-          const selectedDocumentId = currentItems[selectedIndex].id
-          const fuzzyItems = fuzzyMatch(currentItems, props.query.trim())
+          const selectedDocumentId = fuzzyItems[selectedIndex]?.id || currentItems[selectedIndex]?.id
+          fuzzyItems = fuzzyMatch(currentItems, props.query.trim())
           const newIndex = fuzzyItems.findIndex((item) => item.id === selectedDocumentId)
           if (newIndex !== -1) {
             setSelectedIndex(newIndex)
@@ -169,8 +170,9 @@ export const MentionExt = Mention.extend({
           }
           // Update runCommand with latest props (especially range)
           runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label })
-          const selectedDocumentId = currentItems[selectedIndex].id
+          const selectedDocumentId = currentItems[selectedIndex]?.id
           currentItems = getItems(props.items)
+          fuzzyItems = []
           component?.updateProps({ items: currentItems, isLoading: false })
           const newIndex = currentItems.findIndex((item) => item.id === selectedDocumentId)
           if (newIndex !== -1) {
