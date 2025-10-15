@@ -65,7 +65,8 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
             </search_tool>
             <edit_document_tool>
-                - This tool is used to drafting, editing, and modifying documents.
+                - This tool can draft, edit, and modify document's content and structure.
+                - This tool can be called when user explicitly asks to "Generate" or "Edit" or "Draft" on a document".
                 - DO NOT return draft content in response. ALWAYS call this tool to edit documents.
                 - DO NOT keep asking user while calling document tools. Call as many tools as needed to complete user request.
                 - After calling edit_document_tool use style_document_tool to match style of new content according to rest of the document.
