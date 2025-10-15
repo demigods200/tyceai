@@ -12,7 +12,7 @@ def edit_document_tool(
     ctx: RunContext[Dependencies],
     document_id: str | None,
     document_path: str | None,
-    operation: Literal["insert", "delete", "replace"],
+    operation: Literal["insert_after", "delete", "replace"],
     node_id: str,
     content: str,
 ):
@@ -69,6 +69,7 @@ def edit_document_tool(
     return ToolReturn(
         return_value={
             "document_id": document_id,
+            "document_path": document_path,
             "node_id": node_id,
             "operation": operation,
             "content": html.tostring(new_element),

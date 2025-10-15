@@ -20,7 +20,7 @@ import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
 
-export type ChangeMeta = { nodeId: string; operation: "insert" | "replace" | "delete"; range?: Range }
+export type ChangeMeta = { nodeId: string; operation: "insert_after" | "replace" | "delete"; range?: Range }
 
 export type AIChangesStorage = { changes: Record<string, ChangeMeta> }
 
@@ -32,7 +32,7 @@ declare module "@tiptap/core" {
       applyContent: (
         id: string,
         nodeId: string,
-        operation: "insert" | "replace" | "delete",
+        operation: "insert_after" | "replace" | "delete",
         content: string,
       ) => ReturnType
       applyStyle: (css: string) => ReturnType
@@ -83,14 +83,14 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
             return false
           }
 
-          if (operation === "insert") {
+          if (operation === "insert_after") {
             range.from = range.to
           }
 
           const appliedRange = { from: range.from, to: range.from + (node instanceof Node ? node.nodeSize : node.size) }
           this.storage.changes[id] = { range: appliedRange, nodeId, operation }
 
-          if (operation === "insert") {
+          if (operation === "insert_after") {
             this.editor.commands.rejectAllChangesInRange(range.to)
             this.editor.commands.insertContentAt(range.to, node)
           }
