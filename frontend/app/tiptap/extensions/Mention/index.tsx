@@ -105,9 +105,15 @@ export const MentionExt = Mention.extend({
         popup.style.top = `${y}px`
       }
 
+      const getItems = (items: MentionItem[]) => {
+        if (items.length === 0) return []
+        if (items[0].id === "__no_results__" || items[0].id === "__aborted__") return []
+        return items
+      }
+
       return {
         onStart(props) {
-          currentItems = props.items
+          currentItems = getItems(props.items)
           runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label })
 
           component = new ReactRenderer(SuggestionList, {
@@ -142,7 +148,19 @@ export const MentionExt = Mention.extend({
         },
 
         onBeforeUpdate(props) {
-          component?.updateProps({ isLoading: true })
+          // fuzzy match
+          const fuzzyMatch = (items: MentionItem[], query: string) => {
+            return items.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
+          }
+
+          const selectedDocumentId = currentItems[selectedIndex].id
+          const fuzzyItems = fuzzyMatch(currentItems, props.query.trim())
+          const newIndex = fuzzyItems.findIndex((item) => item.id === selectedDocumentId)
+          if (newIndex !== -1) {
+            setSelectedIndex(newIndex)
+          }
+          component?.updateProps({ items: fuzzyItems, isLoading: true, selectedIndex })
+          updatePosition(props.clientRect)
         },
 
         onUpdate(props) {
@@ -151,9 +169,13 @@ export const MentionExt = Mention.extend({
           }
           // Update runCommand with latest props (especially range)
           runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label })
-
-          currentItems = props.items
+          const selectedDocumentId = currentItems[selectedIndex].id
+          currentItems = getItems(props.items)
           component?.updateProps({ items: currentItems, isLoading: false })
+          const newIndex = currentItems.findIndex((item) => item.id === selectedDocumentId)
+          if (newIndex !== -1) {
+            setSelectedIndex(newIndex)
+          }
           updatePosition(props.clientRect)
         },
 
@@ -163,7 +185,7 @@ export const MentionExt = Mention.extend({
 
           if (props.event.key === "ArrowDown") {
             props.event.preventDefault()
-            setSelectedIndex((selectedIndex + 1) % len) // or (selectedIndex + 1) % len
+            setSelectedIndex((selectedIndex + 1) % len)
             return true
           }
           if (props.event.key === "ArrowUp") {

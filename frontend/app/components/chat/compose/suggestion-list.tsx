@@ -73,51 +73,55 @@ function SuggestionList({
   setSelectedIndex: (i: number) => void
   isLoading?: boolean
 }) {
-  if (items.length === 0) {
-    return (
-      <div className="min-w-56 max-w-96">
-        <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
-          <div className="flex-1 truncate">
-            <div className="truncate text-gray-500">Loading...</div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="min-w-56 max-w-96 max-h-64 overflow-auto">
-      {isLoading && (
-        <div className="absolute right-2 top-2 flex items-center gap-2 pointer-events-none">
-          <div
-            className="h-4 w-4 rounded-full border border-gray-500 border-t-transparent animate-spin"
-            aria-hidden="true"
-          />
-          <span className="sr-only">Loading suggestions…</span>
-        </div>
-      )}
-      {items.map((item, i) => (
-        <button
-          key={item.id}
-          data-idx={i}
-          className={cn(
-            "w-full px-3 py-1.5 text-left flex items-center gap-2",
-            "text-sm leading-5",
-            "hover:bg-gray-50 focus:bg-gray-50",
-            i === selectedIndex ? "bg-gray-100" : "",
-            "focus:outline-none focus:ring-1 focus:ring-gray-200",
-          )}
-          onMouseEnter={() => setSelectedIndex(i)}
-          onMouseDown={(e) => {
-            e.preventDefault()
-            command(item)
-          }}>
-          <div className="flex-1 truncate">
-            <div className="truncate font-medium text-gray-900">{item.label || item.path}</div>
-            {item.subtitle && <div className="text-xs text-gray-500 truncate">{item.subtitle}</div>}
+      {items.length === 0 ? (
+        <div className="min-w-56 max-w-96">
+          <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
+            <div className="flex-1 truncate">
+              <div className="truncate text-gray-500">No results</div>
+            </div>
           </div>
-        </button>
-      ))}
+        </div>
+      ) : (
+        items.map((item, i) => (
+          <button
+            key={item.id}
+            data-idx={i}
+            className={cn(
+              "w-full px-3 py-1.5 text-left flex items-center gap-2",
+              "text-sm leading-5",
+              "hover:bg-gray-50 focus:bg-gray-50",
+              i === selectedIndex ? "bg-gray-100" : "",
+              "focus:outline-none focus:ring-1 focus:ring-gray-200",
+            )}
+            onMouseEnter={() => setSelectedIndex(i)}
+            onMouseDown={(e) => {
+              e.preventDefault()
+              command(item)
+            }}>
+            <div className="flex-1 truncate">
+              <div className="truncate font-medium text-gray-900">{item.label || item.path}</div>
+              {item.subtitle && <div className="text-xs text-gray-500 truncate">{item.subtitle}</div>}
+            </div>
+          </button>
+        ))
+      )}
+      <div
+        className={cn("sticky bottom-0 inset-x-0", "bg-white/95 backdrop-blur", "px-3 py-1")}
+        role="status"
+        aria-live="polite">
+        <div className="flex items-center gap-2 text-sm text-gray-600">
+          <span className="sr-only">Loading suggestions...</span>
+          <span
+            className={cn("w-full inline-flex justify-center gap-1 ", !isLoading && "opacity-0")}
+            aria-hidden="true">
+            <span className="dot" />
+            <span className="dot" />
+            <span className="dot" />
+          </span>
+        </div>
+      </div>
     </div>
   )
 }
