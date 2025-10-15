@@ -1,7 +1,7 @@
 from lxml import html
 from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
-from tinycss2.ast import AtRule, QualifiedRule
+from tinycss2.ast import AtRule, ParseError, QualifiedRule
 from tinycss2.parser import parse_stylesheet
 from tinycss2.serializer import serialize
 
@@ -63,12 +63,15 @@ def style_document_tool(
     if doc is None:
         raise ModelRetry("Missing document. Read document before calling style_document_tool")
 
-    rules: list[AtRule | QualifiedRule] = parse_stylesheet(  # pyright: ignore[reportUnknownVariableType]
+    rules: list[AtRule | QualifiedRule | ParseError] = parse_stylesheet(  # pyright: ignore[reportUnknownVariableType]
         css, skip_comments=True, skip_whitespace=True
     )
     applied = False
 
     for rule in rules:
+        if isinstance(rule, ParseError):
+            raise ModelRetry(f"Invalid CSS: {rule.message}@{rule.source_line}:{rule.source_line}")
+
         selector = serialize(rule.prelude).strip()
         styles = serialize(rule.content).strip()
         elements = doc.cssselect(selector, translator="html")
