@@ -1,7 +1,9 @@
 import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
-import { IconColorSwatch, IconLoader2 } from "@tabler/icons-react"
+import { IconLoader2 } from "@tabler/icons-react"
+import { PaletteIcon, WandSparklesIcon } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { waitForDocument } from "@/lib/tiptap"
 import type { CommonProps, ToolCallPart } from "../types"
 
@@ -17,7 +19,7 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
 
   const suffix = isLoading && isLast ? "ing" : "ed"
   const document_id = args?.document_id
-  const fileName = args?.document_path?.split("/").at(-1)
+  const fileName = args?.document_path?.split("/").at(-1) ?? ""
 
   async function applyStyle() {
     if (!args?.css) {
@@ -34,12 +36,17 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
   })
 
   return (
-    <div className="flex gap-2 items-center text-gray-700 my-1">
-      <IconColorSwatch className="size-4" />
-      <span className="inline-flex items-center gap-1 text-sm truncate">
+    <div className="w-full flex gap-2 items-center text-gray-700 my-1 py-1 px-3">
+      <PaletteIcon className="size-4" />
+      <span className="inline-flex items-center gap-1 text-sm truncate flex-1">
         {document_id ? `Styl${suffix} ${fileName}` : `Styl${suffix} New Document`}
         {isLoading && isLast && <IconLoader2 className="inline size-4 animate-spin" />}
       </span>
+      {!(isLoading && isLast) && (
+        <Button size="icon" variant="ghost" className="size-8 [&_svg]:size-4 text-gray-500" onClick={applyStyle}>
+          <WandSparklesIcon />
+        </Button>
+      )}
     </div>
   )
 }

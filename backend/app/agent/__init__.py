@@ -55,14 +55,21 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You will use only 1 specific tool at a time. Do not use any other tools under any circumstances.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
-            - DO NOT keep asking user while calling document tools. Call as many tools as needed to complete user request.
             - When calling document tools, DO NOT stop until user's request is fulfilled.
+            - If user wants to replicate / fill document from attachments use edit_document_tool to copy content from that attachment and then use style_document_tool to match styling from that attachment.
+            - ALWAYS call style_document_tool if reference document has styling.
             <search_tool>
                 - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce.
                 - This tool can be triggered when user is asking to "Search" or "Find" documents.
                 - This tool will return the most relevant documents based on the given user's query.
                 - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
             </search_tool>
+            <edit_document_tool>
+                - This tool is used to drafting, editing, and modifying documents.
+                - DO NOT return draft content in response. ALWAYS call this tool to edit documents.
+                - DO NOT keep asking user while calling document tools. Call as many tools as needed to complete user request.
+                - After calling edit_document_tool use style_document_tool to match style of new content according to rest of the document.
+            </edit_document_tool>
         </tool_use_instructions>
     """
     ).strip()

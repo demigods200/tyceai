@@ -1,9 +1,10 @@
 import { useState } from "react"
 import useMessageStream from "@/hooks/use-message-stream"
-import { IconEditCircle, IconLoader2 } from "@tabler/icons-react"
+import { IconEditCircle, IconLoader2, IconSelector } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 
 import EditorPreview from "@/components/editor/editor-preview"
+import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { cn } from "@/lib/utils"
 import type { CommonProps, ToolCallPart } from "../types"
@@ -17,7 +18,7 @@ type EditDocumentArgs = {
 }
 
 export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditDocumentArgs>) {
-  const { args, isLoading, isLast } = props
+  const { args, isLast } = props
   const [open, setOpen] = useState(false)
 
   useMessageStream({
@@ -30,26 +31,34 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditD
     },
   })
 
-  const suffix = isLoading && isLast ? "ing" : "ed"
   const document_id = args?.document_id
   const newContent = DOMPurify.sanitize(args?.content ?? "")
-  const fileName = args?.document_path?.split("/").at(-1)
+  const fileName = args?.document_path?.split("/").at(-1) ?? ""
+
+  if (!isLast) {
+    return null
+  }
 
   return (
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="w-full data-[state=open]:bg-[#F7F7F7] rounded-2xl py-2 transition-all data-[state=open]:mb-2">
-      <CollapsibleTrigger className="flex gap-2 data-[state=open]:pl-3 items-center transition-all text-sm text-gray-500">
+      className="group w-full data-[state=open]:bg-neutral-50 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
+      <CollapsibleTrigger className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
-        <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate">
-          {document_id ? `Edit${suffix} ${fileName}` : `Creat${suffix} New Document`}
-          {isLoading && isLast && <IconLoader2 className="inline size-4 animate-spin" />}
+        <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
+          {document_id ? `Editing ${fileName}` : `Creating New Document`}
+          <IconLoader2 className="animate-spin size-4" />
         </span>
+        <div>
+          <Button size="icon" variant="ghost" className="size-8">
+            <IconSelector />
+          </Button>
+        </div>
       </CollapsibleTrigger>
-      <CollapsibleContent className="text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
+      <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
         {args?.node_id && (
-          <div key={args.node_id} className="w-full group relative p-2 rounded-2xl">
+          <div key={args.node_id} className="w-full group relative rounded-2xl my-2">
             {newContent && (
               <EditorPreview
                 className={cn("max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent")}>

@@ -78,7 +78,7 @@ export default function UserPrompt(props: Props) {
           </div>
         )}
       </div>
-      <div className="flex items-center justify-end gap-2 my-1 mx-2">
+      <div className="flex items-center justify-end my-1 mx-2 text-gray-500">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
