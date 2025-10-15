@@ -111,8 +111,8 @@ export default function ComposeMessage(props: Props) {
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
-  const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
-  const { attachments, setAttachments, initAttachments } = useAttachmentStore((state) => state)
+  const { attachments, setAttachments, initAttachments, addDocumentContext, setAddDocumentContext } =
+    useAttachmentStore((state) => state)
   const { addAttachments } = useAttachments()
 
   const { editMessage, setEditMessage } = useEditMessageState()

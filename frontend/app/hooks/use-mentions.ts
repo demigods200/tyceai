@@ -30,7 +30,7 @@ export function useMentions(editor: Editor | null) {
   // We need this to ensure cursor-like behavior:
   // Removing the mention of an attachment that was added manually, should not remove the attachment.
   const trackedMentionsRef = useRef<MentionItem[]>([])
-  const { setAttachments, initAttachments } = useAttachmentStore()
+  const { setAttachments, initAttachments, setAddDocumentContext } = useAttachmentStore()
   const { addAttachments } = useAttachments()
 
   const downloadAndAttachFiles = async (mentions: MentionItem[]) => {
@@ -59,6 +59,7 @@ export function useMentions(editor: Editor | null) {
   const handleMentionChanges = useRef(
     debounce((currentMentions: MentionItem[]) => {
       const currentAttachments = useAttachmentStore.getState().attachments
+      const currentDocumentId = useTabStore.getState().currentTab?.metadata?.id
 
       const removedMentions = trackedMentionsRef.current.filter(
         (mention) => !currentMentions.some((m) => m.id === mention.id),
@@ -76,6 +77,10 @@ export function useMentions(editor: Editor | null) {
           return false
         }
         if (currentAttachments.some((att) => att.name === mention.label)) {
+          return false
+        }
+        if (currentMentions.some((mention) => mention.id === currentDocumentId)) {
+          setAddDocumentContext(true)
           return false
         }
         return true
@@ -100,13 +105,11 @@ export function useMentions(editor: Editor | null) {
 
       // Only trigger if the mentions have changed
       const currentMentions = collectMentions(ed.state.doc)
-      const { id: documentId } = useTabStore.getState().currentTab?.metadata ?? {}
-      const filteredMentions = currentMentions.filter((mention) => mention.id !== documentId)
-      const sig = mentionsSignature(filteredMentions)
+      const sig = mentionsSignature(currentMentions)
       if (sig === lastSigRef.current) return
 
       lastSigRef.current = sig
-      handleMentionChanges(filteredMentions)
+      handleMentionChanges(currentMentions)
     }
 
     editor.on("update", handler)
