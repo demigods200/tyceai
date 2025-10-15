@@ -36,7 +36,7 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
   })
 
   return (
-    <div className="w-full flex gap-2 items-center text-gray-700 my-1 py-1 px-3">
+    <div className="w-full flex gap-2 items-center text-gray-700 py-1 px-3 select-none">
       <PaletteIcon className="size-4" />
       <span className="inline-flex items-center gap-1 text-sm truncate flex-1">
         {document_id ? `Styl${suffix} ${fileName}` : `Styl${suffix} New Document`}
