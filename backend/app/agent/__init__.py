@@ -67,7 +67,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             <edit_document_tool>
                 - This tool can draft, edit, and modify document's content and structure.
                 - This tool can be called when user explicitly asks to "Generate" or "Edit" or "Draft" on a document".
-                - DO NOT return draft content in response. ALWAYS call this tool to edit documents.
+                - DO NOT return draft content in response to this tool, instead ALWAYS call this tool to edit document's content.
                 - DO NOT keep asking user while calling document tools. Call as many tools as needed to complete user request.
                 - After calling edit_document_tool use style_document_tool to match style of new content according to rest of the document.
             </edit_document_tool>
