@@ -44,8 +44,6 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         <formatting_and_style_instructions>
             - Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.
             - UNDER NO CIRCUMSTANCES can you output JSON or HTML or CSS, or any form of HTML tags or code, in chat. DO NOT output JSON or HTML or CSS or any HTML tags in chat for any reason.
-            - If you need to output HTML call edit_document_tool.
-            - If you need to output CSS call style_document_tool.
             - DO NOT MENTION anything about document structure, Node Ids or HTML.
             - DO NOT use emojis.
         </formatting_and_style_instructions>
@@ -53,6 +51,8 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         <tool_use_instructions>
             - You have access to the 3 tools: 'edit_document_tool', 'style_document_tool' and 'search_tool'.
             - You will use only 1 specific tool at a time. Do not use any other tools under any circumstances.
+            - If you need to output HTML call edit_document_tool.
+            - If you need to output CSS call style_document_tool.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
             - When calling document tools, DO NOT stop until user's request is fulfilled.
@@ -71,6 +71,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - DO NOT keep asking user while calling document tools. Call as many tools as needed to complete user request.
                 - After calling edit_document_tool use style_document_tool to match style of new content according to rest of the document.
             </edit_document_tool>
+            <style_document_tool>
+                - This tool can style the document's content with CSS.
+                - This tool can be called when user wants to change the styling or formatting of the document.
+            </style_document_tool>
         </tool_use_instructions>
     """
     ).strip()
