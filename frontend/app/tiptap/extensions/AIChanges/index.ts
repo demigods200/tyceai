@@ -91,16 +91,16 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
           this.storage.changes[id] = { range: appliedRange, nodeId, operation }
 
           if (operation === "insert_after") {
-            this.editor.commands.rejectAllChangesInRange(range.to)
-            this.editor.commands.insertContentAt(range.to, node)
+            this.editor.chain().setMeta("preventUpdate", true).rejectAllChangesInRange(range.to).run()
+            this.editor.chain().setMeta("preventUpdate", true).insertContentAt(range.to, node).run()
           }
           if (operation === "replace") {
-            this.editor.commands.rejectAllChangesInRange(range.from, range.to)
-            this.editor.commands.insertContentAt(range, node)
+            this.editor.chain().setMeta("preventUpdate", true).rejectAllChangesInRange(range.from, range.to).run()
+            this.editor.chain().setMeta("preventUpdate", true).insertContentAt(range, node).run()
           }
           if (operation === "delete") {
-            this.editor.commands.rejectAllChangesInRange(range.from, range.to)
-            this.editor.commands.deleteRange(range)
+            this.editor.chain().setMeta("preventUpdate", true).rejectAllChangesInRange(range.from, range.to).run()
+            this.editor.chain().setMeta("preventUpdate", true).deleteRange(range).run()
           }
 
           console.log(`Performed edit on range ${range.from}-${range.to}`)
@@ -143,6 +143,7 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
             }
           }
 
+          tr.setMeta("preventUpdate", true)
           for (const rule of rules) {
             for (const p of rule.pos) {
               const node = editor.state.doc.nodeAt(p)

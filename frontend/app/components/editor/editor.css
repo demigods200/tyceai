@@ -17,6 +17,10 @@
       text-decoration: none;
       background-color: #baffdf;
       color: #00973c;
+
+      span.ProseMirror-widget {
+        display: none;
+      }
     }
 
     del,

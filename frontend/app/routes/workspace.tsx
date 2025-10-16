@@ -101,7 +101,7 @@ export default function Workspace(_props: Route.ComponentProps) {
           id="chat"
           order={2}
           defaultSize={mode === "both" ? sizes[1] : mode === "chat" ? 100 : 0}
-          className="border-l border-l-gray-200"
+          className={mode === "both" ? "border-l border-l-gray-200" : ""}
           minSize={mode === "both" ? 100 - MAX_EDITOR_SIZE : 0}
           maxSize={mode === "both" ? 100 - MIN_EDITOR_SIZE : 100}>
           <div id="chat-container" className="pt-0 flex flex-col h-full">
