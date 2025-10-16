@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react"
 import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
+import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -23,90 +24,92 @@ import { Skeleton } from "../ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
 type Props = {
-  sourceDocumentId?: string
-  sourceIsFolder: boolean
-  sourcePath: string
-  sourceName: string
+  sourceFiles: S3File[]
   onMove: (path?: string) => void
 } & DialogProps
 
-export default function MoveSelector({
-  children,
-  sourceDocumentId,
-  sourceName,
-  sourceIsFolder,
-  sourcePath,
-  onMove,
-  ...props
-}: Props) {
+// Remove trailing slash from path
+function stripTrailingSlash(path: string): string {
+  return path.replace(/\/$/, "")
+}
+
+export default function MoveSelector({ children, sourceFiles, onMove, ...props }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
-  const initialPath = sourcePath.split("/").slice(0, -1) // Remove filename, keep directory path
+  const firstFile = sourceFiles[0]
+  const initialPath = firstFile ? stripTrailingSlash(firstFile.path).split("/").slice(0, -1) : [S3Folder.DOCUMENTS]
   const [currentPath, setCurrentPath] = useState(initialPath.length > 0 ? initialPath : [S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileList({ path: currentPath, sort })
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
 
-  // Reset currentPath when sourcePath changes (after a move operation)
+  // Reset currentPath when sourceFiles changes (after a move operation)
   useEffect(() => {
-    const newPath = sourcePath.split("/").slice(0, -1)
-    setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
-    setSelectedFolder(null) // Also reset selected folder
-  }, [sourcePath])
+    if (firstFile) {
+      const newPath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1)
+      setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
+      setSelectedFolder(null) // Also reset selected folder
+    }
+  }, [firstFile?.path])
 
   // Sync with external open prop
   useEffect(() => {
-    if (props.open) {
-      const newPath = sourcePath.split("/").slice(0, -1)
+    if (props.open && firstFile) {
+      const newPath = stripTrailingSlash(firstFile.path).split("/").slice(0, -1)
       setCurrentPath(newPath.length > 0 ? newPath : [S3Folder.DOCUMENTS])
       setOpen(true)
     }
-  }, [props.open])
+  }, [props.open, firstFile?.path])
 
-  const { mutate: moveDocumentOrFolder, isPending: isMoving } = useMutation({
-    mutationFn: async ({
-      documentId,
-      destinationFolder,
-      fileName,
-    }: {
-      documentId: string
-      destinationFolder: string
-      fileName: string
-    }) => {
-      const newVirtualPath = `${destinationFolder}/${fileName}`
-      await apiClient.post("kb-document/rename", {
-        json: {
-          document_id: documentId,
-          new_virtual_path: newVirtualPath,
-        },
+  const { mutate: moveDocumentsOrFolders, isPending: isMoving } = useMutation({
+    mutationFn: async ({ filesToMove, destinationFolder }: { filesToMove: S3File[]; destinationFolder: string }) => {
+      const movePromises = filesToMove.map(async (file) => {
+        const newVirtualPath = `${destinationFolder}/${file.name}`
+        return apiClient.post("kb-document/rename", {
+          json: {
+            document_id: file.documentId,
+            new_virtual_path: newVirtualPath,
+          },
+        })
       })
+
+      await Promise.all(movePromises)
     },
     onSuccess: (_, variables) => {
       // Convert source path string to array for proper query key matching
-      const sourcePathArray = sourcePath.split("/").slice(0, -1)
-      queryClient.invalidateQueries({ queryKey: ["files", sourcePathArray] })
+      if (firstFile) {
+        const sourcePathArray = stripTrailingSlash(firstFile.path).split("/").slice(0, -1)
+        queryClient.invalidateQueries({ queryKey: ["files", sourcePathArray] })
+      }
 
-      const destinationPathArray = variables.destinationFolder.split("/")
+      const destinationPathArray = stripTrailingSlash(variables.destinationFolder).split("/")
       queryClient.invalidateQueries({ queryKey: ["files", destinationPathArray] })
 
       onMove(variables.destinationFolder)
-      toast.success("File moved successfully")
+      const itemCount = variables.filesToMove.length
+      toast.success(`${itemCount} ${itemCount === 1 ? "item" : "items"} moved successfully`)
     },
     onError: (error) => {
       console.error("Move failed:", error)
-      toast.error("Failed to move file")
+      toast.error("Failed to move items")
     },
   })
 
-  // Filter to show only folders and exclude the source folder and its children
+  // Filter to show only folders and exclude the source folders and their children
+  const sourceDocumentIds = sourceFiles.map((f) => f.documentId)
+  const hasFolderInSelection = sourceFiles.some((f) => f.isFolder)
+
   const folders = files.filter((file) => {
     if (!file.isFolder) return false
-    if (file.documentId === sourceDocumentId) return false
+    if (sourceDocumentIds.includes(file.documentId)) return false
 
     // Prevent moving folder into its own children
-    if (sourceIsFolder) {
+    if (hasFolderInSelection) {
       const targetPath = currentPath.concat([file.name]).join("/")
-      return !targetPath.startsWith(sourcePath + "/")
+      // Check if target path is inside any of the source folders
+      return !sourceFiles.some(
+        (sourceFile) => sourceFile.isFolder && targetPath.startsWith(stripTrailingSlash(sourceFile.path) + "/"),
+      )
     }
 
     return true
@@ -130,8 +133,7 @@ export default function MoveSelector({
         destinationPath = `${destinationPath}/${selectedFolderData.name}`
       }
     }
-    if (sourceDocumentId)
-      moveDocumentOrFolder({ documentId: sourceDocumentId, fileName: sourceName, destinationFolder: destinationPath })
+    if (sourceFiles.length > 0) moveDocumentsOrFolders({ filesToMove: sourceFiles, destinationFolder: destinationPath })
     onOpenChange(false)
   }
 
