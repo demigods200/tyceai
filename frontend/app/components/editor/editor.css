@@ -14,15 +14,21 @@
 
     ins,
     [data-node-insertion] {
-      text-decoration: none;
-      background-color: #baffdf;
       color: #00973c;
+      background-color: #baffdf;
+      text-decoration: none;
+
+      span.ProseMirror-widget {
+        display: none;
+      }
     }
 
     del,
     [data-node-deletion] {
       color: #9f003e;
       background-color: #ffb7dc;
+      text-decoration: none;
+      display: flex;
     }
 
     * {

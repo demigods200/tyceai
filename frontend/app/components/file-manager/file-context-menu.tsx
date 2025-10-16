@@ -11,52 +11,60 @@ import MoveSelector from "./move-selector"
 import RenameDialog from "./rename-dialog"
 
 type Props = {
-  file: S3File
+  files: S3File[]
   path: string[]
   onDelete?: (id: string) => void
   children: React.ReactNode
+  onOpenChange?: (open: boolean) => void
 }
 
-export default function FileContextMenu({ children, file, path, onDelete }: Props) {
+export default function FileContextMenu({ children, files, path, onDelete, onOpenChange }: Props) {
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete } = useFileOperations(path)
   const closeRef = useRef<HTMLDivElement>(null)
-
   // trigger select event on hidden context menu item to close context menu
   const closeContextMenu = () => {
     closeRef.current?.click()
   }
-
+  if (files.length === 0)
+    return (
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+        <ContextMenuContent className="bg-white opacity-0">
+          <ContextMenuItem className="hidden" ref={closeRef} />
+        </ContextMenuContent>
+      </ContextMenu>
+    )
+  const file = files[0]
   return (
-    <ContextMenu>
+    <ContextMenu onOpenChange={onOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="bg-white">
         <ContextMenuItem className="hidden" ref={closeRef} />
-        <RenameDialog
-          documentId={file.documentId}
-          currentName={file.name}
-          currentPath={path}
-          isFolder={file.isFolder}
-          onPopoverClose={closeContextMenu}>
-          <ContextMenuItem onSelect={(e) => e.preventDefault()}>
-            <IconEdit />
-            Rename
-          </ContextMenuItem>
-        </RenameDialog>
+        {files.length === 1 && (
+          <RenameDialog
+            documentId={file.documentId}
+            currentName={file.name}
+            currentPath={path}
+            isFolder={file.isFolder}
+            onPopoverClose={closeContextMenu}>
+            <ContextMenuItem onSelect={(e) => e.preventDefault()}>
+              <IconEdit />
+              Rename
+            </ContextMenuItem>
+          </RenameDialog>
+        )}
         <MoveSelector
-          sourceDocumentId={file.documentId}
-          sourceIsFolder={file.isFolder}
-          sourcePath={file.path}
-          sourceName={file.name}
+          sourceFiles={files}
           onMove={(_) => {
             closeContextMenu()
           }}>
           <ContextMenuItem onSelect={(e) => e.preventDefault()}>
             <IconArrowForward />
-            Move
+            Move {files.length === 1 ? "" : `${files.length} items`}
           </ContextMenuItem>
         </MoveSelector>
-        {!file.isFolder && (
+        {!file.isFolder && files.length === 1 && (
           <CopyDialog
             documentId={file.documentId}
             currentName={file.name}
@@ -68,15 +76,17 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
             </ContextMenuItem>
           </CopyDialog>
         )}
-        {!file.isFolder && (
-          <ContextMenuItem disabled={isDownloading} onClick={() => download([file.documentId])}>
+        {files.some((f) => !f.isFolder) && (
+          <ContextMenuItem
+            disabled={isDownloading}
+            onClick={() => download(files.filter((f) => !f.isFolder).map((f) => f.documentId))}>
             {isDownloading ? <IconLoader2 className="animate-spin" /> : <IconDownload />}
-            Download
+            {files.length === 1 ? "Download" : `Download ${files.filter((f) => !f.isFolder).length} files`}
           </ContextMenuItem>
         )}
         <DeleteConfirmation
-          documentIds={[file.documentId]}
-          filenames={[file.name]}
+          documentIds={files.map((file) => file.documentId)}
+          filenames={files.map((file) => file.name)}
           handleDelete={(documentIds) => handleDelete(documentIds, onDelete)}
           onPopoverClose={closeContextMenu}>
           <ContextMenuItem
@@ -84,7 +94,7 @@ export default function FileContextMenu({ children, file, path, onDelete }: Prop
             className="text-red-600 hover:text-red-600"
             onSelect={(e) => e.preventDefault()}>
             <IconTrash />
-            Delete
+            {files.length === 1 ? "Delete" : `Delete ${files.length} items`}
           </ContextMenuItem>
         </DeleteConfirmation>
       </ContextMenuContent>
