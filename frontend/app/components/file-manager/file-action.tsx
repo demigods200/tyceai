@@ -57,12 +57,7 @@ export function FileActions({ file, path, onDelete }: Props) {
             Rename
           </Button>
         </RenameDialog>
-        <MoveSelector
-          sourceDocumentId={file.documentId}
-          sourceIsFolder={file.isFolder}
-          sourcePath={file.path}
-          sourceName={file.name}
-          onMove={() => setOpen(false)}>
+        <MoveSelector sourceFiles={[file]} onMove={() => setOpen(false)}>
           <Button className="justify-start gap-4 p-2 rounded-xl" variant="ghost">
             <IconArrowForward />
             Move

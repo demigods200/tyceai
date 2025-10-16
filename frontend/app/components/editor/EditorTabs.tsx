@@ -195,10 +195,17 @@ export default function EditorTabs() {
       </CopyDialog>
       <MoveSelector
         open={!!moveDialogTab}
-        sourceDocumentId={moveDialogTab?.documentId}
-        sourceIsFolder={moveDialogTab?.metadata?.isFolder ?? false}
-        sourcePath={moveDialogTab?.metadata?.virtualPath ?? ""}
-        sourceName={moveDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc"}
+        sourceFiles={[
+          {
+            documentId: moveDialogTab?.documentId ?? "",
+            name: moveDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc",
+            path: moveDialogTab?.metadata?.virtualPath ?? "",
+            isFolder: moveDialogTab?.metadata?.isFolder ?? false,
+            uploadDate: "",
+            size: "0",
+            isIngested: null,
+          },
+        ]}
         onMove={(path?: string) => {
           if (!path || !moveDialogTab?.metadata) {
             setMoveDialogTab(null)
