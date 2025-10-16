@@ -381,10 +381,17 @@ export default function TopMenu() {
       </CopyDialog>
       <MoveSelector
         open={showMoveDialog}
-        sourceDocumentId={currentTab?.documentId}
-        sourceIsFolder={currentTab?.metadata?.isFolder ?? false}
-        sourcePath={currentTab?.metadata?.virtualPath ?? ""}
-        sourceName={fileName}
+        sourceFiles={[
+          {
+            documentId: currentTab?.documentId ?? "",
+            name: fileName,
+            path: currentTab?.metadata?.virtualPath ?? "",
+            isFolder: currentTab?.metadata?.isFolder ?? false,
+            uploadDate: "",
+            size: "0",
+            isIngested: null,
+          },
+        ]}
         onMove={(path?: string) => {
           if (!path || !currentTab?.metadata) {
             setShowMoveDialog(false)
