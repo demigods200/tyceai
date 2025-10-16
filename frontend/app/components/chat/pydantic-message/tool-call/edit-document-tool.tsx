@@ -35,6 +35,8 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditD
   const newContent = DOMPurify.sanitize(args?.content ?? "")
   const fileName = args?.document_path?.split("/").at(-1) ?? ""
 
+  console.log("args in edit-document-tool:", args)
+
   if (!isLast) {
     return null
   }
@@ -47,7 +49,15 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditD
       <CollapsibleTrigger className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
-          {document_id ? `Editing ${fileName}` : `Creating New Document`}
+          {document_id ? (
+            <>
+              Editing <span className="font-semibold">{fileName}</span>
+            </>
+          ) : (
+            <>
+              Creating <span className="font-semibold">New Document</span>
+            </>
+          )}
           <IconLoader2 className="animate-spin size-4" />
         </span>
         <div>

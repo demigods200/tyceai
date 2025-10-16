@@ -36,7 +36,15 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       <CollapsibleTrigger className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
-          {document_id ? `Edited ${fileName}` : `Created New Document`}
+          {document_id ? (
+            <>
+              Edited <span className="font-semibold">{fileName}</span>
+            </>
+          ) : (
+            <>
+              Created <span className="font-semibold">New Document</span>
+            </>
+          )}
         </span>
         <div>
           <Button

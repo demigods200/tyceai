@@ -1,8 +1,11 @@
+import { useState } from "react"
 import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
-import { IconLoader2, IconPalette, IconWand } from "@tabler/icons-react"
+import { IconLoader2, IconPalette, IconSelector } from "@tabler/icons-react"
 
+import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { waitForDocument } from "@/lib/tiptap"
 import type { CommonProps, ToolCallPart } from "../types"
 
@@ -10,11 +13,13 @@ type StyleDocumentArgs = {
   document_id: string | null
   document_path: string | null
   css: string
+  explanation: string
 }
 
 export default function StyleDocumentTool(props: CommonProps & ToolCallPart<StyleDocumentArgs>) {
   const { args, isLast, isLoading } = props
   const { openTab } = useWorkspace()
+  const [open, setOpen] = useState(false)
 
   const suffix = isLoading && isLast ? "ing" : "ed"
   const document_id = args?.document_id
@@ -31,21 +36,50 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
 
   useMessageStream({
     ...props,
-    onStreamEnd: applyStyle,
+    onStreamStart() {
+      setOpen(true)
+    },
+    onStreamEnd() {
+      applyStyle()
+      setOpen(false)
+    },
   })
+  console.log("args in style-document-tool:", args)
 
   return (
-    <div className="w-full flex gap-2 items-center text-gray-700 py-1 px-3 select-none">
-      <IconPalette className="size-4 text-gray-600" />
-      <span className="inline-flex items-center gap-1 text-sm truncate flex-1">
-        {document_id ? `Styl${suffix} ${fileName}` : `Styl${suffix} New Document`}
-        {isLoading && isLast && <IconLoader2 className="inline size-4 animate-spin" />}
-      </span>
-      {!(isLoading && isLast) && (
-        <Button size="icon" variant="ghost" className="size-8 [&_svg]:size-4 text-gray-500" onClick={applyStyle}>
-          <IconWand />
-        </Button>
-      )}
-    </div>
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="group w-full data-[state=open]:bg-neutral-50 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
+      <CollapsibleTrigger className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
+        <IconPalette className="size-4" />
+        <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
+          {document_id ? (
+            <>
+              Styl{suffix} <span className="font-semibold">{fileName}</span>
+            </>
+          ) : (
+            <>
+              Styl{suffix} <span className="font-semibold">New Document</span>
+            </>
+          )}
+          {isLoading && isLast && <IconLoader2 className="animate-spin size-4" />}
+        </span>
+        <div>
+          <Button size="icon" variant="ghost" className="size-8">
+            <IconSelector />
+          </Button>
+        </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col text-sm text-gray-700 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
+        {args?.explanation && (
+          <div className="w-full my-2">
+            <EditorPreview className="mx-4 px-4 py-3 bg-white border border-gray-200 rounded-xl max-h-64 overflow-y-auto">
+              {args.explanation}
+            </EditorPreview>
+          </div>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

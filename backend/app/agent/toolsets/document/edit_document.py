@@ -17,28 +17,31 @@ def edit_document_tool(
     content: str,
 ):
     """
-    Tool to write or edit document using HTML
-
-    | Tag                    | children  | Allowed Attributes         |
-    | ---------------------- | --------- | -------------------------- |
-    | p                      | span      | N/A                        |
-    | h1, h2, h3, h4, h5, h6 | span      | N/A                        |
-    | li                     | p, ol, ul | N/A                        |
-    | ol                     | li        | N/A                        |
-    | ul                     | li        | N/A                        |
-    | span                   | N/A       | N/A                        |
-    | table                  | tr        | N/A                        |
-    | tr                     | th, td    | N/A                        |
-    | th                     | p, ol, ul | colspan, rowspan, colwidth |
-    | td                     | p, ol, ul | colspan, rowspan, colwidth |
-    | hr                     | N/A       | N/A                        |
+    Tool to write or edit document using HTML.
+    - This tool can only generate HTML content, but without css styles.
+    - There is a separate tool for CSS styling, which you can call after this tool to style the contents of this tool.
 
     Args:
-        operation_type (str): Type of operation to perform on the document
-        node_id (str): Node ID from given document
+        document_id (str | None): The ID of the document to edit, in UUID format.
+        document_path (str | None): The path of the document to edit, in string format.
+        operation (str): Type of operation to perform on the document.
+        node_id (str): Node ID from given document.
         content (str): New HTML Content.
-                       - DO NOT add style attributes to nodes.
-                       - ONLY generate allowed attributes
+            - DO NOT add style attributes to nodes.
+            - ONLY generate allowed attributes
+            | Tag                    | children  | Allowed Attributes         |
+            | ---------------------- | --------- | -------------------------- |
+            | p                      | span      | N/A                        |
+            | h1, h2, h3, h4, h5, h6 | span      | N/A                        |
+            | li                     | p, ol, ul | N/A                        |
+            | ol                     | li        | N/A                        |
+            | ul                     | li        | N/A                        |
+            | span                   | N/A       | N/A                        |
+            | table                  | tr        | N/A                        |
+            | tr                     | th, td    | N/A                        |
+            | th                     | p, ol, ul | colspan, rowspan, colwidth |
+            | td                     | p, ol, ul | colspan, rowspan, colwidth |
+            | hr                     | N/A       | N/A                        |
     """
 
     doc = ctx.deps.document
@@ -57,7 +60,7 @@ def edit_document_tool(
         element.set("id", generate(size=8))
 
     match operation:
-        case "insert":
+        case "insert_after":
             old_element.addnext(new_element)
         case "replace":
             parent = old_element.getparent()

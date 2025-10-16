@@ -14,11 +14,20 @@ async def prepare_document_tools(ctx: RunContext[Dependencies], tool_def: ToolDe
 
 document_toolset = FunctionToolset(
     tools=[
-        Tool(edit_document_tool, prepare=prepare_document_tools),
-        Tool(style_document_tool, prepare=prepare_document_tools),
+        Tool(
+            edit_document_tool,
+            strict=True,
+            docstring_format="google",
+            prepare=prepare_document_tools,
+            require_parameter_descriptions=True,
+        ),
+        Tool(
+            style_document_tool,
+            strict=True,
+            docstring_format="google",
+            prepare=prepare_document_tools,
+            require_parameter_descriptions=True,
+        ),
     ],
-    strict=True,
     sequential=True,
-    docstring_format="google",
-    require_parameter_descriptions=True,
 )
