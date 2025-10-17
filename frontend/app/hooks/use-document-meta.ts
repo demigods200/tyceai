@@ -17,7 +17,7 @@ export default function useDocumentMeta() {
     }
   }, [currentTab?.documentId])
 
-  return useQuery({
+  const query = useQuery({
     queryKey: ["metadata", currentTab?.id, currentTab?.documentId] as const,
     queryFn: async ({ signal, queryKey }) => {
       const documentId = queryKey[2]!
@@ -32,4 +32,11 @@ export default function useDocumentMeta() {
     staleTime: 290_000, // after 5 mins s3 url will expire, so we set to few seconds before it expires
     enabled: Boolean(currentTab?.documentId),
   })
+
+  // Ensure document loading gets fresh metadata by returning loading state
+  // also when we are refetching and still having stale data
+  return {
+    ...query,
+    isLoading: query.isLoading || (query.isRefetching && query.isStale),
+  }
 }
