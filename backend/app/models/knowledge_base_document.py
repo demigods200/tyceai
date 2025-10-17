@@ -41,6 +41,7 @@ class ListDocumentsSortBy(str, Enum):
     UPDATED_AT = "updated_at"
     CREATED_AT = "created_at"
     FILE_NAME = "file_name"
+    MOST_RECENT = "most_recent"
 
 
 class OrderDirection(str, Enum):

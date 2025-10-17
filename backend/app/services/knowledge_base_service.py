@@ -937,6 +937,13 @@ class KnowledgeBaseService:
             if sort_by == ListDocumentsSortBy.FILE_NAME:
                 # For virtual_path, we'll sort by the virtual_path itself since file_name is derived
                 sort_column = KnowledgeBaseDocumentNew.virtual_path
+            elif sort_by == ListDocumentsSortBy.MOST_RECENT:
+                # Use most recent out of all
+                sort_column = func.greatest(
+                    KnowledgeBaseDocumentNew.last_opened_at,
+                    KnowledgeBaseDocumentNew.updated_at,
+                    KnowledgeBaseDocumentNew.created_at,
+                )
             else:
                 sort_column = getattr(KnowledgeBaseDocumentNew, sort_by.value)
 
