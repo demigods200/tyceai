@@ -20,6 +20,7 @@ def edit_document_tool(
     Tool to write or edit document using HTML.
     - This tool can only generate HTML content, but without css styles.
     - There is a separate tool for CSS styling, which you can call after this tool to style the contents of this tool.
+    - When making multiple edits across the document, call this tool multiple times for each non-overlapping edit.
 
     Args:
         document_id (str | None): The ID of the document to edit, in UUID format.

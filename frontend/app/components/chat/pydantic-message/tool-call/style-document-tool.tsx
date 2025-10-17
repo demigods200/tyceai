@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
-import { IconLoader2, IconPalette, IconSelector } from "@tabler/icons-react"
+import { IconCode, IconFileText, IconLoader2, IconPalette, IconSelector } from "@tabler/icons-react"
 
 import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
   const { args, isLast, isLoading } = props
   const { openTab } = useWorkspace()
   const [open, setOpen] = useState(false)
+  const [viewMode, setViewMode] = useState<"explanation" | "css">("explanation")
 
   const suffix = isLoading && isLast ? "ing" : "ed"
   const document_id = args?.document_id
@@ -72,11 +73,41 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
         </div>
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col text-sm text-gray-700 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {args?.explanation && (
+        {(args?.explanation || args?.css) && (
           <div className="w-full my-2">
-            <EditorPreview className="mx-4 px-4 py-3 bg-white border border-gray-200 rounded-xl max-h-64 overflow-y-auto">
-              {args.explanation}
-            </EditorPreview>
+            <div className="mx-4 mb-2 flex gap-2">
+              <Button
+                size="sm"
+                variant={viewMode === "explanation" ? "default" : "outline"}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setViewMode("explanation")
+                }}
+                className="flex items-center gap-1.5">
+                <IconFileText className="size-4" />
+                Explanation
+              </Button>
+              <Button
+                size="sm"
+                variant={viewMode === "css" ? "default" : "outline"}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setViewMode("css")
+                }}
+                className="flex items-center gap-1.5">
+                <IconCode className="size-4" />
+                CSS
+              </Button>
+            </div>
+            {viewMode === "explanation" ? (
+              <EditorPreview className="mx-4 px-4 py-3 bg-white border border-gray-200 rounded-xl max-h-64 overflow-y-auto">
+                {args.explanation || "No explanation provided"}
+              </EditorPreview>
+            ) : (
+              <div className="mx-4 px-4 py-3 bg-white border border-gray-200 rounded-xl max-h-64 overflow-y-auto">
+                <pre className="text-xs font-mono whitespace-pre-wrap">{args.css || "No CSS provided"}</pre>
+              </div>
+            )}
           </div>
         )}
       </CollapsibleContent>

@@ -42,7 +42,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
             </>
           ) : (
             <>
-              Created <span className="font-semibold">New Document</span>
+              Created <span className="font-semibold">New Document.tc</span>
             </>
           )}
         </span>

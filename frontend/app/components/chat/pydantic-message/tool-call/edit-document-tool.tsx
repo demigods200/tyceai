@@ -55,7 +55,7 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditD
             </>
           ) : (
             <>
-              Creating <span className="font-semibold">New Document</span>
+              Creating <span className="font-semibold">New Document.tc</span>
             </>
           )}
           <IconLoader2 className="animate-spin size-4" />
