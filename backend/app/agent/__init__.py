@@ -50,7 +50,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </formatting_and_style_instructions>
 
         <tool_use_instructions>
-            - You have access to the 3 tools: 'edit_document_tool' and 'search_tool'.
+            - You have access to the 2 tools: 'edit_document_tool' and 'search_tool'.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
 

@@ -45,7 +45,6 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
       setOpen(false)
     },
   })
-  console.log("args in style-document-tool:", args)
 
   return (
     <Collapsible
