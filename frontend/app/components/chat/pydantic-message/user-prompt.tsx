@@ -40,7 +40,7 @@ export default function UserPrompt(props: Props) {
         )}
         <ChatMarkdown>{content}</ChatMarkdown>
         {document && (
-          <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+          <div className="flex items-center gap-2 flex-1 mt-2">
             <IconArrowForward className="size-4" />
             <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 overflow-ellipsis truncate">
               {document.virtual_path.split("/").at(-1)}
@@ -51,9 +51,11 @@ export default function UserPrompt(props: Props) {
         {inline_context && (
           <Tooltip>
             <TooltipTrigger>
-              <div className="flex items-center gap-2 flex-1 min-w-0 mt-2">
+              <div className="flex items-center gap-2 flex-1 mt-2">
                 <IconQuote className="size-4" />
-                <span className="text-xs text-gray-700 truncate">Quote</span>
+                <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                  Quote
+                </span>
               </div>
             </TooltipTrigger>
             <TooltipContent className="max-w-xl">
@@ -68,9 +70,11 @@ export default function UserPrompt(props: Props) {
               const fileName = file.split("/").at(-1)!
               return (
                 <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-1">
                     <FileTypeIcon name={fileName} className="size-4" />
-                    <span className="text-xs text-gray-700 truncate">{fileName}</span>
+                    <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                      {fileName}
+                    </span>
                   </div>
                 </div>
               )
