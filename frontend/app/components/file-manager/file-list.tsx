@@ -294,7 +294,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                     </div>
 
                     <div className="text-[#08091B]">
-                      <Tooltip>
+                      <Tooltip disableHoverableContent>
                         <TooltipTrigger className="cursor-pointer">
                           {!file.isFolder && dayjs().to(file.uploadDate)}
                         </TooltipTrigger>
@@ -304,7 +304,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
 
                     <div className="flex gap-2 items-center">
                       {file.isIngested === false ? (
-                        <Tooltip>
+                        <Tooltip disableHoverableContent>
                           <TooltipTrigger className="[&_svg]:size-5">
                             <IconRefresh className="animate-spin direction-reverse" />
                           </TooltipTrigger>

@@ -79,7 +79,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
             variant="outline"
             tabIndex={0}
             className={cn(
-              "sticky bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease-in-out animate-in fade-in slide-in-from-bottom",
+              "sticky bottom-4 transition-all left-1/2 -translate-x-1/2 gap-0 ease animate-in fade-in slide-in-from-bottom delay-50 fill-mode-both",
               "group rounded-full overflow-clip size-8",
               "focus-visible:w-[calc(13ch_+_2rem)] focus-visible:px-2 hover:w-[calc(13ch_+_2rem)] hover:px-2",
             )}
@@ -87,7 +87,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
               scrollRef.current?.scrollBy({ top: scrollRef.current.scrollHeight, behavior: "smooth" })
             }}>
             <IconArrowDown className="pointer-events-none" />
-            <span className="w-0 opacity-0 pointer-events-none group-focus-visible:ml-2 group-focus-visible:w-[12ch] group-focus-visible:opacity-100 group-hover:ml-2 group-hover:w-[12ch] group-hover:opacity-100 transition-all ease-in-out">
+            <span className="w-0 opacity-0 pointer-events-none group-focus-visible:ml-2 group-focus-visible:w-[12ch] group-focus-visible:opacity-100 group-hover:ml-2 group-hover:w-[12ch] group-hover:opacity-100 transition-all ease delay-50 fill-mode-both">
               Scroll to Bottom
             </span>
           </Button>

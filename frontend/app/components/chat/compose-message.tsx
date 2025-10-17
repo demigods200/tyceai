@@ -483,7 +483,7 @@ export default function ComposeMessage(props: Props) {
       />
 
       <div className="flex items-center gap-1 py-1 px-1.5">
-        <TooltipProvider>
+        <TooltipProvider disableHoverableContent>
           <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
             <Tooltip>
               <PopoverTrigger asChild>
