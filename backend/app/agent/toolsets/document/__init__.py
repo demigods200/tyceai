@@ -3,6 +3,7 @@ from pydantic_ai.toolsets import FunctionToolset
 
 from app.agent.context import Dependencies
 from app.agent.toolsets.document.edit_document import edit_document_tool
+from app.agent.toolsets.document.edit_document_v2 import edit_document_tool_v2
 from app.agent.toolsets.document.style_document import style_document_tool
 
 
@@ -14,11 +15,33 @@ async def prepare_document_tools(ctx: RunContext[Dependencies], tool_def: ToolDe
 
 document_toolset = FunctionToolset(
     tools=[
-        Tool(edit_document_tool, prepare=prepare_document_tools),
-        Tool(style_document_tool, prepare=prepare_document_tools),
+        Tool(
+            edit_document_tool,
+            strict=True,
+            docstring_format="google",
+            prepare=prepare_document_tools,
+            require_parameter_descriptions=True,
+        ),
     ],
-    strict=True,
     sequential=True,
-    docstring_format="google",
-    require_parameter_descriptions=True,
+)
+
+document_toolset_v2 = FunctionToolset(
+    tools=[
+        Tool(
+            edit_document_tool_v2,
+            strict=True,
+            docstring_format="google",
+            prepare=prepare_document_tools,
+            require_parameter_descriptions=True,
+        ),
+        Tool(
+            style_document_tool,
+            strict=True,
+            docstring_format="google",
+            prepare=prepare_document_tools,
+            require_parameter_descriptions=True,
+        ),
+    ],
+    sequential=True,
 )

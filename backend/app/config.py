@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     TEMPERATURE: float = 0.5
     SEED: int | None = None
     OPENAI_API_KEY: str
+    OPENAI_SERVICE_TIER: Literal["auto", "priority"] = "auto"
     ANTHROPIC_API_KEY: str
     COHERE_API_KEY: str
     LITELLM_LOG: str
