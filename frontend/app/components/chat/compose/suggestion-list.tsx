@@ -34,7 +34,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       updatedAt: dayjs().to(tab.metadata!.updatedAt),
     }))
 
-  if (!useTabStore.getState().currentTab) {
+  if (!useTabStore.getState().currentTab?.metadata?.id) {
     currentTabs.unshift({
       id: "__new_tab__",
       label: DEFAULT_DOCUMENT_NAME,
