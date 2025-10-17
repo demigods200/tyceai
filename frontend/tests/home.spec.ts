@@ -3,6 +3,10 @@ import { expect, test } from "@playwright/test"
 test.describe("home", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/")
+    await page.waitForLoadState("networkidle")
+
+    // so that sidebar is closed
+    await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
   })
 
   test("1-chat", async ({ page }) => {
@@ -16,7 +20,6 @@ test.describe("home", () => {
     await expect(page.locator("#send-button svg.animate-spin")).toBeHidden()
 
     await expect(page).toHaveScreenshot("1-2-workspace-with-chat-response.png", {
-      maxDiffPixels: 300,
       mask: [page.getByTestId("assistant-message")],
     })
   })

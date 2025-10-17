@@ -13,17 +13,44 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
   // Wait for skeleton loaders to disappear
   await page.waitForSelector(".animate-pulse", { state: "hidden", timeout: 5000 }).catch(() => null)
 
-  // If there are already files in KB, skip setup
+  // If there are already files in KB, delete them for reproducibility
   const fileCount = await page.locator("[role='listitem'][aria-description]").count()
   console.log("Number of files in KB:", fileCount)
   if (fileCount > 0) {
-    console.log("Files already exist in KB, skipping setup!")
-    return
+    console.log("Files already exist in KB, deleting them for clean setup...")
+
+    // Select all files with hotkey
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+a" : "Control+a")
+
+    // Wait for selection bar to appear with text showing selected items
+    await page.waitForSelector("text=/\\d+ items? selected/", { timeout: 2000 })
+
+    // Click the delete button in the bottom selection bar
+    const selectionBar = page.locator('.fixed.bottom-0:has-text("selected")')
+    const deleteButton = selectionBar
+      .locator("button")
+      .filter({ has: page.locator("svg") })
+      .nth(2)
+    await deleteButton.click()
+
+    await page.getByText("Delete Confirmation").waitFor({ state: "visible", timeout: 5000 })
+    await page.getByTestId("confirm-delete").click()
+
+    // Wait for delete to complete
+    await page.waitForResponse((res) => res.request().method() === "POST" && res.url().includes("bulk"), {
+      timeout: 10000,
+    })
+
+    // Wait for files to be removed and verify KB is empty
+    await page.waitForTimeout(5000)
+    const fileCountAfter = await page.locator("[role='listitem'][aria-description]").count()
+    expect(fileCountAfter).toBe(0)
+    console.log("Successfully deleted existing files")
   }
 
   // Upload a PDF file for testing
   await page.getByRole("button", { name: "Upload", exact: true }).click()
-  await page.getByTestId("upload-file").waitFor({ state: "attached" })
+  await page.getByText("Upload Files").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Contract.pdf"))
 
   // Wait for PDF upload to complete
@@ -32,7 +59,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
 
   // Upload a DOCX file for testing
   await page.getByRole("button", { name: "Upload" }).click()
-  await page.getByTestId("upload-file").waitFor({ state: "attached" })
+  await page.getByText("Upload Files").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("upload-file").setInputFiles(path.join(__dirname, "files/Meeting Notes.docx"))
 
   // Wait for DOCX upload to complete
@@ -41,7 +68,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
 
   // Upload a folder with multiple files for testing
   await page.getByRole("button", { name: "Upload" }).click()
-  await page.getByTestId("upload-folder").waitFor({ state: "attached" })
+  await page.getByText("Upload Folder").waitFor({ state: "visible", timeout: 5000 })
   await page.getByTestId("upload-folder").setInputFiles(path.join(__dirname, "files/folder_to_test"))
 
   // Wait for folder to be created in the file list
@@ -69,7 +96,7 @@ setup("Upload test files to Knowledge Base", async ({ page }) => {
     const folderPath = path.join(__dirname, "files", folderName)
     console.log("Uploading folder", folderPath)
     await page.getByRole("button", { name: "Upload", exact: true }).click()
-    await page.getByTestId("upload-folder").waitFor({ state: "visible", timeout: 500 })
+    await page.getByText("Upload Folder").waitFor({ state: "visible", timeout: 5000 })
     await page.getByTestId("upload-folder").setInputFiles(folderPath)
     await page.waitForTimeout(2500) // Wait for upload to start
   }

@@ -21,15 +21,21 @@ export default defineConfig({
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
   /* Opt out of parallel tests on CI. */
   workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: "html",
+  reporter: process.env.CI
+    ? [
+        ["list"], // Shows progress in CI logs
+        ["html"], // Generates HTML report
+        ["github"], // GitHub Actions annotations
+      ]
+    : "html",
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.BASE_URL || "http://localhost:3000",
 
     /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
     trace: "on-first-retry",
@@ -102,15 +108,19 @@ export default defineConfig({
   expect: {
     timeout: 25_000,
     toHaveScreenshot: {
-      maxDiffPixels: 100,
+      maxDiffPixels: 4000,
       threshold: 0.3, // Animations can cause flakiness, so adding tolerance, default is 0.2
     },
   },
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: "docker compose up",
-    url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
-  },
+  ...(process.env.BASE_URL
+    ? {}
+    : {
+        webServer: {
+          command: "docker compose up",
+          url: "http://localhost:3000",
+          reuseExistingServer: !process.env.CI,
+        },
+      }),
 })

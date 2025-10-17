@@ -9,18 +9,21 @@ export type Attachment = {
 
 export type AttachmentState = {
   attachments: Attachment[]
+  addDocumentContext: boolean
 }
 
 export type AttachmentActions = {
   setAttachments: (attachments: Attachment[] | ((attachments: Attachment[]) => Attachment[])) => void
   addAttachment: (attachment: Attachment) => void
   initAttachments: (filenames: string[]) => void
+  setAddDocumentContext: (value: boolean) => void
 }
 
 export type AttachmentStore = AttachmentState & AttachmentActions
 
 const defaultState: AttachmentState = {
   attachments: [],
+  addDocumentContext: false,
 }
 
 export const useAttachmentStore = create<AttachmentStore>((set) => ({
@@ -49,5 +52,8 @@ export const useAttachmentStore = create<AttachmentStore>((set) => ({
       return set((store) => ({ attachments: attachmentFn(store.attachments) }))
     }
     set(() => ({ attachments }))
+  },
+  setAddDocumentContext: (value: boolean) => {
+    set({ addDocumentContext: value })
   },
 }))

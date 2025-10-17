@@ -38,7 +38,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -78,6 +78,15 @@ declare global {
 }
 const turndownService = new TurndownService()
 turndownService.use(gfmPlugin.gfm)
+turndownService.addRule("mention", {
+  filter: (node) => node.nodeName === "SPAN" && node.classList?.contains("mention"),
+  replacement: (_content, node: TurndownService.Node) => {
+    const element = node as HTMLElement
+    const id = element.getAttribute("data-id") || ""
+    const label = (element.getAttribute("data-label") || "").trim()
+    return `[${label}](tyce://mention/${encodeURIComponent(id)})`
+  },
+})
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
@@ -102,8 +111,8 @@ export default function ComposeMessage(props: Props) {
   const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
   const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
-  const [addDocumentContext, setAddDocumentContext] = useState(pageMode === "both")
-  const { attachments, setAttachments, initAttachments } = useAttachmentStore((state) => state)
+  const { attachments, setAttachments, initAttachments, addDocumentContext, setAddDocumentContext } =
+    useAttachmentStore((state) => state)
   const { addAttachments } = useAttachments()
 
   const { editMessage, setEditMessage } = useEditMessageState()
@@ -112,11 +121,11 @@ export default function ComposeMessage(props: Props) {
     setInlineContext(e.detail)
   }
 
-  const handleUserPromptPart = (messageProps: UserPromptProps) => {
+  const handleEditMessage = (messageProps: UserPromptProps) => {
     if (messageProps) {
-      // Pre-fill the compose message with the content to edit
       const html = marked(messageProps.content, { async: false })
-      setMessage(DOMPurify.sanitize(html))
+
+      setMessage(DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP }))
       setTools(messageProps.toolset_choice || [])
       if (messageProps.search_filters?.length !== 0) {
         setSearchPaths(messageProps.search_filters || [])
@@ -150,7 +159,7 @@ export default function ComposeMessage(props: Props) {
   // Handle edit message state change
   useEffect(() => {
     if (editMessage) {
-      handleUserPromptPart(editMessage)
+      handleEditMessage(editMessage)
     } else {
       // Clear all states when exiting edit mode
       setMessage("")
@@ -744,7 +753,7 @@ export default function ComposeMessage(props: Props) {
             addAttachments(files)
           } catch (error) {
             console.error("Failed to download documents from knowledge base:", error)
-            toast.error("Failed to download documents.")
+            toast.error("Failed to attach document")
           }
         }}
       />

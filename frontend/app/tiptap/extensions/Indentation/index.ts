@@ -77,10 +77,13 @@ const Indentation = Extension.create({
   parseHTML() {
     return [
       {
-        style: "padding-inline-start",
+        style: "text-indent",
       },
       {
-        style: "padding-inline-end",
+        style: "margin-left",
+      },
+      {
+        style: "margin-right",
       },
     ]
   },

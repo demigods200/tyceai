@@ -248,6 +248,7 @@ async def send_message(
                 user_name=current_user.user_metadata.get("name"),
                 document_id=document_id,
                 document_path=document_path,
+                document=html.fromstring(chat_request.document_context) if chat_request.document_context else None,
                 mode=mode,
                 toolset_choice=chat_request.toolset_choice,
                 search_filters=chat_request.search_filters,
@@ -259,6 +260,7 @@ async def send_message(
             model_settings = OpenAIChatModelSettings(
                 temperature=settings.TEMPERATURE,
                 seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
+                openai_service_tier=settings.OPENAI_SERVICE_TIER
             )
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings

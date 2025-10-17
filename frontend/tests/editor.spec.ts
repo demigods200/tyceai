@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test"
 test.describe("editor tabs", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/workspace?mode=editor")
+
+    // so that sidebar is closed
+    await page.mouse.move(page.viewportSize()!.width / 2, page.viewportSize()!.height / 2)
   })
 
   test("basic tab operation (open, close, switch)", async ({ page }) => {

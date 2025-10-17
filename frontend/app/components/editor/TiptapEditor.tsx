@@ -7,6 +7,7 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
+import { withSuggestChanges } from "@handlewithcare/prosemirror-suggest-changes"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -14,6 +15,7 @@ import { marked } from "marked"
 
 import { ContextMenu, ContextMenuTrigger } from "../ui/context-menu"
 import { ScrollArea } from "../ui/scroll-area"
+import AIEditNavigation from "./AIEditNavigation"
 import BubbleMenu from "./BubbleMenu"
 import EditorContextMenu from "./EditorContextMenu"
 import FindReplace from "./find-replace"
@@ -110,6 +112,7 @@ export default function TiptapEditor({ children, className }: { children?: React
         </ContextMenu>
         <BubbleMenu />
         {children}
+        <AIEditNavigation />
       </EditorContext.Provider>
     </div>
   )

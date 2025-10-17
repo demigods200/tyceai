@@ -199,12 +199,20 @@ export default function Sidebar() {
             <SidebarMenuItem id="documents-sidebar-item">
               <SidebarMenuButton
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
-                isActive={location.pathname === "/files"}
-                asChild>
-                <Link to="/files">
-                  <IconFolder color="black" />
-                  Documents
-                </Link>
+                isActive={location.pathname.startsWith("/files")}
+                onClick={() => {
+                  const lastPath = sessionStorage.getItem("latestDocumentsPath")
+                  // If already in "files", go to root
+                  if (location.pathname.startsWith("/files")) {
+                    navigate("/files")
+                  } else if (lastPath && lastPath.trim() !== "") {
+                    navigate(lastPath)
+                  } else {
+                    navigate("/files")
+                  }
+                }}>
+                <IconFolder color="black" />
+                Documents
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarGroup>

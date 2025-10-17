@@ -1,6 +1,5 @@
 import io
 import logging
-import re
 import uuid
 from collections.abc import Sequence
 from pathlib import Path
@@ -9,6 +8,7 @@ from typing import Any, Callable
 
 import sentry_sdk
 from fastapi import HTTPException, UploadFile, status
+from gotrue import Literal
 from jinja2 import Template
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
@@ -24,7 +24,6 @@ from app.db.session import get_db_session
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
 from app.services.ingestion_service import IngestionService
-from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
@@ -235,7 +234,10 @@ class ChatService:
 
             messages_history.append(ModelRequest.user_text_prompt(prompt))
 
-            model_settings = OpenAIChatModelSettings(temperature=settings.TEMPERATURE)
+            model_settings = OpenAIChatModelSettings(
+                temperature=settings.TEMPERATURE,
+                openai_service_tier=settings.OPENAI_SERVICE_TIER
+            )
             result = await model_request(
                 OpenAIChatModel("gpt-4.1-mini"), messages_history, model_settings=model_settings
             )
@@ -376,7 +378,7 @@ class ChatService:
 
     @staticmethod
     def prepare_user_message(
-        chat_request: UserMessage, context: UserContent, toolset_choice: list[str] | None = None
+        chat_request: UserMessage, context: UserContent, toolset_choice: list[Literal["search", "edit"]] | None = None
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
         user_contents.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
@@ -403,7 +405,10 @@ class ChatService:
         if toolset_choice:
             tool_instructions = ""
             for tool in toolset_choice:
-                tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
+                if tool == "edit":
+                    tool_instructions += "You MUST do at least 1 call to the 'edit_document_tool' tool. Call it as many times as needed to complete user's request. Don't call any other tools.\n"
+                else:
+                    tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
 

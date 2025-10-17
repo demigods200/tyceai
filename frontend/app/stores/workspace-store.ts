@@ -39,15 +39,24 @@ export const useTabStore = create<TabStore>((set) => ({
   setCurrentTab: (tab: Tab | undefined) => set(() => ({ currentTab: tab })),
   setDocumentMeta: (documentId: string | undefined, metadata: DocumentMetadata | undefined) =>
     set((store) => {
-      if (!store.currentTab) {
-        return store
+      // If no current tab, nothing to do
+      if (!store.currentTab) return store
+
+      // If documentId is known, update the tab
+      if (documentId) {
+        const idx = store.tabs.findIndex((t) => t.documentId === documentId)
+        if (idx !== -1) {
+          const updated = { ...store.tabs[idx], documentId, metadata }
+          const tabs = store.tabs.map((t, i) => (i === idx ? updated : t))
+          const currentTab = store.currentTab.id === updated.id ? updated : store.currentTab
+          return { tabs, currentTab }
+        }
       }
-      const newTab = {
-        id: store.currentTab.id,
-        documentId,
-        metadata,
-      }
-      return { currentTab: newTab, tabs: store.tabs.map((t) => (t.id === store.currentTab?.id ? newTab : t)) }
+
+      // update the current tab that doesn't have documentId (e.g. for brand-new docs without an id yet)
+      const updatedCurrent = { ...store.currentTab, documentId, metadata }
+      const tabs = store.tabs.map((t) => (t.id === store.currentTab!.id ? updatedCurrent : t))
+      return { currentTab: updatedCurrent, tabs }
     }),
   setCurrentChatId: (chatId: string | null) => set(() => ({ currentChatId: chatId })),
   setCurrentMode: (mode: WorkspaceMode) => set(() => ({ currentMode: mode })),

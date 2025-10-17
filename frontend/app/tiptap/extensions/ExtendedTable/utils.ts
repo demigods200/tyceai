@@ -1,7 +1,7 @@
 import type { Attribute, Editor } from "@tiptap/core"
 import { cellAround, CellSelection } from "@tiptap/pm/tables"
 
-import { convertCSSUnits, rgbToHex } from "@/lib/docx/utils"
+import { convertCSSUnits, parseColor } from "@/lib/docx/utils"
 
 const BORDER_PROPS = ["Width", "Style", "Color"] as const
 
@@ -22,7 +22,7 @@ export function parseBorderProp(
   }
   if (value) {
     if (prop === "Color") {
-      return rgbToHex(value)
+      return parseColor(value)
     }
     if (prop === "Width") {
       return convertCSSUnits(value, "pt")
@@ -39,10 +39,17 @@ export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attri
       color: "#000000",
     },
     parseHTML(element: HTMLElement) {
+      const width = parseBorderProp(element, side, "Width")
+      const style = parseBorderProp(element, side, "Style")
+      const color = parseBorderProp(element, side, "Color")
+      if (!width && !style && !color) {
+        return null
+      }
+
       return {
-        width: parseBorderProp(element, side, "Width"),
-        style: parseBorderProp(element, side, "Style"),
-        color: parseBorderProp(element, side, "Color"),
+        width,
+        style,
+        color,
       }
     },
     renderHTML(attrs) {

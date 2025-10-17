@@ -109,7 +109,7 @@ export default function Spacing() {
     editor,
     selector({ editor }) {
       const resolvedPos = editor.state.selection.$anchor
-      let { beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.parent.attrs
+      let { beforeSpacing = 10, afterSpacing = 10, lineSpacing = 1 } = resolvedPos.parent.attrs
       let nodeType = resolvedPos.parent.type.name
       if (resolvedPos.node(resolvedPos.depth - 1)?.type.name === "listItem") {
         ;({ beforeSpacing, afterSpacing, lineSpacing } = resolvedPos.node(resolvedPos.depth - 1).attrs)

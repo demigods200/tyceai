@@ -1,3 +1,4 @@
+import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
@@ -14,11 +15,14 @@ import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
 import { TrailingNode } from "@/tiptap/extensions/TrailingNode"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
+import BulletList from "@tiptap/extension-bullet-list"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
 import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
+import ListItem from "@tiptap/extension-list-item"
+import OrderedList from "@tiptap/extension-ordered-list"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
@@ -28,14 +32,43 @@ import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
 
+export const editSupported = [
+  Underline,
+  Link,
+  CustomColor,
+  CustomFontFamily,
+  FontSize,
+  Spacing,
+  ExtendedList,
+  Indentation.configure({
+    types: ["heading", "paragraph"],
+  }),
+  CustomTextAlign.configure({
+    types: ["heading", "paragraph"],
+  }),
+  ExtendedTableCell,
+]
+
 const tiptapExtensions = [
   CustomDocument,
   StarterKit.configure({
     document: false,
     code: false,
     codeBlock: false,
+    listItem: false,
+    bulletList: false,
+    orderedList: false,
   }),
   Page,
+  BulletList.extend({
+    marks: "insertion deletion modification",
+  }),
+  OrderedList.extend({
+    marks: "insertion deletion modification",
+  }),
+  ListItem.extend({
+    marks: "insertion deletion modification",
+  }),
   Underline,
   Link.configure({
     openOnClick: true,
@@ -71,17 +104,26 @@ const tiptapExtensions = [
     defaultAlignment: "left",
     types: ["heading", "paragraph"],
   }),
-  Table.configure({
+  Table.extend({
+    marks: "insertion deletion modification",
+  }).configure({
     resizable: true,
     allowTableNodeSelection: true,
   }),
-  TableRow,
-  ExtendedTableHeader,
-  ExtendedTableCell,
+  TableRow.extend({
+    marks: "insertion deletion modification",
+  }),
+  ExtendedTableHeader.extend({
+    marks: "insertion deletion modification",
+  }),
+  ExtendedTableCell.extend({
+    marks: "insertion deletion modification",
+  }),
   AIEdit,
   Tab,
   FindReplace,
   UniqueID,
+  AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
 ]
 
@@ -122,6 +164,7 @@ export const readonlyExtension = [
   ExtendedTableHeader,
   ExtendedTableCell,
   Tab,
+  UniqueID,
 ]
 
 export default tiptapExtensions

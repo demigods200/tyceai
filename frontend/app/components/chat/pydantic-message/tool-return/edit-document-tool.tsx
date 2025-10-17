@@ -1,0 +1,87 @@
+import useMessageStream from "@/hooks/use-message-stream"
+import useWorkspace from "@/hooks/use-workspace"
+import { IconCopy, IconEditCircle, IconLoader2, IconSelector } from "@tabler/icons-react"
+import DOMPurify from "dompurify"
+
+import EditorPreview from "@/components/editor/editor-preview"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { waitForDocument } from "@/lib/tiptap"
+import { cn } from "@/lib/utils"
+import type { CommonProps, ToolReturnPart } from "../types"
+
+export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
+  const { openTab } = useWorkspace()
+  const { document_id, document_path, operation, node_id, content } = props.content
+
+  async function applyEdit() {
+    openTab({ documentId: document_id, mode: "both" })
+    const editor = await waitForDocument(document_id ?? undefined)
+
+    editor.commands.enableTrackChanges()
+    editor.commands.applyContent(props.tool_call_id, node_id, operation, content)
+    editor.commands.disableTrackChanges()
+  }
+
+  useMessageStream({
+    ...props,
+    onStreamEnd: applyEdit,
+  })
+
+  const fileName = document_path?.split("/").at(-1)
+  const newContent = DOMPurify.sanitize(content ?? "")
+
+  return (
+    <Collapsible className="group w-full data-[state=open]:bg-neutral-50 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
+      <CollapsibleTrigger className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
+        <IconEditCircle className="size-4" />
+        <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
+          {document_id ? (
+            <>
+              Edited <span className="font-semibold">{fileName}</span>
+            </>
+          ) : (
+            <>
+              Created <span className="font-semibold">New Document.tc</span>
+            </>
+          )}
+        </span>
+        <div>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity"
+            onClick={async (e) => {
+              e.preventDefault()
+              const clipboardItem = new ClipboardItem({
+                "text/html": new Blob([newContent], { type: "text/html" }),
+              })
+              await navigator.clipboard.write([clipboardItem])
+            }}>
+            <IconCopy />
+          </Button>
+          <Button size="icon" variant="ghost" className="size-8">
+            <IconSelector />
+          </Button>
+        </div>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
+        {node_id && (
+          <>
+            <div key={node_id} className="w-full group relative rounded-2xl my-2">
+              {newContent && (
+                <EditorPreview
+                  className={cn("max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent")}>
+                  {newContent}
+                </EditorPreview>
+              )}
+            </div>
+            <Button className="self-end" variant="primary" size="sm" onClick={applyEdit}>
+              Apply
+            </Button>
+          </>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}

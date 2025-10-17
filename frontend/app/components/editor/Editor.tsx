@@ -6,7 +6,6 @@ import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useSearchParams } from "react-router"
 
 import { TyceFile } from "@/lib/fileUtils"
-import AIEditNavigation from "./AIEditNavigation"
 import BlankTab from "./blank-tab"
 import FilePreview from "./FilePreview"
 import HighlightSelections from "./HighlightSelections"
@@ -66,7 +65,6 @@ export default function Editor() {
     <div className="flex flex-col h-full relative editor">
       <TiptapEditor />
       {/* <HighlightSelections /> */}
-      <AIEditNavigation />
     </div>
   )
 }
