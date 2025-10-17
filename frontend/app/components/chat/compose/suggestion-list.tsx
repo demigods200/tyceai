@@ -52,7 +52,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     query: query,
     depth: "0",
     limit: 20,
-    sort_by: "last_opened_at",
+    sort_by: "most_recent",
     include_folders: false,
   }
 
