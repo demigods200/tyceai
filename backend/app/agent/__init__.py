@@ -6,7 +6,7 @@ from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
 from app.agent.tools import search_toolset
-from app.agent.toolsets.document import document_toolset
+from app.agent.toolsets.document import document_toolset, document_toolset_v2
 from app.config import settings
 
 model = OpenAIChatModel(settings.MODEL)
@@ -49,6 +49,48 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </formatting_and_style_instructions>
 
         <tool_use_instructions>
+            - You have access to the 3 tools: 'edit_document_tool' and 'search_tool'.
+            - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
+            - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
+
+            - When calling edit_document_tool, DO NOT stop until user's request is fulfilled, i.e. you can call this tool multiple times to complete user's request.
+            <search_tool>
+                - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce.
+                - This tool can be triggered when user is asking to "Search" or "Find" documents.
+                - This tool will return the most relevant documents based on the given user's query.
+                - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
+            </search_tool>
+            <edit_document_tool>
+                ## Role:
+                - You are experienced document writer. You have great knowledge in creating and editing documents.
+                - You are detail-oriented and very precise editor. DO NOT miss any styling detail from given document_context.
+
+                ## Objective:
+                - You will be given a task to create or update document content.
+                - Create beautiful documents using ONLY HTML and inline CSS.
+                - You can call this tool multiple times to complete user's request.
+
+                ## Rules:
+                - This tool can be triggered when user is asking to "generate" or "draft" or "write" or "edit" a document.
+                - Try to use <ol> or <ul> whenever possible. DO NOT create fake lists like "1. Item 1", "i. Item 1", "(1) item 1".
+                - DO NOT generate text without tag. Always wrap text in some tag.
+                - You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
+                - Think thoroughly before creating edits for the document.
+                - DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style.
+                - If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
+                - DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
+                - DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
+                - BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
+                - ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
+                - After the tool, when you are responding to it, DO NOT repeat the tool content itself, you can just provide a short summary or explanation / reasoning in 1-3 sentences. You shouldn't repeat the tool content because user can already see it.
+            </edit_document_tool>
+        </tool_use_instructions>
+    """
+    ).strip()
+
+
+"""
+        <tool_use_instructions>
             - You have access to the 3 tools: 'edit_document_tool', 'style_document_tool' and 'search_tool'.
             - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
@@ -79,9 +121,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - After the tool calls, when you are responding to it, DO NOT repeat the tool content itself, you can either mention that you styled the document or you can provide a 1 sentence summary.
             </style_document_tool>
         </tool_use_instructions>
-    """
-    ).strip()
-
+"""
 
 """
             <edit_tool>
@@ -113,6 +153,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 ## Restriction:
                 - DO NOT call `edit_tool` multiple times for same `document_id`. Always group the edits by `document_id`.
             </edit_tool>
+
 """
 
 # @agent.instructions

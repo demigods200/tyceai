@@ -403,7 +403,7 @@ class ChatService:
             tool_instructions = ""
             for tool in toolset_choice:
                 if tool == "edit":
-                    tool_instructions += "You MUST use at least 1 call to the 'edit_document_tool' tool.\nAnd call 'style_document_tool' to style the document"
+                    tool_instructions += "You MUST do at least 1 call to the 'edit_document_tool' tool. Call it as many times as needed to complete user's request. Don't call any other tools.\n"
                 else:
                     tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."

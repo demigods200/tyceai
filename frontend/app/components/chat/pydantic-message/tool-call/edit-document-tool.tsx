@@ -35,8 +35,6 @@ export default function EditDocumentTool(props: CommonProps & ToolCallPart<EditD
   const newContent = DOMPurify.sanitize(args?.content ?? "")
   const fileName = args?.document_path?.split("/").at(-1) ?? ""
 
-  console.log("args in edit-document-tool:", args)
-
   if (!isLast) {
     return null
   }
