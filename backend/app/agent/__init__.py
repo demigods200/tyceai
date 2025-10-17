@@ -14,7 +14,7 @@ model_settings = OpenAIChatModelSettings(
     parallel_tool_calls=False,
     temperature=settings.TEMPERATURE,
     seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-    openai_service_tier=settings.OPENAI_SERVICE_TIER
+    openai_service_tier=settings.OPENAI_SERVICE_TIER,
 )
 
 agent = Agent(

@@ -69,7 +69,6 @@ def style_document_tool(
             - Use actual inline styles on the sample elements so users can see the exact formatting.
             - Each bullet point should be: `<span style=...>selector: styles</span>`
             - Example explanation in HTML format: <ul><li><span style=font-size: 12pt; line-height: 1.5; font-family: Times New Roman;">Paragraphs: 12pt Times New Roman, 1.5 line spacing</span></li><li><span style=font-size: 24pt; font-family: Arial; color: #1a1a1a; font-weight: bold;">Level 1 Headings: 24pt Arial, dark gray, bold</span></li><li><span style=background: #4a4a4a; color: #ffffff; padding: 4pt 8pt; border: 1px solid #000000;">Table Headers: dark gray background, white text, bordered</span></li></ul>
-
     """
     logger.info(f"Explanation: {explanation}")
     doc = ctx.deps.document
@@ -95,4 +94,4 @@ def style_document_tool(
     if not applied:
         raise ModelRetry("Wrong document context. Use document from latest message")
 
-    return ToolReturn(return_value=html.tostring(doc).decode())
+    return ToolReturn(return_value=None, content=html.tostring(doc).decode())
