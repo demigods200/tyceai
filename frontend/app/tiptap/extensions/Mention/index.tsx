@@ -114,6 +114,10 @@ export const MentionExt = Mention.extend({
       }
 
       const cleanup = () => {
+        if (clickOutsideHandler) {
+          document.removeEventListener("mousedown", clickOutsideHandler)
+          clickOutsideHandler = null
+        }
         if (popup) {
           popup.classList.remove("visible")
           setTimeout(() => {
