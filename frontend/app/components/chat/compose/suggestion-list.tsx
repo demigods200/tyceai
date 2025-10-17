@@ -1,21 +1,29 @@
 import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
+import dayjs from "dayjs"
 
+import { DEFAULT_DOCUMENT_NAME, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 
-type MentionItem = { id: string; label: string; subtitle?: string; path?: string; isFolder?: boolean }
+type MentionItem = {
+  id: string
+  label: string
+  subtitle?: string
+  path?: string
+  isFolder?: boolean
+  updatedAt?: string
+}
 
 let inflight: AbortController | null = null
 async function fetchMentionItems(query: string): Promise<MentionItem[]> {
   if (inflight) inflight.abort()
   inflight = new AbortController()
-
   const tabs = useTabStore.getState().tabs
   const queryLower = query.toLowerCase()
 
-  const tabItems: MentionItem[] = tabs
+  const currentTabs: MentionItem[] = tabs
     .filter((tab) => tab.metadata)
     .map((tab) => ({
       id: tab.metadata!.id,
@@ -23,11 +31,22 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       subtitle: tab.metadata!.virtualPath,
       path: tab.metadata!.virtualPath,
       isFolder: false,
+      updatedAt: dayjs().to(tab.metadata!.updatedAt),
     }))
-    .filter(
-      (item) =>
-        !query || item.label.toLowerCase().includes(queryLower) || item.path?.toLowerCase().includes(queryLower),
-    )
+
+  if (!useTabStore.getState().currentTab) {
+    currentTabs.unshift({
+      id: "__new_tab__",
+      label: DEFAULT_DOCUMENT_NAME,
+      path: "tabs",
+      subtitle: "tabs",
+      isFolder: false,
+      updatedAt: "New Tab",
+    })
+  }
+  const tabItems = currentTabs.filter(
+    (item) => !query || item.label.toLowerCase().includes(queryLower) || item.path?.toLowerCase().includes(queryLower),
+  )
 
   const searchParams = {
     query: query,
@@ -47,14 +66,14 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     subtitle: d.path,
     path: d.path,
     isFolder: d.isFolder,
+    updatedAt: dayjs().to(d.updatedAt),
   }))
 
   const tabIds = new Set(tabItems.map((t) => t.id))
   const filteredApiItems = apiItems.filter((item) => !tabIds.has(item.id))
-
   return [...tabItems, ...filteredApiItems].map((item) => ({
     ...item,
-    subtitle: item.subtitle?.split("/").slice(0, -1).join("/") + "/",
+    subtitle: item.subtitle?.split("/").slice(1, -1).join("/") + "/",
   }))
 }
 
@@ -79,7 +98,7 @@ function SuggestionList({
         <div className="min-w-56 max-w-96">
           <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">
             <div className="flex-1 truncate">
-              <div className="truncate text-gray-500">No results</div>
+              <div className="truncate text-gray-500">{isLoading ? "Loading..." : "No results"}</div>
             </div>
           </div>
         </div>
@@ -100,9 +119,18 @@ function SuggestionList({
               e.preventDefault()
               command(item)
             }}>
-            <div className="flex-1 truncate">
+            <div className="flex-1 min-w-0">
               <div className="truncate font-medium text-gray-900">{item.label || item.path}</div>
-              {item.subtitle && <div className="text-xs text-gray-500 truncate">{item.subtitle}</div>}
+              {item.subtitle && (
+                <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <div
+                    className="flex-1 min-w-0 overflow-hidden whitespace-nowrap text-left"
+                    style={{ direction: "rtl", textAlign: "left" }}>
+                    <span style={{ direction: "ltr" }}>{item.subtitle}</span>
+                  </div>
+                  {item.updatedAt && <div className="shrink-0">{item.updatedAt}</div>}
+                </div>
+              )}
             </div>
           </button>
         ))

@@ -79,7 +79,7 @@ export function useMentions(editor: Editor | null) {
         if (currentAttachments.some((att) => att.name === mention.label)) {
           return false
         }
-        if (currentMentions.some((mention) => mention.id === currentDocumentId)) {
+        if (currentMentions.some((mention) => mention.id === currentDocumentId || mention.id === "__new_tab__")) {
           setAddDocumentContext(true)
           return false
         }

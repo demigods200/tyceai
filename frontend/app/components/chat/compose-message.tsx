@@ -38,7 +38,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -121,10 +121,11 @@ export default function ComposeMessage(props: Props) {
     setInlineContext(e.detail)
   }
 
-  const handleUserPromptPart = (messageProps: UserPromptProps) => {
+  const handleEditMessage = (messageProps: UserPromptProps) => {
     if (messageProps) {
       const html = marked(messageProps.content, { async: false })
-      setMessage(DOMPurify.sanitize(html))
+
+      setMessage(DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP }))
       setTools(messageProps.toolset_choice || [])
       if (messageProps.search_filters?.length !== 0) {
         setSearchPaths(messageProps.search_filters || [])
@@ -158,7 +159,7 @@ export default function ComposeMessage(props: Props) {
   // Handle edit message state change
   useEffect(() => {
     if (editMessage) {
-      handleUserPromptPart(editMessage)
+      handleEditMessage(editMessage)
     } else {
       // Clear all states when exiting edit mode
       setMessage("")

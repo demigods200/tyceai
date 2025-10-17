@@ -32,18 +32,44 @@ export const MentionExt = Mention.extend({
 
       id: {
         default: null as MentionNodeAttrs["id"],
-        parseHTML: (el: HTMLElement): MentionNodeAttrs["id"] => el.getAttribute("data-id"),
+        parseHTML: (el: HTMLElement): MentionNodeAttrs["id"] => {
+          if (el.tagName === "A") {
+            const href = el.getAttribute("href")
+            if (href?.startsWith("tyce://mention/")) {
+              return decodeURIComponent(href.replace("tyce://mention/", ""))
+            }
+          }
+          return null
+        },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
-          attrs.id ? { "data-id": String(attrs.id) } : {},
+          attrs.id ? { "data-id": String(attrs.id), "data-label": String(attrs.label) } : {},
       },
 
       label: {
         default: null as MentionNodeAttrs["label"],
-        parseHTML: (el: HTMLElement): MentionNodeAttrs["label"] => el.getAttribute("data-label"),
+        parseHTML: (el: HTMLElement): MentionNodeAttrs["label"] => {
+          // First try data-label attribute (for existing mentions)
+          const dataLabel = el.getAttribute("data-label")
+          if (dataLabel) return dataLabel
+
+          // Then try text content (for mentions from markdown)
+          if (el.tagName === "A" && el.textContent) {
+            return el.textContent
+          }
+          return null
+        },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
           attrs.label ? { "data-label": String(attrs.label) } : {},
       },
     }
+  },
+
+  parseHTML() {
+    return [
+      {
+        tag: 'a[href^="tyce://mention/"]',
+      },
+    ]
   },
 }).configure({
   HTMLAttributes: { class: "mention" },
@@ -72,6 +98,7 @@ export const MentionExt = Mention.extend({
       let fuzzyItems: MentionItem[] = []
 
       let runCommand: ((item: MentionItem) => void) | null = null
+      let clickOutsideHandler: ((event: MouseEvent) => void) | null = null
 
       const setSelectedIndex = (i: number) => {
         selectedIndex = i
@@ -84,6 +111,23 @@ export const MentionExt = Mention.extend({
             selectedEl.scrollIntoView({ block: "nearest" })
           }
         }
+      }
+
+      const cleanup = () => {
+        if (popup) {
+          popup.classList.remove("visible")
+          setTimeout(() => {
+            if (popup && popup.parentNode) {
+              popup.parentNode.removeChild(popup)
+            }
+            popup = null
+          }, 150)
+        }
+        component?.destroy()
+        component = null
+        runCommand = null
+        currentItems = []
+        fuzzyItems = []
       }
 
       const updatePosition = async (clientRect: any) => {
@@ -123,7 +167,7 @@ export const MentionExt = Mention.extend({
               command: (item: MentionItem) => runCommand?.(item),
               selectedIndex,
               setSelectedIndex,
-              isLoading: false,
+              isLoading: true,
             },
             editor: props.editor,
           })
@@ -132,6 +176,15 @@ export const MentionExt = Mention.extend({
           popup.className = "mention-popup"
           popup.appendChild(component.element)
           document.body.appendChild(popup)
+
+          // Add click outside handler
+          clickOutsideHandler = (event: MouseEvent) => {
+            if (popup && !popup.contains(event.target as Node)) {
+              cleanup()
+            }
+          }
+          // Use mousedown instead of click to intercept before other handlers
+          document.addEventListener("mousedown", clickOutsideHandler)
 
           // wait until clientRect() is ready before making it visible
           const tick = async () => {
@@ -195,14 +248,13 @@ export const MentionExt = Mention.extend({
             setSelectedIndex((selectedIndex + len - 1) % len)
             return true
           }
-          if (props.event.key === "Enter") {
+          if (props.event.key === "Enter" || props.event.key === "Tab") {
             props.event.stopPropagation()
             props.event.preventDefault()
             const picked = currentItems[selectedIndex]
             if (!picked) return true
 
             runCommand?.(picked)
-
             return true
           }
           if (props.event.key === "Escape") {
@@ -215,19 +267,7 @@ export const MentionExt = Mention.extend({
         },
 
         onExit() {
-          if (popup) {
-            popup.classList.remove("visible")
-            setTimeout(() => {
-              if (popup && popup.parentNode) {
-                popup.parentNode.removeChild(popup)
-              }
-              popup = null
-            }, 150) // Match transition duration
-          }
-          component?.destroy()
-          component = null
-          runCommand = null
-          currentItems = []
+          cleanup()
         },
       }
     },
