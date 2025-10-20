@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import type { AIChangesStorage } from "@/tiptap/extensions/AIChanges"
 import { getChange, getChanges } from "@/tiptap/extensions/AIChanges/utils"
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react"
 import { Editor, useCurrentEditor, type Range } from "@tiptap/react"
@@ -19,15 +18,9 @@ export default function AIEditNavigation() {
   }
 
   function update({ editor }: { editor: Editor }) {
-    let edits = Object.values((editor.storage.aiChanges as AIChangesStorage).changes)
-      .map((meta) => meta.range)
-      .filter((range) => range !== undefined)
-
-    if (edits.length === 0) {
-      edits = getChanges(editor.state)
-        .map((id) => getChange(editor.state, id))
-        .filter((range) => range !== null)
-    }
+    let edits = getChanges(editor.state)
+      .map((id) => getChange(editor.state, id))
+      .filter((range) => range !== null)
 
     if (counter >= edits.length) {
       setCounter(0)
