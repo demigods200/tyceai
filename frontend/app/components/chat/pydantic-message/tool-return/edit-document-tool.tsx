@@ -33,7 +33,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
 
   return (
     <Collapsible className="group w-full data-[state=open]:bg-neutral-50 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
-      <CollapsibleTrigger className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
+      <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
           {document_id ? (
@@ -51,8 +51,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
             size="icon"
             variant="ghost"
             className="size-8 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity"
-            onClick={async (e) => {
-              e.preventDefault()
+            onClick={async () => {
               const clipboardItem = new ClipboardItem({
                 "text/html": new Blob([newContent], { type: "text/html" }),
               })
@@ -60,11 +59,13 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
             }}>
             <IconCopy />
           </Button>
-          <Button size="icon" variant="ghost" className="size-8">
-            <IconSelector />
-          </Button>
+          <CollapsibleTrigger asChild>
+            <Button size="icon" variant="ghost" className="size-8">
+              <IconSelector />
+            </Button>
+          </CollapsibleTrigger>
         </div>
-      </CollapsibleTrigger>
+      </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
         {node_id && (
           <>

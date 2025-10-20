@@ -2,7 +2,6 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
 import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
-import { Portal } from "@radix-ui/react-portal"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -249,28 +248,27 @@ export default function FileManager() {
             </PopoverContent>
           </Popover>
         </div>
-        {showGoogleDrive && !isServer && (
-          <Portal key="dialog-picker">
-            <GoogleDrivePicker
-              title="Select File/Folder to Import"
-              token={token}
-              onClose={() => {
-                setShowGoogleDrive(false)
-                navigate(pathname, { replace: true })
-              }}
-              onPick={async (files) => {
-                const filesToImport = files.map((file) => ({
-                  file_id: file.id,
-                  file_name: file.name,
-                  file_path: query ? S3Folder.DOCUMENTS : currentPath.join("/"),
-                  mime_type: file.mimeType,
-                }))
-                await apiClient.post("google/files/import", { json: filesToImport })
-                await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
-                await queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : currentPath] })
-              }}
-            />
-          </Portal>
+        {!isServer && (
+          <GoogleDrivePicker
+            title="Select File/Folder to Import"
+            token={token}
+            open={showGoogleDrive}
+            onClose={() => {
+              setShowGoogleDrive(false)
+              navigate(pathname, { replace: true })
+            }}
+            onPick={async (files) => {
+              const filesToImport = files.map((file) => ({
+                file_id: file.id,
+                file_name: file.name,
+                file_path: query ? S3Folder.DOCUMENTS : currentPath.join("/"),
+                mime_type: file.mimeType,
+              }))
+              await apiClient.post("google/files/import", { json: filesToImport })
+              await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
+              await queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : currentPath] })
+            }}
+          />
         )}
       </header>
 
