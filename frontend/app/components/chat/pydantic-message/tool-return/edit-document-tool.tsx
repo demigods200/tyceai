@@ -20,13 +20,17 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { document_id, document_path, operation, node_id, content, content_to_remove } = props.content
 
   async function applyEdit() {
-    if (currentTab?.documentId !== document_id || mode !== "both") {
-      openTab({ documentId: document_id, mode: "both" })
+    try {
+      if (currentTab?.documentId !== document_id || mode !== "both") {
+        openTab({ documentId: document_id, mode: "both" })
+      }
+      const editor = await waitForDocument(document_id ?? undefined, 5_000)
+      editor.commands.enableTrackChanges()
+      editor.commands.applyContent(props.tool_call_id, node_id, operation, content)
+      editor.commands.disableTrackChanges()
+    } catch (error) {
+      console.error("Failed to apply edit:", error)
     }
-    const editor = await waitForDocument(document_id ?? undefined)
-    editor.commands.enableTrackChanges()
-    editor.commands.applyContent(props.tool_call_id, node_id, operation, content)
-    editor.commands.disableTrackChanges()
   }
 
   useMessageStream({

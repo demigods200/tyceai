@@ -30,9 +30,13 @@ export default function StyleDocumentTool(props: CommonProps & ToolCallPart<Styl
     if (!args?.css) {
       return
     }
-    openTab({ documentId: document_id, mode: "both" })
-    const editor = await waitForDocument(args?.document_id ?? undefined)
-    editor.commands.applyStyle(args.css)
+    try {
+      openTab({ documentId: document_id, mode: "both" })
+      const editor = await waitForDocument(args?.document_id ?? undefined, 5_000)
+      editor.commands.applyStyle(args.css)
+    } catch (error) {
+      console.error("Failed to apply style:", error)
+    }
   }
 
   useMessageStream({
