@@ -19,6 +19,7 @@ import { applySuggestions, revertSuggestion, revertSuggestions } from "./interna
 import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
+import { hasChangesInRange } from "./utils"
 
 export type ChangeMeta = { nodeId: string; operation: "insert_after" | "replace" | "delete"; range?: Range }
 
@@ -91,12 +92,19 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
           this.storage.changes[id] = { range: appliedRange, nodeId, operation }
 
           if (operation === "insert_after") {
-            this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.to).run()
             this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
           }
           if (operation === "replace") {
-            this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
-            this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+            const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
+
+            if (hasPreviousSuggestions) {
+              // If there are existing suggestions, reject them first, then insert new content
+              this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
+              this.editor.chain().setMeta("preventSave", true).insertContentAt(range.from, node).run()
+            } else {
+              // No existing suggestions, proceed with normal replace
+              this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+            }
           }
           if (operation === "delete") {
             this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
