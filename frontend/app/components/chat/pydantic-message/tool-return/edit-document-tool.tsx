@@ -1,7 +1,9 @@
 import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
+import { useTabStore } from "@/stores/workspace-store"
 import { IconCopy, IconEditCircle, IconLoader2, IconSelector } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
+import { useSearchParams } from "react-router"
 
 import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
@@ -12,12 +14,16 @@ import type { CommonProps, ToolReturnPart } from "../types"
 
 export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { openTab } = useWorkspace()
+  const { currentTab } = useTabStore()
+  const [searchParams] = useSearchParams()
+  const mode = searchParams.get("mode")
   const { document_id, document_path, operation, node_id, content, content_to_remove } = props.content
 
   async function applyEdit() {
-    openTab({ documentId: document_id, mode: "both" })
+    if (currentTab?.documentId !== document_id || mode !== "both") {
+      openTab({ documentId: document_id, mode: "both" })
+    }
     const editor = await waitForDocument(document_id ?? undefined)
-
     editor.commands.enableTrackChanges()
     editor.commands.applyContent(props.tool_call_id, node_id, operation, content)
     editor.commands.disableTrackChanges()
