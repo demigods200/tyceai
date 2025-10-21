@@ -9,7 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils"
 import type { CommonProps, ModelMessage, ToolCallPart } from "../types"
 
-const isLocalEnvironment = import.meta.env.VITE_ENVIRONMENT === "local"
+const isLocalEnvironment = import.meta.env.VITE_ENVIRONMENT === "local" && import.meta.env.SHOW_DEV_PREVIEWS === "true"
 
 type EditDocumentArgs = {
   document_id: string | null
@@ -21,6 +21,31 @@ type EditDocumentArgs = {
 }
 
 type ViewMode = "input" | "toolcall" | "rendered"
+
+type RenderedContentProps = {
+  operation?: "insert_after" | "replace" | "delete"
+  content: string
+  contentToRemove?: string
+}
+
+function RenderedContent({ operation, content, contentToRemove }: RenderedContentProps) {
+  const isDelete = operation === "delete"
+  const displayContent = isDelete ? contentToRemove : content
+
+  if (!displayContent) {
+    return null
+  }
+
+  return (
+    <EditorPreview
+      className={cn(
+        "max-w-[100cqi] px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
+        isDelete ? "bg-red-100" : "bg-green-200",
+      )}>
+      {displayContent}
+    </EditorPreview>
+  )
+}
 
 export default function EditDocumentTool(
   props: CommonProps & ToolCallPart<EditDocumentArgs> & { parentMessage?: ModelMessage },
@@ -82,107 +107,83 @@ export default function EditDocumentTool(
         </div>
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {isLocalEnvironment && args?.node_id && (
-          <div className="flex items-center gap-2 px-2 py-1 mt-2">
-            <Button
-              size="sm"
-              variant={viewMode === "input" ? "default" : "ghost"}
-              onClick={() => setViewMode("input")}
-              className="h-7 text-xs">
-              Input
-            </Button>
-            <Button
-              size="sm"
-              variant={viewMode === "toolcall" ? "default" : "ghost"}
-              onClick={() => setViewMode("toolcall")}
-              className="h-7 text-xs">
-              ToolCall
-            </Button>
-            <Button
-              size="sm"
-              variant={viewMode === "rendered" ? "default" : "ghost"}
-              onClick={() => setViewMode("rendered")}
-              className="h-7 text-xs">
-              Output
-            </Button>
-          </div>
-        )}
         {args?.node_id && (
           <div key={args.node_id} className="w-full group relative rounded-2xl my-2">
-            {viewMode === "input" && isLocalEnvironment ? (
-              documentContext ? (
-                <div className="bg-gray-900 text-gray-100 px-6 py-4 rounded-xl overflow-x-auto">
-                  <div className="text-xs font-mono mb-2 text-gray-400">
-                    <div className="font-semibold mb-1">Input Document Context (Fed to LLM):</div>
-                  </div>
-                  <pre className="text-xs font-mono whitespace-pre-wrap break-words">{documentContext}</pre>
+            {isLocalEnvironment ? (
+              <>
+                <div className="flex items-center gap-2 px-2 py-1 mt-2">
+                  <Button
+                    size="sm"
+                    variant={viewMode === "input" ? "default" : "ghost"}
+                    onClick={() => setViewMode("input")}
+                    className="h-7 text-xs">
+                    Input
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={viewMode === "toolcall" ? "default" : "ghost"}
+                    onClick={() => setViewMode("toolcall")}
+                    className="h-7 text-xs">
+                    ToolCall
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={viewMode === "rendered" ? "default" : "ghost"}
+                    onClick={() => setViewMode("rendered")}
+                    className="h-7 text-xs">
+                    Output
+                  </Button>
                 </div>
-              ) : (
-                <div className="bg-amber-50 text-amber-900 px-6 py-4 rounded-xl border border-amber-200">
-                  <p className="text-sm">
-                    Input document context is not available. The document might not have been included in the request.
-                  </p>
-                </div>
-              )
-            ) : viewMode === "toolcall" && isLocalEnvironment ? (
-              <div className="bg-gray-900 text-gray-100 px-6 py-4 rounded-xl overflow-x-auto">
-                <div className="text-xs font-mono mb-2 text-gray-400">
-                  <div className="mb-1">
-                    <span className="font-semibold">Operation:</span> {args.operation}
+                {viewMode === "input" ? (
+                  documentContext ? (
+                    <div className="bg-gray-900 text-gray-100 px-6 py-4 rounded-xl overflow-x-auto">
+                      <div className="text-xs font-mono mb-2 text-gray-400">
+                        <div className="font-semibold mb-1">Input Document Context (Fed to LLM):</div>
+                      </div>
+                      <pre className="text-xs font-mono whitespace-pre-wrap break-words">{documentContext}</pre>
+                    </div>
+                  ) : (
+                    <div className="bg-amber-50 text-amber-900 px-6 py-4 rounded-xl border border-amber-200">
+                      <p className="text-sm">
+                        Input document context is not available. The document might not have been included in the
+                        request.
+                      </p>
+                    </div>
+                  )
+                ) : viewMode === "toolcall" ? (
+                  <div className="bg-gray-900 text-gray-100 px-6 py-4 rounded-xl overflow-x-auto">
+                    <div className="text-xs font-mono mb-2 text-gray-400">
+                      <div className="mb-1">
+                        <span className="font-semibold">Operation:</span> {args.operation}
+                      </div>
+                      <div className="mb-1">
+                        <span className="font-semibold">Node ID:</span> {args.node_id}
+                      </div>
+                      <div className="mb-3">
+                        <span className="font-semibold">Document:</span> {document_id || "New Document"}
+                      </div>
+                      {args.operation !== "delete" && <div className="font-semibold mb-1">HTML Content:</div>}
+                    </div>
+                    {args.operation === "delete" ? (
+                      <div className="text-sm text-red-400">Deleting content at this node</div>
+                    ) : (
+                      <pre className="text-xs font-mono whitespace-pre-wrap break-words">{args.content}</pre>
+                    )}
                   </div>
-                  <div className="mb-1">
-                    <span className="font-semibold">Node ID:</span> {args.node_id}
-                  </div>
-                  <div className="mb-3">
-                    <span className="font-semibold">Document:</span> {document_id || "New Document"}
-                  </div>
-                  {args.operation !== "delete" && <div className="font-semibold mb-1">HTML Content:</div>}
-                </div>
-                {args.operation === "delete" ? (
-                  <div className="text-sm text-red-400">Deleting content at this node</div>
                 ) : (
-                  <pre className="text-xs font-mono whitespace-pre-wrap break-words">{args.content}</pre>
+                  <RenderedContent
+                    operation={args.operation}
+                    content={newContent}
+                    contentToRemove={args.content_to_remove}
+                  />
                 )}
-              </div>
+              </>
             ) : (
-              <div className="flex flex-col gap-4">
-                {args.operation === "delete" && args.content_to_remove ? (
-                  <div>
-                    <div className="text-xs font-semibold text-gray-600 mb-2 px-2">Content to Delete:</div>
-                    <EditorPreview
-                      className={cn(
-                        "max-w-[100cqi] px-6 py-4 rounded-xl [*]:border [*]:border-transparent bg-red-100",
-                      )}>
-                      {DOMPurify.sanitize(args.content_to_remove)}
-                    </EditorPreview>
-                  </div>
-                ) : (
-                  <>
-                    {documentContext && (
-                      <div>
-                        <div className="text-xs font-semibold text-gray-600 mb-2 px-2">Original Document:</div>
-                        <EditorPreview
-                          className={cn(
-                            "max-w-[100cqi] px-6 py-4 rounded-xl [*]:border [*]:border-transparent bg-blue-100",
-                          )}>
-                          {DOMPurify.sanitize(documentContext)}
-                        </EditorPreview>
-                      </div>
-                    )}
-                    {newContent && (
-                      <div>
-                        <div className="text-xs font-semibold text-gray-600 mb-2 px-2">LLM Output:</div>
-                        <EditorPreview
-                          className={cn(
-                            "max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
-                          )}>
-                          {newContent}
-                        </EditorPreview>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+              <RenderedContent
+                operation={args.operation}
+                content={newContent}
+                contentToRemove={args.content_to_remove}
+              />
             )}
           </div>
         )}
