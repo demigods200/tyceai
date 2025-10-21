@@ -104,6 +104,8 @@ def edit_document_tool(
     except KeyError:
         raise ModelRetry("Invalid node_id. Use node_id from latest document")
 
+    content_to_remove = html.tostring(old_element).decode() if operation == "delete" else None
+
     new_element = html.fromstring(content or "<p></p>")
 
     editable_tags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table"]
@@ -120,13 +122,18 @@ def edit_document_tool(
         case "delete":
             old_element.drop_tree()
 
+    return_value = {
+        "document_id": document_id,
+        "document_path": document_path,
+        "node_id": node_id,
+        "operation": operation,
+        "content": html.tostring(new_element),
+    }
+
+    if content_to_remove:
+        return_value["content_to_remove"] = content_to_remove
+
     return ToolReturn(
-        return_value={
-            "document_id": document_id,
-            "document_path": document_path,
-            "node_id": node_id,
-            "operation": operation,
-            "content": html.tostring(new_element),
-        },
+        return_value=return_value,
         content=html.tostring(doc).decode(),
     )
