@@ -1,4 +1,4 @@
-import type { CommonProps, ToolReturnPart } from "../types"
+import type { CommonProps, ModelMessage, ToolReturnPart } from "../types"
 import EditDocumentTool from "./edit-document-tool"
 import StyleDocumentTool from "./style-document-tool"
 
@@ -13,7 +13,7 @@ const TOOL_MESSAGE_COMPONENTS = {
 
 type ToolName = keyof typeof TOOL_MESSAGE_COMPONENTS
 
-export default function ToolReturnPart(props: CommonProps & ToolReturnPart) {
+export default function ToolReturnPart(props: CommonProps & ToolReturnPart & { parentMessage?: ModelMessage }) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.tool_name as ToolName]
 
   if (Component !== undefined) {

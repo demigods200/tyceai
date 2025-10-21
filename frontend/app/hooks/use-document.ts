@@ -274,7 +274,6 @@ export default function useDocument() {
     abortController.current = new AbortController()
     document.removeEventListener("onrenameend", renameDocument as unknown as EventListener)
     if (editor) {
-      editor.storage.aiChanges.changes = {}
       editor.off("create", onEditorCreate)
       editor.off("update", onEditorUpdate)
       editor.off("destroy", onEditorDestroy)

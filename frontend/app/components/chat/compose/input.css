@@ -57,7 +57,7 @@
   animation-delay: 300ms;
 }
 .mention {
-  display: inline;
+  display: inline-block;
   max-width: 100%;
   background: #eaf2ff;
   color: black;
@@ -65,11 +65,12 @@
   border-radius: 4px;
   padding: 0.1rem;
   line-height: inherit;
-  white-space: nowrap;
   font-weight: normal;
   vertical-align: baseline;
   cursor: pointer;
   transition: none;
+  word-wrap: break-word;
+  hyphens: auto;
 }
 
 .mention:hover {

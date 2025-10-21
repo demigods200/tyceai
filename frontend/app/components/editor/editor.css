@@ -28,7 +28,7 @@
       color: #9f003e;
       background-color: #ffb7dc;
       text-decoration: none;
-      display: flex;
+      display: grid;
     }
 
     * {

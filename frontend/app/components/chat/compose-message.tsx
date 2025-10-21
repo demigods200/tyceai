@@ -28,7 +28,6 @@ import { isServer } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
 import ky from "ky"
 import { marked } from "marked"
-import { createPortal } from "react-dom"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
 import TurndownService from "turndown"
@@ -484,7 +483,7 @@ export default function ComposeMessage(props: Props) {
       />
 
       <div className="flex items-center gap-1 py-1 px-1.5">
-        <TooltipProvider>
+        <TooltipProvider disableHoverableContent>
           <Popover onOpenChange={(open) => !open && setTimeout(() => setIsUploading(false), 100)}>
             <Tooltip>
               <PopoverTrigger asChild>
@@ -656,61 +655,58 @@ export default function ComposeMessage(props: Props) {
           )}
         </Button>
       </div>
-      {picker === "drive" &&
-        !isServer &&
-        createPortal(
-          <GoogleDrivePicker
-            title="Select file to attach"
-            onClose={() => {
-              setPicker(undefined)
-              const search = new URLSearchParams(searchParams)
-              search.delete("drive")
-              navigate(pathname + "?" + search.toString(), { replace: true })
-            }}
-            token={token}
-            onPick={async (googleFiles) => {
-              initAttachments(
-                googleFiles.map((file) => {
-                  if (file.mimeType === "application/vnd.google-apps.document") {
-                    return file.name + ".docx"
-                  }
-                  if (file.mimeType === "application/vnd.google-apps.spreadsheet") {
-                    return file.name + ".xlsx"
-                  }
-                  if (file.mimeType === "application/vnd.google-apps.presentation") {
-                    return file.name + ".pptx"
-                  }
-                  return file.name
-                }),
-              )
-              const files = googleFiles.map(async (file) => {
-                const response = await apiClient.post("google/files/download", {
-                  json: {
-                    file_id: file.id,
-                    file_name: file.name,
-                    file_path: "",
-                    mime_type: file.mimeType,
-                  },
-                })
+      {picker === "drive" && !isServer && (
+        <GoogleDrivePicker
+          title="Select file to attach"
+          open={picker === "drive"}
+          onClose={() => {
+            setPicker(undefined)
+            const search = new URLSearchParams(searchParams)
+            search.delete("drive")
+            navigate(pathname + "?" + search.toString(), { replace: true })
+          }}
+          token={token}
+          onPick={async (googleFiles) => {
+            initAttachments(
+              googleFiles.map((file) => {
                 if (file.mimeType === "application/vnd.google-apps.document") {
-                  file.name += ".docx"
+                  return file.name + ".docx"
                 }
                 if (file.mimeType === "application/vnd.google-apps.spreadsheet") {
-                  file.name += ".xlsx"
+                  return file.name + ".xlsx"
                 }
                 if (file.mimeType === "application/vnd.google-apps.presentation") {
-                  file.name += ".pptx"
+                  return file.name + ".pptx"
                 }
-                const content = await response.blob()
-                return new File([content], file.name, { type: content.type })
+                return file.name
+              }),
+            )
+            const files = googleFiles.map(async (file) => {
+              const response = await apiClient.post("google/files/download", {
+                json: {
+                  file_id: file.id,
+                  file_name: file.name,
+                  file_path: "",
+                  mime_type: file.mimeType,
+                },
               })
-              const processedFiles = await Promise.all(files)
-              addAttachments(processedFiles)
-            }}
-          />,
-          document.body,
-          "drive-dialog",
-        )}
+              if (file.mimeType === "application/vnd.google-apps.document") {
+                file.name += ".docx"
+              }
+              if (file.mimeType === "application/vnd.google-apps.spreadsheet") {
+                file.name += ".xlsx"
+              }
+              if (file.mimeType === "application/vnd.google-apps.presentation") {
+                file.name += ".pptx"
+              }
+              const content = await response.blob()
+              return new File([content], file.name, { type: content.type })
+            })
+            const processedFiles = await Promise.all(files)
+            addAttachments(processedFiles)
+          }}
+        />
+      )}
       <KnowledgeBaseSelector
         open={picker === "knowledge-base" || picker === "search-path"}
         onOpenChange={(open) => !open && setPicker(undefined)}

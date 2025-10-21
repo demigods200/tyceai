@@ -16,6 +16,11 @@ type MentionItem = {
   updatedAt?: string
 }
 
+const toRelativeTime = (date: string) => {
+  if (!date) return ""
+  return dayjs().to(dayjs.utc(dayjs.utc(date).toISOString()).toISOString())
+}
+
 let inflight: AbortController | null = null
 async function fetchMentionItems(query: string): Promise<MentionItem[]> {
   if (inflight) inflight.abort()
@@ -31,7 +36,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
       subtitle: tab.metadata!.virtualPath,
       path: tab.metadata!.virtualPath,
       isFolder: false,
-      updatedAt: dayjs().to(tab.metadata!.updatedAt),
+      updatedAt: toRelativeTime(tab.metadata!.updatedAt ?? ""),
     }))
 
   if (!useTabStore.getState().currentTab?.metadata?.id) {
@@ -66,7 +71,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     subtitle: d.path,
     path: d.path,
     isFolder: d.isFolder,
-    updatedAt: dayjs().to(d.updatedAt),
+    updatedAt: toRelativeTime(d.updatedAt ?? ""),
   }))
 
   const tabIds = new Set(tabItems.map((t) => t.id))
