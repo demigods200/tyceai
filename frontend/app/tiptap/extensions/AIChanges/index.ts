@@ -85,20 +85,20 @@ export const AIChanges = Extension.create({
           const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
           if (operation === "replace") {
             if (hasPreviousSuggestions) {
-              // If there are existing suggestions, reject them first, then insert new content
-              this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
-              this.editor.chain().setMeta("preventSave", true).insertContentAt(range.from, node).run()
+              // If there are existing suggestions, delete them first, then insert new content
+              this.editor
+                .chain()
+                .setMeta("preventSave", true)
+                .deleteRange(range)
+                .insertContentAt(range.from, node)
+                .run()
             } else {
               // No existing suggestions, proceed with normal replace
               this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             }
           }
           if (operation === "delete") {
-            if (hasPreviousSuggestions) {
-              this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
-            } else {
-              this.editor.chain().setMeta("preventSave", true).deleteRange(range).run()
-            }
+            this.editor.chain().setMeta("preventSave", true).deleteRange(range).run()
           }
 
           console.log(`Performed edit on range ${range.from}-${range.to}`)

@@ -27,12 +27,19 @@ def edit_document_tool(
     - Understand carefully whether user wants to edit existing content or create new one.
     - If user is asking to change style of some content "replace" current content with updated content.
     - If you have to extend a table then ALWAYS recreate entire table again.
+    - `<del>`, `<ins>` and `<div data-type='modification'>` tags are used to describe previous changes that you made as deletion, insertion and modification/replace respectively.
 
     Args:
         document_id (str | None): The ID of the document to edit, in UUID format.
         document_path (str | None): The path of the document to edit, in string format.
-        operation (str): Type of operation to perform on the document.
-        node_id (str): Node ID from given document.
+        operation (str):
+            Type of operation to perform on the document.
+            - insert_after: Insert the `content` after the `node_id`.
+            - replace: Replace the content of the `node_id` with the `content`.
+            - delete: Delete the existing content of the `node_id`. No `content` needs to be generated.
+        node_id (str):
+            Node ID from given document.
+            - Select the most appropriate node_id for the given `operation`.
         content (str):
             # Allowed Style Attributes
             | Style Attributes | Default          | Minimum |
