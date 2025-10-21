@@ -13,7 +13,7 @@ def edit_document_tool(
     document_id: str | None,
     document_path: str | None,
     operation: Literal["insert_after", "delete", "replace"],
-    node_id: str,
+    node_ids: list[str],
     content: str,
 ):
     """
@@ -34,13 +34,16 @@ def edit_document_tool(
         document_path (str | None): The path of the document to edit, in string format.
         operation (str):
             Type of operation to perform on the document.
-            - insert_after: Insert the `content` after the `node_id`.
-            - replace: Replace the content of the `node_id` with the `content`.
-            - delete: Delete the existing content of the `node_id`. No `content` needs to be generated.
-        node_id (str):
-            Node ID from given document.
-            - Select the most appropriate node_id for the given `operation`.
+            - insert_after: Insert the `content` after the single `node_ids`. Only one node_id is allowed.
+            - replace: Replace the content of the `node_ids` with the `content`. Multiple node_ids are allowed.
+            - delete: Delete the existing content of the `node_ids`. No `content` needs to be generated. Multiple node_ids are allowed.
+        node_ids (list[str]):
+            Node IDs from given document.
+            - Select the most appropriate node_ids for the given `operation`.
+            - Node IDs must be contiguous in the document, i.e. they should be next to each other and in the order appearing in the document.
+            - Do not select node_ids that are in child nodes of other node_ids.
         content (str):
+            Content to insert or replace the generated `node_ids`.
             # Allowed Style Attributes
             | Style Attributes | Default          | Minimum |
             | ---------------- | ---------------  | ------- |
@@ -106,36 +109,60 @@ def edit_document_tool(
     if doc is None:
         raise ModelRetry("Missing document. Read document before calling edit_document_tool")
 
+    if not node_ids:
+        raise ModelRetry("node_ids list cannot be empty")
+
+    if operation == "insert_after" and len(node_ids) != 1:
+        raise ModelRetry("insert_after operation requires exactly one node_id")
+
+    # Get all elements and validate they exist
+    elements = []
     try:
-        old_element = doc.get_element_by_id(node_id)
-    except KeyError:
-        raise ModelRetry("Invalid node_id. Use node_id from latest document")
+        for node_id in node_ids:
+            element = doc.get_element_by_id(node_id)
+            elements.append(element)
+    except KeyError as e:
+        raise ModelRetry(f"Invalid node_id: {node_id}. Use node_id from latest document")
 
-    content_to_remove = html.tostring(old_element).decode() if operation == "delete" else None
+    # Track content to remove for delete operations
+    content_to_remove = None
+    if operation == "delete":
+        content_to_remove = "".join([html.tostring(element).decode() for element in elements])
 
-    new_element = html.fromstring(content or "<p></p>")
+    # Parse new content and add IDs (not needed for delete)
+    new_element = None
+    if operation != "delete":
+        new_element = html.fromstring(content or "<p></p>")
 
-    editable_tags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table"]
-    for element in new_element.iter(editable_tags):
-        element.set("id", generate(size=8))
+        editable_tags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table"]
+        for element in new_element.iter(editable_tags):
+            element.set("id", generate(size=8))
 
     match operation:
         case "insert_after":
-            old_element.addnext(new_element)
+            elements[0].addnext(new_element)
         case "replace":
-            parent = old_element.getparent()
+            # Delete all elements except the last
+            for element in elements[:-1]:
+                element.drop_tree()
+            # Replace the last element with new content
+            last_element = elements[-1]
+            parent = last_element.getparent()
             if parent is not None:
-                parent.replace(old_element, new_element)
+                parent.replace(last_element, new_element)
         case "delete":
-            old_element.drop_tree()
+            for element in elements:
+                element.drop_tree()
 
     return_value = {
         "document_id": document_id,
         "document_path": document_path,
-        "node_id": node_id,
+        "node_ids": node_ids,
         "operation": operation,
-        "content": html.tostring(new_element),
     }
+
+    if new_element is not None:
+        return_value["content"] = html.tostring(new_element)
 
     if content_to_remove:
         return_value["content_to_remove"] = content_to_remove
