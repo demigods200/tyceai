@@ -10,21 +10,22 @@ const pluginKey = new PluginKey<{ decorations: DecorationSet }>("hoverActionPlug
 function createDecoration(view: EditorView, range: Range) {
   const editorRect = view.dom.getBoundingClientRect()
 
-  const rect = (view.domAtPos(range.to).node as Element).getBoundingClientRect()
+  const rect = (view.domAtPos(range.to - 1).node as Element).getBoundingClientRect()
 
   const deco = Decoration.widget(
-    range.to,
+    range.to - 1,
     () => {
       const container = document.createElement("div")
-      container.className = "hover-actions absolute bg-transparent rounded-md text-xs flex gap-1 p-2 font-inter"
-      container.style.top = `${rect.top + rect.height - editorRect.top}px`
-      container.style.left = `${rect.width}px`
+      container.className =
+        "hover-actions absolute bg-transparent rounded-md text-xs flex gap-1 p-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out"
+      container.style.top = `${rect.top - editorRect.top + rect.height}px`
+      container.style.left = `${editorRect.width - rect.left - editorRect.left}px`
       const btnClass = "tracking-tight text-xs px-2 h-6 rounded-lg"
 
       const accept = document.createElement("button")
 
       accept.textContent = "Accept"
-      accept.className = `${btnClass} bg-[#DFF7DF] text-[#3D663D] hover:bg-green-600 hover:text-white`
+      accept.className = `${btnClass} bg-[#DFF7DF] text-[#3D663D] hover:bg-green-600 hover:text-white transition-colors`
 
       accept.onclick = () => {
         applySuggestions(range.from, range.to)(view.state, view.dispatch)
@@ -34,7 +35,7 @@ function createDecoration(view: EditorView, range: Range) {
 
       const reject = document.createElement("button")
       reject.textContent = "Reject"
-      reject.className = `${btnClass} text-[#EC6060] border border-[#F8D2D2] hover:bg-red-600 hover:text-white bg-white`
+      reject.className = `${btnClass} text-[#EC6060] border border-[#F8D2D2] hover:bg-red-600 hover:text-white bg-white transition-colors`
 
       reject.onclick = () => {
         revertSuggestions(range.from, range.to)(view.state, view.dispatch)
@@ -90,6 +91,10 @@ export const acceptRejectPlugin = () =>
           let decorations = DecorationSet.empty
 
           if (hoveredChange) {
+            const existingDecorations = pluginKey.getState(view.state)?.decorations.find(hoveredChange.to - 1) ?? []
+            if (existingDecorations?.length > 0) {
+              return false
+            }
             decorations = createDecoration(view, hoveredChange)
           }
 

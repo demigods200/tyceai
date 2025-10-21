@@ -45,7 +45,8 @@ export default function AIEditNavigation() {
   }, [documentStatus, editor])
 
   function scrollToEdit(index: number) {
-    editor?.commands.focus(edits[index].from, { scrollIntoView: true })
+    const el = editor?.view.domAtPos(edits[index].from).node as Element
+    el?.scrollIntoView({ behavior: "smooth" })
   }
 
   if (!edits.length) {
