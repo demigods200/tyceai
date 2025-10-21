@@ -22,11 +22,35 @@ export function getSelectedHTML(editor: Editor) {
   return context.firstElementChild?.getHTML()
 }
 
-export async function waitForDocument(documentId: string | undefined) {
-  return new Promise<Editor>((resolve) => {
-    let interval = setInterval(() => {
+export async function waitForDocument(documentId: string | undefined, timeout = 5000) {
+  return new Promise<Editor>((resolve, reject) => {
+    const startTime = Date.now()
+
+    // Check immediately first
+    const { currentTab } = useTabStore.getState()
+    const { editor, documentStatus } = useEditorStore.getState()
+
+    if (currentTab?.documentId === documentId && documentStatus?.status === "loaded" && editor) {
+      resolve(editor)
+      return
+    }
+
+    const interval = setInterval(() => {
+      if (Date.now() - startTime > timeout) {
+        clearInterval(interval)
+        reject(new Error(`Timeout when waiting for document ${documentId}`))
+        return
+      }
+
       const { currentTab } = useTabStore.getState()
       const { editor, documentStatus } = useEditorStore.getState()
+
+      if (documentStatus?.status === "error") {
+        clearInterval(interval)
+        reject(new Error(`Failed to load document: ${documentStatus.message}`))
+        return
+      }
+
       if (currentTab?.documentId === documentId && documentStatus?.status === "loaded" && editor) {
         clearInterval(interval)
         resolve(editor)

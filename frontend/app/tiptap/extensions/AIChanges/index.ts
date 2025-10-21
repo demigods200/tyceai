@@ -19,6 +19,7 @@ import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
 import { acceptRejectPlugin } from "./plugin"
+import { hasChangesInRange } from "./utils"
 
 type PosRules = { pos: number[]; attr: string; value: string }
 
@@ -79,15 +80,24 @@ export const AIChanges = Extension.create({
           }
 
           if (operation === "insert_after") {
-            this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.to).run()
             this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
           }
+          const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
           if (operation === "replace") {
-            this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
-            this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+            if (hasPreviousSuggestions) {
+              // If there are existing suggestions, delete them first, then insert new content
+              this.editor
+                .chain()
+                .setMeta("preventSave", true)
+                .deleteRange(range)
+                .insertContentAt(range.from, node)
+                .run()
+            } else {
+              // No existing suggestions, proceed with normal replace
+              this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+            }
           }
           if (operation === "delete") {
-            this.editor.chain().setMeta("preventSave", true).rejectAllChangesInRange(range.from, range.to).run()
             this.editor.chain().setMeta("preventSave", true).deleteRange(range).run()
           }
 

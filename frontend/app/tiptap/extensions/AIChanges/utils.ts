@@ -40,3 +40,20 @@ export function getChange(state: EditorState, changeId: string | number) {
     to,
   }
 }
+
+export function hasChangesInRange(state: EditorState, from: number, to: number): boolean {
+  let hasChanges = false
+
+  state.doc.nodesBetween(from, to, (node) => {
+    const mark = node.marks.find(
+      (mark) => mark.type.name === "insertion" || mark.type.name === "deletion" || mark.type.name === "modification",
+    )
+    if (mark) {
+      hasChanges = true
+      return false
+    }
+    return true
+  })
+
+  return hasChanges
+}

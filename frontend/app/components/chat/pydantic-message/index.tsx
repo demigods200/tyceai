@@ -27,7 +27,15 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
               case "user-prompt":
                 return <UserPrompt key={key} {...part} {...props} isLast={isLast && isLastPart} isLoading={isLoading} />
               case "tool-return":
-                return <ToolReturnPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return (
+                  <ToolReturnPart
+                    key={key}
+                    {...part}
+                    isLast={isLast && isLastPart}
+                    isLoading={isLoading}
+                    parentMessage={props}
+                  />
+                )
               case "error":
                 return <ErrorPart key={key} {...part} />
               // case "retry-prompt":
@@ -49,7 +57,15 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
                   />
                 )
               case "tool-call":
-                return <ToolCallPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
+                return (
+                  <ToolCallPart
+                    key={key}
+                    {...part}
+                    isLast={isLast && isLastPart}
+                    isLoading={isLoading}
+                    parentMessage={props.parentMessage}
+                  />
+                )
               case "thinking":
                 return <ThinkingPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
             }

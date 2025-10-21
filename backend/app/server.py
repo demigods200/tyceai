@@ -56,7 +56,11 @@ async def lifespan(app: FastAPI):
     scheduler.shutdown()
 
 
-app = FastAPI(title="Tyce API", debug=settings.DEBUG, version="0.1.0", lifespan=lifespan)
+docs_url = "/docs" if settings.ENVIRONMENT == "local" else None
+redoc_url = "/redoc" if settings.ENVIRONMENT == "local" else None
+app = FastAPI(
+    title="Tyce API", debug=settings.DEBUG, version="0.1.0", lifespan=lifespan, docs_url=docs_url, redoc_url=redoc_url
+)
 
 # Configure CORS
 app.add_middleware(

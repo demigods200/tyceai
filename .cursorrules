@@ -26,6 +26,7 @@ Some of the core frontend packages used with npm 10.8.2:
 "@tanstack/react-query": "^5.72.0"
 "shepherd.js": "^14.5.0",
 "dayjs": "^1.11.13",
+"@handlewithcare/prosemirror-suggest-changes": "^0.1.7",
 
 Some of the devDependencies:
 "vite": "^6.3.3",

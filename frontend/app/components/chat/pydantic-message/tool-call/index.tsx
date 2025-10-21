@@ -1,4 +1,4 @@
-import type { CommonProps, ToolCallPart } from "../types"
+import type { CommonProps, ModelMessage, ToolCallPart } from "../types"
 import EditDocumentTool from "./edit-document-tool"
 import EditToolCall from "./edit-tool"
 import ListToolCall from "./list-tool"
@@ -17,7 +17,7 @@ const TOOL_MESSAGE_COMPONENTS = {
 
 type ToolName = keyof typeof TOOL_MESSAGE_COMPONENTS
 
-export default function ToolCallPart(props: CommonProps & ToolCallPart) {
+export default function ToolCallPart(props: CommonProps & ToolCallPart & { parentMessage?: ModelMessage }) {
   const Component = TOOL_MESSAGE_COMPONENTS[props.tool_name as ToolName]
 
   if (Component) {

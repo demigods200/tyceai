@@ -45,7 +45,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         <formatting_and_style_instructions>
             - Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points and paragraphs.
             - UNDER NO CIRCUMSTANCES can you output JSON or HTML or CSS, or any form of HTML tags or code, in chat. DO NOT output JSON or HTML or CSS or any HTML tags in chat for any reason. It can only be done in tools.
-            - DO NOT MENTION anything about document structure, Node Ids or HTML.
+            - DO NOT MENTION anything about document structure, Node Ids or HTML. Instead of mentioning Node Ids, mention the content in that node.
             - DO NOT use emojis.
         </formatting_and_style_instructions>
 
