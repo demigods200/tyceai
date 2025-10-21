@@ -1,0 +1,105 @@
+import type { Range } from "@tiptap/core"
+import { Plugin, PluginKey } from "prosemirror-state"
+import { Decoration, DecorationSet, EditorView } from "prosemirror-view"
+
+import { applySuggestions, revertSuggestions } from "./internal"
+import { getChange, getChanges } from "./utils"
+
+const pluginKey = new PluginKey<{ decorations: DecorationSet }>("hoverActionPlugin")
+
+function createDecoration(view: EditorView, range: Range) {
+  const editorRect = view.dom.getBoundingClientRect()
+
+  const rect = (view.domAtPos(range.to).node as Element).getBoundingClientRect()
+
+  const deco = Decoration.widget(
+    range.to,
+    () => {
+      const container = document.createElement("div")
+      container.className = "hover-actions absolute bg-transparent rounded-md text-xs flex gap-1 p-2 font-inter"
+      container.style.top = `${rect.top + rect.height - editorRect.top}px`
+      container.style.left = `${rect.width}px`
+      const btnClass = "tracking-tight text-xs px-2 h-6 rounded-lg"
+
+      const accept = document.createElement("button")
+
+      accept.textContent = "Accept"
+      accept.className = `${btnClass} bg-[#DFF7DF] text-[#3D663D] hover:bg-green-600 hover:text-white`
+
+      accept.onclick = () => {
+        applySuggestions(range.from, range.to)(view.state, view.dispatch)
+        view.dispatch(view.state.tr.setMeta(pluginKey, { decorations: DecorationSet.empty }))
+        view.dom.focus()
+      }
+
+      const reject = document.createElement("button")
+      reject.textContent = "Reject"
+      reject.className = `${btnClass} text-[#EC6060] border border-[#F8D2D2] hover:bg-red-600 hover:text-white bg-white`
+
+      reject.onclick = () => {
+        revertSuggestions(range.from, range.to)(view.state, view.dispatch)
+        view.dispatch(view.state.tr.setMeta(pluginKey, { decorations: DecorationSet.empty }))
+        view.dom.focus()
+      }
+
+      container.append(accept, reject)
+      return container
+    },
+    { side: 1 },
+  )
+
+  return DecorationSet.create(view.state.doc, [deco])
+}
+
+export const acceptRejectPlugin = () =>
+  new Plugin({
+    key: pluginKey,
+
+    state: {
+      init() {
+        return { decorations: DecorationSet.empty }
+      },
+      apply(tr, value) {
+        const meta = tr.getMeta(pluginKey)
+        if (meta) return meta
+        if (tr.docChanged) return { decorations: value.decorations.map(tr.mapping, tr.doc) }
+        return value
+      },
+    },
+
+    props: {
+      decorations(state) {
+        return this.getState(state)?.decorations
+      },
+
+      handleDOMEvents: {
+        mousemove(view, event) {
+          const target = event.target as HTMLElement
+          const actions = target.closest(".hover-actions")
+
+          if (actions) {
+            return false
+          }
+
+          const { pos = 0 } = view.posAtCoords({ left: event.x, top: event.y }) ?? {}
+
+          const hoveredChange = getChanges(view.state)
+            .map((id) => getChange(view.state, id))
+            .find((range) => range && range.from < pos && pos < range.to)!
+
+          let decorations = DecorationSet.empty
+
+          if (hoveredChange) {
+            decorations = createDecoration(view, hoveredChange)
+          }
+
+          view.dispatch(view.state.tr.setMeta(pluginKey, { decorations }))
+          return false
+        },
+        mouseleave(view) {
+          view.dispatch(view.state.tr.setMeta(pluginKey, { decorations: DecorationSet.empty }))
+          return false
+        },
+      },
+    },
+  })

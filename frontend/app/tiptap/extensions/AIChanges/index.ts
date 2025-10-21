@@ -9,7 +9,6 @@ import {
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
 import { createNodeFromContent, Extension, getAttributesFromExtensions, type Range } from "@tiptap/core"
-import { Node } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { editSupported } from "@/components/editor/tiptapExtension"
@@ -19,11 +18,8 @@ import { applySuggestions, revertSuggestion, revertSuggestions } from "./interna
 import { Deletion } from "./marks/deletion"
 import { Insertion } from "./marks/insertion"
 import { Modification } from "./marks/modification"
+import { acceptRejectPlugin } from "./plugin"
 import { hasChangesInRange } from "./utils"
-
-export type ChangeMeta = { nodeId: string; operation: "insert_after" | "replace" | "delete"; range?: Range }
-
-export type AIChangesStorage = { changes: Record<string, ChangeMeta> }
 
 type PosRules = { pos: number[]; attr: string; value: string }
 
@@ -50,15 +46,10 @@ declare module "@tiptap/core" {
   }
 }
 
-export const AIChanges = Extension.create<any, AIChangesStorage>({
+export const AIChanges = Extension.create({
   name: "aiChanges",
   addExtensions() {
     return [Insertion, Deletion, Modification]
-  },
-  addStorage() {
-    return {
-      changes: {},
-    }
   },
   addCommands() {
     return {
@@ -87,9 +78,6 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
           if (operation === "insert_after") {
             range.from = range.to
           }
-
-          const appliedRange = { from: range.from, to: range.from + (node instanceof Node ? node.nodeSize : node.size) }
-          this.storage.changes[id] = { range: appliedRange, nodeId, operation }
 
           if (operation === "insert_after") {
             this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
@@ -178,18 +166,12 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
           disableSuggestChanges(state, dispatch),
       acceptAllChanges:
         (from, to) =>
-        ({ state, dispatch }) => {
-          const result = applySuggestions(from, to)(state, dispatch)
-          this.storage.changes = {}
-          return result
-        },
+        ({ state, dispatch }) =>
+          applySuggestions(from, to)(state, dispatch),
       rejectAllChanges:
         () =>
-        ({ state, dispatch }) => {
-          const result = revertSuggestions()(state, dispatch)
-          this.storage.changes = {}
-          return result
-        },
+        ({ state, dispatch }) =>
+          revertSuggestions()(state, dispatch),
       rejectAllChangesInRange:
         (from, to) =>
         ({ state, dispatch }) =>
@@ -216,6 +198,6 @@ export const AIChanges = Extension.create<any, AIChangesStorage>({
     })
   },
   addProseMirrorPlugins() {
-    return [suggestChanges()]
+    return [suggestChanges(), acceptRejectPlugin()]
   },
 })
