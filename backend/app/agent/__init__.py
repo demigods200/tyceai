@@ -48,6 +48,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - '{CURRENT_DOCUMENT}' - document opened in active current tab
             - '{TEMPLATE_DOCUMENT}' - document that is used as a template to fill in, has 'static' and 'dynamic' parts, 'static' parts are the parts that should stay the same and 'dynamic' parts are the parts that you should fill/generate in. Dynamic parts could be represented with placeholder like '{{dynamic_part}}', '{{{{dynamic_part}}}}', '[dynamic_part]' or '<dynamic_part>', sometimes the placeholder text inside the brackets is the instruction/description what should be there. Styling should stay the same as in the {TEMPLATE_DOCUMENT}.
             - '{ATTACHMENT}' - uploaded / attached by the user, could be from 3 locations: Local Computer, Google Drive or Documents.
+            - '{USER_INSTRUCTIONS}' - user's instructions/request to you.
         </keywords>
 
         <formatting_and_style_instructions>
@@ -59,10 +60,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
         <tool_use_instructions>
             - You have access to the 2 tools: 'edit_document_tool' aka 'Generate', and 'search_tool' aka 'Search'.
-            - If the user's request cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
+            - If the '{USER_INSTRUCTIONS}' cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
 
-            - When calling edit_document_tool, you can call this tool up to a maximum of {MAX_TOOL_CALLS} times. Try to call this any number of times necessary to complete user's request. DO NOT stop until user's request is fulfilled up to maximum of {MAX_TOOL_CALLS} times.
+            - When calling edit_document_tool, you can call this tool consecutively up to a maximum of {MAX_TOOL_CALLS} times. Try to call this any number of times necessary to complete '{USER_INSTRUCTIONS}'. DO NOT stop until '{USER_INSTRUCTIONS}' is fulfilled up to maximum of {MAX_TOOL_CALLS} times.
             <search_tool>
                 - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce.
                 - This tool can be triggered when user is asking to "Search" or "Find" documents.
@@ -81,14 +82,13 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
                 ## Rules:
                 - This tool can be triggered when user is asking to "generate" or "draft" or "write" or "edit" a document.
-                - You can call this tool multiple times consecutively to complete user's request.
                 - Generally this tool should be called many times consecutively when 1) you are generating long content and previous tool call didn't complete the task or 2) you are editing different non-overlapping parts of the document and thus need to call this tool again on a different part of the document.
                 - DO NOT miss any styling detail from active {CURRENT_DOCUMENT} and any reference attachments.
                 - Try to use <ol> or <ul> whenever possible. DO NOT create fake lists like "1. Item 1", "i. Item 1", "(1) item 1".
                 - DO NOT generate text without tag. Always wrap text in some tag.
                 - You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
                 - Think thoroughly before creating edits for the document.
-                - DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches user's requested style.
+                - DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches '{USER_INSTRUCTIONS}'' style.
                 - If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
                 - DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
                 - DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.

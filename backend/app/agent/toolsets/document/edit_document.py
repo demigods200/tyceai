@@ -7,7 +7,7 @@ from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
-from app.utils.constants import CURRENT_DOCUMENT
+from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
 
 logger = getLogger(__name__)
 
@@ -98,7 +98,7 @@ def edit_document_tool(
     - If user asked to generate content from given attachment. Make exact copy of that attachment with requested changes.
     - DO NOT summarize content from given attachments.
     - Never miss any styling detail from {CURRENT_DOCUMENT} or user's query.
-    - If user requests filling up or completing a document. Always match formatting/styling of the most relevant document.
+    - If '{USER_INSTRUCTIONS}' requests filling up or completing a document. Always match formatting/styling of the most relevant document.
     - Try to understand whether user wants to create new section or just edit/append existing sections.
     - Think thoroughly before creating edits for the document.
     - Understand carefully whether user wants to edit existing content or create new one.
@@ -119,7 +119,7 @@ def edit_document_tool(
             - Select the most appropriate node_ids for the given `operation`.
             - Node IDs must be contiguous in the document, i.e. they should be contiguous siblings next to each other under the same parent and should appear in the order appearing in the document.
             - Do not select node_ids that are in child nodes of other node_ids.
-            - Maximum number of node_ids to select is 7.
+            - Maximum number of node_ids to select is 6.
         content (str):
             Content to insert or replace the generated `node_ids`.
             # Allowed Style Attributes
@@ -168,7 +168,7 @@ def edit_document_tool(
             - Do not apply styles directly to `<ul>` or `<ol>`; instead, apply them to the contained `<li>` elements.
             - Always create real `<ul>` or `<ol>` elements for list items rather than simulating lists with fake bullet text; do not use special characters, symbols, or manual indentations to replicate bullet or numbered lists.
             - Always wrap all list item (`<li>`) text content in a paragraph (`<p>`) tag. Never put text content directly inside a `<li>`; always use a paragraph inside the list item.
-            - If the user requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
+            - If the '{USER_INSTRUCTIONS}' requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
             - Do not generate more than one paragraph under a list item (`<li>`). If additional content must be included, append it to the first paragraph within the list item rather than creating separate paragraphs.
             - Only use hexadecimal color codes for color attributes.
             - By default, set `li` elements to `padding-left: 14.17pt; margin-left: 35.43pt`.
