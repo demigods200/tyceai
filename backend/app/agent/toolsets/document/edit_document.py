@@ -7,6 +7,7 @@ from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
+from app.utils.constants import CURRENT_DOCUMENT
 
 logger = getLogger(__name__)
 
@@ -92,12 +93,12 @@ def edit_document_tool(
     node_ids: list[str],
     content: str,
 ):
-    """
+    f"""
     Tool to create edit patch for a document.
     - If user asked to generate content from given attachment. Make exact copy of that attachment with requested changes.
     - DO NOT summarize content from given attachments.
-    - Never miss any styling detail from current document or user's query.
-    - If user requests filling up or completing a document. Always match current document formatting.
+    - Never miss any styling detail from {CURRENT_DOCUMENT} or user's query.
+    - If user requests filling up or completing a document. Always match formatting/styling of the most relevant document.
     - Try to understand whether user wants to create new section or just edit/append existing sections.
     - Think thoroughly before creating edits for the document.
     - Understand carefully whether user wants to edit existing content or create new one.
@@ -118,12 +119,13 @@ def edit_document_tool(
             - Select the most appropriate node_ids for the given `operation`.
             - Node IDs must be contiguous in the document, i.e. they should be contiguous siblings next to each other under the same parent and should appear in the order appearing in the document.
             - Do not select node_ids that are in child nodes of other node_ids.
+            - Maximum number of node_ids to select is 7.
         content (str):
             Content to insert or replace the generated `node_ids`.
             # Allowed Style Attributes
             | Style Attributes | Default          | Minimum |
             | ---------------- | ---------------  | ------- |
-            | line-height      | 1.38             | 1.2     |
+            | line-height      | 1.38             | -       |
             | margin-top       | 10pt             | -       |
             | margin-bottom    | 10pt             | -       |
             | text-align       | left             | -       |
@@ -159,7 +161,7 @@ def edit_document_tool(
             - Do not generate empty paragraph tags or any tags without content.
             - Avoid outputting poorly formatted or unstyled content.
             - Never create tags without all the required/default attributes. Copy default attributes from the original document's nodes as needed.
-            - When generating content from attached document that is used as a reference, follow the formatting and style of the original document reference as much as possible, including empty paragraph lines.
+            - When generating content from attached or current document that is used as a reference or template, follow the formatting and style of the original document reference/template as much as possible, including empty paragraph lines.
             - All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
             - Never use `<br>` tags for line breaks. Instead use `<p>` tags with empty content to create empty paragraph lines.
             - Use the `<hr>` tag to create horizontal lines.

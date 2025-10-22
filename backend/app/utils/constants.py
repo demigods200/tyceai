@@ -23,6 +23,13 @@ VALID_PROMO_CODES = {
 TYCE_CREDIT_GRANT = 2500
 MAX_TOOL_CALLS = 5
 
+# prompt related "keywords"
+USER_INSTRUCTIONS = "User Instructions"
+CURRENT_DOCUMENT = "Current Document"  # opened in active tab
+TEMPLATE_DOCUMENT = "Template Document"  # has "static" and "dynamic" parts, styling should stay the same
+ATTACHMENT = "Attachment"  # uploaded / attached by the user
+MAX_TOOL_CALLS = 7
+
 TEST_USER_ID = "90ce065f-456e-4fc5-847e-98ffea1364a9"
 TEST_USER_EMAIL = "test@tyce.ai"
 TEST_USER_FULL_NAME = "Test User"
