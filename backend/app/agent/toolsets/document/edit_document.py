@@ -116,7 +116,7 @@ def edit_document_tool(
         node_ids (list[str]):
             Node IDs from given document.
             - Select the most appropriate node_ids for the given `operation`.
-            - Node IDs must be contiguous in the document, i.e. they should be next to each other and in the order appearing in the document.
+            - Node IDs must be contiguous in the document, i.e. they should be contiguous siblings next to each other under the same parent and should appear in the order appearing in the document.
             - Do not select node_ids that are in child nodes of other node_ids.
         content (str):
             Content to insert or replace the generated `node_ids`.
@@ -140,7 +140,6 @@ def edit_document_tool(
             | border-right     | from source node | -       |
 
             # Allowed Attributes
-
             | Tag                    | Attributes                 | Style Attributes                                                                                                          |
             | ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
             | p                      | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
@@ -157,14 +156,14 @@ def edit_document_tool(
 
             - Always generate relevant and complete HTML content based on the `operation_type`.
             - When filling templates or documents, Do not summarize or omit any content.
-            - If a provided template is poorly formatted, reformat it according to the current style and layout guidelines.
             - Do not generate empty paragraph tags or any tags without content.
             - Avoid outputting poorly formatted or unstyled content.
-            - Never create tags without all the required/default attributes. Copy default attributes from the original nodes as needed.
-            - Never use `<br>` tags for line breaks.
+            - Never create tags without all the required/default attributes. Copy default attributes from the original document's nodes as needed.
+            - When generating content from attached document that is used as a reference, follow the formatting and style of the original document reference as much as possible, including empty paragraph lines.
+            - All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
+            - Never use `<br>` tags for line breaks. Instead use `<p>` tags with empty content to create empty paragraph lines.
             - Use the `<hr>` tag to create horizontal lines.
             - Do not apply styles directly to `<ul>` or `<ol>`; instead, apply them to the contained `<li>` elements.
-            - All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
             - Always create real `<ul>` or `<ol>` elements for list items rather than simulating lists with fake bullet text; do not use special characters, symbols, or manual indentations to replicate bullet or numbered lists.
             - Always wrap all list item (`<li>`) text content in a paragraph (`<p>`) tag. Never put text content directly inside a `<li>`; always use a paragraph inside the list item.
             - If the user requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
@@ -177,7 +176,7 @@ def edit_document_tool(
             - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification, or edit a single cell if only that cell needs modification. But generally try to edit the more 'higher-level' elements in the following precedence: table > row > cell.
             - Space the document clearly and consistently using sensible spacing guidelines.
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
-            - NEVER output JSON in content; Always use html.
+            - NEVER output JSON in content; Always use html instead.
             - DO NOT output anything other than HTML.
     """
 
