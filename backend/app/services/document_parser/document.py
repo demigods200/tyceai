@@ -186,31 +186,6 @@ class pPr(WordNSElement):
         )
         attrs.merge_with(context.get_style(self.style), ignore_existing_value=False)
 
-        # if context.merge_styles:
-        #     # Merge styles in following order:
-        #     # doc defaults > predefined > local paragraph > local run
-        #     context.merge_styles = False
-        #     default_styles = BlockStyleAttrs()
-        #     if hasattr(context.styles, "paragraph_defaults"):
-        #         default_styles.merge_with(context.styles.paragraph_defaults.to_tiptap(context))
-        #         if context.no_defaults:
-        #             # Word doesn't care about default after spacing / line spacing if it's inside table cell
-        #             # So we shouldn't as well :)
-        #             default_styles.afterSpacing = self.after_spacing or 0
-        #             default_styles.lineSpacing = self.line_spacing or 1
-        #
-        #     if hasattr(context.styles, "run_defaults"):
-        #         default_styles.merge_with(context.styles.run_defaults.to_tiptap(context).attrs)
-        #     style = context.styles.get_by_id(self.style)
-        #     if style is not None:
-        #         if style.paragraph is not None:
-        #             default_styles.merge_with(style.paragraph.to_tiptap(context))
-        #         if style.run is not None:
-        #             default_styles.merge_with(style.run.to_tiptap(context).attrs)
-        #     context.merge_styles = True
-        #     default_styles.merge_with(attrs)
-        #     attrs = default_styles
-
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
             attrs = run_attrs.merge_with(attrs)
@@ -450,13 +425,20 @@ class tbl(WordNSElement):
             table.content.append(row.to_tiptap(context))
         context.table_grid = None
         table = self.apply_rowspan(table)
-        if self.properties is not None and self.properties.borders is not None:
-            table = self.apply_borders(table, self.properties.borders.to_tiptap(context))
+        if self.properties is not None:
+            table.attrs = self.properties.to_tiptap(context)
+            if table.attrs.borders:
+                table = self.apply_borders(table, table.attrs.borders)
         return table
 
 
 @word_element
 class tblPr(WordNSElement):
+    """
+    Table Properties
+    http://officeopenxml.com/WPtableProperties.php
+    """
+
     @property
     def width(self):
         if not hasattr(self, "tblW"):
@@ -539,6 +521,24 @@ class tblPr(WordNSElement):
             return
         assert isinstance(self.tblBorders, tblBorders)
         return self.tblBorders
+
+    @property
+    def indentation(self):
+        if not hasattr(self, "tblInd"):
+            return
+
+        ind = self.tblInd.attrib.get(f"{{{w}}}w")
+        ind_type = self.tblInd.attrib.get(f"{{{w}}}type")
+        if not ind or ind_type in {"nil", "auto", "pct"}:
+            return
+        return twips_to_pt(float(ind))
+
+    @override
+    def to_tiptap(self, context: "DocumentContext") -> TableAttrs:
+        table_attrs = TableAttrs(leftIndent=self.indentation)
+        if self.borders is not None:
+            table_attrs.borders = self.borders.to_tiptap(context)
+        return table_attrs
 
 
 @word_element
@@ -774,6 +774,7 @@ class sdt(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
+        return []
         tiptap: list[Block] = []
         for node in self.sdtContent.getchildren():
             assert isinstance(node, WordNSElement)

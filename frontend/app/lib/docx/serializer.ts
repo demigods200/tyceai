@@ -1,15 +1,6 @@
 import { getSchema } from "@tiptap/core"
-import { createColGroup } from "@tiptap/extension-table"
-import { DOMSerializer, Node } from "@tiptap/pm/model"
-import {
-  Document,
-  SectionType,
-  Tab,
-  TextRun,
-  type IBorderOptions,
-  type IParagraphOptions,
-  type IRunOptions,
-} from "docx"
+import { Node } from "@tiptap/pm/model"
+import { Document, SectionType, Tab, TextRun, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultMarks,
   defaultNodes,
@@ -22,23 +13,8 @@ import tiptapExtensions from "@/components/editor/tiptapExtension"
 import { ExtendedDocxSerializerState } from "./state"
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { createNumbering } from "./styles/numbering"
-import { ptToTwips, pxToTwips } from "./utils"
-
-function getBorder(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" | "Right"): IBorderOptions | undefined {
-  const size = attrs[`border${side}`].width
-  const style = attrs[`border${side}`].style
-  const color = attrs[`border${side}`].color
-
-  if (!size && !style && !color) {
-    return
-  }
-
-  return {
-    size: size ? parseInt(size) * 8 : undefined,
-    style: style === "solid" ? "single" : style,
-    color: color ? (color === "auto" ? color : color) : "#000000",
-  }
-}
+import { table } from "./table"
+import { cmToTwips, ptToTwips } from "./utils"
 
 function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
   let firstLineIndent = node.attrs.absoluteFirstLineIndent ?? node.attrs.firstLineIndent ?? undefined
@@ -184,43 +160,7 @@ const nodeSerializer: NodeSerializer = {
     state.addRunOptions({ break: (state.nextRunOpts?.break ?? 0) + 1, ...opts?.run })
   },
   horizontalRule: defaultNodes.horizontal_rule,
-  table(state, node) {
-    const dom = DOMSerializer.renderSpec(document, createColGroup(node, 25).colgroup)
-    const columnWidths = Array.from((dom.dom as HTMLElement).children).map((child) =>
-      pxToTwips(parseInt((child as HTMLElement).style.width)),
-    )
-
-    state.table(node, {
-      getCellOptions(cell) {
-        const color = cell.attrs.color || undefined
-        const fill = cell.attrs.background || undefined
-        const width = cell.attrs.colwidth?.at(0) ?? undefined
-
-        return {
-          children: state.children,
-          shading: { color, fill, type: "clear" },
-          width: { type: "dxa", size: pxToTwips(width) },
-          verticalAlign: "center",
-          borders: {
-            top: getBorder(cell.attrs, "Top"),
-            bottom: getBorder(cell.attrs, "Bottom"),
-            left: getBorder(cell.attrs, "Left"),
-            right: getBorder(cell.attrs, "Right"),
-          },
-          margins: {
-            marginUnitType: "dxa",
-            // These are based on our editor.css
-            // TODO: Make these configurable in ExtendedTableCell
-            top: pxToTwips(4),
-            bottom: pxToTwips(4),
-            left: pxToTwips(4),
-            right: pxToTwips(4),
-          },
-        }
-      },
-      tableOptions: { width: { size: columnWidths.reduce((acc, x) => acc + x, 0) }, columnWidths },
-    })
-  },
+  table,
   AIEdit(_state, _node) {
     // do not serialize ai edit
   },
@@ -278,6 +218,18 @@ export default function exportToDocx(content: Node) {
       {
         properties: {
           type: SectionType.CONTINUOUS,
+          page: {
+            size: {
+              height: cmToTwips(content.firstChild?.attrs.pageHeight),
+              width: cmToTwips(content.firstChild?.attrs.pageWidth),
+            },
+            margin: {
+              top: cmToTwips(content.firstChild?.attrs.marginTop),
+              bottom: cmToTwips(content.firstChild?.attrs.marginBottom),
+              left: cmToTwips(content.firstChild?.attrs.marginLeft),
+              right: cmToTwips(content.firstChild?.attrs.marginRight),
+            },
+          },
         },
         children: state.children,
       },

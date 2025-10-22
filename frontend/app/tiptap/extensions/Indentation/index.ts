@@ -138,6 +138,24 @@ const Indentation = Extension.create({
         },
       },
       {
+        types: ["table"],
+        attributes: {
+          leftIndent: {
+            default: 10,
+            parseHTML: (element) => element.style.marginLeft && parseFloat(element.style.marginLeft),
+            renderHTML: (attributes) => {
+              if (!attributes.leftIndent) {
+                return {}
+              }
+
+              return {
+                style: `margin-left: ${attributes.leftIndent}pt`,
+              }
+            },
+          },
+        },
+      },
+      {
         // handle indentation differently for list items
         types: ["listItem"],
         attributes: {
