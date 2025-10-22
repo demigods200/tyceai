@@ -24,10 +24,6 @@ function formatHTML(element: Element, level = 0) {
 
   const closingTag = `</${tag}>`.toLowerCase()
 
-  if (element.id) {
-    html += space + "<!-- NodeId: " + element.id + " -->\n"
-  }
-
   html += space + element.outerHTML.replace(element.innerHTML + closingTag, "") + "\n"
   for (const elem of Array.from(element.childNodes)) {
     html += formatHTML(elem as Element, level + 1)
@@ -40,7 +36,6 @@ export const getFormattedHTML = (editor?: Editor) => {
   let map = `<current-document-description>
 Document Structure below in the following format:
 
-<!-- NodeId: nodeId -->
 <tag id=nodeId />
 
 where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
@@ -51,7 +46,6 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
   if (!editor) {
     const nodeId = nanoid(8)
     map += `<div>
-    <!-- NodeId: ${nodeId} -->
     <p id="${nodeId}"></p>
 </div>
     `

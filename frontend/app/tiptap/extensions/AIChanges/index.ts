@@ -28,7 +28,7 @@ declare module "@tiptap/core" {
     aiChanges: {
       applyContent: (
         id: string,
-        nodeId: string,
+        nodeIds: string[],
         operation: "insert_after" | "replace" | "delete",
         content: string,
       ) => ReturnType
@@ -54,54 +54,72 @@ export const AIChanges = Extension.create({
   addCommands() {
     return {
       applyContent:
-        (id, nodeId, operation, content) =>
+        (id, nodeIds, operation, content) =>
         ({ state, editor }) => {
           const node = createNodeFromContent(content, editor.schema)
-          let range: Range | null
+
           if (!state.doc.textContent) {
             // when editor is empty apply the edit to first paragraph
             const firstParagraph = state.doc.nodeAt(1)!
             operation = "replace"
             console.log(`Processing ${id} call: performing ${operation} on empty document`)
-            range = { from: 1, to: 1 + firstParagraph.nodeSize }
-          } else {
-            console.log(`Processing ${id} call: performing ${operation} on "${nodeId}" node`)
-            // get node range by id
-            range = getRangeByNodeId(state, nodeId)
+            const range = { from: 1, to: 1 + firstParagraph.nodeSize }
+            this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+            return true
           }
 
-          if (!range) {
-            console.log(`Cannot find node with id "${nodeId}"`)
+          const ranges: Range[] = []
+          for (const nodeId of nodeIds) {
+            const range = getRangeByNodeId(state, nodeId)
+            if (!range) {
+              console.log(`Cannot find node with id "${nodeId}"`)
+              return false
+            }
+            ranges.push(range)
+          }
+
+          if (ranges.length === 0) {
+            console.log("No valid ranges found")
             return false
           }
 
-          if (operation === "insert_after") {
-            range.from = range.to
-          }
+          console.log(`Processing ${id} call: performing ${operation} on ${nodeIds.length} node(s)`)
 
           if (operation === "insert_after") {
+            // For insert_after, only use the first (and only) node_id
+            const range = ranges[0]
             this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
-          }
-          const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
-          if (operation === "replace") {
+            console.log(`Performed insert after at position ${range.to}`)
+          } else if (operation === "replace") {
+            // For replace, get the combined range from first to last node
+            const firstRange = ranges[0]
+            const lastRange = ranges[ranges.length - 1]
+            const combinedRange = { from: firstRange.from, to: lastRange.to }
+
+            const hasPreviousSuggestions = hasChangesInRange(state, combinedRange.from, combinedRange.to)
             if (hasPreviousSuggestions) {
               // If there are existing suggestions, delete them first, then insert new content
               this.editor
                 .chain()
                 .setMeta("preventSave", true)
-                .deleteRange(range)
-                .insertContentAt(range.from, node)
+                .deleteRange(combinedRange)
+                .insertContentAt(combinedRange.from, node)
                 .run()
             } else {
               // No existing suggestions, proceed with normal replace
-              this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+              this.editor.chain().setMeta("preventSave", true).insertContentAt(combinedRange, node).run()
             }
-          }
-          if (operation === "delete") {
-            this.editor.chain().setMeta("preventSave", true).deleteRange(range).run()
+            console.log(`Performed replace on range ${combinedRange.from}-${combinedRange.to}`)
+          } else if (operation === "delete") {
+            // For delete, get the combined range from first to last node
+            const firstRange = ranges[0]
+            const lastRange = ranges[ranges.length - 1]
+            const combinedRange = { from: firstRange.from, to: lastRange.to }
+
+            this.editor.chain().setMeta("preventSave", true).deleteRange(combinedRange).run()
+            console.log(`Performed delete on range ${combinedRange.from}-${combinedRange.to}`)
           }
 
-          console.log(`Performed edit on range ${range.from}-${range.to}`)
           return true
         },
       applyStyle:
