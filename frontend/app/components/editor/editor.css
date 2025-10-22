@@ -78,7 +78,7 @@
       margin: 0;
       /* Can be supported via tiptap attrs */
       table-layout: auto;
-      width: 100% !important;
+      width: 100%;
 
       td,
       th {

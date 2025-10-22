@@ -392,6 +392,7 @@ class TableAttrs(CustomModel):
         inside_vertical: Border | None = None
 
     id: str | None = Field(default_factory=lambda: generate(size=8))
+    leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     borders: TableBorders | None = None
 
 
