@@ -23,6 +23,10 @@ export function cmToPixels(cm: number) {
   return cm * 37.7952755906
 }
 
+export function cmToTwips(cm: number) {
+  return cm * 566.9291338583
+}
+
 export function cmToPoints(cm: number) {
   return cm * 28.3464566929
 }

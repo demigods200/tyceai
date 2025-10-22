@@ -9,12 +9,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils"
 import type { CommonProps, ModelMessage, ToolCallPart } from "../types"
 
-const isLocalEnvironment = import.meta.env.VITE_ENVIRONMENT === "local" && import.meta.env.SHOW_DEV_PREVIEWS === "true"
+const isLocalEnvironment =
+  import.meta.env.VITE_ENVIRONMENT === "local" && import.meta.env.VITE_SHOW_DEV_PREVIEWS === "true"
 
 type EditDocumentArgs = {
   document_id: string | null
   document_path: string | null
-  node_id: string
+  node_ids: string[]
   operation: "insert_after" | "replace" | "delete"
   content: string
   content_to_remove?: string
@@ -107,8 +108,8 @@ export default function EditDocumentTool(
         </div>
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {args?.node_id && (
-          <div key={args.node_id} className="w-full group relative rounded-2xl my-2">
+        {args?.node_ids && args.node_ids.length > 0 && (
+          <div className="w-full group relative rounded-2xl my-2">
             {isLocalEnvironment ? (
               <>
                 <div className="flex items-center gap-2 px-2 py-1 mt-2">
@@ -157,7 +158,7 @@ export default function EditDocumentTool(
                         <span className="font-semibold">Operation:</span> {args.operation}
                       </div>
                       <div className="mb-1">
-                        <span className="font-semibold">Node ID:</span> {args.node_id}
+                        <span className="font-semibold">Node IDs:</span> {args.node_ids.join(", ")}
                       </div>
                       <div className="mb-3">
                         <span className="font-semibold">Document:</span> {document_id || "New Document"}
@@ -165,7 +166,7 @@ export default function EditDocumentTool(
                       {args.operation !== "delete" && <div className="font-semibold mb-1">HTML Content:</div>}
                     </div>
                     {args.operation === "delete" ? (
-                      <div className="text-sm text-red-400">Deleting content at this node</div>
+                      <div className="text-sm text-red-400">Deleting content at these nodes</div>
                     ) : (
                       <pre className="text-xs font-mono whitespace-pre-wrap break-words">{args.content}</pre>
                     )}

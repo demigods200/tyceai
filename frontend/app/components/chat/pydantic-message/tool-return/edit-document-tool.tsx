@@ -17,7 +17,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { currentTab } = useTabStore()
   const [searchParams] = useSearchParams()
   const mode = searchParams.get("mode")
-  const { document_id, document_path, operation, node_id, content, content_to_remove } = props.content
+  const { document_id, document_path, operation, node_ids, content, content_to_remove } = props.content
 
   async function applyEdit() {
     try {
@@ -26,7 +26,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       }
       const editor = await waitForDocument(document_id ?? undefined, 5_000)
       editor.commands.enableTrackChanges()
-      editor.commands.applyContent(props.tool_call_id, node_id, operation, content)
+      editor.commands.applyContent(props.tool_call_id, node_ids, operation, content)
       editor.commands.disableTrackChanges()
     } catch (error) {
       console.error("Failed to apply edit:", error)
@@ -79,11 +79,11 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         </div>
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {node_id && (
+        {node_ids && node_ids.length > 0 && (
           <>
             {operation === "delete" ? (
               content_to_remove ? (
-                <div key={node_id} className="w-full group relative rounded-2xl my-2">
+                <div className="w-full group relative rounded-2xl my-2">
                   <div className="text-xs font-semibold text-gray-600 mb-2 px-2">Content to Delete:</div>
                   <EditorPreview
                     className={cn("max-w-[100cqi] bg-red-100 px-6 py-4 rounded-xl [*]:border [*]:border-transparent")}>
@@ -97,7 +97,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
               )
             ) : (
               newContent && (
-                <div key={node_id} className="w-full group relative rounded-2xl my-2">
+                <div className="w-full group relative rounded-2xl my-2">
                   <EditorPreview
                     className={cn(
                       "max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
