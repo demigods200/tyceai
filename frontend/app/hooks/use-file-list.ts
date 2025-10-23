@@ -69,6 +69,9 @@ export function useFileList({
     queryFn: async () => {
       try {
         const fullPath = path.join("/")
+        if (fullPath.startsWith("attachments")) {
+          return []
+        }
         const response = await apiClient
           .get("kb-document/list", {
             searchParams: {
