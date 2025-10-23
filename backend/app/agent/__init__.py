@@ -5,8 +5,10 @@ from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
+from app.agent.history_processor import remove_old_document_context
 from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset, document_toolset_v2
+from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CURRENT_DOCUMENT, MAX_TOOL_CALLS, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
@@ -23,6 +25,7 @@ agent = Agent(
     deps_type=Dependencies,
     toolsets=[search_toolset, document_toolset],
     model_settings=model_settings,
+    history_processors=[remove_old_document_context],
 )
 
 
@@ -62,7 +65,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You have access to the 2 tools: 'edit_document_tool' aka 'Generate', and 'search_tool' aka 'Search'.
             - If the '{USER_INSTRUCTIONS}' cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
-            - Do planning before calling 'edit_document_tool' tool when 1) the edits are complex and require reasoning, 2) can be across the document or 3) you would need to call 'edit_document_tool' tool multiple times to complete '{USER_INSTRUCTIONS}' because the content will be very long. The planning should be 3 sentences max. The planning is optional.
+            - Do planning before calling 'edit_document_tool' tool when 1) the edits are complex and require reasoning, 2) can be across the document or 3) you would need to call 'edit_document_tool' tool multiple times to complete '{USER_INSTRUCTIONS}' because the content will be very long. The planning should be 3 sentences max. The planning is optional. In your planning you need to break down the task into smaller steps or sub-tasks.
 
             - When calling edit_document_tool, you can call this tool consecutively up to a maximum of {MAX_TOOL_CALLS} times. Try to call this any number of times necessary to complete '{USER_INSTRUCTIONS}'. DO NOT stop until '{USER_INSTRUCTIONS}' is fulfilled up to maximum of {MAX_TOOL_CALLS} times.
             <search_tool>
@@ -96,6 +99,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - BE CAREFUL about styling details like font-family, font-size and color. It should match original document. Apply these style from given document_context.
                 - ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
                 - After the tool, when you are responding to it, DO NOT repeat the tool content itself, you can just provide a short summary or explanation / reasoning in 1-3 sentences. You shouldn't repeat the tool content because user can already see it.
+
+                # Tool prompt:
+                {edit_tool_prompt}
             </edit_document_tool>
         </tool_use_instructions>
     """
