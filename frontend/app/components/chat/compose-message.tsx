@@ -2,9 +2,9 @@ import { useEffect, useState } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
-import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
+import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/workspace-store"
@@ -35,7 +35,6 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
-import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
@@ -99,14 +98,13 @@ export default function ComposeMessage(props: Props) {
   const { currentTab } = useTabStore((state) => state)
   const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
   const pageMode = searchParams.get("mode")
-  const pendingSources = usePendingAttachmentsStore((state) => state.pendingSources)
-  const removePendingSource = usePendingAttachmentsStore((state) => state.removePendingSource)
   const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
   const { attachments, setAttachments, initAttachments, addDocumentContext, setAddDocumentContext } =
     useAttachmentStore((state) => state)
   const { addAttachments } = useAttachments()
 
   const { editMessage, setEditMessage } = useEditMessageState()
+  const { openTab } = useWorkspace()
 
   function listener(e: CustomEvent<typeof inlineContext>) {
     setInlineContext(e.detail)
@@ -392,10 +390,21 @@ export default function ComposeMessage(props: Props) {
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
               )}>
-              <Button variant="link" className="px-1 h-6 max-w-4/5 justify-start cursor-default pointer-events-none">
-                <FileTypeIcon name={attachment.name} />
-                <span className="truncate">{attachment.name}</span>
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="px-1 h-6 max-w-4/5 justify-start hover:bg-transparent"
+                    disabled={attachment.status !== "completed"}
+                    onClick={() => openTab({ documentId: attachment.documentId })}>
+                    <FileTypeIcon name={attachment.name} />
+                    <span className="truncate">{attachment.name}</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>{attachment.name}</p>
+                </TooltipContent>
+              </Tooltip>
               <Button
                 size="icon"
                 variant="secondary"
