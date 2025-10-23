@@ -85,19 +85,11 @@ def _validate_and_get_elements(doc: html.HtmlElement, node_ids: list[str]) -> li
     return elements
 
 
-def edit_document_tool(
-    ctx: RunContext[Dependencies],
-    document_id: str | None,
-    document_path: str | None,
-    operation: Literal["insert_after", "delete", "replace"],
-    node_ids: list[str],
-    content: str,
-):
-    f"""
+tool_prompt = f"""
     Tool to create edit patch for a document.
     - If user asked to generate content from given attachment. Make exact copy of that attachment with requested changes.
     - DO NOT summarize content from given attachments.
-    - Never miss any styling detail from {CURRENT_DOCUMENT} or user's query.
+    - Never miss any styling detail from '{CURRENT_DOCUMENT}' or user's query.
     - If '{USER_INSTRUCTIONS}' requests filling up or completing a document. Always match formatting/styling of the most relevant document.
     - Try to understand whether user wants to create new section or just edit/append existing sections.
     - Think thoroughly before creating edits for the document.
@@ -180,8 +172,17 @@ def edit_document_tool(
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
             - NEVER output JSON in content; Always use html instead.
             - DO NOT output anything other than HTML.
-    """
+"""
 
+
+def edit_document_tool(
+    ctx: RunContext[Dependencies],
+    document_id: str | None,
+    document_path: str | None,
+    operation: Literal["insert_after", "delete", "replace"],
+    node_ids: list[str],
+    content: str,
+):
     doc = ctx.deps.document
     if doc is None:
         raise ModelRetry("Missing document. Read document before calling edit_document_tool")
@@ -238,3 +239,6 @@ def edit_document_tool(
         return_value=return_value,
         content=html.tostring(doc).decode(),
     )
+
+
+edit_document_tool.__doc__ = tool_prompt  # docstring couldn't accept f-strings, so assign manually...

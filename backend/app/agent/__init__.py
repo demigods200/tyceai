@@ -62,6 +62,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You have access to the 2 tools: 'edit_document_tool' aka 'Generate', and 'search_tool' aka 'Search'.
             - If the '{USER_INSTRUCTIONS}' cannot be addressed with the current tool, clearly state that and suggest an alternative approach without switching tools yourself.
             - Do concise and focused planning before running tools, but avoid unnecessary steps or exploration outside the chosen tool.
+            - Do planning before calling 'edit_document_tool' tool when 1) the edits are complex and require reasoning, 2) can be across the document or 3) you would need to call 'edit_document_tool' tool multiple times to complete '{USER_INSTRUCTIONS}' because the content will be very long. The planning should be 3 sentences max. The planning is optional.
 
             - When calling edit_document_tool, you can call this tool consecutively up to a maximum of {MAX_TOOL_CALLS} times. Try to call this any number of times necessary to complete '{USER_INSTRUCTIONS}'. DO NOT stop until '{USER_INSTRUCTIONS}' is fulfilled up to maximum of {MAX_TOOL_CALLS} times.
             <search_tool>

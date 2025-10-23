@@ -303,7 +303,7 @@ class ChatService:
         chat_request: UserMessage, context: UserContent, toolset_choice: list[Literal["search", "edit"]] | None = None
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
-        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS))
+        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
         if context:
             user_contents.append(context)

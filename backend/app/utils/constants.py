@@ -23,7 +23,7 @@ VALID_PROMO_CODES = {
 TYCE_CREDIT_GRANT = 2500
 
 # prompt related "keywords", when used in prompts should be wrapped in single quotes to signify a keyword
-USER_INSTRUCTIONS = "User Instructions"
+USER_INSTRUCTIONS = "<user_instructions>"
 CURRENT_DOCUMENT = "Current Document"  # opened in active tab
 TEMPLATE_DOCUMENT = "Template Document"  # has "static" and "dynamic" parts, styling should stay the same
 ATTACHMENT = "Attachment"  # uploaded / attached by the user
