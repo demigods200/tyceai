@@ -358,10 +358,11 @@ export default function TopMenu() {
         convertDocx
         selectionMode="files"
         onPick={(selectedFiles) => {
-          const documentId = selectedFiles.at(0)
-          if (documentId) {
-            openTab({ documentId, inPlace: true })
+          const documentId = selectedFiles?.at(0)?.documentId
+          if (!documentId) {
+            return
           }
+          openTab({ documentId, inPlace: true })
           setOpen(false)
         }}
       />

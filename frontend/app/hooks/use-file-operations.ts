@@ -91,7 +91,7 @@ export function useFileOperations(path: string[], query: string = "") {
       try {
         const pathToUpload = getPathToUpload(file)
         const createFolders = false
-        await uploadToKnowledgeBase(file, pathToUpload, progressHandler, undefined, createFolders)
+        await uploadToKnowledgeBase(file, pathToUpload, progressHandler, undefined, "knowledge_base", createFolders)
         filesUploaded += 1
       } catch (error) {
         if (error instanceof Error) {

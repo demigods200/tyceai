@@ -5,8 +5,8 @@ import { useChat } from "@/hooks/use-chat"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
-import { getDocument, S3Folder, S3FolderExtensions } from "@/services/allServices"
-import { useAttachmentStore } from "@/stores/attachment-store"
+import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import {
@@ -26,7 +26,6 @@ import {
 } from "@tabler/icons-react"
 import { isServer } from "@tanstack/react-query"
 import DOMPurify from "dompurify"
-import ky from "ky"
 import { marked } from "marked"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -49,13 +48,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
 import type { UserPromptProps } from "./pydantic-message/types"
-
-type Attachment = {
-  name: string
-  status: "uploading" | "completed" | "error"
-  original_url: string | null
-  processed_urls: string[] | null
-}
 
 type Props = {
   placeholder?: string
@@ -130,16 +122,15 @@ export default function ComposeMessage(props: Props) {
         setSearchPaths(messageProps.search_filters || [])
       }
 
-      // Set attachments from the message (convert strings to Attachment objects)
+      // Set attachments from the message
       if (messageProps.attachments && messageProps.attachments.length > 0) {
-        const attachmentObjects = messageProps.attachments.map((url) => ({
-          name: url.split("/").pop() || url,
-          url: url,
+        const attachmentObjects = messageProps.attachments.map((attachment) => ({
+          documentId: attachment.documentId,
+          name: attachment.name,
+          virtual_path: attachment.virtual_path,
           status: "completed" as const,
-          original_url: url,
-          processed_urls: [],
         }))
-        setAttachments(attachmentObjects)
+        setAttachments(attachmentObjects as Attachment[])
       }
 
       // Set inline context if available
@@ -208,37 +199,6 @@ export default function ComposeMessage(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listener])
 
-  useEffect(() => {
-    if (pendingSources.length > 0) {
-      const sourcesToProcess = structuredClone(pendingSources)
-      sourcesToProcess.forEach((source) => removePendingSource(source.id))
-
-      initAttachments(sourcesToProcess.map((source) => source.name))
-      sourcesToProcess.forEach(async (source) => {
-        try {
-          if (attachments.some((att) => att.name === source.name)) {
-            console.log(
-              `Attachment "${source.name}" already exists or is being processed. Skipping add from SourcePreview.`,
-            )
-            return
-          }
-
-          // Use document ID to download the file instead of file path
-          const response = await apiClient
-            .post("kb-document/download", {
-              json: { document_ids: [source.id] },
-            })
-            .blob()
-
-          const file = new File([response], source.name, { type: response.type })
-          await addAttachments([file])
-        } catch (error) {
-          console.error(`Failed to download or add source ${source.name} with ID ${source.id}:`, error)
-        }
-      })
-    }
-  }, [pendingSources, removePendingSource, addAttachments, attachments])
-
   const onSend = async (args: {
     message: string
     tools: AgentTool[]
@@ -274,23 +234,13 @@ export default function ComposeMessage(props: Props) {
       id: crypto.randomUUID(),
       role: "user" as const,
       content: args.message,
-      attachments: args.attachments.map(({ original_url }) => original_url!),
-      attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
+      attachments: args.attachments,
+      // attachments_processed: Object.fromEntries(args.attachments.map((a) => [a.original_url, a.processed_urls || []])),
     }
 
     if (addDocumentContext) {
       // use latest editor from store
       payload.document_id = documentId
-      payload.document = { virtual_path: virtualPath }
-
-      const { editor } = useEditorStore.getState()
-      // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
-      if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
-        payload.document_context = getFormattedHTML(editor)
-      } else {
-        // remove edit tool when interacting with non tyce document
-        args.tools = args.tools.filter((tool) => tool !== "edit")
-      }
     }
 
     if (inlineContext) {
@@ -438,7 +388,7 @@ export default function ComposeMessage(props: Props) {
           {attachments.map((attachment) => (
             <div
               data-testid="attachment-item"
-              key={attachment.name}
+              key={attachment.documentId}
               className={cn(
                 "flex item-center w-[calc(50%_-_6px)] @md:w-[calc(33%_-_6px)] @xl:w-[calc(25%_-_6px)] justify-between bg-[#F6F7F8] p-1 rounded-lg",
               )}>
@@ -678,7 +628,7 @@ export default function ComposeMessage(props: Props) {
                 if (file.mimeType === "application/vnd.google-apps.presentation") {
                   return file.name + ".pptx"
                 }
-                return file.name
+                return `attachments/${file.name}`
               }),
             )
             const files = googleFiles.map(async (file) => {
@@ -712,9 +662,9 @@ export default function ComposeMessage(props: Props) {
         onOpenChange={(open) => !open && setPicker(undefined)}
         multiple
         selectionMode={picker === "knowledge-base" ? "files" : "folders"}
-        onPick={async (selectedFiles, meta) => {
+        onPick={async (selectedFiles, selectedPaths, meta) => {
           if (meta?.kind === "folders") {
-            if (selectedFiles.length === 0) {
+            if (selectedPaths?.length === 0) {
               return
             }
             setTools((old) => {
@@ -724,29 +674,21 @@ export default function ComposeMessage(props: Props) {
               // agent mode: toggle search on/off
               return old.includes("search") ? old.filter((m) => m !== "search") : [...old, "search"]
             })
-            setSearchPaths(selectedFiles)
+            setSearchPaths(selectedPaths ?? [])
             return
           }
           try {
-            // Fetch metadata to get real filenames first (needed for showing proper names while downloading)
-            const metadataPromises = selectedFiles.map((documentId) => getDocument(documentId))
-            const documentsInfo = await Promise.all(metadataPromises)
-
-            // Show loading state immediately with real filenames
-            initAttachments(
-              documentsInfo.map(({ id, virtualPath }) => virtualPath.split("/").pop() || `document-${id}`),
+            setAttachments((old) =>
+              old.concat(
+                selectedFiles?.map((file) => ({
+                  documentId: file.documentId,
+                  name: file.path.split("/").pop() ?? "",
+                  virtual_path: file.path,
+                  status: "completed",
+                })) ?? [],
+              ),
             )
-
-            const filePromises = documentsInfo.map(async ({ id, url, virtualPath }) => {
-              const response = await ky(url)
-
-              const content = await response.blob()
-              const filename = virtualPath.split("/").pop() || `document-${id}`
-              return new File([content], filename, { type: content.type })
-            })
-            const files = await Promise.all(filePromises)
-
-            addAttachments(files)
+            return
           } catch (error) {
             console.error("Failed to download documents from knowledge base:", error)
             toast.error("Failed to attach document")

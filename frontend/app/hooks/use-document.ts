@@ -91,6 +91,7 @@ export default function useDocument() {
         folderPath,
         undefined,
         currentTab?.documentId || undefined,
+        "knowledge_base",
         false,
       )
 

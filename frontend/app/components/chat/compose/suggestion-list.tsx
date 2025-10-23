@@ -1,3 +1,4 @@
+import { S3Folder } from "@/services/allServices"
 import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import dayjs from "dayjs"
@@ -55,6 +56,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
 
   const searchParams = {
     query: query,
+    path: `${S3Folder.DOCUMENTS}/`,
     depth: "0",
     limit: 20,
     sort_by: "most_recent",

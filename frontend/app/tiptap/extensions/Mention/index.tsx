@@ -11,6 +11,7 @@ import {
 type MentionNodeAttrs = {
   id?: string | null
   label?: string | null
+  path?: string | null
   // Allow extra attrs TipTap/parent might add:
   [key: string]: unknown
 }
@@ -60,6 +61,17 @@ export const MentionExt = Mention.extend({
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
           attrs.label ? { "data-label": String(attrs.label) } : {},
+      },
+
+      path: {
+        default: null as MentionNodeAttrs["path"],
+        parseHTML: (el: HTMLElement): MentionNodeAttrs["path"] => {
+          const dataPath = el.getAttribute("data-path")
+          if (dataPath) return dataPath
+          return null
+        },
+        renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
+          attrs.path ? { "data-path": String(attrs.path) } : {},
       },
     }
   },
@@ -163,7 +175,7 @@ export const MentionExt = Mention.extend({
       return {
         onStart(props) {
           currentItems = getItems(props.items)
-          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label })
+          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label, path: item.path } as any)
 
           component = new ReactRenderer(SuggestionList, {
             props: {
@@ -226,7 +238,7 @@ export const MentionExt = Mention.extend({
             return
           }
           // Update runCommand with latest props (especially range)
-          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label })
+          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label, path: item.path } as any)
           const selectedDocumentId = currentItems[selectedIndex]?.id
           currentItems = getItems(props.items)
           fuzzyItems = []

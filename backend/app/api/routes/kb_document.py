@@ -94,7 +94,8 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
 
 @router.post("/presigned-upload", response_model=PresignedUploadResponse)
 async def generate_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
-    validate_documents_path(request.path)
+    allowed_parent_folder = S3Folder.ATTACHMENTS.value if request.type == "attachment" else S3Folder.DOCUMENTS.value
+    validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
 
     kb_service = KnowledgeBaseService()
     document_id, presigned_url = await kb_service.generate_presigned_upload_url(
@@ -117,7 +118,8 @@ async def create_document_from_s3(
     session: DatabaseSession,
 ):
     """Create a database entry for a file that was uploaded directly to S3."""
-    validated_path = validate_documents_path(request.path)
+    allowed_parent_folder = S3Folder.ATTACHMENTS.value if request.type == "attachment" else S3Folder.DOCUMENTS.value
+    validated_path = validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
     kb_service = KnowledgeBaseService()
     try:
         document = await kb_service.create_document_from_s3(
