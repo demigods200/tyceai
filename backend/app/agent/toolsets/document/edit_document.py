@@ -114,24 +114,6 @@ tool_prompt = f"""
             - Maximum number of node_ids to select is 6.
         content (str):
             Content to insert or replace the generated `node_ids`.
-            # Allowed Style Attributes
-            | Style Attributes | Default          | Minimum |
-            | ---------------- | ---------------  | ------- |
-            | line-height      | 1.38             | -       |
-            | margin-top       | 10pt             | -       |
-            | margin-bottom    | 10pt             | -       |
-            | text-align       | left             | -       |
-            | color            | from source node | -       |
-            | font-size        | from source node | -       |
-            | font-family      | from source node | -       |
-            | text-indent      | 0pt              | -       |
-            | margin-left      | 0pt              | -       |
-            | margin-right     | 0pt              | -       |
-            | padding-left     | 14.17pt          | -       |
-            | border-top       | from source node | -       |
-            | border-bottom    | from source node | -       |
-            | border-left      | from source node | -       |
-            | border-right     | from source node | -       |
 
             # Allowed Attributes
             | Tag                    | Attributes                 | Style Attributes                                                                                                          |

@@ -89,7 +89,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
                 - DO NOT generate text without tag. Always wrap text in some tag.
                 - You don't repeat your mistakes, If you user re-requests something that means previous response was wrong.
                 - Think thoroughly before creating edits for the document.
-                - DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches '{USER_INSTRUCTIONS}'' style.
+                - DO NOT omit any detail from given documents. Make sure the document you generate is thorough and matches '{USER_INSTRUCTIONS}' style.
                 - If user gives you any attachment document as template to fill in, make sure to generate everything from the template without omitting parts of it.
                 - DO NOT SUMMARIZE. DO NOT MISS ANY DETAIL.
                 - DO NOT GENERATE SIMILAR RESPONSE FROM MESSAGE HISTORY. TRY TO GENERATE FRESH CONTENT IF USER REPEATS THEIR REQUEST.
