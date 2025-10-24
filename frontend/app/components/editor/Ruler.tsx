@@ -52,7 +52,7 @@ export default function Ruler() {
     },
   }) ?? { firstLineIndent: 0, rightIndent: 0, leftIndent: 0 }
 
-  if (!editor) {
+  if (!editor || !editor.isEditable) {
     return null
   }
 

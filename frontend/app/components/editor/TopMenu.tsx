@@ -45,9 +45,11 @@ export default function TopMenu() {
   if (!editor) {
     return null
   }
+  if (!editor.isEditable) {
+    return null
+  }
 
   const fileName = currentTab?.metadata?.virtualPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
-  const readonly = currentTab?.readonly
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
@@ -71,28 +73,25 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
-              <MenubarItem disabled={readonly || !currentTab?.documentId} onSelect={() => setShowCopyDialog(true)}>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowCopyDialog(true)}>
                 Make A Copy
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem
-                disabled={readonly}
-                onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
+              <MenubarItem onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
                 Rename
               </MenubarItem>
-              <MenubarItem disabled={readonly || !currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
+              <MenubarItem disabled={!currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
                 Move
               </MenubarItem>
               <MenubarSeparator />
               <MenubarSub>
-                <MenubarSubTrigger disabled={readonly}>Import</MenubarSubTrigger>
+                <MenubarSubTrigger>Import</MenubarSubTrigger>
                 <MenubarSubContent>
-                  <MenubarItem className="relative" disabled={readonly} onSelect={(e) => e.preventDefault()}>
+                  <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
                       accept=".docx"
                       title=""
-                      disabled={readonly}
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
                         const formData = new FormData()
@@ -112,13 +111,12 @@ export default function TopMenu() {
                     />
                     Microsoft Word (.docx)
                   </MenubarItem>
-                  <MenubarItem className="relative" disabled={readonly} onSelect={(e) => e.preventDefault()}>
+                  <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
                       accept={`.${TyceFile.Document}`}
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
                       title=""
-                      disabled={readonly}
                       onChange={async (e) => {
                         const file = e.target.files?.item(0)
                         if (!file) {
@@ -130,13 +128,12 @@ export default function TopMenu() {
                     />
                     Tyce Doc (.{TyceFile.Document})
                   </MenubarItem>
-                  <MenubarItem className="relative" disabled={readonly} onSelect={(e) => e.preventDefault()}>
+                  <MenubarItem className="relative" onSelect={(e) => e.preventDefault()}>
                     <input
                       type="file"
                       accept=".html,.htm"
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
                       title=""
-                      disabled={readonly}
                       onChange={async (e) => {
                         const file = e.target.files?.item(0)
                         if (!file) {
@@ -200,9 +197,7 @@ export default function TopMenu() {
               </MenubarSub>
               <Dialog>
                 <DialogTrigger asChild>
-                  <MenubarItem disabled={readonly} onSelect={(e) => e.preventDefault()}>
-                    Page Setup
-                  </MenubarItem>
+                  <MenubarItem onSelect={(e) => e.preventDefault()}>Page Setup</MenubarItem>
                 </DialogTrigger>
                 <DialogContent aria-describedby={undefined}>
                   <PageSetup />
@@ -214,8 +209,8 @@ export default function TopMenu() {
           <MenubarMenu>
             <MenubarTrigger className="font-normal">Edit</MenubarTrigger>
             <MenubarContent>
-              <UndoMenuItem readonly={readonly} />
-              <RedoMenuItem readonly={readonly} />
+              <UndoMenuItem />
+              <RedoMenuItem />
               <MenubarSeparator />
               <MenubarItem disabled>
                 Cut <MenubarShortcut>⌘+X</MenubarShortcut>
@@ -231,7 +226,7 @@ export default function TopMenu() {
                 Select all <MenubarShortcut>⌘+A</MenubarShortcut>
               </MenubarItem>
               <MenubarSeparator />
-              <MenubarItem disabled={readonly} onSelect={() => editor.commands.showSearch()}>
+              <MenubarItem onSelect={() => editor.commands.showSearch()}>
                 Find and replace <MenubarShortcut>⌘+F</MenubarShortcut>
               </MenubarItem>
             </MenubarContent>
@@ -248,15 +243,15 @@ export default function TopMenu() {
             <MenubarTrigger className="font-normal">Insert</MenubarTrigger>
             <MenubarContent>
               <MenubarSub>
-                <MenubarSubTrigger disabled={readonly}>Table</MenubarSubTrigger>
+                <MenubarSubTrigger>Table</MenubarSubTrigger>
                 <MenubarSubContent className="rounded-md">
                   <TableGrid onSelect={(rows, cols) => editor?.chain().focus().insertTable({ rows, cols }).run()} />
                 </MenubarSubContent>
               </MenubarSub>
-              <MenubarItem disabled={readonly} onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
+              <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>
                 Horizontal line
               </MenubarItem>
-              <LinkMenuItem readonly={readonly} />
+              <LinkMenuItem />
             </MenubarContent>
           </MenubarMenu>
 
@@ -264,157 +259,98 @@ export default function TopMenu() {
             <MenubarTrigger className="font-normal">Format</MenubarTrigger>
             <MenubarContent>
               <MenubarSub>
-                <MenubarSubTrigger disabled={readonly}>Text</MenubarSubTrigger>
+                <MenubarSubTrigger>Text</MenubarSubTrigger>
                 <MenubarSubContent>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setBold().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setBold().run()} className="gap-5">
                     Bold
                     <MenubarShortcut>⌘+B</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setItalic().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setItalic().run()} className="gap-5">
                     Italic
                     <MenubarShortcut>⌘+I</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setUnderline().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setUnderline().run()} className="gap-5">
                     Underline
                     <MenubarShortcut>⌘+U</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setStrike().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setStrike().run()} className="gap-5">
                     Strike-through
                     <MenubarShortcut>⌘+Shift+S</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setSuperscript().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setSuperscript().run()} className="gap-5">
                     Superscript
                     <MenubarShortcut>⌘+.</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setSubscript().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setSubscript().run()} className="gap-5">
                     Subscript
                     <MenubarShortcut>⌘+,</MenubarShortcut>
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSub>
-                <MenubarSubTrigger disabled={readonly}>Paragraph Styles</MenubarSubTrigger>
+                <MenubarSubTrigger>Paragraph Styles</MenubarSubTrigger>
                 <MenubarSubContent>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setParagraph().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setParagraph().run()} className="gap-5">
                     Paragraph
                     <MenubarShortcut>⌘+Opt+0</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setHeading({ level: 1 }).run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 1 }).run()} className="gap-5">
                     Heading 1<MenubarShortcut>⌘+Opt+1</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setHeading({ level: 2 }).run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 2 }).run()} className="gap-5">
                     Heading 2<MenubarShortcut>⌘+Opt+2</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setHeading({ level: 3 }).run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 3 }).run()} className="gap-5">
                     Heading 3<MenubarShortcut>⌘+Opt+3</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setHeading({ level: 4 }).run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 4 }).run()} className="gap-5">
                     Heading 4<MenubarShortcut>⌘+Opt+4</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setHeading({ level: 5 }).run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 5 }).run()} className="gap-5">
                     Heading 5<MenubarShortcut>⌘+Opt+5</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setHeading({ level: 6 }).run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setHeading({ level: 6 }).run()} className="gap-5">
                     Heading 6<MenubarShortcut>⌘+Opt+6</MenubarShortcut>
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSub>
-                <MenubarSubTrigger disabled={readonly}>Alignment</MenubarSubTrigger>
+                <MenubarSubTrigger>Alignment</MenubarSubTrigger>
                 <MenubarSubContent>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setTextAlign("left").run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("left").run()} className="gap-5">
                     Left
                     <MenubarShortcut>⌘+Shift+L</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setTextAlign("center").run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("center").run()} className="gap-5">
                     Center
                     <MenubarShortcut>⌘+Shift+E</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setTextAlign("right").run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("right").run()} className="gap-5">
                     Right
                     <MenubarShortcut>⌘+Shift+R</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().setTextAlign("justify").run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().setTextAlign("justify").run()} className="gap-5">
                     Justify
                     <MenubarShortcut>⌘+Shift+J</MenubarShortcut>
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarSub>
-                <MenubarSubTrigger disabled={readonly}>Bullet and numbering</MenubarSubTrigger>
+                <MenubarSubTrigger>Bullet and numbering</MenubarSubTrigger>
                 <MenubarSubContent>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().toggleOrderedList().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().toggleOrderedList().run()} className="gap-5">
                     Ordered List
                     <MenubarShortcut>⌘+Shift+7</MenubarShortcut>
                   </MenubarItem>
-                  <MenubarItem
-                    disabled={readonly}
-                    onSelect={() => editor.chain().focus().toggleBulletList().run()}
-                    className="gap-5">
+                  <MenubarItem onSelect={() => editor.chain().focus().toggleBulletList().run()} className="gap-5">
                     Bullet List
                     <MenubarShortcut>⌘+Shift+8</MenubarShortcut>
                   </MenubarItem>
                 </MenubarSubContent>
               </MenubarSub>
-              <TableSubMenu readonly={readonly} />
+              <TableSubMenu />
               <MenubarSeparator />
-              <MenubarItem disabled={readonly} onSelect={() => editor.chain().focus().unsetAllMarks().run()}>
-                Clear formatting
-              </MenubarItem>
+              <MenubarItem onSelect={() => editor.chain().focus().unsetAllMarks().run()}>Clear formatting</MenubarItem>
             </MenubarContent>
           </MenubarMenu>
         </Menubar>

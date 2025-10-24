@@ -251,6 +251,9 @@ export default function ComposeMessage(props: Props) {
         // remove edit tool when interacting with non tyce document
         args.tools = args.tools.filter((tool) => tool !== "edit")
       }
+      if (!editor?.isEditable) {
+        args.tools = args.tools.filter((tool) => tool !== "edit")
+      }
       payload.document_id = documentId
     }
 
