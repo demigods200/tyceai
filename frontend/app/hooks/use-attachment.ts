@@ -26,7 +26,6 @@ export default function useAttachments() {
               : oldFile,
           ),
         )
-        console.log("added attachment", document)
       } catch (error) {
         console.error(`Failed to upload ${file.name}:`, error)
         toast.error(`Failed to upload ${file.name}`)

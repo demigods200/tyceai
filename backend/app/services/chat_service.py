@@ -350,10 +350,10 @@ class ChatService:
         if context:
             user_contents.append(context)
         attachments = [document.document_id for document in chat_request.attachments]
-        if attachments or chat_request.document_id:
+        if attachments:
             async with AsyncSessionLocal.begin() as session:
                 # fetch all attachments and the current document in parallel
-                all_document_ids = attachments + ([chat_request.document_id] if chat_request.document_id else [])
+                all_document_ids = attachments
                 documents = await session.scalars(
                     select(KnowledgeBaseDocumentNew).where(
                         KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
@@ -361,11 +361,7 @@ class ChatService:
                     )
                 )
                 document_parts = await asyncio.gather(
-                    *[
-                        ChatService.get_attachment_content(document, "attachment")
-                        for document in documents
-                        if str(document.id) != chat_request.document_id
-                    ]
+                    *[ChatService.get_attachment_content(document, "attachment") for document in documents]
                 )
                 user_contents.extend([part for part in document_parts if part])
 
