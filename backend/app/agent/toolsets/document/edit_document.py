@@ -107,11 +107,32 @@ tool_prompt = f"""
             - replace: Replace the content of the `node_ids` with the `content`. Multiple node_ids are allowed.
             - delete: Delete the existing content of the `node_ids`. No `content` needs to be generated. Multiple node_ids are allowed.
         node_ids (list[str]):
-            Node IDs from given document.
-            - Select the most appropriate node_ids for the given `operation`.
-            - Node IDs must be contiguous in the document, i.e. they should be contiguous siblings next to each other under the same parent and should appear in the order appearing in the document.
-            - Do not select node_ids that are in child nodes of other node_ids.
-            - Maximum number of node_ids to select is 6.
+            Node IDs from given document to operate on.
+
+            **CRITICAL RULES FOR SELECTING NODE_IDS:**
+            - For `insert_after`: Select EXACTLY ONE node_id.
+            - For `replace` or `delete`: You can select 1 to 6 node_ids.
+            - ALL selected nodes MUST be siblings (direct children of the same parent element).
+            - If selecting multiple nodes, they MUST be contiguous (appear next to each other in sequence with no gaps).
+            - NEVER select a parent node and its child node together.
+            - NEVER select nodes from different sections or parent containers.
+
+            **HOW TO VERIFY YOUR SELECTION:**
+            1. Check that all selected nodes appear at the same indentation level in the document structure.
+            2. If selecting multiple nodes, verify they appear consecutively in the document with no other elements between them.
+            3. Ensure none of the selected nodes contain any other selected nodes as children.
+
+            **EXAMPLES:**
+            Valid selections:
+            - Single node: `["node_123"]` - Always valid
+            - Multiple siblings: `["node_123", "node_124", "node_125"]` - Valid if these 3 nodes are consecutive children of the same parent
+
+            Invalid selections:
+            - Parent and child: `["section_1", "paragraph_in_section_1"]` - INVALID: one contains the other
+            - Non-siblings: `["section_1_paragraph", "section_2_paragraph"]` - INVALID: different parents
+            - Non-contiguous: `["para_1", "para_3"]` - INVALID: para_2 is between them
+
+            **BEST PRACTICE:** When in doubt, select fewer nodes or just a single node. You can always make multiple edit calls.
         content (str):
             Content to insert or replace the generated `node_ids`.
 
