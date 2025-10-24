@@ -67,13 +67,12 @@ export default function UserPrompt(props: Props) {
         {attachments && attachments.length > 0 && (
           <div className="w-full flex flex-wrap gap-2 mt-2">
             {attachments.map((file, index) => {
-              const fileName = file.split("/").at(-1)!
               return (
                 <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
                   <div className="flex items-center gap-2 flex-1">
-                    <FileTypeIcon name={fileName} className="size-4" />
+                    <FileTypeIcon name={file.name || ""} className="size-4" />
                     <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
-                      {fileName}
+                      {file.name || file.virtual_path.split("/").at(-1) || ""}
                     </span>
                   </div>
                 </div>

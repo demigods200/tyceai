@@ -1,3 +1,4 @@
+import type { Attachment } from "@/stores/attachment-store"
 import type { AgentTool } from "@/types/chat"
 
 type UserContent = string
@@ -106,7 +107,7 @@ export type ModelResponse = {
 }
 
 export type MessageMeta = {
-  attachments?: string[]
+  attachments?: Attachment[]
   attachments_processed?: Record<string, string[]> | null
   document_id?: string
   document?: { virtual_path: string } // virtual_path in backend is same as `documentPath` in frontend

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
-import { S3Folder, S3FolderExtensions, uploadToKnowledgeBase } from "@/services/allServices"
+import { S3Folder, S3FolderExtensions, uploadDocument } from "@/services/allServices"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -55,7 +55,7 @@ export default function FileManager() {
     mutationFn: async () => {
       const content = JSON.stringify(gettingStarted)
       const file = new File([content], DEFAULT_DOCUMENT_NAME, { type: "application/json" })
-      const documentMeta = await uploadToKnowledgeBase(file, query ? "" : currentPath.join("/"))
+      const documentMeta = await uploadDocument(file, query ? "" : currentPath.join("/"))
       await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
     },
   })

@@ -135,7 +135,7 @@ export default function EditorTabs() {
               </TabsTrigger>
               <ContextMenuContent className="bg-white" onCloseAutoFocus={(e) => e.preventDefault()}>
                 <ContextMenuItem
-                  disabled={!tab.documentId}
+                  disabled={!tab.documentId || tab.readonly}
                   onClick={() => {
                     setCopyDialogTab(tab)
                   }}>
@@ -143,6 +143,7 @@ export default function EditorTabs() {
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem
+                  disabled={tab.readonly}
                   onClick={() => {
                     if (tab.id !== currentTab?.id) {
                       flushSync(() => {
@@ -154,7 +155,7 @@ export default function EditorTabs() {
                   Rename
                 </ContextMenuItem>
                 <ContextMenuItem
-                  disabled={!tab.documentId}
+                  disabled={!tab.documentId || tab.readonly}
                   onClick={() => {
                     setMoveDialogTab(tab)
                   }}>

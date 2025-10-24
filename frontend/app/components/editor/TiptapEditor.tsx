@@ -7,6 +7,7 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
+import { useTabStore } from "@/stores/workspace-store"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -56,8 +57,10 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
 }
 
 export default function TiptapEditor({ children, className }: { children?: React.ReactNode; className?: string }) {
+  const { currentTab } = useTabStore.getState()
   const editor = useEditor({
     extensions: tiptapExtensions,
+    editable: !currentTab?.readonly,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -78,7 +81,6 @@ export default function TiptapEditor({ children, className }: { children?: React
   })
 
   const [contextOpen, setContextOpen] = useState(false)
-
   if (!editor) {
     return null
   }

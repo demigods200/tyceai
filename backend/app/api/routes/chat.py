@@ -229,9 +229,9 @@ async def send_message(
         messages = await session.scalars(stmt)
         messages = messages.all()
 
-    message_history = chat_service.prepare_message_history(messages)
+    message_history = await chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)
-    user_message = chat_service.prepare_user_message(chat_request, context, chat_request.toolset_choice)
+    user_message = await chat_service.prepare_user_message(chat_request, context, chat_request.toolset_choice)
 
     document_context = chat_request.document_context
     document_id = chat_request.document_id
@@ -260,7 +260,7 @@ async def send_message(
             model_settings = OpenAIChatModelSettings(
                 temperature=settings.TEMPERATURE,
                 seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-                openai_service_tier=settings.OPENAI_SERVICE_TIER
+                openai_service_tier=settings.OPENAI_SERVICE_TIER,
             )
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
@@ -283,7 +283,10 @@ async def send_message(
                             document_id=document_id,
                             document_context=document_context,
                             inline_context=inline_context,
-                            attachments=chat_request.attachments,
+                            attachments=[
+                                f"{attachment.document_id}|{attachment.virtual_path}"
+                                for attachment in chat_request.attachments
+                            ],
                             attachments_processed=chat_request.attachments_processed,
                             toolset_choice=chat_request.toolset_choice,
                             search_filters=chat_request.search_filters,
