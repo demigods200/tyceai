@@ -7,6 +7,7 @@ from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.messages import ToolReturn
 
 from app.agent.context import Dependencies
+from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
 
 logger = getLogger(__name__)
 
@@ -84,20 +85,12 @@ def _validate_and_get_elements(doc: html.HtmlElement, node_ids: list[str]) -> li
     return elements
 
 
-def edit_document_tool(
-    ctx: RunContext[Dependencies],
-    document_id: str | None,
-    document_path: str | None,
-    operation: Literal["insert_after", "delete", "replace"],
-    node_ids: list[str],
-    content: str,
-):
-    """
+tool_prompt = f"""
     Tool to create edit patch for a document.
     - If user asked to generate content from given attachment. Make exact copy of that attachment with requested changes.
     - DO NOT summarize content from given attachments.
-    - Never miss any styling detail from current document or user's query.
-    - If user requests filling up or completing a document. Always match current document formatting.
+    - Never miss any styling detail from '{CURRENT_DOCUMENT}' or user's query.
+    - If '{USER_INSTRUCTIONS}' requests filling up or completing a document. Always match formatting/styling of the most relevant document.
     - Try to understand whether user wants to create new section or just edit/append existing sections.
     - Think thoroughly before creating edits for the document.
     - Understand carefully whether user wants to edit existing content or create new one.
@@ -114,30 +107,34 @@ def edit_document_tool(
             - replace: Replace the content of the `node_ids` with the `content`. Multiple node_ids are allowed.
             - delete: Delete the existing content of the `node_ids`. No `content` needs to be generated. Multiple node_ids are allowed.
         node_ids (list[str]):
-            Node IDs from given document.
-            - Select the most appropriate node_ids for the given `operation`.
-            - Node IDs must be contiguous in the document, i.e. they should be contiguous siblings next to each other under the same parent and should appear in the order appearing in the document.
-            - Do not select node_ids that are in child nodes of other node_ids.
+            Node IDs from given document to operate on.
+
+            **CRITICAL RULES FOR SELECTING NODE_IDS:**
+            - For `insert_after`: Select EXACTLY ONE node_id.
+            - For `replace` or `delete`: You can select 1 to 6 node_ids.
+            - ALL selected nodes MUST be siblings (direct children of the same parent element).
+            - If selecting multiple nodes, they MUST be contiguous (appear next to each other in sequence with no gaps).
+            - NEVER select a parent node and its child node together.
+            - NEVER select nodes from different sections or parent containers.
+
+            **HOW TO VERIFY YOUR SELECTION:**
+            1. Check that all selected nodes appear at the same indentation level in the document structure.
+            2. If selecting multiple nodes, verify they appear consecutively in the document with no other elements between them.
+            3. Ensure none of the selected nodes contain any other selected nodes as children.
+
+            **EXAMPLES:**
+            Valid selections:
+            - Single node: `["node_123"]` - Always valid
+            - Multiple siblings: `["node_123", "node_124", "node_125"]` - Valid if these 3 nodes are consecutive children of the same parent
+
+            Invalid selections:
+            - Parent and child: `["section_1", "paragraph_in_section_1"]` - INVALID: one contains the other
+            - Non-siblings: `["section_1_paragraph", "section_2_paragraph"]` - INVALID: different parents
+            - Non-contiguous: `["para_1", "para_3"]` - INVALID: para_2 is between them
+
+            **BEST PRACTICE:** When in doubt, select fewer nodes or just a single node. You can always make multiple edit calls.
         content (str):
             Content to insert or replace the generated `node_ids`.
-            # Allowed Style Attributes
-            | Style Attributes | Default          | Minimum |
-            | ---------------- | ---------------  | ------- |
-            | line-height      | 1.38             | 1.2     |
-            | margin-top       | 10pt             | -       |
-            | margin-bottom    | 10pt             | -       |
-            | text-align       | left             | -       |
-            | color            | from source node | -       |
-            | font-size        | from source node | -       |
-            | font-family      | from source node | -       |
-            | text-indent      | 0pt              | -       |
-            | margin-left      | 0pt              | -       |
-            | margin-right     | 0pt              | -       |
-            | padding-left     | 14.17pt          | -       |
-            | border-top       | from source node | -       |
-            | border-bottom    | from source node | -       |
-            | border-left      | from source node | -       |
-            | border-right     | from source node | -       |
 
             # Allowed Attributes
             | Tag                    | Attributes                 | Style Attributes                                                                                                          |
@@ -159,14 +156,14 @@ def edit_document_tool(
             - Do not generate empty paragraph tags or any tags without content.
             - Avoid outputting poorly formatted or unstyled content.
             - Never create tags without all the required/default attributes. Copy default attributes from the original document's nodes as needed.
-            - When generating content from attached document that is used as a reference, follow the formatting and style of the original document reference as much as possible, including empty paragraph lines.
+            - When generating content from attached or current document that is used as a reference or template, follow the formatting and style of the original document reference/template as much as possible, including empty paragraph lines.
             - All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
             - Never use `<br>` tags for line breaks. Instead use `<p>` tags with empty content to create empty paragraph lines.
             - Use the `<hr>` tag to create horizontal lines.
             - Do not apply styles directly to `<ul>` or `<ol>`; instead, apply them to the contained `<li>` elements.
             - Always create real `<ul>` or `<ol>` elements for list items rather than simulating lists with fake bullet text; do not use special characters, symbols, or manual indentations to replicate bullet or numbered lists.
             - Always wrap all list item (`<li>`) text content in a paragraph (`<p>`) tag. Never put text content directly inside a `<li>`; always use a paragraph inside the list item.
-            - If the user requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
+            - If the '{USER_INSTRUCTIONS}' requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
             - Do not generate more than one paragraph under a list item (`<li>`). If additional content must be included, append it to the first paragraph within the list item rather than creating separate paragraphs.
             - Only use hexadecimal color codes for color attributes.
             - By default, set `li` elements to `padding-left: 14.17pt; margin-left: 35.43pt`.
@@ -178,8 +175,17 @@ def edit_document_tool(
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
             - NEVER output JSON in content; Always use html instead.
             - DO NOT output anything other than HTML.
-    """
+"""
 
+
+def edit_document_tool(
+    ctx: RunContext[Dependencies],
+    document_id: str | None,
+    document_path: str | None,
+    operation: Literal["insert_after", "delete", "replace"],
+    node_ids: list[str],
+    content: str,
+):
     doc = ctx.deps.document
     if doc is None:
         raise ModelRetry("Missing document. Read document before calling edit_document_tool")
@@ -236,3 +242,6 @@ def edit_document_tool(
         return_value=return_value,
         content=html.tostring(doc).decode(),
     )
+
+
+edit_document_tool.__doc__ = tool_prompt  # docstring couldn't accept f-strings, so assign manually...

@@ -29,6 +29,7 @@ from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
+from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -107,85 +108,6 @@ class ChatService:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {str(e)}"
             )
-
-    @deprecated
-    async def enhance_messages_content_with_attachments(self, messages: list[ChatMessage]) -> list[ChatMessage]:
-        prompt_template = Template(
-            """
-{%- if attachments %}
-<attachments>
-{%- for att in attachments %}
-    <attachment name="{{att.filename}}">
-        {{ att.content }}
-    </attachment>
-{%- endfor %}
-</attachments>
-{%- if document_context %}
-<current_document id="{{document_context.id}}" path="{{document_context.filepath}}">
-    {{ document_context.html_content }}
-</current_document>
-{%- endif %}
-{%- if selection_from_document %}
-<selection_from_document>
-{{ selection_from_document }}
-</selection_from_document>
-{%- endif %}
-<user_instructions>
-{{ user_content }}
-</user_instructions>
-"""
-        )
-
-        added_context = False
-        for msg in reversed(messages):
-            if msg.role != "user":
-                continue
-
-            images_content = []
-            attachments = []  # doesn't include PDFs which are processed as images
-            document_context = None
-            selection_from_document = ""
-
-            if hasattr(msg, "attachments") and hasattr(msg, "attachments_processed") and msg.attachments:
-                for file_url in msg.attachments:
-                    if file_url not in msg.attachments_processed:
-                        logger.error(f"File URL not found in attachments_processed: {file_url}")
-                        continue
-                    attachment_processed: list[str] = msg.attachments_processed.get(file_url)
-                    if file_url.endswith(".pdf"):
-                        filename = file_url.split("/")[-1]
-                        images = await self._process_pdf_attachment(attachment_processed, filename)
-                        images_content.extend(images)
-                    else:
-                        att = await self._get_markdown_attachment_data(file_url, attachment_processed)
-                        attachments.append(att)
-
-            if not added_context and hasattr(msg, "document_context"):
-                if msg.document_context:
-                    document_context = {
-                        "id": msg.document_id,
-                        "filepath": msg.document.virtual_path if msg.document else None,
-                        "html_content": msg.document_context,
-                    }
-                    added_context = True
-
-            if msg.inline_context:
-                selection_from_document = msg.inline_context
-
-            text_content = prompt_template.render(
-                attachments=attachments,
-                document_context=document_context,
-                selection_from_document=selection_from_document,
-                user_content=msg.content,
-            )
-
-            content_list = []
-            if images_content:
-                content_list.extend(images_content)
-            content_list.append({"type": "text", "text": text_content.strip()})
-            msg.content = content_list
-
-        return messages
 
     async def _process_pdf_attachment(self, image_urls: list[str], file_path: str) -> list[dict]:
         images = []
@@ -413,7 +335,7 @@ class ChatService:
                     "filepath": chat_request.document.virtual_path if chat_request.document else None,
                     "html_content": context,
                 },
-                root_tag="current_document",
+                root_tag=CURRENT_DOCUMENT,
             )
 
     async def prepare_user_message(
@@ -423,7 +345,7 @@ class ChatService:
         toolset_choice: list[Literal["search", "edit"]] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
-        user_contents.append(format_as_xml(chat_request.content, root_tag="user_instructions"))
+        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
         if context:
             user_contents.append(context)
@@ -458,7 +380,7 @@ class ChatService:
             tool_instructions = ""
             for tool in toolset_choice:
                 if tool == "edit":
-                    tool_instructions += "You MUST do at least 1 call to the 'edit_document_tool' tool. Call it as many times as needed to complete user's request. Don't call any other tools.\n"
+                    tool_instructions += f"You MUST do at least 1 call to the 'edit_document_tool' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
                 else:
                     tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."
