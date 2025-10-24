@@ -409,7 +409,7 @@ export default function TopMenu() {
   )
 }
 
-function TableSubMenu({ readonly = false }: { readonly?: boolean }) {
+function TableSubMenu() {
   const { editor } = useCurrentEditor()
   const isTable =
     useEditorState({
@@ -421,7 +421,7 @@ function TableSubMenu({ readonly = false }: { readonly?: boolean }) {
 
   return (
     <MenubarSub>
-      <MenubarSubTrigger disabled={!isTable || readonly}>Table</MenubarSubTrigger>
+      <MenubarSubTrigger disabled={!isTable}>Table</MenubarSubTrigger>
       <MenubarSubContent>
         <TableControls location="menu-bar" />
       </MenubarSubContent>
@@ -429,7 +429,7 @@ function TableSubMenu({ readonly = false }: { readonly?: boolean }) {
   )
 }
 
-function UndoMenuItem({ readonly = false }: { readonly?: boolean }) {
+function UndoMenuItem() {
   const { editor } = useCurrentEditor()
   const canUndo = useEditorState({
     editor,
@@ -437,13 +437,13 @@ function UndoMenuItem({ readonly = false }: { readonly?: boolean }) {
   })
 
   return (
-    <MenubarItem disabled={!canUndo || readonly} onSelect={() => editor?.chain().focus().undo().run()}>
+    <MenubarItem disabled={!canUndo} onSelect={() => editor?.chain().focus().undo().run()}>
       Undo <MenubarShortcut>⌘+Z</MenubarShortcut>
     </MenubarItem>
   )
 }
 
-function RedoMenuItem({ readonly = false }: { readonly?: boolean }) {
+function RedoMenuItem() {
   const { editor } = useCurrentEditor()
   const canRedo = useEditorState({
     editor,
@@ -451,13 +451,13 @@ function RedoMenuItem({ readonly = false }: { readonly?: boolean }) {
   })
 
   return (
-    <MenubarItem disabled={!canRedo || readonly} onSelect={() => editor?.chain().focus().redo().run()}>
+    <MenubarItem disabled={!canRedo} onSelect={() => editor?.chain().focus().redo().run()}>
       Redo <MenubarShortcut>⌘+Shift+Z</MenubarShortcut>
     </MenubarItem>
   )
 }
 
-function LinkMenuItem({ readonly = false }: { readonly?: boolean }) {
+function LinkMenuItem() {
   const { editor } = useCurrentEditor()
   const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false)
   const isLink = useEditorState({
@@ -468,7 +468,6 @@ function LinkMenuItem({ readonly = false }: { readonly?: boolean }) {
   return (
     <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
       <MenubarItem
-        disabled={readonly}
         onSelect={(e) => {
           e.preventDefault()
           if (!editor) return

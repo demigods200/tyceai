@@ -57,8 +57,10 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
 }
 
 export default function TiptapEditor({ children, className }: { children?: React.ReactNode; className?: string }) {
+  const { currentTab } = useTabStore.getState()
   const editor = useEditor({
     extensions: tiptapExtensions,
+    editable: !currentTab?.readonly,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -77,10 +79,8 @@ export default function TiptapEditor({ children, className }: { children?: React
       handleDrop: handleDragAndDrop,
     },
   })
-  const { currentTab } = useTabStore.getState()
 
   const [contextOpen, setContextOpen] = useState(false)
-  editor?.setEditable(!currentTab?.readonly)
   if (!editor) {
     return null
   }
