@@ -47,7 +47,7 @@ export default function TopMenu() {
   }
 
   const fileName = currentTab?.metadata?.virtualPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
-  const readonly = !currentTab?.documentId || currentTab?.readonly
+  const readonly = currentTab?.readonly
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
@@ -71,7 +71,7 @@ export default function TopMenu() {
             <MenubarContent>
               <MenubarItem onSelect={() => openTab()}>New</MenubarItem>
               <MenubarItem onSelect={() => setOpen(true)}>Open</MenubarItem>
-              <MenubarItem disabled={readonly} onSelect={() => setShowCopyDialog(true)}>
+              <MenubarItem disabled={readonly || !currentTab?.documentId} onSelect={() => setShowCopyDialog(true)}>
                 Make A Copy
               </MenubarItem>
               <MenubarSeparator />
@@ -80,7 +80,7 @@ export default function TopMenu() {
                 onSelect={() => document.dispatchEvent(new CustomEvent("onrenamestart"))}>
                 Rename
               </MenubarItem>
-              <MenubarItem disabled={readonly} onSelect={() => setShowMoveDialog(true)}>
+              <MenubarItem disabled={readonly || !currentTab?.documentId} onSelect={() => setShowMoveDialog(true)}>
                 Move
               </MenubarItem>
               <MenubarSeparator />
