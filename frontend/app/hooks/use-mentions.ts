@@ -28,8 +28,7 @@ export function useMentions(editor: Editor | null) {
   // We need this to ensure cursor-like behavior:
   // Removing the mention of an attachment that was added manually, should not remove the attachment.
   const trackedMentionsRef = useRef<MentionItem[]>([])
-  const { setAttachments, initAttachments, setAddDocumentContext } = useAttachmentStore()
-  const { addAttachments } = useAttachments()
+  const { setAttachments, setAddDocumentContext } = useAttachmentStore()
 
   const handleMentionChanges = useRef(
     debounce((currentMentions: MentionItem[]) => {
@@ -48,14 +47,14 @@ export function useMentions(editor: Editor | null) {
       }
 
       const mentionsToAttach = currentMentions.filter((mention) => {
+        if (mention.id === currentDocumentId || mention.id === "__new_tab__") {
+          setAddDocumentContext(true)
+          return false
+        }
         if (trackedMentionsRef.current.some((m) => m.id === mention.id)) {
           return false
         }
         if (currentAttachments.some((att) => att.name === mention.label)) {
-          return false
-        }
-        if (mention.id === currentDocumentId || mention.id === "__new_tab__") {
-          setAddDocumentContext(true)
           return false
         }
         return true

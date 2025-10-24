@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { renameDocument as renameDocumentService, uploadToKnowledgeBase } from "@/services/allServices"
+import { renameDocument as renameDocumentService, uploadDocument } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/workspace-store"
 import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
@@ -86,12 +86,12 @@ export default function useDocument() {
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
-      const metadata = await uploadToKnowledgeBase(
+      const metadata = await uploadDocument(
         file,
         folderPath,
         undefined,
         currentTab?.documentId || undefined,
-        "knowledge_base",
+        "documents",
         false,
       )
 
@@ -250,6 +250,10 @@ export default function useDocument() {
     // Don't auto-save NEW blank documents
     const isNewBlankDocument = !currentTab?.documentId && editor.isEmpty
     if (isNewBlankDocument) {
+      return
+    }
+    // Don't auto-save readonly documents
+    if (currentTab?.readonly) {
       return
     }
 

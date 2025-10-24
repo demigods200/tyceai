@@ -113,7 +113,7 @@ export async function getPresignedUploadUrl(
   filename: string,
   contentType: string,
   documentId?: string,
-  type: "knowledge_base" | "attachment" = "knowledge_base",
+  destination: "documents" | "attachments" = "documents",
 ): Promise<{
   document_id: string
   upload_url: string
@@ -125,18 +125,18 @@ export async function getPresignedUploadUrl(
       filename,
       content_type: contentType,
       document_id: documentId,
-      type,
+      destination,
     },
   })
   return await response.json()
 }
 
-export async function uploadToKnowledgeBase(
+export async function uploadDocument(
   file: File,
   path: string, // path of the folder to upload to
   onProgress?: (fileName: string, args: Partial<UploadProgress>) => void,
   documentId?: string, // if null then new document, else update existing document,
-  type: "knowledge_base" | "attachment" = "knowledge_base",
+  destination: "documents" | "attachments" = "documents",
   createFolders: boolean = true,
 ): Promise<DocumentMetadata> {
   const contentType = file.type || "application/octet-stream"
@@ -145,7 +145,13 @@ export async function uploadToKnowledgeBase(
 
   try {
     onProgress?.(file.name, { progress: 10, size: file.size })
-    const { document_id, upload_url } = await getPresignedUploadUrl(path, file.name, contentType, documentId, type)
+    const { document_id, upload_url } = await getPresignedUploadUrl(
+      path,
+      file.name,
+      contentType,
+      documentId,
+      destination,
+    )
     onProgress?.(file.name, { progress: 20, size: file.size })
     await uploadToPresignedUrl(upload_url, file, contentType, (progress) => {
       // Map S3 upload progress (20-80%)
@@ -163,7 +169,7 @@ export async function uploadToKnowledgeBase(
           file_size: file.size,
           content_type: contentType,
           create_folders: createFolders,
-          type,
+          destination,
         },
       })
       .json()

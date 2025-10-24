@@ -1,10 +1,10 @@
 import { S3Folder } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
-import { useTabStore, type Tab } from "@/stores/workspace-store"
+import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import dayjs from "dayjs"
 
-import { DEFAULT_DOCUMENT_NAME, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"

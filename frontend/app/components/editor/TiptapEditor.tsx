@@ -7,6 +7,7 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
+import { useTabStore } from "@/stores/workspace-store"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -76,9 +77,10 @@ export default function TiptapEditor({ children, className }: { children?: React
       handleDrop: handleDragAndDrop,
     },
   })
+  const { currentTab } = useTabStore.getState()
 
   const [contextOpen, setContextOpen] = useState(false)
-
+  editor?.setEditable(!currentTab?.readonly)
   if (!editor) {
     return null
   }

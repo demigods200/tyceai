@@ -1,4 +1,4 @@
-import { deleteDocumentById, TyceFile, uploadToKnowledgeBase } from "@/services/allServices"
+import { deleteDocumentById, TyceFile, uploadDocument } from "@/services/allServices"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import apiClient from "@/lib/ky"
@@ -21,7 +21,7 @@ export default function useDocxFile(props: Props) {
       const fileName = filePath.split("/").at(-1)!.replace(".docx", `.${TyceFile.Document}`)
       const fileLocation = filePath.split("/").slice(0, -1).join("/")
       const file = new File([content], fileName, { type: "application/json" })
-      const documentMeta = await uploadToKnowledgeBase(file, fileLocation)
+      const documentMeta = await uploadDocument(file, fileLocation)
       // Delete the original .docx file after successful conversion
       await deleteDocumentById(documentId)
       await queryClient.invalidateQueries({ queryKey: ["files", filePath.split("/").slice(0, -1)] })

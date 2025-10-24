@@ -2,7 +2,7 @@ import {
   createKnowledgeBaseFolder,
   createKnowledgeBaseFolderTree,
   S3Folder,
-  uploadToKnowledgeBase,
+  uploadDocument,
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
@@ -91,7 +91,7 @@ export function useFileOperations(path: string[], query: string = "") {
       try {
         const pathToUpload = getPathToUpload(file)
         const createFolders = false
-        await uploadToKnowledgeBase(file, pathToUpload, progressHandler, undefined, "knowledge_base", createFolders)
+        await uploadDocument(file, pathToUpload, progressHandler, undefined, "documents", createFolders)
         filesUploaded += 1
       } catch (error) {
         if (error instanceof Error) {

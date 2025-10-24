@@ -374,13 +374,13 @@ class ChatService:
         # format_as_xml escapes the html content
         return dedent(
             f"""
-        <{parent_tag}>
-            <name>{Path(document.virtual_path).name}</name>
-            <content>
-                {html_content}
-            </content>
-        </{parent_tag}>
-        """
+            <{parent_tag}>
+                <name>{Path(document.virtual_path).name}</name>
+                <content>
+                    {html_content}
+                </content>
+            </{parent_tag}>
+            """
         ).strip()
 
     async def prepare_context(self, chat_request: UserMessage) -> UserContent:
@@ -440,11 +440,9 @@ class ChatService:
                 )
                 document_parts = await asyncio.gather(
                     *[
-                        ChatService.get_attachment_content(
-                            document,
-                            "attachment" if str(document.id) != chat_request.document_id else "current_document",
-                        )
+                        ChatService.get_attachment_content(document, "attachment")
                         for document in documents
+                        if str(document.id) != chat_request.document_id
                     ]
                 )
                 user_contents.extend([part for part in document_parts if part])
@@ -483,11 +481,9 @@ class ChatService:
                             for key in sorted(row.attachments_processed.keys()):
                                 if key.endswith(".pdf"):
                                     content = self.attachments_to_content([key])
-                                    logger.info(f"content: {type(content)} {type(content[0])} {content}")
                                     part["content"].extend(content)
                                 else:
                                     urls = row.attachments_processed[key]
-                                    logger.info(f"content: {type(content)} {type(content[0])} {content}")
                                     content = self.attachments_to_content(urls)
                                     part["content"].extend(content)
                         if row.attachments and not skip_attachment:
@@ -495,11 +491,7 @@ class ChatService:
                                 if "|" in attachment:
                                     document_id = attachment.split("|")[0]
                                     content = [document_parts.get(document_id)]
-                                    if content:
-                                        logger.info(f"new content: {type(content)} {type(content[0])} {content}")
-                                        part["content"].extend(content)
-                                        logger.info(f"Added attachment content for document_id: {document_id}")
-                                        logger.warning(f"No content found for document_id: {document_id}")
+                                    part["content"].extend(content)
 
             message_history.append(row_dict)
         message_history = message_history[::-1]

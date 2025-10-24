@@ -26,12 +26,12 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
   } = useQuery<ModelMessage[], Error>({
     queryKey: ["chat", chatId],
     queryFn: async () => {
+      // Need this mapping for backward compatibility with old attachments
       const messages = await apiClient.get(`chat/${chatId}`).json<MessageResponse[]>()
       return messages.map((message: MessageResponse) => ({
         ...message,
         attachments:
           message.attachments?.map((attachment: string) => {
-            // Supporting older method of attachments (for display in user-prompt)
             if (attachment.startsWith("attachments-original/")) {
               return {
                 documentId: null,

@@ -72,7 +72,7 @@ export default function UserPrompt(props: Props) {
                   <div className="flex items-center gap-2 flex-1">
                     <FileTypeIcon name={file.name || ""} className="size-4" />
                     <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
-                      {file.name || file.virtual_path.split("/").at(-1) || "Unknown"}
+                      {file.name || file.virtual_path.split("/").at(-1) || ""}
                     </span>
                   </div>
                 </div>

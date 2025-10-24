@@ -2,8 +2,8 @@ import { useEffect, useState } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
+import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
-import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
@@ -35,6 +35,7 @@ import * as gfmPlugin from "turndown-plugin-gfm"
 
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
+import { getFormattedHTML } from "@/lib/aiEditUtils"
 import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
@@ -239,6 +240,18 @@ export default function ComposeMessage(props: Props) {
     if (addDocumentContext) {
       // use latest editor from store
       payload.document_id = documentId
+      payload.document = { virtual_path: virtualPath }
+
+      const { editor } = useEditorStore.getState()
+      // only attachment context when tyce file is opened otherwise it will be fetched from s3 on backend
+      if (!virtualPath || virtualPath.endsWith(`.${TyceFile.Document}`)) {
+        payload.document_context = getFormattedHTML(editor)
+        payload.attachments = payload.attachments.filter((att) => att.documentId !== documentId)
+      } else {
+        // remove edit tool when interacting with non tyce document
+        args.tools = args.tools.filter((tool) => tool !== "edit")
+      }
+      payload.document_id = documentId
     }
 
     if (inlineContext) {
@@ -411,7 +424,7 @@ export default function ComposeMessage(props: Props) {
                 className="size-6 min-w-6 group"
                 data-status={attachment.status}
                 onClick={() => {
-                  setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== attachment.name))
+                  setAttachments((oldAttch) => oldAttch.filter((attch) => attch.documentId !== attachment.documentId))
                 }}>
                 <IconLoader2 className="hidden group-[[data-status=uploading]]:inline-block group-hover:hidden! animate-spin" />
                 <IconCircleXFilled className="hidden group-[[data-status=completed]]:inline-block group-hover:inline text-[#9D9EB2]" />
@@ -626,7 +639,7 @@ export default function ComposeMessage(props: Props) {
           }}
           token={token}
           onPick={async (googleFiles) => {
-            initAttachments(
+            const attachmentIds = initAttachments(
               googleFiles.map((file) => {
                 if (file.mimeType === "application/vnd.google-apps.document") {
                   return file.name + ".docx"
@@ -662,7 +675,7 @@ export default function ComposeMessage(props: Props) {
               return new File([content], file.name, { type: content.type })
             })
             const processedFiles = await Promise.all(files)
-            addAttachments(processedFiles)
+            addAttachments(processedFiles, attachmentIds)
           }}
         />
       )}

@@ -1,32 +1,36 @@
-import { uploadToKnowledgeBase } from "@/services/allServices"
+import { uploadDocument } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
 import { toast } from "sonner"
 
 export default function useAttachments() {
   const { initAttachments, setAttachments } = useAttachmentStore((state) => state)
 
-  async function addAttachments(files: File[]) {
-    initAttachments(files.map((file) => `attachments/${file.name}`))
+  async function addAttachments(files: File[], attachmentIds?: string[]) {
+    if (!attachmentIds) {
+      attachmentIds = initAttachments(files.map((file) => `attachments/${file.name}`))
+    }
 
-    const uploadPromises = files.map(async (file) => {
+    const uploadPromises = files.map(async (file, index) => {
+      const attachmentId = attachmentIds[index]
       try {
-        const document = await uploadToKnowledgeBase(file, `attachments/`, undefined, undefined, "attachment")
+        const document = await uploadDocument(file, `attachments/`, undefined, undefined, "attachments")
         setAttachments((old) =>
           old.map((oldFile) =>
-            oldFile.name === file.name
+            oldFile.documentId === attachmentId
               ? {
                   documentId: document.id,
                   name: file.name,
                   virtual_path: document.virtualPath,
-                  status: "completed",
+                  status: "completed" as const,
                 }
               : oldFile,
           ),
         )
+        console.log("added attachment", document)
       } catch (error) {
         console.error(`Failed to upload ${file.name}:`, error)
         toast.error(`Failed to upload ${file.name}`)
-        setAttachments((old) => old.filter((oldFile) => oldFile.name !== file.name))
+        setAttachments((old) => old.filter((oldFile) => oldFile.documentId !== attachmentId))
       }
     })
 

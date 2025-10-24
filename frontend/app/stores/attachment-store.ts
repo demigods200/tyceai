@@ -17,7 +17,7 @@ export type AttachmentState = {
 export type AttachmentActions = {
   setAttachments: (attachments: Attachment[] | ((attachments: Attachment[]) => Attachment[])) => void
   addAttachment: (attachment: Attachment) => void
-  initAttachments: (virtualPaths: string[]) => void
+  initAttachments: (virtualPaths: string[]) => string[]
   setAddDocumentContext: (value: boolean) => void
 }
 
@@ -38,8 +38,10 @@ export const useAttachmentStore = create<AttachmentStore>((set) => ({
       return { attachments: store.attachments.concat([attachment]) }
     })
   },
-  initAttachments: (virtualPaths: string[]) => {
-    const attachments = virtualPaths.map((virtualPath) => ({
+  initAttachments: (virtualPaths: string[]): string[] => {
+    const tempIds = virtualPaths.map(() => `temp-${crypto.randomUUID()}`)
+    const attachments = virtualPaths.map((virtualPath, index) => ({
+      documentId: tempIds[index],
       name: virtualPath.split("/").pop() || virtualPath,
       virtual_path: virtualPath,
       status: "uploading" as const,
@@ -51,6 +53,7 @@ export const useAttachmentStore = create<AttachmentStore>((set) => ({
         attachments: store.attachments.concat(attachments.filter((attch) => !existing.includes(attch.name))),
       }
     })
+    return tempIds
   },
   setAttachments: (attachments) => {
     if (typeof attachments === "function") {
@@ -60,7 +63,6 @@ export const useAttachmentStore = create<AttachmentStore>((set) => ({
           (attachment, index, self) =>
             index === self.findIndex((a) => a.documentId && a.documentId === attachment.documentId),
         )
-        console.log("uniqueAttachments", uniqueAttachments)
         return { attachments: uniqueAttachments }
       })
     }

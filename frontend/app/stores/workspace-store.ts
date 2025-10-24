@@ -5,6 +5,7 @@ export type Tab = {
   id: string
   documentId: string | undefined
   metadata?: DocumentMetadata
+  readonly?: boolean
 }
 
 export type WorkspaceMode = "chat" | "editor" | "both" | null
@@ -46,6 +47,7 @@ export const useTabStore = create<TabStore>((set) => ({
       if (documentId) {
         const idx = store.tabs.findIndex((t) => t.documentId === documentId)
         if (idx !== -1) {
+          store.tabs[idx].readonly = metadata?.virtualPath?.startsWith("attachments")
           const updated = { ...store.tabs[idx], documentId, metadata }
           const tabs = store.tabs.map((t, i) => (i === idx ? updated : t))
           const currentTab = store.currentTab.id === updated.id ? updated : store.currentTab
