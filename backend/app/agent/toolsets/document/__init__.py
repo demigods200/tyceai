@@ -21,6 +21,7 @@ document_toolset = FunctionToolset(
             docstring_format="google",
             prepare=prepare_document_tools,
             require_parameter_descriptions=True,
+            max_retries=2,
         ),
     ],
     sequential=True,
