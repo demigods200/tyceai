@@ -154,7 +154,6 @@ tool_prompt = f"""
                 Edit(operation="replace", node_id="content_para", content="<p>Updated content</p>")
             ]
             ```
-
 """
 
 
@@ -166,7 +165,7 @@ def edit_document_tool(
 ):
     doc = ctx.deps.document
     if doc is None:
-        raise ModelRetry("Missing document. Read document before calling edit_document_tool_v2")
+        raise ModelRetry("Missing document. Read document before calling edit_document_tool")
 
     if not edits:
         raise ModelRetry("edits list cannot be empty")
