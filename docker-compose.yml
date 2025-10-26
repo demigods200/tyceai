@@ -29,6 +29,8 @@ services:
         condition: service_healthy
     env_file:
       - ./backend/.env
+    environment:
+      - WATCHFILES_FORCE_POLLING=true
     develop:
       watch:
         - action: sync
