@@ -23,9 +23,17 @@ import { hasChangesInRange } from "./utils"
 
 type PosRules = { pos: number[]; attr: string; value: string }
 
+type Edit = {
+  operation: "insert_after" | "replace" | "delete"
+  node_id: string
+  content?: string
+  content_to_remove?: string
+}
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     aiChanges: {
+      applyEdit: (id: string, edit: Edit) => ReturnType
       applyContent: (
         id: string,
         nodeIds: string[],
@@ -46,6 +54,8 @@ declare module "@tiptap/core" {
   }
 }
 
+export type { Edit }
+
 export const AIChanges = Extension.create({
   name: "aiChanges",
   addExtensions() {
@@ -53,71 +63,57 @@ export const AIChanges = Extension.create({
   },
   addCommands() {
     return {
-      applyContent:
-        (id, nodeIds, operation, content) =>
+      applyEdit:
+        (id, edit) =>
         ({ state, editor }) => {
-          const node = createNodeFromContent(content, editor.schema)
+          if (!edit) {
+            console.log("No edit to apply")
+            return false
+          }
 
-          if (!state.doc.textContent) {
+          console.log(`Processing ${id}: applying ${edit.operation} on node ${edit.node_id}`)
+
+          const node = edit.content ? createNodeFromContent(edit.content, editor.schema) : null
+
+          if (!state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
             const firstParagraph = state.doc.nodeAt(1)!
-            operation = "replace"
-            console.log(`Processing ${id} call: performing ${operation} on empty document`)
+            console.log(`Performing replace on empty document`)
             const range = { from: 1, to: 1 + firstParagraph.nodeSize }
             this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             return true
           }
 
-          const ranges: Range[] = []
-          for (const nodeId of nodeIds) {
-            const range = getRangeByNodeId(state, nodeId)
-            if (!range) {
-              console.log(`Cannot find node with id "${nodeId}"`)
-              return false
-            }
-            ranges.push(range)
-          }
-
-          if (ranges.length === 0) {
-            console.log("No valid ranges found")
+          const range = getRangeByNodeId(state, edit.node_id)
+          if (!range) {
+            console.log(`Cannot find node with id "${edit.node_id}"`)
             return false
           }
-
-          console.log(`Processing ${id} call: performing ${operation} on ${nodeIds.length} node(s)`)
-
-          if (operation === "insert_after") {
-            // For insert_after, only use the first (and only) node_id
-            const range = ranges[0]
-            this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
-            console.log(`Performed insert after at position ${range.to}`)
-          } else if (operation === "replace") {
-            // For replace, get the combined range from first to last node
-            const firstRange = ranges[0]
-            const lastRange = ranges[ranges.length - 1]
-            const combinedRange = { from: firstRange.from, to: lastRange.to }
-
-            const hasPreviousSuggestions = hasChangesInRange(state, combinedRange.from, combinedRange.to)
-            if (hasPreviousSuggestions) {
-              // If there are existing suggestions, delete them first, then insert new content
-              this.editor
-                .chain()
-                .setMeta("preventSave", true)
-                .deleteRange(combinedRange)
-                .insertContentAt(combinedRange.from, node)
-                .run()
-            } else {
-              // No existing suggestions, proceed with normal replace
-              this.editor.chain().setMeta("preventSave", true).insertContentAt(combinedRange, node).run()
+          if (edit.operation === "insert_after") {
+            if (node) {
+              this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
+              console.log(`Performed insert after at position ${range.to}`)
             }
-            console.log(`Performed replace on range ${combinedRange.from}-${combinedRange.to}`)
-          } else if (operation === "delete") {
-            // For delete, get the combined range from first to last node
-            const firstRange = ranges[0]
-            const lastRange = ranges[ranges.length - 1]
-            const combinedRange = { from: firstRange.from, to: lastRange.to }
-
-            this.editor.chain().setMeta("preventSave", true).deleteRange(combinedRange).run()
-            console.log(`Performed delete on range ${combinedRange.from}-${combinedRange.to}`)
+          } else if (edit.operation === "replace") {
+            if (node) {
+              const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
+              if (hasPreviousSuggestions) {
+                // If there are existing suggestions, delete them first, then insert new content
+                this.editor
+                  .chain()
+                  .setMeta("preventSave", true)
+                  .deleteRange(range)
+                  .insertContentAt(range.from, node)
+                  .run()
+              } else {
+                // No existing suggestions, proceed with normal replace
+                this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+              }
+              console.log(`Performed replace on range ${range.from}-${range.to}`)
+            }
+          } else if (edit.operation === "delete") {
+            this.editor.chain().setMeta("preventSave", true).deleteRange(range).run()
+            console.log(`Performed delete on range ${range.from}-${range.to}`)
           }
 
           return true
