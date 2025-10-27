@@ -31,12 +31,12 @@ function RenderedContent({ edit }: { edit: Edit }) {
     return (
       <div className="space-y-0">
         {edit.content_to_remove && (
-          <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent">
+          <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
             {DOMPurify.sanitize(edit.content_to_remove)}
           </EditorPreview>
         )}
         {edit.content && (
-          <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent">
+          <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
             {DOMPurify.sanitize(edit.content)}
           </EditorPreview>
         )}
@@ -47,7 +47,7 @@ function RenderedContent({ edit }: { edit: Edit }) {
   // For delete: show only old content (red)
   if (isDelete && edit.content_to_remove) {
     return (
-      <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent">
+      <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
         {DOMPurify.sanitize(edit.content_to_remove)}
       </EditorPreview>
     )
@@ -56,7 +56,7 @@ function RenderedContent({ edit }: { edit: Edit }) {
   // For insert_after: show only new content (green)
   if (isInsertAfter && edit.content) {
     return (
-      <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent">
+      <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
         {DOMPurify.sanitize(edit.content)}
       </EditorPreview>
     )
@@ -97,7 +97,7 @@ export default function EditDocumentTool(
       open={open}
       onOpenChange={setOpen}
       className={cn(
-        "group w-full rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2",
+        "@container group w-full rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2",
         isLocalEnvironment ? "bg-purple-50 border border-purple-200 data-[state=open]:bg-purple-100" : "bg-neutral-100",
       )}>
       <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">

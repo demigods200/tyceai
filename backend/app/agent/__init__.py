@@ -80,7 +80,8 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             5. You need to structure content into sections before writing
 
             - DO NOT do planning for simple tasks that only require 1 tool call (e.g. changing 1 section of a document).
-            - Planning should be concise (2-4 sentences) and action-oriented. Focus on WHAT you'll do.
+            - Planning should be concise and action-oriented. Focus on WHAT you'll do.
+            - Keep planning brief and short. Avoid doing: lengthy explanations, too many details and long enumerations/lists. Generally it must be 1-3 sentences in most cases.
             - Start directly with your plan without prefacing it with words like "planning" or "here's my plan".
 
             - For 'edit_document_tool': You can call it up to {MAX_TOOL_CALLS} times consecutively. Continue calling until '{USER_INSTRUCTIONS}' is fully satisfied.
