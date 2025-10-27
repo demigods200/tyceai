@@ -39,7 +39,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
                 virtual_path: attachment,
               }
             }
-            const documentId = attachment.split("/").at(0)!
+            const documentId = attachment.split("|").at(0)!
             const virtualPath = attachment.split("/").slice(1).join("/")
             return {
               documentId,

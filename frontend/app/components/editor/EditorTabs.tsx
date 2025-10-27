@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore, type Tab } from "@/stores/workspace-store"
-import { IconPlus, IconX } from "@tabler/icons-react"
+import { IconLock, IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 import { flushSync } from "react-dom"
 import { toast } from "sonner"
@@ -58,6 +58,7 @@ export default function EditorTabs() {
       document.removeEventListener("onrenamestart", onRenameStart)
     }
   }, [])
+  console.log("tabs", tabs)
 
   return (
     <Tabs
@@ -77,7 +78,11 @@ export default function EditorTabs() {
             <ContextMenu key={tab.id}>
               <TabsTrigger
                 data-testid="tab"
-                className="group flex shrink text-sm text-ellipsis font-normal gap-2 p-2 select-none min-w-2 w-56 max-w-56 justify-center h-full border-0 border-r border-r-gray-200 data-[state=active]:border-r data-[state=active]:bg-transparent rounded-none overflow-clip animate-grow will-change-[max-width] border-b data-[state=inactive]:border-b-gray-200 data-[state=active]:border-b-white"
+                className={cn(
+                  "group flex shrink text-sm text-ellipsis font-normal gap-2 p-2 select-none min-w-2 w-56 max-w-56 justify-center h-full border-0 border-r",
+                  "border-r-gray-200 rounded-none overflow-clip animate-grow will-change-[max-width] border-b",
+                  "data-[state=active]:border-r data-[state=active]:bg-transparent data-[state=inactive]:border-b-gray-200 data-[state=active]:border-b-white",
+                )}
                 title={fileName}
                 value={tab.id}
                 asChild>
@@ -107,16 +112,19 @@ export default function EditorTabs() {
                         }}
                       />
                     ) : (
-                      <span
-                        className={cn(
-                          "text-ellipsis overflow-clip group-data-[state=active]:font-medium",
-                          "@min-[48px]:w-[calc(100cqi_-_32px_-_24px)]",
-                          "@max-[64px]:group-data-[state=inactive]:w-[calc(100cqi_-_24px)]",
-                          "@max-[30px]:group-data-[state=inactive]:hidden",
-                          "@max-[56px]:group-data-[state=active]:hidden",
-                        )}>
-                        {fileName}
-                      </span>
+                      <div className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
+                        <span
+                          className={cn(
+                            "text-ellipsis overflow-hidden whitespace-nowrap group-data-[state=active]:font-medium",
+                            "@max-[30px]:group-data-[state=inactive]:hidden",
+                            "@max-[56px]:group-data-[state=active]:hidden",
+                          )}>
+                          {fileName}
+                        </span>
+                        {tab.readonly && (
+                          <IconLock className="size-4 shrink-0 group-data-[state=inactive]:opacity-50" color="gray" />
+                        )}
+                      </div>
                     )}
                     <Button
                       data-testid="close-tab"

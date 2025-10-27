@@ -412,7 +412,7 @@ export default function ComposeMessage(props: Props) {
                     variant="ghost"
                     className="px-1 h-6 max-w-4/5 justify-start hover:bg-transparent"
                     disabled={attachment.status !== "completed"}
-                    onClick={() => openTab({ documentId: attachment.documentId })}>
+                    onClick={() => openTab({ documentId: attachment.documentId, mode: "editor" })}>
                     <FileTypeIcon name={attachment.name} />
                     <span className="truncate">{attachment.name}</span>
                   </Button>
@@ -575,11 +575,14 @@ export default function ComposeMessage(props: Props) {
                 size="sm"
                 id="generate-toggle"
                 variant="outline"
-                disabled={pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document)}
+                disabled={
+                  pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
+                }
                 className={cn(
                   "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                   tools.includes("edit") &&
                     virtualPath.endsWith(`.${TyceFile.Document}`) &&
+                    !currentTab?.readonly &&
                     "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                 )}
                 onClick={() => {

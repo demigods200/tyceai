@@ -60,7 +60,6 @@ export default function TiptapEditor({ children, className }: { children?: React
   const { currentTab } = useTabStore.getState()
   const editor = useEditor({
     extensions: tiptapExtensions,
-    editable: !currentTab?.readonly,
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
@@ -85,6 +84,12 @@ export default function TiptapEditor({ children, className }: { children?: React
     return null
   }
 
+  if (currentTab?.readonly) {
+    editor.setEditable(false)
+  } else {
+    editor.setEditable(true)
+  }
+
   return (
     <div className="@container relative max-h-full bg-[#F6F7F8]">
       <EditorContext.Provider value={{ editor }}>
@@ -95,7 +100,7 @@ export default function TiptapEditor({ children, className }: { children?: React
         </div>
         <ContextMenu onOpenChange={setContextOpen} modal>
           <ContextMenuTrigger>
-            <ScrollArea className="h-[calc(100dvh_-_146px)]">
+            <ScrollArea className={editor.isEditable ? "h-[calc(100dvh_-_146px)]" : "h-[calc(100dvh_-_42px)]"}>
               <EditorConsumer>
                 {({ editor: currentEditor }) => (
                   <EditorContent
