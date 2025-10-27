@@ -1,4 +1,5 @@
 import { useEditMessageState } from "@/contexts/edit-message-context"
+import useWorkspace from "@/hooks/use-workspace"
 import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
 import { toast } from "sonner"
 
@@ -12,8 +13,9 @@ import type { UserPromptProps } from "./types"
 type Props = UserPromptProps
 
 export default function UserPrompt(props: Props) {
-  const { content, inline_context, document, attachments, id: message_id } = props
+  const { content, inline_context, document, attachments, id: message_id, document_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
+  const { openTab } = useWorkspace()
 
   const handleCopyToClipboard = async () => {
     try {
@@ -40,12 +42,14 @@ export default function UserPrompt(props: Props) {
         )}
         <ChatMarkdown>{content}</ChatMarkdown>
         {document && (
-          <div className="flex items-center gap-2 flex-1 mt-2">
+          <button
+            className="flex items-center gap-2 flex-1 mt-2 cursor-pointer"
+            onClick={() => openTab({ documentId: document_id, mode: "editor" })}>
             <IconArrowForward className="size-4" />
             <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 overflow-ellipsis truncate">
               {document.virtual_path.split("/").at(-1)}
             </span>
-          </div>
+          </button>
         )}
 
         {inline_context && (
@@ -68,14 +72,17 @@ export default function UserPrompt(props: Props) {
           <div className="w-full flex flex-wrap gap-2 mt-2">
             {attachments.map((file, index) => {
               return (
-                <div key={index} className="flex items-center justify-between w-[280px] rounded-lg">
+                <button
+                  key={index}
+                  className="flex items-center justify-between w-[280px] rounded-lg cursor-pointer"
+                  onClick={() => openTab({ documentId: file.documentId, mode: "editor" })}>
                   <div className="flex items-center gap-2 flex-1">
                     <FileTypeIcon name={file.name || ""} className="size-4" />
                     <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
                       {file.name || file.virtual_path.split("/").at(-1) || ""}
                     </span>
                   </div>
-                </div>
+                </button>
               )
             })}
           </div>

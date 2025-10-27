@@ -42,13 +42,13 @@ export const useTabStore = create<TabStore>((set) => ({
     set((store) => {
       // If no current tab, nothing to do
       if (!store.currentTab) return store
+      const readonly = metadata?.virtualPath?.startsWith("attachments")
 
       // If documentId is known, update the tab
       if (documentId) {
         const idx = store.tabs.findIndex((t) => t.documentId === documentId)
         if (idx !== -1) {
-          store.tabs[idx].readonly = metadata?.virtualPath?.startsWith("attachments")
-          const updated = { ...store.tabs[idx], documentId, metadata }
+          const updated = { ...store.tabs[idx], documentId, metadata, readonly }
           const tabs = store.tabs.map((t, i) => (i === idx ? updated : t))
           const currentTab = store.currentTab.id === updated.id ? updated : store.currentTab
           return { tabs, currentTab }
@@ -56,7 +56,7 @@ export const useTabStore = create<TabStore>((set) => ({
       }
 
       // update the current tab that doesn't have documentId (e.g. for brand-new docs without an id yet)
-      const updatedCurrent = { ...store.currentTab, documentId, metadata }
+      const updatedCurrent = { ...store.currentTab, documentId, metadata, readonly }
       const tabs = store.tabs.map((t) => (t.id === store.currentTab!.id ? updatedCurrent : t))
       return { currentTab: updatedCurrent, tabs }
     }),
