@@ -83,7 +83,6 @@ export const AIChanges = Extension.create({
             return false
           }
 
-          document.getElementById(nodeIds.at(0)!)?.scrollIntoView({ behavior: "smooth", block: "center" })
           console.log(`Processing ${id} call: performing ${operation} on ${nodeIds.length} node(s)`)
 
           if (operation === "insert_after") {
