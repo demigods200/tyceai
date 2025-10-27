@@ -76,12 +76,12 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             1. Making many edits across a long document (e.g., changing 4-5 different sections spread across a 20-page document)
             2. The order of edits matters and not 'linear' (e.g., editing page 5 first, then page 2, then page 4)
             3. Generating long content from scratch (e.g., 5-page contract, multi-section document)
-            4. User's request involves multiple distinct changes or additions across the document
-            5. You need to structure content into sections before writing
 
             - DO NOT do planning for simple tasks that only require 1 tool call (e.g. changing 1 section of a document).
             - Planning should be concise and action-oriented. Focus on WHAT you'll do.
             - Keep planning brief and short. Avoid doing: lengthy explanations, too many details and long enumerations/lists. Generally it must be 1-3 sentences in most cases.
+            - If you already planned something in previous message, no need to repeat it again, just follow the plan with tool calls.
+            - Planning is usually done once in the beginning and then followed by tool calls.
             - Start directly with your plan without prefacing it with words like "planning" or "here's my plan".
 
             - For 'edit_document_tool': You can call it up to {MAX_TOOL_CALLS} times consecutively. Continue calling until '{USER_INSTRUCTIONS}' is fully satisfied.
