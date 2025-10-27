@@ -58,7 +58,6 @@ export default function EditorTabs() {
       document.removeEventListener("onrenamestart", onRenameStart)
     }
   }, [])
-  console.log("tabs", tabs)
 
   return (
     <Tabs

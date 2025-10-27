@@ -51,7 +51,6 @@ export const useTabStore = create<TabStore>((set) => ({
           const updated = { ...store.tabs[idx], documentId, metadata, readonly }
           const tabs = store.tabs.map((t, i) => (i === idx ? updated : t))
           const currentTab = store.currentTab.id === updated.id ? updated : store.currentTab
-          console.log("updated", updated)
           return { tabs, currentTab }
         }
       }
