@@ -1,6 +1,8 @@
 import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
+import type { Edit } from "@/tiptap/extensions/AIChanges"
+import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
 import { IconCopy, IconEditCircle, IconLoader2, IconSelector } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 import { useSearchParams } from "react-router"
@@ -9,15 +11,62 @@ import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { waitForDocument } from "@/lib/tiptap"
-import { cn } from "@/lib/utils"
 import type { CommonProps, ToolReturnPart } from "../types"
+
+function RenderedContent({ edit }: { edit: Edit }) {
+  const isDelete = edit.operation === "delete"
+  const isReplace = edit.operation === "replace"
+  const isInsertAfter = edit.operation === "insert_after"
+
+  // For replace: show both old (red) and new (green)
+  if (isReplace) {
+    return (
+      <div className="space-y-0">
+        {edit.content_to_remove && (
+          <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+            {DOMPurify.sanitize(edit.content_to_remove)}
+          </EditorPreview>
+        )}
+        {edit.content && (
+          <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+            {DOMPurify.sanitize(edit.content)}
+          </EditorPreview>
+        )}
+      </div>
+    )
+  }
+
+  // For delete: show only old content (red)
+  if (isDelete && edit.content_to_remove) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+        {DOMPurify.sanitize(edit.content_to_remove)}
+      </EditorPreview>
+    )
+  }
+
+  // For insert_after: show only new content (green)
+  if (isInsertAfter && edit.content) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+        {DOMPurify.sanitize(edit.content)}
+      </EditorPreview>
+    )
+  }
+
+  return <p className="text-sm text-gray-500">Something went wrong.</p>
+}
 
 export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { openTab } = useWorkspace()
   const { currentTab } = useTabStore()
   const [searchParams] = useSearchParams()
   const mode = searchParams.get("mode")
-  const { document_id, document_path, operation, node_ids, content, content_to_remove } = props.content
+  const { document_id, document_path, edits } = props.content as {
+    document_id: string
+    document_path: string
+    edits: Edit[]
+  }
 
   async function applyEdit() {
     try {
@@ -25,8 +74,38 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         openTab({ documentId: document_id, mode: "both" })
       }
       const editor = await waitForDocument(document_id ?? undefined, 5_000)
+
+      // Filter out edits with missing nodes and collect them for error reporting
+      const validEdits: { edit: Edit; pos: number }[] = []
+      const invalidEdits: string[] = []
+
+      const isEmptyDocument = !editor.state.doc.textContent
+      for (const edit of edits) {
+        if (isEmptyDocument && edit.operation !== "delete") {
+          validEdits.push({ edit, pos: 1 })
+          continue
+        }
+
+        const range = getRangeByNodeId(editor.state, edit.node_id)
+        if (range) {
+          validEdits.push({ edit, pos: range.from })
+        } else {
+          invalidEdits.push(edit.node_id)
+        }
+      }
+
+      if (invalidEdits.length > 0) {
+        console.error(`Cannot find nodes with ids: ${invalidEdits.join(", ")}`)
+      }
+
+      // Sort valid edits by position (highest first) to prevent position invalidation
+      // Edits at later positions don't affect earlier positions when applied in reverse order
+      const sortedEdits = validEdits.sort((a, b) => b.pos - a.pos).map((item) => item.edit)
+
       editor.commands.enableTrackChanges()
-      editor.commands.applyContent(props.tool_call_id, node_ids, operation, content)
+      for (const edit of sortedEdits) {
+        editor.commands.applyEdit(props.tool_call_id, edit)
+      }
       editor.commands.disableTrackChanges()
     } catch (error) {
       console.error("Failed to apply edit:", error)
@@ -39,16 +118,16 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   })
 
   const fileName = document_path?.split("/").at(-1)
-  const newContent = DOMPurify.sanitize(content ?? "")
 
   return (
-    <Collapsible className="group w-full data-[state=open]:bg-neutral-50 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
+    <Collapsible className="@container group w-full bg-neutral-100 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
       <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
           {document_id ? (
             <>
-              Edited <span className="font-semibold">{fileName}</span>
+              Edited <span className="font-semibold">{fileName}</span> ({edits.length} edit{edits.length > 1 ? "s" : ""}
+              )
             </>
           ) : (
             <>
@@ -57,7 +136,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
           )}
         </span>
         <div>
-          {newContent && (
+          {/* {newContent && (
             <Button
               size="icon"
               variant="ghost"
@@ -70,7 +149,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
               }}>
               <IconCopy />
             </Button>
-          )}
+          )} */}
           <CollapsibleTrigger asChild>
             <Button size="icon" variant="ghost" className="size-8">
               <IconSelector />
@@ -79,34 +158,15 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         </div>
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {node_ids && node_ids.length > 0 && (
+        {edits && edits.length > 0 && (
           <>
-            {operation === "delete" ? (
-              content_to_remove ? (
-                <div className="w-full group relative rounded-2xl my-2">
-                  <div className="text-xs font-semibold text-gray-600 mb-2 px-2">Content to Delete:</div>
-                  <EditorPreview
-                    className={cn("max-w-[100cqi] bg-red-100 px-6 py-4 rounded-xl [*]:border [*]:border-transparent")}>
-                    {DOMPurify.sanitize(content_to_remove)}
-                  </EditorPreview>
+            <div className="space-y-2 my-2">
+              {edits.map((edit, index) => (
+                <div key={index} className="w-full group relative rounded-2xl">
+                  <RenderedContent edit={edit} />
                 </div>
-              ) : (
-                <div className="w-full rounded-2xl my-2 bg-red-50 border border-red-200 px-6 py-4">
-                  <p className="text-sm text-red-900">Content has been marked for deletion</p>
-                </div>
-              )
-            ) : (
-              newContent && (
-                <div className="w-full group relative rounded-2xl my-2">
-                  <EditorPreview
-                    className={cn(
-                      "max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
-                    )}>
-                    {newContent}
-                  </EditorPreview>
-                </div>
-              )
-            )}
+              ))}
+            </div>
             <Button className="self-end" variant="primary" size="sm" onClick={applyEdit}>
               Apply
             </Button>

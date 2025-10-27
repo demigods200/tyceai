@@ -57,7 +57,7 @@
   animation-delay: 300ms;
 }
 .mention {
-  display: inline-block;
+  display: inline;
   max-width: 100%;
   background: #eaf2ff;
   color: black;

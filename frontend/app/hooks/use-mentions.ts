@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react"
-import { getDocument } from "@/services/allServices"
-import { useAttachmentStore } from "@/stores/attachment-store"
+import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/workspace-store"
 import type { Editor, EditorEvents } from "@tiptap/react"
-import ky from "ky"
 
 import type { MentionItem } from "@/components/chat/compose/suggestion-list"
 import { debounce } from "@/lib/functions"
@@ -13,8 +11,8 @@ function collectMentions(doc: any): MentionItem[] {
   const out: MentionItem[] = []
   doc.descendants((node: any) => {
     if (node.type?.name === "mention") {
-      const { id, label } = node.attrs ?? {}
-      out.push({ id, label })
+      const { id, label, path } = node.attrs ?? {}
+      out.push({ id, label, path })
     }
     return true
   })
@@ -22,7 +20,7 @@ function collectMentions(doc: any): MentionItem[] {
 }
 
 function mentionsSignature(mentions: MentionItem[]) {
-  return JSON.stringify(mentions.map((m) => ({ id: m.id, label: m.label })))
+  return JSON.stringify(mentions.map((m) => ({ id: m.id })))
 }
 
 export function useMentions(editor: Editor | null) {
@@ -30,31 +28,7 @@ export function useMentions(editor: Editor | null) {
   // We need this to ensure cursor-like behavior:
   // Removing the mention of an attachment that was added manually, should not remove the attachment.
   const trackedMentionsRef = useRef<MentionItem[]>([])
-  const { setAttachments, initAttachments, setAddDocumentContext } = useAttachmentStore()
-  const { addAttachments } = useAttachments()
-
-  const downloadAndAttachFiles = async (mentions: MentionItem[]) => {
-    if (mentions.length === 0) return
-
-    try {
-      const metadataPromises = mentions.map((mention) => getDocument(mention.id))
-      const documentsInfo = await Promise.all(metadataPromises)
-
-      initAttachments(documentsInfo.map(({ id, virtualPath }) => virtualPath.split("/").pop() || `document-${id}`))
-
-      const filePromises = documentsInfo.map(async ({ id, url, virtualPath }) => {
-        const response = await ky(url)
-        const content = await response.blob()
-        const filename = virtualPath.split("/").pop() || `document-${id}`
-        return new File([content], filename, { type: content.type })
-      })
-      const files = await Promise.all(filePromises)
-
-      addAttachments(files)
-    } catch (error) {
-      console.error("Failed to download documents from knowledge base:", error)
-    }
-  }
+  const { setAttachments, setAddDocumentContext } = useAttachmentStore()
 
   const handleMentionChanges = useRef(
     debounce((currentMentions: MentionItem[]) => {
@@ -73,14 +47,14 @@ export function useMentions(editor: Editor | null) {
       }
 
       const mentionsToAttach = currentMentions.filter((mention) => {
+        if (mention.id === currentDocumentId || mention.id === "__new_tab__") {
+          setAddDocumentContext(true)
+          return false
+        }
         if (trackedMentionsRef.current.some((m) => m.id === mention.id)) {
           return false
         }
         if (currentAttachments.some((att) => att.name === mention.label)) {
-          return false
-        }
-        if (mention.id === currentDocumentId || mention.id === "__new_tab__") {
-          setAddDocumentContext(true)
           return false
         }
         return true
@@ -88,7 +62,18 @@ export function useMentions(editor: Editor | null) {
 
       if (mentionsToAttach.length > 0) {
         trackedMentionsRef.current.push(...mentionsToAttach)
-        downloadAndAttachFiles(mentionsToAttach)
+        setAttachments((old) => [
+          ...old,
+          ...mentionsToAttach.map(
+            (mention) =>
+              ({
+                documentId: mention.id,
+                name: mention.label,
+                virtual_path: mention.path,
+                status: "completed",
+              }) as Attachment,
+          ),
+        ])
       }
     }, 120),
   ).current

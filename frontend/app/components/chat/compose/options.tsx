@@ -79,7 +79,7 @@ function DocumentItem({ onSelect }: Props) {
         onOpenChange={setOpen}
         selectionMode="files"
         onPick={async (selectedFiles) => {
-          const file = selectedFiles.at(0)
+          const file = selectedFiles?.at(0)?.path
           if (!file) {
             return
           }

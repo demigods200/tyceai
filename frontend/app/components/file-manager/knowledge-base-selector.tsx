@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import { useFileList } from "@/hooks/use-file-list"
 import { S3Folder } from "@/services/allServices"
+import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
   IconArrowDown,
@@ -34,7 +35,7 @@ type Props = {
   multiple?: boolean
   convertDocx?: boolean
   selectionMode: SelectionMode
-  onPick: (files: string[], meta?: { kind: SelectionMode }) => void
+  onPick: (files?: S3File[], paths?: string[], meta?: { kind: SelectionMode }) => void
 } & DialogProps
 
 export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
@@ -47,7 +48,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
   const { openDocxFile, docxDocumentId } = useDocxFile({
     callback(documentId) {
       onOpenChange(false)
-      onPick([documentId])
+      onPick([{ documentId, name: "", path: "" } as S3File])
     },
   })
   const queryClient = useQueryClient()
@@ -176,7 +177,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                           openDocxFile({ documentId: file.documentId, filePath: file.path })
                         } else {
                           onOpenChange(false)
-                          onPick([file.documentId])
+                          onPick([file])
                         }
                       }
                       setSearchQuery("")
@@ -291,12 +292,18 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                 } else {
                   paths = [`${currentPath.join("/")}/`]
                 }
-                onPick(paths, { kind: selectionMode })
+                onPick([], paths, { kind: selectionMode })
                 onOpenChange(false)
                 return
               }
               onOpenChange(false)
-              onPick(selectedFiles, { kind: selectionMode })
+              onPick(
+                selectedFiles
+                  .map((documentId) => files.find((file) => file.documentId === documentId))
+                  .filter((file): file is S3File => file !== undefined),
+                [],
+                { kind: selectionMode },
+              )
             }}>
             {selectionMode == "files" ? "Select" : selectedFiles.length === 0 ? "Select All" : "Select Folders"}
           </Button>

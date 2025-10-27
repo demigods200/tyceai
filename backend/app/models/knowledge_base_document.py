@@ -139,6 +139,9 @@ class PresignedUploadRequest(BaseModel):
     path: str = Field(..., description="The folder path where the file will be uploaded")
     filename: str = Field(..., description="The name of the file to upload")
     content_type: str = Field(..., description="The MIME type of the file")
+    destination: Optional[Literal["documents", "attachments"]] = Field(
+        default="documents", description="The destination of the document"
+    )
 
 
 class PresignedUploadResponse(BaseModel):
@@ -151,3 +154,6 @@ class CreateDocumentFromS3Request(BaseModel):
     document_id: str = Field(..., description="The UUID of the document")
     path: str = Field(..., description="The folder path where the file was uploaded")
     filename: str = Field(..., description="The name of the file")
+    destination: Optional[Literal["documents", "attachments"]] = Field(
+        default="documents", description="The destination of the document"
+    )

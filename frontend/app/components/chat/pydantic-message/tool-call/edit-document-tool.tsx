@@ -1,5 +1,6 @@
 import { useState } from "react"
 import useMessageStream from "@/hooks/use-message-stream"
+import type { Edit } from "@/tiptap/extensions/AIChanges"
 import { IconCode, IconEditCircle, IconEye, IconLoader2, IconSelector } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 
@@ -15,37 +16,53 @@ const isLocalEnvironment =
 type EditDocumentArgs = {
   document_id: string | null
   document_path: string | null
-  node_ids: string[]
-  operation: "insert_after" | "replace" | "delete"
-  content: string
-  content_to_remove?: string
+  edits: Edit[]
 }
 
 type ViewMode = "input" | "toolcall" | "rendered"
 
-type RenderedContentProps = {
-  operation?: "insert_after" | "replace" | "delete"
-  content: string
-  contentToRemove?: string
-}
+function RenderedContent({ edit }: { edit: Edit }) {
+  const isDelete = edit.operation === "delete"
+  const isReplace = edit.operation === "replace"
+  const isInsertAfter = edit.operation === "insert_after"
 
-function RenderedContent({ operation, content, contentToRemove }: RenderedContentProps) {
-  const isDelete = operation === "delete"
-  const displayContent = isDelete ? contentToRemove : content
-
-  if (!displayContent) {
-    return null
+  // For replace: show both old (red) and new (green)
+  if (isReplace) {
+    return (
+      <div className="space-y-0">
+        {edit.content_to_remove && (
+          <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+            {DOMPurify.sanitize(edit.content_to_remove)}
+          </EditorPreview>
+        )}
+        {edit.content && (
+          <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+            {DOMPurify.sanitize(edit.content)}
+          </EditorPreview>
+        )}
+      </div>
+    )
   }
 
-  return (
-    <EditorPreview
-      className={cn(
-        "max-w-[100cqi] px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
-        isDelete ? "bg-red-100" : "bg-green-200",
-      )}>
-      {displayContent}
-    </EditorPreview>
-  )
+  // For delete: show only old content (red)
+  if (isDelete && edit.content_to_remove) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+        {DOMPurify.sanitize(edit.content_to_remove)}
+      </EditorPreview>
+    )
+  }
+
+  // For insert_after: show only new content (green)
+  if (isInsertAfter && edit.content) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent overflow-x-auto break-words">
+        {DOMPurify.sanitize(edit.content)}
+      </EditorPreview>
+    )
+  }
+
+  return null
 }
 
 export default function EditDocumentTool(
@@ -67,7 +84,7 @@ export default function EditDocumentTool(
   })
 
   const document_id = args?.document_id
-  const newContent = DOMPurify.sanitize(args?.content ?? "")
+  const edits = args?.edits || []
   const fileName = args?.document_path?.split("/").at(-1) ?? ""
 
   // In production, hide when not last. In local dev, always show for debugging
@@ -80,10 +97,8 @@ export default function EditDocumentTool(
       open={open}
       onOpenChange={setOpen}
       className={cn(
-        "group w-full rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2",
-        isLocalEnvironment
-          ? "bg-purple-50 border border-purple-200 data-[state=open]:bg-purple-100"
-          : "data-[state=open]:bg-neutral-50",
+        "@container group w-full rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2",
+        isLocalEnvironment ? "bg-purple-50 border border-purple-200 data-[state=open]:bg-purple-100" : "bg-neutral-100",
       )}>
       <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
@@ -108,7 +123,7 @@ export default function EditDocumentTool(
         </div>
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {args?.node_ids && args.node_ids.length > 0 && (
+        {edits.length > 0 && (
           <div className="w-full group relative rounded-2xl my-2">
             {isLocalEnvironment ? (
               <>
@@ -155,36 +170,54 @@ export default function EditDocumentTool(
                   <div className="bg-gray-900 text-gray-100 px-6 py-4 rounded-xl overflow-x-auto">
                     <div className="text-xs font-mono mb-2 text-gray-400">
                       <div className="mb-1">
-                        <span className="font-semibold">Operation:</span> {args.operation}
-                      </div>
-                      <div className="mb-1">
-                        <span className="font-semibold">Node IDs:</span> {args.node_ids.join(", ")}
-                      </div>
-                      <div className="mb-3">
                         <span className="font-semibold">Document:</span> {document_id || "New Document"}
                       </div>
-                      {args.operation !== "delete" && <div className="font-semibold mb-1">HTML Content:</div>}
+                      <div className="mb-3">
+                        <span className="font-semibold">Total Edits:</span> {edits.length}
+                      </div>
                     </div>
-                    {args.operation === "delete" ? (
-                      <div className="text-sm text-red-400">Deleting content at these nodes</div>
-                    ) : (
-                      <pre className="text-xs font-mono whitespace-pre-wrap break-words">{args.content}</pre>
-                    )}
+                    <div className="space-y-4">
+                      {edits.map((edit, index) => (
+                        <div key={index} className="border-t border-gray-700 pt-3">
+                          <div className="text-xs font-mono mb-2 text-gray-400">
+                            <div className="mb-1">
+                              <span className="font-semibold">Edit {index + 1}:</span>
+                            </div>
+                            <div className="mb-1">
+                              <span className="font-semibold">Operation:</span> {edit.operation}
+                            </div>
+                            <div className="mb-1">
+                              <span className="font-semibold">Node ID:</span> {edit.node_id}
+                            </div>
+                          </div>
+                          {edit.operation === "delete" ? (
+                            <div className="text-sm text-red-400">Deleting content at this node</div>
+                          ) : (
+                            edit.content && (
+                              <>
+                                <div className="text-xs font-mono mb-1 text-gray-400 font-semibold">HTML Content:</div>
+                                <pre className="text-xs font-mono whitespace-pre-wrap break-words">{edit.content}</pre>
+                              </>
+                            )
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ) : (
-                  <RenderedContent
-                    operation={args.operation}
-                    content={newContent}
-                    contentToRemove={args.content_to_remove}
-                  />
+                  <div className="space-y-4">
+                    {edits.map((edit, index) => (
+                      <RenderedContent key={index} edit={edit} />
+                    ))}
+                  </div>
                 )}
               </>
             ) : (
-              <RenderedContent
-                operation={args.operation}
-                content={newContent}
-                contentToRemove={args.content_to_remove}
-              />
+              <div className="space-y-4">
+                {edits.map((edit, index) => (
+                  <RenderedContent key={index} edit={edit} />
+                ))}
+              </div>
             )}
           </div>
         )}

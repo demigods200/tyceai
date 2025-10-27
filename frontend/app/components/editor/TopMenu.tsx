@@ -45,6 +45,9 @@ export default function TopMenu() {
   if (!editor) {
     return null
   }
+  if (!editor.isEditable) {
+    return null
+  }
 
   const fileName = currentTab?.metadata?.virtualPath?.split("/").at(-1) ?? `New Document.${TyceFile.Document}`
 
@@ -358,10 +361,11 @@ export default function TopMenu() {
         convertDocx
         selectionMode="files"
         onPick={(selectedFiles) => {
-          const documentId = selectedFiles.at(0)
-          if (documentId) {
-            openTab({ documentId, inPlace: true })
+          const documentId = selectedFiles?.at(0)?.documentId
+          if (!documentId) {
+            return
           }
+          openTab({ documentId, inPlace: true })
           setOpen(false)
         }}
       />
