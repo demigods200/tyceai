@@ -74,17 +74,14 @@ export default function useDocument() {
     )
   }
 
-  const saveDocument = async (contentString: string, documentName?: string, tab?: Tab) => {
+  const saveDocument = async (contentString: string, documentName?: string) => {
     if (isSaving) return
     setIsSaving(true)
-    if (!tab) {
-      const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
-      tab = currentTab
-    }
-    const saveInitiatedTabId = tab?.id // Capture the tab ID that started this save
+    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
+    const saveInitiatedTabId = currentTab?.id // Capture the tab ID that started this save
 
     try {
-      const documentPath = tab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
+      const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
@@ -93,7 +90,7 @@ export default function useDocument() {
         file,
         folderPath,
         undefined,
-        tab?.documentId || undefined,
+        currentTab?.documentId || undefined,
         "documents",
         false,
       )
@@ -102,7 +99,7 @@ export default function useDocument() {
       const { currentTab: nowCurrentTab, tabs } = useTabStore.getState()
       queryClient.setQueryData(["metadata", saveInitiatedTabId, metadata.id], () => metadata)
 
-      if (!tab?.documentId) {
+      if (!currentTab?.documentId) {
         updateFileList(metadata)
       }
 
@@ -265,7 +262,7 @@ export default function useDocument() {
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
         if (contentJSONWithoutEdits) {
           const contentString = JSON.stringify(contentJSONWithoutEdits)
-          saveDocument(contentString, undefined, currentTab)
+          saveDocument(contentString)
         } else {
           console.warn(`Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`)
         }
