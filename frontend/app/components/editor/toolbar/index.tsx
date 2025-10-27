@@ -78,7 +78,7 @@ export default function Toolbar() {
 
   const [difference, setDifference] = useState(controlGroups.length)
 
-  if (!editor) {
+  if (!editor || !editor.isEditable) {
     return null // Or a loading state
   }
 

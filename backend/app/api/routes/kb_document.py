@@ -6,7 +6,7 @@ from typing import Annotated
 
 import boto3
 from botocore.exceptions import ClientError
-from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
@@ -94,7 +94,10 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
 
 @router.post("/presigned-upload", response_model=PresignedUploadResponse)
 async def generate_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
-    validate_documents_path(request.path)
+    allowed_parent_folder = (
+        S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
+    )
+    validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
 
     kb_service = KnowledgeBaseService()
     document_id, presigned_url = await kb_service.generate_presigned_upload_url(
@@ -117,7 +120,10 @@ async def create_document_from_s3(
     session: DatabaseSession,
 ):
     """Create a database entry for a file that was uploaded directly to S3."""
-    validated_path = validate_documents_path(request.path)
+    allowed_parent_folder = (
+        S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
+    )
+    validated_path = validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
     kb_service = KnowledgeBaseService()
     try:
         document = await kb_service.create_document_from_s3(
@@ -125,7 +131,7 @@ async def create_document_from_s3(
             document_id=request.document_id,
             virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
         )
-        return await get_document(document.id, current_user, session)
+        return await get_document(str(document.id), current_user, session)
     except HTTPException as e:
         await session.rollback()
         logger.error(f"Error creating document from S3: {str(e)}")

@@ -11,6 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
 
+type MessageResponse = Omit<ModelMessage, "attachments"> & {
+  attachments: string[]
+}
+
 export default function ChatMessages({ chatId, isStreaming }: { chatId: string; isStreaming: boolean }) {
   const scrollRef = useRef<React.ComponentRef<"div">>(null)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
@@ -19,14 +23,36 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     isLoading,
     isSuccess,
     isError,
-  } = useQuery({
+  } = useQuery<ModelMessage[], Error>({
     queryKey: ["chat", chatId],
-    queryFn: () => apiClient.get(`chat/${chatId}`).json<ModelMessage[]>(),
+    queryFn: async () => {
+      // Need this mapping for backward compatibility with old attachments
+      const messages = await apiClient.get(`chat/${chatId}`).json<MessageResponse[]>()
+      return messages.map((message: MessageResponse) => ({
+        ...message,
+        attachments:
+          message.attachments?.map((attachment: string) => {
+            if (attachment.startsWith("attachments-original/")) {
+              return {
+                documentId: null,
+                name: attachment.split("/").at(-1)!,
+                virtual_path: attachment,
+              }
+            }
+            const documentId = attachment.split("|").at(0)!
+            const virtualPath = attachment.split("/").slice(1).join("/")
+            return {
+              documentId,
+              name: virtualPath.split("/").at(-1)!,
+              virtual_path: virtualPath,
+            }
+          }) || [],
+      })) as ModelMessage[]
+    },
     enabled: Boolean(chatId),
     placeholderData: [],
   })
   const { setCurrentChatId } = useTabStore()
-
   useEffect(() => {
     setShowScrollToBottom(false)
     if (isSuccess) {

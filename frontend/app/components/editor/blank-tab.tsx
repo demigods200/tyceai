@@ -29,7 +29,11 @@ export default function BlankTab() {
         onOpenChange={setOpen}
         selectionMode="files"
         onPick={async (selectedFiles) => {
-          openTab({ documentId: selectedFiles.at(0)! })
+          const documentId = selectedFiles?.at(0)?.documentId
+          if (!documentId) {
+            return
+          }
+          openTab({ documentId, inPlace: true })
           setOpen(false)
         }}
       />

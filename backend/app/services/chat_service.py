@@ -1,3 +1,4 @@
+import asyncio
 import io
 import logging
 import uuid
@@ -7,6 +8,7 @@ from textwrap import dedent
 from typing import Any, Callable
 
 import sentry_sdk
+from deprecation import deprecated
 from fastapi import HTTPException, UploadFile, status
 from gotrue import Literal
 from jinja2 import Template
@@ -19,10 +21,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from app.config import settings
-from app.db.models import Chat, ChatMessage, Message
-from app.db.session import get_db_session
+from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message
+from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
+from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
@@ -38,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 class ChatService:
     ext_to_mime: dict[str, str] = {
+        "tc": "application/vnd.tyce.document",
         "pdf": "application/pdf",
         "txt": "text/plain",
         "csv": "text/csv",
@@ -79,6 +83,7 @@ class ChatService:
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
+    @deprecated
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
         try:
@@ -123,6 +128,7 @@ class ChatService:
                 continue
         return images
 
+    @deprecated
     async def _get_markdown_attachment_data(self, file_url: str, attachment_processed: list[str]) -> dict:
         file_content = await self.read_markdown_content(attachment_processed[0])
         return {
@@ -140,7 +146,7 @@ class ChatService:
                 )  # pyright: ignore[reportArgumentType]
                 if not chat or chat.name:
                     return
-                messages_history = self.prepare_message_history(chat.messages, skip_attachment=True)
+                messages_history = await self.prepare_message_history(chat.messages, skip_attachment=True)
 
             prompt = dedent(
                 """
@@ -229,8 +235,9 @@ class ChatService:
 
         return user_contents
 
+    # TODO: Remove this function once we have migrated all the attachments to the new format
     @staticmethod
-    def attachments_to_content(urls: list[str]) -> Sequence[UserContent]:
+    def attachments_to_content(urls: list[str]) -> list[UserContent]:
         user_contents: Sequence[UserContent] = []
         plain_text_contents: list[dict[str, Any]] = []
         for url in urls:
@@ -265,6 +272,39 @@ class ChatService:
                 )
         return user_contents
 
+    @staticmethod
+    async def get_attachment_content(
+        document: KnowledgeBaseDocumentNew, parent_tag: str = "attachment"
+    ) -> UserContent | BinaryContent | None:
+        if not document.s3_key:
+            return None
+        _, ext = document.s3_key.rsplit(".", maxsplit=1)
+        media_type = ChatService.ext_to_mime.get(ext.lower())
+        if not media_type:
+            logger.error(f"{media_type!r} is not supported as attachments")
+            _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
+            return None
+        file = bucket.Object(document.s3_key)
+        content = file.get()
+        data = content["Body"].read()
+
+        if media_type == "application/pdf" or media_type.startswith("image"):
+            return BinaryContent(data=data, media_type=media_type, identifier=document.s3_key)
+        html_content = await FileExtraction().extract_html(
+            UploadFile(file=io.BytesIO(data), filename=Path(document.virtual_path).name)
+        )
+        # format_as_xml escapes the html content
+        return dedent(
+            f"""
+            <{parent_tag}>
+                <name>{Path(document.virtual_path).name}</name>
+                <content>
+                    {html_content}
+                </content>
+            </{parent_tag}>
+            """
+        ).strip()
+
     async def prepare_context(self, chat_request: UserMessage) -> UserContent:
         # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
         if not (
@@ -298,24 +338,32 @@ class ChatService:
                 root_tag=CURRENT_DOCUMENT,
             )
 
-    @staticmethod
-    def prepare_user_message(
-        chat_request: UserMessage, context: UserContent, toolset_choice: list[Literal["search", "edit"]] | None = None
+    async def prepare_user_message(
+        self,
+        chat_request: UserMessage,
+        context: UserContent,
+        toolset_choice: list[Literal["search", "edit"]] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
         if context:
             user_contents.append(context)
-
-        if chat_request.attachments_processed:
-            for key in sorted(chat_request.attachments_processed.keys()):
-                if key.endswith(".pdf"):
-                    user_contents.extend(ChatService.attachments_to_content([key]))
-                else:
-                    urls_src = chat_request.attachments_processed[key]
-                    urls = list(urls_src)
-                    user_contents.extend(ChatService.attachments_to_content(urls))
+        attachments = [document.document_id for document in chat_request.attachments]
+        if attachments:
+            async with AsyncSessionLocal.begin() as session:
+                # fetch all attachments and the current document in parallel
+                all_document_ids = attachments
+                documents = await session.scalars(
+                    select(KnowledgeBaseDocumentNew).where(
+                        KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                        KnowledgeBaseDocumentNew.id.in_(all_document_ids),
+                    )
+                )
+                document_parts = await asyncio.gather(
+                    *[ChatService.get_attachment_content(document, "attachment") for document in documents]
+                )
+                user_contents.extend([part for part in document_parts if part])
 
         if chat_request.inline_context:
             inline_context = format_as_xml(
@@ -336,24 +384,31 @@ class ChatService:
 
         return user_contents
 
-    def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
+    async def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
+        document_parts = await self.prefetch_attachments(messages, skip_attachment=skip_attachment)
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
             row_dict = to_jsonable_dict(row)
-
             if row.kind == "request":
                 for part in row_dict.get("parts", []):
                     if part.get("part_kind") == "user-prompt":
                         if isinstance(part.get("content"), str):
                             part["content"] = [part["content"]]
+                        # Backward compatibility with old attachments_processed field
                         if row.attachments_processed and not skip_attachment:
                             for key in sorted(row.attachments_processed.keys()):
                                 if key.endswith(".pdf"):
-                                    content: list[UserContent] = self.attachments_to_content([key])
+                                    content = self.attachments_to_content([key])
                                     part["content"].extend(content)
                                 else:
                                     urls = row.attachments_processed[key]
-                                    content: list[UserContent] = self.attachments_to_content(urls)
+                                    content = self.attachments_to_content(urls)
+                                    part["content"].extend(content)
+                        if row.attachments and not skip_attachment:
+                            for attachment in row.attachments:
+                                if "|" in attachment:
+                                    document_id = attachment.split("|")[0]
+                                    content = [document_parts.get(document_id)]
                                     part["content"].extend(content)
 
             message_history.append(row_dict)
@@ -364,6 +419,39 @@ class ChatService:
         except (IndexError, KeyError):
             pass
         return ModelMessagesTypeAdapter.validate_python(message_history)
+
+    async def prefetch_attachments(
+        self, messages: Sequence[Message], *, skip_attachment: bool = False
+    ) -> dict[str, UserContent]:
+        document_ids = []
+        for row in reversed(messages):
+            row_dict = to_jsonable_dict(row)
+            # Pre-fetch all document_ids of attachments
+            if row.kind == "request" and not skip_attachment:
+                for part in row_dict.get("parts", []):
+                    if part.get("part_kind") == "user-prompt":
+                        for attachment in row.attachments:
+                            # Skip attachments that are using the old format. They will be handled in attachments_processed field
+                            if "|" in attachment:
+                                document_ids.append(uuid.UUID(attachment.split("|")[0]))
+
+        # Fetch s3 keys of attachments
+        kb_documents = []
+        if document_ids:
+            async with AsyncSessionLocal.begin() as session:
+                kb_results = await session.scalars(
+                    select(KnowledgeBaseDocumentNew).where(
+                        KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                        KnowledgeBaseDocumentNew.id.in_(document_ids),
+                    )
+                )
+                kb_documents = kb_results.all()
+
+        document_parts_list = await asyncio.gather(
+            *[ChatService.get_attachment_content(document, "attachment") for document in kb_documents]
+        )
+        # Create a map of document_id -> content
+        return {str(doc.id): content for doc, content in zip(kb_documents, document_parts_list) if content}
 
     async def delete_messages_after_timestamp(self, chat_id: str, message_id: str) -> bool:
         """

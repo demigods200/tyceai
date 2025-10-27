@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
-import usePendingAttachmentsStore from "@/hooks/use-pending-attachments-store"
 import useWorkspace from "@/hooks/use-workspace"
+import { useAttachmentStore } from "@/stores/attachment-store"
 import { IconDownload, IconFile, IconFiles, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import FileTypeIcon from "../icons/file-type-icon"
@@ -28,8 +28,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     },
   })
 
-  const addPendingSource = usePendingAttachmentsStore((state) => state.addPendingSource)
-
+  const { addAttachment } = useAttachmentStore((state) => state)
   const sources = useMemo(() => {
     if (typeof children !== "string") {
       console.error("SourcePreview: Expected children to be a JSON string, received:", typeof children)
@@ -51,7 +50,12 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
 
   const handleAddSource = (document: KnowledgeBaseDocument) => {
     if (document.file_name && document.id) {
-      addPendingSource({ name: document.file_name, id: document.id })
+      addAttachment({
+        documentId: document.id,
+        name: document.file_name,
+        virtual_path: document.file_path,
+        status: "completed",
+      })
     } else {
       console.error("SourcePreview: Could not add source with invalid file_name or id:", document)
     }

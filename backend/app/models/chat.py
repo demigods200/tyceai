@@ -27,11 +27,16 @@ class KBDocument(BaseModel):
     virtual_path: str  # Same thing as `documentPath` in frontend
 
 
+class Attachment(BaseModel):
+    document_id: str = Field(alias="documentId")
+    virtual_path: str
+
+
 class UserMessage(BaseModel):
     id: str | None = None
     role: Literal["user"] = "user"
     content: str
-    attachments: list[str] | None = None  # list of original paths in S3
+    attachments: list[Attachment] = Field(default_factory=list)
     attachments_processed: dict[str, list[str]] | None = None  # { "original_s3_key": ["processed_s3_key_1", ...] }
 
     # === current document context ===

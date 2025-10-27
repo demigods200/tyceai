@@ -7,6 +7,7 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
+import { useTabStore } from "@/stores/workspace-store"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -56,6 +57,7 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
 }
 
 export default function TiptapEditor({ children, className }: { children?: React.ReactNode; className?: string }) {
+  const { currentTab } = useTabStore.getState()
   const editor = useEditor({
     extensions: tiptapExtensions,
     immediatelyRender: false,
@@ -78,9 +80,14 @@ export default function TiptapEditor({ children, className }: { children?: React
   })
 
   const [contextOpen, setContextOpen] = useState(false)
-
   if (!editor) {
     return null
+  }
+
+  if (currentTab?.readonly) {
+    editor.setEditable(false)
+  } else {
+    editor.setEditable(true)
   }
 
   return (
@@ -93,7 +100,7 @@ export default function TiptapEditor({ children, className }: { children?: React
         </div>
         <ContextMenu onOpenChange={setContextOpen} modal>
           <ContextMenuTrigger>
-            <ScrollArea className="h-[calc(100dvh_-_146px)]">
+            <ScrollArea className={editor.isEditable ? "h-[calc(100dvh_-_146px)]" : "h-[calc(100dvh_-_42px)]"}>
               <EditorConsumer>
                 {({ editor: currentEditor }) => (
                   <EditorContent

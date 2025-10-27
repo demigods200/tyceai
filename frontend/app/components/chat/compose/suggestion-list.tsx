@@ -1,8 +1,10 @@
+import { S3Folder } from "@/services/allServices"
+import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import dayjs from "dayjs"
 
-import { DEFAULT_DOCUMENT_NAME, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
 import { debouncePromise } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { cn } from "@/lib/utils"
@@ -21,13 +23,8 @@ const toRelativeTime = (date: string) => {
   return dayjs().to(dayjs.utc(dayjs.utc(date).toISOString()).toISOString())
 }
 
-let inflight: AbortController | null = null
-async function fetchMentionItems(query: string): Promise<MentionItem[]> {
-  if (inflight) inflight.abort()
-  inflight = new AbortController()
-  const tabs = useTabStore.getState().tabs
-  const queryLower = query.toLowerCase()
-
+function getTabItems(query: string) {
+  const { tabs } = useTabStore.getState()
   const currentTabs: MentionItem[] = tabs
     .filter((tab) => tab.metadata)
     .map((tab) => ({
@@ -50,11 +47,36 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     })
   }
   const tabItems = currentTabs.filter(
-    (item) => !query || item.label.toLowerCase().includes(queryLower) || item.path?.toLowerCase().includes(queryLower),
+    (item) => !query || item.label.toLowerCase().includes(query) || item.path?.toLowerCase().includes(query),
   )
+  return tabItems
+}
 
+function getAttachmentItems(query: string) {
+  const { attachments } = useAttachmentStore.getState()
+  return attachments
+    .filter((attachment) => !query || attachment.name.toLowerCase().includes(query))
+    .map((attachment) => ({
+      id: attachment.documentId || "",
+      label: attachment.name,
+      subtitle: attachment.virtual_path,
+      path: attachment.virtual_path,
+      isFolder: false,
+      updatedAt: "Attachment",
+    }))
+}
+
+let inflight: AbortController | null = null
+async function fetchMentionItems(query: string): Promise<MentionItem[]> {
+  if (inflight) inflight.abort()
+  inflight = new AbortController()
+  const queryLower = query.toLowerCase()
+
+  const tabItems = getTabItems(queryLower)
+  const attachmentItems = getAttachmentItems(queryLower)
   const searchParams = {
     query: query,
+    path: `${S3Folder.DOCUMENTS}/`,
     depth: "0",
     limit: 20,
     sort_by: "most_recent",
@@ -74,12 +96,18 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     updatedAt: toRelativeTime(d.updatedAt ?? ""),
   }))
 
-  const tabIds = new Set(tabItems.map((t) => t.id))
-  const filteredApiItems = apiItems.filter((item) => !tabIds.has(item.id))
-  return [...tabItems, ...filteredApiItems].map((item) => ({
-    ...item,
-    subtitle: item.subtitle?.split("/").slice(1, -1).join("/") + "/",
-  }))
+  const allItems = [...tabItems, ...attachmentItems, ...apiItems]
+  const seenIds = new Set<string>()
+  return allItems
+    .filter((item) => {
+      if (!item.id || seenIds.has(item.id)) return false
+      seenIds.add(item.id)
+      return true
+    })
+    .map((item) => ({
+      ...item,
+      subtitle: item.subtitle?.split("/").slice(1, -1).join("/") + "/",
+    }))
 }
 
 const debouncedFetchMentionItems = debouncePromise(fetchMentionItems, 100)
