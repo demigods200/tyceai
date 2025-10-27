@@ -7,33 +7,14 @@
 
 #tiptap-editor,
 .editor-ui {
-  /* Core */
-  .ProseMirror {
-    user-select: text;
-    -webkit-user-select: text; /* Safari/iOS */
-  }
-
-  /* In case inner nodes (e.g., code blocks, images, custom NodeViews) disable it */
-  .ProseMirror * {
-    user-select: text;
-    -webkit-user-select: text;
-  }
-
-  /* If you have contentEditable=false islands (NodeViews, embeds), keep them selectable */
-  .ProseMirror [contenteditable="false"] {
-    user-select: text;
-    -webkit-user-select: text;
-  }
-
-  /* If you ever used pointer-events to “disable” the editor, undo that */
-  .ProseMirror {
-    pointer-events: auto;
-  }
-
   .ProseMirror {
     font-family: "Arial", Times, serif;
     /* default tab size of word */
     tab-size: 0.5in;
+    pointer-events: auto;
+
+    user-select: text;
+    -webkit-user-select: text;
 
     ins,
     [data-node-insertion] {
@@ -58,6 +39,9 @@
       white-space-collapse: collapse;
       /* File menu height + Toolbar height + Ruler height */
       scroll-margin-top: calc(40px + 40px + 24px);
+
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     *:where(h1, h2, h3, h4, h5, h6) {
@@ -219,6 +203,11 @@
 
     .ProseMirror-active-search-match {
       background-color: #ffa500;
+    }
+
+    [contenteditable="false"] {
+      user-select: text;
+      -webkit-user-select: text;
     }
   }
 }
