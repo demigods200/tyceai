@@ -15,23 +15,46 @@ import type { CommonProps, ToolReturnPart } from "../types"
 
 function RenderedContent({ edit }: { edit: Edit }) {
   const isDelete = edit.operation === "delete"
-  const displayContent = isDelete ? edit.content_to_remove : edit.content
+  const isReplace = edit.operation === "replace"
+  const isInsertAfter = edit.operation === "insert_after"
 
-  if (!displayContent) {
-    return <p className={cn("text-sm", isDelete ? "text-red-900" : "text-green-900")}>Something went wrong.</p>
+  // For replace: show both old (red) and new (green)
+  if (isReplace) {
+    return (
+      <div className="space-y-0">
+        {edit.content_to_remove && (
+          <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent">
+            {DOMPurify.sanitize(edit.content_to_remove)}
+          </EditorPreview>
+        )}
+        {edit.content && (
+          <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent">
+            {DOMPurify.sanitize(edit.content)}
+          </EditorPreview>
+        )}
+      </div>
+    )
   }
 
-  const sanitizedContent = DOMPurify.sanitize(displayContent)
+  // For delete: show only old content (red)
+  if (isDelete && edit.content_to_remove) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent">
+        {DOMPurify.sanitize(edit.content_to_remove)}
+      </EditorPreview>
+    )
+  }
 
-  return (
-    <EditorPreview
-      className={cn(
-        "max-w-[100cqi] px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
-        isDelete ? "bg-red-100" : "bg-green-200",
-      )}>
-      {sanitizedContent}
-    </EditorPreview>
-  )
+  // For insert_after: show only new content (green)
+  if (isInsertAfter && edit.content) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent">
+        {DOMPurify.sanitize(edit.content)}
+      </EditorPreview>
+    )
+  }
+
+  return <p className="text-sm text-gray-500">Something went wrong.</p>
 }
 
 export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
@@ -79,7 +102,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const fileName = document_path?.split("/").at(-1)
 
   return (
-    <Collapsible className="group w-full data-[state=open]:bg-neutral-50 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
+    <Collapsible className="group w-full bg-neutral-100 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
       <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
@@ -119,7 +142,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
         {edits && edits.length > 0 && (
           <>
-            <div className="space-y-4 my-2">
+            <div className="space-y-2 my-2">
               {edits.map((edit, index) => (
                 <div key={index} className="w-full group relative rounded-2xl">
                   <RenderedContent edit={edit} />

@@ -181,22 +181,30 @@ def edit_document_tool(
         }
 
         match edit.operation:
-            case "insert_after" | "replace":
+            case "insert_after":
                 if not edit.content:
                     raise ModelRetry(f"content is required for {edit.operation} operation on node_id: {edit.node_id}")
 
                 new_element = _parse_and_add_ids(edit.content)
+                element.addnext(new_element)
+                edit_result["content"] = html.tostring(new_element).decode()
 
-                if edit.operation == "insert_after":
-                    element.addnext(new_element)
-                else:  # replace
-                    parent = element.getparent()
-                    if parent is not None:
-                        parent.replace(element, new_element)
-                    else:
-                        raise ModelRetry(f"Cannot replace root element with node_id: {edit.node_id}")
+            case "replace":
+                if not edit.content:
+                    raise ModelRetry(f"content is required for {edit.operation} operation on node_id: {edit.node_id}")
+
+                # Capture the old content before replacing
+                content_to_remove = html.tostring(element).decode()
+
+                new_element = _parse_and_add_ids(edit.content)
+                parent = element.getparent()
+                if parent is not None:
+                    parent.replace(element, new_element)
+                else:
+                    raise ModelRetry(f"Cannot replace root element with node_id: {edit.node_id}")
 
                 edit_result["content"] = html.tostring(new_element).decode()
+                edit_result["content_to_remove"] = content_to_remove
 
             case "delete":
                 content_to_remove = html.tostring(element).decode()
@@ -205,13 +213,17 @@ def edit_document_tool(
 
         processed_edits.append(edit_result)
 
+    # This will persist for subsequent tool calls in the same agent.iter()
+    doc_html = html.tostring(doc).decode()
+    ctx.deps.document = html.fromstring(doc_html)
+
     return ToolReturn(
         return_value={
             "document_id": document_id,
             "document_path": document_path,
             "edits": processed_edits,
         },
-        content=html.tostring(doc).decode(),
+        content=doc_html,
     )
 
 

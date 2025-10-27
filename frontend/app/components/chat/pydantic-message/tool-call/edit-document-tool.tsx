@@ -23,23 +23,46 @@ type ViewMode = "input" | "toolcall" | "rendered"
 
 function RenderedContent({ edit }: { edit: Edit }) {
   const isDelete = edit.operation === "delete"
-  const displayContent = isDelete ? edit.content_to_remove : edit.content
+  const isReplace = edit.operation === "replace"
+  const isInsertAfter = edit.operation === "insert_after"
 
-  if (!displayContent) {
-    return null
+  // For replace: show both old (red) and new (green)
+  if (isReplace) {
+    return (
+      <div className="space-y-0">
+        {edit.content_to_remove && (
+          <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-t-xl [*]:border [*]:border-transparent">
+            {DOMPurify.sanitize(edit.content_to_remove)}
+          </EditorPreview>
+        )}
+        {edit.content && (
+          <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-b-xl [*]:border [*]:border-transparent">
+            {DOMPurify.sanitize(edit.content)}
+          </EditorPreview>
+        )}
+      </div>
+    )
   }
 
-  const sanitizedContent = DOMPurify.sanitize(displayContent)
+  // For delete: show only old content (red)
+  if (isDelete && edit.content_to_remove) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-red-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent">
+        {DOMPurify.sanitize(edit.content_to_remove)}
+      </EditorPreview>
+    )
+  }
 
-  return (
-    <EditorPreview
-      className={cn(
-        "max-w-[100cqi] px-6 py-4 rounded-xl [*]:border [*]:border-transparent",
-        isDelete ? "bg-red-100" : "bg-green-200",
-      )}>
-      {sanitizedContent}
-    </EditorPreview>
-  )
+  // For insert_after: show only new content (green)
+  if (isInsertAfter && edit.content) {
+    return (
+      <EditorPreview className="max-w-[100cqi] bg-green-200 px-6 py-4 rounded-xl [*]:border [*]:border-transparent">
+        {DOMPurify.sanitize(edit.content)}
+      </EditorPreview>
+    )
+  }
+
+  return null
 }
 
 export default function EditDocumentTool(
@@ -75,9 +98,7 @@ export default function EditDocumentTool(
       onOpenChange={setOpen}
       className={cn(
         "group w-full rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2",
-        isLocalEnvironment
-          ? "bg-purple-50 border border-purple-200 data-[state=open]:bg-purple-100"
-          : "data-[state=open]:bg-neutral-50",
+        isLocalEnvironment ? "bg-purple-50 border border-purple-200 data-[state=open]:bg-purple-100" : "bg-neutral-100",
       )}>
       <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
