@@ -66,6 +66,11 @@ export default function TiptapEditor({ children, className }: { children?: React
       attributes: {
         class: "focus:outline-hidden max-w-full h-full",
       },
+      // Overriding Prosemirror events to allow selection while editable=false
+      handleDOMEvents: {
+        mousedown: () => false,
+        touchstart: () => false,
+      },
       handlePaste(view, event, _slice) {
         if (!event.clipboardData || event.clipboardData.getData("text/html")) {
           return false
