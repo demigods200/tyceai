@@ -237,14 +237,16 @@ class pPr(WordNSElement):
     def first_line_indent(self):
         # TODO: Maybe count tabs as first_line_indent?
         # More Info: http://officeopenxml.com/WPtab.php
+        first_line_indent = None
         if self.indentation is not None:
             first_line_indent = self.indentation.attrib.get(f"{{{w}}}hanging")
             if first_line_indent:
                 first_line_indent = "-" + first_line_indent
             if not first_line_indent:
                 first_line_indent = self.indentation.attrib.get(f"{{{w}}}firstLine")
-            if first_line_indent:
-                return twips_to_pt(float(first_line_indent))
+
+        if first_line_indent:
+            return twips_to_pt(float(first_line_indent))
 
     @property
     def text_align(self) -> Literal["left", "right", "center", "justify"] | None:
@@ -272,9 +274,10 @@ class pPr(WordNSElement):
             line = self.spacing.attrib.get(f"{{{w}}}line")
             line_rule = self.spacing.attrib.get(f"{{{w}}}lineRule", "auto")
             if not line:
-                return None
+                return 1
             if line_rule == "auto":
                 return round(float(line) / 240, 2)
+        return 1
 
     @property
     def list(self):
