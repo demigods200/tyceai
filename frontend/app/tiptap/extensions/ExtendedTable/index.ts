@@ -4,6 +4,10 @@ import { cellAround, CellSelection, TableMap } from "@tiptap/pm/tables"
 import { parseColor } from "@/lib/docx/utils"
 import { makeBorderAttr } from "./utils"
 
+type SpecialSide = "none" | "inner" | "outer" | "all"
+type ActualSide = "top" | "bottom" | "left" | "right"
+type Side = ActualSide | SpecialSide
+
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     tableCell: {
@@ -36,7 +40,7 @@ declare module "@tiptap/core" {
        * Set border
        * @example editor.commands.setBorder()
        */
-      setBorder: (side: "none" | "top" | "bottom" | "left" | "right" | "inner" | "outer" | "all") => ReturnType
+      setBorder: (side: Side) => ReturnType
     }
     tableHeader: {
       /**
@@ -68,7 +72,7 @@ declare module "@tiptap/core" {
        * Set border
        * @example editor.commands.setBorder()
        */
-      setBorder: (side: "none" | "top" | "bottom" | "left" | "right" | "inner" | "outer" | "all") => ReturnType
+      setBorder: (side: Side) => ReturnType
     }
   }
 }
@@ -108,6 +112,13 @@ export const extendedAttrs: Attributes | {} = {
   borderBottom: makeBorderAttr("Bottom"),
   borderLeft: makeBorderAttr("Left"),
   borderRight: makeBorderAttr("Right"),
+}
+
+const borderSide = {
+  top: "borderTop",
+  bottom: "borderBottom",
+  left: "borderLeft",
+  right: "borderRight",
 }
 
 function tableBorderCommand(prop: "style" | "width" | "color", value: any): Command {
@@ -250,11 +261,6 @@ export const extendedCommands = {
     ({ chain }) =>
       chain()
         .command(({ state, tr }) => {
-          const defaultBorder = {
-            width: 1,
-            style: "solid",
-            color: "#000000",
-          }
           let selection = state.selection
           if (!(selection instanceof CellSelection)) {
             const $cell = cellAround(state.selection.$anchor)
@@ -274,85 +280,73 @@ export const extendedCommands = {
             const minCol = Math.min($headCell.index(3), $anchorCell.index(3))
             const maxCol = Math.max($headCell.index(3), $anchorCell.index(3))
 
-            const borders = ["top", "bottom", "left", "right"]
+            function applyCellBorder(
+              row: number,
+              col: number,
+              side: ActualSide,
+              attr?: Record<string, any> | null, // null removes border, undefined toggles the border
+            ) {
+              // apply borders
+              const pos = tableMap.positionAt(row, col, table)
+              const cell = table.nodeAt(pos)
+              const border = borderSide[side]
+              if (attr) {
+                attr = { ...cell?.attrs[border], ...attr }
+              } else if (attr === undefined) {
+                attr = cell?.attrs[border] ? null : { width: 1, style: "solid", color: "#000000" }
+              }
+              tr.setNodeAttribute(tablePos + pos, border, attr)
+
+              // take care of applying adjacent borders
+              const adjSide = (
+                {
+                  top: { axis: "vert", dir: -1, opp: "bottom" },
+                  bottom: { axis: "vert", dir: 1, opp: "top" },
+                  left: { axis: "horiz", dir: -1, opp: "right" },
+                  right: { axis: "horiz", dir: 1, opp: "left" },
+                } as const
+              )[side]
+
+              const adjPos = tableMap.nextCell(pos, adjSide.axis, adjSide.dir)
+              if (adjPos) {
+                const adjCell = table.nodeAt(adjPos)
+                const adjBorder = borderSide[adjSide.opp]
+                let adjAttr = null
+                if (attr) {
+                  adjAttr = { ...adjCell?.attrs[adjBorder], ...attr }
+                } else if (attr === undefined) {
+                  adjAttr = adjCell?.attrs[adjBorder] ? null : { width: 1, style: "solid", color: "#000000" }
+                }
+                tr.setNodeAttribute(tablePos + adjPos, adjBorder, adjAttr)
+              }
+              return attr
+            }
+
+            let attr
             for (let i = minRow; i <= maxRow; i++) {
               for (let j = minCol; j <= maxCol; j++) {
-                const cellPos = tableMap.positionAt(i, j, table)
-                // apply attr to adjacent cells
-                if (i === minRow) {
-                  // cells above top selected row
-                  const pos = tableMap.nextCell(cellPos, "vert", -1)
-                  if (pos) {
-                    const border = table.nodeAt(pos)!.attrs.borderBottom ?? defaultBorder
-                    const newBorder = ["none", "inner", "bottom", "left", "right"].includes(side) ? null : border
-                    tr.setNodeAttribute(tablePos + pos, "borderBottom", newBorder)
-                  }
+                if (i === minRow && ["top", "outer", "all", "none"].includes(side)) {
+                  const result = applyCellBorder(i, j, "top", attr)
+                  attr = attr === undefined ? result : attr
                 }
-                if (i === maxRow) {
-                  // cells below bottom selected row
-                  const pos = tableMap.nextCell(cellPos, "vert", 1)
-                  if (pos) {
-                    const border = table.nodeAt(pos)!.attrs.borderTop ?? defaultBorder
-                    const newBorder = ["none", "inner", "top", "left", "right"].includes(side) ? null : border
-                    tr.setNodeAttribute(tablePos + pos, "borderTop", newBorder)
-                  }
+                if (i === maxRow && ["bottom", "outer", "all", "none"].includes(side)) {
+                  const result = applyCellBorder(i, j, "bottom", attr)
+                  attr = attr === undefined ? result : attr
                 }
-                if (j === minCol) {
-                  // cells before first selected col
-                  const pos = tableMap.nextCell(cellPos, "horiz", -1)
-                  if (pos) {
-                    const border = table.nodeAt(pos)!.attrs.borderRight ?? defaultBorder
-                    const newBorder = ["none", "inner", "top", "bottom", "right"].includes(side) ? null : border
-                    tr.setNodeAttribute(tablePos + pos, "borderRight", newBorder)
-                  }
+                if (j === minCol && ["left", "outer", "all", "none"].includes(side)) {
+                  const result = applyCellBorder(i, j, "left", attr)
+                  attr = attr === undefined ? result : attr
                 }
-                if (j === maxCol) {
-                  // cells after last selected col
-                  const pos = tableMap.nextCell(cellPos, "horiz", 1)
-                  if (pos) {
-                    const border = table.nodeAt(pos)!.attrs.borderLeft ?? defaultBorder
-                    const newBorder = ["none", "inner", "top", "bottom", "left"].includes(side) ? null : border
-                    tr.setNodeAttribute(tablePos + pos, "borderLeft", newBorder)
-                  }
+                if (j === maxCol && ["right", "outer", "all", "none"].includes(side)) {
+                  const result = applyCellBorder(i, j, "right", attr)
+                  attr = attr === undefined ? result : attr
                 }
 
-                for (const borderSide of borders) {
-                  const attrName = "border" + borderSide[0].toUpperCase() + borderSide.slice(1)
-                  const border = table.nodeAt(cellPos)!.attrs[attrName] ?? defaultBorder
-                  let newBorder = ["all", "inner"].includes(side) ? border : null
-                  if (i === minRow && borderSide === "top") {
-                    if (side === borderSide || side === "outer") {
-                      newBorder = border
-                    }
-                    if (side === "inner") {
-                      newBorder = null
-                    }
+                if (["inner", "all", "none"].includes(side)) {
+                  for (const border in borderSide) {
+                    const result = applyCellBorder(i, j, border as ActualSide, attr)
+                    attr = attr === undefined ? result : attr
                   }
-                  if (i === maxRow && borderSide === "bottom") {
-                    if (side === borderSide || side === "outer") {
-                      newBorder = border
-                    }
-                    if (side === "inner") {
-                      newBorder = null
-                    }
-                  }
-                  if (j === minCol && borderSide === "left") {
-                    if (side === borderSide || side === "outer") {
-                      newBorder = border
-                    }
-                    if (side === "inner") {
-                      newBorder = null
-                    }
-                  }
-                  if (j === maxCol && borderSide === "right") {
-                    if (side === borderSide || side === "outer") {
-                      newBorder = border
-                    }
-                    if (side === "inner") {
-                      newBorder = null
-                    }
-                  }
-                  tr.setNodeAttribute(tablePos + cellPos, attrName, newBorder)
                 }
               }
             }
