@@ -74,14 +74,31 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       }
       const editor = await waitForDocument(document_id ?? undefined, 5_000)
 
-      // Sort edits by document position and apply in reverse order (highest position first)
-      // This prevents position invalidation: edits at later positions don't affect earlier positions
-      const sortedEdits = [...edits].sort((a, b) => {
-        const rangeA = editor.$doc.querySelector(`[id="${a.node_id}"]`)
-        const rangeB = editor.$doc.querySelector(`[id="${b.node_id}"]`)
-        if (!rangeA || !rangeB) return 0
-        return rangeB.pos - rangeA.pos // Sort descending (highest position first)
-      })
+      // Filter out edits with missing nodes and collect them for error reporting
+      const { validEdits, invalidEdits } = [...edits].reduce(
+        (acc, edit) => {
+          const range = editor.$doc.querySelector(`[id="${edit.node_id}"]`)
+          if (range) {
+            acc.validEdits.push({ edit, pos: range.pos })
+          } else {
+            acc.invalidEdits.push(edit.node_id)
+          }
+          return acc
+        },
+        { validEdits: [], invalidEdits: [] } as {
+          validEdits: { edit: Edit; pos: number }[]
+          invalidEdits: string[]
+        },
+      )
+
+      // Log or notify user about invalid nodes
+      if (invalidEdits.length > 0) {
+        console.error(`Cannot find nodes with ids: ${invalidEdits.join(", ")}`)
+      }
+
+      // Sort valid edits by position (highest first) to prevent position invalidation
+      // Edits at later positions don't affect earlier positions when applied in reverse order
+      const sortedEdits = validEdits.sort((a, b) => b.pos - a.pos).map((item) => item.edit)
 
       editor.commands.enableTrackChanges()
       for (const edit of sortedEdits) {
