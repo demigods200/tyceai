@@ -1,8 +1,11 @@
+from logfire import no_auto_trace
+
 from app.services.document_parser.document import numPr, pPr, rPr
 from app.services.document_parser.registry import WordNSElement, namespaces, w, word_element
 
 
 @word_element
+@no_auto_trace
 class styles(WordNSElement):
     @property
     def paragraph_defaults(self):
@@ -41,6 +44,7 @@ class styles(WordNSElement):
 
 
 @word_element
+@no_auto_trace
 class style(WordNSElement):
     """http://officeopenxml.com/WPstyles.php"""
 

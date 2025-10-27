@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 from logging import getLogger
 from typing import TYPE_CHECKING
 
+from logfire import no_auto_trace
+
 from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableCell
 
 if TYPE_CHECKING:
@@ -13,6 +15,7 @@ logger = getLogger(__name__)
 
 
 @dataclass
+@no_auto_trace
 class DocumentContext:
     styles: "styles"
     numbering: "numbering | None"
