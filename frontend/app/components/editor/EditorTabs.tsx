@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore, type Tab } from "@/stores/workspace-store"
-import { IconPencilOff, IconPlus, IconX } from "@tabler/icons-react"
+import { IconLock, IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 import { flushSync } from "react-dom"
 import { toast } from "sonner"
@@ -121,10 +121,7 @@ export default function EditorTabs() {
                           {fileName}
                         </span>
                         {tab.readonly && (
-                          <IconPencilOff
-                            className="size-4 shrink-0 group-data-[state=inactive]:opacity-50"
-                            color="gray"
-                          />
+                          <IconLock className="size-4 shrink-0 group-data-[state=inactive]:opacity-50" color="gray" />
                         )}
                       </div>
                     )}
