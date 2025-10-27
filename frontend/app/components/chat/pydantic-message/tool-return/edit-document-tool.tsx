@@ -75,21 +75,17 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       const editor = await waitForDocument(document_id ?? undefined, 5_000)
 
       // Filter out edits with missing nodes and collect them for error reporting
-      const { validEdits, invalidEdits } = [...edits].reduce(
-        (acc, edit) => {
-          const range = editor.$doc.querySelector(`[id="${edit.node_id}"]`)
-          if (range) {
-            acc.validEdits.push({ edit, pos: range.pos })
-          } else {
-            acc.invalidEdits.push(edit.node_id)
-          }
-          return acc
-        },
-        { validEdits: [], invalidEdits: [] } as {
-          validEdits: { edit: Edit; pos: number }[]
-          invalidEdits: string[]
-        },
-      )
+      const validEdits: { edit: Edit; pos: number }[] = []
+      const invalidEdits: string[] = []
+
+      for (const edit of edits) {
+        const range = editor.$doc.querySelector(`[id="${edit.node_id}"]`)
+        if (range) {
+          validEdits.push({ edit, pos: range.pos })
+        } else {
+          invalidEdits.push(edit.node_id)
+        }
+      }
 
       // Log or notify user about invalid nodes
       if (invalidEdits.length > 0) {
