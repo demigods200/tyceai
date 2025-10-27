@@ -2,6 +2,7 @@ import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
 import type { Edit } from "@/tiptap/extensions/AIChanges"
+import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
 import { IconCopy, IconEditCircle, IconLoader2, IconSelector } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 import { useSearchParams } from "react-router"
@@ -79,15 +80,14 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       const invalidEdits: string[] = []
 
       for (const edit of edits) {
-        const range = editor.$doc.querySelector(`[id="${edit.node_id}"]`)
+        const range = getRangeByNodeId(editor.state, edit.node_id)
         if (range) {
-          validEdits.push({ edit, pos: range.pos })
+          validEdits.push({ edit, pos: range.from })
         } else {
           invalidEdits.push(edit.node_id)
         }
       }
 
-      // Log or notify user about invalid nodes
       if (invalidEdits.length > 0) {
         console.error(`Cannot find nodes with ids: ${invalidEdits.join(", ")}`)
       }
