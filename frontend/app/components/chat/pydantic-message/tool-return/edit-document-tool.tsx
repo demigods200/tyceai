@@ -79,7 +79,13 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       const validEdits: { edit: Edit; pos: number }[] = []
       const invalidEdits: string[] = []
 
+      const isEmptyDocument = !editor.state.doc.textContent
       for (const edit of edits) {
+        if (isEmptyDocument && edit.operation !== "delete") {
+          validEdits.push({ edit, pos: 1 })
+          continue
+        }
+
         const range = getRangeByNodeId(editor.state, edit.node_id)
         if (range) {
           validEdits.push({ edit, pos: range.from })
