@@ -32,17 +32,12 @@ import Undo from "./undo"
 
 export default function Toolbar() {
   const { editor } = useCurrentEditor()
-  const isTable =
-    useEditorState({
-      editor,
-      selector({ editor }) {
-        return editor?.isActive("table")
-      },
-    }) ?? false
-
-  if (!editor) {
-    return null
-  }
+  const { isTable, isReadonly } = useEditorState({
+    editor,
+    selector({ editor }) {
+      return { isTable: editor?.isActive("table"), isReadonly: !editor?.isEditable }
+    },
+  }) ?? { isTable: false, isReadonly: false }
 
   const controlGroups = [
     [<Undo key="undo" />, <Redo key="redo" />],
@@ -78,7 +73,7 @@ export default function Toolbar() {
 
   const [difference, setDifference] = useState(controlGroups.length)
 
-  if (!editor || !editor.isEditable) {
+  if (!editor || isReadonly) {
     return null // Or a loading state
   }
 
