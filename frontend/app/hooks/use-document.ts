@@ -129,6 +129,7 @@ export default function useDocument() {
 
     // Only clear editor if we're sure this is a new document (no documentId)
     if (!currentTab?.documentId) {
+      editor?.setEditable(true, false)
       editor?.commands.setContent("", true)
       editor?.view.updateState(EditorState.create(editor.state))
       return setDocumentStatus({ status: "loaded" })
@@ -172,6 +173,7 @@ export default function useDocument() {
 
     // Only set content if we successfully loaded it
     if (editor) {
+      editor?.setEditable(!currentTab.readonly, false)
       editor?.commands.setContent(documentContent, false)
       editor?.view.updateState(EditorState.create(editor.state))
     }
