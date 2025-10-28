@@ -8,7 +8,7 @@ import {
   IconBorderRight,
   IconBorderTop,
 } from "@tabler/icons-react"
-import { useCurrentEditor, useEditorState } from "@tiptap/react"
+import { useCurrentEditor } from "@tiptap/react"
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -27,12 +27,6 @@ const BORDER_SIDES = [
 
 export default function CellBorder() {
   const { editor } = useCurrentEditor()
-  const state = useEditorState({
-    editor,
-    selector({ editor }) {
-      return editor?.view.isDestroyed
-    },
-  })
 
   return (
     <Popover>

@@ -58,41 +58,39 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
 
 export default function TiptapEditor({ children, className }: { children?: React.ReactNode; className?: string }) {
   const { currentTab } = useTabStore.getState()
-  const editor = useEditor({
-    extensions: tiptapExtensions,
-    immediatelyRender: false,
-    shouldRerenderOnTransaction: false,
-    editorProps: {
-      attributes: {
-        class: "focus:outline-hidden max-w-full h-full",
+  const editor = useEditor(
+    {
+      extensions: tiptapExtensions,
+      immediatelyRender: false,
+      shouldRerenderOnTransaction: false,
+      editorProps: {
+        editable: () => !currentTab?.readonly,
+        attributes: {
+          class: "focus:outline-hidden max-w-full h-full",
+        },
+        // Overriding Prosemirror events to allow selection while editable=false
+        handleDOMEvents: {
+          mousedown: () => false,
+          touchstart: () => false,
+        },
+        handlePaste(view, event, _slice) {
+          if (!event.clipboardData || event.clipboardData.getData("text/html")) {
+            return false
+          }
+          const markdown = event.clipboardData.getData("text/plain")
+          const html = marked(markdown, { async: false })
+          const cleanHTML = DOMPurify.sanitize(html)
+          return view.pasteHTML(cleanHTML)
+        },
+        handleDrop: handleDragAndDrop,
       },
-      // Overriding Prosemirror events to allow selection while editable=false
-      handleDOMEvents: {
-        mousedown: () => false,
-        touchstart: () => false,
-      },
-      handlePaste(view, event, _slice) {
-        if (!event.clipboardData || event.clipboardData.getData("text/html")) {
-          return false
-        }
-        const markdown = event.clipboardData.getData("text/plain")
-        const html = marked(markdown, { async: false })
-        const cleanHTML = DOMPurify.sanitize(html)
-        return view.pasteHTML(cleanHTML)
-      },
-      handleDrop: handleDragAndDrop,
     },
-  })
+    [currentTab?.readonly],
+  )
 
   const [contextOpen, setContextOpen] = useState(false)
   if (!editor) {
     return null
-  }
-
-  if (currentTab?.readonly) {
-    editor.setEditable(false)
-  } else {
-    editor.setEditable(true)
   }
 
   return (

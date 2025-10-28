@@ -323,29 +323,51 @@ export const extendedCommands = {
             }
 
             let attr
+            if (side === "all" || side === "outer") {
+              attr = { width: 1, style: "solid", color: "#000000" }
+            }
+            if (side === "none") {
+              attr = null
+            }
+
             for (let i = minRow; i <= maxRow; i++) {
               for (let j = minCol; j <= maxCol; j++) {
-                if (i === minRow && ["top", "outer", "all", "none"].includes(side)) {
-                  const result = applyCellBorder(i, j, "top", attr)
-                  attr = attr === undefined ? result : attr
+                if (i === minRow && side === "top") {
+                  applyCellBorder(i, j, "top", attr)
                 }
-                if (i === maxRow && ["bottom", "outer", "all", "none"].includes(side)) {
-                  const result = applyCellBorder(i, j, "bottom", attr)
-                  attr = attr === undefined ? result : attr
+                if (i === maxRow && side === "bottom") {
+                  applyCellBorder(i, j, "bottom", attr)
                 }
-                if (j === minCol && ["left", "outer", "all", "none"].includes(side)) {
-                  const result = applyCellBorder(i, j, "left", attr)
-                  attr = attr === undefined ? result : attr
+                if (j === minCol && side === "left") {
+                  applyCellBorder(i, j, "left", attr)
                 }
-                if (j === maxCol && ["right", "outer", "all", "none"].includes(side)) {
-                  const result = applyCellBorder(i, j, "right", attr)
-                  attr = attr === undefined ? result : attr
+                if (j === maxCol && side === "right") {
+                  applyCellBorder(i, j, "right", attr)
                 }
 
-                if (["inner", "all", "none"].includes(side)) {
+                if (["inner", "outer", "all", "none"].includes(side)) {
                   for (const border in borderSide) {
-                    const result = applyCellBorder(i, j, border as ActualSide, attr)
-                    attr = attr === undefined ? result : attr
+                    if (["inner", "outer"].includes(side)) {
+                      if (
+                        (i === minRow && border === "top") ||
+                        (i === maxRow && border === "bottom") ||
+                        (j === minCol && border === "left") ||
+                        (j === maxCol && border === "right")
+                      ) {
+                        if (side === "inner") {
+                          attr = null
+                        } else {
+                          attr = { width: 1, style: "solid", color: "#000000" }
+                        }
+                      } else {
+                        if (side === "inner") {
+                          attr = { width: 1, style: "solid", color: "#000000" }
+                        } else {
+                          attr = null
+                        }
+                      }
+                    }
+                    applyCellBorder(i, j, border as ActualSide, attr)
                   }
                 }
               }
