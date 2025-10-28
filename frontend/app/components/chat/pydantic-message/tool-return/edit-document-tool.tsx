@@ -79,9 +79,18 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         return
       }
 
-      if (currentTab?.documentId !== document_id || mode !== "both") {
-        openTab({ documentId: document_id, mode: "both" })
+      // For existing documents: open the specific document if it's not already open
+      if (document_id) {
+        if (currentTab?.documentId !== document_id || mode !== "both") {
+          openTab({ documentId: document_id, mode: "both" })
+        }
+      } else {
+        // For new document generation: only open a new tab if no tab is currently open
+        if (!currentTab || mode !== "both") {
+          openTab({ documentId: undefined, mode: "both" })
+        }
       }
+
       const editor = await waitForDocument(document_id ?? undefined, 5_000)
 
       // Filter out edits with missing nodes and collect them for error reporting
