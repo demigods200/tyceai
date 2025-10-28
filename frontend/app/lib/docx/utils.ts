@@ -116,5 +116,8 @@ export function parseColor(color: string) {
   if (colorHex) {
     return colorHex
   }
-  return color
+  if (color.startsWith("#")) {
+    return color
+  }
+  return null
 }

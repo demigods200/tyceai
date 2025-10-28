@@ -57,7 +57,6 @@ const handleDragAndDrop = (view: EditorView, event: DragEvent, _: Slice, moved: 
 }
 
 export default function TiptapEditor({ children, className }: { children?: React.ReactNode; className?: string }) {
-  const { currentTab } = useTabStore.getState()
   const editor = useEditor({
     extensions: tiptapExtensions,
     immediatelyRender: false,
@@ -65,6 +64,11 @@ export default function TiptapEditor({ children, className }: { children?: React
     editorProps: {
       attributes: {
         class: "focus:outline-hidden max-w-full h-full",
+      },
+      // Overriding Prosemirror events to allow selection while editable=false
+      handleDOMEvents: {
+        mousedown: () => false,
+        touchstart: () => false,
       },
       handlePaste(view, event, _slice) {
         if (!event.clipboardData || event.clipboardData.getData("text/html")) {
@@ -82,12 +86,6 @@ export default function TiptapEditor({ children, className }: { children?: React
   const [contextOpen, setContextOpen] = useState(false)
   if (!editor) {
     return null
-  }
-
-  if (currentTab?.readonly) {
-    editor.setEditable(false)
-  } else {
-    editor.setEditable(true)
   }
 
   return (

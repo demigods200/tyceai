@@ -11,6 +11,10 @@
     font-family: "Arial", Times, serif;
     /* default tab size of word */
     tab-size: 0.5in;
+    pointer-events: auto;
+
+    user-select: text;
+    -webkit-user-select: text;
 
     ins,
     [data-node-insertion] {
@@ -35,6 +39,9 @@
       white-space-collapse: collapse;
       /* File menu height + Toolbar height + Ruler height */
       scroll-margin-top: calc(40px + 40px + 24px);
+
+      user-select: text;
+      -webkit-user-select: text;
     }
 
     *:where(h1, h2, h3, h4, h5, h6) {
@@ -196,6 +203,11 @@
 
     .ProseMirror-active-search-match {
       background-color: #ffa500;
+    }
+
+    [contenteditable="false"] {
+      user-select: text;
+      -webkit-user-select: text;
     }
   }
 }
