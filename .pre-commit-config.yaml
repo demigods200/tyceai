@@ -53,3 +53,11 @@ repos:
         files: frontend/
         language: system
         pass_filenames: false
+
+      - id: frontend-typecheck
+        name: Frontend TypeScript Check
+        entry: bash -c 'cd frontend && npm run typecheck'
+        files: frontend/
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

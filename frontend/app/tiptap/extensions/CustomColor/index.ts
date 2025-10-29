@@ -23,7 +23,7 @@ const CustomColor = Color.extend({
                 return this.parseHTML?.(element.parentElement)
               }
 
-              return color.replace(/['"]+/g, "")
+              return color?.replace(/['"]+/g, "")
             },
             renderHTML: (attributes) => {
               if (!attributes.color) {

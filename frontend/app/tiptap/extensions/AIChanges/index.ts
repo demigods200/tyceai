@@ -8,7 +8,7 @@ import {
   toggleSuggestChanges,
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
-import { createNodeFromContent, Extension, getAttributesFromExtensions, type Range } from "@tiptap/core"
+import { createNodeFromContent, Extension, getAttributesFromExtensions } from "@tiptap/core"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { editSupported } from "@/components/editor/tiptapExtension"

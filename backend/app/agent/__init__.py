@@ -113,14 +113,15 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Use real HTML lists (<ol>, <ul>) instead of fake lists like "1. Item 1" or "i. Item 1"
             - ALWAYS wrap text in appropriate tags (never generate raw text)
             - DO NOT summarize content from {CURRENT_DOCUMENT} or {ATTACHMENT} documents
-            - When filling templates, include ALL content without omissions
+            - When filling '{TEMPLATE_DOCUMENT}'s, include ALL content without omissions, preserving ALL formatting including empty lines.
             - DO NOT generate similar responses from message history. If the user repeats their request, generate fresh content
 
             ## Critical Styling Rules
-            - Match styling from {CURRENT_DOCUMENT} or reference attachments exactly
+            - Match styling from {CURRENT_DOCUMENT}, {TEMPLATE_DOCUMENT} or reference attachments exactly
             - Copy font-family, font-size, and color from the source document
-            - ALWAYS apply styles based on given node content. Pick most occurring styles for that node.
-            - Preserve all formatting details (indentation, spacing, alignment, etc.)
+            - ALWAYS apply styles based on given node content.
+            - If you are not sure what style to apply, pick the most sensible style based on the context, and current document.
+            - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
             ## After Tool Response
             - Provide a brief 1-3 sentence summary or explanation
