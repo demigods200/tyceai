@@ -1,4 +1,4 @@
-from typing import Annotated, Final, Literal, override
+from typing import Annotated, Any, Final, Literal, override
 
 from pydantic import BeforeValidator, Field
 
@@ -194,4 +194,47 @@ class TextStyle(CustomModel):
         return hash(self.type)
 
 
-Marks = Bold | Italic | Underline | Strike | Subscript | Superscript | Highlight | Link | TextStyle | Code
+class Insertion(CustomModel):
+    class Attrs(CustomModel):
+        id: str | int
+        inline: bool
+
+    type: Literal["insertion"] = Field(default="insertion")
+    attrs: Attrs
+
+
+class Deletion(CustomModel):
+    class Attrs(CustomModel):
+        id: str | int
+        inline: bool
+
+    type: Literal["deletion"] = Field(default="deletion")
+    attrs: Attrs
+
+
+class Modification(CustomModel):
+    class Attrs(CustomModel):
+        type: str
+        id: str | int
+        previousValue: Any
+        newValue: Any
+
+    type: Literal["modification"] = Field(default="modification")
+    attrs: Attrs
+
+
+Marks = (
+    Bold
+    | Italic
+    | Underline
+    | Strike
+    | Subscript
+    | Superscript
+    | Highlight
+    | Link
+    | TextStyle
+    | Code
+    | Insertion
+    | Deletion
+    | Modification
+)

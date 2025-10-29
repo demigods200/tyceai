@@ -125,6 +125,7 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 
 @router.post("/files/import")
 async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
+    _ = await clear_progress(session, current_user)
     for file in files:
         if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):
             ext = GoogleDriveService.EXTENSION_MAP.get(office_mime, "")

@@ -6,7 +6,6 @@ import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
 import { useCurrentEditor, type EditorEvents } from "@tiptap/react"
-import dayjs from "dayjs"
 import ky, { HTTPError } from "ky"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -18,7 +17,6 @@ export default function useDocument() {
   const { editor } = useCurrentEditor()
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const [lastSaved, setLastSaved] = useState(0) // seconds ago
   const queryClient = useQueryClient()
 
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
@@ -79,6 +77,7 @@ export default function useDocument() {
     setIsSaving(true)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
     const saveInitiatedTabId = currentTab?.id // Capture the tab ID that started this save
+    const signal = abortController.current.signal
 
     try {
       const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
@@ -93,6 +92,7 @@ export default function useDocument() {
         currentTab?.documentId || undefined,
         "documents",
         false,
+        signal,
       )
 
       // User could have switched tabs while uploadToKnowledgeBase was in progress, so we need currentTab again
@@ -116,7 +116,6 @@ export default function useDocument() {
           setTabs(tabs.map((t) => (t.id === saveInitiatedTabId ? { ...t, documentId: metadata.id, metadata } : t)))
         }
       }
-      setLastSaved(0)
     } catch (error) {
       console.error(error)
     }
@@ -129,6 +128,7 @@ export default function useDocument() {
 
     // Only clear editor if we're sure this is a new document (no documentId)
     if (!currentTab?.documentId) {
+      editor?.setEditable(true, false)
       editor?.commands.setContent("", true)
       editor?.view.updateState(EditorState.create(editor.state))
       return setDocumentStatus({ status: "loaded" })
@@ -152,7 +152,6 @@ export default function useDocument() {
       if (documentResponse.ok) {
         documentContent = await documentResponse.json()
       }
-      setLastSaved(0)
     } catch (error) {
       if (error === "editor destroyed") {
         return
@@ -172,6 +171,7 @@ export default function useDocument() {
 
     // Only set content if we successfully loaded it
     if (editor) {
+      editor?.setEditable(!currentTab.readonly, false)
       editor?.commands.setContent(documentContent, false)
       editor?.view.updateState(EditorState.create(editor.state))
     }
@@ -193,7 +193,6 @@ export default function useDocument() {
 
     try {
       await renameDocumentService(tab.metadata.id, newVirtualPath)
-      setLastSaved(0)
 
       // No need to update search params since we're using document IDs
       queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
@@ -271,9 +270,12 @@ export default function useDocument() {
         toast.error("Failed to prepare document for saving.")
       }
     }, 2000)
+
+    abortController.current.signal.onabort = () => timeoutRef.current && clearTimeout(timeoutRef.current)
   }
 
   function onEditorDestroy() {
+    console.log("destroying editor")
     abortController.current.abort("editor destroyed")
     clearState()
     abortController.current = new AbortController()
@@ -302,14 +304,9 @@ export default function useDocument() {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
-
     attachEditorListeners()
-    const interval = setInterval(() => {
-      setLastSaved((last) => last + 10)
-    }, 10_000) // update every 10s
     return () => {
       onEditorDestroy()
-      clearInterval(interval)
     }
   }, [currentTab?.id])
 
@@ -328,6 +325,5 @@ export default function useDocument() {
     isSaving,
     saveDocument,
     renameDocument,
-    lastSaved: dayjs.duration(-lastSaved, "seconds").humanize(true),
   }
 }

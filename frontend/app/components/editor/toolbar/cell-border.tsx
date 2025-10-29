@@ -6,7 +6,6 @@ import {
   IconBorderNone,
   IconBorderOuter,
   IconBorderRight,
-  IconBorderStyle,
   IconBorderTop,
 } from "@tabler/icons-react"
 import { useCurrentEditor } from "@tiptap/react"

@@ -34,23 +34,22 @@ content_prompt = """
 
             - Always generate relevant and complete HTML content based on the `operation_type`.
             - When filling templates or documents, Do not summarize or omit any content.
-            - Do not generate empty paragraph tags or any tags without content or text without any tags.
+            - Do not generate any tags without content (unless it's empty paragraph tag that signifies empty line) or text without any tags.
             - Avoid outputting HTML without formatting (i.e. without inline styles).
             - Never create tags without all the required/default attributes. Copy default attributes from the original document's nodes as needed.
-            - When generating content from attached or current document that is used as a reference or template, follow the formatting and style of the original document reference/template as much as possible, including empty paragraph lines.
+            - When generating content from attached or current document that is used as a reference or template, follow the formatting and style of the original document reference/template EXACTLY, including empty paragraph lines.
             - All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
             - Never use `<br>` tags for line breaks. Instead use `<p>` tags with empty content to create empty paragraph lines.
             - Use the `<hr>` tag to create horizontal lines.
             - Do not apply styles directly to `<ul>` or `<ol>`; instead, apply them to the contained `<li>` elements.
             - Always create real `<ul>` or `<ol>` elements for list items rather than simulating lists with fake bullet text; do not use special characters, symbols, or manual indentations to replicate bullet or numbered lists.
             - Always wrap all list item (`<li>`) text content in a paragraph (`<p>`) tag. Never put text content directly inside a `<li>`; always use a paragraph inside the list item.
-            - If the '{USER_INSTRUCTIONS}' requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
+            - In cases when user's '{USER_INSTRUCTIONS}' requests a specific line-height, calculate the CSS value as: `[requested line height] * 6 / 5` and use the result as the CSS line-height.
             - Do not generate more than one paragraph under a list item (`<li>`). If additional content must be included, append it to the first paragraph within the list item rather than creating separate paragraphs.
             - Only use hexadecimal color codes for color attributes.
             - By default, set `li` elements to `padding-left: 14.17pt; margin-left: 35.43pt`.
             - If color, font-size, or font-family need to be applied to the entire paragraph or heading, apply these attributes directly to the paragraph or heading element.
             - If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
-            - Use `margin-top` and `margin-bottom` for spacing instead of empty or multiple line tags.
             - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification, or edit a single cell if only that cell needs modification. But generally try to edit the more 'higher-level' elements in the following precedence: table > row > cell.
             - Space the document clearly and consistently using sensible spacing guidelines.
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.

@@ -50,6 +50,7 @@ const fontFamilies = [
   "Helvetica",
   "Hoefler Text",
   "Impact",
+  "Inter",
   "Jazz LET",
   "Lucida Bright",
   "Lucida Console",

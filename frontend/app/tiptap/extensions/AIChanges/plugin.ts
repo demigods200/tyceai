@@ -30,7 +30,6 @@ function createDecoration(view: EditorView, range: Range) {
       accept.onclick = () => {
         applySuggestions(range.from, range.to)(view.state, view.dispatch)
         view.dispatch(view.state.tr.setMeta(pluginKey, { decorations: DecorationSet.empty }))
-        view.dom.focus()
       }
 
       const reject = document.createElement("button")
@@ -40,7 +39,6 @@ function createDecoration(view: EditorView, range: Range) {
       reject.onclick = () => {
         revertSuggestions(range.from, range.to)(view.state, view.dispatch)
         view.dispatch(view.state.tr.setMeta(pluginKey, { decorations: DecorationSet.empty }))
-        view.dom.focus()
       }
 
       container.append(accept, reject)
