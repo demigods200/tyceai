@@ -11,6 +11,7 @@ import { toast } from "sonner"
 import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { waitForDocument } from "@/lib/tiptap"
 import type { CommonProps, ToolReturnPart } from "../types"
 
@@ -189,21 +190,37 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
           )}
         </span>
         <div className="flex ml-3 gap-1 items-center">
-          <Button
-            variant="ghost"
-            className="h-7 px-2 py-1 text-xs gap-1 text-gray-700 hover:text-gray-900 disabled:opacity-50"
-            onClick={applyEdit}
-            disabled={isStreaming || !edits || edits.length === 0}>
-            <IconPlayerPlay />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-8"
-            onClick={copyAllEdits}
-            disabled={!edits || edits.length === 0}>
-            <IconCopy className="size-4" />
-          </Button>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="h-7 px-2 py-1 text-xs gap-1 text-gray-700 hover:text-gray-900 disabled:opacity-50"
+                  onClick={applyEdit}
+                  disabled={isStreaming || !edits || edits.length === 0}>
+                  <IconPlayerPlay />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Apply edits</p>
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-8"
+                  onClick={copyAllEdits}
+                  disabled={!edits || edits.length === 0}>
+                  <IconCopy className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Copy edits</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <CollapsibleTrigger asChild>
             <Button size="icon" variant="ghost" className="size-8">
               <IconSelector />
