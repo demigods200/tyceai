@@ -14,6 +14,7 @@ from app.models.tiptap.node import (
     Document,
     HardBreak,
     Heading,
+    Image,
     Inline,
     ListItem,
     Page,
@@ -26,10 +27,16 @@ from app.models.tiptap.node import (
     TableRow,
     Text,
 )
-from app.services.document_parser.registry import WordNSElement, namespaces
+from app.services.document_parser.registry import PictureNSElement, WordNSElement, namespaces, picture_element
 from app.services.document_parser.registry import r as rel
 from app.services.document_parser.registry import w, word_element
-from app.services.document_parser.units import twips_to_centimeters, twips_to_pixels, twips_to_pt
+from app.services.document_parser.units import (
+    emu_to_centimeters,
+    emu_to_pixels,
+    twips_to_centimeters,
+    twips_to_pixels,
+    twips_to_pt,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -777,8 +784,8 @@ class sdt(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        return []
         tiptap: list[Block] = []
+        return tiptap
         for node in self.sdtContent.getchildren():
             assert isinstance(node, WordNSElement)
             if tiptap_node := node.to_tiptap(context):
@@ -827,7 +834,7 @@ class r(WordNSElement):
         return "Normal"
 
     @override
-    def to_tiptap(self, context: "DocumentContext") -> list[Inline]:
+    def to_tiptap(self, context: "DocumentContext"):
         marks: set[Marks] = set()
 
         text_style = TextStyle()
@@ -853,6 +860,9 @@ class r(WordNSElement):
                     content.append(HardBreak())
                 if isinstance(child, tab):
                     content.append(Tab())
+                if isinstance(child, drawing):
+                    if image := child.to_tiptap(context):
+                        content.append(image)
         return content
 
 
@@ -1000,3 +1010,76 @@ class t(WordNSElement):
 @word_element
 class tab(WordNSElement):
     pass
+
+
+@word_element
+class drawing(WordNSElement):
+    """
+    http://www.officeopenxml.com/drwPicInWord.php
+    """
+
+    @property
+    def image(self):
+        ele = self.xpath(".//pic:pic", namespaces=namespaces)[0]
+        assert isinstance(ele, pic)
+        return ele
+
+    @property
+    def margin_top(self):
+        distance_top = int(self.getchildren()[0].attrib.get("distT", 0))
+        return emu_to_centimeters(distance_top)
+
+    @property
+    def margin_bottom(self):
+        distance_bottom = int(self.getchildren()[0].attrib.get("distB", 0))
+        return emu_to_centimeters(distance_bottom)
+
+    @property
+    def margin_left(self):
+        distance_left = int(self.getchildren()[0].attrib.get("distL", 0))
+        return emu_to_centimeters(distance_left)
+
+    @property
+    def margin_right(self):
+        distance_right = int(self.getchildren()[0].attrib.get("distR", 0))
+        return emu_to_centimeters(distance_right)
+
+    @property
+    def height(self):
+        vals = self.xpath(".//wp:extent/@cy", namespaces=namespaces)
+        return emu_to_pixels(float(vals[0])) if vals else None
+
+    @property
+    def width(self):
+        vals = self.xpath(".//wp:extent/@cx", namespaces=namespaces)
+        return emu_to_pixels(float(vals[0])) if vals else None
+
+    @override
+    def to_tiptap(self, context: "DocumentContext") -> Image | None:
+        image = self.image.to_tiptap(context)
+        if image:
+            image.attrs.marginTop = self.margin_top
+            image.attrs.marginBottom = self.margin_bottom
+            image.attrs.marginLeft = self.margin_left
+            image.attrs.marginRight = self.margin_right
+            image.attrs.height = self.height
+            image.attrs.width = self.width
+        return image
+
+
+@picture_element
+class pic(PictureNSElement):
+    """
+    http://www.officeopenxml.com/drwPic.php
+    """
+
+    @property
+    def image_id(self) -> str | None:
+        vals = self.xpath(".//a:blip/@r:embed", namespaces=namespaces)
+        return vals[0] if vals else None
+
+    @override
+    def to_tiptap(self, context: "DocumentContext") -> Image | None:
+        if self.image_id:
+            src = context.get_target(self.image_id) or ""
+            return Image(attrs=Image.Attrs(src=src))

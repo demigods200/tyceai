@@ -53,3 +53,11 @@ def twips_to_centimeters(twips: int | float) -> float:
 
 def cm_to_twips(cm: float) -> float:
     return cm * 566.9291338583
+
+
+def emu_to_centimeters(emu: int | float) -> float:
+    return round(emu / 360000, 4)
+
+
+def emu_to_pixels(emu: int | float) -> int:
+    return round(emu / 9525)

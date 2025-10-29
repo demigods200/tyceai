@@ -1,3 +1,4 @@
+import base64
 import zipfile
 from logging import getLogger
 from typing import IO
@@ -42,13 +43,12 @@ class DocumentParser:
             if "word/_rels/document.xml.rels" in z.namelist():
                 rels = z.open("word/_rels/document.xml.rels")
                 self._rels_xml = rels.read()
+                self.rels = self.parse_rels(z)
         self.styles = self.parse_style()
         if self._numbering_xml:
             self.numbering = self.parse_numbering()
         if self._theme_xml:
             self.theme = self.parse_theme()
-        if self._rels_xml:
-            self.rels = self.parse_rels()
 
     def parse(self):
         parser = etree.XMLParser(remove_blank_text=True)
@@ -58,13 +58,18 @@ class DocumentParser:
         context.compile_styles()
         return document_element.to_tiptap(context)
 
-    def parse_rels(self):
+    def parse_rels(self, z: zipfile.ZipFile):
         rels: dict[str, str] = {}
         parser = etree.XMLParser(remove_blank_text=True)
         rels_element = objectify.fromstring(self._rels_xml, parser)
         for element in rels_element.getchildren():
             rel_id = element.attrib.get("Id", "")
             target = element.attrib.get("Target", "")
+            target_mode = element.attrib.get("TargetMode", "")
+            if target_mode != "External":
+                # TODO: guess mime from file name
+                mime = "image/png"
+                target = f"data:{mime};base64," + base64.encodebytes(z.open("word/" + target).read()).decode()
             rels[rel_id] = target
         return rels
 

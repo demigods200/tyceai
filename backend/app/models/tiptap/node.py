@@ -488,6 +488,14 @@ class Image(CustomModel):
         src: str
         alt: str | None = Field(default="")
         title: str | None = Field(default="")
+        # these units are in cms
+        marginTop: float = Field(default=0)
+        marginBottom: float = Field(default=0)
+        marginLeft: float = Field(default=0)
+        marginRight: float = Field(default=0)
+        # these units are in px
+        height: int | None = Field(default=None)
+        width: int | None = Field(default=None)
 
     type: Literal["image"] = Field(default="image")
     attrs: Attrs
