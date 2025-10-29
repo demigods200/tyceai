@@ -188,9 +188,7 @@ export function PromptRow({
   const handleSave = (e?: React.MouseEvent) => {
     e?.stopPropagation()
     const trimmed = title.trim() || "Untitled"
-    console.log("handleSave", item, { title: trimmed, content }, onSave)
     if (onSave) {
-      console.log("onSave", item, { title: trimmed, content })
       onSave(item, { title: trimmed, content })
     } else {
       onRename?.(item, trimmed)
