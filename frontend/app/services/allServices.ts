@@ -64,7 +64,11 @@ export async function uploadToPresignedUrl(
   file: File,
   contentType: string,
   onProgress: (progress: number) => void,
+  signal?: AbortSignal,
 ) {
+  if (signal?.aborted) {
+    return
+  }
   return new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
 
@@ -87,6 +91,7 @@ export async function uploadToPresignedUrl(
       reject(new Error("Upload failed"))
     })
 
+    signal?.addEventListener("abort", () => xhr.abort(), { once: true })
     xhr.open("PUT", presignedUrl)
     xhr.setRequestHeader("Content-Type", contentType)
     xhr.send(file)
@@ -114,6 +119,7 @@ export async function getPresignedUploadUrl(
   contentType: string,
   documentId?: string,
   destination: "documents" | "attachments" = "documents",
+  signal?: AbortSignal,
 ): Promise<{
   document_id: string
   upload_url: string
@@ -127,6 +133,7 @@ export async function getPresignedUploadUrl(
       document_id: documentId,
       destination,
     },
+    signal,
   })
   return await response.json()
 }
@@ -138,6 +145,7 @@ export async function uploadDocument(
   documentId?: string, // if null then new document, else update existing document,
   destination: "documents" | "attachments" = "documents",
   createFolders: boolean = true,
+  signal?: AbortSignal,
 ): Promise<DocumentMetadata> {
   const contentType = file.type || "application/octet-stream"
 
@@ -151,13 +159,20 @@ export async function uploadDocument(
       contentType,
       documentId,
       destination,
+      signal,
     )
     onProgress?.(file.name, { progress: 20, size: file.size })
-    await uploadToPresignedUrl(upload_url, file, contentType, (progress) => {
-      // Map S3 upload progress (20-80%)
-      const mappedProgress = 20 + progress * 0.6
-      onProgress?.(file.name, { progress: mappedProgress, size: file.size })
-    })
+    await uploadToPresignedUrl(
+      upload_url,
+      file,
+      contentType,
+      (progress) => {
+        // Map S3 upload progress (20-80%)
+        const mappedProgress = 20 + progress * 0.6
+        onProgress?.(file.name, { progress: mappedProgress, size: file.size })
+      },
+      signal,
+    )
 
     onProgress?.(file.name, { progress: 90, size: file.size })
     const document = await apiClient
@@ -171,6 +186,7 @@ export async function uploadDocument(
           create_folders: createFolders,
           destination,
         },
+        signal,
       })
       .json()
 
