@@ -33,6 +33,7 @@ import TurndownService from "turndown"
 // @ts-expect-error types not available
 import * as gfmPlugin from "turndown-plugin-gfm"
 
+import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
@@ -606,12 +607,12 @@ export default function ComposeMessage(props: Props) {
             <TooltipContent side="top">Generate</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-
+        <PromptToggle className="ml-auto" />
         <Button
           id="send-button"
           size="icon"
           variant="primary"
-          className="group size-8 ml-auto rounded-lg"
+          className="group size-8 rounded-lg"
           disabled={attachments.some((att) => att.status === "uploading") || (!props.isLoading && !message.trim())}
           onClick={() => {
             if (props.isLoading) {
