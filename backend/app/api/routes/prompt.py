@@ -23,6 +23,8 @@ def _to_response(prompt: Prompt) -> PromptResponse:
         content=prompt.content,
         is_global=prompt.is_global,
         user_id=str(prompt.user_id),
+        created_at=prompt.created_at.isoformat(),
+        updated_at=prompt.updated_at.isoformat(),
     )
 
 

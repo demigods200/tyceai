@@ -1,30 +1,15 @@
 import { useState } from "react"
-import { Quote, Sparkles } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import PromptLibraryDialog, { type LibraryItem, type LibraryMode } from "./prompt-library-dialog"
+import PromptLibrary from "./prompt-library"
+import { type LibraryItem, type LibraryMode } from "./prompt-library-dialog"
 
 export default function PromptMenuToggle({
-  snippets = [],
-  styles = [],
   className,
-  onInsertSnippet,
-  onToggleStyle,
-  onCreateSnippet,
-  onCreateStyle,
-  onRenameItem,
-  onDeleteItem,
+  onInsert,
 }: {
-  snippets?: LibraryItem[]
-  styles?: LibraryItem[]
   className?: string
-  onInsertSnippet?: (item: LibraryItem) => void
-  onToggleStyle?: (item: LibraryItem, enabled: boolean) => void
-  onCreateSnippet?: () => void
-  onCreateStyle?: () => void
-  onRenameItem?: (item: LibraryItem, newTitle: string) => void
-  onDeleteItem?: (item: LibraryItem) => void
+  onInsert?: (item: LibraryItem) => void
 }) {
   const [openMode, setOpenMode] = useState<LibraryMode | null>(null)
 
@@ -36,12 +21,12 @@ export default function PromptMenuToggle({
         <Button
           variant={openMode === "snippets" ? "secondary" : "outline"}
           size="sm"
-          // Make borders lighter on the top and darker on the bottom
-          className="rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
+          className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
           onClick={() => setOpenMode("snippets")}>
           Prompts
         </Button>
-        {/* <Button
+        {/* Styles button disabled for now  *}
+        {* <Button
           variant={openMode === "styles" ? "secondary" : "outline"}
           size="sm"
           className="rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
@@ -51,16 +36,14 @@ export default function PromptMenuToggle({
       </div>
 
       {open && (
-        <PromptLibraryDialog
-          mode={openMode!}
+        <PromptLibrary
+          mode="snippets" // or "styles"
           open={open}
-          onOpenChange={(v) => !v && setOpenMode(null)}
-          items={openMode === "snippets" ? snippets : styles}
-          onInsert={onInsertSnippet}
-          onToggleStyle={onToggleStyle}
-          onCreate={openMode === "snippets" ? onCreateSnippet : onCreateStyle}
-          onRename={onRenameItem}
-          onDelete={onDeleteItem}
+          onOpenChange={(open) => setOpenMode(open ? "snippets" : null)}
+          onInsert={(item: LibraryItem) => {
+            onInsert?.(item)
+            setOpenMode(null)
+          }}
         />
       )}
     </div>

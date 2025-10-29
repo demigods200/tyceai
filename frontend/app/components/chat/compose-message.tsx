@@ -48,6 +48,7 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
+import type { LibraryItem } from "./prompt-library-dialog"
 import type { UserPromptProps } from "./pydantic-message/types"
 
 type Props = {
@@ -607,7 +608,16 @@ export default function ComposeMessage(props: Props) {
             <TooltipContent side="top">Generate</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-        <PromptToggle className="ml-auto" />
+        <PromptToggle
+          className="ml-auto"
+          onInsert={(item: LibraryItem) => {
+            const content = item.content ?? ""
+            const html = marked(content, { async: false }) as string
+            const cleanHTML = DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP })
+            setMessage((prev) => prev + cleanHTML)
+            document.getElementById("rich-compose")?.focus()
+          }}
+        />
         <Button
           id="send-button"
           size="icon"

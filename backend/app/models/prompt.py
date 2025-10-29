@@ -21,6 +21,8 @@ class PromptResponse(BaseModel):
     content: str
     is_global: bool
     user_id: str
+    created_at: str
+    updated_at: str
 
 
 class ListPromptsResponse(BaseModel):
