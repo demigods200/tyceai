@@ -1,5 +1,3 @@
-from typing import Literal
-
 from pydantic import BaseModel, Field
 
 
@@ -28,12 +26,3 @@ class PromptResponse(BaseModel):
 class ListPromptsResponse(BaseModel):
     prompts: list[PromptResponse]
     next_cursor: int | None = None
-
-
-class QueryParams(BaseModel):
-    is_global: bool | None = Field(None, description="Filter by global status")
-    q: str | None = Field(None, description="Search query for title/content")
-    limit: int = Field(50, ge=1, le=500, description="Maximum number of prompts to return")
-    cursor: int | None = Field(None, description="Cursor for pagination")
-    sort: Literal["updated", "alpha"] = Field("updated", description="Sort by updated or alphabetically")
-    order: Literal["asc", "desc"] = Field("desc", description="Sort order")

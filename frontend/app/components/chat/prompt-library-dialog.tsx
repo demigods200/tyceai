@@ -222,7 +222,7 @@ export function PromptRow({
           if (e.key === "Enter" && !editing) setEditing(true)
         }}>
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-3 w-full min-w-0">
             <div
               className="h-7 w-7 rounded-md border flex items-center justify-center text-xs font-semibold"
               onClick={(e) => {
@@ -269,7 +269,7 @@ export function PromptRow({
                     <IconPlus className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="top">Insert</TooltipContent>
+                <TooltipContent side="top">Add to Chat</TooltipContent>
               </Tooltip>
             )}
           </div>
@@ -277,8 +277,8 @@ export function PromptRow({
 
         <div
           className={cn(
-            "grid transition-[grid-template-rows] duration-200 ease-in-out",
-            editing ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+            "overflow-hidden transition-[max-height,opacity] duration-200 ease-in-out",
+            editing ? "max-h-[480px] opacity-100" : "max-h-0 opacity-0",
           )}>
           <div
             className={cn(

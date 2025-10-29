@@ -43,11 +43,9 @@ async def list_prompts(
     try:
         query_stmt = select(Prompt).where(Prompt.user_id == current_user.id)
 
-        # Filter by is_global if specified
         if is_global is not None:
             query_stmt = query_stmt.where(Prompt.is_global == is_global)
 
-        # Search by title or content
         if q:
             search_term = f"%{q}%"
             query_stmt = query_stmt.where(
@@ -57,29 +55,25 @@ async def list_prompts(
                 )
             )
 
-        # Cursor-based pagination
         if cursor is not None:
             query_stmt = query_stmt.where(Prompt.id < cursor)
 
-        # Sorting
         if sort == "alpha":
             if order == "asc":
                 query_stmt = query_stmt.order_by(Prompt.title.asc())
             else:
                 query_stmt = query_stmt.order_by(Prompt.title.desc())
-        else:  # sort by "updated" (use id as proxy for creation/update order)
+        else:
             if order == "asc":
-                query_stmt = query_stmt.order_by(Prompt.id.asc())
+                query_stmt = query_stmt.order_by(Prompt.created_at.asc())
             else:
-                query_stmt = query_stmt.order_by(Prompt.id.desc())
+                query_stmt = query_stmt.order_by(Prompt.created_at.desc())
 
-        # Fetch limit + 1 to determine if there are more results
         query_stmt = query_stmt.limit(limit + 1)
 
         result = await session.execute(query_stmt)
-        prompts = list(result.scalars().all())
+        prompts = list[Prompt](result.scalars().all())
 
-        # Determine next cursor
         next_cursor = None
         if len(prompts) > limit:
             prompts = prompts[:limit]
@@ -221,7 +215,6 @@ async def update_prompt(
         if not prompt:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
-        # Update only provided fields
         if request.title is not None:
             prompt.title = request.title
         if request.content is not None:
@@ -250,7 +243,6 @@ async def delete_prompt(
 ):
     """Delete a prompt by ID."""
     try:
-        # First check if the prompt exists and belongs to the user
         query_stmt = select(Prompt).where(Prompt.id == prompt_id, Prompt.user_id == current_user.id)
 
         result = await session.execute(query_stmt)
@@ -259,7 +251,6 @@ async def delete_prompt(
         if not prompt:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
-        # Delete the prompt
         delete_stmt = delete(Prompt).where(Prompt.id == prompt_id, Prompt.user_id == current_user.id)
         await session.execute(delete_stmt)
         await session.commit()
