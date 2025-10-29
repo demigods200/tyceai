@@ -62,17 +62,35 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { currentTab } = useTabStore()
   const [searchParams] = useSearchParams()
   const mode = searchParams.get("mode")
-  const { document_id, document_path, edits } = props.content as {
-    document_id: string
-    document_path: string
-    edits: Edit[]
+  const {
+    document_id,
+    document_path,
+    edits = [],
+  } = (props.content || {}) as {
+    document_id?: string
+    document_path?: string
+    edits?: Edit[] // optional to handle old chats that do not have edits
   }
 
   async function applyEdit() {
     try {
-      if (currentTab?.documentId !== document_id || mode !== "both") {
-        openTab({ documentId: document_id, mode: "both" })
+      if (!edits || edits.length === 0) {
+        console.warn("No edits to apply")
+        return
       }
+
+      // For existing documents: open the specific document if it's not already open
+      if (document_id) {
+        if (currentTab?.documentId !== document_id || mode !== "both") {
+          openTab({ documentId: document_id, mode: "both" })
+        }
+      } else {
+        // For new document generation: only open a new tab if no tab is currently open
+        if (!currentTab || mode !== "both") {
+          openTab({ documentId: undefined, mode: "both" })
+        }
+      }
+
       const editor = await waitForDocument(document_id ?? undefined, 5_000)
 
       // Filter out edits with missing nodes and collect them for error reporting
@@ -126,8 +144,12 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
           {document_id ? (
             <>
-              Edited <span className="font-semibold">{fileName}</span> ({edits.length} edit{edits.length > 1 ? "s" : ""}
-              )
+              Edited <span className="font-semibold">{fileName}</span>{" "}
+              {edits && edits.length > 0 && (
+                <>
+                  ({edits.length} edit{edits.length > 1 ? "s" : ""})
+                </>
+              )}
             </>
           ) : (
             <>
@@ -158,7 +180,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
         </div>
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
-        {edits && edits.length > 0 && (
+        {edits && edits.length > 0 ? (
           <>
             <div className="space-y-2 my-2">
               {edits.map((edit, index) => (
@@ -171,6 +193,8 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
               Apply
             </Button>
           </>
+        ) : (
+          <p className="text-sm text-gray-500 p-2">No edits available for this message.</p>
         )}
       </CollapsibleContent>
     </Collapsible>

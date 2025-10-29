@@ -74,11 +74,11 @@ export default function UserPrompt(props: Props) {
               return (
                 <button
                   key={index}
-                  className="flex items-center justify-between w-[280px] rounded-lg cursor-pointer"
+                  className="flex items-center justify-between max-w-[280px] rounded-lg cursor-pointer hover:underline"
                   onClick={() => openTab({ documentId: file.documentId, mode: "editor" })}>
                   <div className="flex items-center gap-2 flex-1">
                     <FileTypeIcon name={file.name || ""} className="size-4" />
-                    <span className="max-w-[calc(100cqi_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
+                    <span className="max-w-[calc(280px_-_16px_-_16px_-_32px)] text-xs text-gray-700 truncate overflow-ellipsis">
                       {file.name || file.virtual_path.split("/").at(-1) || ""}
                     </span>
                   </div>
