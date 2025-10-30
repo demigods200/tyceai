@@ -7,7 +7,6 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
-import { useTabStore } from "@/stores/workspace-store"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
