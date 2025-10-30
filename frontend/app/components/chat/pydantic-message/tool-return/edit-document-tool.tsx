@@ -238,7 +238,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
             ))}
           </div>
         ) : (
-          <p className="text-sm text-gray-500 p-2">No edits available for this message.</p>
+          <p className="text-sm text-gray-500 p-2">Edits were not generated for this message.</p>
         )}
       </CollapsibleContent>
     </Collapsible>

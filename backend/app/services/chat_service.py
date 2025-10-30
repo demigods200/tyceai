@@ -433,7 +433,7 @@ class ChatService:
         return filtered_messages
 
     async def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
-        messages = self._filter_orphaned_tool_calls(messages)
+        # messages = self._filter_orphaned_tool_calls(messages)
 
         document_parts = await self.prefetch_attachments(messages, skip_attachment=skip_attachment)
         message_history: list[dict[str, Any]] = []
