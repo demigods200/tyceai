@@ -1,5 +1,6 @@
 import logging
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import delete, func, or_, select
@@ -18,7 +19,7 @@ logger = logging.getLogger(__name__)
 def _to_response(prompt: Prompt) -> PromptResponse:
     """Convert a Prompt model to a PromptResponse."""
     return PromptResponse(
-        id=prompt.id,
+        id=str(prompt.id),
         title=prompt.title,
         content=prompt.content,
         is_global=prompt.is_global,
@@ -35,7 +36,7 @@ async def list_prompts(
     is_global: Annotated[bool | None, Query(description="Filter by global status")] = None,
     q: Annotated[str | None, Query(description="Search query for title/content")] = None,
     limit: Annotated[int, Query(ge=1, le=500, description="Maximum number of prompts to return")] = 50,
-    cursor: Annotated[int | None, Query(description="Cursor for pagination")] = None,
+    offset: Annotated[int | None, Query(description="Offset for pagination")] = None,
     sort: Annotated[str, Query(description="Sort by updated or alpha")] = "updated",
     order: Annotated[str, Query(description="Sort order")] = "desc",
 ):
@@ -55,8 +56,8 @@ async def list_prompts(
                 )
             )
 
-        if cursor is not None:
-            query_stmt = query_stmt.where(Prompt.id < cursor)
+        if offset is not None:
+            query_stmt = query_stmt.offset(offset)
 
         if sort == "alpha":
             if order == "asc":
@@ -65,23 +66,21 @@ async def list_prompts(
                 query_stmt = query_stmt.order_by(Prompt.title.desc())
         else:
             if order == "asc":
-                query_stmt = query_stmt.order_by(Prompt.created_at.asc())
+                query_stmt = query_stmt.order_by(Prompt.updated_at.asc())
             else:
-                query_stmt = query_stmt.order_by(Prompt.created_at.desc())
+                query_stmt = query_stmt.order_by(Prompt.updated_at.desc())
 
         query_stmt = query_stmt.limit(limit + 1)
 
         result = await session.execute(query_stmt)
-        prompts = list[Prompt](result.scalars().all())
+        prompts = result.scalars().all()
 
-        next_cursor = None
-        if len(prompts) > limit:
-            prompts = prompts[:limit]
-            next_cursor = prompts[-1].id
+        has_more = len(prompts) > limit
+        prompts = prompts[:limit]
 
         return ListPromptsResponse(
             prompts=[_to_response(p) for p in prompts],
-            next_cursor=next_cursor,
+            next_cursor=((offset or 0) + limit) if has_more else None,
         )
 
     except SQLAlchemyError as e:
@@ -119,7 +118,7 @@ async def create_prompt(
 
 @router.get("/{prompt_id}", response_model=PromptResponse)
 async def get_prompt(
-    prompt_id: int,
+    prompt_id: UUID,
     current_user: DBUser,
     session: DatabaseSession,
 ):
@@ -144,7 +143,7 @@ async def get_prompt(
 
 @router.patch("/{prompt_id}", response_model=PromptResponse)
 async def update_prompt(
-    prompt_id: int,
+    prompt_id: str,
     request: UpdatePromptRequest,
     current_user: DBUser,
     session: DatabaseSession,
@@ -165,6 +164,7 @@ async def update_prompt(
             prompt.content = request.content
         if request.is_global is not None:
             prompt.is_global = request.is_global
+        prompt.updated_at = func.now()
 
         await session.commit()
         await session.refresh(prompt)
@@ -181,7 +181,7 @@ async def update_prompt(
 
 @router.delete("/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_prompt(
-    prompt_id: int,
+    prompt_id: str,
     current_user: DBUser,
     session: DatabaseSession,
 ):

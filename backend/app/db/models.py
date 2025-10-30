@@ -301,7 +301,7 @@ class TokenUsage(Base):
 class Prompt(Base):
     __tablename__ = "prompt"
 
-    id: Mapped[int] = mapped_column(Identity(always=True), primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
 
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -309,4 +309,4 @@ class Prompt(Base):
 
     # True = auto-applied to every user message; False = manually inserted snippet
     is_global: Mapped[bool] = mapped_column(nullable=False, default=False)
-    __table_args__ = (Index("ix_prompt_user_isglobal", "user_id", "is_global"),)
+    __table_args__ = (Index("ix_prompt_user", "user_id"),)

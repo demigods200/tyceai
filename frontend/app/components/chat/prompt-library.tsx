@@ -75,7 +75,7 @@ export default function PromptLibrary({
 
   const saveMut = useMutation({
     mutationFn: ({ item, patch }: { item: LibraryItem; patch: { title: string; content?: string } }) =>
-      updatePrompt(Number(item.id), patch),
+      updatePrompt(item.id, patch),
     onMutate: async ({ item, patch }) => {
       await queryClient.cancelQueries({ queryKey: qKey })
       const prev = queryClient.getQueryData<LibraryItem[]>(qKey) ?? []
@@ -93,7 +93,7 @@ export default function PromptLibrary({
   })
 
   const renameMut = useMutation({
-    mutationFn: ({ item, title }: { item: LibraryItem; title: string }) => updatePrompt(Number(item.id), { title }),
+    mutationFn: ({ item, title }: { item: LibraryItem; title: string }) => updatePrompt(item.id, { title }),
     onMutate: async ({ item, title }) => {
       await queryClient.cancelQueries({ queryKey: qKey })
       const prev = queryClient.getQueryData<LibraryItem[]>(qKey) ?? []
@@ -111,7 +111,7 @@ export default function PromptLibrary({
   })
 
   const deleteMut = useMutation({
-    mutationFn: (item: LibraryItem) => deletePrompt(Number(item.id)),
+    mutationFn: (item: LibraryItem) => deletePrompt(item.id),
     onMutate: async (item) => {
       await queryClient.cancelQueries({ queryKey: qKey })
       const prev = queryClient.getQueryData<LibraryItem[]>(qKey) ?? []

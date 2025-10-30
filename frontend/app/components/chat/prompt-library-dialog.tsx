@@ -15,7 +15,7 @@ import { Textarea } from "../ui/textarea"
 export type LibraryMode = "snippets" | "styles"
 
 export type LibraryItem = {
-  id: string | number
+  id: string
   title: string
   content?: string
   updatedAt: string
@@ -96,7 +96,7 @@ export default function PromptLibraryDialog({
                   placeholder={mode === "snippets" ? "Search prompts" : "Search styles"}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  className="pl-8 rounded-full"
+                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0!"
                 />
               </div>
             </div>
@@ -171,7 +171,7 @@ export function PromptRow({
       setTitle(item.title)
       setContent(item.content ?? "")
     }
-  }, [item.id, item.title, item.content, editing])
+  }, [item.id, item.title, item.content])
 
   const handleRowClick = () => {
     if (loading) return
@@ -232,7 +232,7 @@ export function PromptRow({
 
             <div className="min-w-0 flex-1">
               {!editing ? (
-                <div className="truncate font-medium">{item.title}</div>
+                <div className="truncate font-medium">{title}</div>
               ) : (
                 <Input
                   ref={titleRef}
@@ -241,7 +241,7 @@ export function PromptRow({
                   onKeyDown={handleKeyDown}
                   onClick={(e) => e.stopPropagation()}
                   placeholder="Title"
-                  className="h-8 focus-visible:outline-none!"
+                  className="h-8 focus:ring-0! focus:ring-offset-0!"
                 />
               )}
             </div>

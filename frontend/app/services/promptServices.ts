@@ -23,18 +23,18 @@ export async function createPrompt(data: { title: string; content: string; is_gl
   return await response.json<PromptResponse>().then((data) => toPrompt(data))
 }
 
-export async function getPrompt(id: number) {
+export async function getPrompt(id: string) {
   const response = await apiClient.get(`prompt/${id}`)
   return await response.json<PromptResponse>().then((data) => toPrompt(data))
 }
 
-export async function updatePrompt(id: number, data: { title?: string; content?: string; is_global?: boolean }) {
+export async function updatePrompt(id: string, data: { title?: string; content?: string; is_global?: boolean }) {
   const response = await apiClient.patch(`prompt/${id}`, {
     json: data,
   })
   return await response.json<PromptResponse>().then((data) => toPrompt(data))
 }
 
-export async function deletePrompt(id: number) {
+export async function deletePrompt(id: string) {
   return await apiClient.delete(`prompt/${id}`)
 }
