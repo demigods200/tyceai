@@ -258,7 +258,7 @@ export function PromptRow({
                   <Button
                     size="icon"
                     variant="outline"
-                    className="h-8 w-8"
+                    className="w-fit h-fit p-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
                     onClick={(e) => {
                       e.stopPropagation()
                       onInsert?.(item)
