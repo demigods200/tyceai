@@ -35,7 +35,7 @@ def _create_placeholder_document(document_id: str | None, filepath: str | None) 
     placeholder_content = {
         "id": document_id,
         "filepath": filepath,
-        "html_content": f"content was removed as it was outdated, refer to the most recent {CURRENT_DOCUMENT}",
+        "html_content": f"Content was removed as it was outdated, refer to the most recent {CURRENT_DOCUMENT}",
     }
     return format_as_xml(placeholder_content, root_tag=tag_name)
 

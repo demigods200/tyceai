@@ -32,8 +32,10 @@ function formatHTML(element: Element, level = 0) {
   return html
 }
 
+const CURRENT_DOCUMENT = "<current_document>"
+
 export const getFormattedHTML = (editor?: Editor) => {
-  let map = `<current-document-description>
+  let map = `${CURRENT_DOCUMENT}<current-document-description>
 Document Structure below in the following format:
 
 <tag id=nodeId />
@@ -50,6 +52,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 </div>
     `
     map += "</current-document-content>"
+    map += `${CURRENT_DOCUMENT}`
     return map
   }
 
@@ -63,7 +66,8 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 
   map += html
 
-  map += `</document-content>`
+  map += `</current-document-content>`
+  map += `${CURRENT_DOCUMENT}`
   return map
 }
 
