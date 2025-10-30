@@ -384,57 +384,7 @@ class ChatService:
 
         return user_contents
 
-    @staticmethod
-    def _filter_orphaned_tool_calls(messages: Sequence[Message]) -> Sequence[Message]:
-        """
-        Defensive guardrail: Filter out tool calls that don't have corresponding tool returns.
-        This prevents OpenAI API errors when incomplete tool calls exist in the message history.
-        """
-        # Build set of tool_call_ids that have returns
-        tool_call_ids_with_returns = set()
-        for message in messages:
-            if message.kind == "request":
-                for part in message.parts:
-                    if part.get("part_kind") == "tool-return":
-                        tool_call_ids_with_returns.add(part.get("tool_call_id"))
-
-        # Filter messages
-        filtered_messages = []
-        for message in messages:
-            if message.kind == "response":
-                # Log and filter orphaned tool calls
-                for part in message.parts:
-                    if (
-                        part.get("part_kind") == "tool-call"
-                        and part.get("tool_call_id") not in tool_call_ids_with_returns
-                    ):
-                        logger.warning(
-                            f"Filtering orphaned tool call '{part.get('tool_name')}' "
-                            f"with id {part.get('tool_call_id')} - no corresponding return found"
-                        )
-
-                filtered_parts = [
-                    part
-                    for part in message.parts
-                    if part.get("part_kind") != "tool-call" or part.get("tool_call_id") in tool_call_ids_with_returns
-                ]
-
-                # Skip response messages with no valid parts after filtering
-                if not filtered_parts:
-                    logger.info(f"Skipping response message {message.id} - no valid parts after filtering")
-                    continue
-
-                message.parts = filtered_parts
-                filtered_messages.append(message)
-            else:
-                # Keep request messages as-is
-                filtered_messages.append(message)
-
-        return filtered_messages
-
     async def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
-        # messages = self._filter_orphaned_tool_calls(messages)
-
         document_parts = await self.prefetch_attachments(messages, skip_attachment=skip_attachment)
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
