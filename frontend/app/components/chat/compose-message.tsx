@@ -33,6 +33,7 @@ import TurndownService from "turndown"
 // @ts-expect-error types not available
 import * as gfmPlugin from "turndown-plugin-gfm"
 
+import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
@@ -47,6 +48,7 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
+import type { LibraryItem } from "./prompt-library-dialog"
 import type { UserPromptProps } from "./pydantic-message/types"
 
 type Props = {
@@ -606,12 +608,21 @@ export default function ComposeMessage(props: Props) {
             <TooltipContent side="top">Generate</TooltipContent>
           </Tooltip>
         </TooltipProvider>
-
+        <PromptToggle
+          className="ml-auto"
+          onInsert={(item: LibraryItem) => {
+            const content = item.content ?? ""
+            const html = marked(content, { async: false }) as string
+            const cleanHTML = DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP })
+            setMessage((prev) => prev + cleanHTML)
+            document.getElementById("rich-compose")?.focus()
+          }}
+        />
         <Button
           id="send-button"
           size="icon"
           variant="primary"
-          className="group size-8 ml-auto rounded-lg"
+          className="group size-8 rounded-lg"
           disabled={attachments.some((att) => att.status === "uploading") || (!props.isLoading && !message.trim())}
           onClick={() => {
             if (props.isLoading) {
