@@ -10,7 +10,7 @@ from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
 from app.utils.users import DBUser
 
-router = APIRouter(prefix="/prompts", tags=["prompts"])
+router = APIRouter(prefix="/prompt", tags=["prompts"])
 
 logger = logging.getLogger(__name__)
 
@@ -87,62 +87,6 @@ async def list_prompts(
     except SQLAlchemyError as e:
         logger.error(f"Database error listing prompts: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to list prompts")
-
-
-@router.get("/global", response_model=ListPromptsResponse)
-async def list_global_prompts(
-    current_user: DBUser,
-    session: DatabaseSession,
-    limit: Annotated[int, Query(ge=1, le=500)] = 50,
-):
-    """List all global prompts for the current user."""
-    try:
-        query_stmt = (
-            select(Prompt)
-            .where(Prompt.user_id == current_user.id, Prompt.is_global.is_(True))
-            .order_by(Prompt.id.desc())
-            .limit(limit)
-        )
-
-        result = await session.execute(query_stmt)
-        prompts = list(result.scalars().all())
-
-        return ListPromptsResponse(
-            prompts=[_to_response(p) for p in prompts],
-            next_cursor=None,
-        )
-
-    except SQLAlchemyError as e:
-        logger.error(f"Database error listing global prompts: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to list global prompts")
-
-
-@router.get("/snippets", response_model=ListPromptsResponse)
-async def list_snippet_prompts(
-    current_user: DBUser,
-    session: DatabaseSession,
-    limit: Annotated[int, Query(ge=1, le=500)] = 50,
-):
-    """List all snippet (non-global) prompts for the current user."""
-    try:
-        query_stmt = (
-            select(Prompt)
-            .where(Prompt.user_id == current_user.id, Prompt.is_global.is_(False))
-            .order_by(Prompt.id.desc())
-            .limit(limit)
-        )
-
-        result = await session.execute(query_stmt)
-        prompts = list(result.scalars().all())
-
-        return ListPromptsResponse(
-            prompts=[_to_response(p) for p in prompts],
-            next_cursor=None,
-        )
-
-    except SQLAlchemyError as e:
-        logger.error(f"Database error listing snippet prompts: {str(e)}", exc_info=True)
-        raise HTTPException(status_code=500, detail="Failed to list snippet prompts")
 
 
 @router.post("", response_model=PromptResponse, status_code=status.HTTP_201_CREATED)

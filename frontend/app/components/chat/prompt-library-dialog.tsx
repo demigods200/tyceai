@@ -264,7 +264,7 @@ export function PromptRow({
                       onInsert?.(item)
                     }}
                     disabled={loading}>
-                    <IconPlus className="h-4 w-4" />
+                    Use
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent side="top">Add to Chat</TooltipContent>
@@ -283,8 +283,7 @@ export function PromptRow({
               "overflow-hidden",
               "transition-all duration-200 ease-in-out",
               editing ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-1 pointer-events-none",
-            )}
-            aria-hidden={!editing}>
+            )}>
             <div className="mt-3 pl-10">
               {mode === "snippets" && (
                 <Textarea

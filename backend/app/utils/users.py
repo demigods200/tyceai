@@ -65,17 +65,8 @@ SupabaseUser = Annotated[User, Depends(get_supabase_user)]
 
 async def create_predefined_prompts(session: DatabaseSession, db_user: DBUserModel):
     """Create predefined prompts for a new user."""
-    # TODO: Move to a separate file and add more default prompts.
-    predefined_prompt = Prompt(
-        user_id=db_user.id,
-        title="Draft a Statement of Work",
-        content="Draft a Statement of Work based on the context provided.",
-        is_global=False,
-    )
-
-    session.add(predefined_prompt)
-    await session.commit()
-    logger.info(f"Created predefined prompt for user {db_user.id}")
+    # TODO: add predefined prompts for a new user
+    pass
 
 
 async def upload_onboarding_documents(db_user):
