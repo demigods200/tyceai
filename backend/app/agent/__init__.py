@@ -125,7 +125,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
             ## After Tool Response
             - Provide a brief 1-3 sentence summary or explanation
-            - DO NOT repeat the tool's HTML content because the user already sees it in the editor
+            - DO NOT repeat or summarize the tool's HTML content because the user already sees it in the chat and editor
 
             # Detailed Tool Parameters and Rules:
             {edit_tool_prompt}

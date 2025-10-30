@@ -203,6 +203,127 @@ async def upload_chat_attachment(
         )
 
 
+async def _fix_orphaned_tool_calls(chat_id: str, messages_list: list[Message]) -> bool:
+    """
+    Find and fix orphaned tool calls from previous messages.
+    Called at the start of each new message to ensure clean message history.
+
+    Strategy:
+    - edit_document_tool: Create synthetic ToolReturn (user should know it was interrupted)
+    - search_tool: Remove the tool call completely (no side effects, just cleanup)
+
+    This is a lazy repair - only fixes when it matters (next message send).
+    Acts as a safety net for cases where generation was stopped but disconnect wasn't detected.
+
+    Args:
+        chat_id: The chat ID
+        messages_list: Already-fetched messages to check
+
+    Returns:
+        True if any fixes were applied (caller should re-fetch messages), False otherwise
+    """
+    # Fast path: collect all tool calls and returns, check if any are orphaned
+    all_tool_call_ids = set()
+    tool_call_ids_with_returns = set()
+
+    for message in messages_list:
+        if message.kind == "response":
+            for part in message.parts:
+                if part.get("part_kind") == "tool-call":
+                    all_tool_call_ids.add(part.get("tool_call_id"))
+        elif message.kind == "request":
+            for part in message.parts:
+                if part.get("part_kind") == "tool-return":
+                    tool_call_ids_with_returns.add(part.get("tool_call_id"))
+
+    # Early exit if no orphaned tool calls
+    if all_tool_call_ids == tool_call_ids_with_returns:
+        return False
+
+    async with AsyncSessionLocal() as session:
+        # Re-fetch messages in this session to avoid detached instance issues
+        stmt = select(Message).where(Message.chat_id == chat_id).order_by(Message.created_at)
+        messages = await session.scalars(stmt)
+        messages_list = messages.all()
+
+        edit_tool_orphans = []
+        messages_to_update = []
+        messages_to_delete = []
+
+        for message in messages_list:
+            if message.kind == "response":
+                clean_parts = []
+
+                for part in message.parts:
+                    if (
+                        part.get("part_kind") == "tool-call"
+                        and part.get("tool_call_id") not in tool_call_ids_with_returns
+                    ):
+                        tool_name = part.get("tool_name")
+                        if tool_name == "edit_document_tool":
+                            # Keep edit_document_tool orphans for synthetic return creation
+                            edit_tool_orphans.append(
+                                {
+                                    "tool_call_id": part.get("tool_call_id"),
+                                    "tool_name": tool_name,
+                                }
+                            )
+                            # IMPORTANT: Keep the tool call in the message so OpenAI sees it before the return
+                            clean_parts.append(part)
+                        else:
+                            # Remove other tool calls (like search_tool) completely
+                            logger.info(f"Removing orphaned {tool_name} tool call {part.get('tool_call_id')}")
+                            # Don't add to clean_parts (effectively removing it)
+                    else:
+                        clean_parts.append(part)
+
+                # If message has no parts left after cleanup, mark for deletion
+                if not clean_parts:
+                    logger.info(f"Marking response message {message.id} for deletion - no valid parts after cleanup")
+                    messages_to_delete.append(message)
+                # If we removed any parts but still have some left, update the message
+                elif len(clean_parts) != len(message.parts):
+                    message.parts = clean_parts
+                    messages_to_update.append(message)
+
+        # Create synthetic ToolReturn messages for edit_document_tool orphans
+        if edit_tool_orphans:
+            logger.warning(
+                f"Found {len(edit_tool_orphans)} orphaned edit_document_tool calls in chat {chat_id}, "
+                f"creating synthetic returns"
+            )
+
+            for orphan in edit_tool_orphans:
+                tool_return = ToolReturnPart(
+                    tool_name=orphan["tool_name"],
+                    content="Generation was interrupted. Tool call did not complete.",
+                    tool_call_id=orphan["tool_call_id"],
+                )
+
+                synthetic_message = Message(
+                    id=uuid.uuid4(),
+                    kind="request",
+                    parts=[to_jsonable_dict(tool_return)],
+                    chat_id=chat_id,
+                )
+                session.add(synthetic_message)
+
+        # Delete messages with no valid parts
+        for message in messages_to_delete:
+            await session.delete(message)
+
+        # Commit all changes
+        if edit_tool_orphans or messages_to_update or messages_to_delete:
+            await session.commit()
+            logger.info(
+                f"Fixed orphaned tool calls: {len(edit_tool_orphans)} edit tool returns created, "
+                f"{len(messages_to_update)} messages cleaned, {len(messages_to_delete)} empty messages deleted"
+            )
+            return True
+
+        return False
+
+
 @router.post("/{chat_id}/send")
 async def send_message(
     chat_id: str,
@@ -228,6 +349,13 @@ async def send_message(
     async with get_db_session() as session:
         messages = await session.scalars(stmt)
         messages = messages.all()
+
+    messages_were_fixed = await _fix_orphaned_tool_calls(chat_id, messages)
+    # Re-fetch if fixes were applied
+    if messages_were_fixed:
+        async with get_db_session() as session:
+            messages = await session.scalars(stmt)
+            messages = messages.all()
 
     message_history = await chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)

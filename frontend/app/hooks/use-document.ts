@@ -256,8 +256,22 @@ export default function useDocument() {
       return
     }
 
+    // Capture the current tab ID at the time of edit to prevent race conditions
+    const editTabId = currentTab?.id
+    const editDocumentId = currentTab?.documentId
+
     timeoutRef.current = setTimeout(() => {
       try {
+        const { currentTab: nowCurrentTab } = useTabStore.getState()
+        if (nowCurrentTab?.id !== editTabId) {
+          console.log("Tab changed during auto-save delay, skipping save to prevent corruption")
+          return
+        }
+        if (nowCurrentTab?.documentId !== editDocumentId) {
+          console.log("Document ID changed during auto-save delay, skipping save to prevent corruption")
+          return
+        }
+
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
         if (contentJSONWithoutEdits) {
           const contentString = JSON.stringify(contentJSONWithoutEdits)
@@ -276,6 +290,10 @@ export default function useDocument() {
 
   function onEditorDestroy() {
     console.log("destroying editor")
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
     abortController.current.abort("editor destroyed")
     clearState()
     abortController.current = new AbortController()
