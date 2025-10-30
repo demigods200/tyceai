@@ -195,7 +195,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
-                  className="h-7 px-2 py-1 text-xs gap-1 text-gray-700 hover:text-gray-900 disabled:opacity-50"
+                  className="h-7 px-2 disabled:opacity-50"
                   onClick={applyEdit}
                   disabled={isStreaming || !edits || edits.length === 0}>
                   <IconPlayerPlay />
