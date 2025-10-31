@@ -136,12 +136,12 @@ export function PromptRow({
   onInsert?: (item: Prompt) => void
   onRename?: (item: Prompt, newTitle: string) => void
   onDelete?: (item: Prompt) => void
-  onSave?: (item: Prompt, patch: { title: string; content?: string; isGlobal?: boolean }) => void
+  onSave?: (item: Prompt, patch: { title: string; content?: string; isContext?: boolean }) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(item.title)
   const [content, setContent] = useState(item.content ?? "")
-  const [isGlobal, setIsGlobal] = useState(item.isGlobal ?? false)
+  const [isContext, setisContext] = useState(item.isContext ?? false)
   const titleRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -152,9 +152,9 @@ export function PromptRow({
     if (!editing) {
       setTitle(item.title)
       setContent(item.content ?? "")
-      setIsGlobal(item.isGlobal ?? false)
+      setisContext(item.isContext ?? false)
     }
-  }, [item.id, item.title, item.content, item.isGlobal])
+  }, [item.id, item.title, item.content, item.isContext])
 
   const handleDoubleClick = () => {
     if (loading || editing) return
@@ -170,7 +170,7 @@ export function PromptRow({
     e?.stopPropagation()
     setTitle(item.title)
     setContent(item.content ?? "")
-    setIsGlobal(item.isGlobal ?? false)
+    setisContext(item.isContext ?? false)
     setEditing(false)
   }
 
@@ -178,7 +178,7 @@ export function PromptRow({
     e?.stopPropagation()
     const trimmed = title.trim() || "Untitled"
     if (onSave) {
-      onSave(item, { title: trimmed, content, isGlobal })
+      onSave(item, { title: trimmed, content, isContext })
     }
     setEditing(false)
   }
@@ -206,7 +206,7 @@ export function PromptRow({
           <div className="flex flex-1 items-center gap-3 min-w-0 basis-0">
             <div className="h-7 w-7 mx-2 rounded-md flex flex-col items-center justify-center">
               <div className="text-md font-semibold h-4 mb-1">P</div>
-              {item.isGlobal && <div className="text-xs font-light text-neutral-500">Context</div>}
+              {item.isContext && <div className="text-xs font-light text-neutral-500">Context</div>}
             </div>
 
             <div className="min-w-0 flex-1">
@@ -233,8 +233,8 @@ export function PromptRow({
                         <span className="text-sm">Context</span>
                         <Checkbox
                           className="cursor-pointer data-[state=checked]:bg-primary"
-                          checked={isGlobal}
-                          onCheckedChange={(checked) => setIsGlobal(checked === true)}
+                          checked={isContext}
+                          onCheckedChange={(checked) => setisContext(checked === true)}
                           onClick={(e) => e.stopPropagation()}
                         />
                       </div>

@@ -7,7 +7,7 @@ import { toast } from "sonner"
 import PromptLibraryDialog from "./prompt-library-dialog"
 
 function promptCompare(a: Prompt, b: Prompt): number {
-  if (a.isGlobal !== b.isGlobal) return a.isGlobal ? -1 : 1
+  if (a.isContext !== b.isContext) return a.isContext ? -1 : 1
   return b.updatedAt < a.updatedAt ? -1 : 1
 }
 
@@ -37,7 +37,7 @@ export default function PromptLibrary({
   const items = useMemo(() => data ?? [], [data])
 
   const createMut = useMutation({
-    mutationFn: async () => createPrompt({ title: "New prompt", content: "", is_global: false }),
+    mutationFn: async () => createPrompt({ title: "New prompt", content: "", is_context: false }),
     onMutate: async () => {
       await queryClient.cancelQueries({ queryKey: qKey })
       const prev = (queryClient.getQueryData<Prompt[]>(qKey) ?? []) as Prompt[]
@@ -46,7 +46,7 @@ export default function PromptLibrary({
         id: `tmp-${crypto.randomUUID()}`,
         title: "New prompt",
         content: "",
-        isGlobal: false,
+        isContext: false,
         userId: "",
         createdAt: now,
         updatedAt: now,
@@ -66,8 +66,8 @@ export default function PromptLibrary({
   })
 
   const saveMut = useMutation({
-    mutationFn: ({ item, patch }: { item: Prompt; patch: { title?: string; content?: string; isGlobal?: boolean } }) =>
-      updatePrompt(item.id, { title: patch.title, content: patch.content, is_global: patch.isGlobal }),
+    mutationFn: ({ item, patch }: { item: Prompt; patch: { title?: string; content?: string; isContext?: boolean } }) =>
+      updatePrompt(item.id, { title: patch.title, content: patch.content, is_context: patch.isContext }),
     onMutate: async ({ item, patch }) => {
       await queryClient.cancelQueries({ queryKey: qKey })
       const prev = (queryClient.getQueryData<Prompt[]>(qKey) ?? []) as Prompt[]
@@ -76,7 +76,7 @@ export default function PromptLibrary({
         updatedAt: new Date().toISOString(),
         title: patch.title,
         content: patch.content,
-        isGlobal: patch.isGlobal,
+        isContext: patch.isContext,
       }
 
       const patched = prev.map((i) => (i.id === item.id ? { ...i, ...optimisticPatch } : i)).sort(promptCompare)

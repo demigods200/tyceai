@@ -23,7 +23,7 @@ def _to_response(prompt: Prompt) -> PromptResponse:
         id=str(prompt.id),
         title=prompt.title,
         content=prompt.content,
-        is_global=prompt.is_global,
+        is_context=prompt.is_context,
         user_id=str(prompt.user_id),
         created_at=prompt.created_at.isoformat(),
         updated_at=prompt.updated_at.isoformat(),
@@ -34,19 +34,19 @@ def _to_response(prompt: Prompt) -> PromptResponse:
 async def list_prompts(
     current_user: DBUser,
     session: DatabaseSession,
-    is_global: Annotated[bool | None, Query(description="Filter by global status")] = None,
+    is_context: Annotated[bool | None, Query(description="Filter by global status")] = None,
     q: Annotated[str | None, Query(description="Search query for title/content")] = None,
     limit: Annotated[int, Query(ge=1, le=500, description="Maximum number of prompts to return")] = 50,
     offset: Annotated[int | None, Query(description="Offset for pagination")] = None,
-    sort: Annotated[str, Query(description="Sort by updated or alpha")] = "updated",
+    sort: Annotated[str, Query(description="Sort by updated or title")] = "updated",
     order: Annotated[str, Query(description="Sort order")] = "desc",
 ):
     """List prompts for the current user with optional filtering, search, and pagination."""
     try:
         query_stmt = select(Prompt).where(Prompt.user_id == current_user.id)
 
-        if is_global is not None:
-            query_stmt = query_stmt.where(Prompt.is_global == is_global)
+        if is_context is not None:
+            query_stmt = query_stmt.where(Prompt.is_context == is_context)
 
         if q:
             search_term = f"%{q}%"
@@ -60,8 +60,8 @@ async def list_prompts(
         if offset is not None:
             query_stmt = query_stmt.offset(offset)
 
-        order_cols: list[UnaryExpression] = [Prompt.is_global.desc()]
-        if sort == "alpha":
+        order_cols: list[UnaryExpression] = [Prompt.is_context.desc()]
+        if sort == "title":
             if order == "asc":
                 order_cols.append(Prompt.title.asc())
             else:
@@ -104,7 +104,7 @@ async def create_prompt(
             user_id=current_user.id,
             title=request.title,
             content=request.content,
-            is_global=request.is_global,
+            is_context=request.is_context,
         )
 
         session.add(prompt)
@@ -166,8 +166,8 @@ async def update_prompt(
             prompt.title = request.title
         if request.content is not None:
             prompt.content = request.content
-        if request.is_global is not None:
-            prompt.is_global = request.is_global
+        if request.is_context is not None:
+            prompt.is_context = request.is_context
         prompt.updated_at = func.now()
 
         await session.commit()

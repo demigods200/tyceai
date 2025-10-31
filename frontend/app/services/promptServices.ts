@@ -3,9 +3,9 @@ import { toPrompt, type ListPromptsResponse, type PromptResponse } from "@/types
 import apiClient from "@/lib/ky"
 
 export async function listPrompts(params?: {
-  is_global?: boolean
+  is_context?: boolean
   q?: string
-  sort?: "updated" | "alpha"
+  sort?: "updated" | "title"
   order?: "asc" | "desc"
 }) {
   return await apiClient
@@ -16,7 +16,7 @@ export async function listPrompts(params?: {
     .then((data) => data.prompts.map((prompt) => toPrompt(prompt)))
 }
 
-export async function createPrompt(data: { title: string; content: string; is_global: boolean }) {
+export async function createPrompt(data: { title: string; content: string; is_context: boolean }) {
   const response = await apiClient.post("prompt", {
     json: data,
   })
@@ -28,7 +28,7 @@ export async function getPrompt(id: string) {
   return await response.json<PromptResponse>().then((data) => toPrompt(data))
 }
 
-export async function updatePrompt(id: string, data: { title?: string; content?: string; is_global?: boolean }) {
+export async function updatePrompt(id: string, data: { title?: string; content?: string; is_context?: boolean }) {
   const response = await apiClient.patch(`prompt/${id}`, {
     json: data,
   })

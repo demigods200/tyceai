@@ -27,7 +27,7 @@ from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
-from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -341,13 +341,13 @@ class ChatService:
     async def prepare_context_prompt(self) -> Optional[UserContent]:
         async with AsyncSessionLocal.begin() as session:
             prompts = await session.execute(
-                select(Prompt).where(Prompt.user_id == uuid.UUID(self.current_user.id), Prompt.is_global)
+                select(Prompt).where(Prompt.user_id == uuid.UUID(self.current_user.id), Prompt.is_context)
             )
             prompts = prompts.scalars().all()
             if not prompts:
                 return None
             complete_context = "\n".join(prompt.content for prompt in prompts)
-            return format_as_xml(complete_context, root_tag="additional_user_context")
+            return format_as_xml(complete_context, root_tag=CONTEXT_PROMPT)
 
     async def prepare_user_message(
         self,

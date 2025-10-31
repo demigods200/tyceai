@@ -308,5 +308,5 @@ class Prompt(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
 
     # True = auto-applied to every user message; False = manually inserted snippet
-    is_global: Mapped[bool] = mapped_column(nullable=False, default=False)
+    is_context: Mapped[bool] = mapped_column(nullable=False, default=False)
     __table_args__ = (Index("ix_prompt_user", "user_id"),)
