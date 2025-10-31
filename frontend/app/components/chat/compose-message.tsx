@@ -14,6 +14,7 @@ import {
   IconArrowUp,
   IconBook,
   IconBrandGoogleDrive,
+  IconChevronDown,
   IconCircleXFilled,
   IconEdit,
   IconFileTextSpark,
@@ -33,6 +34,7 @@ import TurndownService from "turndown"
 // @ts-expect-error types not available
 import * as gfmPlugin from "turndown-plugin-gfm"
 
+import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
@@ -44,9 +46,12 @@ import { cn } from "@/lib/utils"
 import FileTypeIcon from "../icons/file-type-icon"
 import IconMessageSparkle from "../icons/IconMessageSparkle"
 import { Button } from "../ui/button"
+import { Label } from "../ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
+import { Switch } from "../ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
+import type { LibraryItem } from "./prompt-library-dialog"
 import type { UserPromptProps } from "./pydantic-message/types"
 
 type Props = {
@@ -96,7 +101,7 @@ export default function ComposeMessage(props: Props) {
     searchParams.has("drive") ? "drive" : undefined,
   )
 
-  const { currentTab } = useTabStore((state) => state)
+  const { currentTab, autoApply, setAutoApply } = useTabStore((state) => state)
   const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
   const pageMode = searchParams.get("mode")
   const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
@@ -569,49 +574,87 @@ export default function ComposeMessage(props: Props) {
             </TooltipTrigger>
             <TooltipContent side="top">Search</TooltipContent>
           </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                id="generate-toggle"
-                variant="outline"
-                disabled={
-                  pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
-                }
-                className={cn(
-                  "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
-                  tools.includes("edit") &&
-                    virtualPath.endsWith(`.${TyceFile.Document}`) &&
-                    !currentTab?.readonly &&
-                    "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
-                )}
-                onClick={() => {
-                  if (!tools.includes("edit")) {
-                    setAddDocumentContext(true)
+          <div className="flex">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="sm"
+                  id="generate-toggle"
+                  variant="outline"
+                  disabled={
+                    pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
                   }
-                  setTools((old) => {
-                    if (mode === "manual") {
-                      setSearchPaths([])
-                      return old.includes("edit") ? [] : ["edit"]
+                  className={cn(
+                    "gap-1 max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    tools.includes("edit") &&
+                      virtualPath.endsWith(`.${TyceFile.Document}`) &&
+                      !currentTab?.readonly &&
+                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                  )}
+                  onClick={() => {
+                    if (!tools.includes("edit")) {
+                      setAddDocumentContext(true)
                     }
-                    // agent mode: toggle edit on/off
-                    return old.includes("edit") ? old.filter((m: AgentTool) => m !== "edit") : [...old, "edit"]
-                  })
-                  document.getElementById("rich-compose")?.focus()
-                }}>
-                <IconFileTextSpark />
-                <span>Generate</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Generate</TooltipContent>
-          </Tooltip>
+                    setTools((old) => {
+                      if (mode === "manual") {
+                        setSearchPaths([])
+                        return old.includes("edit") ? [] : ["edit"]
+                      }
+                      // agent mode: toggle edit on/off
+                      return old.includes("edit") ? old.filter((m: AgentTool) => m !== "edit") : [...old, "edit"]
+                    })
+                    document.getElementById("rich-compose")?.focus()
+                  }}>
+                  <IconFileTextSpark />
+                  <span>Generate</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">Generate</TooltipContent>
+            </Tooltip>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={
+                    pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
+                  }
+                  className={cn(
+                    "gap-1 max-h-max py-1.5 px-1 rounded-r-lg rounded-l-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-l-0 [&_svg]:size-5",
+                    tools.includes("edit") &&
+                      virtualPath.endsWith(`.${TyceFile.Document}`) &&
+                      !currentTab?.readonly &&
+                      "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
+                  )}>
+                  <IconChevronDown />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent side="top" className="w-36 p-3" align="start">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="auto-apply" className="text-sm font-normal cursor-pointer">
+                    Auto-apply
+                  </Label>
+                  <Switch id="auto-apply" checked={autoApply} onCheckedChange={setAutoApply} />
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </TooltipProvider>
-
+        <PromptToggle
+          className="ml-auto"
+          onInsert={(item: LibraryItem) => {
+            const content = item.content ?? ""
+            const html = marked(content, { async: false }) as string
+            const cleanHTML = DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP })
+            setMessage((prev) => prev + cleanHTML)
+            document.getElementById("rich-compose")?.focus()
+          }}
+        />
         <Button
           id="send-button"
           size="icon"
           variant="primary"
-          className="group size-8 ml-auto rounded-lg"
+          className="group size-8 rounded-lg"
           disabled={attachments.some((att) => att.status === "uploading") || (!props.isLoading && !message.trim())}
           onClick={() => {
             if (props.isLoading) {

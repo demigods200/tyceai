@@ -11,6 +11,8 @@ import { MentionExt } from "@/tiptap/extensions/Mention"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
 
+import { ALLOWED_URI_REGEXP } from "@/lib/constants"
+
 type Props = {
   value: string
   onValueChange: (value: string) => void
@@ -60,7 +62,8 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         }
         const markdown = event.clipboardData.getData("text/plain")
         const html = marked(markdown, { async: false })
-        const cleanHTML = DOMPurify.sanitize(html)
+
+        const cleanHTML = DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP })
         return view.pasteHTML(cleanHTML)
       },
       handleKeyDown(_view, event) {

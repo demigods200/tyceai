@@ -20,6 +20,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
 from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message
 from app.db.session import AsyncSessionLocal, get_db_session
@@ -47,9 +48,11 @@ class ChatService:
         "csv": "text/csv",
         "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "html": "text/html",
         "md": "text/markdown",
         "xls": "application/vnd.ms-excel",
+        "ppt": "application/vnd.ms-powerpoint",
         "mp3": "audio/mpeg",
         "wav": "audio/wav",
         "flac": "audio/flac",
@@ -374,11 +377,11 @@ class ChatService:
 
         if toolset_choice:
             tool_instructions = ""
-            for tool in toolset_choice:
-                if tool == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the 'edit_document_tool' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
+            for toolset in toolset_choice:
+                if toolset == "edit":
+                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
                 else:
-                    tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
+                    tool_instructions += f"You MUST use at least 1 call to the '{toolset}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
 
