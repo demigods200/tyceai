@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { Prompt } from "@/types/prompt"
-import {
-  IconDeviceFloppy,
-  IconDotsVertical,
-  IconEdit,
-  IconInfoCircle,
-  IconPlus,
-  IconSearch,
-  IconTrash,
-  IconX,
-} from "@tabler/icons-react"
+import { IconDotsVertical, IconEdit, IconInfoCircle, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -82,7 +73,7 @@ export default function PromptLibraryDialog({
                   placeholder="Search prompts"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0!"
+                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0! h-[37px]"
                 />
               </div>
               <Button
@@ -240,7 +231,7 @@ export function PromptRow({
                       </div>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p>Applies the prompt as context across all chats</p>
+                      <p>Applies the prompt to every message</p>
                     </TooltipContent>
                   </Tooltip>
                 </div>
@@ -311,14 +302,13 @@ export function PromptRow({
                 <Button
                   variant="outline"
                   size="sm"
-                  className="w-fit pl-2 pr-3 gap-1"
+                  className="w-fit px-4 gap-1"
                   onClick={(e) => {
                     e.stopPropagation()
                     handleCancel()
                   }}
                   title="Cancel"
                   tabIndex={editing ? 0 : -1}>
-                  <IconX className="h-4 w-4" />
                   Cancel
                 </Button>
 
@@ -332,7 +322,6 @@ export function PromptRow({
                   }}
                   title="Save (⌘/Ctrl+Enter)"
                   tabIndex={editing ? 0 : -1}>
-                  <IconDeviceFloppy className="h-4 w-4 mr-1" />
                   Save
                 </Button>
               </div>
