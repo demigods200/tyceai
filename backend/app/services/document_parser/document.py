@@ -1054,16 +1054,35 @@ class drawing(WordNSElement):
         vals = self.xpath(".//wp:extent/@cx", namespaces=namespaces)
         return emu_to_pixels(float(vals[0])) if vals else None
 
+    @property
+    def top(self):
+        vals = self.xpath(".//wp:positionV/wp:posOffset/text()", namespaces=namespaces)
+        return emu_to_pixels(float(vals[0])) if vals else None
+
+    @property
+    def left(self):
+        vals = self.xpath(".//wp:positionH/wp:posOffset/text()", namespaces=namespaces)
+        return emu_to_pixels(float(vals[0])) if vals else None
+
+    @property
+    def is_inline(self):
+        return bool(self.xpath("./wp:inline", namespaces=namespaces))
+
     @override
     def to_tiptap(self, context: "DocumentContext") -> Image | None:
         image = self.image.to_tiptap(context)
         if image:
+            if self.is_inline:
+                image.attrs.wrapStyle = "inline"
             image.attrs.marginTop = self.margin_top
             image.attrs.marginBottom = self.margin_bottom
             image.attrs.marginLeft = self.margin_left
             image.attrs.marginRight = self.margin_right
             image.attrs.height = self.height
             image.attrs.width = self.width
+            image.attrs.top = self.top
+            image.attrs.left = self.left
+        logger.warning(f"{image=}")
         return image
 
 

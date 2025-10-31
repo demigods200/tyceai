@@ -7,7 +7,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Toggle } from "@/components/ui/toggle"
 
 const BORDER_WIDTHS = [
-  { label: "0pt", value: 0 },
   { label: "0.5pt", value: 0.5 },
   { label: "0.75pt", value: 0.75 },
   { label: "1pt", value: 1 },
