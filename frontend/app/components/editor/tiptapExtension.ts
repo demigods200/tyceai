@@ -2,6 +2,7 @@ import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
+import CustomImage from "@/tiptap/extensions/CustomImage"
 import CustomTextAlign from "@/tiptap/extensions/CustomTextAlign"
 import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
@@ -20,7 +21,6 @@ import BulletList from "@tiptap/extension-bullet-list"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
-import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
 import ListItem from "@tiptap/extension-list-item"
 import OrderedList from "@tiptap/extension-ordered-list"
@@ -76,7 +76,7 @@ const tiptapExtensions = [
     defaultProtocol: "https",
     protocols: ["http", "https"],
   }),
-  Image.configure({
+  CustomImage.configure({
     inline: true,
     allowBase64: true,
   }),
@@ -133,7 +133,7 @@ export const readonlyExtension = [
   StarterKit,
   Underline,
   Link,
-  Image.configure({
+  CustomImage.configure({
     inline: true,
     allowBase64: true,
   }),

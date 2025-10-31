@@ -16,7 +16,7 @@ function formatHTML(element: Element, level = 0) {
   }
 
   const tag = element.tagName
-  const isSelfClosing = ["BR"].includes(element.tagName)
+  const isSelfClosing = ["BR", "IMG"].includes(element.tagName)
 
   if (isSelfClosing) {
     return `<${tag}/>`.toLowerCase()
