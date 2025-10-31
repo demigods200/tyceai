@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.sql.expression import UnaryExpression
 
 from app.db.models import Prompt
 from app.db.session import DatabaseSession
@@ -59,16 +60,19 @@ async def list_prompts(
         if offset is not None:
             query_stmt = query_stmt.offset(offset)
 
+        order_cols: list[UnaryExpression] = [Prompt.is_global.desc()]
         if sort == "alpha":
             if order == "asc":
-                query_stmt = query_stmt.order_by(Prompt.title.asc())
+                order_cols.append(Prompt.title.asc())
             else:
-                query_stmt = query_stmt.order_by(Prompt.title.desc())
+                order_cols.append(Prompt.title.desc())
         else:
             if order == "asc":
-                query_stmt = query_stmt.order_by(Prompt.updated_at.asc())
+                order_cols.append(Prompt.updated_at.asc())
             else:
-                query_stmt = query_stmt.order_by(Prompt.updated_at.desc())
+                order_cols.append(Prompt.updated_at.desc())
+
+        query_stmt = query_stmt.order_by(*order_cols)
 
         query_stmt = query_stmt.limit(limit + 1)
 

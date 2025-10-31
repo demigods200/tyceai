@@ -5,13 +5,11 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from textwrap import dedent
-from typing import Any, Callable
+from typing import Any, Callable, Literal, Optional
 
 import sentry_sdk
 from deprecation import deprecated
 from fastapi import HTTPException, UploadFile, status
-from gotrue import Literal
-from jinja2 import Template
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
@@ -21,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
 from app.config import settings
-from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message
+from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
@@ -338,6 +336,17 @@ class ChatService:
                 root_tag=CURRENT_DOCUMENT,
             )
 
+    async def prepare_context_prompt(self) -> Optional[UserContent]:
+        async with AsyncSessionLocal.begin() as session:
+            prompts = await session.execute(
+                select(Prompt).where(Prompt.user_id == uuid.UUID(self.current_user.id), Prompt.is_global)
+            )
+            prompts = prompts.scalars().all()
+            if not prompts:
+                return None
+            complete_context = "\n".join(prompt.content for prompt in prompts)
+            return format_as_xml(complete_context, root_tag="additional_user_context")
+
     async def prepare_user_message(
         self,
         chat_request: UserMessage,
@@ -349,6 +358,9 @@ class ChatService:
 
         if context:
             user_contents.append(context)
+        user_context = await self.prepare_context_prompt()
+        if user_context:
+            user_contents.append(user_context)
         attachments = [document.document_id for document in chat_request.attachments]
         if attachments:
             async with AsyncSessionLocal.begin() as session:

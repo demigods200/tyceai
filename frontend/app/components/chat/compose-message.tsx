@@ -9,6 +9,7 @@ import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
 import { useTabStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
+import type { Prompt } from "@/types/prompt"
 import {
   IconArrowForward,
   IconArrowUp,
@@ -48,7 +49,6 @@ import { Button } from "../ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
-import type { LibraryItem } from "./prompt-library-dialog"
 import type { UserPromptProps } from "./pydantic-message/types"
 
 type Props = {
@@ -610,7 +610,7 @@ export default function ComposeMessage(props: Props) {
         </TooltipProvider>
         <PromptToggle
           className="ml-auto"
-          onInsert={(item: LibraryItem) => {
+          onInsert={(item: Prompt) => {
             const content = item.content ?? ""
             const html = marked(content, { async: false }) as string
             const cleanHTML = DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP })
