@@ -3,13 +3,15 @@ import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
 import type { Edit } from "@/tiptap/extensions/AIChanges"
 import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
-import { IconCopy, IconEditCircle, IconLoader2, IconSelector } from "@tabler/icons-react"
+import { IconCopy, IconEditCircle, IconPlayerPlay, IconSelector } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 import { useSearchParams } from "react-router"
+import { toast } from "sonner"
 
 import EditorPreview from "@/components/editor/editor-preview"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { waitForDocument } from "@/lib/tiptap"
 import type { CommonProps, ToolReturnPart } from "../types"
 
@@ -62,6 +64,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { currentTab } = useTabStore()
   const [searchParams] = useSearchParams()
   const mode = searchParams.get("mode")
+  const isStreaming = props.isLast && props.isLoading
   const {
     document_id,
     document_path,
@@ -114,6 +117,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
 
       if (invalidEdits.length > 0) {
         console.error(`Cannot find nodes with ids: ${invalidEdits.join(", ")}`)
+        toast.error(`${invalidEdits.length} edits could not be applied`)
       }
 
       // Sort valid edits by position (highest first) to prevent position invalidation
@@ -127,6 +131,34 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       editor.commands.disableTrackChanges()
     } catch (error) {
       console.error("Failed to apply edit:", error)
+    }
+  }
+
+  async function copyAllEdits() {
+    try {
+      if (!edits || edits.length === 0) {
+        console.warn("No edits to copy")
+        return
+      }
+
+      const allContent = edits
+        .filter((edit) => edit.content && (edit.operation === "insert_after" || edit.operation === "replace"))
+        .map((edit) => edit.content)
+        .join("")
+
+      if (!allContent) {
+        toast.error("No content to copy")
+        return
+      }
+
+      const clipboardItem = new ClipboardItem({
+        "text/html": new Blob([allContent], { type: "text/html" }),
+      })
+      await navigator.clipboard.write([clipboardItem])
+      toast.success("Copied to clipboard")
+    } catch (error) {
+      console.error("Failed to copy:", error)
+      toast.error("Failed to copy to clipboard")
     }
   }
 
@@ -157,21 +189,38 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
             </>
           )}
         </span>
-        <div>
-          {/* {newContent && (
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-8 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto transition-opacity"
-              onClick={async () => {
-                const clipboardItem = new ClipboardItem({
-                  "text/html": new Blob([newContent], { type: "text/html" }),
-                })
-                await navigator.clipboard.write([clipboardItem])
-              }}>
-              <IconCopy />
-            </Button>
-          )} */}
+        <div className="flex ml-3 gap-1 items-center">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="h-7 px-2 disabled:opacity-50"
+                  onClick={applyEdit}
+                  disabled={isStreaming || !edits || edits.length === 0}>
+                  <IconPlayerPlay />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Apply edits</p>
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="size-8"
+                  onClick={copyAllEdits}
+                  disabled={!edits || edits.length === 0}>
+                  <IconCopy className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Copy edits</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
           <CollapsibleTrigger asChild>
             <Button size="icon" variant="ghost" className="size-8">
               <IconSelector />
@@ -181,20 +230,15 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       </div>
       <CollapsibleContent className="flex flex-col text-sm text-gray-500 overflow-hidden data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
         {edits && edits.length > 0 ? (
-          <>
-            <div className="space-y-2 my-2">
-              {edits.map((edit, index) => (
-                <div key={index} className="w-full group relative rounded-2xl">
-                  <RenderedContent edit={edit} />
-                </div>
-              ))}
-            </div>
-            <Button className="self-end" variant="primary" size="sm" onClick={applyEdit}>
-              Apply
-            </Button>
-          </>
+          <div className="space-y-2 my-2">
+            {edits.map((edit, index) => (
+              <div key={index} className="w-full group relative rounded-2xl">
+                <RenderedContent edit={edit} />
+              </div>
+            ))}
+          </div>
         ) : (
-          <p className="text-sm text-gray-500 p-2">No edits available for this message.</p>
+          <p className="text-sm text-gray-500 p-2">Edits were not generated for this message.</p>
         )}
       </CollapsibleContent>
     </Collapsible>
