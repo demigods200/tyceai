@@ -52,7 +52,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 </div>
     `
     map += "</current-document-content>"
-    map += `${CURRENT_DOCUMENT}`
+    map += `</${CURRENT_DOCUMENT.slice(1, -1)}>`
     return map
   }
 
