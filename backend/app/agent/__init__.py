@@ -114,7 +114,6 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Use real HTML lists (<ol>, <ul>) instead of fake lists like "1. Item 1" or "i. Item 1"
             - ALWAYS wrap text in appropriate tags (never generate raw text)
             - DO NOT summarize content from {CURRENT_DOCUMENT} or {ATTACHMENT} documents
-            - When filling templates, include ALL content without omissions
             - When filling '{TEMPLATE_DOCUMENT}'s, include ALL content without omissions, preserving ALL formatting including empty lines.
             - DO NOT edit paragraphs that has images because image data urls are really long and fill up the context instantly
             - DO NOT generate similar responses from message history. If the user repeats their request, generate fresh content
