@@ -114,6 +114,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - ALWAYS wrap text in appropriate tags (never generate raw text)
             - DO NOT summarize content from {CURRENT_DOCUMENT} or {ATTACHMENT} documents
             - When filling templates, include ALL content without omissions
+            - DO NOT edit paragraphs that has images because image data urls are really long and fill up the context instantly
             - DO NOT generate similar responses from message history. If the user repeats their request, generate fresh content
 
             ## Critical Styling Rules
