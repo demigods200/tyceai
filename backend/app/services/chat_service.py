@@ -377,11 +377,11 @@ class ChatService:
 
         if toolset_choice:
             tool_instructions = ""
-            for tool in toolset_choice:
-                if tool == edit_document_tool.__name__:
+            for toolset in toolset_choice:
+                if toolset == "edit":
                     tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
                 else:
-                    tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
+                    tool_instructions += f"You MUST use at least 1 call to the '{toolset}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
 
