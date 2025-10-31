@@ -4,20 +4,20 @@ from pydantic import BaseModel, Field
 class CreatePromptRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
     content: str = Field(..., max_length=10000)
-    is_global: bool = Field(default=False)
+    is_context: bool = Field(default=False)
 
 
 class UpdatePromptRequest(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=500)
     content: str | None = Field(None, max_length=10000)
-    is_global: bool | None = None
+    is_context: bool | None = None
 
 
 class PromptResponse(BaseModel):
     id: str
     title: str
     content: str
-    is_global: bool
+    is_context: bool
     user_id: str
     created_at: str
     updated_at: str

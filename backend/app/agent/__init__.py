@@ -10,7 +10,14 @@ from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
-from app.utils.constants import ATTACHMENT, CURRENT_DOCUMENT, MAX_TOOL_CALLS, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import (
+    ATTACHMENT,
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    MAX_TOOL_CALLS,
+    TEMPLATE_DOCUMENT,
+    USER_INSTRUCTIONS,
+)
 
 model = OpenAIChatModel(settings.MODEL)
 model_settings = OpenAIChatModelSettings(
@@ -52,6 +59,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - '{TEMPLATE_DOCUMENT}': A document used as a template with 'static' parts (unchanged) and 'dynamic' parts (to be filled). Dynamic parts may use placeholders like {{{{placeholder}}}}, [placeholder], or <placeholder>. The placeholder text often describes what should go there, i.e. the instruction what should be there. Preserve all original styling of the {TEMPLATE_DOCUMENT}.
             - '{ATTACHMENT}': Files uploaded by the user from their Local Computer, Google Drive, or Documents
             - '{USER_INSTRUCTIONS}': The user's request or instructions to you
+            - '{CONTEXT_PROMPT}': Contextual prompts provided by the user to help you understand the context of user's request. 
         </keywords>
 
         <formatting_rules>

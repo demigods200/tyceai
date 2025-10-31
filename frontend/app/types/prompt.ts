@@ -2,7 +2,7 @@ export type Prompt = {
   id: string
   title: string
   content: string
-  isGlobal: boolean
+  isContext: boolean
   userId: string
   createdAt: string
   updatedAt: string
@@ -17,7 +17,7 @@ export type PromptResponse = {
   id: string
   title: string
   content: string
-  is_global: boolean
+  is_context: boolean
   user_id: string
   created_at: string
   updated_at: string
@@ -28,7 +28,7 @@ export function toPrompt(response: PromptResponse): Prompt {
     id: response.id,
     title: response.title,
     content: response.content,
-    isGlobal: response.is_global,
+    isContext: response.is_context,
     userId: response.user_id,
     createdAt: response.created_at,
     updatedAt: response.updated_at,

@@ -1,28 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { IconDeviceFloppy, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react"
-import dayjs from "dayjs"
+import type { Prompt } from "@/types/prompt"
+import { IconDotsVertical, IconEdit, IconInfoCircle, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Separator } from "@/components/ui/separator"
+import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { Textarea } from "../ui/textarea"
-
-export type LibraryMode = "snippets" | "styles"
-
-export type LibraryItem = {
-  id: string
-  title: string
-  content?: string
-  updatedAt: string
-}
 
 export default function PromptLibraryDialog({
-  mode,
   open,
   onOpenChange,
   items,
@@ -32,17 +22,18 @@ export default function PromptLibraryDialog({
   onCreate,
   onRename,
   onDelete,
+  isItemLoading,
 }: {
-  mode: LibraryMode
   open: boolean
   onOpenChange: (open: boolean) => void
-  items: LibraryItem[]
+  items: Prompt[]
   loading?: boolean
-  onInsert?: (item: LibraryItem) => void
-  onSave?: (item: LibraryItem, { title, content }: { title: string; content?: string }) => void
+  onInsert?: (item: Prompt) => void
+  onSave?: (item: Prompt, { title, content }: { title: string; content?: string }) => void
   onCreate?: () => void
-  onRename?: (item: LibraryItem, newTitle: string) => void
-  onDelete?: (item: LibraryItem) => void
+  onRename?: (item: Prompt, newTitle: string) => void
+  onDelete?: (item: Prompt) => void
+  isItemLoading?: (itemId: string) => boolean
 }) {
   const [q, setQ] = useState("")
 
@@ -53,72 +44,59 @@ export default function PromptLibraryDialog({
       (i) => i.title.toLowerCase().includes(query) || (i.content?.toLowerCase().includes(query) ?? false),
     )
   }, [items, q])
-
-  const title = mode === "snippets" ? "Prompt Library" : "Styles"
-  const subtitle =
-    mode === "snippets"
-      ? "Manage and select your frequently used prompts."
-      : "Manage styles that auto-apply to your messages."
-
   const showSkeletons = loading && items.length === 0
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <TooltipProvider>
-        <DialogContent className="max-w-xl p-0 sm:max-h-[85vh]" aria-busy={loading}>
-          <DialogHeader className="px-6 pt-6">
+        <DialogContent
+          className="max-w-xl p-0 sm:max-h-[85vh] [container-type:inline-size]"
+          aria-busy={loading}
+          aria-describedby={undefined}>
+          <DialogHeader className="px-4">
             <div className="flex items-center justify-between">
               <div>
-                <DialogTitle className="text-2xl">{title}</DialogTitle>
-                <DialogDescription>{subtitle}</DialogDescription>
+                <DialogTitle className="text-2xl">Prompts</DialogTitle>
               </div>
             </div>
           </DialogHeader>
 
           <div className="px-6 pb-6 space-y-4 overflow-hidden">
-            <div className="flex flex-col justify-between gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-fit pl-2 gap-0 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
-                onClick={onCreate}
-                disabled={loading}>
-                <IconPlus className="h-4 w-4 mr-2" />
-                {mode === "snippets" ? "Prompt" : "Style"}
-              </Button>
-
-              <div className="relative w-64">
+            <div className="text-sm text-neutral-500">Manage and select your frequently used prompts.</div>
+            <div className="flex flex-row justify-between gap-2">
+              <div className="relative w-full mr-4">
                 <IconSearch
                   color="gray"
                   className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
                 />
                 <Input
-                  placeholder={mode === "snippets" ? "Search prompts" : "Search styles"}
+                  placeholder="Search prompts"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0!"
+                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0! h-[37px]"
                 />
               </div>
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-fit pl-2 pr-4 gap-0 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
+                onClick={onCreate}
+                disabled={loading}>
+                <IconPlus className="h-4 w-4 mr-2" />
+                New
+              </Button>
             </div>
 
-            <Separator />
-
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] px-8 text-sm font-medium text-muted-foreground">
-              <div>Name</div>
-              <div className="text-right pr-2">Last Updated</div>
-            </div>
-
-            <ScrollArea className="h-[60vh] md:h-[420px] pr-2 min-h-32">
-              <ul className="px-2 pb-2">
+            <ScrollArea className="h-[60vh] md:h-[420px] min-h-32">
+              <ul className="pb-2 w-[calc(100cqw_-_3rem)] max-w-none min-w-0">
                 {showSkeletons ? (
                   <SkeletonList rows={6} />
                 ) : filtered.length > 0 ? (
                   filtered.map((item) => (
                     <PromptRow
                       key={item.id}
-                      mode={mode}
                       item={item}
-                      loading={loading}
+                      loading={isItemLoading ? isItemLoading(item.id) : false}
                       onSave={onSave}
                       onInsert={onInsert}
                       onRename={onRename}
@@ -126,20 +104,17 @@ export default function PromptLibraryDialog({
                     />
                   ))
                 ) : (
-                  <div className="text-sm text-muted-foreground py-12 text-center">
-                    No {mode === "snippets" ? "prompts" : "styles"} found
-                  </div>
+                  <div className="text-sm text-muted-foreground py-12 text-center">No prompts found</div>
                 )}
               </ul>
             </ScrollArea>
           </div>
-        </DialogContent>{" "}
+        </DialogContent>
       </TooltipProvider>
     </Dialog>
   )
 }
 export function PromptRow({
-  mode,
   item,
   loading,
   onInsert,
@@ -147,19 +122,17 @@ export function PromptRow({
   onDelete,
   onSave,
 }: {
-  mode: LibraryMode
-  item: LibraryItem
+  item: Prompt
   loading?: boolean
-  onInsert?: (item: LibraryItem) => void
-  onRename?: (item: LibraryItem, newTitle: string) => void
-  onDelete?: (item: LibraryItem) => void
-  onSave?: (item: LibraryItem, patch: { title: string; content?: string }) => void
+  onInsert?: (item: Prompt) => void
+  onRename?: (item: Prompt, newTitle: string) => void
+  onDelete?: (item: Prompt) => void
+  onSave?: (item: Prompt, patch: { title: string; content?: string; isContext?: boolean }) => void
 }) {
-  const date = dayjs().to(dayjs.utc(dayjs.utc(item.updatedAt).toISOString()).toISOString())
-
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(item.title)
   const [content, setContent] = useState(item.content ?? "")
+  const [isContext, setisContext] = useState(item.isContext ?? false)
   const titleRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -170,10 +143,16 @@ export function PromptRow({
     if (!editing) {
       setTitle(item.title)
       setContent(item.content ?? "")
+      setisContext(item.isContext ?? false)
     }
-  }, [item.id, item.title, item.content])
+  }, [item.id, item.title, item.content, item.isContext])
 
-  const handleRowClick = () => {
+  const handleDoubleClick = () => {
+    if (loading || editing) return
+    onInsert?.(item)
+  }
+
+  const handleEdit = () => {
     if (loading) return
     setEditing(true)
   }
@@ -182,6 +161,7 @@ export function PromptRow({
     e?.stopPropagation()
     setTitle(item.title)
     setContent(item.content ?? "")
+    setisContext(item.isContext ?? false)
     setEditing(false)
   }
 
@@ -189,9 +169,7 @@ export function PromptRow({
     e?.stopPropagation()
     const trimmed = title.trim() || "Untitled"
     if (onSave) {
-      onSave(item, { title: trimmed, content })
-    } else {
-      onRename?.(item, trimmed)
+      onSave(item, { title: trimmed, content, isContext })
     }
     setEditing(false)
   }
@@ -204,72 +182,97 @@ export function PromptRow({
   return (
     <li className="mb-2">
       <div
-        onClick={handleRowClick}
+        onDoubleClick={handleDoubleClick}
         className={cn(
-          "rounded-xl border px-3 py-3",
+          "rounded-xl border px-3 py-3 cursor-pointer",
           "hover:bg-accent/40",
           "transition-[box-shadow,background-color] duration-200 ease-out",
-          !editing && "cursor-pointer",
           editing && "bg-accent/30 shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]",
           loading && "opacity-70 pointer-events-none",
         )}
         role="button"
         tabIndex={0}
-        aria-expanded={editing}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !editing) setEditing(true)
-        }}>
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 w-full min-w-0">
-            <div
-              className="h-7 w-7 rounded-md border flex items-center justify-center text-xs font-semibold"
-              onClick={(e) => {
-                e.stopPropagation()
-                setEditing((prev) => !prev)
-              }}>
-              P
+        aria-expanded={editing}>
+        <div className="flex items-center gap-3">
+          <div className="flex flex-1 items-center gap-3 min-w-0 basis-0">
+            <div className="h-7 w-7 mx-2 rounded-md flex flex-col items-center justify-center">
+              <div className="text-md font-semibold h-4 mb-1">P</div>
+              {item.isContext && <div className="text-xs font-light text-neutral-500">Context</div>}
             </div>
 
             <div className="min-w-0 flex-1">
               {!editing ? (
-                <div className="truncate font-medium">{title}</div>
+                <div>
+                  <div className="truncate font-medium">{title}</div>
+                  <div className="truncate text-xs font-light text-subtitle">{content}</div>
+                </div>
               ) : (
-                <Input
-                  ref={titleRef}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder="Title"
-                  className="h-8 focus:ring-0! focus:ring-offset-0!"
-                />
+                <div className="flex flex-row gap-2">
+                  <Input
+                    ref={titleRef}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    onClick={(e) => e.stopPropagation()}
+                    placeholder="Title"
+                    className="h-8 bg-[#F6F6F8] font-medium border-none focus:ring-0! focus:ring-offset-0!"
+                  />
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <div className="flex items-center gap-2 cursor-auto">
+                        <IconInfoCircle className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">Context</span>
+                        <Checkbox
+                          className="cursor-pointer data-[state=checked]:bg-primary"
+                          checked={isContext}
+                          onCheckedChange={(checked) => setisContext(checked === true)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Applies the prompt to every message</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
               )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Badge variant="secondary" className="text-xs">
-              {date}
-            </Badge>
-
-            {mode === "snippets" && (
-              <Tooltip>
-                <TooltipTrigger asChild>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                {!editing && (
                   <Button
                     size="icon"
-                    variant="outline"
-                    className="w-fit h-fit p-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onInsert?.(item)
-                    }}
-                    disabled={loading}>
-                    Use
+                    variant="ghost"
+                    className="h-8 w-8"
+                    disabled={loading}
+                    onClick={(e) => e.stopPropagation()}>
+                    <IconDotsVertical className="h-4 w-4" />
                   </Button>
-                </TooltipTrigger>
-                <TooltipContent side="top">Add to Chat</TooltipContent>
-              </Tooltip>
-            )}
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    handleEdit()
+                  }}>
+                  <IconEdit />
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDelete?.(item)
+                  }}
+                  className="text-destructive focus:text-destructive hover:text-red-600 text-red-600">
+                  <IconTrash />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
@@ -284,44 +287,28 @@ export function PromptRow({
               "transition-all duration-200 ease-in-out",
               editing ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-1 pointer-events-none",
             )}>
-            <div className="mt-3 pl-10">
-              {mode === "snippets" && (
-                <Textarea
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder="Write or paste the snippet content…"
-                  className="min-h-[120px] resize-vertical focus-visible:outline-none focus-visible:ring-0"
-                  tabIndex={editing ? 0 : -1}
-                />
-              )}
+            <div className="mt-3 pl-14">
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                onKeyDown={handleKeyDown}
+                onClick={(e) => e.stopPropagation()}
+                placeholder="Write or paste the snippet content…"
+                className="min-h-64 bg-[#F6F6F8] border-none resize-vertical focus-visible:outline-none focus-visible:ring-0"
+                tabIndex={editing ? 0 : -1}
+              />
 
               <div className="mt-2 flex items-center justify-end gap-2">
                 <Button
-                  variant="destructive"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelete?.(item)
-                  }}
-                  title="Delete"
-                  tabIndex={editing ? 0 : -1}>
-                  <IconTrash className="h-4 w-4" />
-                </Button>
-
-                <Button
                   variant="outline"
                   size="sm"
-                  className="w-fit pl-2 pr-3 gap-1"
+                  className="w-fit px-4 gap-1"
                   onClick={(e) => {
                     e.stopPropagation()
                     handleCancel()
                   }}
                   title="Cancel"
                   tabIndex={editing ? 0 : -1}>
-                  <IconX className="h-4 w-4" />
                   Cancel
                 </Button>
 
@@ -335,7 +322,6 @@ export function PromptRow({
                   }}
                   title="Save (⌘/Ctrl+Enter)"
                   tabIndex={editing ? 0 : -1}>
-                  <IconDeviceFloppy className="h-4 w-4 mr-1" />
                   Save
                 </Button>
               </div>
