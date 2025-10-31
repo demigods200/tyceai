@@ -61,7 +61,7 @@ function RenderedContent({ edit }: { edit: Edit }) {
 
 export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { openTab } = useWorkspace()
-  const { currentTab } = useTabStore()
+  const { currentTab, autoApply } = useTabStore()
   const [searchParams] = useSearchParams()
   const mode = searchParams.get("mode")
   const isStreaming = props.isLast && props.isLoading
@@ -164,7 +164,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
 
   useMessageStream({
     ...props,
-    onStreamEnd: applyEdit,
+    onStreamEnd: autoApply ? applyEdit : undefined,
   })
 
   const fileName = document_path?.split("/").at(-1)

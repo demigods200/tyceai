@@ -15,6 +15,7 @@ export type TabState = {
   currentTab: Tab | undefined
   currentChatId: string | null
   currentMode: WorkspaceMode
+  autoApply: boolean
 }
 
 export type TabActions = {
@@ -23,6 +24,7 @@ export type TabActions = {
   setDocumentMeta: (documentId: string | undefined, metadata: DocumentMetadata | undefined) => void
   setCurrentChatId: (chatId: string | null) => void
   setCurrentMode: (mode: WorkspaceMode) => void
+  setAutoApply: (autoApply: boolean) => void
 }
 
 export type TabStore = TabState & TabActions
@@ -32,6 +34,7 @@ const defaultState: TabState = {
   currentTab: undefined,
   currentChatId: null,
   currentMode: null,
+  autoApply: typeof window !== "undefined" ? localStorage.getItem("autoApply") !== "false" : true,
 }
 
 export const useTabStore = create<TabStore>((set) => ({
@@ -62,4 +65,10 @@ export const useTabStore = create<TabStore>((set) => ({
     }),
   setCurrentChatId: (chatId: string | null) => set(() => ({ currentChatId: chatId })),
   setCurrentMode: (mode: WorkspaceMode) => set(() => ({ currentMode: mode })),
+  setAutoApply: (autoApply: boolean) => {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("autoApply", String(autoApply))
+    }
+    return set(() => ({ autoApply }))
+  },
 }))
