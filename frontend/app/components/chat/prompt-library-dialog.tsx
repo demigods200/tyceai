@@ -56,7 +56,10 @@ export default function PromptLibraryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl p-0 sm:max-h-[85vh] [container-type:inline-size]" aria-busy={loading}>
+      <DialogContent
+        className="max-w-xl p-0 sm:max-h-[85vh] [container-type:inline-size]"
+        aria-busy={loading}
+        aria-describedby={undefined}>
         <DialogHeader className="px-4 pt-6">
           <div className="flex items-center justify-between">
             <div>
@@ -187,7 +190,7 @@ export function PromptRow({
       <div
         onDoubleClick={handleDoubleClick}
         className={cn(
-          "rounded-xl border px-3 py-3",
+          "rounded-xl border px-3 py-3 cursor-pointer",
           "hover:bg-accent/40",
           "transition-[box-shadow,background-color] duration-200 ease-out",
           editing && "bg-accent/30 shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]",
