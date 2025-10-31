@@ -115,7 +115,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - ALWAYS wrap text in appropriate tags (never generate raw text)
             - DO NOT summarize content from {CURRENT_DOCUMENT} or {ATTACHMENT} documents
             - When filling '{TEMPLATE_DOCUMENT}'s, include ALL content without omissions, preserving ALL formatting including empty lines.
-            - DO NOT edit paragraphs that has images because image data urls are really long and fill up the context instantly
+            - <img> tags do not contain src content because it's too long, but the actual image is there in the document. Generally avoid editing <img> tags and try to keep them in place where they are, unless user overrides this instruction.
             - DO NOT generate similar responses from message history. If the user repeats their request, generate fresh content
 
             ## Critical Styling Rules
