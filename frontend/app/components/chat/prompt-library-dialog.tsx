@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 export default function PromptLibraryDialog({
@@ -56,67 +57,69 @@ export default function PromptLibraryDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        className="max-w-xl p-0 sm:max-h-[85vh] [container-type:inline-size]"
-        aria-busy={loading}
-        aria-describedby={undefined}>
-        <DialogHeader className="px-4 pt-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <DialogTitle className="text-2xl">Prompts</DialogTitle>
+      <TooltipProvider>
+        <DialogContent
+          className="max-w-xl p-0 sm:max-h-[85vh] [container-type:inline-size]"
+          aria-busy={loading}
+          aria-describedby={undefined}>
+          <DialogHeader className="px-4 pt-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="text-2xl">Prompts</DialogTitle>
+              </div>
             </div>
-          </div>
-        </DialogHeader>
+          </DialogHeader>
 
-        <div className="px-6 pb-6 space-y-4 overflow-hidden">
-          <div className="text-sm text-neutral-500">Manage and select your frequently used prompts.</div>
-          <div className="flex flex-row justify-between gap-2">
-            <div className="relative w-full mr-4">
-              <IconSearch
-                color="gray"
-                className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-              />
-              <Input
-                placeholder="Search prompts"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0!"
-              />
+          <div className="px-6 pb-6 space-y-4 overflow-hidden">
+            <div className="text-sm text-neutral-500">Manage and select your frequently used prompts.</div>
+            <div className="flex flex-row justify-between gap-2">
+              <div className="relative w-full mr-4">
+                <IconSearch
+                  color="gray"
+                  className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                />
+                <Input
+                  placeholder="Search prompts"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0!"
+                />
+              </div>
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-fit pl-2 pr-4 gap-0 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
+                onClick={onCreate}
+                disabled={loading}>
+                <IconPlus className="h-4 w-4 mr-2" />
+                New
+              </Button>
             </div>
-            <Button
-              variant="primary"
-              size="sm"
-              className="w-fit pl-2 pr-4 gap-0 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
-              onClick={onCreate}
-              disabled={loading}>
-              <IconPlus className="h-4 w-4 mr-2" />
-              New
-            </Button>
-          </div>
 
-          <ScrollArea className="h-[60vh] md:h-[420px] min-h-32">
-            <ul className="pb-2 w-[calc(100cqw_-_3rem)] max-w-none min-w-0">
-              {showSkeletons ? (
-                <SkeletonList rows={6} />
-              ) : filtered.length > 0 ? (
-                filtered.map((item) => (
-                  <PromptRow
-                    key={item.id}
-                    item={item}
-                    loading={isItemLoading ? isItemLoading(item.id) : false}
-                    onSave={onSave}
-                    onInsert={onInsert}
-                    onRename={onRename}
-                    onDelete={onDelete}
-                  />
-                ))
-              ) : (
-                <div className="text-sm text-muted-foreground py-12 text-center">No prompts found</div>
-              )}
-            </ul>
-          </ScrollArea>
-        </div>
-      </DialogContent>
+            <ScrollArea className="h-[60vh] md:h-[420px] min-h-32">
+              <ul className="pb-2 w-[calc(100cqw_-_3rem)] max-w-none min-w-0">
+                {showSkeletons ? (
+                  <SkeletonList rows={6} />
+                ) : filtered.length > 0 ? (
+                  filtered.map((item) => (
+                    <PromptRow
+                      key={item.id}
+                      item={item}
+                      loading={isItemLoading ? isItemLoading(item.id) : false}
+                      onSave={onSave}
+                      onInsert={onInsert}
+                      onRename={onRename}
+                      onDelete={onDelete}
+                    />
+                  ))
+                ) : (
+                  <div className="text-sm text-muted-foreground py-12 text-center">No prompts found</div>
+                )}
+              </ul>
+            </ScrollArea>
+          </div>
+        </DialogContent>
+      </TooltipProvider>
     </Dialog>
   )
 }
@@ -223,15 +226,23 @@ export function PromptRow({
                     placeholder="Title"
                     className="h-8 bg-[#F6F6F8] font-medium border-none focus:ring-0! focus:ring-offset-0!"
                   />
-                  <div className="flex items-center gap-2">
-                    <IconInfoCircle className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">Context</span>
-                    <Checkbox
-                      checked={isGlobal}
-                      onCheckedChange={(checked) => setIsGlobal(checked === true)}
-                      onClick={(e) => e.stopPropagation()}
-                    />
-                  </div>
+                  <Tooltip delayDuration={0}>
+                    <TooltipTrigger asChild>
+                      <div className="flex items-center gap-2 cursor-auto">
+                        <IconInfoCircle className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm">Context</span>
+                        <Checkbox
+                          className="cursor-pointer data-[state=checked]:bg-primary"
+                          checked={isGlobal}
+                          onCheckedChange={(checked) => setIsGlobal(checked === true)}
+                          onClick={(e) => e.stopPropagation()}
+                        />
+                      </div>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Applies the prompt as context across all chats</p>
+                    </TooltipContent>
+                  </Tooltip>
                 </div>
               )}
             </div>
