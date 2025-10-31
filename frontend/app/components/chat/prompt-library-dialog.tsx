@@ -62,7 +62,7 @@ export default function PromptLibraryDialog({
           className="max-w-xl p-0 sm:max-h-[85vh] [container-type:inline-size]"
           aria-busy={loading}
           aria-describedby={undefined}>
-          <DialogHeader className="px-4 pt-6">
+          <DialogHeader className="px-4">
             <div className="flex items-center justify-between">
               <div>
                 <DialogTitle className="text-2xl">Prompts</DialogTitle>
@@ -213,7 +213,7 @@ export function PromptRow({
               {!editing ? (
                 <div>
                   <div className="truncate font-medium">{title}</div>
-                  <div className="truncate text-xs font-light text-neutral-500">{content}</div>
+                  <div className="truncate text-xs font-light text-subtitle">{content}</div>
                 </div>
               ) : (
                 <div className="flex flex-row gap-2">
