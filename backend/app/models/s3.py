@@ -39,7 +39,6 @@ class S3Folder(str, Enum):
         extensions = {
             cls.ATTACHMENTS_ORIGINAL: [
                 "pdf",
-                "doc",
                 "docx",
                 "xls",
                 "xlsx",
@@ -52,7 +51,6 @@ class S3Folder(str, Enum):
             cls.ATTACHMENTS_EXTRACTED: ["md"],
             cls.DOCUMENTS: [
                 "pdf",
-                "doc",
                 "docx",
                 "xls",
                 "xlsx",
@@ -65,7 +63,6 @@ class S3Folder(str, Enum):
             ],
             cls.MISC: [
                 "pdf",
-                "doc",
                 "docx",
                 "xls",
                 "xlsx",

@@ -12,6 +12,7 @@ from app.services.document_parser.numbering import numbering
 from app.services.document_parser.registry import lookup
 from app.services.document_parser.styles import styles
 from app.services.document_parser.theme import theme
+from app.utils.files import ext_to_mime
 
 logger = getLogger(__name__)
 
@@ -66,9 +67,9 @@ class DocumentParser:
             rel_id = element.attrib.get("Id", "")
             target = element.attrib.get("Target", "")
             target_mode = element.attrib.get("TargetMode", "")
-            if target_mode != "External":
-                # TODO: guess mime from file name
-                mime = "image/png"
+            [_, ext] = target.rsplit(".", maxsplit=1)
+            mime = ext_to_mime.get(ext, "")
+            if target_mode != "External" and mime.startswith("image"):
                 target = f"data:{mime};base64," + base64.encodebytes(z.open("word/" + target).read()).decode()
             rels[rel_id] = target
         return rels

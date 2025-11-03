@@ -30,7 +30,7 @@ from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
-from app.utils.files import TyceFile
+from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
 from app.utils.users import SupabaseUser
@@ -39,38 +39,6 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    ext_to_mime: dict[str, str] = {
-        "tc": "application/vnd.tyce.document",
-        "pdf": "application/pdf",
-        "txt": "text/plain",
-        "csv": "text/csv",
-        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "html": "text/html",
-        "md": "text/markdown",
-        "xls": "application/vnd.ms-excel",
-        "ppt": "application/vnd.ms-powerpoint",
-        "mp3": "audio/mpeg",
-        "wav": "audio/wav",
-        "flac": "audio/flac",
-        "oga": "audio/ogg",
-        "aiff": "audio/aiff",
-        "aac": "audio/aac",
-        "jpeg": "image/jpeg",
-        "jpg": "image/jpeg",
-        "png": "image/png",
-        "gif": "image/gif",
-        "webp": "image/webp",
-        "mkv": "video/x-matroska",
-        "mov": "video/quicktime",
-        "mp4": "video/mp4",
-        "webm": "video/webm",
-        "flv": "video/x-flv",
-        "mpeg": "video/mpeg",
-        "wmv": "video/x-ms-wmv",
-        "three_gp": "video/3gpp",
-    }
 
     def __init__(
         self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
@@ -243,7 +211,7 @@ class ChatService:
         plain_text_contents: list[dict[str, Any]] = []
         for url in urls:
             _, ext = url.rsplit(".", maxsplit=1)
-            media_type = ChatService.ext_to_mime.get(ext.lower())
+            media_type = ext_to_mime.get(ext.lower())
             if not media_type:
                 logger.error(f"{media_type!r} is not supported as attachments")
                 _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
@@ -280,7 +248,7 @@ class ChatService:
         if not document.s3_key:
             return None
         _, ext = document.s3_key.rsplit(".", maxsplit=1)
-        media_type = ChatService.ext_to_mime.get(ext.lower())
+        media_type = ext_to_mime.get(ext.lower())
         if not media_type:
             logger.error(f"{media_type!r} is not supported as attachments")
             _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
