@@ -60,12 +60,11 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
       console.error("SourcePreview: Could not add source with invalid file_name or id:", document)
     }
   }
-
   const handleOpen = (document: KnowledgeBaseDocument) => {
     if (document.file_name.endsWith(".docx")) {
       openDocxFile({ documentId: document.id, filePath: document.file_path })
     } else {
-      openTab({ documentId: document.id })
+      openTab({ documentId: document.id, mode: "both" })
     }
   }
 
