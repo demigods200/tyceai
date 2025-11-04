@@ -239,10 +239,11 @@ export function PromptRow({
       <div
         onDoubleClick={handleDoubleClick}
         className={cn(
-          "rounded-xl border px-3 py-3 cursor-pointer",
-          editing ? "bg-accent/30 shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]" : "hover:bg-accent transition-colors",
+          "rounded-xl border px-3 py-3",
           "motion-safe:transition-[box-shadow,background-color] motion-safe:duration-200 ease-out",
+          editing && "shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]",
           loading && "opacity-70 pointer-events-none",
+          !(editing || loading) && "cursor-pointer hover:bg-gray-50 hover:shadow-xs transition-colors",
         )}
         role="button"
         tabIndex={0}
