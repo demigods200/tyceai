@@ -45,7 +45,6 @@
     }
 
     *:where(h1, h2, h3, h4, h5, h6) {
-      position: relative;
       line-height: 1.15;
     }
 
@@ -76,7 +75,6 @@
 
     p {
       font-size: 12pt;
-      position: relative;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
       white-space-collapse: collapse;
