@@ -486,9 +486,7 @@ class Blockquote(CustomModel):
 
 class Image(CustomModel):
     class Attrs(CustomModel):
-        src: str
-        alt: str | None = Field(default="")
-        title: str | None = Field(default="")
+        key: str
         wrapStyle: Literal["inline"] | None = Field(default=None)
         # these units are in cms
         marginTop: float = Field(default=0)
