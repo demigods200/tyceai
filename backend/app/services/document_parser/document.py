@@ -158,6 +158,10 @@ class p(WordNSElement):
             paragraph = Paragraph(content=node.content, attrs=attrs)
             list_attrs = ListItem.Attrs.from_(attrs)
             return ListItem(attrs=list_attrs, content=[paragraph])
+
+        has_content = list(filter(lambda x: x.type != "text" or bool(x.text.strip()), node.content))
+        if not has_content:
+            node.content = []
         return node
 
 
@@ -365,6 +369,8 @@ class tbl(WordNSElement):
                 if temp != j:
                     temp += c.properties.colspan
                     continue
+                if c.properties.vertical_merge == "restart":
+                    return vmerge
                 if c.properties.vertical_merge != "continue":
                     break
                 vmerge += 1
@@ -859,7 +865,7 @@ class r(WordNSElement):
                 if isinstance(child, br):
                     content.append(HardBreak())
                 if isinstance(child, tab):
-                    content.append(Tab())
+                    content.append(Tab(marks=list(marks)))
                 if isinstance(child, drawing):
                     if image := child.to_tiptap(context):
                         content.append(image)
@@ -1082,7 +1088,6 @@ class drawing(WordNSElement):
             image.attrs.width = self.width
             image.attrs.top = self.top
             image.attrs.left = self.left
-        logger.warning(f"{image=}")
         return image
 
 

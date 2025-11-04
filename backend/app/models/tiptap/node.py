@@ -136,6 +136,7 @@ class Text(CustomModel):
 
 class Tab(CustomModel):
     type: Literal["tab"] = Field(default="tab")
+    marks: list[Annotated[Marks, Field(discriminator="type")]] = Field(default=[])
 
     def get_markdown(self):
         return ""
