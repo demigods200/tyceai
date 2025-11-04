@@ -2,6 +2,7 @@ import { useEditMessageState } from "@/contexts/edit-message-context"
 import useWorkspace from "@/hooks/use-workspace"
 import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
 import { toast } from "sonner"
+import TurndownService from "turndown"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Button } from "@/components/ui/button"
@@ -16,6 +17,20 @@ export default function UserPrompt(props: Props) {
   const { content, inline_context, document, attachments, id: message_id, document_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
   const { openTab } = useWorkspace()
+  const turndownService = new TurndownService()
+
+  turndownService.addRule("mention", {
+    filter: (node) =>
+      node.nodeName === "A" && ((node as HTMLAnchorElement).getAttribute("href") || "").startsWith("tyce://mention/"),
+    replacement: (_content, node) => {
+      const a = node as HTMLAnchorElement
+      const href = a.getAttribute("href") || ""
+      const id = a.getAttribute("data-id") || (href.startsWith("tyce://mention/") ? href.split("/").pop() || "" : "")
+      const raw = a.getAttribute("data-label") || ""
+      const label = raw.trim().replace(/^@/, "")
+      return `[${label}](tyce://mention/${encodeURIComponent(id || "")})`
+    },
+  })
 
   const handleCopyToClipboard = async () => {
     try {
@@ -24,6 +39,25 @@ export default function UserPrompt(props: Props) {
     } catch (error) {
       toast.error("Failed to copy message", { id: "copy-message" })
     }
+  }
+
+  const onCopy = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const sel = window.getSelection()
+    if (!sel || sel.isCollapsed) return
+    const anchorNode = sel.anchorNode
+    if (!anchorNode) return
+
+    try {
+      const range = sel.getRangeAt(0)
+      const frag = range.cloneContents()
+      const tmp = window.document.createElement("div")
+      tmp.appendChild(frag)
+
+      const html = tmp.innerHTML
+      const md = turndownService.turndown(html).trim()
+      e.preventDefault()
+      e.clipboardData?.setData("text/plain", md)
+    } catch {}
   }
 
   return (
@@ -40,7 +74,9 @@ export default function UserPrompt(props: Props) {
             <IconX className="h-3 w-3" />
           </Button>
         )}
-        <ChatMarkdown>{content}</ChatMarkdown>
+        <div onCopy={onCopy}>
+          <ChatMarkdown>{content}</ChatMarkdown>
+        </div>
         {document && (
           <button
             className="flex items-center gap-2 flex-1 mt-2 cursor-pointer"

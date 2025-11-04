@@ -106,6 +106,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 className={cn("mention !no-underline", (aProps as any).className)}
                 aria-label={`Open ${children}`}
                 data-id={id}
+                data-label={children}
                 rel="noopener">
                 @{children}
               </a>

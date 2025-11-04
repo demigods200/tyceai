@@ -33,7 +33,7 @@ function getTabItems(query: string) {
       subtitle: tab.metadata!.virtualPath,
       path: tab.metadata!.virtualPath,
       isFolder: false,
-      updatedAt: toRelativeTime(tab.metadata!.updatedAt ?? ""),
+      updatedAt: "Tab",
     }))
 
   if (!useTabStore.getState().currentTab?.metadata?.id) {
