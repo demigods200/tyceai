@@ -1,7 +1,9 @@
+import { useEffect, useRef } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useWorkspace from "@/hooks/use-workspace"
 import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
 import { toast } from "sonner"
+import TurndownService from "turndown"
 
 import FileTypeIcon from "@/components/icons/file-type-icon"
 import { Button } from "@/components/ui/button"
@@ -16,6 +18,23 @@ export default function UserPrompt(props: Props) {
   const { content, inline_context, document, attachments, id: message_id, document_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
   const { openTab } = useWorkspace()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const turndownService = new TurndownService()
+
+  turndownService.addRule("mention", {
+    filter: (node) =>
+      node.nodeName === "A" &&
+      (/^tyce:\/\/mention\//.test((node as HTMLAnchorElement).getAttribute("href") || "") ||
+        (node as HTMLElement).classList?.contains("mention")),
+    replacement: (_content, node) => {
+      const a = node as HTMLAnchorElement
+      const href = a.getAttribute("href") || ""
+      const id = a.getAttribute("data-id") || (href.startsWith("tyce://mention/") ? href.split("/").pop() || "" : "")
+      const raw = a.getAttribute("data-label") || a.textContent || ""
+      const label = raw.trim().replace(/^@/, "")
+      return `[${label}](tyce://mention/${encodeURIComponent(id || "")})`
+    },
+  })
 
   const handleCopyToClipboard = async () => {
     try {
@@ -25,6 +44,30 @@ export default function UserPrompt(props: Props) {
       toast.error("Failed to copy message", { id: "copy-message" })
     }
   }
+
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      const sel = window.getSelection()
+      if (!sel || sel.isCollapsed) return
+      const anchorNode = sel.anchorNode
+      if (!anchorNode) return
+
+      try {
+        const range = sel.getRangeAt(0)
+        const frag = range.cloneContents()
+        const tmp = window.document.createElement("div")
+        tmp.appendChild(frag)
+
+        const html = tmp.innerHTML
+        const md = turndownService.turndown(html).trim()
+        e.preventDefault()
+        e.clipboardData?.setData("text/plain", md)
+      } catch {}
+    }
+
+    containerRef.current?.addEventListener("copy", onCopy, { capture: true })
+    return () => containerRef.current?.removeEventListener("copy", onCopy, { capture: true })
+  }, [])
 
   return (
     <div data-testid="user-message" data-type="user" className="@container group">
@@ -40,7 +83,9 @@ export default function UserPrompt(props: Props) {
             <IconX className="h-3 w-3" />
           </Button>
         )}
-        <ChatMarkdown>{content}</ChatMarkdown>
+        <div ref={containerRef}>
+          <ChatMarkdown>{content}</ChatMarkdown>
+        </div>
         {document && (
           <button
             className="flex items-center gap-2 flex-1 mt-2 cursor-pointer"
