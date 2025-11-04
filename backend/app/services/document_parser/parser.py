@@ -2,6 +2,7 @@ import base64
 import zipfile
 from logging import getLogger
 from typing import IO
+from uuid import uuid4
 
 from logfire import no_auto_trace
 from lxml import etree, objectify
@@ -12,6 +13,8 @@ from app.services.document_parser.numbering import numbering
 from app.services.document_parser.registry import lookup
 from app.services.document_parser.styles import styles
 from app.services.document_parser.theme import theme
+from app.utils.files import ext_to_mime
+from app.utils.s3 import bucket
 
 logger = getLogger(__name__)
 
@@ -66,10 +69,13 @@ class DocumentParser:
             rel_id = element.attrib.get("Id", "")
             target = element.attrib.get("Target", "")
             target_mode = element.attrib.get("TargetMode", "")
-            if target_mode != "External":
-                # TODO: guess mime from file name
-                mime = "image/png"
-                target = f"data:{mime};base64," + base64.encodebytes(z.open("word/" + target).read()).decode()
+            [_, ext] = target.rsplit(".", maxsplit=1)
+            mime = ext_to_mime.get(ext, "")
+            if target_mode != "External" and mime.startswith("image"):
+                image_data = z.open("word/" + target).read()
+                target = f"doc-images/{uuid4()}.{ext}"
+                bucket.put_object(Key=target, Body=image_data)
+                # target = f"data:{mime};base64," + base64.encodebytes(image_data).decode()
             rels[rel_id] = target
         return rels
 

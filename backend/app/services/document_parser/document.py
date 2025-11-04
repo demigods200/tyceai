@@ -1105,5 +1105,5 @@ class pic(PictureNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext") -> Image | None:
         if self.image_id:
-            src = context.get_target(self.image_id) or ""
-            return Image(attrs=Image.Attrs(src=src))
+            key = context.get_target(self.image_id) or ""
+            return Image(attrs=Image.Attrs(key=key))

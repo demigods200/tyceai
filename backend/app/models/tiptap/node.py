@@ -486,9 +486,7 @@ class Blockquote(CustomModel):
 
 class Image(CustomModel):
     class Attrs(CustomModel):
-        src: str
-        alt: str | None = Field(default="")
-        title: str | None = Field(default="")
+        key: str
         wrapStyle: Literal["inline"] | None = Field(default=None)
         # these units are in cms
         marginTop: float = Field(default=0)
@@ -508,7 +506,7 @@ class Image(CustomModel):
         return f'![{self.attrs.alt}](# "{self.attrs.title}")'
 
     def get_html(self):
-        return f'<img src="#" alt="{self.attrs.alt}" />'
+        return f'<img data-key="{self.attrs.key}" />'
 
     def cleanup(self):
         pass

@@ -24,3 +24,7 @@ class ImportDocumentResponse(BaseModel):
 
 class ConvertDocumentRequest(BaseModel):
     document_id: UUID
+
+
+class GetImageUrlRequest(BaseModel):
+    keys: list[str]

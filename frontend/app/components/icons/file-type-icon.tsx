@@ -17,7 +17,7 @@ export default function FileTypeIcon({ name, ...props }: { name: string } & Icon
   if (name.endsWith(".pdf")) {
     return <IconFileTypePdf {...props} />
   }
-  if (name.endsWith(".doc") || name.endsWith(".docx")) {
+  if (name.endsWith(".docx")) {
     return <IconFileTypeDocx {...props} />
   }
   if (name.endsWith(".md")) {

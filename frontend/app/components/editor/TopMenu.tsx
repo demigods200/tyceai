@@ -1,10 +1,10 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
 import useWorkspace from "@/hooks/use-workspace"
+import { S3Folder, uploadDocument } from "@/services/allServices"
 import { useTabStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
-import { type JSONContent } from "@tiptap/core"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 import { writeDocx } from "prosemirror-docx"
 
@@ -27,7 +27,6 @@ import {
 import { getFormattedHTML } from "@/lib/aiEditUtils"
 import exportToDocx from "@/lib/docx/serializer"
 import { TyceFile } from "@/lib/fileUtils"
-import apiClient from "@/lib/ky"
 import { Dialog, DialogContent, DialogTrigger } from "../ui/dialog"
 import LinkForm from "./LinkForm"
 import TableGrid from "./table-grid"
@@ -94,19 +93,12 @@ export default function TopMenu() {
                       title=""
                       className="absolute inset-0 opacity-0 file:cursor-pointer"
                       onChange={async (e) => {
-                        const formData = new FormData()
                         const blob = e.target.files?.item(0)
                         if (!blob) {
                           return
                         }
-                        formData.set("file", blob)
-                        const data = await apiClient
-                          .post("document/import", {
-                            body: formData,
-                          })
-                          .json<{ document: JSONContent }>()
-                        editor.chain().focus().setContent(data.document, true).run()
-                        editor.state.doc.check()
+                        const meta = await uploadDocument(blob, S3Folder.DOCUMENTS)
+                        openTab({ documentId: meta.id })
                       }}
                     />
                     Microsoft Word (.docx)
@@ -375,7 +367,9 @@ export default function TopMenu() {
         currentName={fileName}
         currentPath={currentTab?.metadata?.virtualPath?.split("/").slice(0, -1) ?? []}
         onPopoverClose={(documentId?: string) => {
-          documentId && openTab({ documentId })
+          if (documentId) {
+            openTab({ documentId })
+          }
           setShowCopyDialog(false)
         }}>
         <div />
