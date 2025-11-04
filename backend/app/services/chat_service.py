@@ -327,11 +327,7 @@ class ChatService:
         user_contents: Sequence[UserContent] = []
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
-        if context:
-            user_contents.append(context)
-        user_context = await self.prepare_context_prompt()
-        if user_context:
-            user_contents.append(user_context)
+        # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
         if attachments:
             async with AsyncSessionLocal.begin() as session:
@@ -348,6 +344,16 @@ class ChatService:
                 )
                 user_contents.extend([part for part in document_parts if part])
 
+        # 2. Context prompts
+        user_context = await self.prepare_context_prompt()
+        if user_context:
+            user_contents.append(user_context)
+
+        # 3. Context (current document)
+        if context:
+            user_contents.append(context)
+
+        # 4. Inline context
         if chat_request.inline_context:
             inline_context = format_as_xml(
                 chat_request.inline_context,
@@ -355,6 +361,7 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
+        # 5. Tool instructions
         if toolset_choice:
             tool_instructions = ""
             for toolset in toolset_choice:

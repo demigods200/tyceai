@@ -30,21 +30,52 @@ export default function PromptLibraryDialog({
   loading?: boolean
   onInsert?: (item: Prompt) => void
   onSave?: (item: Prompt, { title, content }: { title: string; content?: string }) => void
-  onCreate?: () => void
+  onCreate?: (data: { title: string; content: string; isContext: boolean }) => void
   onRename?: (item: Prompt, newTitle: string) => void
   onDelete?: (item: Prompt) => void
   isItemLoading?: (itemId: string) => boolean
 }) {
   const [q, setQ] = useState("")
+  const [draftPrompt, setDraftPrompt] = useState<Prompt | null>(null)
+
+  const allItems = useMemo(() => {
+    if (draftPrompt) {
+      return [draftPrompt, ...items]
+    }
+    return items
+  }, [draftPrompt, items])
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase()
-    if (!query) return items
-    return items.filter(
+    if (!query) return allItems
+    return allItems.filter(
       (i) => i.title.toLowerCase().includes(query) || (i.content?.toLowerCase().includes(query) ?? false),
     )
-  }, [items, q])
+  }, [allItems, q])
   const showSkeletons = loading && items.length === 0
+
+  const handleCreateNew = () => {
+    const now = new Date().toISOString()
+    const draft: Prompt = {
+      id: `draft-${crypto.randomUUID()}`,
+      title: "",
+      content: "",
+      isContext: false,
+      userId: "",
+      createdAt: now,
+      updatedAt: now,
+    }
+    setDraftPrompt(draft)
+  }
+
+  const handleSaveDraft = (data: { title: string; content: string; isContext: boolean }) => {
+    onCreate?.(data)
+    setDraftPrompt(null)
+  }
+
+  const handleCancelDraft = () => {
+    setDraftPrompt(null)
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,8 +111,8 @@ export default function PromptLibraryDialog({
                 variant="primary"
                 size="sm"
                 className="w-fit pl-2 pr-4 gap-0 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
-                onClick={onCreate}
-                disabled={loading}>
+                onClick={handleCreateNew}
+                disabled={loading || draftPrompt !== null}>
                 <IconPlus className="h-4 w-4 mr-2" />
                 New
               </Button>
@@ -101,6 +132,9 @@ export default function PromptLibraryDialog({
                       onInsert={onInsert}
                       onRename={onRename}
                       onDelete={onDelete}
+                      isDraft={item.id.startsWith("draft-")}
+                      onSaveDraft={handleSaveDraft}
+                      onCancelDraft={handleCancelDraft}
                     />
                   ))
                 ) : (
@@ -114,6 +148,7 @@ export default function PromptLibraryDialog({
     </Dialog>
   )
 }
+
 export function PromptRow({
   item,
   loading,
@@ -121,6 +156,9 @@ export function PromptRow({
   onRename,
   onDelete,
   onSave,
+  isDraft = false,
+  onSaveDraft,
+  onCancelDraft,
 }: {
   item: Prompt
   loading?: boolean
@@ -128,12 +166,19 @@ export function PromptRow({
   onRename?: (item: Prompt, newTitle: string) => void
   onDelete?: (item: Prompt) => void
   onSave?: (item: Prompt, patch: { title: string; content?: string; isContext?: boolean }) => void
+  isDraft?: boolean
+  onSaveDraft?: (data: { title: string; content: string; isContext: boolean }) => void
+  onCancelDraft?: () => void
 }) {
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(isDraft)
   const [title, setTitle] = useState(item.title)
   const [content, setContent] = useState(item.content ?? "")
   const [isContext, setisContext] = useState(item.isContext ?? false)
   const titleRef = useRef<HTMLInputElement | null>(null)
+
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const animateOpen = editing && mounted
 
   useEffect(() => {
     if (editing) titleRef.current?.focus()
@@ -145,7 +190,11 @@ export function PromptRow({
       setContent(item.content ?? "")
       setisContext(item.isContext ?? false)
     }
-  }, [item.id, item.title, item.content, item.isContext])
+  }, [item.id, item.title, item.content, item.isContext, editing])
+
+  useEffect(() => {
+    if (isDraft) setEditing(true)
+  }, [isDraft])
 
   const handleDoubleClick = () => {
     if (loading || editing) return
@@ -159,19 +208,25 @@ export function PromptRow({
 
   const handleCancel = (e?: React.MouseEvent) => {
     e?.stopPropagation()
-    setTitle(item.title)
-    setContent(item.content ?? "")
-    setisContext(item.isContext ?? false)
-    setEditing(false)
+    if (isDraft) {
+      onCancelDraft?.()
+    } else {
+      setTitle(item.title)
+      setContent(item.content ?? "")
+      setisContext(item.isContext ?? false)
+      setEditing(false)
+    }
   }
 
   const handleSave = (e?: React.MouseEvent) => {
     e?.stopPropagation()
     const trimmed = title.trim() || "Untitled"
-    if (onSave) {
+    if (isDraft) {
+      onSaveDraft?.({ title: trimmed, content, isContext })
+    } else if (onSave) {
       onSave(item, { title: trimmed, content, isContext })
+      setEditing(false)
     }
-    setEditing(false)
   }
 
   const handleKeyDown: React.KeyboardEventHandler = (e) => {
@@ -184,11 +239,11 @@ export function PromptRow({
       <div
         onDoubleClick={handleDoubleClick}
         className={cn(
-          "rounded-xl border px-3 py-3 cursor-pointer",
-          "hover:bg-accent/40",
-          "transition-[box-shadow,background-color] duration-200 ease-out",
-          editing && "bg-accent/30 shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]",
+          "rounded-xl border px-3 py-3",
+          "motion-safe:transition-[box-shadow,background-color] motion-safe:duration-200 ease-out",
+          editing && "shadow-[0_0_0_2px_hsl(var(--primary)/0.25)]",
           loading && "opacity-70 pointer-events-none",
+          !(editing || loading) && "cursor-pointer hover:bg-gray-50 hover:shadow-xs transition-colors",
         )}
         role="button"
         tabIndex={0}
@@ -240,53 +295,51 @@ export function PromptRow({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                {!editing && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8"
-                    disabled={loading}
-                    onClick={(e) => e.stopPropagation()}>
-                    <IconDotsVertical className="h-4 w-4" />
-                  </Button>
-                )}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleEdit()
-                  }}>
-                  <IconEdit />
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onDelete?.(item)
-                  }}
-                  className="text-destructive focus:text-destructive hover:text-red-600 text-red-600">
-                  <IconTrash />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {!isDraft && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  {!editing && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8"
+                      disabled={loading}
+                      onClick={(e) => e.stopPropagation()}>
+                      <IconDotsVertical className="h-4 w-4" />
+                    </Button>
+                  )}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleEdit()
+                    }}>
+                    <IconEdit />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onDelete?.(item)
+                    }}
+                    className="text-destructive focus:text-destructive hover:text-red-600 text-red-600">
+                    <IconTrash />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
 
         <div
           className={cn(
-            "overflow-hidden transition-[max-height,opacity] duration-200 ease-in-out",
-            editing ? "max-h-[480px] opacity-100" : "max-h-0 opacity-0",
-          )}>
-          <div
-            className={cn(
-              "overflow-hidden",
-              "transition-all duration-200 ease-in-out",
-              editing ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-1 pointer-events-none",
-            )}>
+            "grid overflow-hidden motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-300 motion-safe:ease-in-out",
+            animateOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+          )}
+          aria-hidden={!editing}>
+          <div className="min-h-0">
             <div className="mt-3 pl-14">
               <Textarea
                 value={content}

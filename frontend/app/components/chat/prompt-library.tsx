@@ -37,16 +37,17 @@ export default function PromptLibrary({
   const items = useMemo(() => data ?? [], [data])
 
   const createMut = useMutation({
-    mutationFn: async () => createPrompt({ title: "New prompt", content: "", is_context: false }),
-    onMutate: async () => {
+    mutationFn: async (data: { title: string; content: string; isContext: boolean }) =>
+      createPrompt({ title: data.title, content: data.content, is_context: data.isContext }),
+    onMutate: async (data) => {
       await queryClient.cancelQueries({ queryKey: qKey })
       const prev = (queryClient.getQueryData<Prompt[]>(qKey) ?? []) as Prompt[]
       const now = new Date().toISOString()
       const optimistic: Prompt = {
         id: `tmp-${crypto.randomUUID()}`,
-        title: "New prompt",
-        content: "",
-        isContext: false,
+        title: data.title,
+        content: data.content,
+        isContext: data.isContext,
         userId: "",
         createdAt: now,
         updatedAt: now,
@@ -139,7 +140,7 @@ export default function PromptLibrary({
       loading={isLoading}
       items={items}
       onInsert={onInsert}
-      onCreate={() => createMut.mutate()}
+      onCreate={(data) => createMut.mutate(data)}
       onSave={(item, patch) => saveMut.mutate({ item, patch })}
       onRename={(item, newTitle) => {
         if (!newTitle || newTitle === item.title) return
