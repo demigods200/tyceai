@@ -59,7 +59,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - '{TEMPLATE_DOCUMENT}': A document used as a template with 'static' parts (unchanged) and 'dynamic' parts (to be filled). Dynamic parts may use placeholders like {{{{placeholder}}}}, [placeholder], or <placeholder>. The placeholder text often describes what should go there, i.e. the instruction what should be there. Preserve all original styling of the {TEMPLATE_DOCUMENT}.
             - '{ATTACHMENT}': Files uploaded by the user from their Local Computer, Google Drive, or Documents
             - '{USER_INSTRUCTIONS}': The user's request or instructions to you
-            - '{CONTEXT_PROMPT}': Contextual prompts provided by the user to help you understand the context of user's request. 
+            - '{CONTEXT_PROMPT}': Contextual prompts provided by the user to help you understand the context of user's request.
         </keywords>
 
         <formatting_rules>
@@ -109,8 +109,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Your tool output directly modifies the document's content.
 
             ## Objective
-            - Create or update document content using ONLY HTML and inline CSS.
+            - Create or update {CURRENT_DOCUMENT}'s content using ONLY HTML and inline CSS.
             - Generate beautiful, well-formatted documents.
+            - You can ONLY edit {CURRENT_DOCUMENT}, you cannot edit any attachments.
 
             ## When to Use
             - Triggered when user asks to "generate", "draft", "write", or "edit" a document.
