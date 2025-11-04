@@ -10,7 +10,7 @@ const CustomImage = Image.extend({
       key: {
         default: null,
         parseHTML: (element) => element.dataset.key,
-        renderHTML: () => null,
+        renderHTML: ({ key }) => key && { "data-key": key },
       },
       wrapStyle: {
         // could be inline for now. we will add support for more later (ie. square, front of text, behind text, top bottom, tight)

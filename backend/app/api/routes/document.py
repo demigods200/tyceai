@@ -18,6 +18,7 @@ from app.models.document import (
     ConvertDocumentRequest,
     GenerateDocumentRequest,
     GenerateDocumentResponse,
+    GetImageUrlRequest,
     ImportDocumentResponse,
 )
 from app.services.document_parser.parser import DocumentParser
@@ -72,24 +73,27 @@ async def import_document(file: Annotated[UploadFile, File()]) -> ImportDocument
     return ImportDocumentResponse(document=parser.parse())
 
 
-@router.get("/image-url")
-async def get_document_url(key: str, _current_user: DBUser):
-    params = {
-        "Bucket": settings.s3_bucket_name,
-        "Key": key,
-    }
+@router.post("/image-url")
+async def get_image_url(payload: GetImageUrlRequest, _current_user: DBUser):
+    res: dict[str, str] = {}
+    for key in payload.keys:
+        params = {
+            "Bucket": settings.s3_bucket_name,
+            "Key": key,
+        }
 
-    content_type, _ = mimetypes.guess_type(key)
-    if content_type:
-        params["ResponseContentType"] = content_type
+        content_type, _ = mimetypes.guess_type(key)
+        if content_type:
+            params["ResponseContentType"] = content_type
 
-    url = bucket.meta.client.generate_presigned_url(
-        "get_object",
-        Params=params,
-        ExpiresIn=300,  # URL expires in 5 minutes
-    )
+        url = bucket.meta.client.generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+        res[key] = url
 
-    return {"url": url}
+    return res
 
 
 @router.post("/convert")

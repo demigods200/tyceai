@@ -506,7 +506,7 @@ class Image(CustomModel):
         return f'![{self.attrs.alt}](# "{self.attrs.title}")'
 
     def get_html(self):
-        return f'<img src="#" alt="{self.attrs.alt}" />'
+        return f'<img data-key="{self.attrs.key}" />'
 
     def cleanup(self):
         pass

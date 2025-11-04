@@ -1,4 +1,5 @@
 import { mergeAttributes, type NodeViewProps } from "@tiptap/core"
+import { NodeViewWrapper } from "@tiptap/react"
 
 export default function Component(props: NodeViewProps) {
   const { height, width } = props.node.attrs
@@ -7,5 +8,9 @@ export default function Component(props: NodeViewProps) {
     props.node.attrs,
   )
 
-  return <img className={className} src={src} height={height} width={width} style={{ height, width }} />
+  return (
+    <NodeViewWrapper>
+      <img className={className} src={src} height={height} width={width} style={{ height, width }} loading="lazy" />
+    </NodeViewWrapper>
+  )
 }

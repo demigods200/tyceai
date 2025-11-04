@@ -62,32 +62,35 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
     return {
       update(view) {
         const { images = [] } = s3ImagePluginKey.getState(view.state) ?? {}
+        const keys = []
         for (const image of images) {
-          if (image.status !== "pending") {
-            return
+          if (!image.status || image.status !== "pending") {
+            continue
           }
+          keys.push(image.key)
           let tr = view.state.tr.setMeta(s3ImagePluginKey, {
             ...image,
             status: "loading",
             // TODO: add css for loading status
           })
           view.dispatch(tr)
-          apiClient
-            .get(`document/image-url`, { searchParams: { key: image.key } })
-            .json<{ url: string }>()
-            .then(({ url }) => {
+        }
+        if (!keys.length) {
+          return
+        }
+        apiClient
+          .post(`document/image-url`, { json: { keys } })
+          .json<Record<string, string>>()
+          .then((response) => {
+            for (const image of images) {
               let tr = view.state.tr.setMeta(s3ImagePluginKey, {
                 ...image,
                 status: "success",
-                url,
+                url: response[image.key],
               })
               view.dispatch(tr)
-            })
-            .catch(() => {
-              let tr = view.state.tr.setMeta(s3ImagePluginKey, { ...image, status: "error" })
-              view.dispatch(tr)
-            })
-        }
+            }
+          })
       },
       destroy() {
         controller.abort()
