@@ -23,9 +23,7 @@ export default function UserPrompt(props: Props) {
 
   turndownService.addRule("mention", {
     filter: (node) =>
-      node.nodeName === "A" &&
-      (/^tyce:\/\/mention\//.test((node as HTMLAnchorElement).getAttribute("href") || "") ||
-        (node as HTMLElement).classList?.contains("mention")),
+      node.nodeName === "A" && ((node as HTMLAnchorElement).getAttribute("href") || "").startsWith("tyce://mention/"),
     replacement: (_content, node) => {
       const a = node as HTMLAnchorElement
       const href = a.getAttribute("href") || ""
