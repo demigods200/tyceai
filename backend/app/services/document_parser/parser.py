@@ -72,6 +72,7 @@ class DocumentParser:
             [_, ext] = target.rsplit(".", maxsplit=1)
             mime = ext_to_mime.get(ext, "")
             if target_mode != "External" and mime.startswith("image"):
+                continue
                 image_data = z.open("word/" + target).read()
                 target = f"doc-images/{uuid4()}.{ext}"
                 bucket.put_object(Key=target, Body=image_data)

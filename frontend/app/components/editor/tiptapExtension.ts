@@ -21,6 +21,7 @@ import BulletList from "@tiptap/extension-bullet-list"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
+import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
 import ListItem from "@tiptap/extension-list-item"
 import OrderedList from "@tiptap/extension-ordered-list"
@@ -76,7 +77,7 @@ const tiptapExtensions = [
     defaultProtocol: "https",
     protocols: ["http", "https"],
   }),
-  CustomImage.configure({
+  Image.configure({
     inline: true,
     allowBase64: true,
   }),
@@ -133,7 +134,7 @@ export const readonlyExtension = [
   StarterKit,
   Underline,
   Link,
-  CustomImage.configure({
+  Image.configure({
     inline: true,
     allowBase64: true,
   }),
