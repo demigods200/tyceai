@@ -10,7 +10,7 @@ export default function Component(props: NodeViewProps) {
 
   return (
     <NodeViewWrapper>
-      <img className={className} src={src} height={height} width={width} style={{ height, width }} loading="lazy" />
+      <img className={className} src={src} height={height} width={width} style={{ height, width }} />
     </NodeViewWrapper>
   )
 }

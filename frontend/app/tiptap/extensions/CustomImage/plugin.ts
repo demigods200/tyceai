@@ -1,4 +1,4 @@
-import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { Plugin, PluginKey, type PluginView } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 
 import apiClient from "@/lib/ky"
@@ -16,6 +16,26 @@ type ImagePluginState = {
   decorations: DecorationSet
 }
 
+type ImagePluginStateEvent =
+  | {
+      type: "set_images"
+      data: { images: ImageState[] }
+    }
+  | {
+      type: "add_image"
+      data: { image: ImageState }
+    }
+
+const setImages = (images: ImageState[]): ImagePluginStateEvent => ({
+  type: "set_images",
+  data: { images },
+})
+
+const addImage = (image: ImageState): ImagePluginStateEvent => ({
+  type: "add_image",
+  data: { image },
+})
+
 const s3ImagePluginKey = new PluginKey<ImagePluginState>("s3ImagePluginKey")
 
 export const s3ImagePlugin = new Plugin<ImagePluginState>({
@@ -27,7 +47,7 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
       doc.descendants((node, pos) => {
         if (node.type.name === "image") {
           const { key } = node.attrs
-          const decoration = Decoration.inline(pos, pos + node.nodeSize, { class: "is-loading" })
+          const decoration = Decoration.inline(pos, pos + node.nodeSize, { class: "loading" })
           decorations.push(decoration)
           images.push({ key, from: pos, to: pos + node.nodeSize, status: "pending" })
         }
@@ -38,18 +58,24 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
       }
     },
     apply: (tr, old) => {
-      const update = tr.getMeta(s3ImagePluginKey)
-      if (update) {
-        const images: ImageState[] = old.images.map((img) => (img.key === update.key ? update : img))
-        return {
-          images,
-          decorations: DecorationSet.create(
-            tr.doc,
-            images.map((img) => Decoration.inline(img.from, img.to, { src: img.url, class: img.status })),
-          ),
-        }
+      const event: ImagePluginStateEvent | undefined = tr.getMeta(s3ImagePluginKey)
+
+      if (!event) {
+        return old
       }
-      return old
+
+      switch (event.type) {
+        case "set_images":
+          return {
+            images: event.data.images,
+            decorations: DecorationSet.create(
+              tr.doc,
+              event.data.images.map((img) => Decoration.inline(img.from, img.to, { src: img.url, class: img.status })),
+            ),
+          }
+        case "add_image":
+          return old
+      }
     },
   },
   props: {
@@ -57,44 +83,47 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
       return s3ImagePluginKey.getState(state)?.decorations
     },
   },
-  view() {
+  view(view) {
     let controller = new AbortController()
-    return {
+    const pluginView: PluginView = {
       update(view) {
         const { images = [] } = s3ImagePluginKey.getState(view.state) ?? {}
-        const keys = []
-        for (const image of images) {
-          if (!image.status || image.status !== "pending") {
-            continue
-          }
-          keys.push(image.key)
-          let tr = view.state.tr.setMeta(s3ImagePluginKey, {
-            ...image,
-            status: "loading",
-            // TODO: add css for loading status
-          })
-          view.dispatch(tr)
-        }
+        const keys = images.filter((image) => image.status === "pending").map((image) => image.key)
         if (!keys.length) {
           return
         }
+        let tr = view.state.tr.setMeta(
+          s3ImagePluginKey,
+          setImages(images.map((image) => (keys.includes(image.key) ? { ...image, status: "loading" } : image))),
+        )
+        view.dispatch(tr)
         apiClient
-          .post(`document/image-url`, { json: { keys } })
+          .post(`document/image-url`, { json: { keys }, signal: controller.signal })
           .json<Record<string, string>>()
           .then((response) => {
-            for (const image of images) {
-              let tr = view.state.tr.setMeta(s3ImagePluginKey, {
-                ...image,
-                status: "success",
-                url: response[image.key],
-              })
-              view.dispatch(tr)
-            }
+            let tr = view.state.tr.setMeta(
+              s3ImagePluginKey,
+              setImages(
+                images.map((image) =>
+                  image.key in response ? { ...image, status: "success", url: response[image.key] } : image,
+                ),
+              ),
+            )
+            view.dispatch(tr)
+          })
+          .catch(() => {
+            let tr = view.state.tr.setMeta(
+              s3ImagePluginKey,
+              setImages(images.map((image) => (keys.includes(image.key) ? { ...image, status: "error" } : image))),
+            )
+            view.dispatch(tr)
           })
       },
       destroy() {
         controller.abort()
       },
     }
+    pluginView.update?.(view, view.state)
+    return pluginView
   },
 })
