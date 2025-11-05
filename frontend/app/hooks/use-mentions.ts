@@ -5,7 +5,6 @@ import type { Editor, EditorEvents } from "@tiptap/react"
 
 import type { MentionItem } from "@/components/chat/compose/suggestion-list"
 import { debounce } from "@/lib/functions"
-import useAttachments from "./use-attachment"
 
 function collectMentions(doc: any): MentionItem[] {
   const out: MentionItem[] = []

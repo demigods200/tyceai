@@ -5,13 +5,11 @@ import uuid
 from collections.abc import Sequence
 from pathlib import Path
 from textwrap import dedent
-from typing import Any, Callable
+from typing import Any, Callable, Literal, Optional
 
 import sentry_sdk
 from deprecation import deprecated
 from fastapi import HTTPException, UploadFile, status
-from gotrue import Literal
-from jinja2 import Template
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
@@ -20,8 +18,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
-from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message
+from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import UserMessage
 from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
@@ -29,9 +28,9 @@ from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
-from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
-from app.utils.files import TyceFile
+from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
 from app.utils.users import SupabaseUser
@@ -40,38 +39,6 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-    ext_to_mime: dict[str, str] = {
-        "tc": "application/vnd.tyce.document",
-        "pdf": "application/pdf",
-        "txt": "text/plain",
-        "csv": "text/csv",
-        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "html": "text/html",
-        "md": "text/markdown",
-        "xls": "application/vnd.ms-excel",
-        "ppt": "application/vnd.ms-powerpoint",
-        "mp3": "audio/mpeg",
-        "wav": "audio/wav",
-        "flac": "audio/flac",
-        "oga": "audio/ogg",
-        "aiff": "audio/aiff",
-        "aac": "audio/aac",
-        "jpeg": "image/jpeg",
-        "jpg": "image/jpeg",
-        "png": "image/png",
-        "gif": "image/gif",
-        "webp": "image/webp",
-        "mkv": "video/x-matroska",
-        "mov": "video/quicktime",
-        "mp4": "video/mp4",
-        "webm": "video/webm",
-        "flv": "video/x-flv",
-        "mpeg": "video/mpeg",
-        "wmv": "video/x-ms-wmv",
-        "three_gp": "video/3gpp",
-    }
 
     def __init__(
         self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
@@ -244,7 +211,7 @@ class ChatService:
         plain_text_contents: list[dict[str, Any]] = []
         for url in urls:
             _, ext = url.rsplit(".", maxsplit=1)
-            media_type = ChatService.ext_to_mime.get(ext.lower())
+            media_type = ext_to_mime.get(ext.lower())
             if not media_type:
                 logger.error(f"{media_type!r} is not supported as attachments")
                 _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
@@ -281,7 +248,7 @@ class ChatService:
         if not document.s3_key:
             return None
         _, ext = document.s3_key.rsplit(".", maxsplit=1)
-        media_type = ChatService.ext_to_mime.get(ext.lower())
+        media_type = ext_to_mime.get(ext.lower())
         if not media_type:
             logger.error(f"{media_type!r} is not supported as attachments")
             _ = sentry_sdk.capture_message(f"{media_type!r} is not supported as attachments", level="warning")
@@ -340,6 +307,17 @@ class ChatService:
                 root_tag=CURRENT_DOCUMENT,
             )
 
+    async def prepare_context_prompt(self) -> Optional[UserContent]:
+        async with AsyncSessionLocal.begin() as session:
+            prompts = await session.execute(
+                select(Prompt).where(Prompt.user_id == uuid.UUID(self.current_user.id), Prompt.is_context)
+            )
+            prompts = prompts.scalars().all()
+            if not prompts:
+                return None
+            complete_context = "\n".join(prompt.content for prompt in prompts)
+            return format_as_xml(complete_context, root_tag=CONTEXT_PROMPT)
+
     async def prepare_user_message(
         self,
         chat_request: UserMessage,
@@ -349,8 +327,7 @@ class ChatService:
         user_contents: Sequence[UserContent] = []
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
-        if context:
-            user_contents.append(context)
+        # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
         if attachments:
             async with AsyncSessionLocal.begin() as session:
@@ -367,6 +344,16 @@ class ChatService:
                 )
                 user_contents.extend([part for part in document_parts if part])
 
+        # 2. Context prompts
+        user_context = await self.prepare_context_prompt()
+        if user_context:
+            user_contents.append(user_context)
+
+        # 3. Context (current document)
+        if context:
+            user_contents.append(context)
+
+        # 4. Inline context
         if chat_request.inline_context:
             inline_context = format_as_xml(
                 chat_request.inline_context,
@@ -374,13 +361,14 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
+        # 5. Tool instructions
         if toolset_choice:
             tool_instructions = ""
-            for tool in toolset_choice:
-                if tool == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the 'edit_document_tool' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
+            for toolset in toolset_choice:
+                if toolset == "edit":
+                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
                 else:
-                    tool_instructions += f"You MUST use at least 1 call to the '{tool}' tool.\n"
+                    tool_instructions += f"You MUST use at least 1 call to the '{toolset}' tool.\n"
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
 

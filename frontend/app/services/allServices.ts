@@ -25,7 +25,6 @@ export const S3Folder = {
 export const S3FolderExtensions = {
   [S3Folder.CHAT_UPLOADS_ORIGINAL]: [
     "pdf",
-    "doc",
     "docx",
     "xls",
     "xlsx",
@@ -39,7 +38,6 @@ export const S3FolderExtensions = {
   [S3Folder.CHAT_UPLOADS_MARKDOWN]: ["md"],
   [S3Folder.DOCUMENTS]: [
     "pdf",
-    "doc",
     "docx",
     "xls",
     "xlsx",

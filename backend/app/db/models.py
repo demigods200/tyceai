@@ -296,3 +296,17 @@ class TokenUsage(Base):
     completion_tokens: Mapped[int] = mapped_column(nullable=False)
     total_tokens: Mapped[int] = mapped_column(nullable=False)
     cached_tokens: Mapped[int] = mapped_column(nullable=False)
+
+
+class Prompt(Base):
+    __tablename__ = "prompt"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+
+    # True = auto-applied to every user message; False = manually inserted snippet
+    is_context: Mapped[bool] = mapped_column(nullable=False, default=False)
+    __table_args__ = (Index("ix_prompt_user", "user_id"),)

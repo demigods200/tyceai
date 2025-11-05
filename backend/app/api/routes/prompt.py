@@ -1,0 +1,213 @@
+import logging
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.sql.expression import UnaryExpression
+
+from app.db.models import Prompt
+from app.db.session import DatabaseSession
+from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
+from app.utils.users import DBUser
+
+router = APIRouter(prefix="/prompt", tags=["prompts"])
+
+logger = logging.getLogger(__name__)
+
+
+def _to_response(prompt: Prompt) -> PromptResponse:
+    """Convert a Prompt model to a PromptResponse."""
+    return PromptResponse(
+        id=str(prompt.id),
+        title=prompt.title,
+        content=prompt.content,
+        is_context=prompt.is_context,
+        user_id=str(prompt.user_id),
+        created_at=prompt.created_at.isoformat(),
+        updated_at=prompt.updated_at.isoformat(),
+    )
+
+
+@router.get("", response_model=ListPromptsResponse)
+async def list_prompts(
+    current_user: DBUser,
+    session: DatabaseSession,
+    is_context: Annotated[bool | None, Query(description="Filter by global status")] = None,
+    q: Annotated[str | None, Query(description="Search query for title/content")] = None,
+    limit: Annotated[int, Query(ge=1, le=500, description="Maximum number of prompts to return")] = 50,
+    offset: Annotated[int | None, Query(description="Offset for pagination")] = None,
+    sort: Annotated[str, Query(description="Sort by updated or title")] = "updated",
+    order: Annotated[str, Query(description="Sort order")] = "desc",
+):
+    """List prompts for the current user with optional filtering, search, and pagination."""
+    try:
+        query_stmt = select(Prompt).where(Prompt.user_id == current_user.id)
+
+        if is_context is not None:
+            query_stmt = query_stmt.where(Prompt.is_context == is_context)
+
+        if q:
+            search_term = f"%{q}%"
+            query_stmt = query_stmt.where(
+                or_(
+                    func.lower(Prompt.title).like(func.lower(search_term)),
+                    func.lower(Prompt.content).like(func.lower(search_term)),
+                )
+            )
+
+        if offset is not None:
+            query_stmt = query_stmt.offset(offset)
+
+        order_cols: list[UnaryExpression] = [Prompt.is_context.desc()]
+        if sort == "title":
+            if order == "asc":
+                order_cols.append(Prompt.title.asc())
+            else:
+                order_cols.append(Prompt.title.desc())
+        else:
+            if order == "asc":
+                order_cols.append(Prompt.updated_at.asc())
+            else:
+                order_cols.append(Prompt.updated_at.desc())
+
+        query_stmt = query_stmt.order_by(*order_cols)
+
+        query_stmt = query_stmt.limit(limit + 1)
+
+        result = await session.execute(query_stmt)
+        prompts = result.scalars().all()
+
+        has_more = len(prompts) > limit
+        prompts = prompts[:limit]
+
+        return ListPromptsResponse(
+            prompts=[_to_response(p) for p in prompts],
+            next_cursor=((offset or 0) + limit) if has_more else None,
+        )
+
+    except SQLAlchemyError as e:
+        logger.error(f"Database error listing prompts: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to list prompts")
+
+
+@router.post("", response_model=PromptResponse, status_code=status.HTTP_201_CREATED)
+async def create_prompt(
+    request: CreatePromptRequest,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Create a new prompt for the current user."""
+    try:
+        prompt = Prompt(
+            user_id=current_user.id,
+            title=request.title,
+            content=request.content,
+            is_context=request.is_context,
+        )
+
+        session.add(prompt)
+        await session.flush()
+        await session.refresh(prompt)
+        await session.commit()
+
+        return _to_response(prompt)
+
+    except SQLAlchemyError as e:
+        await session.rollback()
+        logger.error(f"Database error creating prompt: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to create prompt")
+
+
+@router.get("/{prompt_id}", response_model=PromptResponse)
+async def get_prompt(
+    prompt_id: UUID,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Get a specific prompt by ID."""
+    try:
+        query_stmt = select(Prompt).where(Prompt.id == prompt_id, Prompt.user_id == current_user.id)
+
+        result = await session.execute(query_stmt)
+        prompt = result.scalar_one_or_none()
+
+        if not prompt:
+            raise HTTPException(status_code=404, detail="Prompt not found")
+
+        return _to_response(prompt)
+
+    except HTTPException:
+        raise
+    except SQLAlchemyError as e:
+        logger.error(f"Database error getting prompt: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to get prompt")
+
+
+@router.patch("/{prompt_id}", response_model=PromptResponse)
+async def update_prompt(
+    prompt_id: str,
+    request: UpdatePromptRequest,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Update a prompt. Only provided fields will be updated."""
+    try:
+        query_stmt = select(Prompt).where(Prompt.id == prompt_id, Prompt.user_id == current_user.id)
+
+        result = await session.execute(query_stmt)
+        prompt = result.scalar_one_or_none()
+
+        if not prompt:
+            raise HTTPException(status_code=404, detail="Prompt not found")
+
+        if request.title is not None:
+            prompt.title = request.title
+        if request.content is not None:
+            prompt.content = request.content
+        if request.is_context is not None:
+            prompt.is_context = request.is_context
+        prompt.updated_at = func.now()
+
+        await session.commit()
+        await session.refresh(prompt)
+
+        return _to_response(prompt)
+
+    except HTTPException:
+        raise
+    except SQLAlchemyError as e:
+        await session.rollback()
+        logger.error(f"Database error updating prompt: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to update prompt")
+
+
+@router.delete("/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_prompt(
+    prompt_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Delete a prompt by ID."""
+    try:
+        query_stmt = select(Prompt).where(Prompt.id == prompt_id, Prompt.user_id == current_user.id)
+
+        result = await session.execute(query_stmt)
+        prompt = result.scalar_one_or_none()
+
+        if not prompt:
+            raise HTTPException(status_code=404, detail="Prompt not found")
+
+        delete_stmt = delete(Prompt).where(Prompt.id == prompt_id, Prompt.user_id == current_user.id)
+        await session.execute(delete_stmt)
+        await session.commit()
+
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+    except HTTPException:
+        raise
+    except SQLAlchemyError as e:
+        await session.rollback()
+        logger.error(f"Database error deleting prompt: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to delete prompt")

@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import mimetypes
 from datetime import datetime, timezone
 from enum import Enum
 from io import BytesIO
@@ -10,12 +11,14 @@ from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
 
+from app.config import settings
 from app.db.models import KnowledgeBaseDocumentNew
 from app.db.session import DatabaseSession
 from app.models.document import (
     ConvertDocumentRequest,
     GenerateDocumentRequest,
     GenerateDocumentResponse,
+    GetImageUrlRequest,
     ImportDocumentResponse,
 )
 from app.services.document_parser.parser import DocumentParser
@@ -23,7 +26,7 @@ from app.services.document_service import DocumentService
 from app.services.file_extraction_service import FileExtraction
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
-from app.utils.users import SupabaseUser
+from app.utils.users import DBUser, SupabaseUser
 
 router = APIRouter(prefix="/document", tags=["document"], redirect_slashes=False)
 
@@ -68,6 +71,29 @@ async def generate_document(
 async def import_document(file: Annotated[UploadFile, File()]) -> ImportDocumentResponse:
     parser = DocumentParser(file.file)
     return ImportDocumentResponse(document=parser.parse())
+
+
+@router.post("/image-url")
+async def get_image_url(payload: GetImageUrlRequest, _current_user: DBUser):
+    res: dict[str, str] = {}
+    for key in payload.keys:
+        params = {
+            "Bucket": settings.s3_bucket_name,
+            "Key": key,
+        }
+
+        content_type, _ = mimetypes.guess_type(key)
+        if content_type:
+            params["ResponseContentType"] = content_type
+
+        url = bucket.meta.client.generate_presigned_url(
+            "get_object",
+            Params=params,
+            ExpiresIn=300,  # URL expires in 5 minutes
+        )
+        res[key] = url
+
+    return res
 
 
 @router.post("/convert")

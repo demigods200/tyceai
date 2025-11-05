@@ -12,7 +12,7 @@ from gotrue import User
 from supabase import AuthApiError, create_async_client
 
 from app.config import settings
-from app.db.models import CreditGranted, CreditType, GrantType
+from app.db.models import CreditGranted, CreditType, GrantType, Prompt
 from app.db.models import User as DBUserModel
 from app.db.session import DatabaseSession
 from app.models.s3 import S3Folder
@@ -61,6 +61,12 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
 
 
 SupabaseUser = Annotated[User, Depends(get_supabase_user)]
+
+
+async def create_predefined_prompts(session: DatabaseSession, db_user: DBUserModel):
+    """Create predefined prompts for a new user."""
+    # TODO: add predefined prompts for a new user
+    pass
 
 
 async def upload_onboarding_documents(db_user):
@@ -187,6 +193,7 @@ async def get_or_create_db_user(
         await session.commit()
         await session.refresh(db_user)
 
+        await create_predefined_prompts(session, db_user)
         await upload_onboarding_documents(db_user)
 
         return db_user

@@ -33,11 +33,11 @@ content_prompt = """
             # Rules
 
             - Always generate relevant and complete HTML content based on the `operation_type`.
-            - When filling templates or documents, Do not summarize or omit any content.
+            - When filling in templates or documents, generate ALL content in full. DO NOT summarize, skip, omit, or truncate any sections. Every section, paragraph, and detail must be included completely.
+            - When generating content from attached or current document that is used as a reference or template, follow the formatting and style of the original document reference/template EXACTLY, including empty paragraph lines.
             - Do not generate any tags without content (unless it's empty paragraph tag that signifies empty line) or text without any tags.
             - Avoid outputting HTML without formatting (i.e. without inline styles).
             - Never create tags without all the required/default attributes. Copy default attributes from the original document's nodes as needed.
-            - When generating content from attached or current document that is used as a reference or template, follow the formatting and style of the original document reference/template EXACTLY, including empty paragraph lines.
             - All text content must be wrapped in an appropriate tag; do not output raw text nodes outside tags.
             - Never use `<br>` tags for line breaks. Instead use `<p>` tags with empty content to create empty paragraph lines.
             - Use the `<hr>` tag to create horizontal lines.

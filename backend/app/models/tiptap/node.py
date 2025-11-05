@@ -136,6 +136,7 @@ class Text(CustomModel):
 
 class Tab(CustomModel):
     type: Literal["tab"] = Field(default="tab")
+    marks: list[Annotated[Marks, Field(discriminator="type")]] = Field(default=[])
 
     def get_markdown(self):
         return ""
@@ -485,18 +486,27 @@ class Blockquote(CustomModel):
 
 class Image(CustomModel):
     class Attrs(CustomModel):
-        src: str
-        alt: str | None = Field(default="")
-        title: str | None = Field(default="")
+        key: str
+        wrapStyle: Literal["inline"] | None = Field(default=None)
+        # these units are in cms
+        marginTop: float = Field(default=0)
+        marginBottom: float = Field(default=0)
+        marginLeft: float = Field(default=0)
+        marginRight: float = Field(default=0)
+        # these units are in px
+        height: int | None = Field(default=None)
+        width: int | None = Field(default=None)
+        top: int | None = Field(default=None)
+        left: int | None = Field(default=None)
 
     type: Literal["image"] = Field(default="image")
     attrs: Attrs
 
     def get_markdown(self):
-        return f'![{self.attrs.alt}]({self.attrs.src} "{self.attrs.title}")'
+        return f'![{self.attrs.alt}](# "{self.attrs.title}")'
 
     def get_html(self):
-        return f'<figure><img src="{self.attrs.src}" alt="{self.attrs.alt}" /><figcaption>{self.attrs.title}</figcaption></figure>'
+        return f'<img data-key="{self.attrs.key}" />'
 
     def cleanup(self):
         pass

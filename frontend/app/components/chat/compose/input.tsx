@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import Placeholder from "@tiptap/extension-placeholder"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
@@ -64,6 +64,16 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         const html = marked(markdown, { async: false })
 
         const cleanHTML = DOMPurify.sanitize(html, { ALLOWED_URI_REGEXP })
+
+        if (editor) {
+          event.preventDefault()
+          editor.commands.insertContent(cleanHTML, {
+            parseOptions: {
+              preserveWhitespace: "full",
+            },
+          })
+          return true
+        }
         return view.pasteHTML(cleanHTML)
       },
       handleKeyDown(_view, event) {
