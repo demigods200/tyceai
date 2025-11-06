@@ -57,11 +57,16 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
         decorations: DecorationSet.create(doc, decorations),
       }
     },
-    apply: (tr, old) => {
+    apply: (tr, old, oldState) => {
       const event: ImagePluginStateEvent | undefined = tr.getMeta(s3ImagePluginKey)
 
       if (!event) {
-        return old
+        const val = s3ImagePluginKey.getState(oldState)!
+
+        return {
+          ...val,
+          decorations: val?.decorations.map(tr.mapping, tr.doc),
+        }
       }
 
       switch (event.type) {
@@ -70,7 +75,7 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
             images: event.data.images,
             decorations: DecorationSet.create(
               tr.doc,
-              event.data.images.map((img) => Decoration.inline(img.from, img.to, { src: img.url, class: img.status })),
+              event.data.images.map((img) => Decoration.inline(img.from, img.to, { class: img.status })),
             ),
           }
         case "add_image":
@@ -101,14 +106,15 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
           .post(`document/image-url`, { json: { keys }, signal: controller.signal })
           .json<Record<string, string>>()
           .then((response) => {
-            let tr = view.state.tr.setMeta(
+            let tr = view.state.tr.setMeta("preventSave", true)
+            tr.setMeta(
               s3ImagePluginKey,
-              setImages(
-                images.map((image) =>
-                  image.key in response ? { ...image, status: "success", url: response[image.key] } : image,
-                ),
-              ),
+              setImages(images.map((image) => (keys.includes(image.key) ? { ...image, status: "success" } : image))),
             )
+            view.dispatch(tr)
+            for (const image of images) {
+              tr.setNodeAttribute(image.from, "src", response[image.key])
+            }
             view.dispatch(tr)
           })
           .catch(() => {

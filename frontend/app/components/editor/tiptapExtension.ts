@@ -77,7 +77,7 @@ const tiptapExtensions = [
     defaultProtocol: "https",
     protocols: ["http", "https"],
   }),
-  Image.configure({
+  CustomImage.configure({
     inline: true,
     allowBase64: true,
   }),
@@ -134,7 +134,7 @@ export const readonlyExtension = [
   StarterKit,
   Underline,
   Link,
-  Image.configure({
+  CustomImage.configure({
     inline: true,
     allowBase64: true,
   }),

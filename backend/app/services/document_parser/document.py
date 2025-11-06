@@ -866,9 +866,9 @@ class r(WordNSElement):
                     content.append(HardBreak())
                 if isinstance(child, tab):
                     content.append(Tab(marks=list(marks)))
-                # if isinstance(child, drawing):
-                #     if image := child.to_tiptap(context):
-                #         content.append(image)
+                if isinstance(child, drawing):
+                    if image := child.to_tiptap(context):
+                        content.append(image)
         return content
 
 
