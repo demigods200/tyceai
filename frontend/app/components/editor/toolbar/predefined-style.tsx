@@ -81,7 +81,7 @@ export default function PredefinedStyle() {
         value="predefined-style"
         size="sm"
         pressed={false}
-        aria-label="predefined-style"
+        aria-label="Set Predefined Style"
         className="ring-transparent! ring-offset-transparent! justify-between aria-expanded:bg-neutral-100"
         asChild>
         <SelectTrigger className="w-[120px] bg-transparent border-0">

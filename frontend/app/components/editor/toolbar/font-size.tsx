@@ -38,7 +38,7 @@ export default function FontSize() {
         value="font-size"
         pressed={false}
         className="ring-transparent! ring-offset-transparent! aria-expanded:bg-neutral-100"
-        aria-label="Font Size"
+        aria-label="Set Font Size"
         asChild>
         <SelectTrigger className="min-w-[80px] w-[80px] bg-transparent justify-between border-0">
           <SelectValue />

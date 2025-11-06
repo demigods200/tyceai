@@ -574,7 +574,7 @@ export default function ComposeMessage(props: Props) {
             </TooltipTrigger>
             <TooltipContent side="top">Search</TooltipContent>
           </Tooltip>
-          <div className="flex">
+          <div className="inline-flex shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] rounded-lg">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -585,7 +585,7 @@ export default function ComposeMessage(props: Props) {
                     pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
                   }
                   className={cn(
-                    "gap-1 max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("edit") &&
                       virtualPath.endsWith(`.${TyceFile.Document}`) &&
                       !currentTab?.readonly &&
@@ -620,7 +620,7 @@ export default function ComposeMessage(props: Props) {
                     pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
                   }
                   className={cn(
-                    "gap-1 max-h-max py-1.5 px-1 rounded-r-lg rounded-l-none shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border-l-0 [&_svg]:size-5",
+                    "gap-1 bg-transparent max-h-max py-1.5 px-1 rounded-r-lg rounded-l-none border-l-0 [&_svg]:size-5",
                     tools.includes("edit") &&
                       virtualPath.endsWith(`.${TyceFile.Document}`) &&
                       !currentTab?.readonly &&
@@ -629,13 +629,13 @@ export default function ComposeMessage(props: Props) {
                   <IconChevronDown />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent side="top" className="w-36 p-3" align="start">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="auto-apply" className="text-sm font-normal cursor-pointer">
-                    Auto-apply
-                  </Label>
-                  <Switch id="auto-apply" checked={autoApply} onCheckedChange={setAutoApply} />
-                </div>
+              <PopoverContent side="top" className="w-40 p-1" align="end">
+                <Label
+                  htmlFor="auto-apply"
+                  className="text-sm font-normal cursor-pointer flex items-center justify-between hover:bg-neutral-100 p-1.5 rounded-md">
+                  Auto-apply
+                  <Switch id="auto-apply" checked={autoApply} onCheckedChange={setAutoApply} className="scale-80" />
+                </Label>
               </PopoverContent>
             </Popover>
           </div>

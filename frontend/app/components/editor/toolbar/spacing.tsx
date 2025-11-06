@@ -125,8 +125,8 @@ export default function Spacing() {
 
   return (
     <Popover>
-      <Toggle value="align" aria-label="text alignment" pressed={false} size="sm" asChild>
-        <PopoverTrigger asChild>
+      <Toggle value="align" aria-label="Paragraph Spacing" pressed={false} size="sm" asChild>
+        <PopoverTrigger>
           <IconLineHeight />
         </PopoverTrigger>
       </Toggle>

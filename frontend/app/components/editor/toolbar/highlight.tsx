@@ -22,7 +22,7 @@ export default function Highlight() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Toggle pressed={false} size="sm" value="highlight" aria-label="highlight">
+        <Toggle pressed={false} size="sm" value="highlight" aria-label="Set Highlight Color">
           <IconHighlight style={{ color: highlight }} />
         </Toggle>
       </PopoverTrigger>

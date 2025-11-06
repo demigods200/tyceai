@@ -866,9 +866,9 @@ class r(WordNSElement):
                     content.append(HardBreak())
                 if isinstance(child, tab):
                     content.append(Tab(marks=list(marks)))
-                # if isinstance(child, drawing):
-                #     if image := child.to_tiptap(context):
-                #         content.append(image)
+                if isinstance(child, drawing):
+                    if image := child.to_tiptap(context):
+                        content.append(image)
         return content
 
 
@@ -1026,9 +1026,11 @@ class drawing(WordNSElement):
 
     @property
     def image(self):
-        ele = self.xpath(".//pic:pic", namespaces=namespaces)[0]
-        assert isinstance(ele, pic)
-        return ele
+        ele = self.xpath(".//pic:pic", namespaces=namespaces)
+        if ele:
+            p = ele[0]
+            assert isinstance(p, pic)
+            return p
 
     @property
     def margin_top(self):
@@ -1074,9 +1076,21 @@ class drawing(WordNSElement):
     def is_inline(self):
         return bool(self.xpath("./wp:inline", namespaces=namespaces))
 
+    @property
+    def offset_top(self):
+        val = self.xpath(".//a:srcRect/@t", namespaces=namespaces)
+        return int(val[0]) / 1000 if val else None
+
+    @property
+    def offset_left(self):
+        val = self.xpath(".//a:srcRect/@l", namespaces=namespaces)
+        return int(val[0]) / 1000 if val else None
+
     @override
     def to_tiptap(self, context: "DocumentContext") -> Image | None:
-        image = self.image.to_tiptap(context)
+        image = None
+        if self.image is not None:
+            image = self.image.to_tiptap(context)
         if image:
             if self.is_inline:
                 image.attrs.wrapStyle = "inline"
@@ -1088,6 +1102,8 @@ class drawing(WordNSElement):
             image.attrs.width = self.width
             image.attrs.top = self.top
             image.attrs.left = self.left
+            image.attrs.offsetTop = self.offset_top
+            image.attrs.offsetLeft = self.offset_left
         return image
 
 
