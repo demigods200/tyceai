@@ -113,6 +113,9 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
             )
             view.dispatch(tr)
             for (const image of images) {
+              if (!keys.includes(image.key)) {
+                continue
+              }
               tr.setNodeAttribute(image.from, "src", response[image.key])
             }
             view.dispatch(tr)
