@@ -645,9 +645,18 @@ class tr(WordNSElement):
     def cells(self) -> list["tc"]:
         return list(filter(lambda x: isinstance(x, tc), self.getchildren()))
 
+    @property
+    def properties(self):
+        if hasattr(self, "trPr"):
+            assert isinstance(self.trPr, trPr)
+            return self.trPr
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
+        if self.properties:
+            table_row.attrs = self.properties.to_tiptap(context)
+            logger.warning(table_row.attrs)
         for idx, cell in enumerate(self.cells):
             if cell.properties.vertical_merge == "continue":
                 continue
@@ -656,6 +665,24 @@ class tr(WordNSElement):
                 node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
             table_row.content.append(node)
         return table_row
+
+
+@word_element
+class trPr(WordNSElement):
+    @property
+    def height(self):
+        if hasattr(self, "trHeight"):
+            val = self.trHeight.attrib.get(
+                f"{{{w}}}val",
+            )
+            if val:
+                return twips_to_pixels(int(val))
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        row_attrs = TableRow.Attrs()
+        row_attrs.height = self.height
+        return row_attrs
 
 
 @word_element

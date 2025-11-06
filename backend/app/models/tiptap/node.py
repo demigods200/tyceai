@@ -44,6 +44,7 @@ class BlockStyleAttrs(TextStyle.Attrs):
     afterSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     lineSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
+    columnCount: int | None = Field(default=None)
 
     @override
     def get_css(self):
@@ -63,6 +64,8 @@ class BlockStyleAttrs(TextStyle.Attrs):
             styles.append(f"margin-left: {self.leftIndent}pt")
         if self.rightIndent:
             styles.append(f"margin-right: {self.rightIndent}pt")
+        if self.columnCount:
+            styles.append(f"column-count: {self.columnCount}")
 
         return "; ".join(styles)
 
@@ -373,7 +376,11 @@ class TableCell(CustomModel):
 
 
 class TableRow(CustomModel):
+    class Attrs(CustomModel):
+        height: int | float | None = Field(default=None)
+
     type: Literal["tableRow"] = Field(default="tableRow")
+    attrs: Attrs = Field(default=Attrs())
     content: list[Annotated[TableHeader | TableCell, Field(discriminator="type")]] = Field(default=[])
 
     def get_markdown(self):
