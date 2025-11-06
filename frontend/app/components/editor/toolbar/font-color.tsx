@@ -25,7 +25,7 @@ export default function FontColor() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Toggle pressed={false} size="sm" value="font-color" aria-label="font-color">
+        <Toggle pressed={false} size="sm" value="font-color" aria-label="Set Font Color">
           <IconTextColor style={{ color: color, width: "1.3rem", height: "1.3rem" }} />
         </Toggle>
       </PopoverTrigger>

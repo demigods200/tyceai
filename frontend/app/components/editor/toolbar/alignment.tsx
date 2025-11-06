@@ -35,8 +35,8 @@ export default function Alignment() {
 
   return (
     <Popover>
-      <Toggle value="align" aria-label="text alignment" pressed={false} size="sm" asChild>
-        <PopoverTrigger asChild>
+      <Toggle value="align" aria-label="Text Alignment" pressed={false} size="sm" asChild>
+        <PopoverTrigger>
           <currentAlignment.icon />
         </PopoverTrigger>
       </Toggle>

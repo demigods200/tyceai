@@ -120,7 +120,7 @@ export default function FontFamily() {
       <Toggle
         size="sm"
         value="font-family"
-        aria-label="font-family"
+        aria-label="Set Font Family"
         pressed={false}
         className="w-[160px] !ring-transparent !ring-offset-transparent"
         style={{ fontFamily: selectedFont }}

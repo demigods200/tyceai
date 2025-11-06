@@ -2,7 +2,6 @@ import Image from "@tiptap/extension-image"
 import { Plugin } from "@tiptap/pm/state"
 import { mergeAttributes, ReactNodeViewRenderer } from "@tiptap/react"
 
-import Component from "./Component"
 import { s3ImagePlugin } from "./plugin"
 
 const CustomImage = Image.extend({
@@ -51,9 +50,11 @@ const CustomImage = Image.extend({
       },
       height: {
         default: null,
+        renderHTML: ({ height }) => height && { style: `height: ${height}px`, height },
       },
       width: {
         default: null,
+        renderHTML: ({ width }) => width && { style: `width: ${width}px`, width },
       },
       marginTop: {
         default: 0,
