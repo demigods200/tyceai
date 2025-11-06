@@ -289,7 +289,6 @@ export default function useDocument() {
   }
 
   function onEditorDestroy() {
-    console.log("destroying editor")
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
