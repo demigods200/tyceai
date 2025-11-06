@@ -244,7 +244,7 @@ export default function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        openTab({ documentId: doc.id })
+                        openTab({ documentId: doc.id, mode: "editor" })
                       }}>
                       <span className="truncate">{doc.name}</span>
                     </SidebarMenuButton>

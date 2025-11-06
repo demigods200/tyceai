@@ -218,7 +218,6 @@ export const MentionExt = Mention.extend({
         },
 
         onBeforeUpdate(props) {
-          // fuzzy match
           const fuzzyMatch = (items: MentionItem[], query: string) => {
             return items.filter((item) => item.label.toLowerCase().includes(query.toLowerCase()))
           }
@@ -230,6 +229,7 @@ export const MentionExt = Mention.extend({
             setSelectedIndex(newIndex)
           }
           component?.updateProps({ items: fuzzyItems, isLoading: true, selectedIndex })
+          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label, path: item.path } as any)
           updatePosition(props.clientRect)
         },
 
@@ -267,7 +267,7 @@ export const MentionExt = Mention.extend({
           if (props.event.key === "Enter" || props.event.key === "Tab") {
             props.event.stopPropagation()
             props.event.preventDefault()
-            const picked = currentItems[selectedIndex]
+            const picked = fuzzyItems.length > 0 ? fuzzyItems[selectedIndex] : currentItems[selectedIndex]
             if (!picked) return true
 
             runCommand?.(picked)
