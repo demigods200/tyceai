@@ -81,7 +81,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         const mentionPopup = document.querySelector(".mention-popup")
         if (mentionPopup && mentionPopup.classList.contains("visible")) {
           event.stopPropagation()
-          return
+          return false
         }
         onKeyDown?.(event)
       },

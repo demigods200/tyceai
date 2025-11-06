@@ -228,7 +228,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
           </CollapsibleTrigger>
         </div>
       </div>
-      <CollapsibleContent className="flex flex-col text-sm text-gray-500 max-h-64 overflow-scroll data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
+      <CollapsibleContent className="flex flex-col text-sm text-gray-500 max-h-128 overflow-scroll data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
         {edits && edits.length > 0 ? (
           <div className="space-y-2 my-2">
             {edits.map((edit, index) => (

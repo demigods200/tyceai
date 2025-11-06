@@ -122,7 +122,7 @@ export default function EditDocumentTool(
           </CollapsibleTrigger>
         </div>
       </div>
-      <CollapsibleContent className="flex flex-col text-sm text-gray-500 max-h-64 overflow-scroll data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
+      <CollapsibleContent className="flex flex-col text-sm text-gray-500 max-h-128 overflow-scroll data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
         {edits.length > 0 && (
           <div className="w-full group relative rounded-2xl my-2">
             {isLocalEnvironment ? (
