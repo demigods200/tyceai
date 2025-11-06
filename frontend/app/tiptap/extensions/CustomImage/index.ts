@@ -9,6 +9,7 @@ const CustomImage = Image.extend({
     const span = document.createElement("span")
     const img = document.createElement("img")
     const attrs = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)
+    const { offsetTop, offsetLeft } = attrs
     if (node.attrs.wrapStyle === "inline") {
       span.style.display = "inline-block"
     } else {
@@ -17,6 +18,7 @@ const CustomImage = Image.extend({
       span.style.top = node.attrs.top + "px"
       span.style.left = node.attrs.left + "px"
     }
+    span.style.overflow = "clip"
     span.style.height = node.attrs.height + "px"
     span.style.width = node.attrs.width + "px"
     span.style.marginTop = node.attrs.marginTop + "cm"
@@ -26,12 +28,17 @@ const CustomImage = Image.extend({
     for (var key in attrs) {
       img.setAttribute(key, attrs[key])
     }
+    img.style.transform = `translate(${-offsetLeft || 0}%, ${-offsetTop || 0}%)`
     span.append(img)
     return span
   },
   addAttributes() {
     return {
       ...this.parent?.(),
+      src: {
+        default: null,
+        renderHTML: ({ src }) => src && { src },
+      },
       key: {
         default: null,
         parseHTML: (element) => element.dataset.key,
@@ -48,13 +55,17 @@ const CustomImage = Image.extend({
       left: {
         default: null,
       },
+      offsetTop: {
+        default: null,
+      },
+      offsetLeft: {
+        default: null,
+      },
       height: {
         default: null,
-        renderHTML: ({ height }) => height && { style: `height: ${height}px`, height },
       },
       width: {
         default: null,
-        renderHTML: ({ width }) => width && { style: `width: ${width}px`, width },
       },
       marginTop: {
         default: 0,

@@ -1076,6 +1076,16 @@ class drawing(WordNSElement):
     def is_inline(self):
         return bool(self.xpath("./wp:inline", namespaces=namespaces))
 
+    @property
+    def offset_top(self):
+        val = self.xpath(".//a:srcRect/@t", namespaces=namespaces)
+        return int(val[0]) / 1000 if val else None
+
+    @property
+    def offset_left(self):
+        val = self.xpath(".//a:srcRect/@l", namespaces=namespaces)
+        return int(val[0]) / 1000 if val else None
+
     @override
     def to_tiptap(self, context: "DocumentContext") -> Image | None:
         image = None
@@ -1092,6 +1102,8 @@ class drawing(WordNSElement):
             image.attrs.width = self.width
             image.attrs.top = self.top
             image.attrs.left = self.left
+            image.attrs.offsetTop = self.offset_top
+            image.attrs.offsetLeft = self.offset_left
         return image
 
 

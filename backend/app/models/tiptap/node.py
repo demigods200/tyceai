@@ -498,6 +498,9 @@ class Image(CustomModel):
         width: int | None = Field(default=None)
         top: int | None = Field(default=None)
         left: int | None = Field(default=None)
+        # these units are in %
+        offsetTop: float | int | None = Field(default=None)
+        offsetLeft: float | int | None = Field(default=None)
 
     type: Literal["image"] = Field(default="image")
     attrs: Attrs
