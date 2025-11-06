@@ -1026,9 +1026,11 @@ class drawing(WordNSElement):
 
     @property
     def image(self):
-        ele = self.xpath(".//pic:pic", namespaces=namespaces)[0]
-        assert isinstance(ele, pic)
-        return ele
+        ele = self.xpath(".//pic:pic", namespaces=namespaces)
+        if ele:
+            p = ele[0]
+            assert isinstance(p, pic)
+            return p
 
     @property
     def margin_top(self):
@@ -1076,7 +1078,9 @@ class drawing(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext") -> Image | None:
-        image = self.image.to_tiptap(context)
+        image = None
+        if self.image is not None:
+            image = self.image.to_tiptap(context)
         if image:
             if self.is_inline:
                 image.attrs.wrapStyle = "inline"
