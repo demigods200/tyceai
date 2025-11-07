@@ -18,6 +18,7 @@ export const S3Folder = {
   CHAT_UPLOADS_ORIGINAL: "chat-uploads-original",
   CHAT_UPLOADS_MARKDOWN: "chat-uploads-markdown",
   DOCUMENTS: "documents",
+  ATTACHMENTS: "attachments",
   TEMPLATES: "templates",
 }
 
