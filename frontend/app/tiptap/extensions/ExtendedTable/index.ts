@@ -293,7 +293,10 @@ export const extendedCommands = {
               if (attr) {
                 attr = { ...cell?.attrs[border], ...attr }
               } else if (attr === undefined) {
-                attr = cell?.attrs[border] ? null : { width: 1, style: "solid", color: "#000000" }
+                attr =
+                  cell?.attrs[border] && cell?.attrs[border].width > 0 && cell?.attrs[border].style !== "none"
+                    ? null
+                    : { width: 1, style: "solid", color: "#000000" }
               }
               tr.setNodeAttribute(tablePos + pos, border, attr)
 

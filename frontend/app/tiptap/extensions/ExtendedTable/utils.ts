@@ -57,6 +57,9 @@ export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attri
       if (!border) return null
 
       const { width, style, color } = border
+      if (style === "none" || width === 0) {
+        return null
+      }
       return {
         style: `border-${side.toLowerCase()}: ${width}pt ${style} ${color}`,
       }

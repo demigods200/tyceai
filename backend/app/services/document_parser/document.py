@@ -401,31 +401,34 @@ class tbl(WordNSElement):
                 j += cell.attrs.colspan
         return table
 
-    def apply_borders(self, table: Table, borders: TableAttrs.TableBorders):
+    def apply_borders(self, table: Table):
+        borders = table.attrs.borders
+        if borders is None:
+            return
         for i, row in enumerate(table.content):
             for j, cell in enumerate(row.content):
-                if cell.attrs.borderTop is None:
+                if "borderTop" not in cell.attrs.model_fields_set:
                     if i == 0:
                         if borders.top:
                             cell.attrs.borderTop = borders.top
                     elif borders.inside_horizontal:
                         cell.attrs.borderTop = borders.inside_horizontal
 
-                if cell.attrs.borderBottom is None:
+                if "borderBottom" not in cell.attrs.model_fields_set:
                     if i == len(table.content) - 1:
                         if borders.bottom:
                             cell.attrs.borderBottom = borders.bottom
                     elif borders.inside_horizontal:
                         cell.attrs.borderBottom = borders.inside_horizontal
 
-                if cell.attrs.borderLeft is None:
+                if "borderLeft" not in cell.attrs.model_fields_set:
                     if j == 0:
                         if borders.left:
                             cell.attrs.borderLeft = borders.left
                     elif borders.inside_vertical:
                         cell.attrs.borderLeft = borders.inside_vertical
 
-                if cell.attrs.borderRight is None:
+                if "borderRight" not in cell.attrs.model_fields_set:
                     if j == len(row.content) - 1:
                         if borders.right:
                             cell.attrs.borderRight = borders.right
@@ -443,8 +446,7 @@ class tbl(WordNSElement):
         table = self.apply_rowspan(table)
         if self.properties is not None:
             table.attrs = self.properties.to_tiptap(context)
-            if table.attrs.borders:
-                table = self.apply_borders(table, table.attrs.borders)
+            table = self.apply_borders(table)
         return table
 
 
@@ -559,7 +561,7 @@ class tblPr(WordNSElement):
 
 @word_element
 class tblBorders(WordNSElement):
-    border_type_map: dict[str, str] = {"single": "solid"}
+    border_type_map: dict[str, str] = {"single": "solid", "nil": "none"}
 
     def get_border(self, element: ObjectifiedElement):
         border = Border()
@@ -569,8 +571,6 @@ class tblBorders(WordNSElement):
             border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
-            if border.width == 0:
-                return None
         if type_ := element.attrib.get(f"{{{w}}}val"):
             border.style = self.border_type_map.get(type_, type_)
         return border
@@ -656,7 +656,6 @@ class tr(WordNSElement):
         table_row = TableRow()
         if self.properties:
             table_row.attrs = self.properties.to_tiptap(context)
-            logger.warning(table_row.attrs)
         for idx, cell in enumerate(self.cells):
             if cell.properties.vertical_merge == "continue":
                 continue
@@ -672,17 +671,13 @@ class trPr(WordNSElement):
     @property
     def height(self):
         if hasattr(self, "trHeight"):
-            val = self.trHeight.attrib.get(
-                f"{{{w}}}val",
-            )
+            val = self.trHeight.attrib.get(f"{{{w}}}val")
             if val:
                 return twips_to_pixels(int(val))
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        row_attrs = TableRow.Attrs()
-        row_attrs.height = self.height
-        return row_attrs
+        return TableRow.Attrs(height=self.height)
 
 
 @word_element
@@ -803,6 +798,8 @@ class tcPr(WordNSElement):
                 cell_attrs.borderLeft = borders.left
             if borders.right:
                 cell_attrs.borderRight = borders.right
+        logger.warning("set values")
+        logger.warning(cell_attrs.model_fields_set)
         return cell_attrs
 
 
