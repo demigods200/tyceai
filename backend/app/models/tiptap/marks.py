@@ -244,7 +244,7 @@ class Modification(CustomModel):
         return text
 
     def get_markdown(self, text: str):
-        return text
+        return f"*{text}*"
 
 
 Marks = (
