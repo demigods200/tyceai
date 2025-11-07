@@ -98,10 +98,14 @@ export default function useDocument() {
         setSearchParams(params, { replace: true })
       }
 
-      const tabToUpdate = tabs.find((t) => t.documentId === documentId)
+      const tabToUpdate = !documentId
+        ? tabs.find((t) => t.id === tab?.id)
+        : tabs.find((t) => t.documentId === documentId)
+
       if (tabToUpdate) {
+        const matcher = !documentId ? (t: Tab) => t.id === tab?.id : (t: Tab) => t.documentId === documentId
+        setTabs(tabs.map((t) => (matcher(t) ? { ...t, documentId: metadata.id, metadata } : t)))
         queryClient.setQueryData(["metadata", tabToUpdate.id, metadata.id], () => metadata)
-        setTabs(tabs.map((t) => (t.documentId === documentId ? { ...t, documentId: metadata.id, metadata } : t)))
         tabContentRef.current.delete(tabToUpdate.id)
       }
     } catch (error) {
