@@ -25,7 +25,7 @@ content_prompt = """
             | li                     | N/A                        | padding-left, margin-left, margin-right, line-height                                                                      |
             | span                   | N/A                        | color, font-size, font-family                                                                                             |
             | table                  | N/A                        | N/A                                                                                                                       |
-            | tr                     | N/A                        | N/A                                                                                                                       |
+            | tr                     | N/A                        | height                                                                                                                    |
             | th                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
             | td                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
             | hr                     | N/A                        | N/A                                                                                                                       |

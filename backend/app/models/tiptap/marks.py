@@ -208,7 +208,7 @@ class Insertion(CustomModel):
         return f"<ins>{text}</ins>"
 
     def get_markdown(self, text: str):
-        return text
+        return f"*{text}*"
 
 
 class Deletion(CustomModel):
@@ -225,7 +225,7 @@ class Deletion(CustomModel):
         return f"<del>{text}</del>"
 
     def get_markdown(self, text: str):
-        return text
+        return f"~~{text}~~"
 
 
 class Modification(CustomModel):

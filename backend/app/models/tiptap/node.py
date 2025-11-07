@@ -379,6 +379,12 @@ class TableRow(CustomModel):
     class Attrs(CustomModel):
         height: int | float | None = Field(default=None)
 
+        def get_css(self):
+            styles: list[str] = []
+            if self.height:
+                styles.append(f"height: {self.height}px")
+            return "; ".join(styles)
+
     type: Literal["tableRow"] = Field(default="tableRow")
     attrs: Attrs = Field(default=Attrs())
     content: list[Annotated[TableHeader | TableCell, Field(discriminator="type")]] = Field(default=[])
@@ -387,7 +393,7 @@ class TableRow(CustomModel):
         return "| " + " | ".join(map(lambda x: x.get_markdown(), self.content)) + " |"
 
     def get_html(self):
-        return f"<tr>{'\n\t'.join(map(lambda x: x.get_html(), self.content))}</tr>"
+        return f'<tr style="{self.attrs.get_css()}">{"\n\t".join(map(lambda x: x.get_html(), self.content))}</tr>'
 
     def cleanup(self):
         for block in self.content:
