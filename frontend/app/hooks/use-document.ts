@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { renameDocument as renameDocumentService, uploadDocument } from "@/services/allServices"
 import { useTabStore, type Tab } from "@/stores/workspace-store"
@@ -16,6 +16,7 @@ import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 export default function useDocument() {
   const { editor } = useCurrentEditor()
   const timeoutRef = useRef<NodeJS.Timeout>(null)
+  const [isSaving, setIsSaving] = useState(false)
   const queryClient = useQueryClient()
   const currentTabRef = useRef<Tab | null>(null)
   const tabContentRef = useRef<Map<string, any>>(new Map())
@@ -73,21 +74,21 @@ export default function useDocument() {
     )
   }
 
-  const saveDocument = async (
-    contentString: string,
-    documentId?: string,
-    documentPath?: string,
-    documentName?: string,
-  ) => {
+  const saveDocument = async (contentString: string, tab?: Tab, documentName?: string, forceSave: boolean = false) => {
     try {
-      if (!documentPath) {
-        documentPath = DEFAULT_DOCUMENT_PATH
+      if (!forceSave) {
+        if (isSaving) return
+        setIsSaving(true)
       }
+
+      const documentId = tab?.documentId
+      const documentPath = tab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
-      const metadata = await uploadDocument(file, folderPath, undefined, documentId, "documents", false)
+      const signal = forceSave ? undefined : abortController.current.signal
+      const metadata = await uploadDocument(file, folderPath, undefined, documentId, "documents", false, signal)
 
       const { currentTab, tabs } = useTabStore.getState()
       if (currentTab?.documentId === documentId) {
@@ -101,11 +102,17 @@ export default function useDocument() {
       if (tabToUpdate) {
         queryClient.setQueryData(["metadata", tabToUpdate.id, metadata.id], () => metadata)
         setTabs(tabs.map((t) => (t.documentId === documentId ? { ...t, documentId: metadata.id, metadata } : t)))
-
         tabContentRef.current.delete(tabToUpdate.id)
       }
     } catch (error) {
       console.error(error)
+    } finally {
+      if (!forceSave) {
+        setIsSaving(false)
+        if (tab && tab.id) {
+          tabContentRef.current.delete(tab.id)
+        }
+      }
     }
   }
 
@@ -216,7 +223,7 @@ export default function useDocument() {
 
     try {
       const rawContent = editor?.getJSON()
-      await saveDocument(JSON.stringify(rawContent), tab.documentId!, tab.metadata?.virtualPath ?? "", name)
+      await saveDocument(JSON.stringify(rawContent), tab, name)
     } catch (err) {
       toast.error("There was an issue saving new document")
       console.error("There was an issue saving new document:", err)
@@ -240,7 +247,7 @@ export default function useDocument() {
     setEditorJSONContent(rawContent)
 
     // Store content in memory so we can use it if user switches back before save completes
-    if (currentTab?.id && currentTab?.documentId) {
+    if (currentTab?.id) {
       tabContentRef.current.set(currentTab.id, rawContent)
     }
 
@@ -277,7 +284,7 @@ export default function useDocument() {
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
         if (contentJSONWithoutEdits) {
           const contentString = JSON.stringify(contentJSONWithoutEdits)
-          saveDocument(contentString, nowCurrentTab?.documentId, nowCurrentTab?.metadata?.virtualPath)
+          saveDocument(contentString, nowCurrentTab)
         } else {
           console.warn(`Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`)
         }
@@ -299,7 +306,7 @@ export default function useDocument() {
         const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
         if (contentJSONWithoutEdits) {
           const contentString = JSON.stringify(contentJSONWithoutEdits)
-          saveDocument(contentString, tabToSave.documentId, tabToSave.metadata?.virtualPath)
+          saveDocument(contentString, tabToSave, undefined, true)
         } else {
           console.warn(`Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`)
         }
