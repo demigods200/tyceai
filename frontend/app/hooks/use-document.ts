@@ -18,7 +18,7 @@ export default function useDocument() {
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const queryClient = useQueryClient()
   const currentTabRef = useRef<Tab | null>(null)
-  const tabContentRef = useRef<Map<string, any>>(new Map()) // Stores latest content per tab until save confirms
+  const tabContentRef = useRef<Map<string, any>>(new Map())
 
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const documentStatus = useEditorStore((state) => state.documentStatus)
@@ -131,7 +131,6 @@ export default function useDocument() {
       return
     }
 
-    // Check if we have pending content in memory (save might still be in progress)
     if (tabContentRef.current.has(currentTab.id)) {
       const pendingContent = tabContentRef.current.get(currentTab.id)
       editor?.setEditable(!currentTab.readonly, false)
@@ -334,7 +333,6 @@ export default function useDocument() {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
-    // Store current tab in ref so onEditorDestroy can access it
     currentTabRef.current = currentTab ?? null
     attachEditorListeners()
     return () => {
