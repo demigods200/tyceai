@@ -9,7 +9,7 @@ import type { Route } from "./+types/layout"
 export default function MasterLayout(_props: Route.ComponentProps) {
   return (
     <>
-      <div className="fixed bg-white inset-0 z-[9999] pointer-events-none lg:hidden flex flex-col items-center justify-center gap-4">
+      <div className="fixed bg-white inset-0 z-[9999] pointer-events-none md:hidden flex flex-col items-center justify-center gap-4">
         <div className="flex flex-col items-center">
           <h4 className="font-semibold text-xl">Tyce works on desktop only</h4>
           <p className="font-normal text-base">Please try again on a computer</p>
@@ -24,7 +24,7 @@ export default function MasterLayout(_props: Route.ComponentProps) {
         </a>
       </div>
       <SidebarProvider defaultOpen={false}>
-        <div className="flex h-screen w-screen relative pointer-events-none overflow-hidden lg:pointer-events-auto lg:overflow-auto">
+        <div className="flex h-screen w-screen relative pointer-events-none overflow-hidden md:pointer-events-auto lg:overflow-auto">
           <Sidebar />
           <main className="ml-[var(--sidebar-width-icon)] w-[calc(100%_-_var(--sidebar-width-icon))] h-full">
             <Outlet />

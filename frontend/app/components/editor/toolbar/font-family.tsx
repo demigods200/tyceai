@@ -64,6 +64,7 @@ const fontFamilies = [
   "Noto",
   "Oldtown",
   "Optima",
+  "Oswald",
   "Palatino",
   "Papyrus",
   "Parkavenue",

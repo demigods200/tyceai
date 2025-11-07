@@ -401,31 +401,34 @@ class tbl(WordNSElement):
                 j += cell.attrs.colspan
         return table
 
-    def apply_borders(self, table: Table, borders: TableAttrs.TableBorders):
+    def apply_borders(self, table: Table):
+        borders = table.attrs.borders
+        if borders is None:
+            return table
         for i, row in enumerate(table.content):
             for j, cell in enumerate(row.content):
-                if cell.attrs.borderTop is None:
+                if "borderTop" not in cell.attrs.model_fields_set:
                     if i == 0:
                         if borders.top:
                             cell.attrs.borderTop = borders.top
                     elif borders.inside_horizontal:
                         cell.attrs.borderTop = borders.inside_horizontal
 
-                if cell.attrs.borderBottom is None:
+                if "borderBottom" not in cell.attrs.model_fields_set:
                     if i == len(table.content) - 1:
                         if borders.bottom:
                             cell.attrs.borderBottom = borders.bottom
                     elif borders.inside_horizontal:
                         cell.attrs.borderBottom = borders.inside_horizontal
 
-                if cell.attrs.borderLeft is None:
+                if "borderLeft" not in cell.attrs.model_fields_set:
                     if j == 0:
                         if borders.left:
                             cell.attrs.borderLeft = borders.left
                     elif borders.inside_vertical:
                         cell.attrs.borderLeft = borders.inside_vertical
 
-                if cell.attrs.borderRight is None:
+                if "borderRight" not in cell.attrs.model_fields_set:
                     if j == len(row.content) - 1:
                         if borders.right:
                             cell.attrs.borderRight = borders.right
@@ -443,8 +446,7 @@ class tbl(WordNSElement):
         table = self.apply_rowspan(table)
         if self.properties is not None:
             table.attrs = self.properties.to_tiptap(context)
-            if table.attrs.borders:
-                table = self.apply_borders(table, table.attrs.borders)
+            table = self.apply_borders(table)
         return table
 
 
@@ -559,18 +561,17 @@ class tblPr(WordNSElement):
 
 @word_element
 class tblBorders(WordNSElement):
-    border_type_map: dict[str, str] = {"single": "solid"}
+    border_type_map: dict[str, str] = {"single": "solid", "nil": "none"}
 
     def get_border(self, element: ObjectifiedElement):
         border = Border()
         if color := element.attrib.get(f"{{{w}}}color"):
             if color == "auto":
-                return None
-            border.color = "#" + color
+                border.color = color
+            else:
+                border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
-            if border.width == 0:
-                return None
         if type_ := element.attrib.get(f"{{{w}}}val"):
             border.style = self.border_type_map.get(type_, type_)
         return border
@@ -645,9 +646,17 @@ class tr(WordNSElement):
     def cells(self) -> list["tc"]:
         return list(filter(lambda x: isinstance(x, tc), self.getchildren()))
 
+    @property
+    def properties(self):
+        if hasattr(self, "trPr"):
+            assert isinstance(self.trPr, trPr)
+            return self.trPr
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
+        if self.properties is not None:
+            table_row.attrs = self.properties.to_tiptap(context)
         for idx, cell in enumerate(self.cells):
             if cell.properties.vertical_merge == "continue":
                 continue
@@ -656,6 +665,20 @@ class tr(WordNSElement):
                 node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
             table_row.content.append(node)
         return table_row
+
+
+@word_element
+class trPr(WordNSElement):
+    @property
+    def height(self):
+        if hasattr(self, "trHeight"):
+            val = self.trHeight.attrib.get(f"{{{w}}}val")
+            if val:
+                return twips_to_pixels(int(val))
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        return TableRow.Attrs(height=self.height)
 
 
 @word_element
