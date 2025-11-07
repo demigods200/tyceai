@@ -404,7 +404,7 @@ class tbl(WordNSElement):
     def apply_borders(self, table: Table):
         borders = table.attrs.borders
         if borders is None:
-            return
+            return table
         for i, row in enumerate(table.content):
             for j, cell in enumerate(row.content):
                 if "borderTop" not in cell.attrs.model_fields_set:
@@ -567,8 +567,9 @@ class tblBorders(WordNSElement):
         border = Border()
         if color := element.attrib.get(f"{{{w}}}color"):
             if color == "auto":
-                return None
-            border.color = "#" + color
+                border.color = color
+            else:
+                border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
         if type_ := element.attrib.get(f"{{{w}}}val"):
@@ -654,7 +655,7 @@ class tr(WordNSElement):
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
-        if self.properties:
+        if self.properties is not None:
             table_row.attrs = self.properties.to_tiptap(context)
         for idx, cell in enumerate(self.cells):
             if cell.properties.vertical_merge == "continue":
@@ -798,8 +799,6 @@ class tcPr(WordNSElement):
                 cell_attrs.borderLeft = borders.left
             if borders.right:
                 cell_attrs.borderRight = borders.right
-        logger.warning("set values")
-        logger.warning(cell_attrs.model_fields_set)
         return cell_attrs
 
 
