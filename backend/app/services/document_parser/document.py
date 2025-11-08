@@ -674,7 +674,7 @@ class trPr(WordNSElement):
         if hasattr(self, "trHeight"):
             val = self.trHeight.attrib.get(f"{{{w}}}val")
             if val:
-                return twips_to_pixels(int(val))
+                return twips_to_pixels(float(val))
 
     @override
     def to_tiptap(self, context: "DocumentContext"):

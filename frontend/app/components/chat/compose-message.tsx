@@ -581,9 +581,7 @@ export default function ComposeMessage(props: Props) {
                   size="sm"
                   id="generate-toggle"
                   variant="outline"
-                  disabled={
-                    pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
-                  }
+                  disabled={!virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly}
                   className={cn(
                     "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("edit") &&
@@ -616,9 +614,7 @@ export default function ComposeMessage(props: Props) {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={
-                    pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
-                  }
+                  disabled={!virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly}
                   className={cn(
                     "gap-1 bg-transparent max-h-max py-1.5 px-1 rounded-r-lg rounded-l-none border-l-0 [&_svg]:size-5",
                     tools.includes("edit") &&
