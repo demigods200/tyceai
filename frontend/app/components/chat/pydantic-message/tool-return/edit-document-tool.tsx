@@ -3,7 +3,7 @@ import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
 import type { Edit } from "@/tiptap/extensions/AIChanges"
 import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
-import { IconCopy, IconEditCircle, IconPlayerPlay, IconSelector } from "@tabler/icons-react"
+import { IconCopy, IconEditCircle, IconSelector, IconWand } from "@tabler/icons-react"
 import DOMPurify from "dompurify"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
@@ -170,7 +170,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const fileName = document_path?.split("/").at(-1)
 
   return (
-    <Collapsible className="@container group w-full bg-neutral-100 rounded-2xl py-1 px-2 transition-all data-[state=open]:mb-2">
+    <Collapsible className="@container group w-full bg-neutral-100 rounded-2xl py-1 px-2 transition-all mb-2">
       <div className="flex w-full gap-2 px-1 items-center transition-all text-sm text-gray-500">
         <IconEditCircle className="size-4" />
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
@@ -198,7 +198,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
                   className="h-7 px-2 disabled:opacity-50"
                   onClick={applyEdit}
                   disabled={isStreaming || !edits || edits.length === 0}>
-                  <IconPlayerPlay />
+                  <IconWand />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>

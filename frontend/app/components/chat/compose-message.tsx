@@ -614,9 +614,7 @@ export default function ComposeMessage(props: Props) {
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={
-                    pathname !== "/workspace" || !virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly
-                  }
+                  disabled={!virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly}
                   className={cn(
                     "gap-1 bg-transparent max-h-max py-1.5 px-1 rounded-r-lg rounded-l-none border-l-0 [&_svg]:size-5",
                     tools.includes("edit") &&
