@@ -151,7 +151,8 @@ export default function TopMenu() {
                         })
                         const link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        link.download = fileName.split(".")[0] + ".docx"
+                        const baseName = fileName.split(".").slice(0, -1).join(".")
+                        link.download = baseName + ".docx"
                         link.click()
                       })
                     }}>
@@ -178,7 +179,8 @@ export default function TopMenu() {
                           const blob = new Blob([flatDoc], { type: "text/html" })
                           const link = document.createElement("a")
                           link.href = window.URL.createObjectURL(blob)
-                          link.download = `${fileName.split(".")[0]}_flat_structure.html`
+                          const baseName = fileName.split(".").slice(0, -1).join(".")
+                          link.download = `${baseName}_flat_structure.html`
                           link.click()
                         }}>
                         Get Flattened Document (.html)
