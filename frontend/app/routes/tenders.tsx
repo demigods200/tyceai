@@ -206,7 +206,7 @@ export default function Tenders(_props: Route.ComponentProps) {
                         className="h-10 px-6 bg-primary hover:bg-[#0137C1]"
                         onClick={(e) => {
                           e.stopPropagation()
-                          navigate("/files/Region of Peel")
+                          navigate(`/files/${tender.organization}`)
                         }}>
                         Respond
                       </Button>
