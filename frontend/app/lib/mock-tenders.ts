@@ -12,13 +12,13 @@ export interface Tender {
 export const MOCK_TENDERS: Tender[] = [
   {
     id: "1",
-    name: "PRC005226 - Construction Services for Courtneypark Library Renewal",
+    name: "2025-485P Construction Management Services for a New Youth Shelter in Brampton, Ontario",
     publishedDate: "Nov 06, 2025",
     closingDate: "Nov 28, 2025",
-    organization: "City of Mississauga",
+    organization: "Region of Peel",
     description:
-      "The Corporation of City is Mississauga is looking to procure Construction Services for the Courtneypark Library Facility Renewal project. The Courtneypark Library is located at 730 Courtneypark Dr W, Mississauga, ON.",
-    estimateValue: "$750,000 - $1,000,000",
+      "As Service Manager of Peel’s affordable housing system, the Region of Peel oversees the development of new community housing, housing that is not provided by the private sector. Since 2019, the Peel Community Housing Development Program (PCHDP) includes service level/target of 12 projects or 1,444 new units/beds over the next 10 years.",
+    estimateValue: "$20,000,000 - $25,000,000",
     tyceMatch: 94,
   },
   {

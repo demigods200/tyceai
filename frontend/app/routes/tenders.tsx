@@ -32,6 +32,8 @@ export default function Tenders(_props: Route.ComponentProps) {
   const [filterCriteria, setFilterCriteria] = useState(DEFAULT_CRITERIA)
   const navigate = useNavigate()
 
+  const isTendersEnabled = typeof window !== "undefined" && localStorage.getItem("tenders_feature_flag") === "true"
+
   const sortedTenders = useMemo(() => {
     return [...MOCK_TENDERS].sort((a, b) => b.tyceMatch - a.tyceMatch)
   }, [])
@@ -49,6 +51,19 @@ export default function Tenders(_props: Route.ComponentProps) {
 
   const showMore = () => {
     setDisplayCount((prev) => Math.min(prev + 10, sortedTenders.length))
+  }
+
+  if (!isTendersEnabled) {
+    return (
+      <div className="h-full flex items-center justify-center bg-white">
+        <div className="text-center max-w-md">
+          <h1 className="text-2xl font-semibold mb-4">This page does not exist.</h1>
+          <Button onClick={() => navigate("/")} variant="primary">
+            Go to Home
+          </Button>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -174,7 +189,7 @@ export default function Tenders(_props: Route.ComponentProps) {
                         <div className="text-sm text-gray-600">{tender.description}</div>
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-gray-700 mb-2">Estimate value</div>
+                        <div className="text-sm font-bold text-gray-700 mb-2">Estimated value</div>
                         <div className="text-sm text-gray-600">{tender.estimateValue}</div>
                       </div>
                       <div>
@@ -191,7 +206,7 @@ export default function Tenders(_props: Route.ComponentProps) {
                         className="h-10 px-6 bg-primary hover:bg-[#0137C1]"
                         onClick={(e) => {
                           e.stopPropagation()
-                          navigate("/files")
+                          navigate(`/files/${encodeURIComponent(tender.organization)}`)
                         }}>
                         Respond
                       </Button>
