@@ -10,7 +10,6 @@ import ky, { HTTPError } from "ky"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useDocument() {
@@ -285,12 +284,12 @@ export default function useDocument() {
           return
         }
 
-        const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
-        if (contentJSONWithoutEdits) {
-          const contentString = JSON.stringify(contentJSONWithoutEdits)
-          saveDocument(contentString, nowCurrentTab)
+        const content = editor.getJSON()
+        if (content) {
+          const contentString = JSON.stringify(content)
+          saveDocument(contentString)
         } else {
-          console.warn(`Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`)
+          console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
         }
       } catch (error) {
         console.error("Error processing content for saving:", error)
@@ -307,12 +306,12 @@ export default function useDocument() {
       timeoutRef.current = null
       const tabToSave = currentTabRef.current
       if (editor && tabToSave && !tabToSave.readonly) {
-        const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
-        if (contentJSONWithoutEdits) {
-          const contentString = JSON.stringify(contentJSONWithoutEdits)
+        const content = editor.getJSON()
+        if (content) {
+          const contentString = JSON.stringify(content)
           saveDocument(contentString, tabToSave, undefined, true)
         } else {
-          console.warn(`Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`)
+          console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
         }
       }
     }
