@@ -201,32 +201,34 @@ export default function EditorTabs() {
         }}>
         <div />
       </CopyDialog>
-      <MoveSelector
-        open={!!moveDialogTab}
-        sourceFiles={[
-          {
-            documentId: moveDialogTab?.documentId ?? "",
-            name: moveDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc",
-            path: moveDialogTab?.metadata?.virtualPath ?? "",
-            isFolder: moveDialogTab?.metadata?.isFolder ?? false,
-            uploadDate: "",
-            size: "0",
-            isIngested: null,
-          },
-        ]}
-        onMove={(path?: string) => {
-          if (!path || !moveDialogTab?.metadata) {
+      {!moveDialogTab?.readonly && (
+        <MoveSelector
+          open={!!moveDialogTab}
+          sourceFiles={[
+            {
+              documentId: moveDialogTab?.documentId ?? "",
+              name: moveDialogTab?.metadata?.virtualPath?.split("/").at(-1) ?? "New Document.tc",
+              path: moveDialogTab?.metadata?.virtualPath ?? "",
+              isFolder: moveDialogTab?.metadata?.isFolder ?? false,
+              uploadDate: "",
+              size: "0",
+              isIngested: null,
+            },
+          ]}
+          onMove={(path?: string) => {
+            if (!path || !moveDialogTab?.metadata) {
+              setMoveDialogTab(null)
+              return
+            }
+            const fileName = moveDialogTab.metadata.virtualPath?.split("/").at(-1) ?? "New Document.tc"
+            const newVirtualPath = `${path}/${fileName}`
+            setDocumentMeta(moveDialogTab.documentId, { ...moveDialogTab.metadata, virtualPath: newVirtualPath })
             setMoveDialogTab(null)
-            return
-          }
-          const fileName = moveDialogTab.metadata.virtualPath?.split("/").at(-1) ?? "New Document.tc"
-          const newVirtualPath = `${path}/${fileName}`
-          setDocumentMeta(moveDialogTab.documentId, { ...moveDialogTab.metadata, virtualPath: newVirtualPath })
-          setMoveDialogTab(null)
-        }}
-        onOpenChange={() => setMoveDialogTab(null)}>
-        <div />
-      </MoveSelector>
+          }}
+          onOpenChange={() => setMoveDialogTab(null)}>
+          <div />
+        </MoveSelector>
+      )}
     </Tabs>
   )
 }

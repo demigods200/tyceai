@@ -374,31 +374,31 @@ export default function TopMenu() {
         }}>
         <div />
       </CopyDialog>
-      <MoveSelector
-        open={showMoveDialog}
-        sourceFiles={[
-          {
-            documentId: currentTab?.documentId ?? "",
-            name: fileName,
-            path: currentTab?.metadata?.virtualPath ?? "",
-            isFolder: currentTab?.metadata?.isFolder ?? false,
-            uploadDate: "",
-            size: "0",
-            isIngested: null,
-          },
-        ]}
-        onMove={(path?: string) => {
-          if (!path || !currentTab?.metadata) {
+      {!currentTab?.readonly && (
+        <MoveSelector
+          open={showMoveDialog}
+          sourceFiles={[
+            {
+              documentId: currentTab?.documentId ?? "",
+              name: fileName,
+              path: currentTab?.metadata?.virtualPath ?? "",
+              isFolder: currentTab?.metadata?.isFolder ?? false,
+              uploadDate: "",
+              size: "0",
+              isIngested: null,
+            },
+          ]}
+          onMove={(path?: string) => {
+            if (!path || !currentTab?.metadata) {
+              setShowMoveDialog(false)
+              return
+            }
+            const newVirtualPath = `${path}/${fileName}`
+            setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
             setShowMoveDialog(false)
-            return
-          }
-          const newVirtualPath = `${path}/${fileName}`
-          setDocumentMeta(currentTab.documentId, { ...currentTab.metadata, virtualPath: newVirtualPath })
-          setShowMoveDialog(false)
-        }}
-        onOpenChange={() => setShowMoveDialog(false)}>
-        <div />
-      </MoveSelector>
+          }}
+          onOpenChange={() => setShowMoveDialog(false)}></MoveSelector>
+      )}
     </div>
   )
 }
