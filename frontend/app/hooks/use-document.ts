@@ -73,7 +73,7 @@ export default function useDocument() {
     )
   }
 
-  const saveDocument = async (contentString: string, tab?: Tab, documentName?: string, forceSave: boolean = false) => {
+  const saveDocument = async (contentString: string, tab: Tab, documentName?: string, forceSave: boolean = false) => {
     try {
       if (!forceSave) {
         if (isSaving) return
@@ -102,8 +102,7 @@ export default function useDocument() {
         : tabs.find((t) => t.documentId === documentId)
 
       if (tabToUpdate) {
-        const matcher = !documentId ? (t: Tab) => t.id === tab?.id : (t: Tab) => t.documentId === documentId
-        setTabs(tabs.map((t) => (matcher(t) ? { ...t, documentId: metadata.id, metadata } : t)))
+        setTabs(tabs.map((t) => (tabToUpdate.id === t.id ? { ...t, documentId: metadata.id, metadata } : t)))
         queryClient.setQueryData(["metadata", tabToUpdate.id, metadata.id], () => metadata)
         tabContentRef.current.delete(tabToUpdate.id)
       }
@@ -112,9 +111,9 @@ export default function useDocument() {
     } finally {
       if (!forceSave) {
         setIsSaving(false)
-        if (tab && tab.id) {
-          tabContentRef.current.delete(tab.id)
-        }
+      }
+      if (tab && tab.id) {
+        tabContentRef.current.delete(tab.id)
       }
     }
   }
@@ -123,6 +122,15 @@ export default function useDocument() {
     setDocumentStatus(undefined)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
+    if (currentTab && tabContentRef.current.has(currentTab.id)) {
+      const pendingContent = tabContentRef.current.get(currentTab.id)
+      editor?.setEditable(!currentTab.readonly, false)
+      editor?.commands.setContent(pendingContent, false)
+      editor?.view.updateState(EditorState.create(editor.state))
+      setDocumentStatus({ status: "loaded" })
+      updateFileList(currentTab.metadata)
+      return
+    }
     // Only clear editor if we're sure this is a new document (no documentId)
     if (!currentTab?.documentId) {
       editor?.setEditable(true, false)
@@ -138,16 +146,6 @@ export default function useDocument() {
 
     // If we still don't have metadata, wait for metadata to load...
     if (!currentTab.metadata) {
-      return
-    }
-
-    if (tabContentRef.current.has(currentTab.id)) {
-      const pendingContent = tabContentRef.current.get(currentTab.id)
-      editor?.setEditable(!currentTab.readonly, false)
-      editor?.commands.setContent(pendingContent, false)
-      editor?.view.updateState(EditorState.create(editor.state))
-      setDocumentStatus({ status: "loaded" })
-      updateFileList(currentTab.metadata)
       return
     }
 
@@ -285,9 +283,9 @@ export default function useDocument() {
         }
 
         const content = editor.getJSON()
-        if (content) {
+        if (content && nowCurrentTab) {
           const contentString = JSON.stringify(content)
-          saveDocument(contentString)
+          saveDocument(contentString, nowCurrentTab)
         } else {
           console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
         }
