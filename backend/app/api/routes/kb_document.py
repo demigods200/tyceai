@@ -69,7 +69,7 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
         raise HTTPException(status_code=400, detail=f"Invalid path format: {str(e)}")
 
     # Check for path traversal attempts
-    if ".." in path_str:
+    if ".." in normalized_path.parts:
         raise HTTPException(
             status_code=400, detail="Path traversal attempts (..) are not allowed for security reasons."
         )

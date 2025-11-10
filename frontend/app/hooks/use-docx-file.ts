@@ -18,7 +18,10 @@ export default function useDocxFile(props: Props) {
         })
         .json<{ document: Record<string, unknown> }>()
       const content = JSON.stringify(response.document)
-      const fileName = filePath.split("/").at(-1)!.replace(".docx", `.${TyceFile.Document}`)
+      const fileName = filePath
+        .split("/")
+        .at(-1)!
+        .replace(/\.docx$/, `.${TyceFile.Document}`)
       const fileLocation = filePath.split("/").slice(0, -1).join("/")
       const file = new File([content], fileName, { type: "application/json" })
       const documentMeta = await uploadDocument(file, fileLocation)

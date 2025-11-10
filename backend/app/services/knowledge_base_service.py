@@ -1063,7 +1063,7 @@ class KnowledgeBaseService:
         else:
             # For files, validate filename is present
             new_filename = Path(new_virtual_path).name
-            if not new_filename or not new_filename.split(".")[0]:
+            if not new_filename or not Path(new_filename).stem:
                 raise HTTPException(status_code=400, detail="New path must include a filename.")
 
         try:
