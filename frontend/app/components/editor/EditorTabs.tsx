@@ -201,7 +201,7 @@ export default function EditorTabs() {
         }}>
         <div />
       </CopyDialog>
-      {!currentTab?.readonly && (
+      {!moveDialogTab?.readonly && (
         <MoveSelector
           open={!!moveDialogTab}
           sourceFiles={[
