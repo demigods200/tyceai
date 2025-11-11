@@ -23,7 +23,6 @@ import BulletList from "@tiptap/extension-bullet-list"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
-import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
 import ListItem from "@tiptap/extension-list-item"
 import OrderedList from "@tiptap/extension-ordered-list"
@@ -51,7 +50,7 @@ export const editSupported = [
     types: ["heading", "paragraph"],
   }),
   ExtendedTableCell,
-  Columns,
+  // Columns,
 ]
 
 const tiptapExtensions = [
@@ -131,7 +130,7 @@ const tiptapExtensions = [
   UniqueID,
   AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
-  Columns,
+  // Columns,
 ]
 
 export const readonlyExtension = [
@@ -172,7 +171,7 @@ export const readonlyExtension = [
   ExtendedTableCell,
   Tab,
   UniqueID,
-  Columns,
+  // Columns,
 ]
 
 export default tiptapExtensions
