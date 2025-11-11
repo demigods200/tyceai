@@ -18,17 +18,19 @@ content_prompt = """
             - Must be valid HTML following all content generation rules:
 
             # Allowed Attributes
-            | Tag                    | Attributes                 | Style Attributes                                                                                                          |
-            | ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-            | p                      | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-            | h1, h2, h3, h4, h5, h6 | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-            | li                     | N/A                        | padding-left, margin-left, margin-right, line-height                                                                      |
-            | span                   | N/A                        | color, font-size, font-family                                                                                             |
-            | table                  | N/A                        | N/A                                                                                                                       |
-            | tr                     | N/A                        | height                                                                                                                    |
-            | th                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
-            | td                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
-            | hr                     | N/A                        | N/A                                                                                                                       |
+
+            | Tag                    | Attributes                                                                                                             | Style Attributes                                                                                                                                  |
+            | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+            | p                      | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
+            | h1, h2, h3, h4, h5, h6 | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
+            | li                     | N/A                                                                                                                    | padding-left, margin-left, margin-right, line-height                                                                                              |
+            | span                   | N/A                                                                                                                    | color, font-size, font-family                                                                                                                     |
+            | table                  | N/A                                                                                                                    | N/A                                                                                                                                               |
+            | tr                     | N/A                                                                                                                    | height                                                                                                                                            |
+            | th                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
+            | td                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
+            | hr                     | N/A                                                                                                                    | N/A                                                                                                                                               |
+            | img                    | data-key, top, left, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                                                                                                                                               |
 
             # Rules
 

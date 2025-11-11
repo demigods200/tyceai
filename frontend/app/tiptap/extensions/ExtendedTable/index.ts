@@ -1,7 +1,7 @@
 import { type Attributes, type Command, type RawCommands } from "@tiptap/core"
 import { cellAround, CellSelection, TableMap } from "@tiptap/pm/tables"
 
-import { parseColor } from "@/lib/docx/utils"
+import { convertCSSUnits, parseColor } from "@/lib/docx/utils"
 import { makeBorderAttr } from "./utils"
 
 type SpecialSide = "none" | "inner" | "outer" | "all"
@@ -107,6 +107,31 @@ export const extendedAttrs: Attributes | {} = {
         style: `color: ${attributes.color}`,
       }
     },
+  },
+  verticalAlign: {
+    default: null,
+    renderHTML: ({ verticalAlign }) => verticalAlign && { style: `vertical-align: ${verticalAlign}` },
+    parseHTML: (element) => element.style.verticalAlign || null,
+  },
+  marginTop: {
+    default: null,
+    renderHTML: ({ marginTop }) => marginTop && { style: `padding-top: ${marginTop}pt` },
+    parseHTML: (element) => element.style.paddingTop && convertCSSUnits(element.style.paddingTop, "pt"),
+  },
+  marginBottom: {
+    default: null,
+    renderHTML: ({ marginBottom }) => marginBottom && { style: `padding-bottom: ${marginBottom}pt` },
+    parseHTML: (element) => element.style.paddingBottom && convertCSSUnits(element.style.paddingBottom, "pt"),
+  },
+  marginLeft: {
+    default: null,
+    renderHTML: ({ marginLeft }) => marginLeft && { style: `padding-left: ${marginLeft}pt` },
+    parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
+  },
+  marginRight: {
+    default: null,
+    renderHTML: ({ marginRight }) => marginRight && { style: `padding-right: ${marginRight}pt` },
+    parseHTML: (element) => element.style.paddingRight && convertCSSUnits(element.style.paddingRight, "pt"),
   },
   borderTop: makeBorderAttr("Top"),
   borderBottom: makeBorderAttr("Bottom"),
