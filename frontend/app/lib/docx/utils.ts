@@ -54,10 +54,6 @@ export function emToPoints(em: number, emSize: number = 16) {
  * const lineHeight = convertCSSUnits("16px", "pt", fontSize)
  */
 export function convertCSSUnits(from: string, to: "px" | "cm" | "pt", emSize: number = 16) {
-  if (!from) {
-    return null
-  }
-
   const size = parseFloat(from)
   if (from.endsWith(to)) {
     return size
