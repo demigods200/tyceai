@@ -44,7 +44,7 @@ class BlockStyleAttrs(TextStyle.Attrs):
     afterSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     lineSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
-    columnCount: int | None = Field(default=None)
+    columnCount: Annotated[int | None, BeforeValidator(empty_to_none)] = Field(default=None)
 
     @override
     def get_css(self):

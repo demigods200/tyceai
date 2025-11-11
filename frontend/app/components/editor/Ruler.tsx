@@ -12,47 +12,49 @@ export default function Ruler() {
   const rightRef = useRef<HTMLDivElement>(null)
   const hangingRef = useRef<HTMLDivElement>(null)
 
-  const { pageWidth, marginLeft, marginRight, firstLineIndent, leftIndent, rightIndent, isTable } = useEditorState({
-    editor,
-    selector({ editor }) {
-      if (!editor) {
-        return { firstLineIndent: 0, leftIndent: 0, rightIndent: 0 }
-      }
-      const { $anchor } = editor.state.selection
-      const node = $anchor.node($anchor.depth)
-      const parentNode = $anchor.node($anchor.depth - 1)
+  const { pageWidth, marginLeft, marginRight, firstLineIndent, leftIndent, rightIndent, isTable, isEditable } =
+    useEditorState({
+      editor,
+      selector({ editor }) {
+        if (!editor) {
+          return { firstLineIndent: 0, leftIndent: 0, rightIndent: 0, isEditable: false }
+        }
+        const { $anchor } = editor.state.selection
+        const node = $anchor.node($anchor.depth)
+        const parentNode = $anchor.node($anchor.depth - 1)
 
-      // do not allow changing indentation if inside table
-      const isTable = editor.isActive("table")
+        // do not allow changing indentation if inside table
+        const isTable = editor.isActive("table")
 
-      const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
-      let firstLineIndent = 0,
-        leftIndent = 0,
-        rightIndent = 0 // in pts
+        const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
+        let firstLineIndent = 0,
+          leftIndent = 0,
+          rightIndent = 0 // in pts
 
-      if (["paragraph", "heading"].includes(node.type.name)) {
-        ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
-        // for paragraph and heading firstLineIndent is relative to leftIndent
-        firstLineIndent += leftIndent
-      }
+        if (["paragraph", "heading"].includes(node.type.name)) {
+          ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
+          // for paragraph and heading firstLineIndent is relative to leftIndent
+          firstLineIndent += leftIndent
+        }
 
-      if (parentNode?.type.name === "listItem") {
-        // list items needs special care for first line and left indent
-        ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
-      }
-      return {
-        pageWidth,
-        marginLeft,
-        marginRight,
-        leftIndent,
-        firstLineIndent,
-        rightIndent,
-        isTable,
-      }
-    },
-  }) ?? { firstLineIndent: 0, rightIndent: 0, leftIndent: 0 }
+        if (parentNode?.type.name === "listItem") {
+          // list items needs special care for first line and left indent
+          ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
+        }
+        return {
+          pageWidth,
+          marginLeft,
+          marginRight,
+          leftIndent,
+          firstLineIndent,
+          rightIndent,
+          isTable,
+          isEditable: editor.isEditable,
+        }
+      },
+    }) ?? { firstLineIndent: 0, rightIndent: 0, leftIndent: 0, isEditable: false }
 
-  if (!editor || !editor.isEditable) {
+  if (!editor || !isEditable) {
     return null
   }
 
