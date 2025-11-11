@@ -32,12 +32,13 @@ export function table(state: DocxSerializerState, node: Node, _parent: Node, _in
       const color = cell.attrs.color || undefined
       const fill = cell.attrs.background || undefined
       const width = cell.attrs.colwidth?.at(0) ?? undefined
+      const verticalAlign = cell.attrs.verticalAlign || undefined
 
       return {
         children: state.children,
         shading: { color, fill, type: "clear" },
         width: { type: "dxa", size: pxToTwips(width) },
-        verticalAlign: "center",
+        verticalAlign: verticalAlign === "middle" ? "center" : verticalAlign,
         borders: {
           top: getBorder(cell.attrs, "Top"),
           bottom: getBorder(cell.attrs, "Bottom"),

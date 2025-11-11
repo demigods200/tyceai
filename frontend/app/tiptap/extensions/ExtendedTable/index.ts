@@ -108,6 +108,11 @@ export const extendedAttrs: Attributes | {} = {
       }
     },
   },
+  verticalAlign: {
+    default: null,
+    renderHTML: ({ verticalAlign }) => verticalAlign && { style: `vertical-align: ${verticalAlign}` },
+    parseHTML: (element) => element.style.verticalAlign || null,
+  },
   borderTop: makeBorderAttr("Top"),
   borderBottom: makeBorderAttr("Bottom"),
   borderLeft: makeBorderAttr("Left"),

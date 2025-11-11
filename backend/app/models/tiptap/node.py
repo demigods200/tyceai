@@ -291,6 +291,7 @@ class TableCellAttrs(CustomModel):
     colwidth: list[int] | None = Field(default=None)
     background: str | None = Field(default=None)
     color: str | None = Field(default=None)
+    verticalAlign: Literal["top", "middle", "bottom"] | None = Field(default=None)
     borderTop: Border | None = Field(default=None)
     borderBottom: Border | None = Field(default=None)
     borderLeft: Border | None = Field(default=None)
@@ -302,6 +303,8 @@ class TableCellAttrs(CustomModel):
             styles.append(f"background: {self.background}")
         if self.color:
             styles.append(f"color: {self.color}")
+        if self.verticalAlign:
+            styles.append(f"vertical-align: {self.verticalAlign}")
         if self.borderTop:
             styles.append(f"border-top: {self.borderTop.get_html()}")
         if self.borderBottom:
