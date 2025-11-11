@@ -804,6 +804,12 @@ class tcPr(WordNSElement):
             assert isinstance(self.tcBorders, tcBorders)
             return self.tcBorders
 
+    @property
+    def margin(self):
+        if hasattr(self, "tcMar"):
+            assert isinstance(self.tcMar, tcMar)
+            return self.tcMar
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         cell_attrs = TableCellAttrs(
@@ -819,12 +825,58 @@ class tcPr(WordNSElement):
                 cell_attrs.borderLeft = borders.left
             if borders.right:
                 cell_attrs.borderRight = borders.right
+
+        if self.margin is not None:
+            if self.margin.top_:
+                cell_attrs.marginTop = self.margin.top_
+            if self.margin.bottom_:
+                cell_attrs.marginBottom = self.margin.bottom_
+            if self.margin.left_:
+                cell_attrs.marginLeft = self.margin.left_
+            if self.margin.right_:
+                cell_attrs.marginRight = self.margin.right_
         return cell_attrs
 
 
 @word_element
 class tcBorders(tblBorders):
     pass
+
+
+@word_element
+class tcMar(WordNSElement):
+    def parse(self, ele: ObjectifiedElement | None):
+        if ele is None:
+            return None
+        val = ele.attrib.get(f"{{{w}}}w")
+        if not val:
+            return None
+        type_ = ele.attrib.get(f"{{{w}}}type")
+        if type_ == "nil":
+            return None
+        return twips_to_pt(float(val))
+
+    @property
+    def top_(self):
+        return self.parse(self.top)
+
+    @property
+    def bottom_(self):
+        return self.parse(self.bottom)
+
+    @property
+    def left_(self):
+        val = self.parse(self.left)
+        if val is None:
+            val = self.parse(self.start)
+        return val
+
+    @property
+    def right_(self):
+        val = self.parse(self.right)
+        if val is None:
+            val = self.parse(self.end)
+        return val
 
 
 @word_element
