@@ -90,7 +90,7 @@ export default function FontFamily() {
     return null
   }
 
-  const selectedFont = useEditorState({
+  const { activeFont, fonts } = useEditorState({
     editor,
     selector: ({ editor }) => {
       const font: string =
@@ -102,19 +102,32 @@ export default function FontFamily() {
       // trim '"' from both sides
       let start = 0,
         end = undefined
-      if (font.startsWith('"')) {
+      if (font[0] === '"') {
         start = 1
       }
       if (font.endsWith('"')) {
         end = -1
       }
-      return font.slice(start, end)
+
+      let fonts = Array.from(
+        new Set(
+          fontFamilies.concat(
+            Array.from(document.fonts.values())
+              .map((font) => font.family)
+              .filter((family) => !family.startsWith("KaTeX")),
+          ),
+        ),
+      )
+      return {
+        activeFont: font.slice(start, end),
+        fonts: fonts.toSorted((a, b) => a.localeCompare(b)),
+      }
     },
   })
 
   return (
     <Select
-      value={selectedFont.split(",").at(0)}
+      value={activeFont.split(",").at(0)}
       onValueChange={(fontFamily) => {
         editor.chain().focus().setFontFamily(fontFamily).run()
       }}>
@@ -124,14 +137,14 @@ export default function FontFamily() {
         aria-label="Set Font Family"
         pressed={false}
         className="w-[160px] !ring-transparent !ring-offset-transparent"
-        style={{ fontFamily: selectedFont }}
+        style={{ fontFamily: activeFont }}
         asChild>
         <SelectTrigger className="border-0 [&>span]:text-start [&>span]:w-full aria-expanded:bg-neutral-100">
           <SelectValue />
         </SelectTrigger>
       </Toggle>
       <SelectContent>
-        {fontFamilies.map((font) => (
+        {fonts.map((font) => (
           <SelectItem key={font} value={font} style={{ fontFamily: font }}>
             {font}
           </SelectItem>
