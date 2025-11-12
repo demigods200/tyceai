@@ -1,4 +1,4 @@
-import { CssTypes, parse, type CssFontFaceAST } from "@adobe/css-tools"
+import { CssTypes, parse } from "@adobe/css-tools"
 import type { Node } from "@tiptap/pm/model"
 import { Plugin, PluginKey, type PluginView } from "@tiptap/pm/state"
 import ky from "ky"
@@ -40,34 +40,48 @@ function getAllFonts(doc: Node, existingFonts: FontState[] = []): FontState[] {
       fonts.add(nodeFont)
     }
   })
+  const loadedFonts = document.fonts
+    .values()
+    .map((font) => font.family)
+    .toArray()
+  console.log(document.fonts.check(`italic bold 16px ${"Caveat"}`))
 
   return existingFonts.concat(
     fonts
       .values()
-      .map((font) => ({ font, status: "pending" as const }))
+      .map((font) => ({ font, status: loadedFonts.includes(font) ? "loaded" : "pending" }) as const)
       .toArray(),
   )
 }
 
 function parseFontFace(name: string, cssText: string) {
   const css = parse(cssText)
-  const latinIdx = css.stylesheet.rules.findIndex(
-    (rule) => rule.type === CssTypes.comment && rule.comment.trim() === "latin",
-  )
-  const latinFontRule = css.stylesheet.rules[latinIdx + 1] as CssFontFaceAST
-  const descriptor: Record<string, string> = {}
-  let url = ""
-  for (const decl of latinFontRule.declarations) {
-    if (decl.type === CssTypes.comment) {
+  const fonts: FontFace[] = []
+  for (let idx = 0; idx < css.stylesheet.rules.length; idx++) {
+    const rule = css.stylesheet.rules[idx]
+    const descriptor: Record<string, string> = {}
+    let url = ""
+    if (rule.type !== CssTypes.comment || rule.comment.trim() !== "latin") {
       continue
     }
-    if (decl.property === "src") {
-      url = decl.value
+    const fontRule = css.stylesheet.rules[idx + 1]
+    if (fontRule.type !== CssTypes.fontFace) {
       continue
     }
-    descriptor[descriptorMap[decl.property]] = decl.value
+
+    for (const decl of fontRule.declarations) {
+      if (decl.type === CssTypes.comment) {
+        continue
+      }
+      if (decl.property === "src") {
+        url = decl.value
+        continue
+      }
+      descriptor[descriptorMap[decl.property]] = decl.value
+    }
+    fonts.push(new FontFace(name, url, descriptor))
   }
-  return new FontFace(name, url, descriptor)
+  return fonts
 }
 
 async function loadGoogleFont(fontName: string, signal?: AbortSignal) {
@@ -89,12 +103,15 @@ async function loadGoogleFont(fontName: string, signal?: AbortSignal) {
       display: "swap",
     },
     cache: "force-cache",
+    retry: 0,
     signal,
   }).text()
 
-  const font = parseFontFace(fontName, cssText)
-  await font.load()
-  document.fonts.add(font)
+  const fonts = parseFontFace(fontName, cssText)
+  for (const font of fonts) {
+    await font.load()
+    document.fonts.add(font)
+  }
 }
 
 export const fontLoaderPlugin = new Plugin({
@@ -139,9 +156,7 @@ export const fontLoaderPlugin = new Plugin({
         })
       },
       destroy() {
-        try {
-          controller.abort("view destroy")
-        } catch {}
+        controller.abort("view destroy")
       },
     }
     pluginView.update?.(view, view.state)
