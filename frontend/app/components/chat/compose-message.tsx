@@ -159,7 +159,6 @@ export default function ComposeMessage(props: Props) {
       setMessage("")
       setTools([])
       setSearchPaths([])
-      setAttachments([])
       setInlineContext(undefined)
       setAddDocumentContext(pageMode === "both")
     }
