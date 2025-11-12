@@ -44,7 +44,6 @@ function getAllFonts(doc: Node, existingFonts: FontState[] = []): FontState[] {
     .values()
     .map((font) => font.family)
     .toArray()
-  console.log(document.fonts.check(`italic bold 16px ${"Caveat"}`))
 
   return existingFonts.concat(
     fonts
