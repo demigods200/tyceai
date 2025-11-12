@@ -587,6 +587,8 @@ class tblBorders(WordNSElement):
                 border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
+            if border.width == 0:
+                return None
         if type_ := element.attrib.get(f"{{{w}}}val"):
             border.style = self.border_type_map.get(type_, type_)
         return border
