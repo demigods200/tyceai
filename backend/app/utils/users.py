@@ -9,7 +9,7 @@ import sentry_sdk
 import stripe
 from fastapi import Depends, Header, HTTPException, Request, UploadFile, status
 from gotrue import User
-from supabase import AuthApiError, create_async_client
+from supabase import AuthApiError
 
 from app.config import settings
 from app.db.models import CreditGranted, CreditType, GrantType, Prompt
@@ -17,6 +17,7 @@ from app.db.models import User as DBUserModel
 from app.db.session import DatabaseSession
 from app.models.s3 import S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.clients import get_supabase_client
 from app.utils.constants import TYCE_CREDIT_GRANT, VALID_PROMO_CODES
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,6 @@ stripe.api_version = settings.STRIPE_API_VERSION
 
 
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
-    supabase = await create_async_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET)
     if not authorization:
         logger.error("No authorization header provided")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
@@ -38,7 +38,8 @@ async def get_supabase_user(authorization: Annotated[str | None, Header()] = Non
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
 
     try:
-        user_response = await supabase.auth.get_user(token)
+        supabase_client = await get_supabase_client()
+        user_response = await supabase_client.auth.get_user(token)
         user = user_response.user
 
         if not user:
