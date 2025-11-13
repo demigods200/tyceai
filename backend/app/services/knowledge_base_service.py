@@ -209,6 +209,7 @@ class KnowledgeBaseService:
         virtual_path: str,
     ) -> Document:
         """Create a document entry in the database for a file that was uploaded directly to S3."""
+
         filename = Path(virtual_path).name
         s3_key = self.get_document_s3_key(document_id, filename)
         original_file_key: str | None = None

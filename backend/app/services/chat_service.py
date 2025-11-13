@@ -409,11 +409,11 @@ class ChatService:
                                         content = [
                                             dedent(
                                                 f"""
-                                            <attachment>
-                                                <document_id>{document_id}</document_id>
-                                                <name>{attachment.split("|")[1]}</name>
-                                            </attachment>
-                                            """
+                                                <attachment>
+                                                    <document_id>{document_id}</document_id>
+                                                    <name>{attachment.split("|")[1]}</name>
+                                                </attachment>
+                                                """
                                             ).strip()
                                         ]
 
