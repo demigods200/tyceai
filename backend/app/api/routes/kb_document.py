@@ -97,6 +97,8 @@ async def generate_presigned_upload_url(request: PresignedUploadRequest, current
     allowed_parent_folder = (
         S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
     )
+    if not S3Folder.validate_extension(request.filename, allowed_parent_folder):
+        raise HTTPException(status_code=415, detail="Unsupported file format")
     validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
 
     kb_service = KnowledgeBaseService()
@@ -123,6 +125,8 @@ async def create_document_from_s3(
     allowed_parent_folder = (
         S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
     )
+    if not S3Folder.validate_extension(request.filename, allowed_parent_folder):
+        raise HTTPException(status_code=415, detail="Unsupported file format")
     validated_path = validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
     kb_service = KnowledgeBaseService()
     try:
