@@ -14,6 +14,7 @@ _ = logfire.configure(
     ),
 )
 
+logfire.instrument_httpx(capture_all=True)
 logfire.install_auto_tracing(
     modules=["app"], min_duration=0.1, check_imported_modules="ignore"
 )
