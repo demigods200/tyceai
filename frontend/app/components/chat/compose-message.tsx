@@ -262,6 +262,11 @@ export default function ComposeMessage(props: Props) {
       payload.document_id = documentId
     }
 
+    // TODO: Figure out a plan for context management to avoid always attaching context.
+    if (!payload.document_context) {
+      payload.document_context = getFormattedHTML(undefined)
+    }
+
     if (inlineContext) {
       payload.inline_context = inlineContext.context
     }
