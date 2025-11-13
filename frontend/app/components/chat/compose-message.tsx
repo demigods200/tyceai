@@ -581,7 +581,11 @@ export default function ComposeMessage(props: Props) {
                   size="sm"
                   id="generate-toggle"
                   variant="outline"
-                  disabled={!virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly || !pageMode}
+                  disabled={
+                    !virtualPath.endsWith("." + TyceFile.Document) ||
+                    currentTab?.readonly ||
+                    location.pathname !== "/workspace"
+                  }
                   className={cn(
                     "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("edit") &&
