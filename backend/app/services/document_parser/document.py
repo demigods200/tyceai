@@ -587,6 +587,8 @@ class tblBorders(WordNSElement):
                 border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
+            if border.width == 0:
+                return None
         if type_ := element.attrib.get(f"{{{w}}}val"):
             border.style = self.border_type_map.get(type_, type_)
         return border
@@ -858,23 +860,29 @@ class tcMar(WordNSElement):
 
     @property
     def top_(self):
-        return self.parse(self.top)
+        if hasattr(self, "top"):
+            return self.parse(self.top)
 
     @property
     def bottom_(self):
-        return self.parse(self.bottom)
+        if hasattr(self, "bottom"):
+            return self.parse(self.bottom)
 
     @property
     def left_(self):
-        val = self.parse(self.left)
-        if val is None:
+        val = None
+        if hasattr(self, "left"):
+            val = self.parse(self.left)
+        if val is None and hasattr(self, "start"):
             val = self.parse(self.start)
         return val
 
     @property
     def right_(self):
-        val = self.parse(self.right)
-        if val is None:
+        val = None
+        if hasattr(self, "right"):
+            val = self.parse(self.right)
+        if val is None and hasattr(self, "end"):
             val = self.parse(self.end)
         return val
 
