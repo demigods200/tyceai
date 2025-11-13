@@ -148,10 +148,12 @@ async def get_or_create_db_user(
     user_id_str = str(supabase_user.id)
     promo_code = request.query_params.get("promo_code")
 
-    # Check cache first
+    # Check cache if user is in cache first
     if user_id_str in user_cache:
         cached_user = user_cache[user_id_str]
-        return cached_user
+        # Merge the cached object into the current session to avoid DetachedInstanceError
+        db_user = await session.merge(cached_user)
+        return db_user
 
     db_user = await session.get(DBUserModel, supabase_user.id)
     if db_user:
