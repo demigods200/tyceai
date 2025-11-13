@@ -1,6 +1,5 @@
 import Image from "@tiptap/extension-image"
-import { Plugin } from "@tiptap/pm/state"
-import { mergeAttributes, ReactNodeViewRenderer } from "@tiptap/react"
+import { mergeAttributes } from "@tiptap/react"
 
 import { s3ImagePlugin } from "./plugin"
 

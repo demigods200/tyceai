@@ -1,5 +1,7 @@
 import FontFamily from "@tiptap/extension-font-family"
 
+import { fontLoaderPlugin } from "./plugin"
+
 const CustomFontFamily = FontFamily.extend({
   addOptions() {
     return {
@@ -23,13 +25,13 @@ const CustomFontFamily = FontFamily.extend({
 
               return fontFamily?.replace(/['"]/g, "")?.split(", ")?.at(0)?.trim()
             },
-            renderHTML: (attributes) => {
-              if (!attributes.fontFamily) {
+            renderHTML: ({ fontFamily }) => {
+              if (!fontFamily) {
                 return {}
               }
 
               return {
-                style: `font-family: ${attributes.fontFamily}`,
+                style: `font-family: ${fontFamily}`,
               }
             },
           },
@@ -47,6 +49,10 @@ const CustomFontFamily = FontFamily.extend({
         return ({ chain }) => chain().unsetTextStyleAndAttr(["fontFamily"]).run()
       },
     }
+  },
+
+  addProseMirrorPlugins() {
+    return [fontLoaderPlugin]
   },
 })
 
