@@ -17,7 +17,6 @@ export default function useDocument() {
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const [isSaving, setIsSaving] = useState(false)
   const queryClient = useQueryClient()
-  const lastOpenTab = useRef<Tab | null>(null)
   const tabContentRef = useRef<Map<string, any>>(new Map())
 
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
@@ -302,12 +301,11 @@ export default function useDocument() {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
-      const tabToSave = lastOpenTab.current
-      if (editor && tabToSave && !tabToSave.readonly) {
+      if (editor && currentTab && !currentTab.readonly) {
         const content = editor.getJSON()
         if (content) {
           const contentString = JSON.stringify(content)
-          saveDocument(contentString, tabToSave, undefined, true)
+          saveDocument(contentString, currentTab, undefined, true)
         } else {
           console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
         }
@@ -341,7 +339,6 @@ export default function useDocument() {
     if (!editor) {
       throw Error("Editor is not initialized")
     }
-    lastOpenTab.current = currentTab ?? null
     attachEditorListeners()
     return () => {
       onEditorDestroy()
