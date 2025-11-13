@@ -61,6 +61,7 @@ dependencies = [
     "pydantic-ai>=1.0.6",
     "pydantic-ai-slim[retries]>=1.0.6",
     "tinycss2>=1.4.0",
+    "cachetools>=5.5.2",
 ]
 
 

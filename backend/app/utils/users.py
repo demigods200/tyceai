@@ -3,10 +3,12 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
+from uuid import UUID
 
 import boto3
 import sentry_sdk
 import stripe
+from cachetools import TTLCache
 from fastapi import Depends, Header, HTTPException, Request, UploadFile, status
 from gotrue import User
 from supabase import AuthApiError
@@ -24,6 +26,19 @@ logger = logging.getLogger(__name__)
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 stripe.api_version = settings.STRIPE_API_VERSION
+
+# User cache to prevent database connection pool exhaustion because user is fetched on
+# almost every request to the backend.
+user_cache: TTLCache = TTLCache(maxsize=1000, ttl=60)
+
+
+def invalidate_user_cache(user_id: UUID | str) -> None:
+    """Invalidate cached user data when user is updated."""
+    try:
+        user_cache.pop(str(user_id), None)
+        logger.debug(f"Invalidated cache for user {user_id}")
+    except Exception as e:
+        logger.warning(f"Failed to invalidate user cache for {user_id}: {e}")
 
 
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
@@ -128,8 +143,15 @@ async def get_or_create_db_user(
     """
     FastAPI dependency that authenticates a Supabase user and returns
     the corresponding user record from the local database, creating it if necessary.
+    Uses caching to reduce database connection pool usage.
     """
+    user_id_str = str(supabase_user.id)
     promo_code = request.query_params.get("promo_code")
+
+    # Check cache first
+    if user_id_str in user_cache:
+        cached_user = user_cache[user_id_str]
+        return cached_user
 
     db_user = await session.get(DBUserModel, supabase_user.id)
     if db_user:
@@ -140,6 +162,9 @@ async def get_or_create_db_user(
         if session.is_modified(db_user):
             await session.commit()
             await session.refresh(db_user)
+            invalidate_user_cache(user_id_str)  # Invalidate cache since user was updated
+
+        user_cache[user_id_str] = db_user
         return db_user
     else:
         logger.info(f"Creating new user on signup: {supabase_user.id}, promo_code: {promo_code}")
@@ -197,6 +222,7 @@ async def get_or_create_db_user(
         await create_predefined_prompts(session, db_user)
         await upload_onboarding_documents(db_user)
 
+        user_cache[user_id_str] = db_user
         return db_user
 
 

@@ -11,7 +11,7 @@ from app.config import settings
 from app.db.models import CreditGranted, CreditType, GrantType, User
 from app.db.session import DatabaseSession
 from app.utils.constants import TYCE_CREDIT_GRANT, VALID_PROMO_CODES
-from app.utils.users import SupabaseUser
+from app.utils.users import SupabaseUser, invalidate_user_cache
 
 router = APIRouter(prefix="/stripe", tags=["stripe"], redirect_slashes=False)
 
@@ -41,6 +41,7 @@ async def create_checkout_session(
         )
         user.stripe_customer_id = customer.id
         await session.commit()
+        invalidate_user_cache(user.id)  # Invalidate cache since user was updated
     else:
         customer = stripe.Customer.retrieve(user.stripe_customer_id)
 
