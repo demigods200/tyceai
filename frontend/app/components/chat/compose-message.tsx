@@ -262,11 +262,6 @@ export default function ComposeMessage(props: Props) {
       payload.document_id = documentId
     }
 
-    // TODO: Figure out a plan for context management to avoid always attaching context.
-    if (!payload.document_context) {
-      payload.document_context = getFormattedHTML(undefined)
-    }
-
     if (inlineContext) {
       payload.inline_context = inlineContext.context
     }
@@ -586,7 +581,7 @@ export default function ComposeMessage(props: Props) {
                   size="sm"
                   id="generate-toggle"
                   variant="outline"
-                  disabled={!virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly}
+                  disabled={!virtualPath.endsWith("." + TyceFile.Document) || currentTab?.readonly || !pageMode}
                   className={cn(
                     "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("edit") &&
