@@ -34,6 +34,11 @@ export const links: Route.LinksFunction = () => [
     rel: "stylesheet",
     href: "https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,700;1,400;1,700&display=swap",
   },
+  // Oswald
+  {
+    rel: "stylesheet",
+    href: "https://fonts.googleapis.com/css2?family=Oswald:wght@200..700&display=swap",
+  },
 ]
 
 export default function Workspace(_props: Route.ComponentProps) {

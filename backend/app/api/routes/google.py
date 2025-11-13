@@ -8,7 +8,6 @@ from fastapi.responses import RedirectResponse
 from google.auth.exceptions import RefreshError
 from sqlalchemy import delete, insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from supabase import create_async_client
 
 from app.background_jobs.drive_import import import_from_drive
 from app.config import settings
@@ -17,6 +16,7 @@ from app.db.session import DatabaseSession, get_db
 from app.models.drive import ImportedFile
 from app.scheduler import scheduler
 from app.services.google_drive import GoogleDriveService
+from app.utils.clients import get_supabase_client
 from app.utils.users import SupabaseUser
 
 router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
@@ -35,8 +35,8 @@ async def get_auth_url(
     if not token:
         return RedirectResponse(url=_next or referer or "")
 
-    supabase = await create_async_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET)
-    user_resp = await supabase.auth.get_user(token)
+    supabase_client = await get_supabase_client()
+    user_resp = await supabase_client.auth.get_user(token)
     if user_resp is None:
         return RedirectResponse(url=_next or referer or "")
     current_user = user_resp.user

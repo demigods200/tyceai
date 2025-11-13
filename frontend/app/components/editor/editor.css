@@ -97,9 +97,9 @@
         max-width: 1px;
       }
 
-      td:not(:has(div:only-child)),
-      th:not(:has(div:only-child)) {
-        padding: 4px;
+      td:has(div:only-child),
+      th:has(div:only-child) {
+        padding: 0;
       }
 
       .selectedCell:after {
@@ -208,6 +208,10 @@
     [contenteditable="false"] {
       user-select: text;
       -webkit-user-select: text;
+    }
+
+    img {
+      object-fit: cover;
     }
   }
 }

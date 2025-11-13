@@ -86,8 +86,8 @@ class body(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext") -> Page:
-        attrs = self.properties.to_tiptap(context)
-        page = Page(attrs=attrs)
+        page = Page()
+        context.root = page
         for child in self.children:
             if not isinstance(child, (p, tbl, sdt)):
                 continue
@@ -110,6 +110,7 @@ class body(WordNSElement):
                     context.clear_list_node_cache(None)
                     context.clear_list_level_cache(None)
                     page.content.append(node)
+        self.properties.to_tiptap(context)
         return page
 
 
@@ -184,6 +185,12 @@ class pPr(WordNSElement):
     def is_deleted(self):
         return self.run is not None and hasattr(self.run, "del")
 
+    @property
+    def page_properties(self):
+        if hasattr(self, "sectPr"):
+            assert isinstance(self.sectPr, sectPr)
+            return self.sectPr
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         attrs = BlockStyleAttrs(
@@ -200,6 +207,9 @@ class pPr(WordNSElement):
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
             attrs = run_attrs.merge_with(attrs)
+
+        if self.page_properties is not None:
+            self.page_properties.to_tiptap(context)
 
         return attrs
 
@@ -311,7 +321,7 @@ class sectPr(WordNSElement):
     """
 
     @override
-    def to_tiptap(self, context: "DocumentContext") -> Page.Attrs:
+    def to_tiptap(self, context: "DocumentContext"):
         attrs = Page.Attrs()
         if hasattr(self, "pgMar"):
             margin_top = self.pgMar.get(f"{{{w}}}top", "0")
@@ -328,7 +338,12 @@ class sectPr(WordNSElement):
             attrs.pageWidth = twips_to_centimeters(float(page_width))
             page_height = self.pgSz.get(f"{{{w}}}h", "0")
             attrs.pageHeight = twips_to_centimeters(float(page_height))
-        return attrs
+            # page_orientation = self.pgSz.get(f"{{{w}}}orient")
+            # if page_orientation == "landscape":
+            #     # swap values
+            #     attrs.pageHeight, attrs.pageWidth = attrs.pageWidth, attrs.pageHeight
+        if context.root and "attrs" not in context.root.model_fields_set:
+            context.root.attrs = attrs
 
 
 @word_element
@@ -401,31 +416,34 @@ class tbl(WordNSElement):
                 j += cell.attrs.colspan
         return table
 
-    def apply_borders(self, table: Table, borders: TableAttrs.TableBorders):
+    def apply_borders(self, table: Table):
+        borders = table.attrs.borders
+        if borders is None:
+            return table
         for i, row in enumerate(table.content):
             for j, cell in enumerate(row.content):
-                if cell.attrs.borderTop is None:
+                if "borderTop" not in cell.attrs.model_fields_set:
                     if i == 0:
                         if borders.top:
                             cell.attrs.borderTop = borders.top
                     elif borders.inside_horizontal:
                         cell.attrs.borderTop = borders.inside_horizontal
 
-                if cell.attrs.borderBottom is None:
+                if "borderBottom" not in cell.attrs.model_fields_set:
                     if i == len(table.content) - 1:
                         if borders.bottom:
                             cell.attrs.borderBottom = borders.bottom
                     elif borders.inside_horizontal:
                         cell.attrs.borderBottom = borders.inside_horizontal
 
-                if cell.attrs.borderLeft is None:
+                if "borderLeft" not in cell.attrs.model_fields_set:
                     if j == 0:
                         if borders.left:
                             cell.attrs.borderLeft = borders.left
                     elif borders.inside_vertical:
                         cell.attrs.borderLeft = borders.inside_vertical
 
-                if cell.attrs.borderRight is None:
+                if "borderRight" not in cell.attrs.model_fields_set:
                     if j == len(row.content) - 1:
                         if borders.right:
                             cell.attrs.borderRight = borders.right
@@ -443,8 +461,7 @@ class tbl(WordNSElement):
         table = self.apply_rowspan(table)
         if self.properties is not None:
             table.attrs = self.properties.to_tiptap(context)
-            if table.attrs.borders:
-                table = self.apply_borders(table, table.attrs.borders)
+            table = self.apply_borders(table)
         return table
 
 
@@ -559,14 +576,15 @@ class tblPr(WordNSElement):
 
 @word_element
 class tblBorders(WordNSElement):
-    border_type_map: dict[str, str] = {"single": "solid"}
+    border_type_map: dict[str, str] = {"single": "solid", "nil": "none"}
 
     def get_border(self, element: ObjectifiedElement):
         border = Border()
         if color := element.attrib.get(f"{{{w}}}color"):
             if color == "auto":
-                return None
-            border.color = "#" + color
+                border.color = color
+            else:
+                border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
             if border.width == 0:
@@ -645,9 +663,17 @@ class tr(WordNSElement):
     def cells(self) -> list["tc"]:
         return list(filter(lambda x: isinstance(x, tc), self.getchildren()))
 
+    @property
+    def properties(self):
+        if hasattr(self, "trPr"):
+            assert isinstance(self.trPr, trPr)
+            return self.trPr
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
+        if self.properties is not None:
+            table_row.attrs = self.properties.to_tiptap(context)
         for idx, cell in enumerate(self.cells):
             if cell.properties.vertical_merge == "continue":
                 continue
@@ -656,6 +682,20 @@ class tr(WordNSElement):
                 node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
             table_row.content.append(node)
         return table_row
+
+
+@word_element
+class trPr(WordNSElement):
+    @property
+    def height(self):
+        if hasattr(self, "trHeight"):
+            val = self.trHeight.attrib.get(f"{{{w}}}val")
+            if val:
+                return twips_to_pixels(float(val))
+
+    @override
+    def to_tiptap(self, context: "DocumentContext"):
+        return TableRow.Attrs(height=self.height)
 
 
 @word_element
@@ -752,10 +792,13 @@ class tcPr(WordNSElement):
         return "#" + value
 
     @property
-    def vertical_align(self):
+    def vertical_align(self) -> Literal["top", "middle", "bottom"] | None:
         """It can be top, center or bottom"""
         if hasattr(self, "vAlign"):
-            return self.vAlign.attrib.get(f"{{{w}}}val")
+            val = self.vAlign.attrib.get(f"{{{w}}}val")
+            if val == "center":
+                val = "middle"
+            return val
 
     @property
     def borders(self):
@@ -763,9 +806,17 @@ class tcPr(WordNSElement):
             assert isinstance(self.tcBorders, tcBorders)
             return self.tcBorders
 
+    @property
+    def margin(self):
+        if hasattr(self, "tcMar"):
+            assert isinstance(self.tcMar, tcMar)
+            return self.tcMar
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        cell_attrs = TableCellAttrs(colspan=self.colspan, background=self.background, color=self.color)
+        cell_attrs = TableCellAttrs(
+            colspan=self.colspan, background=self.background, color=self.color, verticalAlign=self.vertical_align
+        )
         if self.borders is not None:
             borders = self.borders.to_tiptap(context)
             if borders.top:
@@ -776,12 +827,64 @@ class tcPr(WordNSElement):
                 cell_attrs.borderLeft = borders.left
             if borders.right:
                 cell_attrs.borderRight = borders.right
+
+        if self.margin is not None:
+            if self.margin.top_:
+                cell_attrs.marginTop = self.margin.top_
+            if self.margin.bottom_:
+                cell_attrs.marginBottom = self.margin.bottom_
+            if self.margin.left_:
+                cell_attrs.marginLeft = self.margin.left_
+            if self.margin.right_:
+                cell_attrs.marginRight = self.margin.right_
         return cell_attrs
 
 
 @word_element
 class tcBorders(tblBorders):
     pass
+
+
+@word_element
+class tcMar(WordNSElement):
+    def parse(self, ele: ObjectifiedElement | None):
+        if ele is None:
+            return None
+        val = ele.attrib.get(f"{{{w}}}w")
+        if not val:
+            return None
+        type_ = ele.attrib.get(f"{{{w}}}type")
+        if type_ == "nil":
+            return None
+        return twips_to_pt(float(val))
+
+    @property
+    def top_(self):
+        if hasattr(self, "top"):
+            return self.parse(self.top)
+
+    @property
+    def bottom_(self):
+        if hasattr(self, "bottom"):
+            return self.parse(self.bottom)
+
+    @property
+    def left_(self):
+        val = None
+        if hasattr(self, "left"):
+            val = self.parse(self.left)
+        if val is None and hasattr(self, "start"):
+            val = self.parse(self.start)
+        return val
+
+    @property
+    def right_(self):
+        val = None
+        if hasattr(self, "right"):
+            val = self.parse(self.right)
+        if val is None and hasattr(self, "end"):
+            val = self.parse(self.end)
+        return val
 
 
 @word_element
@@ -866,9 +969,9 @@ class r(WordNSElement):
                     content.append(HardBreak())
                 if isinstance(child, tab):
                     content.append(Tab(marks=list(marks)))
-                # if isinstance(child, drawing):
-                #     if image := child.to_tiptap(context):
-                #         content.append(image)
+                if isinstance(child, drawing):
+                    if image := child.to_tiptap(context):
+                        content.append(image)
         return content
 
 
@@ -1026,9 +1129,11 @@ class drawing(WordNSElement):
 
     @property
     def image(self):
-        ele = self.xpath(".//pic:pic", namespaces=namespaces)[0]
-        assert isinstance(ele, pic)
-        return ele
+        ele = self.xpath(".//pic:pic", namespaces=namespaces)
+        if ele:
+            p = ele[0]
+            assert isinstance(p, pic)
+            return p
 
     @property
     def margin_top(self):
@@ -1074,9 +1179,21 @@ class drawing(WordNSElement):
     def is_inline(self):
         return bool(self.xpath("./wp:inline", namespaces=namespaces))
 
+    @property
+    def offset_top(self):
+        val = self.xpath(".//a:srcRect/@t", namespaces=namespaces)
+        return int(val[0]) / 1000 if val else None
+
+    @property
+    def offset_left(self):
+        val = self.xpath(".//a:srcRect/@l", namespaces=namespaces)
+        return int(val[0]) / 1000 if val else None
+
     @override
     def to_tiptap(self, context: "DocumentContext") -> Image | None:
-        image = self.image.to_tiptap(context)
+        image = None
+        if self.image is not None:
+            image = self.image.to_tiptap(context)
         if image:
             if self.is_inline:
                 image.attrs.wrapStyle = "inline"
@@ -1088,6 +1205,8 @@ class drawing(WordNSElement):
             image.attrs.width = self.width
             image.attrs.top = self.top
             image.attrs.left = self.left
+            image.attrs.offsetTop = self.offset_top
+            image.attrs.offsetLeft = self.offset_left
         return image
 
 

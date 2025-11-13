@@ -3,7 +3,7 @@ import useUser from "@/hooks/use-user"
 import useWorkspace from "@/hooks/use-workspace"
 import { useTabStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
-import { IconEdit, IconFile, IconFolder, IconPlus } from "@tabler/icons-react"
+import { IconEdit, IconFile, IconFolder, IconList, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
@@ -51,6 +51,7 @@ export default function Sidebar() {
   const { setCurrentChatId } = useTabStore()
   const { getWorkspaceUrl } = useWorkspace()
   const location = useLocation()
+  const isTendersEnabled = localStorage.getItem("tenders_feature_flag") === "true"
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -215,6 +216,20 @@ export default function Sidebar() {
                 Documents
               </SidebarMenuButton>
             </SidebarMenuItem>
+
+            {isTendersEnabled && (
+              <SidebarMenuItem id="tenders-sidebar-item">
+                <SidebarMenuButton
+                  className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                  isActive={location.pathname === "/tenders"}
+                  asChild>
+                  <Link to="/tenders">
+                    <IconList color="black" />
+                    Tenders
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
           </SidebarGroup>
         </SidebarMenu>
 
@@ -244,7 +259,7 @@ export default function Sidebar() {
                     <SidebarMenuButton
                       className="text-nowrap h-8"
                       onClick={() => {
-                        openTab({ documentId: doc.id })
+                        openTab({ documentId: doc.id, mode: "editor" })
                       }}>
                       <span className="truncate">{doc.name}</span>
                     </SidebarMenuButton>

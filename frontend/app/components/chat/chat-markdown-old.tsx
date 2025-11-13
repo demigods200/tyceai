@@ -101,7 +101,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 href={href}
                 onClick={(e) => {
                   e.preventDefault()
-                  openTab({ documentId: id })
+                  openTab({ documentId: id, mode: "editor" })
                 }}
                 className={cn("mention !no-underline", (aProps as any).className)}
                 aria-label={`Open ${children}`}

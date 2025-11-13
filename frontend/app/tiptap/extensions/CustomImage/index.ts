@@ -1,12 +1,43 @@
 import Image from "@tiptap/extension-image"
-import { ReactNodeViewRenderer } from "@tiptap/react"
+import { mergeAttributes } from "@tiptap/react"
 
-import Component from "./Component"
 import { s3ImagePlugin } from "./plugin"
 
 const CustomImage = Image.extend({
+  renderHTML({ node, HTMLAttributes }) {
+    const span = document.createElement("span")
+    const img = document.createElement("img")
+    const attrs = mergeAttributes(this.options.HTMLAttributes, HTMLAttributes)
+    const { offsetTop, offsetLeft } = attrs
+    if (node.attrs.wrapStyle === "inline") {
+      span.style.display = "inline-block"
+    } else {
+      span.style.display = "flow-root"
+      span.style.position = "relative"
+      span.style.top = node.attrs.top + "px"
+      span.style.left = node.attrs.left + "px"
+    }
+    span.style.overflow = "clip"
+    span.style.height = node.attrs.height + "px"
+    span.style.width = node.attrs.width + "px"
+    span.style.marginTop = node.attrs.marginTop + "cm"
+    span.style.marginBottom = node.attrs.marginBottom + "cm"
+    span.style.marginLeft = node.attrs.marginLeft + "cm"
+    span.style.marginRight = node.attrs.marginRight + "cm"
+    for (var key in attrs) {
+      img.setAttribute(key, attrs[key])
+    }
+    img.style.transform = `translate(${-offsetLeft || 0}%, ${-offsetTop || 0}%)`
+    span.append(img)
+    return span
+  },
   addAttributes() {
     return {
+      ...this.parent?.(),
+      src: {
+        default: null,
+        renderHTML: ({ src }) => src && { src },
+      },
       key: {
         default: null,
         parseHTML: (element) => element.dataset.key,
@@ -19,71 +50,35 @@ const CustomImage = Image.extend({
       },
       top: {
         default: null,
-        parseHTML: (element) => element.style.top,
-        renderHTML: () => null,
       },
       left: {
         default: null,
-        parseHTML: (element) => element.style.left,
-        renderHTML: () => null,
+      },
+      offsetTop: {
+        default: null,
+      },
+      offsetLeft: {
+        default: null,
       },
       height: {
         default: null,
-        parseHTML: (element: HTMLImageElement) => element.height || element.style.height,
-        renderHTML: ({ height }) => height && { style: `height: ${height}px`, height },
       },
       width: {
         default: null,
-        parseHTML: (element: HTMLImageElement) => element.width || element.style.width,
-        renderHTML: ({ width }) => width && { style: `width: ${width}px`, width },
       },
       marginTop: {
         default: 0,
-        parseHTML: (element) => element.style.marginTop,
-        renderHTML: () => null,
       },
       marginBottom: {
         default: 0,
-        parseHTML: (element) => element.style.marginBottom,
-        renderHTML: () => null,
       },
       marginLeft: {
         default: 0,
-        parseHTML: (element) => element.style.marginLeft,
-        renderHTML: () => null,
       },
       marginRight: {
         default: 0,
-        parseHTML: (element) => element.style.marginRight,
-        renderHTML: () => null,
       },
     }
-  },
-  addNodeView() {
-    return ReactNodeViewRenderer(Component, {
-      attrs: ({ node }) => {
-        let style = `
-height: ${node.attrs.height}px;
-width: ${node.attrs.width}px;
-margin-top: ${node.attrs.marginTop}cm;
-margin-bottom: ${node.attrs.marginBottom}cm;
-margin-left: ${node.attrs.marginLeft}cm;
-margin-right: ${node.attrs.marginRight}cm;
-`.trimStart()
-
-        if (node.attrs.wrapStyle === "inline") {
-          style += "display: inline-block"
-        } else {
-          style += `
-display: flow-root;
-position: relative;
-top: ${node.attrs.top}px;
-left: ${node.attrs.left}px;
-`.trimStart()
-        }
-        return { style }
-      },
-    })
   },
   addProseMirrorPlugins() {
     return [s3ImagePlugin]

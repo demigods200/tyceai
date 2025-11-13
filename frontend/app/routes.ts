@@ -5,6 +5,7 @@ export default [
     index("routes/index.tsx"),
     route("/files/*", "routes/files.tsx"),
     route("/profile", "routes/profile.tsx"),
+    route("/tenders", "routes/tenders.tsx"),
     route("/workspace", "routes/workspace.tsx"),
   ]),
 

@@ -80,7 +80,8 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
         // Don't call parent onKeyDown if mention suggestion popup is active
         const mentionPopup = document.querySelector(".mention-popup")
         if (mentionPopup && mentionPopup.classList.contains("visible")) {
-          return
+          event.stopPropagation()
+          return false
         }
         onKeyDown?.(event)
       },
@@ -92,7 +93,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
 
         if (node && node.type.name === "mention") {
           const documentId = node.attrs.id
-          openTab({ documentId })
+          openTab({ documentId, mode: "editor" })
           event.preventDefault()
           return true
         }

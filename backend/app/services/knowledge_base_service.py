@@ -211,9 +211,6 @@ class KnowledgeBaseService:
         """Create a document entry in the database for a file that was uploaded directly to S3."""
 
         filename = Path(virtual_path).name
-        if not S3Folder.validate_extension(filename, S3Folder.DOCUMENTS.value):
-            raise HTTPException(status_code=415, detail="Unsupported file format")
-
         s3_key = self.get_document_s3_key(document_id, filename)
         original_file_key: str | None = None
 
@@ -1063,7 +1060,7 @@ class KnowledgeBaseService:
         else:
             # For files, validate filename is present
             new_filename = Path(new_virtual_path).name
-            if not new_filename or not new_filename.split(".")[0]:
+            if not new_filename or not Path(new_filename).stem:
                 raise HTTPException(status_code=400, detail="New path must include a filename.")
 
         try:

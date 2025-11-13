@@ -199,8 +199,16 @@ class Insertion(CustomModel):
         id: str | int
         inline: bool
 
+    _priority: Final = 10
+
     type: Literal["insertion"] = Field(default="insertion")
     attrs: Attrs
+
+    def get_html(self, text: str):
+        return f"<ins>{text}</ins>"
+
+    def get_markdown(self, text: str):
+        return f"*{text}*"
 
 
 class Deletion(CustomModel):
@@ -208,8 +216,16 @@ class Deletion(CustomModel):
         id: str | int
         inline: bool
 
+    _priority: Final = 10
+
     type: Literal["deletion"] = Field(default="deletion")
     attrs: Attrs
+
+    def get_html(self, text: str):
+        return f"<del>{text}</del>"
+
+    def get_markdown(self, text: str):
+        return f"~~{text}~~"
 
 
 class Modification(CustomModel):
@@ -219,8 +235,16 @@ class Modification(CustomModel):
         previousValue: Any
         newValue: Any
 
+    _priority: Final = 10
+
     type: Literal["modification"] = Field(default="modification")
     attrs: Attrs
+
+    def get_html(self, text: str):
+        return text
+
+    def get_markdown(self, text: str):
+        return f"*{text}*"
 
 
 Marks = (

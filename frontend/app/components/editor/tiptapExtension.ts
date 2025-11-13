@@ -1,5 +1,6 @@
 import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
+import Columns from "@/tiptap/extensions/Columns"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomImage from "@/tiptap/extensions/CustomImage"
@@ -8,6 +9,7 @@ import CustomDocument from "@/tiptap/extensions/Document"
 import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import ExtendedTableCell from "@/tiptap/extensions/ExtendedTable/cell"
 import ExtendedTableHeader from "@/tiptap/extensions/ExtendedTable/header"
+import TyceTableRow from "@/tiptap/extensions/ExtendedTable/row"
 import ExtendedTableView from "@/tiptap/extensions/ExtendedTable/view"
 import { FindReplace } from "@/tiptap/extensions/FindReplace"
 import FontSize from "@/tiptap/extensions/FontSize"
@@ -21,7 +23,6 @@ import BulletList from "@tiptap/extension-bullet-list"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
-import Image from "@tiptap/extension-image"
 import Link from "@tiptap/extension-link"
 import ListItem from "@tiptap/extension-list-item"
 import OrderedList from "@tiptap/extension-ordered-list"
@@ -49,6 +50,7 @@ export const editSupported = [
     types: ["heading", "paragraph"],
   }),
   ExtendedTableCell,
+  Columns,
 ]
 
 const tiptapExtensions = [
@@ -77,7 +79,7 @@ const tiptapExtensions = [
     defaultProtocol: "https",
     protocols: ["http", "https"],
   }),
-  Image.configure({
+  CustomImage.configure({
     inline: true,
     allowBase64: true,
   }),
@@ -113,7 +115,7 @@ const tiptapExtensions = [
     allowTableNodeSelection: true,
     View: ExtendedTableView,
   }),
-  TableRow.extend({
+  TyceTableRow.extend({
     marks: "insertion deletion modification",
   }),
   ExtendedTableHeader.extend({
@@ -128,13 +130,14 @@ const tiptapExtensions = [
   UniqueID,
   AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
+  Columns,
 ]
 
 export const readonlyExtension = [
   StarterKit,
   Underline,
   Link,
-  Image.configure({
+  CustomImage.configure({
     inline: true,
     allowBase64: true,
   }),
@@ -168,6 +171,7 @@ export const readonlyExtension = [
   ExtendedTableCell,
   Tab,
   UniqueID,
+  Columns,
 ]
 
 export default tiptapExtensions

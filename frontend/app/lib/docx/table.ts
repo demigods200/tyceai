@@ -21,6 +21,14 @@ function getBorder(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" |
   }
 }
 
+function getMargin(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" | "Right") {
+  const margin = attrs[`margin${side}`]
+  if (!margin) {
+    return undefined
+  }
+  return ptToTwips(margin)
+}
+
 export function table(state: DocxSerializerState, node: Node, _parent: Node, _index: number) {
   const dom = DOMSerializer.renderSpec(document, createColGroup(node, 25).colgroup)
   const columnWidths = Array.from((dom.dom as HTMLElement).children).map((child) =>
@@ -32,12 +40,13 @@ export function table(state: DocxSerializerState, node: Node, _parent: Node, _in
       const color = cell.attrs.color || undefined
       const fill = cell.attrs.background || undefined
       const width = cell.attrs.colwidth?.at(0) ?? undefined
+      const verticalAlign = cell.attrs.verticalAlign || undefined
 
       return {
         children: state.children,
         shading: { color, fill, type: "clear" },
         width: { type: "dxa", size: pxToTwips(width) },
-        verticalAlign: "center",
+        verticalAlign: verticalAlign === "middle" ? "center" : verticalAlign,
         borders: {
           top: getBorder(cell.attrs, "Top"),
           bottom: getBorder(cell.attrs, "Bottom"),
@@ -46,12 +55,10 @@ export function table(state: DocxSerializerState, node: Node, _parent: Node, _in
         },
         margins: {
           marginUnitType: "dxa",
-          // These are based on our editor.css
-          // TODO: Make these configurable in ExtendedTableCell
-          top: pxToTwips(4),
-          bottom: pxToTwips(4),
-          left: pxToTwips(4),
-          right: pxToTwips(4),
+          top: getMargin(cell.attrs, "Top"),
+          bottom: getMargin(cell.attrs, "Bottom"),
+          left: getMargin(cell.attrs, "Left"),
+          right: getMargin(cell.attrs, "Right"),
         },
       }
     },

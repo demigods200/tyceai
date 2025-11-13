@@ -18,17 +18,19 @@ content_prompt = """
             - Must be valid HTML following all content generation rules:
 
             # Allowed Attributes
-            | Tag                    | Attributes                 | Style Attributes                                                                                                          |
-            | ---------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-            | p                      | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-            | h1, h2, h3, h4, h5, h6 | N/A                        | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right |
-            | li                     | N/A                        | padding-left, margin-left, margin-right, line-height                                                                      |
-            | span                   | N/A                        | color, font-size, font-family                                                                                             |
-            | table                  | N/A                        | N/A                                                                                                                       |
-            | tr                     | N/A                        | N/A                                                                                                                       |
-            | th                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
-            | td                     | colspan, rowspan, colwidth | color, background, border-top, border-bottom, border-left, border-right                                                   |
-            | hr                     | N/A                        | N/A                                                                                                                       |
+
+            | Tag                    | Attributes                                                                                                             | Style Attributes                                                                                                                                  |
+            | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+            | p                      | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
+            | h1, h2, h3, h4, h5, h6 | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
+            | li                     | N/A                                                                                                                    | padding-left, margin-left, margin-right, line-height                                                                                              |
+            | span                   | N/A                                                                                                                    | color, font-size, font-family                                                                                                                     |
+            | table                  | N/A                                                                                                                    | N/A                                                                                                                                               |
+            | tr                     | N/A                                                                                                                    | height                                                                                                                                            |
+            | th                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
+            | td                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
+            | hr                     | N/A                                                                                                                    | N/A                                                                                                                                               |
+            | img                    | data-key, top, left, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                                                                                                                                               |
 
             # Rules
 
@@ -51,6 +53,7 @@ content_prompt = """
             - If color, font-size, or font-family need to be applied to the entire paragraph or heading, apply these attributes directly to the paragraph or heading element.
             - If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
             - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification, or edit a single cell if only that cell needs modification. But generally try to edit the more 'higher-level' elements in the following precedence: table > row > cell.
+            - When editing or regenerating a table, always follow the original formatting and styling of the table as much as possible.
             - Space the document clearly and consistently using sensible spacing guidelines.
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
             - NEVER output JSON in content; Always use html instead.
