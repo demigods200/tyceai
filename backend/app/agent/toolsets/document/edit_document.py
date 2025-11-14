@@ -4,8 +4,10 @@ from typing import Literal
 from lxml import html
 from nanoid import generate
 from pydantic import BaseModel, Field
-from pydantic_ai import ModelRetry, RunContext
+from pydantic_ai import RunContext
+from pydantic_ai.exceptions import ModelRetry
 from pydantic_ai.messages import ToolReturn
+from pydantic_ai.tools import ToolDenied
 
 from app.agent.context import Dependencies
 from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
@@ -167,7 +169,7 @@ def edit_document_tool(
 ):
     doc = ctx.deps.document
     if doc is None:
-        raise ModelRetry("Missing document. Read document before calling edit_document_tool")
+        return ToolDenied(f"Cannot call the edit tool without a {CURRENT_DOCUMENT} tag.")
 
     if not edits:
         raise ModelRetry("edits list cannot be empty")
