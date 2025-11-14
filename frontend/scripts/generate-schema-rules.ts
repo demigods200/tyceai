@@ -103,26 +103,69 @@ function checkIfStyleAttribute(attrName: string, config: any): boolean {
 
   // Common style-based attribute names
   const styleAttributes = [
+    // Color & Background
     "color",
     "background",
+    "backgroundColor",
+
+    // Font
     "fontSize",
     "fontFamily",
+    "fontWeight",
+    "fontStyle",
+
+    // Spacing - Line & Paragraph
     "lineSpacing",
+    "lineHeight",
     "beforeSpacing",
     "afterSpacing",
+
+    // Indentation
     "leftIndent",
     "rightIndent",
     "firstLineIndent",
+    "textIndent",
+
+    // Alignment
     "textAlign",
     "verticalAlign",
+
+    // Margins (for blocks and images)
     "marginTop",
     "marginBottom",
     "marginLeft",
     "marginRight",
+
+    // Padding (for table cells and boxes)
+    "paddingTop",
+    "paddingBottom",
+    "paddingLeft",
+    "paddingRight",
+
+    // Borders
     "borderTop",
     "borderBottom",
     "borderLeft",
     "borderRight",
+    "borderWidth",
+    "borderStyle",
+    "borderColor",
+
+    // Dimensions
+    "width",
+    "height",
+    "minWidth",
+    "maxWidth",
+    "minHeight",
+    "maxHeight",
+
+    // List styling
+    "listStyleType",
+    "listStyle",
+
+    // Display & Position
+    "display",
+    "position",
   ]
 
   return styleAttributes.includes(attrName)
@@ -229,24 +272,31 @@ function generateMarkdownTable(nodes: NodeInfo[]): string {
   const rows: string[] = []
 
   // Define desired order for HTML tags
+  // Block-level nodes first, then inline formatting marks
   const tagOrder = [
+    // Block-level structural nodes
     "p",
     "h1, h2, h3, h4, h5, h6",
+    "ul",
+    "ol",
     "li",
+    "table",
+    "tr",
+    "th",
+    "td",
+    "hr",
+    "blockquote",
+
+    // Inline formatting marks
     "span",
     "strong",
     "em",
     "u",
     "s",
     "a",
-    "table",
-    "tr",
-    "th",
-    "td",
-    "hr",
+
+    // Special inline elements
     "img",
-    "ul",
-    "ol",
   ]
 
   for (const tag of tagOrder) {

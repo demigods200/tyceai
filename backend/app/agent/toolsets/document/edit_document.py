@@ -22,21 +22,22 @@ content_prompt = """
             | ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
             | p                      | columnCount                                            | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
             | h1, h2, h3, h4, h5, h6 | columnCount, level                                     | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | ul                     | start                                                  | list-style-type                                                                       |
+            | ol                     | start                                                  | list-style-type                                                                       |
             | li                     | absoluteFirstLineIndent, absoluteLeftIndent, columnCount | line-height, margin-bottom, margin-left, margin-top, padding-left                     |
+            | table                  | N/A                                                    | margin-left                                                                           |
+            | tr                     | N/A                                                    | height                                                                                |
+            | th                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
+            | td                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
+            | hr                     | N/A                                                    | N/A                                                                                   |
+            | blockquote             | N/A                                                    | N/A                                                                                   |
             | span                   | N/A                                                    | color, font-family, font-size                                                         |
             | strong                 | N/A                                                    | N/A                                                                                   |
             | em                     | N/A                                                    | N/A                                                                                   |
             | u                      | N/A                                                    | N/A                                                                                   |
             | s                      | N/A                                                    | N/A                                                                                   |
             | a                      | class, href, rel, target                               | N/A                                                                                   |
-            | table                  | N/A                                                    | margin-left                                                                           |
-            | tr                     | height                                                 | N/A                                                                                   |
-            | th                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
-            | td                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
-            | hr                     | N/A                                                    | N/A                                                                                   |
-            | img                    | alt, height, key, left, offsetLeft, offsetTop, src, title, top, width, wrapStyle | margin-bottom, margin-left, margin-right, margin-top                                  |
-            | ul                     | start                                                  | list-style-type                                                                       |
-            | ol                     | start                                                  | list-style-type                                                                       |
+            | img                    | alt, key, left, offsetLeft, offsetTop, src, title, top, wrapStyle | height, margin-bottom, margin-left, margin-right, margin-top, width                   |
 
             # Rules
 
