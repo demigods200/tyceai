@@ -169,7 +169,7 @@ def edit_document_tool(
 ):
     doc = ctx.deps.document
     if doc is None:
-        return ToolDenied("Missing document. Read document before calling edit_document_tool")
+        return ToolDenied(f"Cannot call the edit tool without a {CURRENT_DOCUMENT} tag.")
 
     if not edits:
         raise ModelRetry("edits list cannot be empty")
