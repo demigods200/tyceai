@@ -17,20 +17,26 @@ content_prompt = """
             HTML content to insert or replace. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
             - Must be valid HTML following all content generation rules:
 
-            # Allowed Attributes
-
-            | Tag                    | Attributes                                                                                                             | Style Attributes                                                                                                                                  |
-            | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-            | p                      | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
-            | h1, h2, h3, h4, h5, h6 | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
-            | li                     | N/A                                                                                                                    | padding-left, margin-left, margin-right, line-height                                                                                              |
-            | span                   | N/A                                                                                                                    | color, font-size, font-family                                                                                                                     |
-            | table                  | N/A                                                                                                                    | N/A                                                                                                                                               |
-            | tr                     | N/A                                                                                                                    | height                                                                                                                                            |
-            | th                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
-            | td                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
-            | hr                     | N/A                                                                                                                    | N/A                                                                                                                                               |
-            | img                    | data-key, top, left, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                                                                                                                                               |
+            # Supported HTML Tags and Attributes
+            | Tag                    | Attributes                                             | Style Attributes                                                                      |
+            | ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+            | p                      | columnCount                                            | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | h1, h2, h3, h4, h5, h6 | columnCount, level                                     | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | li                     | absoluteFirstLineIndent, absoluteLeftIndent, columnCount | line-height, margin-bottom, margin-left, margin-top, padding-left                     |
+            | span                   | N/A                                                    | color, font-family, font-size                                                         |
+            | strong                 | N/A                                                    | N/A                                                                                   |
+            | em                     | N/A                                                    | N/A                                                                                   |
+            | u                      | N/A                                                    | N/A                                                                                   |
+            | s                      | N/A                                                    | N/A                                                                                   |
+            | a                      | class, href, rel, target                               | N/A                                                                                   |
+            | table                  | N/A                                                    | margin-left                                                                           |
+            | tr                     | height                                                 | N/A                                                                                   |
+            | th                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
+            | td                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
+            | hr                     | N/A                                                    | N/A                                                                                   |
+            | img                    | alt, height, key, left, offsetLeft, offsetTop, src, title, top, width, wrapStyle | margin-bottom, margin-left, margin-right, margin-top                                  |
+            | ul                     | start                                                  | list-style-type                                                                       |
+            | ol                     | start                                                  | list-style-type                                                                       |
 
             # Rules
 
