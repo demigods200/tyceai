@@ -10,7 +10,6 @@ import ky, { HTTPError } from "ky"
 import { useSearchParams } from "react-router"
 import { toast } from "sonner"
 
-import { rejectAIEditsInJSON } from "@/lib/aiEditUtils"
 import { DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
 
 export default function useDocument() {
@@ -18,6 +17,7 @@ export default function useDocument() {
   const timeoutRef = useRef<NodeJS.Timeout>(null)
   const [isSaving, setIsSaving] = useState(false)
   const queryClient = useQueryClient()
+  const tabContentRef = useRef<Map<string, any>>(new Map())
 
   const setEditorJSONContent = useEditorStore((state) => state.setJSONContent)
   const documentStatus = useEditorStore((state) => state.documentStatus)
@@ -72,60 +72,64 @@ export default function useDocument() {
     )
   }
 
-  const saveDocument = async (contentString: string, documentName?: string) => {
-    if (isSaving) return
-    setIsSaving(true)
-    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
-    const saveInitiatedTabId = currentTab?.id // Capture the tab ID that started this save
-    const signal = abortController.current.signal
-
+  const saveDocument = async (contentString: string, tab: Tab, documentName?: string, forceSave: boolean = false) => {
     try {
-      const documentPath = currentTab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
+      if (!forceSave) {
+        if (isSaving) return
+        setIsSaving(true)
+      }
+
+      const documentId = tab?.documentId
+      const documentPath = tab?.metadata?.virtualPath ?? DEFAULT_DOCUMENT_PATH
       const fileName = documentName || documentPath.split("/").at(-1)!
       const file = new File([contentString], fileName, { type: "application/json" })
       const folderPath = documentPath.split("/").slice(0, -1).join("/")
 
-      const metadata = await uploadDocument(
-        file,
-        folderPath,
-        undefined,
-        currentTab?.documentId || undefined,
-        "documents",
-        false,
-        signal,
-      )
+      const signal = forceSave ? undefined : abortController.current.signal
+      const metadata = await uploadDocument(file, folderPath, undefined, documentId, "documents", false, signal)
 
-      // User could have switched tabs while uploadToKnowledgeBase was in progress, so we need currentTab again
-      const { currentTab: nowCurrentTab, tabs } = useTabStore.getState()
-      queryClient.setQueryData(["metadata", saveInitiatedTabId, metadata.id], () => metadata)
-
-      if (!currentTab?.documentId) {
-        updateFileList(metadata)
-      }
-
-      // Only update metadata and URL if we're still on the tab that initiated save
-      if (nowCurrentTab?.id === saveInitiatedTabId) {
+      const { currentTab, tabs } = useTabStore.getState()
+      if (currentTab?.documentId === documentId) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
         params.set("documentId", metadata.id)
         setSearchParams(params, { replace: true })
-      } else {
-        // We switched tabs - update the specific tab that was being saved
-        const tabToUpdate = tabs.find((t) => t.id === saveInitiatedTabId)
-        if (tabToUpdate) {
-          setTabs(tabs.map((t) => (t.id === saveInitiatedTabId ? { ...t, documentId: metadata.id, metadata } : t)))
-        }
+      }
+
+      const tabToUpdate = !documentId
+        ? tabs.find((t) => t.id === tab?.id)
+        : tabs.find((t) => t.documentId === documentId)
+
+      if (tabToUpdate) {
+        setTabs(tabs.map((t) => (tabToUpdate.id === t.id ? { ...t, documentId: metadata.id, metadata } : t)))
+        queryClient.setQueryData(["metadata", tabToUpdate.id, metadata.id], () => metadata)
+        tabContentRef.current.delete(tabToUpdate.id)
       }
     } catch (error) {
       console.error(error)
+    } finally {
+      if (!forceSave) {
+        setIsSaving(false)
+      }
+      if (tab && tab.id) {
+        tabContentRef.current.delete(tab.id)
+      }
     }
-    setIsSaving(false)
   }
 
   async function loadDocument() {
     setDocumentStatus(undefined)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
+    if (currentTab && tabContentRef.current.has(currentTab.id)) {
+      const pendingContent = tabContentRef.current.get(currentTab.id)
+      editor?.setEditable(!currentTab.readonly, false)
+      editor?.commands.setContent(pendingContent, false)
+      editor?.view.updateState(EditorState.create(editor.state))
+      setDocumentStatus({ status: "loaded" })
+      updateFileList(currentTab.metadata)
+      return
+    }
     // Only clear editor if we're sure this is a new document (no documentId)
     if (!currentTab?.documentId) {
       editor?.setEditable(true, false)
@@ -219,7 +223,7 @@ export default function useDocument() {
 
     try {
       const rawContent = editor?.getJSON()
-      await saveDocument(JSON.stringify(rawContent), name)
+      await saveDocument(JSON.stringify(rawContent), tab, name)
     } catch (err) {
       toast.error("There was an issue saving new document")
       console.error("There was an issue saving new document:", err)
@@ -241,6 +245,11 @@ export default function useDocument() {
 
     setEditor(editor)
     setEditorJSONContent(rawContent)
+
+    // Store content in memory so we can use it if user switches back before save completes
+    if (currentTab?.id) {
+      tabContentRef.current.set(currentTab.id, rawContent)
+    }
 
     if (transaction.getMeta("preventSave")) {
       return
@@ -272,12 +281,12 @@ export default function useDocument() {
           return
         }
 
-        const contentJSONWithoutEdits = rejectAIEditsInJSON(editor)
-        if (contentJSONWithoutEdits) {
-          const contentString = JSON.stringify(contentJSONWithoutEdits)
-          saveDocument(contentString)
+        const content = editor.getJSON()
+        if (content && nowCurrentTab) {
+          const contentString = JSON.stringify(content)
+          saveDocument(contentString, nowCurrentTab)
         } else {
-          console.warn(`Content without edits resulted in ${contentJSONWithoutEdits}, skipping knowledge base save.`)
+          console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
         }
       } catch (error) {
         console.error("Error processing content for saving:", error)
@@ -292,6 +301,15 @@ export default function useDocument() {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
+      if (editor && currentTab && !currentTab.readonly) {
+        const content = editor.getJSON()
+        if (content) {
+          const contentString = JSON.stringify(content)
+          saveDocument(contentString, currentTab, undefined, true)
+        } else {
+          console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
+        }
+      }
     }
     abortController.current.abort("editor destroyed")
     clearState()
@@ -339,7 +357,6 @@ export default function useDocument() {
   return {
     documentId: currentTab?.documentId,
     documentStatus,
-    isSaving,
     saveDocument,
     renameDocument,
   }
