@@ -172,6 +172,13 @@ export default function ComposeMessage(props: Props) {
     }
   }, [pageMode, editMessage])
 
+  // Handle chat change
+  useEffect(() => {
+    if (editMessage) {
+      setEditMessage(null)
+    }
+  }, [searchParams.get("chatId")])
+
   useEffect(() => {
     document.addEventListener("inlinecontext", listener as EventListener)
 
