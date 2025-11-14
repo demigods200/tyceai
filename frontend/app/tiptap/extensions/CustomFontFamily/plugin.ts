@@ -96,21 +96,23 @@ async function loadGoogleFont(fontName: string, signal?: AbortSignal) {
   let finalWght = wght.toSorted((a, b) => a - b).map((w) => `0,${w}`)
   finalWght = finalWght.concat(wght.toSorted((a, b) => a - b).map((w) => `1,${w}`))
 
-  const cssText = await ky("https://fonts.googleapis.com/css2", {
-    searchParams: {
-      family: `${family}:ital,wght@${finalWght.join(";")}`,
-      display: "swap",
-    },
-    cache: "force-cache",
-    retry: 0,
-    signal,
-  }).text()
+  try {
+    const cssText = await ky("https://fonts.googleapis.com/css2", {
+      searchParams: {
+        family: `${family}:ital,wght@${finalWght.join(";")}`,
+        display: "swap",
+      },
+      cache: "force-cache",
+      retry: 0,
+      signal,
+    }).text()
 
-  const fonts = parseFontFace(fontName, cssText)
-  for (const font of fonts) {
-    await font.load()
-    document.fonts.add(font)
-  }
+    const fonts = parseFontFace(fontName, cssText)
+    for (const font of fonts) {
+      await font.load()
+      document.fonts.add(font)
+    }
+  } catch {}
 }
 
 export const fontLoaderPlugin = new Plugin({
