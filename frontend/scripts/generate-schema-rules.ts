@@ -8,6 +8,32 @@ import tiptapExtensions from "../app/components/editor/tiptapExtension"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
+// Shared mapping of Tiptap extension/node/mark names to HTML tags
+const NODE_TAG_MAP: Record<string, string> = {
+  paragraph: "p",
+  heading: "h1, h2, h3, h4, h5, h6",
+  bulletList: "ul",
+  orderedList: "ol",
+  listItem: "li",
+  table: "table",
+  tableRow: "tr",
+  tableCell: "td",
+  tableHeader: "th",
+  horizontalRule: "hr",
+  image: "img",
+  hardBreak: "br",
+  blockquote: "blockquote",
+}
+
+const MARK_TAG_MAP: Record<string, string> = {
+  textStyle: "span",
+  bold: "strong",
+  italic: "em",
+  underline: "u",
+  strike: "s",
+  link: "a",
+}
+
 interface AttributeInfo {
   name: string
   isStyle: boolean
@@ -127,32 +153,12 @@ function inferCSSProperty(attrName: string, config: any): string {
 function getHTMLTag(extension: any): string | null {
   const name = extension.name
 
-  // Map extension names to HTML tags
-  const tagMap: Record<string, string> = {
-    paragraph: "p",
-    heading: "h1, h2, h3, h4, h5, h6",
-    bulletList: "ul",
-    orderedList: "ol",
-    listItem: "li",
-    table: "table",
-    tableRow: "tr",
-    tableCell: "td",
-    tableHeader: "th",
-    horizontalRule: "hr",
-    image: "img",
-    hardBreak: "br",
-    bold: "strong",
-    italic: "em",
-    strike: "s",
-    underline: "u",
-    link: "a",
-    blockquote: "blockquote",
-    textStyle: "span",
+  // Check node and mark mappings
+  if (NODE_TAG_MAP[name]) {
+    return NODE_TAG_MAP[name]
   }
-
-  // Check if we have a mapping
-  if (tagMap[name]) {
-    return tagMap[name]
+  if (MARK_TAG_MAP[name]) {
+    return MARK_TAG_MAP[name]
   }
 
   // Try to infer from parseHTML
@@ -171,6 +177,38 @@ function getHTMLTag(extension: any): string | null {
   }
 
   return null
+}
+
+function processSchemaType(typeName: string, typeSpec: any, htmlTag: string, extensionMap: Map<string, any>): NodeInfo {
+  const attributes: AttributeInfo[] = []
+
+  // Get all attributes from the compiled schema
+  const schemaAttrs = typeSpec.spec.attrs || {}
+  for (const attrName of Object.keys(schemaAttrs)) {
+    // Get the attribute config from extensions to check parseHTML/renderHTML
+    const attrConfig = getAttributeConfigFromExtensions(attrName, typeName, extensionMap)
+
+    // Determine if it's a style attribute
+    const isStyle = attrConfig ? checkIfStyleAttribute(attrName, attrConfig) : checkIfStyleAttribute(attrName, {})
+
+    // Infer CSS property name if it's a style attribute
+    let cssProperty = undefined
+    if (isStyle) {
+      cssProperty = attrConfig ? inferCSSProperty(attrName, attrConfig) : inferCSSProperty(attrName, {})
+    }
+
+    attributes.push({
+      name: attrName,
+      isStyle,
+      cssProperty,
+    })
+  }
+
+  return {
+    name: typeName,
+    htmlTag,
+    attributes,
+  }
 }
 
 function groupByHTMLTag(nodes: NodeInfo[]): Map<string, NodeInfo[]> {
@@ -256,26 +294,11 @@ function generateSchemaDoc(): string {
   const schema = getSchema(tiptapExtensions)
 
   // Build a map of node name to HTML tag
-  // Use tagMap directly for known node names (more reliable than extension lookup)
+  // Use NODE_TAG_MAP directly for known node names (more reliable than extension lookup)
   const nodeNameToTag = new Map<string, string>()
-  const tagMap: Record<string, string> = {
-    paragraph: "p",
-    heading: "h1, h2, h3, h4, h5, h6",
-    bulletList: "ul",
-    orderedList: "ol",
-    listItem: "li",
-    table: "table",
-    tableRow: "tr",
-    tableCell: "td",
-    tableHeader: "th",
-    horizontalRule: "hr",
-    image: "img",
-    hardBreak: "br",
-    blockquote: "blockquote",
-  }
 
-  // First, use tagMap for known nodes
-  for (const [nodeName, htmlTag] of Object.entries(tagMap)) {
+  // First, use NODE_TAG_MAP for known nodes
+  for (const [nodeName, htmlTag] of Object.entries(NODE_TAG_MAP)) {
     if (schema.nodes[nodeName]) {
       nodeNameToTag.set(nodeName, htmlTag)
     }
@@ -318,80 +341,15 @@ function generateSchemaDoc(): string {
       continue // Skip nodes without HTML tag mapping (e.g., "doc", "text")
     }
 
-    const attributes: AttributeInfo[] = []
-
-    // Get all attributes from the compiled schema (already includes global attributes)
-    const schemaAttrs = nodeType.spec.attrs || {}
-    for (const attrName of Object.keys(schemaAttrs)) {
-      // Get the attribute config from extensions to check parseHTML/renderHTML
-      const attrConfig = getAttributeConfigFromExtensions(attrName, nodeName, extensionMap)
-
-      // Determine if it's a style attribute
-      const isStyle = attrConfig ? checkIfStyleAttribute(attrName, attrConfig) : checkIfStyleAttribute(attrName, {})
-
-      // Infer CSS property name if it's a style attribute
-      let cssProperty = undefined
-      if (isStyle) {
-        cssProperty = attrConfig ? inferCSSProperty(attrName, attrConfig) : inferCSSProperty(attrName, {})
-      }
-
-      attributes.push({
-        name: attrName,
-        isStyle,
-        cssProperty,
-      })
-    }
-
-    nodes.push({
-      name: nodeName,
-      htmlTag,
-      attributes,
-    })
+    nodes.push(processSchemaType(nodeName, nodeType, htmlTag, extensionMap))
   }
 
   // Process marks (inline formatting like textStyle -> span, bold -> strong, etc.)
-  const markTagMap: Record<string, string> = {
-    textStyle: "span",
-    bold: "strong",
-    italic: "em",
-    underline: "u",
-    strike: "s",
-    link: "a",
-  }
-
   for (const [markName, markType] of Object.entries(schema.marks)) {
-    const htmlTag = markTagMap[markName]
+    const htmlTag = MARK_TAG_MAP[markName]
     if (!htmlTag) continue // Skip marks without HTML tag mapping
 
-    const attributes: AttributeInfo[] = []
-
-    // Get all attributes from the compiled schema
-    const schemaAttrs = markType.spec.attrs || {}
-    for (const attrName of Object.keys(schemaAttrs)) {
-      // Get the attribute config from extensions to check parseHTML/renderHTML
-      const attrConfig = getAttributeConfigFromExtensions(attrName, markName, extensionMap)
-
-      // Determine if it's a style attribute
-      const isStyle = attrConfig ? checkIfStyleAttribute(attrName, attrConfig) : checkIfStyleAttribute(attrName, {})
-
-      // Infer CSS property name if it's a style attribute
-      let cssProperty = undefined
-      if (isStyle) {
-        cssProperty = attrConfig ? inferCSSProperty(attrName, attrConfig) : inferCSSProperty(attrName, {})
-      }
-
-      attributes.push({
-        name: attrName,
-        isStyle,
-        cssProperty,
-      })
-    }
-
-    nodes.push({
-      name: markName,
-      htmlTag,
-      attributes,
-    })
+    nodes.push(processSchemaType(markName, markType, htmlTag, extensionMap))
   }
 
   // Generate markdown

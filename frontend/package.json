@@ -12,7 +12,7 @@
     "format:check": "prettier --check .",
     "test": "playwright test",
     "validate:docx": "ooxml-validate",
-    "generate-schema": "tsx scripts/generate-schema-docs.ts"
+    "generate-schema": "tsx scripts/generate-schema-rules.ts"
   },
   "dependencies": {
     "@adobe/css-tools": "^4.4.4",
