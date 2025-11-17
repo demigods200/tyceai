@@ -357,7 +357,8 @@ async def send_message(
             messages = await session.scalars(stmt)
             messages = messages.all()
 
-    message_history = await chat_service.prepare_message_history(messages)
+    attachment_ids = [attachment.document_id for attachment in chat_request.attachments]
+    message_history = await chat_service.prepare_message_history(messages, current_attachments=attachment_ids)
     context = await chat_service.prepare_context(chat_request)
     user_message = await chat_service.prepare_user_message(chat_request, context, chat_request.toolset_choice)
 
