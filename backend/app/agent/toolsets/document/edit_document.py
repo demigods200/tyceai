@@ -17,14 +17,14 @@ content_prompt = """
             HTML content to insert or replace. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
             - Must be valid HTML following all content generation rules:
 
-            # Supported HTML Tags and Attributes
+            # Supported HTML Tags and Attributes for generation
             | Tag                    | Attributes                                             | Style Attributes                                                                      |
             | ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-            | p                      | columnCount                                            | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
-            | h1, h2, h3, h4, h5, h6 | columnCount, level                                     | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | p                      | N/A                                                    | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | h1, h2, h3, h4, h5, h6 | N/A                                                    | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
             | ul                     | start                                                  | list-style-type                                                                       |
             | ol                     | start                                                  | list-style-type                                                                       |
-            | li                     | absoluteFirstLineIndent, absoluteLeftIndent, columnCount | line-height, margin-bottom, margin-left, margin-top, padding-left                     |
+            | li                     | absoluteFirstLineIndent, absoluteLeftIndent            | line-height, margin-bottom, margin-left, margin-top, padding-left                     |
             | table                  | N/A                                                    | margin-left                                                                           |
             | tr                     | N/A                                                    | height                                                                                |
             | th                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
@@ -37,7 +37,7 @@ content_prompt = """
             | u                      | N/A                                                    | N/A                                                                                   |
             | s                      | N/A                                                    | N/A                                                                                   |
             | a                      | class, href, rel, target                               | N/A                                                                                   |
-            | img                    | alt, key, left, offsetLeft, offsetTop, src, title, top, wrapStyle | height, margin-bottom, margin-left, margin-right, margin-top, width                   |
+            | img                    | data-key, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | height, margin-bottom, margin-left, margin-right, margin-top, width, top, left                   |
 
             # Rules
 

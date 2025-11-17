@@ -113,6 +113,7 @@ function checkIfStyleAttribute(attrName: string, config: any): boolean {
     "fontFamily",
     "fontWeight",
     "fontStyle",
+    "textDecoration",
 
     // Spacing - Line & Paragraph
     "lineSpacing",
@@ -166,6 +167,10 @@ function checkIfStyleAttribute(attrName: string, config: any): boolean {
     // Display & Position
     "display",
     "position",
+    "top",
+    "left",
+    "right",
+    "bottom",
   ]
 
   return styleAttributes.includes(attrName)
@@ -231,6 +236,11 @@ function processSchemaType(typeName: string, typeSpec: any, htmlTag: string, ext
     // Get the attribute config from extensions to check parseHTML/renderHTML
     const attrConfig = getAttributeConfigFromExtensions(attrName, typeName, extensionMap)
 
+    // console.log(attrName, attrConfig, attrConfig?.rendered)
+    // Skip attributes that are not rendered (internal Tiptap attributes like 'level' in headings)
+    if (attrConfig && attrConfig.rendered === false) {
+      continue
+    }
     // Determine if it's a style attribute
     const isStyle = attrConfig ? checkIfStyleAttribute(attrName, attrConfig) : checkIfStyleAttribute(attrName, {})
 
@@ -333,10 +343,35 @@ function generateMarkdownTable(nodes: NodeInfo[]): string {
   return header + "\n" + rows.join("\n")
 }
 
+function flattenExtensions(extensions: any[]): any[] {
+  const flattened: any[] = []
+
+  for (const extension of extensions) {
+    flattened.push(extension)
+
+    // If extension has addExtensions method (like StarterKit), recursively flatten its nested extensions
+    if (extension.config && typeof extension.config.addExtensions === "function") {
+      try {
+        // Call addExtensions with the extension as context so it has access to this.options
+        const nestedExtensions = extension.config.addExtensions.call(extension)
+        if (Array.isArray(nestedExtensions)) {
+          flattened.push(...flattenExtensions(nestedExtensions))
+        }
+      } catch (error) {
+        console.error(`Failed to flatten extensions for ${extension.name}:`, error)
+      }
+    }
+  }
+
+  return flattened
+}
+
 function generateSchemaDoc(): string {
   // Build a map of extension name to extension instance for attribute config lookup
+  // Flatten extensions to include nested ones (like heading inside StarterKit)
+  const flattenedExtensions = flattenExtensions(tiptapExtensions)
   const extensionMap = new Map<string, any>()
-  for (const extension of tiptapExtensions) {
+  for (const extension of flattenedExtensions) {
     extensionMap.set(extension.name, extension)
   }
 
@@ -403,7 +438,7 @@ function generateSchemaDoc(): string {
   }
 
   // Generate markdown
-  let markdown = `# Supported HTML Tags and Attributes
+  let markdown = `# Supported HTML Tags and Attributes for generation
 `
 
   markdown += generateMarkdownTable(nodes)
