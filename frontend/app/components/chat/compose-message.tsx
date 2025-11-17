@@ -310,6 +310,7 @@ export default function ComposeMessage(props: Props) {
             className="size-6"
             onClick={() => {
               setEditMessage(null)
+              setAttachments([])
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>

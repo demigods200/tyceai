@@ -401,10 +401,13 @@ class ChatService:
                             for attachment in row.attachments:
                                 if "|" in attachment:
                                     document_id = attachment.split("|")[0]
-                                    if document_id in document_parts and document_id not in current_attachments:
+                                    if (
+                                        document_parts.get(document_id) is None
+                                        and document_id not in current_attachments
+                                    ):
                                         content = [document_parts.get(document_id)]
                                         # Deleting so that there is only one instance of an attachment in message history
-                                        del document_parts[document_id]
+                                        document_parts[document_id] = None
                                     else:
                                         content = [
                                             dedent(
@@ -412,6 +415,7 @@ class ChatService:
                                                 <attachment>
                                                     <document_id>{document_id}</document_id>
                                                     <name>{attachment.split("|")[1]}</name>
+                                                    <placeholder>This attachment is a placeholder. The actual document contains content but it's not shown here.</placeholder>
                                                 </attachment>
                                                 """
                                             ).strip()
@@ -430,7 +434,7 @@ class ChatService:
 
     async def prefetch_attachments(
         self, messages: Sequence[Message], *, skip_attachment: bool = False
-    ) -> dict[str, UserContent]:
+    ) -> dict[str, UserContent | None]:
         document_ids = []
         for row in reversed(messages):
             row_dict = to_jsonable_dict(row)
