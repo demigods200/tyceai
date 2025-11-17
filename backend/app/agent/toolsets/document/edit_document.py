@@ -37,7 +37,7 @@ content_prompt = """
             | u                      | N/A                                                    | N/A                                                                                   |
             | s                      | N/A                                                    | N/A                                                                                   |
             | a                      | class, href, rel, target                               | N/A                                                                                   |
-            | img                    | data-key, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | height, margin-bottom, margin-left, margin-right, margin-top, width, top, left                   |
+            | img                    | data-key, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                |
 
             # Rules
 
