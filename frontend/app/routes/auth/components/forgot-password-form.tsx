@@ -4,9 +4,12 @@ import { useMutation } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useToast } from "@/hooks/use-toast"
 import { createClient } from "@/lib/supabase/client"
 
 export default function ForgotPasswordForm() {
+  const { toast } = useToast()
+  
   const { mutate, error, isPending, isError } = useMutation({
     async mutationFn(formData: FormData) {
       const email = formData.get("email")!.toString()
@@ -18,6 +21,12 @@ export default function ForgotPasswordForm() {
         Sentry.captureException(error)
         throw error
       }
+    },
+    onSuccess: () => {
+      toast({
+        title: "Email Sent",
+        description: "Reset password email has been sent, please check your inbox",
+      })
     },
   })
 
