@@ -121,13 +121,20 @@ export default function useDocument() {
     setDocumentStatus(undefined)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
 
+    setDocumentStatus({
+      status: "loading",
+      message: "Loading Document...",
+    })
     if (currentTab && tabContentRef.current.has(currentTab.id)) {
-      const pendingContent = tabContentRef.current.get(currentTab.id)
-      editor?.setEditable(!currentTab.readonly, false)
-      editor?.commands.setContent(pendingContent, false)
-      editor?.view.updateState(EditorState.create(editor.state))
-      setDocumentStatus({ status: "loaded" })
-      updateFileList(currentTab.metadata)
+      // Defer to next event loop to avoid blocking UI
+      setTimeout(() => {
+        editor?.setEditable(!currentTab.readonly, false)
+        const pendingContent = tabContentRef.current.get(currentTab.id)
+        editor?.commands.setContent(pendingContent, false)
+        setDocumentStatus({ status: "loaded" })
+        updateFileList(currentTab.metadata)
+      }, 0)
+
       return
     }
     // Only clear editor if we're sure this is a new document (no documentId)
@@ -137,11 +144,6 @@ export default function useDocument() {
       editor?.view.updateState(EditorState.create(editor.state))
       return setDocumentStatus({ status: "loaded" })
     }
-
-    setDocumentStatus({
-      status: "loading",
-      message: "Loading Document...",
-    })
 
     // If we still don't have metadata, wait for metadata to load...
     if (!currentTab.metadata) {
