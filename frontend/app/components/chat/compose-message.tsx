@@ -159,6 +159,7 @@ export default function ComposeMessage(props: Props) {
       setMessage("")
       setTools([])
       setSearchPaths([])
+      setAttachments([])
       setInlineContext(undefined)
       setAddDocumentContext(pageMode === "both")
     }
@@ -278,6 +279,7 @@ export default function ComposeMessage(props: Props) {
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
     setMessage("")
     setEditMessage(null)
+    setAttachments([])
     setInlineContext(undefined)
   }
 
@@ -317,7 +319,6 @@ export default function ComposeMessage(props: Props) {
             className="size-6"
             onClick={() => {
               setEditMessage(null)
-              setAttachments([])
             }}>
             <IconCircleXFilled className="text-[#9D9EB2]" />
           </Button>

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import useWorkspace from "@/hooks/use-workspace"
-import { useAttachmentStore } from "@/stores/attachment-store"
 import { useTabStore, type Tab } from "@/stores/workspace-store"
 import { IconLock, IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
@@ -29,7 +28,6 @@ export default function EditorTabs() {
   const [moveDialogTab, setMoveDialogTab] = useState<Tab | null>(null)
   const [copyDialogTab, setCopyDialogTab] = useState<Tab | null>(null)
   const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
-  const { addAttachment } = useAttachmentStore()
 
   function onRenameStart() {
     setIsRenaming(true)
@@ -149,22 +147,6 @@ export default function EditorTabs() {
                     setCopyDialogTab(tab)
                   }}>
                   Make a Copy
-                </ContextMenuItem>
-                <ContextMenuItem
-                  disabled={!tab.documentId}
-                  onClick={() => {
-                    if (fileName && tab.documentId) {
-                      addAttachment({
-                        documentId: tab.documentId,
-                        name: fileName,
-                        virtual_path: tab.metadata?.virtualPath || "",
-                        status: "completed",
-                      })
-                    } else {
-                      console.error("TabContext: Could not add to chat with invalid file_name or id:", tab)
-                    }
-                  }}>
-                  Add to Chat
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem
