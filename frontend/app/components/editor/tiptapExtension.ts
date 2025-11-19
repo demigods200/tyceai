@@ -50,7 +50,7 @@ export const editSupported = [
     types: ["heading", "paragraph"],
   }),
   ExtendedTableCell,
-  Columns,
+  // Columns,
 ]
 
 const tiptapExtensions = [
@@ -130,7 +130,7 @@ const tiptapExtensions = [
   UniqueID,
   AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
-  Columns,
+  // Columns,
 ]
 
 export const readonlyExtension = [
@@ -171,7 +171,7 @@ export const readonlyExtension = [
   ExtendedTableCell,
   Tab,
   UniqueID,
-  Columns,
+  // Columns,
 ]
 
 export default tiptapExtensions

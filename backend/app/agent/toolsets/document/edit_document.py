@@ -4,8 +4,10 @@ from typing import Literal
 from lxml import html
 from nanoid import generate
 from pydantic import BaseModel, Field
-from pydantic_ai import ModelRetry, RunContext
+from pydantic_ai import RunContext
+from pydantic_ai.exceptions import ModelRetry
 from pydantic_ai.messages import ToolReturn
+from pydantic_ai.tools import ToolDenied
 
 from app.agent.context import Dependencies
 from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
@@ -17,20 +19,27 @@ content_prompt = """
             HTML content to insert or replace. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
             - Must be valid HTML following all content generation rules:
 
-            # Allowed Attributes
-
-            | Tag                    | Attributes                                                                                                             | Style Attributes                                                                                                                                  |
-            | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-            | p                      | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
-            | h1, h2, h3, h4, h5, h6 | N/A                                                                                                                    | line-height, margin-top, margin-bottom, text-align, font-size, font-family, color, text-indent, margin-left, margin-right                         |
-            | li                     | N/A                                                                                                                    | padding-left, margin-left, margin-right, line-height                                                                                              |
-            | span                   | N/A                                                                                                                    | color, font-size, font-family                                                                                                                     |
-            | table                  | N/A                                                                                                                    | N/A                                                                                                                                               |
-            | tr                     | N/A                                                                                                                    | height                                                                                                                                            |
-            | th                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
-            | td                     | colspan, rowspan, colwidth                                                                                             | color, background, border-top, border-bottom, border-left, border-right, padding-top, padding-bottom, padding-left, padding-right, vertical-align |
-            | hr                     | N/A                                                                                                                    | N/A                                                                                                                                               |
-            | img                    | data-key, top, left, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                                                                                                                                               |
+            # Supported HTML Tags and Attributes for generation
+            | Tag                    | Attributes                                             | Style Attributes                                                                      |
+            | ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+            | p                      | N/A                                                    | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | h1, h2, h3, h4, h5, h6 | N/A                                                    | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
+            | ul                     | start                                                  | list-style-type                                                                       |
+            | ol                     | start                                                  | list-style-type                                                                       |
+            | li                     | absoluteFirstLineIndent, absoluteLeftIndent            | line-height, margin-bottom, margin-left, margin-top, padding-left                     |
+            | table                  | N/A                                                    | margin-left                                                                           |
+            | tr                     | N/A                                                    | height                                                                                |
+            | th                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
+            | td                     | colspan, colwidth, rowspan                             | background, border-bottom, border-left, border-right, border-top, color, margin-bottom, margin-left, margin-right, margin-top, vertical-align |
+            | hr                     | N/A                                                    | N/A                                                                                   |
+            | blockquote             | N/A                                                    | N/A                                                                                   |
+            | span                   | N/A                                                    | color, font-family, font-size                                                         |
+            | strong                 | N/A                                                    | N/A                                                                                   |
+            | em                     | N/A                                                    | N/A                                                                                   |
+            | u                      | N/A                                                    | N/A                                                                                   |
+            | s                      | N/A                                                    | N/A                                                                                   |
+            | a                      | class, href, rel, target                               | N/A                                                                                   |
+            | img                    | data-key, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                |
 
             # Rules
 
@@ -167,7 +176,7 @@ def edit_document_tool(
 ):
     doc = ctx.deps.document
     if doc is None:
-        raise ModelRetry("Missing document. Read document before calling edit_document_tool")
+        return ToolDenied(f"Cannot call the edit tool without a {CURRENT_DOCUMENT} tag.")
 
     if not edits:
         raise ModelRetry("edits list cannot be empty")

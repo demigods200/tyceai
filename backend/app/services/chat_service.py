@@ -266,6 +266,7 @@ class ChatService:
         return dedent(
             f"""
             <{parent_tag}>
+                <document_id>{document.id}</document_id>
                 <name>{Path(document.virtual_path).name}</name>
                 <content>
                     {html_content}
