@@ -20,7 +20,7 @@ from sqlalchemy.orm import joinedload
 
 from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
-from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
+from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import Attachment, UserMessage
 from app.models.knowledge_base_document import (
@@ -34,7 +34,7 @@ from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
-from app.utils.documents import image_bytes_to_base64_uri
+from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
@@ -496,7 +496,6 @@ class ChatService:
         self,
         messages: Sequence[Message],
         *,
-        current_attachments: list[str] = [],
         skip_attachment: bool = False,
         long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ):
@@ -525,26 +524,7 @@ class ChatService:
                             for attachment in row.attachments:
                                 if "|" in attachment:
                                     document_id = attachment.split("|")[0]
-                                    if (
-                                        document_parts.get(document_id) is None
-                                        and document_id not in current_attachments
-                                    ):
-                                        content = [document_parts.get(document_id)]
-                                        # Deleting so that there is only one instance of an attachment in message history
-                                        document_parts[document_id] = None
-                                    else:
-                                        content = [
-                                            dedent(
-                                                f"""
-                                                <attachment>
-                                                    <document_id>{document_id}</document_id>
-                                                    <name>{attachment.split("|")[1]}</name>
-                                                    <placeholder>This attachment is a placeholder. The actual document contains content but it's not shown here.</placeholder>
-                                                </attachment>
-                                                """
-                                            ).strip()
-                                        ]
-
+                                    content = [document_parts.get(document_id)]
                                     part["content"].extend(content)
 
             message_history.append(row_dict)
