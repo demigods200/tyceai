@@ -357,11 +357,23 @@ async def send_message(
             messages = await session.scalars(stmt)
             messages = messages.all()
 
-    attachment_ids = [attachment.document_id for attachment in chat_request.attachments]
-    message_history = await chat_service.prepare_message_history(messages, current_attachments=attachment_ids)
-    context = await chat_service.prepare_context(chat_request)
-    user_message = await chat_service.prepare_user_message(chat_request, context, chat_request.toolset_choice)
+    long_attachments = await chat_service.filter_long_attachments(chat_request)
 
+    # Search long attachments using user's query to find relevant chunks
+    if long_attachments and chat_request.content:
+        long_attachments_search_results = await chat_service.search_long_attachments(
+            chat_request.content, long_attachments, uuid.UUID(current_user.id)
+        )
+
+    attachment_ids = [attachment.document_id for attachment in chat_request.attachments]
+    message_history = await chat_service.prepare_message_history(
+        messages, current_attachments=attachment_ids, long_attachments_search_results=long_attachments_search_results
+    )
+    context = await chat_service.prepare_context(chat_request)
+    user_message = await chat_service.prepare_user_message(
+        chat_request, context, chat_request.toolset_choice, long_attachments_search_results
+    )
+    logger.info(f"USER MESSAGE: {user_message}")
     document_context = chat_request.document_context
     document_id = chat_request.document_id
     document_path = chat_request.document.virtual_path if chat_request.document else None

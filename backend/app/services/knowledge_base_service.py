@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from jinja2 import Template
-from openai import OpenAI
+from openai import AsyncOpenAI
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, asc, case, delete, desc, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -63,7 +63,7 @@ class KnowledgeBaseService:
     ):
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
-        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
@@ -601,7 +601,7 @@ class KnowledgeBaseService:
         )
 
         # TODO: restrict the context window size
-        response = self.openai_client.beta.chat.completions.parse(
+        response = await self.openai_client.beta.chat.completions.parse(
             model="gpt-4.1-mini",
             messages=[
                 {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
@@ -609,7 +609,9 @@ class KnowledgeBaseService:
             ],
             response_format=RankedDocuments,
         )
-        ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
+        ranked_document_ids: list[str] = (
+            response.choices[0].message.parsed.final_document_ids if response.choices[0].message.parsed else []
+        )
         doc_map = {str(doc["id"]): doc for doc in documents}
 
         # Convert to the new response format
@@ -819,7 +821,7 @@ class KnowledgeBaseService:
         """Replace markdown chunks with HTML chunks for Tyce documents after re-ranking."""
         html_chunks_map = {}
         for doc in documents_with_chunks:
-            if "html_chunks" in doc:
+            if doc.get("html_chunks"):
                 html_chunks_map[doc["id"]] = doc["html_chunks"]
 
         final_documents = []

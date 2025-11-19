@@ -22,11 +22,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
-from app.db.session import get_db_session
+from app.db.session import AsyncSessionLocal, get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT
-from app.utils.documents import extract_images, image_bytes_to_base64_uri
+from app.utils.documents import extract_images, image_bytes_to_base64_uri, is_pdf_likely_too_slow
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
 from app.utils.splitter import CustomHTMLSplitter
@@ -71,8 +71,11 @@ class IngestionService:
                     return
 
                 document_path, document_content = await self.get_document_content(
-                    user_id=user_id, session=session, document_id=document_id
+                    user_id=UUID(user_id), session=session, document_id=document_id
                 )
+                if document_content is None:
+                    raise ValueError(f"Document {document_id} has no content and cannot be ingested")
+
                 filename = Path(document_path).name
                 file = UploadFile(filename=filename, file=BytesIO(document_content))
 
@@ -86,53 +89,70 @@ class IngestionService:
             logger.info(f"Processing document {document_id}")
             summary = None
             visual_embeddings = None
-            if file_ext == ".pdf":  # as images and extracted text
-                extracted_contents = await extract_images(file)
-                base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                splitted_chunks = await asyncio.gather(
-                    *[
-                        self._extract_markdown_from_image(image_bytes, i + 1)
-                        for i, image_bytes in enumerate(extracted_contents)
-                    ]
-                )
+            is_long_document = False
+            is_long_document = is_pdf_likely_too_slow(document_content)
+            # if file_ext == ".pdf":  # as images and extracted text
+            #     extracted_contents = await extract_images(file)
+            #     base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
+            #     splitted_chunks = await asyncio.gather(
+            #         *[
+            #             self._extract_markdown_from_image(image_bytes, i + 1)
+            #             for i, image_bytes in enumerate(extracted_contents)
+            #         ]
+            #     )
+            #     is_long_document = is_pdf_likely_too_slow(document_content)
+            #     summary = await self._generate_pdf_summary(file)
+            #     contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+            #     embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
+            #     visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
+            # elif file_ext == f".{TyceFile.Document}":
+            #     extracted_html = await self.file_extraction.extract_html(file)
+            #     extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
 
-                summary = await self._generate_pdf_summary(file)
-                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
-                visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
-            elif file_ext == f".{TyceFile.Document}":
-                extracted_html = await self.file_extraction.extract_html(file)
-                extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
+            #     html_splitter = CustomHTMLSplitter(min_chunk_size=500)
+            #     html_chunks = html_splitter.split(extracted_html)
 
-                html_splitter = CustomHTMLSplitter(min_chunk_size=500)
-                html_chunks = html_splitter.split(extracted_html)
+            #     # convert HTML chunks to markdown for embedding and for re-ranking later
+            #     markdown_chunks: list[str] = []
+            #     for html_chunk in html_chunks:
+            #         markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
+            #         markdown_chunks.append(markdown_chunk)
 
-                # convert HTML chunks to markdown for embedding and for re-ranking later
-                markdown_chunks: list[str] = []
-                for html_chunk in html_chunks:
-                    markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
-                    markdown_chunks.append(markdown_chunk)
+            #     contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
+            #     embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
+            # else:  # as markdown
+            #     extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
+            #     extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
+            #     splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
+            #     summary = await self._generate_document_summary(extracted_markdown, file.filename or "Unknown")
+            #     contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+            #     embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
-                contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
-                embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
-            else:  # as markdown
-                extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
-                extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
-                splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-                summary = await self._generate_document_summary(extracted_markdown, file.filename)
-                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
-                embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
-
-            html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
-            logger.info(f"Saving chunks for document {document_id}")
+            # html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
+            # logger.info(f"Saving chunks for document {document_id}")
+            # await self._save_chunks(
+            #     document_id,
+            #     contextualized_chunks,
+            #     embeddings,
+            #     visual_embeddings,
+            #     summary,
+            #     html_chunks_to_save,
+            # )
             await self._save_chunks(
                 document_id,
-                contextualized_chunks,
-                embeddings,
+                [],
+                [],
                 visual_embeddings,
                 summary,
-                html_chunks_to_save,
+                [],
             )
+            logger.info(f"MARKING {document_id} as {is_long_document}")
+            async with AsyncSessionLocal.begin() as session:
+                await session.execute(
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id)
+                    .values(is_long_document=is_long_document)
+                )
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)

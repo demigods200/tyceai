@@ -10,6 +10,7 @@ from fastapi import HTTPException, UploadFile
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
 from pdfminer.high_level import extract_text_to_fp
+from pdfminer.pdfpage import PDFPage
 from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfWriter
 
@@ -243,3 +244,61 @@ def all_ancestor_dirs(paths: list[str]) -> list[str]:
                 continue
             ancestors.add(str(anc))
     return [dir + "/" for dir in ancestors]
+
+
+def get_pdf_page_count(data: bytes) -> int:
+    """
+    Return number of pages in a PDF using pdfminer.
+    If parsing fails, return None (caller decides how to handle).
+    """
+    try:
+        fp = BytesIO(data)
+        return sum(1 for _ in PDFPage.get_pages(fp))
+    except Exception:
+        return 0
+
+
+def is_pdf_likely_too_slow(
+    data: bytes,
+    *,
+    target_seconds: float = 20.0,
+    hard_page_limit: int = 400,
+    hard_mb_limit: float = 20,
+) -> bool:
+    """
+    Very basic heuristic: decide if a PDF is likely to take 'too long'
+    based on file size + page count.
+
+    Returns:
+        True  -> likely too slow / should not be attached to context
+        False -> probably fine
+    """
+
+    size_bytes = len(data)
+    size_mb = size_bytes / (1024 * 1024)
+
+    page_count = get_pdf_page_count(data)
+
+    # Hard caps: anything absurdly large is automatically "slow".
+    if size_mb > hard_mb_limit:
+        logger.info(f"SIZE: {size_mb}")
+        return True
+    if page_count is not None and page_count > hard_page_limit:
+        logger.info(f"PAGES: {page_count}")
+        return True
+
+    # Simple estimated time model (tweak these coefficients from real stats):
+    # - base_overhead: fixed pipeline cost
+    # - per_page_cost: cost per page
+    # - per_mb_cost: cost per MB (images, fonts, etc.)
+    base_overhead = 5.0  # seconds
+    per_page_cost = 0.18  # seconds per page (toy number)
+    per_mb_cost = 0.3  # seconds per MB (toy number)
+
+    if page_count is None:
+        # If we couldn't parse pages, fall back to size-based estimate.
+        estimated_seconds = base_overhead + per_mb_cost * size_mb * 2
+    else:
+        estimated_seconds = base_overhead + per_page_cost * page_count + per_mb_cost * size_mb
+    logger.info(f"LONG SCORE: {estimated_seconds} {per_mb_cost} {size_mb}")
+    return estimated_seconds > target_seconds
