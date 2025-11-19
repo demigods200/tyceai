@@ -321,22 +321,24 @@ class ChatService:
             """
         ).strip()
 
-    async def filter_long_attachments(
-        self, chat_request: UserMessage, char_threshold: int = LONG_ATTACHMENT_CHAR_THRESHOLD
-    ) -> list[Attachment]:
+    async def prepare_long_attachment_search(
+        self, chat_request: UserMessage, user_id: uuid.UUID
+    ) -> list[KnowledgeBaseDocumentResponse] | None:
         """
-        Identify attachments that are too long and should use summary instead of full content.
+        Filter long attachments and search them using the user's query to find relevant chunks.
 
         Args:
             chat_request: The user message containing attachments
+            user_id: User ID for the search
             char_threshold: Character count threshold for determining "long" attachments
 
         Returns:
-            List of Attachment objects that are considered "long"
+            Search results containing relevant chunks, or None if no long attachments
         """
-        if not chat_request.attachments:
-            return []
+        if not chat_request.attachments or not chat_request.content:
+            return None
 
+        # Filter long attachments
         attachment_ids = [uuid.UUID(attachment.document_id) for attachment in chat_request.attachments]
 
         async with self.session_maker() as session:
@@ -347,27 +349,13 @@ class ChatService:
                 )
             )
             documents_list = documents.all()
-        return [
+
+        long_attachments = [
             Attachment(documentId=str(document.id), virtual_path=document.virtual_path)
             for document in documents_list
             if document.is_long_document
         ]
 
-    async def search_long_attachments(
-        self, query_text: str, long_attachments: list[Attachment], user_id: uuid.UUID
-    ) -> list[KnowledgeBaseDocumentResponse] | None:
-        """
-        Search long attachments using the user's query to find relevant chunks.
-
-        Args:
-            query_text: The user's message content to use as search query
-            long_attachments: List of attachments considered "long"
-            user_id: User ID for the search
-            session: Database session
-
-        Returns:
-            Search results containing relevant chunks, or None if no long attachments
-        """
         if not long_attachments:
             return None
 
@@ -376,17 +364,18 @@ class ChatService:
 
         async with AsyncSessionLocal.begin() as session:
             search_request = SearchKnowledgeBaseRequest(
-                query_text=query_text, path_prefixes=path_prefixes, max_num_documents=10  # Use reasonable default
+                query_text=chat_request.content,
+                path_prefixes=path_prefixes,
+                max_num_documents=10,  # Use reasonable default
             )
 
-        # Perform search
-        kb_service = KnowledgeBaseService()
-        search_results = await kb_service.search_documents(user_id, session, search_request)
+            # Perform search
+            kb_service = KnowledgeBaseService()
+            search_results = await kb_service.search_documents(user_id, session, search_request)
 
         logger.info(
-            f"Searched {len(long_attachments)} long attachments with query '{query_text[:50]}...', "
+            f"Searched {len(long_attachments)} long attachments with query '{chat_request.content[:50]}...', "
             f"found {len(search_results.documents)} documents with relevant chunks"
-            f"{search_results.documents}"
         )
 
         return search_results.documents
@@ -459,7 +448,6 @@ class ChatService:
                         KnowledgeBaseDocumentNew.id.in_(all_document_ids),
                     )
                 )
-                logger.info("CALLING THROUGH USER MESSAGE")
                 # Check if each document should use summary instead of full content
                 document_parts = await asyncio.gather(
                     *[
@@ -602,7 +590,6 @@ class ChatService:
         # Create set of long attachment document IDs for faster lookup
         long_attachment_ids = {att.id for att in (long_attachments_search_results or [])}
         # Check if each document should use summary instead of full content
-        logger.info("CALLING THROUGH MESSAGE HISTORY")
         document_parts_list = await asyncio.gather(
             *[
                 ChatService.get_attachment_content(
