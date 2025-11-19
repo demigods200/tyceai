@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/react-router"
 import { IconLoader2, IconMail } from "@tabler/icons-react"
 import { useMutation } from "@tanstack/react-query"
+import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +19,9 @@ export default function ForgotPasswordForm() {
         Sentry.captureException(error)
         throw error
       }
+    },
+    onSuccess: () => {
+      toast.success("Reset password email has been sent, please check your inbox")
     },
   })
 
