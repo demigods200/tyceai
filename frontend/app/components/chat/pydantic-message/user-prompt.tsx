@@ -1,6 +1,5 @@
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useWorkspace from "@/hooks/use-workspace"
-import { useAttachmentStore } from "@/stores/attachment-store"
 import { IconArrowForward, IconCopy, IconEdit, IconQuote, IconX } from "@tabler/icons-react"
 import { toast } from "sonner"
 import TurndownService from "turndown"
@@ -17,7 +16,6 @@ type Props = UserPromptProps
 export default function UserPrompt(props: Props) {
   const { content, inline_context, document, attachments, id: message_id, document_id } = props
   const { editMessage, setEditMessage } = useEditMessageState()
-  const { setAttachments } = useAttachmentStore()
   const { openTab } = useWorkspace()
   const turndownService = new TurndownService()
 
@@ -72,7 +70,6 @@ export default function UserPrompt(props: Props) {
             className="absolute -top-2 -right-2 h-6 w-6 p-0 bg-white shadow-sm border transition-all duration-200 ease-in-out transform scale-85 translate-y-1"
             onClick={() => {
               setEditMessage(null)
-              setAttachments([])
             }}>
             <IconX className="h-3 w-3" />
           </Button>
