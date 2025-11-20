@@ -150,16 +150,16 @@ export default function useDocument() {
       setTimeout(() => {
         // Guard check: verify tab hasn't changed during defer
         const { currentTab: nowCurrentTab } = useTabStore.getState()
-        if (nowCurrentTab?.id !== capturedTabId || nowCurrentTab?.documentId !== capturedDocId) {
+        if (!nowCurrentTab || nowCurrentTab.id !== capturedTabId || nowCurrentTab.documentId !== capturedDocId) {
           console.log("Tab switched during cached content load, aborting")
           return
         }
 
-        editor?.setEditable(!currentTab.readonly, false)
-        const pendingContent = tabContentRef.current.get(currentTab.id)
+        editor?.setEditable(!nowCurrentTab.readonly, false)
+        const pendingContent = tabContentRef.current.get(nowCurrentTab.id)
         editor?.commands.setContent(pendingContent, false)
         setDocumentStatus({ status: "loaded" })
-        updateFileList(currentTab.metadata)
+        updateFileList(nowCurrentTab.metadata)
       }, 0)
 
       return
