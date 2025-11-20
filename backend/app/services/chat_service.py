@@ -376,7 +376,7 @@ class ChatService:
         ).strip()
 
     async def prepare_long_attachment_search(
-        self, chat_request: UserMessage, user_id: uuid.UUID
+        self, chat_request: UserMessage
     ) -> list[KnowledgeBaseDocumentResponse] | None:
         """
         Filter long attachments and search them using the user's query to find relevant chunks.
@@ -419,7 +419,9 @@ class ChatService:
                 path_prefixes=path_prefixes,
                 max_num_documents=len(long_attachments),
             )
-            search_results = await self.kb_service.search_documents(user_id, session, search_request)
+            search_results = await self.kb_service.search_documents(
+                uuid.UUID(self.current_user.id), session, search_request
+            )
 
         logger.info(
             f"Searched {len(long_attachments)} long attachments with query '{chat_request.content[:50]}...', "
