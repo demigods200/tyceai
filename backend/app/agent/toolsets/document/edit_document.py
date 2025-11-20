@@ -133,7 +133,7 @@ tool_prompt = f"""
         edits (list[Edit]):
             List of Edit objects to apply to the document. Each Edit has:
             - operation (str): Type of operation - "insert_after", "replace", or "delete"
-            - node_id (str): Single node ID from the document to operate on
+            - node_id (str): Single node ID to operate on from the latest {CURRENT_DOCUMENT}
             - content (str): HTML content to insert or replace (not needed for delete operations)
 
             **OPERATION TYPES:**
