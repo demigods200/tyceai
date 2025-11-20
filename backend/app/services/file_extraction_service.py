@@ -168,13 +168,13 @@ class FileExtraction:
                     for sheet_name in excel_file.sheet_names:
                         df = pd.read_excel(excel_file, sheet_name=sheet_name)
                         if not df.empty:
-                            html_parts.append(f"<h3>Sheet: {sheet_name}</h3>")
+                            html_parts.append(f"<h2>Sheet: {sheet_name}</h2>")
                             html_parts.append(df.to_html(index=False, na_rep=""))
 
                     if html_parts:
-                        document_html = "\n".join(html_parts)
+                        document_html = f"<div>\n{''.join(html_parts)}\n</div>"
                     else:
-                        document_html = "<p>Empty spreadsheet</p>"
+                        document_html = "<div><p>Empty spreadsheet</p></div>"
 
                 except Exception as pandas_error:
                     # Fallback to xlsx2html if pandas fails
