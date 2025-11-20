@@ -54,6 +54,7 @@ dependencies = [
     "sqlalchemy[asyncio]>=2",
     "stripe>=12.1.0",
     "supabase>=2.13.0",
+    "tiktoken>=0.11.0",
     "torch>=2.6.0",
     "torchvision>=0.21.0",
     "uvicorn[standard]>=0.34.0",
@@ -62,7 +63,7 @@ dependencies = [
     "pydantic-ai-slim[retries]>=1.0.6",
     "tinycss2>=1.4.0",
     "cachetools>=5.5.2",
-    "tiktoken==0.12.0",
+    "pandas[excel]>=2.3.2",
 ]
 
 
