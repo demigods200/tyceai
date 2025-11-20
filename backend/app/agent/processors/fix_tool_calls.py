@@ -2,9 +2,11 @@ from logging import getLogger
 
 from pydantic_ai.messages import ModelMessage, ModelRequest, ToolReturnPart
 
+logger = getLogger(__name__)
+
 
 async def fix_tool_calls(messages: list[ModelMessage]):
-    getLogger().warning("Running fix_tool_calls history processor")
+    logger.warning("Running history processor")
     messages = list(messages)
     for i in range(1, len(messages)):
         message = messages[i]
