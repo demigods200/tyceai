@@ -11,9 +11,8 @@ from fastapi import HTTPException, UploadFile
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
 from pdfminer.high_level import extract_text_to_fp
-from pdfminer.pdfpage import PDFPage
 from PIL import Image, ImageDraw, ImageFont
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 from app.config import settings
 
@@ -137,10 +136,17 @@ async def extract_images(file: UploadFile, draw_file_path: str | None = None, **
         logger.info(f"Converting PDF to images for image extraction: {file.filename}")
         try:
             image_bytes_list = convert_pdf_to_images_bytes(
-                file_content, draw_file_path=draw_file_path, format="JPEG", quality=85, **kwargs
+                file_content,
+                draw_file_path=draw_file_path,
+                format="JPEG",
+                quality=85,
+                **kwargs,
             )
         except Exception as e:
-            logger.error(f"Unexpected error during PDF to image conversion {file.filename}: {e}", exc_info=True)
+            logger.error(
+                f"Unexpected error during PDF to image conversion {file.filename}: {e}",
+                exc_info=True,
+            )
             raise HTTPException(status_code=500, detail="Internal server error during PDF conversion")
     else:
         logger.debug(f"File type {file_ext} does not support image extraction.")
@@ -160,7 +166,12 @@ async def extract_text_from_pdf(pdf_file: UploadFile, page_numbers: list[int] | 
         await pdf_file.seek(0)
         pdf_content = await pdf_file.read()
         output_string = StringIO()
-        extract_text_to_fp(BytesIO(pdf_content), output_string, output_type="text", page_numbers=page_numbers)
+        extract_text_to_fp(
+            BytesIO(pdf_content),
+            output_string,
+            output_type="text",
+            page_numbers=page_numbers,
+        )
         return output_string.getvalue().strip().replace("\x00", "")
     except Exception as e:
         logger.error(f"pdfminer error during PDF text extraction: {e}", exc_info=True)
@@ -194,7 +205,11 @@ def compress_pdf_bytes(
 
     # Skip compression for files smaller than min_size_mb
     if original_size_mb < min_size_mb:
-        return pdf_bytes, False, f"Skipped compression: {original_size_mb:.1f}MB < {min_size_mb}MB"
+        return (
+            pdf_bytes,
+            False,
+            f"Skipped compression: {original_size_mb:.1f}MB < {min_size_mb}MB",
+        )
 
     try:
         input_stream = BytesIO(pdf_bytes)
@@ -228,7 +243,10 @@ def compress_pdf_bytes(
         return compressed_bytes, True, compression_info
 
     except Exception as e:
-        logger.error(f"Failed to compress PDF {filename} ({original_size_mb:.1f}MB): {e}", exc_info=True)
+        logger.error(
+            f"Failed to compress PDF {filename} ({original_size_mb:.1f}MB): {e}",
+            exc_info=True,
+        )
         return pdf_bytes, False, f"Compression failed: {str(e)}"
 
 
@@ -249,12 +267,13 @@ def all_ancestor_dirs(paths: list[str]) -> list[str]:
 
 def get_pdf_page_count(data: bytes) -> int:
     """
-    Return number of pages in a PDF using pdfminer.
-    If parsing fails, return None (caller decides how to handle).
+    Return number of pages in a PDF using pypdf.
+    If parsing fails, return 0.
     """
     try:
         fp = BytesIO(data)
-        return sum(1 for _ in PDFPage.get_pages(fp))
+        reader = PdfReader(fp)
+        return len(reader.pages)
     except Exception:
         return 0
 
@@ -263,7 +282,7 @@ def is_pdf_likely_too_slow(
     data: bytes,
     *,
     target_seconds: float = 20.0,
-    hard_page_limit: int = 300,
+    hard_page_limit: int = 100,
     hard_mb_limit: float = 20,
 ) -> bool:
     """

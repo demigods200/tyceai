@@ -1187,18 +1187,18 @@ class KnowledgeBaseService:
 
         return buffer.getvalue(), "application/zip", "download.zip"
 
-    async def extract_pdf_pages(self, s3_key: str, chunk_indices: list[int]) -> bytes | None:
+    async def extract_pdf_pages(self, s3_key: str, page_indices: list[int]) -> bytes | None:
         """
-        Extract specific pages from a PDF document based on chunk indices.
+        Extract specific pages from a PDF document based on page indices.
 
         Args:
             s3_key: S3 key of the PDF document
-            chunk_indices: List of chunk indices (chunk_index = page_number - 1)
+            page_indices: List of page indices (0-indexed, where 0 = page 1)
 
         Returns:
             PDF bytes containing only the specified pages, or None if not a PDF or extraction fails
         """
-        if not chunk_indices:
+        if not page_indices:
             return None
 
         if not s3_key.endswith(".pdf"):
@@ -1215,14 +1215,14 @@ class KnowledgeBaseService:
 
             output_pdf = PdfWriter()
 
-            unique_indices = sorted(set(chunk_indices))
+            unique_indices = sorted(set(page_indices))
 
-            for chunk_index in unique_indices:
-                if 0 <= chunk_index < total_pages:
-                    output_pdf.add_page(input_pdf.pages[chunk_index])
+            for page_index in unique_indices:
+                if 0 <= page_index < total_pages:
+                    output_pdf.add_page(input_pdf.pages[page_index])
                 else:
                     logger.warning(
-                        f"Chunk index {chunk_index} out of range for PDF {s3_key} " f"(total pages: {total_pages})"
+                        f"Page index {page_index} out of range for PDF {s3_key} " f"(total pages: {total_pages})"
                     )
 
             if len(output_pdf.pages) == 0:
@@ -1235,7 +1235,7 @@ class KnowledgeBaseService:
             result_bytes = output_buffer.read()
 
             logger.info(
-                f"Extracted {len(output_pdf.pages)} pages from PDF {s3_key} " f"(chunk_indices: {unique_indices})"
+                f"Extracted {len(output_pdf.pages)} pages from PDF {s3_key} " f"(page_indices: {unique_indices})"
             )
             compressed_content, _, _ = compress_pdf_bytes(result_bytes, f"s3_key:{s3_key}", min_size_mb=3.0)
             return compressed_content

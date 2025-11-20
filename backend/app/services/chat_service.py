@@ -44,9 +44,11 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-
     def __init__(
-        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
+        self,
+        current_user: SupabaseUser,
+        session_maker: async_sessionmaker[AsyncSession],
+        credit_used_id: str,
     ):
         self.current_user = current_user
         self.session_maker = session_maker
@@ -75,14 +77,18 @@ class ChatService:
 
                 return content.decode("utf-8")
             except bucket.meta.client.exceptions.NoSuchKey:
-                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File not found: {key}")
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"File not found: {key}",
+                )
 
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except Exception as e:
             print(f"Error processing file content: {str(e)}")
             raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {str(e)}"
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to process file: {str(e)}",
             )
 
     async def _process_pdf_attachment(self, image_urls: list[str], file_path: str) -> list[dict]:
@@ -140,10 +146,13 @@ class ChatService:
             messages_history.append(ModelRequest.user_text_prompt(prompt))
 
             model_settings = OpenAIChatModelSettings(
-                temperature=settings.TEMPERATURE, openai_service_tier=settings.OPENAI_SERVICE_TIER
+                temperature=settings.TEMPERATURE,
+                openai_service_tier=settings.OPENAI_SERVICE_TIER,
             )
             result = await model_request(
-                OpenAIChatModel("gpt-4.1-mini"), messages_history, model_settings=model_settings
+                OpenAIChatModel("gpt-4.1-mini"),
+                messages_history,
+                model_settings=model_settings,
             )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None
@@ -161,10 +170,15 @@ class ChatService:
 
         except Exception as e:
             # Don't raise an error here, failure here shouldn't break the chat flow
-            logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
+            logger.error(
+                f"Failed to generate or save chat title for chat_id {chat_id}: {e}",
+                exc_info=True,
+            )
 
     @staticmethod
-    async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) -> Sequence[UserContent]:
+    async def build_user_message_from_kb_docs(
+        kb_docs: SearchKnowledgeBaseResponse,
+    ) -> Sequence[UserContent]:
         """Build a user message from a list of knowledge base documents, including images of PDFs."""
         user_contents: Sequence[UserContent] = []
 
@@ -172,7 +186,12 @@ class ChatService:
         for doc in kb_docs.documents:
             file_path = doc.file_path
             file_name = doc.file_name or file_path.split("/")[-1]
-            document_data = {"name": file_name, "document_id": doc.id, "summary": doc.summary, "chunks": doc.chunks}
+            document_data = {
+                "name": file_name,
+                "document_id": doc.id,
+                "summary": doc.summary,
+                "chunks": doc.chunks,
+            }
             document_contents.append(document_data)
 
         formatted_docs = format_as_xml(document_contents, root_tag="searched_documents", item_tag="document")
@@ -298,16 +317,18 @@ class ChatService:
             if search_doc:
                 # For PDFs extract pages and return as BinaryContent
                 if document.s3_key.endswith(".pdf"):
-                    chunk_indices = ChatService._extract_chunk_indices(search_doc.chunks)
-                    if chunk_indices:
-                        pdf_bytes = await self.kb_service.extract_pdf_pages(document.s3_key, chunk_indices)
+                    page_indices = ChatService._extract_chunk_indices(search_doc.chunks)
+                    if page_indices:
+                        pdf_bytes = await self.kb_service.extract_pdf_pages(document.s3_key, page_indices)
                         if pdf_bytes:
                             logger.info(
                                 f"Returning PDF subset for document {document.id} "
-                                f"with {len(chunk_indices)} pages (chunk_indices: {chunk_indices})"
+                                f"with {len(page_indices)} pages (page_indices: {page_indices})"
                             )
                             return BinaryContent(
-                                data=pdf_bytes, media_type="application/pdf", identifier=document.s3_key
+                                data=pdf_bytes,
+                                media_type="application/pdf",
+                                identifier=document.s3_key,
                             )
 
                 # For non-PDFs or if PDF extraction failed, return XML with summary + chunks
@@ -394,7 +415,9 @@ class ChatService:
 
         async with AsyncSessionLocal.begin() as session:
             search_request = SearchKnowledgeBaseRequest(
-                query_text=chat_request.content, path_prefixes=path_prefixes, max_num_documents=len(long_attachments)
+                query_text=chat_request.content,
+                path_prefixes=path_prefixes,
+                max_num_documents=len(long_attachments),
             )
             search_results = await self.kb_service.search_documents(user_id, session, search_request)
 
@@ -416,7 +439,10 @@ class ChatService:
             return chat_request.document_context or ""
         ingestion_service = IngestionService()
         async with self.session_maker() as session:
-            document_path, document_bytes = await ingestion_service.get_document_content(
+            (
+                document_path,
+                document_bytes,
+            ) = await ingestion_service.get_document_content(
                 user_id=uuid.UUID(self.current_user.id),
                 session=session,
                 document_id=str(chat_request.document_id),
@@ -522,7 +548,9 @@ class ChatService:
         long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ):
         document_parts = await self.prefetch_attachments(
-            messages, skip_attachment=skip_attachment, long_attachments_search_results=long_attachments_search_results
+            messages,
+            skip_attachment=skip_attachment,
+            long_attachments_search_results=long_attachments_search_results,
         )
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
