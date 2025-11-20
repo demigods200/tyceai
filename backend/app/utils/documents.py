@@ -6,6 +6,7 @@ from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Tuple
 
+import tiktoken
 from fastapi import HTTPException, UploadFile
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
@@ -262,7 +263,7 @@ def is_pdf_likely_too_slow(
     data: bytes,
     *,
     target_seconds: float = 20.0,
-    hard_page_limit: int = 400,
+    hard_page_limit: int = 300,
     hard_mb_limit: float = 20,
 ) -> bool:
     """
@@ -281,24 +282,26 @@ def is_pdf_likely_too_slow(
 
     # Hard caps: anything absurdly large is automatically "slow".
     if size_mb > hard_mb_limit:
-        logger.info(f"SIZE: {size_mb}")
         return True
     if page_count is not None and page_count > hard_page_limit:
-        logger.info(f"PAGES: {page_count}")
         return True
 
-    # Simple estimated time model (tweak these coefficients from real stats):
-    # - base_overhead: fixed pipeline cost
-    # - per_page_cost: cost per page
-    # - per_mb_cost: cost per MB (images, fonts, etc.)
-    base_overhead = 5.0  # seconds
-    per_page_cost = 0.18  # seconds per page (toy number)
-    per_mb_cost = 0.3  # seconds per MB (toy number)
+    # Estimated costs based on a bunch of values.
+    # TODO: Need real data to run simple SVM/regression to find more optimal values
+    base_overhead = 5.0  # fixed cost
+    per_page_cost = 0.05  # cost per page
+    per_mb_cost = 1  # cost per MB
 
     if page_count is None:
-        # If we couldn't parse pages, fall back to size-based estimate.
         estimated_seconds = base_overhead + per_mb_cost * size_mb * 2
     else:
         estimated_seconds = base_overhead + per_page_cost * page_count + per_mb_cost * size_mb
-    logger.info(f"LONG SCORE: {estimated_seconds} {per_mb_cost} {size_mb}")
     return estimated_seconds > target_seconds
+
+
+def is_tc_likely_too_slow(
+    content: str,
+    token_limit: int = 40000,
+) -> bool:
+    encoding = tiktoken.get_encoding("cl100k_base")
+    return len(encoding.encode(content)) > token_limit
