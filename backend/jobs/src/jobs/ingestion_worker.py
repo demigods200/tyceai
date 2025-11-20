@@ -23,13 +23,14 @@ logger.addHandler(logfire.LogfireLoggingHandler())
 logger.setLevel(logging.INFO)
 
 
-def handler(event, context):
+async def process_batch(records: list) -> list:
+    """
+    Process all records in a single event loop to avoid semaphore binding issues.
 
+    Returns:
+        List of failed message IDs for retry
+    """
     from app.services.ingestion_service import IngestionService
-
-    records = event.get("Records") or []
-    if not records:
-        return {"batchItemFailures": []}
 
     failures = []
     svc = IngestionService()
@@ -49,7 +50,7 @@ def handler(event, context):
             continue
 
         try:
-            asyncio.run(svc.ingest_document(doc_id, user_id))
+            await svc.ingest_document(doc_id, user_id)
             logger.info(f"ingestion completed; doc={doc_id} msg={message_id}")
         except Exception as exc:
             # treat 404 as non-retryable
@@ -61,6 +62,16 @@ def handler(event, context):
                 f"ingestion failed; will retry; doc={doc_id} msg={message_id}"
             )
             failures.append({"itemIdentifier": message_id})
+
+    return failures
+
+
+def handler(event, context):
+    records = event.get("Records") or []
+    if not records:
+        return {"batchItemFailures": []}
+
+    failures = asyncio.run(process_batch(records))
 
     return {"batchItemFailures": failures}
 
