@@ -106,7 +106,8 @@ export default function useDocument() {
       }
 
       // Safe to update - the tab still exists and hasn't changed documents
-      if (currentTab?.documentId === documentId) {
+      // Only update URL and trigger setDocumentMeta if we're still viewing the tab that was saved
+      if (currentTab?.id === capturedTabId && currentTab?.documentId === documentId) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
         params.set("documentId", metadata.id)
