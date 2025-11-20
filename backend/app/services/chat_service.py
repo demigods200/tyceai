@@ -20,7 +20,7 @@ from sqlalchemy.orm import joinedload
 
 from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
-from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message, Prompt
+from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import Attachment, UserMessage
 from app.models.knowledge_base_document import (
@@ -34,17 +34,13 @@ from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
-from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
 from app.utils.users import SupabaseUser
 
 logger = logging.getLogger(__name__)
-
-# Threshold for determining if an attachment is "long" and should use summary instead of full content
-# Placeholder: Based on character count of extracted content (roughly ~10-12k tokens)
-LONG_ATTACHMENT_CHAR_THRESHOLD = 50000
 
 
 class ChatService:
@@ -251,6 +247,29 @@ class ChatService:
         return user_contents
 
     @staticmethod
+    def _extract_chunk_indices(chunks: list[str]) -> list[int]:
+        """
+        Extract chunk indices from XML-formatted chunk strings.
+
+        Args:
+            chunks: List of XML strings containing <chunk_index>...</chunk_index> tags
+
+        Returns:
+            List of unique chunk indices (integers), sorted
+        """
+        import re
+
+        chunk_indices = []
+        for chunk in chunks:
+            # Match <chunk_index>N</chunk_index> pattern
+            match = re.search(r"<chunk_index>(\d+)</chunk_index>", chunk)
+            if match:
+                chunk_indices.append(int(match.group(1)))
+
+        # Return unique, sorted indices
+        return sorted(set(chunk_indices))
+
+    @staticmethod
     async def get_attachment_content(
         document: KnowledgeBaseDocumentNew,
         parent_tag: str = "attachment",
@@ -269,13 +288,37 @@ class ChatService:
         Returns:
             The attachment content (full or summary), or None if unavailable
         """
+        if not document.s3_key:
+            return None
+
         # If summary is requested and we have search results, use them
         if use_summary and search_results:
             # Find this document in search results
             doc_id = str(document.id)
             search_doc = next((doc for doc in search_results if doc.id == doc_id), None)
             if search_doc:
-                # Return XML with summary + relevant chunks from search
+                # For PDFs extract pages and return as BinaryContent
+                is_pdf = document.s3_key and document.s3_key.endswith(".pdf")
+
+                if is_pdf:
+                    # Extract chunk indices from search results
+                    chunk_indices = ChatService._extract_chunk_indices(search_doc.chunks)
+
+                    if chunk_indices:
+                        # Extract PDF pages
+                        kb_service = KnowledgeBaseService()
+                        pdf_bytes = await kb_service.extract_pdf_pages(document.s3_key, chunk_indices)
+
+                        if pdf_bytes:
+                            logger.info(
+                                f"Returning PDF subset for document {document.id} "
+                                f"with {len(chunk_indices)} pages (chunk_indices: {chunk_indices})"
+                            )
+                            return BinaryContent(
+                                data=pdf_bytes, media_type="application/pdf", identifier=document.s3_key
+                            )
+
+                # For non-PDFs or if PDF extraction failed, return XML with summary + chunks
                 chunks_text = "\n".join(search_doc.chunks)
                 return dedent(
                     f"""
@@ -291,8 +334,6 @@ class ChatService:
                     """
                 ).strip()
 
-        if not document.s3_key:
-            return None
         _, ext = document.s3_key.rsplit(".", maxsplit=1)
         media_type = ext_to_mime.get(ext.lower())
         if not media_type:

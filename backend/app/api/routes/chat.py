@@ -362,9 +362,8 @@ async def send_message(
         chat_request, uuid.UUID(current_user.id)
     )
 
-    attachment_ids = [attachment.document_id for attachment in chat_request.attachments]
     message_history = await chat_service.prepare_message_history(
-        messages, current_attachments=attachment_ids, long_attachments_search_results=long_attachments_search_results
+        messages, long_attachments_search_results=long_attachments_search_results
     )
     context = await chat_service.prepare_context(chat_request)
     user_message = await chat_service.prepare_user_message(
