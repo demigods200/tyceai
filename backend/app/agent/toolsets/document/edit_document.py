@@ -16,7 +16,7 @@ logger = getLogger(__name__)
 
 
 content_prompt = """
-            HTML content to insert or replace. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
+            HTML content to insert or replace with. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
             - Must be valid HTML following all content generation rules:
 
             # Supported HTML Tags and Attributes for generation
@@ -81,7 +81,7 @@ class Edit(BaseModel):
     )
     node_id: str = Field(
         description=(
-            "The ID of the node to operate on. Must be a valid node_id from the current document. "
+            f"The ID of the node to operate on. MUST be a valid node_id only from the latest {CURRENT_DOCUMENT}. "
             "DO NOT invent new node IDs. Select the most appropriate node for the operation "
             "(paragraph, heading, list, table, etc.)."
         )
