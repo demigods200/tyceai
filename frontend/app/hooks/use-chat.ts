@@ -143,10 +143,23 @@ export function useChat() {
 
         if (response.status === 402) {
           addError(chatId, new PaymentError())
+          stopGeneration()
+          return
         }
 
         if (!response.ok) {
+          // Parse error details from response if available
+          let errorMessage = "There was an error processing your request. Please try again."
+          try {
+            const errorData = await response.json()
+            if (errorData.detail) {
+              errorMessage = errorData.detail
+            }
+          } catch {}
+
+          addError(chatId, new Error(errorMessage))
           stopGeneration()
+          throw new Error(errorMessage) // Prevent further processing
         }
       },
       onmessage(message) {
