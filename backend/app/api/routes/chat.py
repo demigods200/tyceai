@@ -357,7 +357,6 @@ async def send_message(
             messages = await session.scalars(stmt)
             messages = messages.all()
 
-    # Filter and search long attachments using user's query to find relevant chunks
     long_attachments_search_results = await chat_service.prepare_long_attachment_search(
         chat_request, uuid.UUID(current_user.id)
     )

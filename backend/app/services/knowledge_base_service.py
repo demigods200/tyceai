@@ -1201,28 +1201,22 @@ class KnowledgeBaseService:
         if not chunk_indices:
             return None
 
-        # Check if it's a PDF
         if not s3_key.endswith(".pdf"):
             logger.info(f"S3 key {s3_key} is not a PDF")
             return None
 
         try:
-            # Download PDF from S3
             file_obj = bucket.Object(s3_key)
             s3_response = file_obj.get()
             pdf_bytes = s3_response["Body"].read()
 
-            # Read original PDF
             input_pdf = PdfReader(BytesIO(pdf_bytes))
             total_pages = len(input_pdf.pages)
 
-            # Create new PDF writer
             output_pdf = PdfWriter()
 
-            # Sort and deduplicate chunk indices
             unique_indices = sorted(set(chunk_indices))
 
-            # Extract pages (chunk_index = page_number - 1)
             for chunk_index in unique_indices:
                 if 0 <= chunk_index < total_pages:
                     output_pdf.add_page(input_pdf.pages[chunk_index])
@@ -1235,7 +1229,6 @@ class KnowledgeBaseService:
                 logger.warning(f"No valid pages extracted for PDF {s3_key}")
                 return None
 
-            # Write to bytes
             output_buffer = BytesIO()
             output_pdf.write(output_buffer)
             output_buffer.seek(0)
@@ -1244,9 +1237,7 @@ class KnowledgeBaseService:
             logger.info(
                 f"Extracted {len(output_pdf.pages)} pages from PDF {s3_key} " f"(chunk_indices: {unique_indices})"
             )
-            compressed_content, was_compressed, compression_msg = compress_pdf_bytes(
-                result_bytes, f"s3_key:{s3_key}", min_size_mb=3.0
-            )
+            compressed_content, _, _ = compress_pdf_bytes(result_bytes, f"s3_key:{s3_key}", min_size_mb=3.0)
             return compressed_content
 
         except Exception as e:

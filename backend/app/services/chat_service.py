@@ -57,6 +57,8 @@ class ChatService:
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
 
+        self.kb_service = KnowledgeBaseService()
+
     @deprecated
     async def read_markdown_content(self, file_path: str) -> str:
         # TODO: refactor this to s3_service.py instead
@@ -269,11 +271,10 @@ class ChatService:
         # Return unique, sorted indices
         return sorted(set(chunk_indices))
 
-    @staticmethod
     async def get_attachment_content(
+        self,
         document: KnowledgeBaseDocumentNew,
         parent_tag: str = "attachment",
-        use_summary: bool = False,
         search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> UserContent | BinaryContent | None:
         """
@@ -282,7 +283,6 @@ class ChatService:
         Args:
             document: The knowledge base document
             parent_tag: The XML parent tag (default: "attachment")
-            use_summary: If True, return summary instead of full content (default: False)
             search_results: Optional search results to use for long documents
 
         Returns:
@@ -291,24 +291,16 @@ class ChatService:
         if not document.s3_key:
             return None
 
-        # If summary is requested and we have search results, use them
-        if use_summary and search_results:
-            # Find this document in search results
+        # If no search results were found for a long document, default to passing whole file
+        if document.is_long_document and search_results:
             doc_id = str(document.id)
             search_doc = next((doc for doc in search_results if doc.id == doc_id), None)
             if search_doc:
                 # For PDFs extract pages and return as BinaryContent
-                is_pdf = document.s3_key and document.s3_key.endswith(".pdf")
-
-                if is_pdf:
-                    # Extract chunk indices from search results
+                if document.s3_key.endswith(".pdf"):
                     chunk_indices = ChatService._extract_chunk_indices(search_doc.chunks)
-
                     if chunk_indices:
-                        # Extract PDF pages
-                        kb_service = KnowledgeBaseService()
-                        pdf_bytes = await kb_service.extract_pdf_pages(document.s3_key, chunk_indices)
-
+                        pdf_bytes = await self.kb_service.extract_pdf_pages(document.s3_key, chunk_indices)
                         if pdf_bytes:
                             logger.info(
                                 f"Returning PDF subset for document {document.id} "
@@ -379,9 +371,7 @@ class ChatService:
         if not chat_request.attachments or not chat_request.content:
             return None
 
-        # Filter long attachments
         attachment_ids = [uuid.UUID(attachment.document_id) for attachment in chat_request.attachments]
-
         async with self.session_maker() as session:
             documents = await session.scalars(
                 select(KnowledgeBaseDocumentNew).where(
@@ -400,19 +390,13 @@ class ChatService:
         if not long_attachments:
             return None
 
-        # Build path_prefixes from long attachment virtual paths
         path_prefixes = [attachment.virtual_path for attachment in long_attachments]
 
         async with AsyncSessionLocal.begin() as session:
             search_request = SearchKnowledgeBaseRequest(
-                query_text=chat_request.content,
-                path_prefixes=path_prefixes,
-                max_num_documents=10,  # Use reasonable default
+                query_text=chat_request.content, path_prefixes=path_prefixes, max_num_documents=len(long_attachments)
             )
-
-            # Perform search
-            kb_service = KnowledgeBaseService()
-            search_results = await kb_service.search_documents(user_id, session, search_request)
+            search_results = await self.kb_service.search_documents(user_id, session, search_request)
 
         logger.info(
             f"Searched {len(long_attachments)} long attachments with query '{chat_request.content[:50]}...', "
@@ -478,8 +462,6 @@ class ChatService:
         # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
         if attachments:
-            # Create set of long attachment document IDs for faster lookup
-            long_attachment_ids = {att.id for att in (long_attachments_search_results or [])}
             async with AsyncSessionLocal.begin() as session:
                 # fetch all attachments and the current document in parallel
                 all_document_ids = attachments
@@ -492,10 +474,9 @@ class ChatService:
                 # Check if each document should use summary instead of full content
                 document_parts = await asyncio.gather(
                     *[
-                        ChatService.get_attachment_content(
+                        self.get_attachment_content(
                             document,
                             "attachment",
-                            use_summary=str(document.id) in long_attachment_ids,
                             search_results=long_attachments_search_results,
                         )
                         for document in documents
@@ -608,15 +589,12 @@ class ChatService:
                 )
                 kb_documents = kb_results.all()
 
-        # Create set of long attachment document IDs for faster lookup
-        long_attachment_ids = {att.id for att in (long_attachments_search_results or [])}
         # Check if each document should use summary instead of full content
         document_parts_list = await asyncio.gather(
             *[
-                ChatService.get_attachment_content(
+                self.get_attachment_content(
                     document,
                     "attachment",
-                    use_summary=str(document.id) in long_attachment_ids,
                     search_results=long_attachments_search_results,
                 )
                 for document in kb_documents
