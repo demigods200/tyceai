@@ -6,6 +6,7 @@ from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+import pandas as pd
 from bs4 import BeautifulSoup
 from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
@@ -159,11 +160,40 @@ class FileExtraction:
                     raise HTTPException(status_code=400, detail="Failed to parse docx file content.")
 
             elif file_ext in {".xlsx", ".xls"}:
-                output = xlsx2html(io.BytesIO(file_content), sheet=-1)
-                _ = output.seek(0)
-                soup = BeautifulSoup(output, features="lxml")
-                cleanup_excel_soup(soup)
-                document_html = str(soup.prettify(formatter=None))
+                try:
+                    # Try pandas first (more robust, handles edge cases better)
+                    excel_file = pd.ExcelFile(io.BytesIO(file_content))
+                    html_parts = []
+
+                    for sheet_name in excel_file.sheet_names:
+                        df = pd.read_excel(excel_file, sheet_name=sheet_name)
+                        if not df.empty:
+                            html_parts.append(f"<h3>Sheet: {sheet_name}</h3>")
+                            html_parts.append(df.to_html(index=False, na_rep=""))
+
+                    if html_parts:
+                        document_html = "\n".join(html_parts)
+                    else:
+                        document_html = "<p>Empty spreadsheet</p>"
+
+                except Exception as pandas_error:
+                    # Fallback to xlsx2html if pandas fails
+                    logger.warning(
+                        f"Pandas conversion failed for {file.filename}, falling back to xlsx2html: {pandas_error}"
+                    )
+                    try:
+                        output = xlsx2html(io.BytesIO(file_content), sheet=-1)
+                        _ = output.seek(0)
+                        soup = BeautifulSoup(output, features="lxml")
+                        cleanup_excel_soup(soup)
+                        document_html = str(soup.prettify(formatter=None))
+                    except Exception as xlsx2html_error:
+                        logger.error(
+                            f"Both pandas and xlsx2html failed for {file.filename}: "
+                            f"pandas_error={pandas_error}, xlsx2html_error={xlsx2html_error}",
+                            exc_info=True,
+                        )
+                        raise HTTPException(status_code=400, detail="Failed to parse Excel file content.")
 
             elif file_ext.lstrip(".") in self.allowed_extensions:
                 # Use a temporary file as Docling works with paths
