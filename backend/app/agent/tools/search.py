@@ -1,14 +1,63 @@
 import uuid
+from collections.abc import Sequence
+from textwrap import dedent
 
-from pydantic_ai import RunContext
-from pydantic_ai.messages import ToolReturn
+from pydantic_ai import RunContext, format_as_xml
+from pydantic_ai.messages import ToolReturn, UserContent
 from pydantic_ai.tools import ToolDefinition
 
 from app.agent.context import Dependencies
 from app.db.session import get_db_session
-from app.models.knowledge_base_document import SearchKnowledgeBaseRequest
-from app.services.chat_service import ChatService
+from app.models.knowledge_base_document import SearchKnowledgeBaseRequest, SearchKnowledgeBaseResponse
 from app.services.knowledge_base_service import KnowledgeBaseService
+
+
+async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) -> Sequence[UserContent]:
+    """Build a user message from a list of knowledge base documents, including images of PDFs."""
+    user_contents: Sequence[UserContent] = []
+
+    document_contents = []
+    for doc in kb_docs.documents:
+        file_path = doc.file_path
+        file_name = doc.file_name or file_path.split("/")[-1]
+        document_data = {"name": file_name, "document_id": doc.id, "summary": doc.summary, "chunks": doc.chunks}
+        document_contents.append(document_data)
+
+    formatted_docs = format_as_xml(document_contents, root_tag="searched_documents", item_tag="document")
+    user_contents.append(formatted_docs)
+
+    prompt = dedent(
+        """
+        Use these documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question. Note that pdf documents are passed as images and extracted text.
+
+        Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points or tables whenever possible.
+
+        If the search results are empty or unhelpful, answer the query as well as you can with existing knowledge.
+
+        When generating a response, you must add in-line 'Tyce Citations' (aka references) to the original documents. Tyce Citation is an inline citation that references a document. You should add citations directly after each sentence where the source information was used in. When generating citations, only use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
+
+        Use a link format ` [n](tyce://doc/<document_id>)` to cite the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the citation and `n` is the index of the citation starting from 1 and increasing by 1 for each citation afterwards, it's not related to the order of the source documents. Never output just `[n]`, it has to be the incrementing index/number like `[1]` or `[9]` that is non-repeating. The inline citation should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline citation at the end of that sentence.
+
+        <short_example_of_citations>
+        The agreement incorporates the SOW and attached terms and conditions, including warranty disclaimers and liability limitations [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a) [3](tyce://doc/03c21323-e556-47e8-8ab5-443cd6c10e4b).
+
+        SOW Services: This section describes the implementation services, including an executive summary of the vendor, the value of the project, and an overview of the scope. It also details the implementation fee and payment terms [4](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1).
+        </short_example_of_citations>
+
+        DO NOT use any HTML in your response!
+        """
+    ).strip()
+
+    # DO NOT mention document_id or tag_ids anywhere else in the response except the citations.
+
+    # When documents' html tags contain `id` attribute (in case it's a .tc document), you should add these `id`s (we call them tag_ids) of the html tags to the inline citation. Format the inline citation as ` [n](tyce://doc/<document_id>?node_ids=<tag_ids>)`. tag_ids is a list of strings separated by commas, each tag_id is a 8-character string within html tag like <h2 id=\"...\"> ... </h2>. Only include tag_ids that are relevant to the given citation! If there are no relevant tag_ids, just leave the inline citation as ` [n](tyce://doc/<document_id>)`. DO NOT include chunk_index anywhere in the inline citation!
+
+    # You can only use tag_ids from the following tags: h, p, ul, ol, table, tr, blockquote. You CANNOT use tag_ids from the following tags: li, span, td, th."
+    #         """
+
+    user_contents.append(prompt)
+
+    return user_contents
 
 
 async def prepare_search_tool(ctx: RunContext[Dependencies], tool_def: ToolDefinition) -> ToolDefinition | None:
@@ -44,7 +93,7 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
             ),
         )
 
-    user_contents = await ChatService.build_user_message_from_kb_docs(result)
+    user_contents = await build_user_message_from_kb_docs(result)
 
     # Don't save the content of the documents in the database so reduce context stuffing as documents could be long
     for doc in result.documents:
