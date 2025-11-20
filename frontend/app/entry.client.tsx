@@ -5,8 +5,6 @@ import { HydratedRouter } from "react-router/dom"
 
 import "abortcontroller-polyfill"
 
-import { initializeLogfire } from "./lib/logfire"
-
 Sentry.init({
   dsn: import.meta.env.VITE_SENTRY_DSN,
   environment: import.meta.env.VITE_ENVIRONMENT,
@@ -20,8 +18,6 @@ Sentry.init({
     Sentry.consoleLoggingIntegration({ levels: ["log", "error", "warn"] }),
   ],
 })
-
-initializeLogfire()
 
 startTransition(() => {
   hydrateRoot(
