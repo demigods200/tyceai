@@ -350,13 +350,6 @@ async def send_message(
         messages = await session.scalars(stmt)
         messages = messages.all()
 
-    messages_were_fixed = await _fix_orphaned_tool_calls(chat_id, messages)
-    # Re-fetch if fixes were applied
-    if messages_were_fixed:
-        async with get_db_session() as session:
-            messages = await session.scalars(stmt)
-            messages = messages.all()
-
     message_history = await chat_service.prepare_message_history(messages)
     context = await chat_service.prepare_context(chat_request)
     user_message = await chat_service.prepare_user_message(chat_request, context, chat_request.toolset_choice)
