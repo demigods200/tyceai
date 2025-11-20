@@ -113,6 +113,7 @@ class IngestionService:
                     markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
                     markdown_chunks.append(markdown_chunk)
 
+                summary = await self._generate_document_summary("\n".join(markdown_chunks), file.filename or "Unknown")
                 contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
             else:  # as markdown
@@ -275,17 +276,17 @@ class IngestionService:
     async def _generate_document_summary(self, content: str, filename: str) -> str:
         SUMMARY_PROMPT = dedent(
             f"""
-        You are analyzing a document titled '{filename}'.
-        <document_content>
-        {content}
-        </document_content>
+            You are analyzing a document titled '{filename}'.
+            <document_content>
+            {content}
+            </document_content>
 
-        Your task is to create a comprehensive summary that includes:
-        1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
-        2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if there is no structure.
+            Your task is to create a comprehensive summary that includes:
+            1. A 1-4 sentence overview of what this document is about. A concise overview of the document's main purpose and content.
+            2. A hierarchical and detailed table of contents if the document has structure. No need to provide table of contents if there is no structure.
 
-        The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.
-        """
+            The summary will be used to help contextualize individual chunks of this document for search and retrieval purposes.
+            """
         )
 
         try:
