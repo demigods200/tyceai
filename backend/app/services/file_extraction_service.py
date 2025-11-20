@@ -161,7 +161,7 @@ class FileExtraction:
 
             elif file_ext in {".xlsx", ".xls"}:
                 try:
-                    # Try pandas first (more robust, handles edge cases better)
+                    # Try pandas first (more robust, handles edge cases better, but without formatting)
                     excel_file = pd.ExcelFile(io.BytesIO(file_content))
                     html_parts = []
 

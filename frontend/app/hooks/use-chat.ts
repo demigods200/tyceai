@@ -159,7 +159,6 @@ export function useChat() {
 
           addError(chatId, new Error(errorMessage))
           stopGeneration()
-          throw new Error(errorMessage) // Prevent further processing
         }
       },
       onmessage(message) {
