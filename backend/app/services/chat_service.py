@@ -279,7 +279,6 @@ class ChatService:
         toolset_choice: list[Literal["search", "edit"]] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
-        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
         # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
@@ -315,7 +314,10 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. Tool instructions
+        # 5. User message
+        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
+
+        # 6. Tool instructions
         if toolset_choice:
             tool_instructions = ""
             for toolset in toolset_choice:

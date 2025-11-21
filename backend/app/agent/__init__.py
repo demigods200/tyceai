@@ -99,6 +99,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
         <search_tool>
             - This tool can be used to search the knowledge base (aka Documents). Think of Knowledge Base like Google Drive or Sharepoint of a company that contains documents in formats like PDF, Word, Excel, Powerpoint and Tyce documents.
+            - This tool can be triggered when user is asking to "Search" or "Find" documents.
             - This tool will return the most relevant documents based on the given user's query.
             - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
         </search_tool>
@@ -114,6 +115,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You can ONLY edit {CURRENT_DOCUMENT}, you cannot edit any attachments.
 
             ## When to Use
+            - Triggered when user asks to "generate", "draft", "write", or "edit" a document.
             - Call this tool multiple times consecutively when:
               1. Generating long content and previous tool call didn't complete the task, OR
               2. Editing different non-overlapping parts of the document
