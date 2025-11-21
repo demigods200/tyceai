@@ -12,12 +12,12 @@ export interface Tender {
 export const MOCK_TENDERS: Tender[] = [
   {
     id: "1",
-    name: "2025-485P Construction Management Services for a New Youth Shelter in Brampton, Ontario",
+    name: "2025-485P Construction Management Services for a New Youth Shelter in Mississauga, Ontario",
     publishedDate: "Nov 06, 2025",
     closingDate: "Nov 28, 2025",
-    organization: "Region of Peel",
+    organization: "City of Mississauga",
     description:
-      "As Service Manager of Peel’s affordable housing system, the Region of Peel oversees the development of new community housing, housing that is not provided by the private sector. Since 2019, the Peel Community Housing Development Program (PCHDP) includes service level/target of 12 projects or 1,444 new units/beds over the next 10 years.",
+      "As Service Manager of Mississauga’s affordable housing system, the City of Mississauga oversees the development of new community housing, housing that is not provided by the private sector. Since 2019, the Mississauga Community Housing Development Program (MCHDP) includes service level/target of 12 projects or 1,444 new units/beds over the next 10 years.",
     estimateValue: "$20,000,000 - $25,000,000",
     tyceMatch: 94,
   },
