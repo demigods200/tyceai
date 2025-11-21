@@ -8,7 +8,8 @@ import {
   toggleSuggestChanges,
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
-import { createNodeFromContent, Extension, getAttributesFromExtensions } from "@tiptap/core"
+import { createNodeFromContent, elementFromString, Extension, getAttributesFromExtensions } from "@tiptap/core"
+import { DOMParser, ResolvedPos } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { editSupported } from "@/components/editor/tiptapExtension"
@@ -65,7 +66,7 @@ export const AIChanges = Extension.create({
     return {
       applyEdit:
         (id, edit) =>
-        ({ state, editor }) => {
+        ({ state, editor, chain }) => {
           if (!edit) {
             console.log("No edit to apply")
             return false
@@ -73,25 +74,39 @@ export const AIChanges = Extension.create({
 
           console.log(`Processing ${id}: applying ${edit.operation} on node ${edit.node_id}`)
 
-          const node = edit.content ? createNodeFromContent(edit.content, editor.schema) : null
+          const range = getRangeByNodeId(state, edit.node_id)
+
+          if (!range) {
+            console.log(`Cannot find node with id "${edit.node_id}"`)
+            return false
+          }
+
+          const $node = editor.state.doc.resolve(range.from)
+          const $parent = editor.state.doc.resolve($node.before($node.depth + 1))
+
+          let node = edit.content
+            ? createNodeFromContent(edit.content, editor.schema, { parseOptions: { context: $parent } })
+            : null
+
+          if ($node.node().type.name === "table") {
+            const parser = DOMParser.fromSchema(editor.schema)
+            node = parser.parse(elementFromString(`<table>${edit.content!}</table>`).querySelector("tr") as Node, {
+              topNode: $node.node(),
+            }).content
+          }
 
           if (!state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
             const firstParagraph = state.doc.nodeAt(1)!
             console.log(`Performing replace on empty document`)
             const range = { from: 1, to: 1 + firstParagraph.nodeSize }
-            this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+            chain().setMeta("preventSave", true).insertContentAt(range, node).run()
             return true
           }
 
-          const range = getRangeByNodeId(state, edit.node_id)
-          if (!range) {
-            console.log(`Cannot find node with id "${edit.node_id}"`)
-            return false
-          }
           if (edit.operation === "insert_after") {
             if (node) {
-              this.editor.chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
+              chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
               console.log(`Performed insert after at position ${range.to}`)
             }
           } else if (edit.operation === "replace") {
@@ -99,20 +114,15 @@ export const AIChanges = Extension.create({
               const hasPreviousSuggestions = hasChangesInRange(state, range.from, range.to)
               if (hasPreviousSuggestions) {
                 // If there are existing suggestions, delete them first, then insert new content
-                this.editor
-                  .chain()
-                  .setMeta("preventSave", true)
-                  .deleteRange(range)
-                  .insertContentAt(range.from, node)
-                  .run()
+                chain().setMeta("preventSave", true).deleteRange(range).insertContentAt(range.from, node).run()
               } else {
                 // No existing suggestions, proceed with normal replace
-                this.editor.chain().setMeta("preventSave", true).insertContentAt(range, node).run()
+                chain().setMeta("preventSave", true).insertContentAt(range, node).run()
               }
               console.log(`Performed replace on range ${range.from}-${range.to}`)
             }
           } else if (edit.operation === "delete") {
-            this.editor.chain().setMeta("preventSave", true).deleteRange(range).run()
+            chain().setMeta("preventSave", true).deleteRange(range).run()
             console.log(`Performed delete on range ${range.from}-${range.to}`)
           }
 

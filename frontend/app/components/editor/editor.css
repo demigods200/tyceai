@@ -16,10 +16,15 @@
     user-select: text;
     -webkit-user-select: text;
 
+    --insert-bg-color: #baffdf;
+    --insert-fg-color: #00973c;
+    --delete-bg-color: #ffcaca;
+    --delete-fg-color: #9f003e;
+
     ins,
     [data-node-insertion] {
-      color: #00973c;
-      background-color: #baffdf;
+      color: var(--insert-fg-color);
+      background-color: var(--insert-bg-color);
       text-decoration: none;
 
       span.ProseMirror-widget {
@@ -29,10 +34,26 @@
 
     del,
     [data-node-deletion] {
-      color: #9f003e;
-      background-color: #ffcaca;
+      color: var(--delete-fg-color);
+      background-color: var(--delete-bg-color);
       text-decoration: none;
       display: grid;
+    }
+
+    tbody > :is(ins, del) {
+      display: contents;
+    }
+
+    tbody > ins > tr {
+      background-color: var(--insert-bg-color);
+    }
+
+    tbody > del > tr {
+      background-color: var(--delete-bg-color);
+    }
+
+    td :is(ins, del) {
+      display: inline-block;
     }
 
     * {
