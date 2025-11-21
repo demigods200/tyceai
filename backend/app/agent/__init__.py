@@ -5,7 +5,8 @@ from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
-from app.agent.history_processor import remove_old_document_context
+from app.agent.processors.fix_tool_calls import fix_tool_calls
+from app.agent.processors.remove_old_context import remove_old_document_context
 from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
@@ -32,7 +33,7 @@ agent = Agent(
     deps_type=Dependencies,
     toolsets=[search_toolset, document_toolset],
     model_settings=model_settings,
-    history_processors=[remove_old_document_context],
+    history_processors=[fix_tool_calls, remove_old_document_context],
 )
 
 
@@ -93,7 +94,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Planning is usually done once in the beginning and then followed by tool calls.
             - Start directly with your plan without prefacing it with words like "planning" or "here's my plan".
 
-            - For 'edit_document_tool': You can call it up to {MAX_TOOL_CALLS} times consecutively. Continue calling until '{USER_INSTRUCTIONS}' is fully satisfied.
+            - For 'edit_document_tool': Continue calling 'edit_document_tool' consecutively until '{USER_INSTRUCTIONS}' is fully satisfied.
         </tool_selection_and_planning>
 
         <search_tool>
