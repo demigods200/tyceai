@@ -73,6 +73,9 @@ export default function useDocument() {
   }
 
   const saveDocument = async (contentString: string, tab: Tab, documentName?: string, forceSave: boolean = false) => {
+    const capturedTabId = tab.id
+    const capturedDocId = tab.documentId
+
     try {
       if (!forceSave) {
         if (isSaving) return
@@ -88,8 +91,23 @@ export default function useDocument() {
       const signal = forceSave ? undefined : abortController.current.signal
       const metadata = await uploadDocument(file, folderPath, undefined, documentId, "documents", false, signal)
 
+      // Guard check: verify the original tab still exists and hasn't changed
       const { currentTab, tabs } = useTabStore.getState()
-      if (currentTab?.documentId === documentId) {
+      const originalTab = tabs.find((t) => t.id === capturedTabId)
+
+      if (!originalTab) {
+        console.log("Original tab was closed during save, aborting metadata update")
+        return
+      }
+
+      if (originalTab.documentId !== capturedDocId) {
+        console.log("Original tab's document changed during save, aborting metadata update")
+        return
+      }
+
+      // Safe to update - the tab still exists and hasn't changed documents
+      // Only update URL and trigger setDocumentMeta if we're still viewing the tab that was saved
+      if (currentTab?.id === capturedTabId && currentTab?.documentId === documentId) {
         setDocumentMeta(metadata.id, metadata)
         const params = new URLSearchParams(location.search)
         params.set("documentId", metadata.id)
@@ -120,6 +138,8 @@ export default function useDocument() {
   async function loadDocument() {
     setDocumentStatus(undefined)
     const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
+    const capturedTabId = currentTab?.id
+    const capturedDocId = currentTab?.documentId
 
     setDocumentStatus({
       status: "loading",
@@ -128,11 +148,18 @@ export default function useDocument() {
     if (currentTab && tabContentRef.current.has(currentTab.id)) {
       // Defer to next event loop to avoid blocking UI
       setTimeout(() => {
-        editor?.setEditable(!currentTab.readonly, false)
-        const pendingContent = tabContentRef.current.get(currentTab.id)
+        // Guard check: verify tab hasn't changed during defer
+        const { currentTab: nowCurrentTab } = useTabStore.getState()
+        if (!nowCurrentTab || nowCurrentTab.id !== capturedTabId || nowCurrentTab.documentId !== capturedDocId) {
+          console.log("Tab switched during cached content load, aborting")
+          return
+        }
+
+        editor?.setEditable(!nowCurrentTab.readonly, false)
+        const pendingContent = tabContentRef.current.get(nowCurrentTab.id)
         editor?.commands.setContent(pendingContent, false)
         setDocumentStatus({ status: "loaded" })
-        updateFileList(currentTab.metadata)
+        updateFileList(nowCurrentTab.metadata)
       }, 0)
 
       return
@@ -173,6 +200,13 @@ export default function useDocument() {
       setDocumentStatus({ status: "error", message })
       toast.error(message)
       return // Don't set content on error
+    }
+
+    // Guard check: verify tab hasn't changed during network request
+    const { currentTab: nowCurrentTab } = useTabStore.getState()
+    if (nowCurrentTab?.id !== capturedTabId || nowCurrentTab?.documentId !== capturedDocId) {
+      console.log("Tab switched during document load, aborting content set")
+      return
     }
 
     // Only set content if we successfully loaded it

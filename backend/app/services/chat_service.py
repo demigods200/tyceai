@@ -12,12 +12,13 @@ from deprecation import deprecated
 from fastapi import HTTPException, UploadFile, status
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, ToolReturnPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.agent.tools.search import search_tool
 from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
@@ -485,7 +486,6 @@ class ChatService:
         long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
-        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
         # 1. Attachments
         attachments = [document.document_id for document in chat_request.attachments]
@@ -529,14 +529,21 @@ class ChatService:
             )
             user_contents.append(inline_context)
 
-        # 5. Tool instructions
+        # 5. User message
+        user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
+
+        # 6. Tool instructions
         if toolset_choice:
             tool_instructions = ""
             for toolset in toolset_choice:
                 if toolset == "edit":
                     tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
+                elif toolset == "search":
+                    tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
                 else:
-                    tool_instructions += f"You MUST use at least 1 call to the '{toolset}' tool.\n"
+                    tool_instructions += (
+                        f"You MUST use at least 1 call to the '{toolset}' tool. Don't call any other tools.\n"
+                    )
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
 
