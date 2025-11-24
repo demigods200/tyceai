@@ -46,10 +46,12 @@
 
     tbody > ins > tr {
       background-color: var(--insert-bg-color);
+      position: relative;
     }
 
     tbody > del > tr {
       background-color: var(--delete-bg-color);
+      position: relative;
     }
 
     td :is(ins, del) {
