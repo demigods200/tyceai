@@ -1,6 +1,5 @@
 import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
-import Columns from "@/tiptap/extensions/Columns"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomImage from "@/tiptap/extensions/CustomImage"
@@ -29,7 +28,6 @@ import OrderedList from "@tiptap/extension-ordered-list"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import Table from "@tiptap/extension-table"
-import TableRow from "@tiptap/extension-table-row"
 import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
@@ -49,7 +47,7 @@ export const editSupported = [
   CustomTextAlign.configure({
     types: ["heading", "paragraph"],
   }),
-  TableRow,
+  TyceTableRow,
   // Columns,
 ]
 
@@ -166,7 +164,7 @@ export const readonlyExtension = [
     types: ["heading", "paragraph"],
   }),
   Table,
-  TableRow,
+  TyceTableRow,
   ExtendedTableHeader,
   ExtendedTableCell,
   Tab,
