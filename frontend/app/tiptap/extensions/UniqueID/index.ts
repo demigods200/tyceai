@@ -26,7 +26,7 @@ const ID_TARGET_NODES = new Set([
   "bulletList",
   "orderedList",
   "listItem",
-  "tableCell",
+  "tableRow",
 ])
 
 const NODE_ID_LENGTH = 8
