@@ -49,7 +49,7 @@ export const editSupported = [
   CustomTextAlign.configure({
     types: ["heading", "paragraph"],
   }),
-  ExtendedTableCell,
+  TableRow,
   // Columns,
 ]
 

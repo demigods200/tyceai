@@ -8,8 +8,8 @@ import {
   toggleSuggestChanges,
   withSuggestChanges,
 } from "@handlewithcare/prosemirror-suggest-changes"
-import { createNodeFromContent, elementFromString, Extension, getAttributesFromExtensions } from "@tiptap/core"
-import { DOMParser, ResolvedPos } from "@tiptap/pm/model"
+import { createNodeFromContent, Editor, elementFromString, Extension, getAttributesFromExtensions } from "@tiptap/core"
+import { DOMParser, Node as PMNode, ResolvedPos } from "@tiptap/pm/model"
 import { type SuggestionId } from "node_modules/@handlewithcare/prosemirror-suggest-changes/dist/generateId"
 
 import { editSupported } from "@/components/editor/tiptapExtension"
@@ -57,6 +57,19 @@ declare module "@tiptap/core" {
 
 export type { Edit }
 
+function createNodeFromHTML(editor: Editor, html: string, parentNode: PMNode) {
+  let node = html ? createNodeFromContent(html, editor.schema) : null
+
+  if (parentNode.type.name === "table") {
+    // Surround tableRow markup with table tags to make it valid
+    const parser = DOMParser.fromSchema(editor.schema)
+    node = parser.parse(elementFromString(`<table>${html}</table>`).querySelector("tr") as Node, {
+      topNode: parentNode,
+    }).content
+  }
+  return node
+}
+
 export const AIChanges = Extension.create({
   name: "aiChanges",
   addExtensions() {
@@ -82,18 +95,7 @@ export const AIChanges = Extension.create({
           }
 
           const $node = editor.state.doc.resolve(range.from)
-          const $parent = editor.state.doc.resolve($node.before($node.depth + 1))
-
-          let node = edit.content
-            ? createNodeFromContent(edit.content, editor.schema, { parseOptions: { context: $parent } })
-            : null
-
-          if ($node.node().type.name === "table") {
-            const parser = DOMParser.fromSchema(editor.schema)
-            node = parser.parse(elementFromString(`<table>${edit.content!}</table>`).querySelector("tr") as Node, {
-              topNode: $node.node(),
-            }).content
-          }
+          const node = createNodeFromHTML(editor, edit.content!, $node.node())
 
           if (!state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
