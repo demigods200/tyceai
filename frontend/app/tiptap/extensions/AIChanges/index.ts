@@ -57,10 +57,10 @@ declare module "@tiptap/core" {
 
 export type { Edit }
 
-function createNodeFromHTML(editor: Editor, html: string, parentNode: PMNode) {
+function createNodeFromHTML(editor: Editor, html: string, parentNode?: PMNode) {
   let node = html ? createNodeFromContent(html, editor.schema) : null
 
-  if (parentNode.type.name === "table") {
+  if (parentNode?.type.name === "table") {
     // Surround tableRow markup with table tags to make it valid
     const parser = DOMParser.fromSchema(editor.schema)
     node = parser.parse(elementFromString(`<table>${html}</table>`).querySelector("tr") as Node, {
@@ -89,13 +89,8 @@ export const AIChanges = Extension.create({
 
           const range = getRangeByNodeId(state, edit.node_id)
 
-          if (!range) {
-            console.log(`Cannot find node with id "${edit.node_id}"`)
-            return false
-          }
-
-          const $node = editor.state.doc.resolve(range.from)
-          const node = createNodeFromHTML(editor, edit.content!, $node.node())
+          const $node = range && editor.state.doc.resolve(range.from)
+          const node = createNodeFromHTML(editor, edit.content!, $node?.node())
 
           if (!state.doc.textContent && edit.operation !== "delete") {
             // when editor is empty apply the edit to first paragraph
@@ -106,6 +101,10 @@ export const AIChanges = Extension.create({
             return true
           }
 
+          if (!range) {
+            console.log(`Cannot find node with id "${edit.node_id}"`)
+            return false
+          }
           if (edit.operation === "insert_after") {
             if (node) {
               chain().setMeta("preventSave", true).insertContentAt(range.to, node).run()
