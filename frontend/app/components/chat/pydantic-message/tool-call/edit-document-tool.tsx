@@ -92,6 +92,8 @@ export default function EditDocumentTool(
     return null
   }
 
+  const isLoading = props.isLoading && isLast
+
   return (
     <Collapsible
       open={open}
@@ -105,14 +107,14 @@ export default function EditDocumentTool(
         <span className="inline-flex items-center gap-1 text-sm text-gray-700 truncate flex-1">
           {document_id ? (
             <>
-              Editing <span className="font-semibold">{fileName}</span>
+              Edit{isLoading ? "ing" : "ed"} <span className="font-semibold">{fileName}</span>
             </>
           ) : (
             <>
-              Creating <span className="font-semibold">New Document.tc</span>
+              Creat{isLoading ? "ing" : "ed"} <span className="font-semibold">New Document.tc</span>
             </>
           )}
-          <IconLoader2 className="animate-spin size-4" />
+          {isLoading && <IconLoader2 className="animate-spin size-4" />}
         </span>
         <div className="flex items-center gap-1">
           <CollapsibleTrigger asChild>

@@ -128,9 +128,15 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
       const sortedEdits = validEdits.sort((a, b) => b.pos - a.pos).map((item) => item.edit)
 
       editor.commands.enableTrackChanges()
-      for (const edit of sortedEdits) {
-        editor.commands.applyEdit(props.tool_call_id, edit)
-      }
+      editor
+        .chain()
+        .command(({ commands }) => {
+          for (const edit of sortedEdits) {
+            commands.applyEdit(props.tool_call_id, edit)
+          }
+          return true
+        })
+        .run()
       editor.commands.disableTrackChanges()
     } catch (error) {
       console.error("Failed to apply edit:", error)
@@ -233,7 +239,7 @@ export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
           </CollapsibleTrigger>
         </div>
       </div>
-      <CollapsibleContent className="flex flex-col text-sm text-gray-500 max-h-128 overflow-scroll data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out">
+      <CollapsibleContent className="flex flex-col text-sm text-gray-500 max-h-128 overflow-y-auto data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up ease-in-out overscroll-auto">
         {edits && edits.length > 0 ? (
           <div className="space-y-2 my-2">
             {edits.map((edit, index) => (

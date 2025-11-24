@@ -61,7 +61,7 @@ content_prompt = """
             - By default, set `li` elements to `padding-left: 14.17pt; margin-left: 35.43pt`.
             - If color, font-size, or font-family need to be applied to the entire paragraph or heading, apply these attributes directly to the paragraph or heading element.
             - If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
-            - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification, or edit a single cell if only that cell needs modification. But generally try to edit the more 'higher-level' elements in the following precedence: table > row > cell.
+            - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification. You cannot edit individual cells in a table.
             - When editing or regenerating a table, always follow the original formatting and styling of the table as much as possible.
             - Space the document clearly and consistently using sensible spacing guidelines.
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.

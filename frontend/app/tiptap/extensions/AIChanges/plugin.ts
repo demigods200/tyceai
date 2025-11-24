@@ -8,18 +8,14 @@ import { getChange, getChanges } from "./utils"
 const pluginKey = new PluginKey<{ decorations: DecorationSet }>("hoverActionPlugin")
 
 function createDecoration(view: EditorView, range: Range) {
-  const editorRect = view.dom.getBoundingClientRect()
-
-  const rect = (view.domAtPos(range.to - 1).node as Element).getBoundingClientRect()
-
   const deco = Decoration.widget(
     range.to - 1,
     () => {
       const container = document.createElement("div")
       container.className =
-        "hover-actions absolute bg-transparent rounded-md text-xs flex gap-1 p-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out"
-      container.style.top = `${rect.top - editorRect.top + rect.height}px`
-      container.style.left = `${editorRect.width - rect.left - editorRect.left}px`
+        "hover-actions z-100 absolute bg-transparent rounded-md text-xs flex gap-1 py-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out"
+      container.style.top = `100%`
+      container.style.right = `0%`
       const btnClass = "tracking-tight text-xs px-2 h-6 rounded-lg"
 
       const accept = document.createElement("button")
@@ -84,7 +80,7 @@ export const acceptRejectPlugin = () =>
 
           const hoveredChange = getChanges(view.state)
             .map((id) => getChange(view.state, id))
-            .find((range) => range && range.from < pos && pos < range.to)!
+            .find((range) => range && range.from < pos && pos < range.to)
 
           let decorations = DecorationSet.empty
 

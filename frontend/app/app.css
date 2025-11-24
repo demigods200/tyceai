@@ -180,7 +180,3 @@
     font-family: InterVariable, sans-serif;
   }
 }
-
-* {
-  overscroll-behavior: contain;
-}
