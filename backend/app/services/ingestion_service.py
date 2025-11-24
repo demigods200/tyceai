@@ -13,7 +13,7 @@ from fastapi import HTTPException, UploadFile
 from psycopg.errors import ForeignKeyViolation
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
-from pydantic_ai.models.openai import OpenAIModel
+from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.settings import ModelSettings
 from sqlalchemy import delete, insert, select, text, update
@@ -46,7 +46,7 @@ class IngestionService:
         if not file_extraction:
             file_extraction = FileExtraction()
         self.file_extraction = file_extraction
-        self.openai_model = OpenAIModel(
+        self.openai_model = OpenAIChatModel(
             "gpt-4.1-nano",
             provider=OpenAIProvider(http_client=create_retrying_client()),
         )
