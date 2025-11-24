@@ -81,6 +81,7 @@
     "colornames": "^1.1.1",
     "dayjs": "^1.11.13",
     "dompurify": "^3.2.5",
+    "es-iterator-helpers": "^1.2.1",
     "html-diff-ts": "^1.4.2",
     "input-otp": "^1.4.2",
     "isbot": "^5.1.27",
