@@ -67,7 +67,7 @@ export default $config({
       link: buckets,
       timeout: "15 minutes",
       memory: "2048 MB",  // Docling requires at least 2GB of memory
-      storage: "2 GB",
+      storage: "8 GB",
     });
 
     return {
