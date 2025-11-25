@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import useWorkspace from "@/hooks/use-workspace"
 import { useAttachmentStore } from "@/stores/attachment-store"
-import { useTabStore, type Tab } from "@/stores/workspace-store"
+import { useWorkspaceStore, type Tab } from "@/stores/workspace-store"
 import { IconLock, IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 import { flushSync } from "react-dom"
@@ -22,13 +22,13 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs"
 
 export default function EditorTabs() {
-  const { tabs, currentTab } = useTabStore((state) => state)
+  const { tabs, currentTab } = useWorkspaceStore((state) => state)
   const { closeAll, closeTab, closeOther, openTab, switchTab } = useWorkspace()
   const ref = useRef<React.ComponentRef<"input">>(null)
   const [isRenaming, setIsRenaming] = useState(false)
   const [moveDialogTab, setMoveDialogTab] = useState<Tab | null>(null)
   const [copyDialogTab, setCopyDialogTab] = useState<Tab | null>(null)
-  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
+  const setDocumentMeta = useWorkspaceStore((store) => store.setDocumentMeta)
   const { addAttachment } = useAttachmentStore()
 
   function onRenameStart() {

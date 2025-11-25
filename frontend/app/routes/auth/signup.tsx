@@ -30,7 +30,7 @@ export async function clientLoader({ request }: Route.ClientLoaderArgs) {
 
   localStorage.setItem("onboarding", "true")
   await new Promise((resolve) => setTimeout(resolve, 200))
-  throw redirect("/workspace?mode=both") // onboarding document will be opened in /workspace
+  throw redirect("/workspace?mode=both")
 }
 
 export default function SignUp(_props: Route.ComponentProps) {

@@ -1,11 +1,11 @@
 import { useEffect } from "react"
 import { getDocument } from "@/services/allServices"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 
 export default function useDocumentMeta() {
-  const currentTab = useTabStore((store) => store.currentTab)
-  const { setDocumentMeta } = useTabStore()
+  const currentTab = useWorkspaceStore((store) => store.currentTab)
+  const { setDocumentMeta } = useWorkspaceStore()
   const queryClient = useQueryClient()
 
   useEffect(() => {

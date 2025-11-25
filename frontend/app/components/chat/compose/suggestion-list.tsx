@@ -1,6 +1,6 @@
 import { S3Folder } from "@/services/allServices"
 import { useAttachmentStore } from "@/stores/attachment-store"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import dayjs from "dayjs"
 
@@ -24,7 +24,7 @@ const toRelativeTime = (date: string) => {
 }
 
 function getTabItems(query: string) {
-  const { tabs } = useTabStore.getState()
+  const { tabs } = useWorkspaceStore.getState()
   const currentTabs: MentionItem[] = tabs
     .filter((tab) => tab.metadata)
     .map((tab) => ({
@@ -36,7 +36,7 @@ function getTabItems(query: string) {
       updatedAt: "Tab",
     }))
 
-  if (!useTabStore.getState().currentTab?.metadata?.id) {
+  if (!useWorkspaceStore.getState().currentTab?.metadata?.id) {
     currentTabs.unshift({
       id: "__new_tab__",
       label: DEFAULT_DOCUMENT_NAME,

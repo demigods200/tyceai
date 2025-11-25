@@ -1,6 +1,6 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useWorkspace from "@/hooks/use-workspace"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
@@ -26,7 +26,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
     if (nodeIds.length > 0) {
       let interval = setInterval(() => {
         const { editor, documentStatus } = useEditorStore.getState()
-        const { currentTab } = useTabStore.getState()
+        const { currentTab } = useWorkspaceStore.getState()
 
         const isCorrectTab = currentTab?.documentId === documentId
 

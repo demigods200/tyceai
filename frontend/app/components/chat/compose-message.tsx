@@ -7,7 +7,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import type { Prompt } from "@/types/prompt"
 import {
@@ -101,7 +101,7 @@ export default function ComposeMessage(props: Props) {
     searchParams.has("drive") ? "drive" : undefined,
   )
 
-  const { currentTab, autoApply, setAutoApply } = useTabStore((state) => state)
+  const { currentTab, autoApply, setAutoApply } = useWorkspaceStore((state) => state)
   const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
   const pageMode = searchParams.get("mode")
   const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
@@ -221,7 +221,8 @@ export default function ComposeMessage(props: Props) {
       return
     }
 
-    const { id: documentId, virtualPath = DEFAULT_DOCUMENT_PATH } = useTabStore.getState().currentTab?.metadata ?? {}
+    const { id: documentId, virtualPath = DEFAULT_DOCUMENT_PATH } =
+      useWorkspaceStore.getState().currentTab?.metadata ?? {}
 
     const searchParams = new URLSearchParams(location.search)
     let chatId = searchParams.get("chatId")
