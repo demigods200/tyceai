@@ -7,7 +7,7 @@ import tsconfigPaths from "vite-tsconfig-paths"
 
 const sentryConfig: SentryReactRouterBuildOptions = {
   org: "tyce-cs",
-  project: "javascript-nextjs",
+  project: "typescript-react-router",
   authToken: process.env.SENTRY_AUTH_TOKEN,
   reactComponentAnnotation: {
     enabled: true,
