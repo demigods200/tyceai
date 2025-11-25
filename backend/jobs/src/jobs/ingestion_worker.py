@@ -1,8 +1,23 @@
 import asyncio
 import json
 import logging
+from typing import TypedDict
 
 import logfire
+from aws_lambda_typing.context import Context
+from aws_lambda_typing.events import SQSEvent
+from aws_lambda_typing.events.sqs import SQSMessage
+
+from app.utils.constants import INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT
+
+
+class ItemFailure(TypedDict):
+    itemIdentifier: str
+
+
+class SQSReturnType(TypedDict):
+    batchItemFailures: list[ItemFailure]
+
 
 _ = logfire.configure(
     send_to_logfire="if-token-present",
@@ -15,15 +30,13 @@ _ = logfire.configure(
 )
 
 logfire.instrument_httpx(capture_all=True)
-logfire.install_auto_tracing(
-    modules=["app"], min_duration=0.1, check_imported_modules="ignore"
-)
+logfire.install_auto_tracing(modules=["app"], min_duration=0.1, check_imported_modules="ignore")
 logger = logging.getLogger()
 logger.addHandler(logfire.LogfireLoggingHandler())
 logger.setLevel(logging.INFO)
 
 
-async def process_batch(records: list) -> list:
+async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
     """
     Process all records in a single event loop to avoid semaphore binding issues.
 
@@ -32,10 +45,11 @@ async def process_batch(records: list) -> list:
     """
     from app.services.ingestion_service import IngestionService
 
-    failures = []
-    svc = IngestionService()
+    failures: list[ItemFailure] = []
+    semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
 
     for rec in records:
+        svc = IngestionService(semaphore)
         message_id = rec.get("messageId") or ""
         logger.info(f"processing message; msg={message_id}")
 
@@ -58,15 +72,13 @@ async def process_batch(records: list) -> list:
                 logger.warning(f"not-found; doc={doc_id} msg={message_id}")
                 continue
             # everything else -> retry this message only
-            logger.exception(
-                f"ingestion failed; will retry; doc={doc_id} msg={message_id}"
-            )
+            logger.exception(f"ingestion failed; will retry; doc={doc_id} msg={message_id}")
             failures.append({"itemIdentifier": message_id})
 
     return failures
 
 
-def handler(event, context):
+def handler(event: SQSEvent, _context: Context) -> SQSReturnType:
     records = event.get("Records") or []
     if not records:
         return {"batchItemFailures": []}

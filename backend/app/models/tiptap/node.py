@@ -297,10 +297,10 @@ class TableCellAttrs(CustomModel):
     background: str | None = Field(default=None)
     color: str | None = Field(default=None)
 
-    marginTop: float | int | None = Field(default=None)
-    marginBottom: float | int | None = Field(default=None)
-    marginLeft: float | int | None = Field(default=None)
-    marginRight: float | int | None = Field(default=None)
+    marginTop: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    marginBottom: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    marginLeft: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    marginRight: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
 
     borderTop: Border | None = Field(default=None)
     borderBottom: Border | None = Field(default=None)
