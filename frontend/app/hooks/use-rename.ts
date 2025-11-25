@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useTabStore, type Tab } from "@/stores/workspace-store"
+import { useWorkspaceStore, type Tab } from "@/stores/workspace-store"
 import { useQueryClient } from "@tanstack/react-query"
 import { useSearchParams } from "react-router"
 
@@ -8,7 +8,7 @@ import apiClient from "@/lib/ky"
 export default function useRename() {
   const queryClient = useQueryClient()
 
-  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
+  const setDocumentMeta = useWorkspaceStore((store) => store.setDocumentMeta)
   const [searchParams] = useSearchParams()
   let documentId = searchParams.get("documentId") ?? ""
 

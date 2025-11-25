@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useMessageStream from "@/hooks/use-message-stream"
 import useWorkspace from "@/hooks/use-workspace"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { Edit } from "@/tiptap/extensions/AIChanges"
 import { getRangeByNodeId } from "@/tiptap/extensions/UniqueID/utils"
 import { IconCopy, IconEditCircle, IconLoader2, IconSelector, IconWand } from "@tabler/icons-react"
@@ -62,7 +62,7 @@ function RenderedContent({ edit }: { edit: Edit }) {
 
 export default function EditDocumentTool(props: CommonProps & ToolReturnPart) {
   const { openTab } = useWorkspace()
-  const { currentTab, autoApply } = useTabStore()
+  const { currentTab, autoApply } = useWorkspaceStore()
   const [isApplying, setIsApplying] = useState(false)
   const [searchParams] = useSearchParams()
   const mode = searchParams.get("mode")

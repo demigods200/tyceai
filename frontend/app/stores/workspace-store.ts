@@ -10,7 +10,7 @@ export type Tab = {
 
 export type WorkspaceMode = "chat" | "editor" | "both" | null
 
-export type TabState = {
+export type WorkspaceState = {
   tabs: Tab[]
   currentTab: Tab | undefined
   currentChatId: string | null
@@ -18,7 +18,7 @@ export type TabState = {
   autoApply: boolean
 }
 
-export type TabActions = {
+export type WorkspaceActions = {
   setTabs: (tabs: Tab[]) => void
   setCurrentTab: (tab: Tab | undefined) => void
   setDocumentMeta: (documentId: string | undefined, metadata: DocumentMetadata | undefined) => void
@@ -27,9 +27,9 @@ export type TabActions = {
   setAutoApply: (autoApply: boolean) => void
 }
 
-export type TabStore = TabState & TabActions
+export type WorkspaceStore = WorkspaceState & WorkspaceActions
 
-const defaultState: TabState = {
+const defaultState: WorkspaceState = {
   tabs: [],
   currentTab: undefined,
   currentChatId: null,
@@ -37,7 +37,7 @@ const defaultState: TabState = {
   autoApply: typeof window !== "undefined" ? localStorage.getItem("autoApply") !== "false" : true,
 }
 
-export const useTabStore = create<TabStore>((set) => ({
+export const useWorkspaceStore = create<WorkspaceStore>((set) => ({
   ...defaultState,
   setTabs: (tabs: Tab[]) => set(() => ({ tabs })),
   setCurrentTab: (tab: Tab | undefined) => set(() => ({ currentTab: tab })),

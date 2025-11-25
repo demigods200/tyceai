@@ -1,6 +1,6 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useWorkspace from "@/hooks/use-workspace"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { ChatEdit } from "@/types/chat"
 import { IconArrowForward } from "@tabler/icons-react"
 import { DOMSerializer } from "@tiptap/pm/model"
@@ -89,7 +89,7 @@ export default function EditToolCall({ isLoading, isLast, args }: CommonProps & 
             // wait for editor to be available and document to be loaded
             let interval = setInterval(() => {
               const { editor, documentStatus } = useEditorStore.getState()
-              const { currentTab } = useTabStore.getState()
+              const { currentTab } = useWorkspaceStore.getState()
 
               // For new documents, check if currentTab has no documentId
               const isNewDocument = !document_id || document_id === NEW_DOCUMENT_ID
