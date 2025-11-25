@@ -61,7 +61,7 @@ export default function VerifyForm({ email }: { email: string }) {
       }
 
       localStorage.setItem("onboarding", "true")
-      navigate("/workspace?mode=both") // onboarding document will be opened in /workspace
+      navigate("/workspace?mode=both")
     },
     onError: (error) => {
       setLoadingSignup(false)
