@@ -8,6 +8,8 @@ from aws_lambda_typing.context import Context
 from aws_lambda_typing.events import SQSEvent
 from aws_lambda_typing.events.sqs import SQSMessage
 
+from app.utils.constants import INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT
+
 
 class ItemFailure(TypedDict):
     itemIdentifier: str
@@ -44,9 +46,10 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
     from app.services.ingestion_service import IngestionService
 
     failures: list[ItemFailure] = []
+    semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
 
     for rec in records:
-        svc = IngestionService()
+        svc = IngestionService(semaphore)
         message_id = rec.get("messageId") or ""
         logger.info(f"processing message; msg={message_id}")
 
