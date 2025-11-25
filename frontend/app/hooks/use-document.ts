@@ -307,7 +307,6 @@ export default function useDocument() {
     const editDocumentId = currentTab?.documentId
 
     timeoutRef.current = setTimeout(() => {
-      timeoutRef.current = null
       try {
         const { currentTab: nowCurrentTab } = useWorkspaceStore.getState()
         if (nowCurrentTab?.id !== editTabId) {
