@@ -1,7 +1,7 @@
 import { useEffect } from "react"
 import useDocumentMeta from "@/hooks/use-document-meta"
 import useWorkspace from "@/hooks/use-workspace"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useSearchParams } from "react-router"
 
@@ -14,7 +14,7 @@ import TiptapEditor from "./TiptapEditor"
 export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
-  const { tabs, currentTab } = useTabStore()
+  const { tabs, currentTab } = useWorkspaceStore()
   const { openTab } = useWorkspace()
   const { isLoading, isError } = useDocumentMeta()
 

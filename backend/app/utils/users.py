@@ -102,7 +102,7 @@ async def upload_onboarding_documents(db_user):
 
     if "Contents" not in response:
         logger.error("No onboarding files found in S3")
-        sentry_sdk.capture_exception("No onboarding files found in S3")
+        sentry_sdk.capture_exception(Exception("No onboarding files found in S3"))
         return
 
     for obj in response["Contents"]:

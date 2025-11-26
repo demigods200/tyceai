@@ -1,10 +1,10 @@
-import { useTabStore, type Tab, type WorkspaceMode } from "@/stores/workspace-store"
+import { useWorkspaceStore, type Tab, type WorkspaceMode } from "@/stores/workspace-store"
 import { useLocation, useNavigate, useSearchParams } from "react-router"
 
 import { NEW_DOCUMENT_ID } from "@/lib/constants"
 
 export default function useWorkspace() {
-  const { tabs, currentTab, setDocumentMeta, setCurrentTab, setTabs } = useTabStore((store) => store)
+  const { tabs, currentTab, setDocumentMeta, setCurrentTab, setTabs } = useWorkspaceStore((store) => store)
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
@@ -24,7 +24,7 @@ export default function useWorkspace() {
       params.set("documentId", options.documentId)
     } else if (options.documentId === undefined) {
       // Use current/recent documentId (default behavior)
-      const { currentTab, tabs } = useTabStore.getState()
+      const { currentTab, tabs } = useWorkspaceStore.getState()
       if (currentTab?.documentId) {
         params.set("documentId", currentTab.documentId)
       } else if (tabs.length > 0 && tabs[0]?.documentId) {
@@ -42,7 +42,7 @@ export default function useWorkspace() {
       if (currentChatId) {
         params.set("chatId", currentChatId)
       } else {
-        const { currentChatId } = useTabStore.getState()
+        const { currentChatId } = useWorkspaceStore.getState()
         if (currentChatId) {
           params.set("chatId", currentChatId)
         }
@@ -52,7 +52,7 @@ export default function useWorkspace() {
     if (options.mode === null) {
       params.set("mode", "both")
     } else if (options.mode) {
-      const { currentMode } = useTabStore.getState()
+      const { currentMode } = useWorkspaceStore.getState()
       if (currentMode && currentMode !== options.mode) {
         params.set("mode", "both")
       } else {
@@ -64,7 +64,7 @@ export default function useWorkspace() {
       if (currentUrlMode) {
         params.set("mode", currentUrlMode)
       } else {
-        const { currentMode } = useTabStore.getState()
+        const { currentMode } = useWorkspaceStore.getState()
         params.set("mode", currentMode || "both")
       }
     }

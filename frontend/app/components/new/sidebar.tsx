@@ -1,7 +1,7 @@
 import { useState } from "react"
 import useUser from "@/hooks/use-user"
 import useWorkspace from "@/hooks/use-workspace"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import { IconEdit, IconFile, IconFolder, IconList, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
@@ -48,7 +48,7 @@ export default function Sidebar() {
   const [firstName, lastName] = user?.user_metadata?.name?.split(" ") ?? [user?.email?.at(0) ?? "", ""]
   const { openTab } = useWorkspace()
   const navigate = useNavigate()
-  const { setCurrentChatId } = useTabStore()
+  const { setCurrentChatId } = useWorkspaceStore()
   const { getWorkspaceUrl } = useWorkspace()
   const location = useLocation()
   const isTendersEnabled = localStorage.getItem("tenders_feature_flag") === "true"

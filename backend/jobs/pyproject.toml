@@ -22,3 +22,8 @@ packages = ["src/jobs"]
 
 [tool.hatch.build.targets.sdist]
 include = ["src/jobs/**", "pyproject.toml", "README.md"]
+
+[dependency-groups]
+dev = [
+    "aws-lambda-typing>=2.20.0",
+]

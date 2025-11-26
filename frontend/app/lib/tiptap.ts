@@ -1,5 +1,5 @@
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { Editor } from "@tiptap/core"
 import { DOMSerializer } from "@tiptap/pm/model"
 import { CellSelection } from "@tiptap/pm/tables"
@@ -27,7 +27,7 @@ export async function waitForDocument(documentId: string | undefined, timeout = 
     const startTime = Date.now()
 
     // Check immediately first
-    const { currentTab } = useTabStore.getState()
+    const { currentTab } = useWorkspaceStore.getState()
     const { editor, documentStatus } = useEditorStore.getState()
 
     if (currentTab?.documentId === documentId && documentStatus?.status === "loaded" && editor) {
@@ -42,7 +42,7 @@ export async function waitForDocument(documentId: string | undefined, timeout = 
         return
       }
 
-      const { currentTab } = useTabStore.getState()
+      const { currentTab } = useWorkspaceStore.getState()
       const { editor, documentStatus } = useEditorStore.getState()
 
       if (documentStatus?.status === "error") {

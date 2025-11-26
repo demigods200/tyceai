@@ -12,6 +12,7 @@ First follow this README.md and then the README.md in each child folders like `/
 1. Install Cursor and modify .cursorrules file and any Cursor's settings.
 1. Install relevant VSCode extensions from `.vscode/extensions.json`
 1. Clone this repo with `git clone`
+1. Upload onboarding documents into your local `s3/tyce-local` folder.
 
 
 ## Run Dev Server

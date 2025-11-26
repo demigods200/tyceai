@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { Editor, EditorEvents } from "@tiptap/react"
 
 import type { MentionItem } from "@/components/chat/compose/suggestion-list"
@@ -32,7 +32,7 @@ export function useMentions(editor: Editor | null) {
   const handleMentionChanges = useRef(
     debounce((currentMentions: MentionItem[]) => {
       const currentAttachments = useAttachmentStore.getState().attachments
-      const currentDocumentId = useTabStore.getState().currentTab?.metadata?.id
+      const currentDocumentId = useWorkspaceStore.getState().currentTab?.metadata?.id
 
       const removedMentions = trackedMentionsRef.current.filter(
         (mention) => !currentMentions.some((m) => m.id === mention.id),

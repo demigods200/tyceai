@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import { renameDocument as renameDocumentService, uploadDocument } from "@/services/allServices"
-import { useTabStore, type Tab } from "@/stores/workspace-store"
+import { useWorkspaceStore, type Tab } from "@/stores/workspace-store"
 import type { DocumentMetadata, FileListResponse, FileResponse } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { EditorState } from "@tiptap/pm/state"
@@ -24,9 +24,10 @@ export default function useDocument() {
   const setDocumentStatus = useEditorStore((state) => state.setDocumentStatus)
   const setEditor = useEditorStore((state) => state.setEditor)
   const clearState = useEditorStore((state) => state.clearState)
-  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
-  const setTabs = useTabStore((store) => store.setTabs)
-  const currentTab = useTabStore((store) => store.currentTab)
+  const setDocumentMeta = useWorkspaceStore((store) => store.setDocumentMeta)
+  const setTabs = useWorkspaceStore((store) => store.setTabs)
+  const setCurrentTab = useWorkspaceStore((store) => store.setCurrentTab)
+  const currentTab = useWorkspaceStore((store) => store.currentTab)
   const abortController = useRef(new AbortController())
 
   const [_, setSearchParams] = useSearchParams()
@@ -92,7 +93,7 @@ export default function useDocument() {
       const metadata = await uploadDocument(file, folderPath, undefined, documentId, "documents", false, signal)
 
       // Guard check: verify the original tab still exists and hasn't changed
-      const { currentTab, tabs } = useTabStore.getState()
+      const { currentTab, tabs } = useWorkspaceStore.getState()
       const originalTab = tabs.find((t) => t.id === capturedTabId)
 
       if (!originalTab) {
@@ -137,7 +138,7 @@ export default function useDocument() {
 
   async function loadDocument() {
     setDocumentStatus(undefined)
-    const { currentTab } = useTabStore.getState() // ensure we get the most up to date state
+    const { currentTab } = useWorkspaceStore.getState() // ensure we get the most up to date state
     const capturedTabId = currentTab?.id
     const capturedDocId = currentTab?.documentId
 
@@ -149,7 +150,7 @@ export default function useDocument() {
       // Defer to next event loop to avoid blocking UI
       setTimeout(() => {
         // Guard check: verify tab hasn't changed during defer
-        const { currentTab: nowCurrentTab } = useTabStore.getState()
+        const { currentTab: nowCurrentTab } = useWorkspaceStore.getState()
         if (!nowCurrentTab || nowCurrentTab.id !== capturedTabId || nowCurrentTab.documentId !== capturedDocId) {
           console.log("Tab switched during cached content load, aborting")
           return
@@ -203,7 +204,7 @@ export default function useDocument() {
     }
 
     // Guard check: verify tab hasn't changed during network request
-    const { currentTab: nowCurrentTab } = useTabStore.getState()
+    const { currentTab: nowCurrentTab } = useWorkspaceStore.getState()
     if (nowCurrentTab?.id !== capturedTabId || nowCurrentTab?.documentId !== capturedDocId) {
       console.log("Tab switched during document load, aborting content set")
       return
@@ -307,7 +308,7 @@ export default function useDocument() {
 
     timeoutRef.current = setTimeout(() => {
       try {
-        const { currentTab: nowCurrentTab } = useTabStore.getState()
+        const { currentTab: nowCurrentTab } = useWorkspaceStore.getState()
         if (nowCurrentTab?.id !== editTabId) {
           console.log("Tab changed during auto-save delay, skipping save to prevent corruption")
           return
@@ -338,10 +339,14 @@ export default function useDocument() {
       clearTimeout(timeoutRef.current)
       timeoutRef.current = null
       if (editor && currentTab && !currentTab.readonly) {
+        // Resolve the most up-to-date tab state from store to ensure we have the latest documentId
+        const { tabs } = useWorkspaceStore.getState()
+        const latestTab = tabs.find((t) => t.id === currentTab.id) || currentTab
+
         const content = editor.getJSON()
         if (content) {
           const contentString = JSON.stringify(content)
-          saveDocument(contentString, currentTab, undefined, true)
+          saveDocument(contentString, latestTab, undefined, true)
         } else {
           console.warn(`Content without edits resulted in ${content}, skipping knowledge base save.`)
         }
