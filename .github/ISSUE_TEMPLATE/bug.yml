@@ -72,6 +72,15 @@ body:
       required: true
 
   - type: textarea
+    id: proposed_solution
+    attributes:
+      label: Proposed Solution
+      placeholder: |
+        Propose a solution to the bug.
+    validations:
+      required: false
+
+  - type: textarea
     id: additional_info
     attributes:
       label: Additional Info
