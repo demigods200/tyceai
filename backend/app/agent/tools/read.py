@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from io import BytesIO
 from pathlib import Path
@@ -9,7 +10,7 @@ from pydantic_ai.messages import ToolReturn
 from app.agent.context import Dependencies
 from app.db.session import get_db_session
 from app.services.ingestion_service import IngestionService
-from app.utils.constants import AVG_CHARS_PER_PAGE, MAX_PDF_ATTACHMENT_PAGES
+from app.utils.constants import AVG_CHARS_PER_PAGE, INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT, MAX_PDF_ATTACHMENT_PAGES
 from app.utils.documents import extract_images_from_pdf_bytes
 
 
@@ -42,8 +43,8 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
         document_id = uuid.UUID(document_id)
     except ValueError:
         raise ModelRetry("Document ID is not valid. Use a valid Document ID.")
-
-    ingestion_service = IngestionService()
+    semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
+    ingestion_service = IngestionService(semaphore)
     try:
         async with get_db_session() as session:
             document_path, document_bytes = await ingestion_service.get_document_content(

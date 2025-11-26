@@ -5,7 +5,7 @@ RUN dnf update -y \
  && dnf clean all \
  && rm -rf /var/cache/dnf
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.5.26 /uv /bin/uv
 
 COPY requirements.txt ${LAMBDA_TASK_ROOT}/requirements.txt
 RUN uv pip install --system -r ${LAMBDA_TASK_ROOT}/requirements.txt \
