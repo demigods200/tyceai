@@ -29,7 +29,12 @@ from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
-from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import (
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT,
+    USER_INSTRUCTIONS,
+)
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
@@ -237,7 +242,8 @@ class ChatService:
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
             return chat_request.document_context or ""
-        ingestion_service = IngestionService()
+        semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
+        ingestion_service = IngestionService(semaphore)
         async with self.session_maker() as session:
             document_path, document_bytes = await ingestion_service.get_document_content(
                 user_id=uuid.UUID(self.current_user.id),
