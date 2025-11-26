@@ -1,0 +1,80 @@
+name: Bug Report
+description: Report a bug with clear steps and expected/actual behavior.
+type: bug
+labels: [bug]
+projects: ["TyceIO/5"]
+body:
+  - type: dropdown
+    id: environment_os
+    attributes:
+      label: Operating System
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - Other
+      default: 0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment_browser
+    attributes:
+      label: Browser
+      options:
+        - Chrome
+        - Safari
+        - Firefox
+        - Other
+      default: 0
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps_to_reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: "List the steps clearly, one per line."
+      placeholder: |
+        1. Open Tyce workspace
+        2. Click Open File
+        3. Select any document
+        4. Click Select
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_result
+    attributes:
+      label: Expected Result
+      placeholder: "Describe what should happen."
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual_result
+    attributes:
+      label: Actual Result
+      placeholder: |
+        1. Modal closes but file does not open
+        2. Editor stays blank/previous document
+        3. Refresh required
+    validations:
+      required: true
+
+  - type: textarea
+    id: video_or_screenshot
+    attributes:
+      label: Video or Screenshot
+      description: "Paste GitHub video/screenshot link"
+      placeholder: "https://github.com/user-attachments/assets/xxxxxx"
+    validations:
+      required: false
+
+  - type: textarea
+    id: additional_info
+    attributes:
+      label: Additional Info
+      description: "Video/Screenshot or additional info"
+    validations:
+      required: false
