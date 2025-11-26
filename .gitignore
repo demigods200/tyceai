@@ -6,5 +6,9 @@ s3/local-tyce-documents/*
 s3/tyce-local/*
 !s3/tyce-local/.gitkeep
 
+# Root node_modules for SST
+/node_modules/
+/package-lock.json
+
 # sst
 .sst
