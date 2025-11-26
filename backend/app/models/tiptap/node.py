@@ -2,10 +2,14 @@ from functools import reduce
 from logging import getLogger
 from typing import Annotated, Any, Literal, TypeGuard, cast, override
 
+from lxml import etree
+from lxml.builder import E
+from lxml.etree import _Element  # pyright: ignore[reportPrivateUsage]
 from nanoid import generate
 from pydantic import BeforeValidator, ConfigDict, Field
 
 from app.models.tiptap.marks import Marks, TextStyle
+from app.services.document_parser.units import cm_to_pixels
 from app.utils.pydantic import CustomModel, empty_to_none
 
 logger = getLogger(__name__)
@@ -42,13 +46,16 @@ class BlockStyleAttrs(TextStyle.Attrs):
     firstLineIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     beforeSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
     afterSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    lineSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    textAlign: Literal["left", "right", "center", "justify"] | None = Field(default=None)
+    lineSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=1)
+    textAlign: Literal["left", "right", "center", "justify"] | None = Field(default="left")
     columnCount: Annotated[int | None, BeforeValidator(empty_to_none)] = Field(default=None)
 
     @override
     def get_css(self):
-        styles: list[str] = [super().get_css()]
+        styles: list[str] = []
+        css = super().get_css()
+        if css:
+            styles = [*css.split("; ")]
         if self.beforeSpacing:
             styles.append(f"margin-top: {self.beforeSpacing}pt")
         if self.afterSpacing:
@@ -116,7 +123,7 @@ class HardBreak(CustomModel):
         return ""
 
     def get_html(self):
-        return "<br />"
+        return E.br()
 
 
 class Text(CustomModel):
@@ -130,11 +137,11 @@ class Text(CustomModel):
         self.marks.sort(key=lambda x: x._priority)
         return reduce(lambda x, y: y.get_markdown(x), self.marks, self.text.strip()) + " "
 
-    def get_html(self):
+    def get_html(self) -> _Element | str:
         if not self.marks:
             return self.text
         self.marks.sort(key=lambda x: x._priority)
-        return reduce(lambda x, y: y.get_html(x), self.marks, self.text.strip()) + " "
+        return reduce(lambda x, y: y.get_html(x), self.marks, self.text.strip())
 
 
 class Tab(CustomModel):
@@ -145,7 +152,7 @@ class Tab(CustomModel):
         return ""
 
     def get_html(self):
-        return '<span class="tab-span" />'
+        return E.span(E.CLASS("tab-span"))
 
 
 class Paragraph(CustomModel):
@@ -166,7 +173,12 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        return f'<p id="{self.attrs.id if with_id else ""}" style="{self.attrs.get_css()}">{"".join(map(lambda x: x.get_html(), self.content))}</p>'
+        attribs = {}
+        if with_id and self.attrs.id:
+            attribs["id"] = self.attrs.id
+        if css := self.attrs.get_css():
+            attribs["style"] = css
+        return E.p(*map(lambda x: x.get_html(), self.content), **attribs)
 
     def cleanup(self):
         for inline in self.content:
@@ -208,9 +220,11 @@ class ListItem(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        return (
-            f'<li style="{self.attrs.get_css()}">{"\n\t".join(map(lambda x: x.get_html(with_id), self.content))}</li>'
-        )
+        attribs = {}
+        if css := self.attrs.get_css():
+            attribs["style"] = css
+
+        return E.li(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def normalize_indentation(self, parent_attrs: Attrs):
         """
@@ -251,7 +265,14 @@ class BulletList(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        return f'<ul id="{self.attrs.id if with_id else ""}" start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(with_id), self.content))}</ul>'
+        attribs: dict[str, str] = {}
+        if with_id and self.attrs.id:
+            attribs["id"] = self.attrs.id
+        if self.attrs.start:
+            attribs["start"] = str(self.attrs.start)
+        if self.attrs.type:
+            attribs["style"] = f"list-style-type: {self.attrs.type}"
+        return E.ul(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def normalize_indentation(self, parent_attrs: ListItem.Attrs):
         for item in self.content:
@@ -276,7 +297,14 @@ class OrderedList(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        return f'<ol id="{self.attrs.id if with_id else ""}" start="{self.attrs.start}" style="list-style-type: {self.attrs.type}">{"\n\t".join(map(lambda x: x.get_html(with_id), self.content))}</ol>'
+        attribs: dict[str, str] = {}
+        if with_id and self.attrs.id:
+            attribs["id"] = self.attrs.id
+        if self.attrs.start:
+            attribs["start"] = str(self.attrs.start)
+        if self.attrs.type:
+            attribs["style"] = f"list-style-type: {self.attrs.type}"
+        return E.ol(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def normalize_indentation(self, parent_attrs: ListItem.Attrs):
         for item in self.content:
@@ -346,20 +374,20 @@ class TableHeader(CustomModel):
         return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
     def get_markdown(self):
-        return "".join(map(lambda x: x.get_html(), self.content))
+        return "".join(map(lambda x: etree.tostring(x.get_html()).decode(), self.content))
 
     def get_html(self, with_id: bool = True):
-        html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}" style="{style}">{content}</td>'
+        attribs = {}
+        if css := self.attrs.get_css():
+            attribs["style"] = "; ".join(css)
+        if colwidth := self.attrs.colwidth:
+            attribs["colwidth"] = ",".join(map(str, colwidth))
+        if self.attrs.rowspan:
+            attribs["rowspan"] = self.attrs.rowspan
+        if self.attrs.colspan:
+            attribs["colspan"] = self.attrs.colspan
 
-        content = "\n\t".join(map(lambda x: x.get_html(with_id), self.content))
-        styles = self.attrs.get_css()
-        return html.format(
-            rowspan=self.attrs.rowspan,
-            colspan=self.attrs.colspan,
-            colwidth=",".join(map(str, self.attrs.colwidth)) if self.attrs.colwidth else "",
-            style=";".join(styles),
-            content=content,
-        )
+        return E.th(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
         for block in self.content:
@@ -377,20 +405,20 @@ class TableCell(CustomModel):
         return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
     def get_markdown(self):
-        return "".join(map(lambda x: x.get_html(), self.content))
+        return "".join(map(lambda x: etree.tostring(x.get_html()).decode(), self.content))
 
-    def get_html(self, with_id: bool = True):
-        html = '<td rowspan="{rowspan}" colspan="{colspan}" colwidth="{colwidth}" style="{style}">{content}</td>'
+    def get_html(self, with_id: bool = True) -> _Element:
+        attribs = {}
+        if css := self.attrs.get_css():
+            attribs["style"] = "; ".join(css)
+        if colwidth := self.attrs.colwidth:
+            attribs["colwidth"] = ",".join(map(str, colwidth))
+        if self.attrs.rowspan:
+            attribs["rowspan"] = self.attrs.rowspan
+        if self.attrs.colspan:
+            attribs["colspan"] = self.attrs.colspan
 
-        content = "\n\t".join(map(lambda x: x.get_html(with_id), self.content))
-        styles = self.attrs.get_css()
-        return html.format(
-            rowspan=self.attrs.rowspan,
-            colspan=self.attrs.colspan,
-            colwidth=",".join(map(str, self.attrs.colwidth)) if self.attrs.colwidth else "",
-            style=";".join(styles),
-            content=content,
-        )
+        return E.td(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
         for block in self.content:
@@ -415,9 +443,11 @@ class TableRow(CustomModel):
         return "| " + " | ".join(map(lambda x: x.get_markdown(), self.content)) + " |"
 
     def get_html(self, with_id: bool = True):
-        return (
-            f'<tr style="{self.attrs.get_css()}">{"\n\t".join(map(lambda x: x.get_html(with_id), self.content))}</tr>'
-        )
+        attribs = {}
+        if css := self.attrs.get_css():
+            attribs["style"] = "; ".join(css)
+
+        return E.tr(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
         for block in self.content:
@@ -451,11 +481,12 @@ class Table(CustomModel):
         return "\n".join(markdown)
 
     def get_html(self, with_id: bool = True):
-        return (
-            f'<table id="{self.attrs.id if with_id else ""}">'
-            + "\n\t".join(map(lambda x: x.get_html(with_id), self.content))
-            + "</table>"
-        )
+        attribs = {}
+        if with_id and self.attrs.id:
+            attribs["id"] = self.attrs.id
+        if self.attrs.leftIndent:
+            attribs["style"] = f"margin-left: {self.attrs.leftIndent}pt"
+        return E.table(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
         for block in self.content:
@@ -482,8 +513,13 @@ class Heading(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        inner_html = "\n\t".join(map(lambda x: x.get_html(), self.content))
-        return f'<h{self.attrs.level} id="{self.attrs.id if with_id else ""}" style="{self.attrs.get_css()}">{inner_html}</h{self.attrs.level}>'
+        headings = [E.h1, E.h2, E.h3, E.h4, E.h5, E.h6]
+        attribs = {}
+        if with_id and self.attrs.id:
+            attribs["id"] = self.attrs.id
+        if css := self.attrs.get_css():
+            attribs["style"] = css
+        return headings[self.attrs.level](*map(lambda x: x.get_html(), self.content), **attribs)
 
     def cleanup(self):
         for inline in self.content:
@@ -517,8 +553,10 @@ class Blockquote(CustomModel):
         return "\n".join(map(lambda x: "> " + x.get_markdown(), self.content))
 
     def get_html(self, with_id: bool = True):
-        inner_html = "".join(map(lambda x: x.get_html(with_id), self.content))
-        return f'<blockquote id="{self.attrs.id if with_id else ""}">{inner_html}</blockquote>'
+        attribs = {}
+        if with_id and self.attrs.id:
+            attribs["id"] = self.attrs.id
+        return E.blockquote(*map(lambda x: x.get_html(), self.content), **attribs)
 
     def cleanup(self):
         for block in self.content:
@@ -549,10 +587,10 @@ class Image(CustomModel):
         offsetLeft: float | int | None = Field(default=None)
 
         def get_html(self):
-            attrs: list[str] = []
+            attrs = {"data-key": self.key}
             for field in self.model_fields_set:
-                attrs.append(f'{field.lower()}="{getattr(self, field)}"')
-            return " ".join(attrs)
+                attrs[field.lower()] = getattr(self, field)
+            return attrs
 
     type: Literal["image"] = Field(default="image")
     attrs: Attrs
@@ -561,7 +599,7 @@ class Image(CustomModel):
         return f'![{self.attrs.alt}](# "{self.attrs.title}")'
 
     def get_html(self, with_id: bool = True):
-        return f'<img data-key="{self.attrs.key}" {self.attrs.get_html()} />'
+        return E.img(**self.attrs.get_html())
 
     def cleanup(self):
         pass
@@ -574,7 +612,7 @@ class HorizontalRule(CustomModel):
         return "---"
 
     def get_html(self, with_id: bool = True):
-        return "<hr />"
+        return E.hr()
 
     def cleanup(self):
         pass
@@ -589,6 +627,16 @@ class Page(CustomModel):
         marginLeft: float = Field(default=2.54)
         marginRight: float = Field(default=2.54)
 
+        def get_html(self):
+            return {
+                "pageHeight": str(self.pageHeight),
+                "pageWidth": str(self.pageWidth),
+                "data-margin-top": str(cm_to_pixels(self.marginTop)),
+                "data-margin-bottom": str(cm_to_pixels(self.marginBottom)),
+                "data-margin-left": str(cm_to_pixels(self.marginLeft)),
+                "data-margin-right": str(cm_to_pixels(self.marginRight)),
+            }
+
     type: Literal["page"] = Field(default="page")
     attrs: Attrs = Field(default=Attrs())
     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
@@ -602,8 +650,7 @@ class Page(CustomModel):
         return "\n".join(map(lambda x: x.get_markdown(), self.content))
 
     def get_html(self, with_id: bool = True):
-        html = "\n\t".join(map(lambda x: x.get_html(with_id), self.content))
-        return html
+        return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
 
     def normalize_indentation(self):
         for node in self.content:
@@ -630,12 +677,8 @@ class Document(CustomModel):
             return "empty content"
         return markdown
 
-    def get_html(self, with_id: bool = False):
-        html = "\n\t".join(map(lambda x: x.get_html(with_id), self.content))
-        if html == "":
-            # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
-            return "<section></section"
-        return html
+    def get_html(self, with_id: bool = True):
+        return E.section(*map(lambda x: x.get_html(with_id), self.content))
 
     def normalize_indentation(self):
         for page in self.content:

@@ -1,5 +1,8 @@
 from typing import Annotated, Any, Final, Literal, override
 
+from lxml import etree
+from lxml.builder import E
+from lxml.etree import _Element
 from pydantic import BeforeValidator, Field
 
 from app.utils.pydantic import CustomModel, empty_to_none
@@ -13,8 +16,8 @@ class Bold(CustomModel):
     def get_markdown(self, text: str):
         return f"**{text}**"
 
-    def get_html(self, text: str):
-        return f"<b>{text}</b>"
+    def get_html(self, text: str | _Element):
+        return E.strong(text)
 
     @override
     def __hash__(self):
@@ -29,8 +32,8 @@ class Italic(CustomModel):
     def get_markdown(self, text: str):
         return f"*{text}*"
 
-    def get_html(self, text: str):
-        return f"<i>{text}</i>"
+    def get_html(self, text: str | _Element):
+        return E.i(text)
 
     @override
     def __hash__(self):
@@ -44,10 +47,10 @@ class Underline(CustomModel):
 
     def get_markdown(self, text: str):
         # markdown doesn't have specs for underline so we will use html
-        return self.get_html(text)
+        return etree.tostring(self.get_html(text)).decode()
 
-    def get_html(self, text: str):
-        return f"<u>{text}</u>"
+    def get_html(self, text: str | _Element):
+        return E.u(text)
 
     @override
     def __hash__(self):
@@ -62,8 +65,8 @@ class Strike(CustomModel):
     def get_markdown(self, text: str):
         return f"~~{text}~~"
 
-    def get_html(self, text: str):
-        return f"<s>{text}</s>"
+    def get_html(self, text: str | _Element):
+        return E.s(text)
 
     @override
     def __hash__(self):
@@ -78,8 +81,8 @@ class Subscript(CustomModel):
     def get_markdown(self, text: str):
         return f"~{text}~"
 
-    def get_html(self, text: str):
-        return f"<sub>{text}</sub>"
+    def get_html(self, text: str | _Element):
+        return E.sub(text)
 
     @override
     def __hash__(self):
@@ -94,8 +97,8 @@ class Superscript(CustomModel):
     def get_markdown(self, text: str):
         return f"^{text}^"
 
-    def get_html(self, text: str):
-        return f"<sup>{text}</sup>"
+    def get_html(self, text: str | _Element):
+        return E.sup(text)
 
     @override
     def __hash__(self):
@@ -110,8 +113,8 @@ class Code(CustomModel):
     def get_markdown(self, text: str):
         return f"`{text}`"
 
-    def get_html(self, text: str):
-        return f"<pre>{text}</pre>"
+    def get_html(self, text: str | _Element):
+        return E.pre(text)
 
     @override
     def __hash__(self):
@@ -130,8 +133,8 @@ class Highlight(CustomModel):
     def get_markdown(self, text: str):
         return f"=={text}=="
 
-    def get_html(self, text: str):
-        return f"<mark>{text}</mark>"
+    def get_html(self, text: str | _Element):
+        return E.mark(text)
 
     @override
     def __hash__(self):
@@ -151,8 +154,8 @@ class Link(CustomModel):
     def get_markdown(self, text: str):
         return f"({text})[{self.attrs.href}]"
 
-    def get_html(self, text: str):
-        return f'<a href="{self.attrs.href}" target="{self.attrs.target}">{text}</a>'
+    def get_html(self, text: str | _Element):
+        return E.a(text, href=self.attrs.href, target=self.attrs.href)
 
     @override
     def __hash__(self):
@@ -185,8 +188,11 @@ class TextStyle(CustomModel):
         # no special formatting in markdown
         return text
 
-    def get_html(self, text: str):
-        return f'<span style="{self.attrs.get_css()}" >{text}</span>'
+    def get_html(self, text: str | _Element):
+        attribs = {}
+        if style := self.attrs.get_css():
+            attribs["style"] = style
+        return E.span(text, **attribs)
 
     @override
     def __hash__(self):
@@ -204,8 +210,8 @@ class Insertion(CustomModel):
     type: Literal["insertion"] = Field(default="insertion")
     attrs: Attrs
 
-    def get_html(self, text: str):
-        return f"<ins>{text}</ins>"
+    def get_html(self, text: str | _Element):
+        return E.INS(text)
 
     def get_markdown(self, text: str):
         return f"*{text}*"
@@ -221,8 +227,8 @@ class Deletion(CustomModel):
     type: Literal["deletion"] = Field(default="deletion")
     attrs: Attrs
 
-    def get_html(self, text: str):
-        return f"<del>{text}</del>"
+    def get_html(self, text: str | _Element):
+        return E.DEL(text)
 
     def get_markdown(self, text: str):
         return f"~~{text}~~"
@@ -240,7 +246,7 @@ class Modification(CustomModel):
     type: Literal["modification"] = Field(default="modification")
     attrs: Attrs
 
-    def get_html(self, text: str):
+    def get_html(self, text: str | _Element):
         return text
 
     def get_markdown(self, text: str):
