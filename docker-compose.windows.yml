@@ -1,0 +1,79 @@
+services:
+  frontend:
+    build:
+      context: frontend
+      dockerfile: local.Dockerfile
+    depends_on:
+      - backend
+    env_file:
+      - ./frontend/.env.local
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/.react-router:/app/.react-router
+    develop:
+      watch:
+        - action: sync
+          path: ./frontend/app
+          target: /app/app
+        - action: rebuild
+          path: ./frontend/package-lock.json
+
+  backend:
+    build:
+      context: backend
+      dockerfile: local.Dockerfile
+    depends_on:
+      s3:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    env_file:
+      - ./backend/.env
+    environment:
+      - WATCHFILES_FORCE_POLLING=true
+    ports:
+      - "8000:8000"
+    develop:
+      watch:
+        - action: sync
+          path: ./backend
+          target: /app
+        - action: rebuild
+          path: ./backend/pyproject.toml
+
+  db:
+    build: db
+    env_file:
+      - ./db/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # link pg's actual data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  s3:
+    image: localstack/localstack
+    ports:
+      - "4566:4566" # LocalStack Gateway
+    environment:
+      - DEBUG=${DEBUG:-0}
+      - BUCKET_NAME=tyce-local
+      - LOCALSTACK_EXTRA_CORS_ALLOWED_ORIGINS=http://localhost:3000
+    healthcheck:
+      test: ["CMD", "awslocal", "s3", "ls", "s3://tyce-local"] # wait for bucket to be synced
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - ./s3/init:/etc/localstack/init/ready.d
+      - ./s3/tyce-local:/home/tyce-local
+
+volumes:
+  postgres_data:
+  frontend_node_modules:

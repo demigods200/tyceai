@@ -17,6 +17,7 @@ const sentryConfig: SentryReactRouterBuildOptions = {
 
 export default defineConfig((config) => ({
   server: {
+    host: "0.0.0.0",
     allowedHosts: [".tyce.ai"],
     watch: {
       ignored: ["**/tests/**", "**/playwright/**", "**/playwright-report/**", "**/test-results/**"],
