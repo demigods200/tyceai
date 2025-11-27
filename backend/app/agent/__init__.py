@@ -2,6 +2,7 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
@@ -11,22 +12,29 @@ from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
-from app.utils.constants import (
-    ATTACHMENT,
-    CONTEXT_PROMPT,
-    CURRENT_DOCUMENT,
-    MAX_TOOL_CALLS,
-    TEMPLATE_DOCUMENT,
-    USER_INSTRUCTIONS,
-)
+from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
-model = OpenAIChatModel(settings.MODEL)
-model_settings = OpenAIChatModelSettings(
-    parallel_tool_calls=False,
-    temperature=settings.TEMPERATURE,
-    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-    openai_service_tier=settings.OPENAI_SERVICE_TIER,
-)
+# Determine if we're using Anthropic or OpenAI model
+is_anthropic = settings.MODEL.startswith("claude-") or settings.MODEL.startswith("anthropic:")
+
+if is_anthropic:
+    model = AnthropicModel(settings.MODEL)
+    model_settings = AnthropicModelSettings(
+        parallel_tool_calls=False,
+        temperature=settings.TEMPERATURE,
+        anthropic_cache_instructions=True,
+        anthropic_cache_tool_definitions="1h",  # 5m or 1h TTL options
+        anthropic_cache_messages=True,
+    )
+else:
+    model = OpenAIChatModel(settings.MODEL)
+    model_settings = OpenAIChatModelSettings(
+        parallel_tool_calls=False,
+        temperature=settings.TEMPERATURE,
+        seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
+        openai_service_tier=settings.OPENAI_SERVICE_TIER,
+        openai_reasoning_effort=settings.REASONING_EFFORT,
+    )
 
 agent = Agent(
     model,
@@ -116,6 +124,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             ## Your Role
             - You are an experienced, detail-oriented document writer and editor.
             - Your tool output directly modifies the document's content.
+
+            ## Input attachments
+            - Documents that can be edited are only {CURRENT_DOCUMENT}. You can't edit other {ATTACHMENT} documents.
+            - {CURRENT_DOCUMENT} has special `id` attribute in HTML tags. For example: `<tag id=nodeId />`. `nodeId` is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
 
             ## Objective
             - Create or update {CURRENT_DOCUMENT}'s content using ONLY HTML and inline CSS.

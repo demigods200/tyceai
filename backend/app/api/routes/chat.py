@@ -21,7 +21,9 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
+from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
@@ -256,12 +258,26 @@ async def send_message(
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
-            model = OpenAIChatModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
-            model_settings = OpenAIChatModelSettings(
-                temperature=settings.TEMPERATURE,
-                seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-                openai_service_tier=settings.OPENAI_SERVICE_TIER,
-            )
+
+            selected_model = chat_request.model
+            is_anthropic = selected_model.startswith("claude-") or selected_model.startswith("anthropic:")
+
+            if is_anthropic:
+                model = AnthropicModel(selected_model, provider=AnthropicProvider(http_client=client))
+                model_settings = AnthropicModelSettings(
+                    temperature=settings.TEMPERATURE,
+                    anthropic_cache_instructions=True,
+                    anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
+                    anthropic_cache_messages=True,
+                )
+            else:
+                model = OpenAIChatModel(selected_model, provider=OpenAIProvider(http_client=client))
+                model_settings = OpenAIChatModelSettings(
+                    temperature=settings.TEMPERATURE,
+                    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
+                    openai_service_tier=settings.OPENAI_SERVICE_TIER,
+                    openai_reasoning_effort=settings.REASONING_EFFORT,
+                )
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
             )
@@ -354,7 +370,7 @@ async def send_message(
 
                                 message_json = to_jsonable_dict(message)
                                 patch = CustomJsonPatch.from_diff(last_message, message_json)
-                                if not patch or patch.patch[0]["op"] == "remove":
+                                if not patch or not patch.patch:
                                     continue
                                 last_message = to_jsonable_dict(message)
                                 yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
