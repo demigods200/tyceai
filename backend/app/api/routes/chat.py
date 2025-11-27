@@ -329,10 +329,12 @@ async def send_message(
                                     last_message = {}
 
                                 if message.parts[-1].get("args"):
-                                    message.parts[-1]["args"] = from_json(
-                                        message.parts[-1]["args"],  # pyright: ignore[reportAny]
-                                        allow_partial="trailing-strings",
-                                    )
+                                    args = message.parts[-1]["args"]
+                                    if isinstance(args, str):
+                                        message.parts[-1]["args"] = from_json(
+                                            args,  # pyright: ignore[reportAny]
+                                            allow_partial="trailing-strings",
+                                        )
 
                                     if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
                                         # Modifying edit tool arguments here
