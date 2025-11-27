@@ -370,7 +370,7 @@ async def send_message(
 
                                 message_json = to_jsonable_dict(message)
                                 patch = CustomJsonPatch.from_diff(last_message, message_json)
-                                if not patch or patch.patch[0]["op"] == "remove":
+                                if not patch or not patch.patch:
                                     continue
                                 last_message = to_jsonable_dict(message)
                                 yield sse_event(event="delta", id=str(message.id), data=patch.to_string())
