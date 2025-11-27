@@ -44,7 +44,6 @@ export const getFormattedHTML = (editor?: Editor) => {
     <p id="${nodeId}"></p>
 </div>
     `
-    map += "</current-document-content>"
     map += `</${CURRENT_DOCUMENT.slice(1)}`
     return map
   }
@@ -58,8 +57,6 @@ export const getFormattedHTML = (editor?: Editor) => {
   const html = formatHTML(pageDom as HTMLElement)
 
   map += html
-
-  map += `</current-document-content>`
   map += `</${CURRENT_DOCUMENT.slice(1)}`
   return map
 }
