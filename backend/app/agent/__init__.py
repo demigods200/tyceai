@@ -2,6 +2,7 @@ from datetime import datetime
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
@@ -13,14 +14,24 @@ from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_p
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
-model = OpenAIChatModel(settings.MODEL)
-model_settings = OpenAIChatModelSettings(
-    parallel_tool_calls=False,
-    temperature=settings.TEMPERATURE,
-    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-    openai_service_tier=settings.OPENAI_SERVICE_TIER,
-    openai_reasoning_effort=settings.REASONING_EFFORT,
-)
+# Determine if we're using Anthropic or OpenAI model
+is_anthropic = settings.MODEL.startswith("claude-") or settings.MODEL.startswith("anthropic:")
+
+if is_anthropic:
+    model = AnthropicModel(settings.MODEL)
+    model_settings = AnthropicModelSettings(
+        parallel_tool_calls=False,
+        temperature=settings.TEMPERATURE,
+    )
+else:
+    model = OpenAIChatModel(settings.MODEL)
+    model_settings = OpenAIChatModelSettings(
+        parallel_tool_calls=False,
+        temperature=settings.TEMPERATURE,
+        seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
+        openai_service_tier=settings.OPENAI_SERVICE_TIER,
+        openai_reasoning_effort=settings.REASONING_EFFORT,
+    )
 
 agent = Agent(
     model,

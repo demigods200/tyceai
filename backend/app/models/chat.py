@@ -48,6 +48,7 @@ class UserMessage(BaseModel):
 
     search_filters: list[str] = Field(default_factory=list)
     toolset_choice: list[Literal["search", "edit"]] = Field(default_factory=list)
+    model: Literal["claude-sonnet-4-5-20250929", "gpt-5.1-2025-11-13", "gpt-4.1-2025-04-14"]
 
 
 class AssistantMessage(BaseModel):

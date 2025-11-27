@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
     DEBUG: bool = ENVIRONMENT == "local"
 
-    MODEL: str
+    MODEL: Literal["gpt-4.1-2025-04-14", "gpt-5.1-2025-11-13", "claude-sonnet-4-5-20250929"]
     REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
     TEMPERATURE: float = 0.5
     SEED: int | None = None
