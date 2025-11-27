@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     DEBUG: bool = ENVIRONMENT == "local"
 
     MODEL: str
+    REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
     TEMPERATURE: float = 0.5
     SEED: int | None = None
     OPENAI_API_KEY: str

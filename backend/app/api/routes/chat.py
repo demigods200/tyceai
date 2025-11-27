@@ -261,6 +261,7 @@ async def send_message(
                 temperature=settings.TEMPERATURE,
                 seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
                 openai_service_tier=settings.OPENAI_SERVICE_TIER,
+                openai_reasoning_effort=settings.REASONING_EFFORT,
             )
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings

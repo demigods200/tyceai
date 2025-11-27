@@ -11,14 +11,7 @@ from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
-from app.utils.constants import (
-    ATTACHMENT,
-    CONTEXT_PROMPT,
-    CURRENT_DOCUMENT,
-    MAX_TOOL_CALLS,
-    TEMPLATE_DOCUMENT,
-    USER_INSTRUCTIONS,
-)
+from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
 model = OpenAIChatModel(settings.MODEL)
 model_settings = OpenAIChatModelSettings(
@@ -26,6 +19,7 @@ model_settings = OpenAIChatModelSettings(
     temperature=settings.TEMPERATURE,
     seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
     openai_service_tier=settings.OPENAI_SERVICE_TIER,
+    openai_reasoning_effort=settings.REASONING_EFFORT,
 )
 
 agent = Agent(
