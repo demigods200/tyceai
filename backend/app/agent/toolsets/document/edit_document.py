@@ -93,8 +93,8 @@ def _validate_and_get_element(doc: html.HtmlElement, node_id: str) -> html.HtmlE
     try:
         return doc.get_element_by_id(node_id)
     except KeyError:
-        logger.error(f"Invalid node_id: {node_id}. Use node_id from latest document")
-        raise ModelRetry(f"Invalid node_id: {node_id}. Use node_id from latest document")
+        logger.error(f"Invalid node_id: {node_id}. Use node_id from latest {CURRENT_DOCUMENT}")
+        raise ModelRetry(f"Invalid node_id: {node_id}. Use node_id from latest {CURRENT_DOCUMENT}")
 
 
 def _parse_and_add_ids(content: str) -> html.HtmlElement:

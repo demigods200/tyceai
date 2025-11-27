@@ -7,6 +7,8 @@ import { nanoid } from "nanoid"
 import { DOMParser, DOMSerializer, Fragment, Node, Schema } from "prosemirror-model"
 import { toast } from "sonner"
 
+import { CURRENT_DOCUMENT } from "./constants"
+
 function formatHTML(element: Element, level = 0) {
   let space = " ".repeat(level * 4)
   let html = ""
@@ -32,18 +34,9 @@ function formatHTML(element: Element, level = 0) {
   return html
 }
 
-const CURRENT_DOCUMENT = "<current_document>"
-
 export const getFormattedHTML = (editor?: Editor) => {
-  let map = `${CURRENT_DOCUMENT}<current-document-description>
-Document Structure below in the following format:
+  let map = CURRENT_DOCUMENT
 
-<tag id=nodeId />
-
-where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
-</current-document-description>
-<current-document-content>
-`
   // Return dummy context with empty paragraph
   if (!editor) {
     const nodeId = nanoid(8)
@@ -52,7 +45,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
 </div>
     `
     map += "</current-document-content>"
-    map += `</${CURRENT_DOCUMENT.slice(1, -1)}>`
+    map += `</${CURRENT_DOCUMENT.slice(1)}`
     return map
   }
 
@@ -67,7 +60,7 @@ where nodeId is the unique identifier for the NodeBlock, NodeBlockType is one of
   map += html
 
   map += `</current-document-content>`
-  map += `${CURRENT_DOCUMENT}`
+  map += `</${CURRENT_DOCUMENT.slice(1)}`
   return map
 }
 

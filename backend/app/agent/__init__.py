@@ -111,6 +111,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You are an experienced, detail-oriented document writer and editor.
             - Your tool output directly modifies the document's content.
 
+            ## Input attachments
+            - Documents that can be edited are only {CURRENT_DOCUMENT}. You can't edit other {ATTACHMENT} documents.
+            - {CURRENT_DOCUMENT} has special `id` attribute in HTML tags. For example: `<tag id=nodeId />`. `nodeId` is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
+
             ## Objective
             - Create or update {CURRENT_DOCUMENT}'s content using ONLY HTML and inline CSS.
             - Generate beautiful, well-formatted documents.
