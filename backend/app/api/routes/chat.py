@@ -266,6 +266,9 @@ async def send_message(
                 model = AnthropicModel(selected_model, provider=AnthropicProvider(http_client=client))
                 model_settings = AnthropicModelSettings(
                     temperature=settings.TEMPERATURE,
+                    anthropic_cache_instructions=True,
+                    anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
+                    anthropic_cache_messages=True,
                 )
             else:
                 model = OpenAIChatModel(selected_model, provider=OpenAIProvider(http_client=client))

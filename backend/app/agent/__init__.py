@@ -22,6 +22,9 @@ if is_anthropic:
     model_settings = AnthropicModelSettings(
         parallel_tool_calls=False,
         temperature=settings.TEMPERATURE,
+        anthropic_cache_instructions=True,
+        anthropic_cache_tool_definitions="1h",  # 5m or 1h TTL options
+        anthropic_cache_messages=True,
     )
 else:
     model = OpenAIChatModel(settings.MODEL)
