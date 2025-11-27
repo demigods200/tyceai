@@ -332,9 +332,7 @@ class ChatService:
                 elif toolset == "search":
                     tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
                 else:
-                    tool_instructions += (
-                        f"You MUST use at least 1 call to the '{toolset}' tool. Don't call any other tools.\n"
-                    )
+                    tool_instructions += f"You must not call any tools under any circumstances!\n"
             tool_instructions += "Do NOT stop before making a tool call."
             user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
 
