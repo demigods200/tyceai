@@ -25,7 +25,6 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.constants import INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT
 from app.utils.documents import extract_images, image_bytes_to_base64_uri
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
