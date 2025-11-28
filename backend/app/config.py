@@ -16,7 +16,8 @@ class Settings(BaseSettings):
         "claude-haiku-4-5-20251001",
         "claude-opus-4-5-20251101",
     ]
-    REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
+    OPENAI_REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
+    OPENAI_TEXT_VERBOSITY: Literal["low", "medium", "high"] = "medium"
     TEMPERATURE: float = 0.5
     SEED: int | None = None
     OPENAI_API_KEY: str

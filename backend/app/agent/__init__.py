@@ -1,5 +1,6 @@
 from datetime import datetime
 from textwrap import dedent
+from typing import Any
 
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
@@ -28,13 +29,16 @@ if is_anthropic:
     )
 else:
     model = OpenAIChatModel(settings.MODEL)
-    model_settings = OpenAIChatModelSettings(
-        parallel_tool_calls=False,
-        temperature=settings.TEMPERATURE,
-        seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-        openai_service_tier=settings.OPENAI_SERVICE_TIER,
-        openai_reasoning_effort=settings.REASONING_EFFORT,
-    )
+    openai_settings: dict[str, Any] = {
+        "parallel_tool_calls": False,
+        "temperature": settings.TEMPERATURE,
+        "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
+        "openai_service_tier": settings.OPENAI_SERVICE_TIER,
+    }
+    if settings.MODEL.startswith("gpt-5.1"):
+        openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
+        openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
+    model_settings = OpenAIChatModelSettings(**openai_settings)
 
 agent = Agent(
     model,

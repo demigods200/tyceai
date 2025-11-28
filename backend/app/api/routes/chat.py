@@ -271,12 +271,15 @@ async def send_message(
                 )
             else:
                 model = OpenAIChatModel(selected_model, provider=OpenAIProvider(http_client=client))
-                model_settings = OpenAIChatModelSettings(
-                    temperature=settings.TEMPERATURE,
-                    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-                    openai_service_tier=settings.OPENAI_SERVICE_TIER,
-                    openai_reasoning_effort=settings.REASONING_EFFORT,
-                )
+                openai_settings: dict[str, Any] = {
+                    "temperature": settings.TEMPERATURE,
+                    "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
+                    "openai_service_tier": settings.OPENAI_SERVICE_TIER,
+                }
+                if selected_model.startswith("gpt-5.1"):
+                    openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
+                    openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
+                model_settings = OpenAIChatModelSettings(**openai_settings)
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
             )
