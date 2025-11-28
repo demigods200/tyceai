@@ -156,8 +156,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - If you are not sure what style to apply, pick the most sensible style based on the context, and current document.
             - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
-            ## After Tool Response
+            ## Your response after the tool response completed
             - Provide a brief 1-3 sentence summary or explanation
+            - Write only markdown, do not output any HTML even though previous attachments and tool calls are in HTML, you still need to output markdown in assistant response.
             - DO NOT repeat or summarize the tool's HTML content because the user already sees it in the chat and editor
 
             # Detailed Tool Parameters and Rules:
