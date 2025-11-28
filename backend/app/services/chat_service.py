@@ -21,10 +21,9 @@ from sqlalchemy.orm import joinedload
 from app.agent.tools.search import search_tool
 from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
-from app.db.models import Chat, ChatMessage, KnowledgeBaseDocumentNew, Message, Prompt
+from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import UserMessage
-from app.models.knowledge_base_document import SearchKnowledgeBaseResponse
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.tools.knowledge_base import knowledge_base_tool
@@ -33,6 +32,7 @@ from app.utils.constants import (
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
     INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT,
+    TOOL_USE_INSTRUCTIONS,
     USER_INSTRUCTIONS,
 )
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
@@ -328,15 +328,17 @@ class ChatService:
         if toolset_choice:
             for toolset in toolset_choice:
                 if toolset == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
+                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
+                    tool_instructions += f"After you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation.\n"
                 elif toolset == "search":
                     tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
             tool_instructions += "Do NOT stop before making a tool call."
         else:
             # Empty list: user explicitly selected no tools
             tool_instructions = "You must not call any tools under any circumstances! Make sure to output markdown only, do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
-        user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
+        user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
 
         return user_contents
 
