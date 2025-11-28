@@ -33,6 +33,7 @@ from app.utils.constants import (
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
     INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT,
+    TOOL_USE_INSTRUCTIONS,
     USER_INSTRUCTIONS,
 )
 from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
@@ -336,7 +337,7 @@ class ChatService:
             # Empty list: user explicitly selected no tools
             tool_instructions = "You must not call any tools under any circumstances! Make sure to output markdown only, do not output any HTML even if I gave HTML as examples, you still need to output markdown."
 
-        user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
+        user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
 
         return user_contents
 

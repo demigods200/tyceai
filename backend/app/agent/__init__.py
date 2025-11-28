@@ -13,7 +13,14 @@ from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
-from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import (
+    ATTACHMENT,
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    TEMPLATE_DOCUMENT,
+    TOOL_USE_INSTRUCTIONS,
+    USER_INSTRUCTIONS,
+)
 
 # Determine if we're using Anthropic or OpenAI model
 is_anthropic = settings.MODEL.startswith("claude-") or settings.MODEL.startswith("anthropic:")
@@ -95,6 +102,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         <tool_selection_and_planning>
             - You have 2 tools: 'edit_document_tool' aka 'Generate' (for Generate/Edit actions) and 'search_tool' aka 'Search' (for Documents search).
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
+            - If user is asking to edit '{CURRENT_DOCUMENT}' in '{USER_INSTRUCTIONS}', but 'edit_document_tool' is disabled in '{TOOL_USE_INSTRUCTIONS}', suggest to user to enable "Generate" mode.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
             - When you anticipate needing multiple 'edit_document_tool' calls, start with a brief planning message that can include:
