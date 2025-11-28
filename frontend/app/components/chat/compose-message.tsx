@@ -92,14 +92,14 @@ type ModelOption = {
 }
 
 const AVAILABLE_MODELS: ModelOption[] = [
-  { id: "claude-sonnet-4-5-20250929", name: "Sonnet 4.5" },
-  { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
-  { id: "claude-opus-4-5-20251101", name: "Opus 4.5" },
+  // { id: "claude-sonnet-4-5-20250929", name: "Sonnet 4.5" },
+  // { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
+  // { id: "claude-opus-4-5-20251101", name: "Opus 4.5" },
   { id: "gpt-5.1-2025-11-13", name: "GPT-5.1" },
   { id: "gpt-4.1-2025-04-14", name: "GPT-4.1" },
 ]
 
-const DEFAULT_MODEL: ModelId = "claude-sonnet-4-5-20250929"
+const DEFAULT_MODEL: ModelId = "gpt-5.1-2025-11-13"
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
@@ -118,6 +118,7 @@ export default function ComposeMessage(props: Props) {
   const [picker, setPicker] = useState<"drive" | "knowledge-base" | "search-path" | undefined>(() =>
     searchParams.has("drive") ? "drive" : undefined,
   )
+  const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false)
 
   const { currentTab, autoApply, setAutoApply } = useWorkspaceStore((state) => state)
   const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
@@ -681,7 +682,7 @@ export default function ComposeMessage(props: Props) {
             document.getElementById("rich-compose")?.focus()
           }}
         />
-        <Popover>
+        <Popover open={isModelPopoverOpen} onOpenChange={setIsModelPopoverOpen}>
           <PopoverTrigger asChild>
             <Button
               size="icon"
@@ -695,7 +696,10 @@ export default function ComposeMessage(props: Props) {
               {AVAILABLE_MODELS.map((model: ModelOption) => (
                 <button
                   key={model.id}
-                  onClick={() => setSelectedModel(model.id)}
+                  onClick={() => {
+                    setSelectedModel(model.id)
+                    setIsModelPopoverOpen(false)
+                  }}
                   className={cn(
                     "flex items-center justify-between px-2 py-2 text-sm rounded-md hover:bg-neutral-100 transition-colors text-left",
                     selectedModel === model.id && "bg-neutral-100",

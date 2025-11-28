@@ -1,5 +1,6 @@
 from datetime import datetime
 from textwrap import dedent
+from typing import Any
 
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
@@ -23,18 +24,21 @@ if is_anthropic:
         parallel_tool_calls=False,
         temperature=settings.TEMPERATURE,
         anthropic_cache_instructions=True,
-        anthropic_cache_tool_definitions="1h",  # 5m or 1h TTL options
+        anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
         anthropic_cache_messages=True,
     )
 else:
     model = OpenAIChatModel(settings.MODEL)
-    model_settings = OpenAIChatModelSettings(
-        parallel_tool_calls=False,
-        temperature=settings.TEMPERATURE,
-        seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-        openai_service_tier=settings.OPENAI_SERVICE_TIER,
-        openai_reasoning_effort=settings.REASONING_EFFORT,
-    )
+    openai_settings: dict[str, Any] = {
+        "parallel_tool_calls": False,
+        "temperature": settings.TEMPERATURE,
+        "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
+        "openai_service_tier": settings.OPENAI_SERVICE_TIER,
+    }
+    if settings.MODEL.startswith("gpt-5.1"):
+        openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
+        openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
+    model_settings = OpenAIChatModelSettings(**openai_settings)
 
 agent = Agent(
     model,
@@ -156,8 +160,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - If you are not sure what style to apply, pick the most sensible style based on the context, and current document.
             - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
-            ## After Tool Response
+            ## Your response after the tool response completed
             - Provide a brief 1-3 sentence summary or explanation
+            - Write only markdown, do not output any HTML even though previous attachments and tool calls are in HTML, you still need to output markdown in assistant response.
             - DO NOT repeat or summarize the tool's HTML content because the user already sees it in the chat and editor
 
             # Detailed Tool Parameters and Rules:
