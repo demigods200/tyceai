@@ -17,6 +17,7 @@ logger = getLogger(__name__)
 
 content_prompt = """
             HTML content to insert or replace with. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
+            - DO NOT output any Markdown anywhere, only HTML!
             - Must be valid HTML following all content generation rules:
 
             # Supported HTML Tags and Attributes for generation

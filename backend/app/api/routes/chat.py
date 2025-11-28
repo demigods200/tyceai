@@ -23,7 +23,6 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
-from pydantic_ai.providers.anthropic import AnthropicProvider
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
@@ -263,7 +262,7 @@ async def send_message(
             is_anthropic = selected_model.startswith("claude-") or selected_model.startswith("anthropic:")
 
             if is_anthropic:
-                model = AnthropicModel(selected_model, provider=AnthropicProvider(http_client=client))
+                model = AnthropicModel(selected_model)
                 model_settings = AnthropicModelSettings(
                     temperature=settings.TEMPERATURE,
                     anthropic_cache_instructions=True,
@@ -352,21 +351,21 @@ async def send_message(
                                             allow_partial="trailing-strings",
                                         )
 
-                                    if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
-                                        # Modifying edit tool arguments here
-                                        # adding document related details that doesn't need to be LLM-generated
-                                        html_doc = None
-                                        if document_context is not None:
-                                            html_doc = html.fromstring(document_context)
-                                        edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
-                                        for edit in edits:  # pyright: ignore[reportAny]
-                                            node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
-                                            if node_id and html_doc is not None:
-                                                try:
-                                                    node = html_doc.get_element_by_id(node_id)
-                                                    edit["content_to_remove"] = etree.tostring(node).decode().strip()
-                                                except KeyError:
-                                                    pass
+                                    # if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                    #     # Modifying edit tool arguments here
+                                    #     # adding document related details that doesn't need to be LLM-generated
+                                    #     html_doc = None
+                                    #     if document_context is not None:
+                                    #         html_doc = html.fromstring(document_context)
+                                    #     edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                    #     for edit in edits:  # pyright: ignore[reportAny]
+                                    #         node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
+                                    #         if node_id and html_doc is not None:
+                                    #             try:
+                                    #                 node = html_doc.get_element_by_id(node_id)
+                                    #                 edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                    #             except KeyError:
+                                    #                 pass
 
                                 message_json = to_jsonable_dict(message)
                                 patch = CustomJsonPatch.from_diff(last_message, message_json)
