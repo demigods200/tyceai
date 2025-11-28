@@ -10,7 +10,7 @@ from app.agent.context import Dependencies
 from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.remove_old_context import remove_old_document_context
 from app.agent.tools import search_toolset
-from app.agent.toolsets.document import document_toolset
+from app.agent.toolsets.document import document_toolset, edit_document_tool
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import (
@@ -95,14 +95,13 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             understand. If the response is too big try to make it readable by using lists, bullet points and
             paragraphs.
             - NEVER output JSON, HTML, CSS, or code in chat messages. UNDER NO CIRCUMSTANCES you can output JSON, HTML, CSS, or code in chat messages for any reason. These can only appear in tool calls.
-            - DO NOT mention document structure, Node IDs, or HTML tags in chat. Refer to content by its actual text. These can only appear in tool calls.
+            - NEVER mention Node IDs or HTML tags in anywhere in your responses! Node IDs and HTML tags can ONLY appear in tool calls! Instead refer to content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section").
             - DO NOT use emojis.
         </formatting_rules>
 
         <tool_selection_and_planning>
             - You have 2 tools: 'edit_document_tool' aka 'Generate' (for Generate/Edit actions) and 'search_tool' aka 'Search' (for Documents search).
             - If '{USER_INSTRUCTIONS}' cannot be addressed with available tools, clearly state this and suggest alternatives. Do not switch tools on your own.
-            - If user is asking to edit '{CURRENT_DOCUMENT}' in '{USER_INSTRUCTIONS}', but 'edit_document_tool' is disabled in '{TOOL_USE_INSTRUCTIONS}', suggest to user to enable "Generate" mode.
 
             ## Planning Before Tool Calls for 'edit_document_tool'
             - When you anticipate needing multiple 'edit_document_tool' calls, start with a brief planning message that can include:

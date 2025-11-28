@@ -90,14 +90,6 @@ class Edit(BaseModel):
     content: str = Field(default="", description=content_prompt)
 
 
-def _validate_and_get_element(doc: html.HtmlElement, node_id: str) -> html.HtmlElement:
-    try:
-        return doc.get_element_by_id(node_id)
-    except KeyError:
-        logger.error(f"Invalid node_id: {node_id}. Use node_id from latest {CURRENT_DOCUMENT}")
-        raise ModelRetry(f"Invalid node_id: {node_id}. Use node_id from latest {CURRENT_DOCUMENT}")
-
-
 def _parse_and_add_ids(content: str) -> html.HtmlElement:
     """Parse HTML content and add unique IDs to editable elements."""
     new_element = html.fromstring(content)
@@ -132,7 +124,10 @@ tool_prompt = f"""
         document_id (str | None): The ID of the document to edit, in UUID format.
         document_path (str | None): The path of the document to edit, in string format.
         edits (list[Edit]):
-            List of Edit objects to apply to the document. Each Edit has:
+            List of Edit objects to apply to the {CURRENT_DOCUMENT}.
+            - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document. Therefore, avoid conflicting edits with respect to each other: if you replace or delete a parent node in edit #1, do NOT edit the children nodes in subsequent edits as they were already removed.
+
+            Each Edit has:
             - operation (str): Type of operation - "insert_after", "replace", or "delete"
             - node_id (str): Single node ID to operate on from the latest {CURRENT_DOCUMENT}
             - content (str): HTML content to insert or replace (not needed for delete operations)
@@ -185,7 +180,12 @@ def edit_document_tool(
     processed_edits = []
 
     for edit in edits:
-        element = _validate_and_get_element(doc, edit.node_id)
+        try:
+            element = doc.get_element_by_id(edit.node_id)
+        except KeyError:
+            # We skip when node not found. Node could have been: 1) removed by previous edit, 2) wrongly predicted, etc...
+            logger.warning(f"Node {edit.node_id} not found. Skipping.")
+            continue
 
         edit_result = {
             "operation": edit.operation,
