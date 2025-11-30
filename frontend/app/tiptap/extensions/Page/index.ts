@@ -44,13 +44,25 @@ const Page = Node.create({
     return {
       pageHeight: {
         default: 29.7,
+        parseHTML: (element) => element.dataset.pageHeight && parseFloat(element.dataset.pageHeight),
+        renderHTML: ({ pageHeight }) => {
+          return {
+            "data-page-height": pageHeight,
+          }
+        },
       },
       pageWidth: {
         default: 21,
+        parseHTML: (element) => element.dataset.pageWidth && parseFloat(element.dataset.pageWidth),
+        renderHTML: ({ pageWidth }) => {
+          return {
+            "data-page-width": pageWidth,
+          }
+        },
       },
       marginTop: {
         default: 2.54,
-        parseHTML: (element) => element.getAttribute("data-margin-top"),
+        parseHTML: (element) => element.dataset.marginTop && parseFloat(element.dataset.marginTop),
         renderHTML: (attributes) => {
           return {
             "data-margin-top": cmToPixels(attributes.marginTop),
@@ -59,7 +71,7 @@ const Page = Node.create({
       },
       marginBottom: {
         default: 2.54,
-        parseHTML: (element) => element.getAttribute("data-margin-bottom"),
+        parseHTML: (element) => element.dataset.marginBottom && parseFloat(element.dataset.marginBottom),
         renderHTML: (attributes) => {
           return {
             "data-margin-bottom": cmToPixels(attributes.marginBottom),
@@ -68,7 +80,7 @@ const Page = Node.create({
       },
       marginLeft: {
         default: 2.54,
-        parseHTML: (element) => element.getAttribute("data-margin-left"),
+        parseHTML: (element) => element.dataset.marginLeft && parseFloat(element.dataset.marginLeft),
         renderHTML: (attributes) => {
           return {
             "data-margin-left": cmToPixels(attributes.marginLeft),
@@ -77,7 +89,7 @@ const Page = Node.create({
       },
       marginRight: {
         default: 2.54,
-        parseHTML: (element) => element.getAttribute("data-margin-right"),
+        parseHTML: (element) => element.dataset.marginRight && parseFloat(element.dataset.marginRight),
         renderHTML: (attributes) => {
           return {
             "data-margin-right": cmToPixels(attributes.marginRight),

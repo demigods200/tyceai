@@ -31,12 +31,9 @@ const ExtendedList = Extension.create({
         types: ["orderedList", "bulletList"],
         attributes: {
           start: {
-            default: 0,
+            default: 1,
             parseHTML: (element) => {
-              if (element instanceof HTMLOListElement) {
-                return element.start
-              }
-              return null
+              return (element as HTMLOListElement)?.start || 1
             },
             renderHTML: (attributes) => {
               if (!attributes.start) {

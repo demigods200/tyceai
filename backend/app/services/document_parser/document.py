@@ -929,7 +929,7 @@ class r(WordNSElement):
                 if isinstance(child, br):
                     content.append(HardBreak())
                 if isinstance(child, tab):
-                    content.append(Tab(marks=list(marks)))
+                    content.append(Tab())
                 if isinstance(child, drawing):
                     if image := child.to_tiptap(context):
                         content.append(image)

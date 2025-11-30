@@ -36,7 +36,7 @@ function parseIndent(marginLeft: string, paddingLeft: string) {
     }
   }
 
-  const paddingMatch = paddingLeft.match(/calc\(-0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
+  const paddingMatch = paddingLeft?.match(/calc\(-0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
   if (paddingMatch) {
     indents.paddingLeft = parseFloat(paddingMatch.at(1)!)
     if (paddingMatch.at(2) === "px") {
