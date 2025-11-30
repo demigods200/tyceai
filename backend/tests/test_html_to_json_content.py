@@ -31,7 +31,7 @@ def run_backend(data: str):
 
 
 @pytest.mark.parametrize("file", [file for file in docx_files])
-def test_parity(file: Path):
+def test_backend_html_to_tiptap_json_content(file: Path):
     try:
         parser = DocumentParser(BytesIO(file.read_bytes()), config=DocumentParserConfig(upload_images=False))
         doc = parser.parse()
