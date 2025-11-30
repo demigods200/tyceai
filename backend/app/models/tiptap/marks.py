@@ -3,6 +3,7 @@ from typing import Annotated, Any, Final, Literal, override
 from lxml import etree
 from lxml.builder import E
 from lxml.etree import _Element  # pyright: ignore[reportPrivateUsage]
+from lxml.html.builder import DEL
 from pydantic import AfterValidator, BeforeValidator, Field
 
 from app.utils.pydantic import CustomModel, empty_to_none, normalize_number
@@ -213,7 +214,7 @@ class Insertion(CustomModel):
     attrs: Attrs
 
     def get_html(self, text: str | _Element):
-        return E.INS(text)
+        return E.ins(text)
 
     def get_markdown(self, text: str):
         return f"*{text}*"
@@ -230,7 +231,7 @@ class Deletion(CustomModel):
     attrs: Attrs
 
     def get_html(self, text: str | _Element):
-        return E.DEL(text)
+        return DEL(text)
 
     def get_markdown(self, text: str):
         return f"~~{text}~~"
