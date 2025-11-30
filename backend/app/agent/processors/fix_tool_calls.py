@@ -8,9 +8,11 @@ logger = getLogger(__name__)
 async def fix_tool_calls(messages: list[ModelMessage]):
     logger.warning("Running history processor")
     messages = list(messages)
-    for i in range(1, len(messages)):
+    for i in range(len(messages) - 1, 0, -1):
         message = messages[i]
         prev_message = messages[i - 1]
+        if not prev_message.parts or not message.parts:
+            continue
         prev_part = prev_message.parts[-1]
         if prev_part.part_kind != "tool-call":
             continue
