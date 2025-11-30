@@ -151,8 +151,12 @@
       }
     }
 
-    table tr:not(:is(:first-child, :last-child)) :is(td, th) {
+    table tr :is(td, th) {
       border-block: var(--border-inside-h);
+    }
+
+    table :is(td, th) {
+      border-inline: var(--border-inside-v);
     }
 
     table tr:is(:first-child) :is(td, th) {
@@ -169,10 +173,6 @@
 
     table :is(td, th):last-child {
       border-right: var(--border-right);
-    }
-
-    table :is(td, th):not(:is(:first-child, :last-child)) {
-      border-inline: var(--border-inside-v);
     }
 
     .tableWrapper {
