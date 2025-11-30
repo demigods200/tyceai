@@ -1,4 +1,3 @@
-import base64
 import zipfile
 from logging import getLogger
 from typing import IO

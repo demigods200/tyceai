@@ -2,20 +2,28 @@ import type { Attribute, Editor } from "@tiptap/core"
 import { cellAround, CellSelection } from "@tiptap/pm/tables"
 
 import { convertCSSUnits, parseColor } from "@/lib/docx/utils"
+import { kebabize } from "@/lib/utils"
 
 const BORDER_PROPS = ["Width", "Style", "Color"] as const
 
 export function parseBorderProp(
   element: HTMLElement,
-  side: "Top" | "Bottom" | "Left" | "Right",
+  side: "Top" | "Bottom" | "Left" | "Right" | "InsideH" | "InsideV",
   prop: (typeof BORDER_PROPS)[number],
+  isTable = false,
 ) {
-  let value: string | undefined = element.style[`border${side}${prop}`]
-  if (!value) {
-    value = element.style[`border${side}`]?.split(" ").at(BORDER_PROPS.indexOf(prop))
-  }
-  if (!value) {
-    value = element.style.borderColor
+  let value: string | undefined = undefined
+  if (isTable || side === "InsideH" || side === "InsideV") {
+    const cssVarName = `--border-${kebabize(side)}`
+    value = element.style.getPropertyValue(cssVarName)?.split(" ").at(BORDER_PROPS.indexOf(prop)) ?? undefined
+  } else {
+    value = element.style[`border${side}${prop}`]
+    if (!value) {
+      value = element.style[`border${side}`]?.split(" ").at(BORDER_PROPS.indexOf(prop))
+    }
+    if (!value) {
+      value = element.style[`border${prop}`]
+    }
   }
   if (!value) {
     value = element.style.border?.split(" ").at(BORDER_PROPS.indexOf(prop))
@@ -31,7 +39,10 @@ export function parseBorderProp(
   }
 }
 
-export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attribute {
+export function makeBorderAttr(
+  side: "Top" | "Right" | "Bottom" | "Left" | "InsideH" | "InsideV",
+  isTable = false,
+): Attribute {
   return {
     default: {
       width: 1,
@@ -39,9 +50,9 @@ export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attri
       color: "#000000",
     },
     parseHTML(element: HTMLElement) {
-      const width = parseBorderProp(element, side, "Width")
-      const style = parseBorderProp(element, side, "Style")
-      const color = parseBorderProp(element, side, "Color")
+      const width = parseBorderProp(element, side, "Width", isTable)
+      const style = parseBorderProp(element, side, "Style", isTable)
+      const color = parseBorderProp(element, side, "Color", isTable)
       if (!width && !style && !color) {
         return null
       }
@@ -54,17 +65,22 @@ export function makeBorderAttr(side: "Top" | "Right" | "Bottom" | "Left"): Attri
     },
     renderHTML(attrs) {
       const border = attrs[`border${side}`]
-      if (!border) return null
+      if (!border) {
+        return null
+      }
+      const prop = isTable ? `--border-${kebabize(side)}` : `border-${side.toLowerCase()}`
 
       let { width, style, color } = border
       if (style === "none" || width === 0) {
-        return null
+        return {
+          style: `${prop}: none`,
+        }
       }
       if (color === "auto") {
         color = "#000000"
       }
       return {
-        style: `border-${side.toLowerCase()}: ${width}pt ${style} ${color}`,
+        style: `${prop}: ${width}pt ${style} ${color}`,
       }
     },
   }

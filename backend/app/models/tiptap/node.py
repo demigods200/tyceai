@@ -425,13 +425,14 @@ class TableRow(CustomModel):
 
 
 class TableAttrs(CustomModel):
-    class TableBorders(Borders):
-        inside_horizontal: Border | None = None
-        inside_vertical: Border | None = None
-
     id: str | None = Field(default_factory=lambda: generate(size=8))
     leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    borders: TableBorders | None = None
+    borderTop: Border | None = Field(default=None)
+    borderBottom: Border | None = Field(default=None)
+    borderLeft: Border | None = Field(default=None)
+    borderRight: Border | None = Field(default=None)
+    borderInsideH: Border | None = Field(default=None)
+    borderInsideV: Border | None = Field(default=None)
 
 
 class Table(CustomModel):
