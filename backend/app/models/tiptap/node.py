@@ -696,6 +696,7 @@ class Heading(CustomModel):
         for content in new_content:
             if content.type == "text":
                 content.text = content.text.strip()
+                content.cleanup()
 
         # and remove empty text nodes (because prosemirror does that)
         self.content = list(filter(lambda x: x.type != "text" or x.text, new_content))
