@@ -5,12 +5,12 @@ from typing import Annotated, Any, Literal, TypeGuard, cast, override
 from lxml import etree
 from lxml.builder import E
 from lxml.etree import _Element  # pyright: ignore[reportPrivateUsage]
+from lxml.html.builder import CLASS
 from nanoid import generate
-from pydantic import BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
 from app.models.tiptap.marks import Marks, TextStyle
-from app.services.document_parser.units import cm_to_pixels
-from app.utils.pydantic import CustomModel, empty_to_none
+from app.utils.pydantic import CustomModel, empty_to_none, normalize_number
 
 logger = getLogger(__name__)
 
@@ -29,7 +29,7 @@ class Border(CustomModel):
     color: str = "#000000"
 
     def get_html(self):
-        return f"{self.width}pt solid {self.color}"
+        return f"{self.width}pt {self.style} {self.color}"
 
 
 class Borders(CustomModel):
@@ -41,14 +41,38 @@ class Borders(CustomModel):
 
 class BlockStyleAttrs(TextStyle.Attrs):
     id: str = Field(default_factory=lambda: generate(size=8))
-    leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    rightIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    firstLineIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    beforeSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    afterSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    lineSpacing: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=1)
+    leftIndent: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    rightIndent: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    firstLineIndent: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    beforeSpacing: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    afterSpacing: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    lineSpacing: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=1)
     textAlign: Literal["left", "right", "center", "justify"] | None = Field(default="left")
-    columnCount: Annotated[int | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    # columnCount: Annotated[int | None, BeforeValidator(empty_to_none)] = Field(default=None)
 
     @override
     def get_css(self):
@@ -71,8 +95,8 @@ class BlockStyleAttrs(TextStyle.Attrs):
             styles.append(f"margin-left: {self.leftIndent}pt")
         if self.rightIndent:
             styles.append(f"margin-right: {self.rightIndent}pt")
-        if self.columnCount:
-            styles.append(f"column-count: {self.columnCount}")
+        # if self.columnCount:
+        #     styles.append(f"column-count: {self.columnCount}")
 
         return "; ".join(styles)
 
@@ -85,7 +109,7 @@ class PromptField(CustomModel):
     type: Literal["promptField"] = Field(default="promptField")
     attrs: Attrs
     # allow extra keys so that we can assign any node fields to prompt field
-    model_config = ConfigDict(extra="allow")
+    model_config = {"extra": "allow"}
 
     def replace_node(self, json_str: str):
         """Override all the attributes in order to replace the node"""
@@ -129,37 +153,39 @@ class HardBreak(CustomModel):
 class Text(CustomModel):
     type: Literal["text"] = Field(default="text")
     text: str = Field()
-    marks: list[Annotated[Marks, Field(discriminator="type")]] = Field([])
+    marks: list[Annotated[Marks, Field(discriminator="type")]] = Field(default=[], exclude_if=lambda v: not v)
 
     def get_markdown(self):
         if not self.marks:
             return self.text
-        self.marks.sort(key=lambda x: x._priority)
+        self.marks.sort(key=lambda x: x._priority)  # pyright: ignore[reportPrivateUsage]
         return reduce(lambda x, y: y.get_markdown(x), self.marks, self.text.strip()) + " "
 
     def get_html(self) -> _Element | str:
         if not self.marks:
             return self.text
-        self.marks.sort(key=lambda x: x._priority)
+        self.marks.sort(key=lambda x: -x._priority)  # pyright: ignore[reportPrivateUsage]
         return reduce(lambda x, y: y.get_html(x), self.marks, self.text.strip())
 
 
 class Tab(CustomModel):
     type: Literal["tab"] = Field(default="tab")
-    marks: list[Annotated[Marks, Field(discriminator="type")]] = Field(default=[])
+    # marks: list[Annotated[Marks, Field(discriminator="type")]] = Field(default=[])
 
     def get_markdown(self):
         return ""
 
     def get_html(self):
-        return E.span(E.CLASS("tab-span"))
+        return E.span(CLASS("tab-span"))
 
 
 class Paragraph(CustomModel):
     type: Literal["paragraph"] = Field(default="paragraph")
     attrs: BlockStyleAttrs = Field(default=BlockStyleAttrs())
 
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(
+        default=[], exclude_if=lambda v: not v
+    )
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
@@ -173,7 +199,7 @@ class Paragraph(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        attribs = {}
+        attribs: dict[str, str] = {}
         if with_id and self.attrs.id:
             attribs["id"] = self.attrs.id
         if css := self.attrs.get_css():
@@ -195,12 +221,86 @@ class Paragraph(CustomModel):
             if not text_style.attrs.model_dump(exclude_none=True):
                 inline.marks = list(filter(lambda x: x.type != "textStyle", inline.marks))
 
+        # merge subsequent text nodes with same marks
+        new_content: list[Inline | PromptField] = []
+        if self.content:
+            new_content.append(self.content[0])
+        for i in range(1, len(self.content)):
+            inline = self.content[i]
+            if inline.type != "text":
+                new_content.append(inline)
+                continue
+            prev_inline = new_content[-1]
+            if prev_inline.type != "text":
+                new_content.append(inline)
+                continue
+            if prev_inline.marks == inline.marks:
+                prev_inline.text += inline.text
+            else:
+                new_content.append(inline)
+
+        # and strip whitespace (because prosemirror does that)
+        for content in new_content:
+            if content.type == "text":
+                content.text = content.text.strip()
+
+        # and remove empty text nodes (because prosemirror does that)
+        self.content = list(filter(lambda x: x.type != "text" or x.text, new_content))
+        self.attrs = BlockStyleAttrs.model_validate(self.attrs.model_dump(exclude_none=True))
+
 
 class ListItem(CustomModel):
-    class Attrs(BlockStyleAttrs):
+    class Attrs(CustomModel):
+        id: str = Field(default_factory=lambda: generate(size=8))
+        rightIndent: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=None, exclude=True)
         absoluteLeftIndent: float | int | None = Field(default=None)
-        absoluteRightIndent: float | int | None = Field(default=None)
         absoluteFirstLineIndent: float | int | None = Field(default=None)
+        firstLineIndent: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=None)
+        leftIndent: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=None)
+        beforeSpacing: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=None)
+        lineSpacing: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=1)
+        afterSpacing: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=None)
+
+        def get_css(self):
+            styles: list[str] = []
+            if self.beforeSpacing:
+                styles.append(f"margin-top: {self.beforeSpacing}pt")
+            if self.afterSpacing:
+                styles.append(f"margin-bottom: {self.afterSpacing}pt")
+            if self.firstLineIndent:
+                styles.append(f"text-indent: {self.firstLineIndent}pt")
+            if self.leftIndent:
+                styles.append(f"margin-left: {self.leftIndent}pt")
+            if self.rightIndent:
+                styles.append(f"margin-right: {self.rightIndent}pt")
+            if self.lineSpacing:
+                html_value = self.lineSpacing + self.lineSpacing * 0.2
+                styles.append(f"line-height: {html_value}")
+            return "; ".join(styles)
 
     type: Literal["listItem"] = Field(default="listItem")
     attrs: Attrs = Field(default=Attrs())
@@ -220,7 +320,9 @@ class ListItem(CustomModel):
         )
 
     def get_html(self, with_id: bool = True):
-        attribs = {}
+        attribs: dict[str, str] = {}
+        if self.attrs.id:
+            attribs["id"] = self.attrs.id
         if css := self.attrs.get_css():
             attribs["style"] = css
 
@@ -241,6 +343,10 @@ class ListItem(CustomModel):
                 node.attrs.rightIndent = self.attrs.rightIndent
 
     def cleanup(self):
+        # this is only useful for `normalize_indentation` after that we can set it to 0.
+        # because editor will calculate it's own absolute indent values with indentation plugin
+        self.attrs.absoluteFirstLineIndent = 0
+        self.attrs.absoluteLeftIndent = 0
         for block in self.content:
             block.cleanup()
 
@@ -320,29 +426,46 @@ class TableCellAttrs(CustomModel):
     rowspan: int = Field(default=1)
 
     colwidth: list[int] | None = Field(default=None)
-    verticalAlign: Literal["top", "middle", "bottom"] | None = Field(default=None)
+    verticalAlign: Literal["top", "middle", "bottom"] | None = Field(default="top")
 
     background: str | None = Field(default=None)
     color: str | None = Field(default=None)
 
-    marginTop: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    marginBottom: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    marginLeft: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    marginRight: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+    marginTop: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    marginBottom: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    marginLeft: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
+    marginRight: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=0)
 
-    borderTop: Border | None = Field(default=None)
-    borderBottom: Border | None = Field(default=None)
-    borderLeft: Border | None = Field(default=None)
-    borderRight: Border | None = Field(default=None)
+    borderTop: Border | None = Field(default=Border())
+    borderBottom: Border | None = Field(default=Border())
+    borderLeft: Border | None = Field(default=Border())
+    borderRight: Border | None = Field(default=Border())
 
     def get_css(self):
         styles: list[str] = []
         if self.background:
-            styles.append(f"background: {self.background}")
+            styles.append(f"background-color: {self.background}")
         if self.color:
             styles.append(f"color: {self.color}")
         if self.verticalAlign:
             styles.append(f"vertical-align: {self.verticalAlign}")
+
         if self.borderTop:
             styles.append(f"border-top: {self.borderTop.get_html()}")
         if self.borderBottom:
@@ -376,20 +499,21 @@ class TableHeader(CustomModel):
     def get_markdown(self):
         return "".join(map(lambda x: etree.tostring(x.get_html()).decode(), self.content))
 
-    def get_html(self, with_id: bool = True):
-        attribs = {}
+    def get_html(self, with_id: bool = True) -> _Element:
+        attribs: dict[str, str] = {}
         if css := self.attrs.get_css():
             attribs["style"] = "; ".join(css)
         if colwidth := self.attrs.colwidth:
             attribs["colwidth"] = ",".join(map(str, colwidth))
         if self.attrs.rowspan:
-            attribs["rowspan"] = self.attrs.rowspan
+            attribs["rowspan"] = str(self.attrs.rowspan)
         if self.attrs.colspan:
-            attribs["colspan"] = self.attrs.colspan
+            attribs["colspan"] = str(self.attrs.colspan)
 
         return E.th(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
+        self.attrs = TableCellAttrs.model_validate(self.attrs.model_dump(exclude_none=True))
         for block in self.content:
             block.cleanup()
 
@@ -408,26 +532,32 @@ class TableCell(CustomModel):
         return "".join(map(lambda x: etree.tostring(x.get_html()).decode(), self.content))
 
     def get_html(self, with_id: bool = True) -> _Element:
-        attribs = {}
+        attribs: dict[str, str] = {}
         if css := self.attrs.get_css():
             attribs["style"] = "; ".join(css)
         if colwidth := self.attrs.colwidth:
             attribs["colwidth"] = ",".join(map(str, colwidth))
         if self.attrs.rowspan:
-            attribs["rowspan"] = self.attrs.rowspan
+            attribs["rowspan"] = str(self.attrs.rowspan)
         if self.attrs.colspan:
-            attribs["colspan"] = self.attrs.colspan
+            attribs["colspan"] = str(self.attrs.colspan)
 
         return E.td(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
+        self.attrs = TableCellAttrs.model_validate(self.attrs.model_dump(exclude_none=True))
         for block in self.content:
             block.cleanup()
 
 
 class TableRow(CustomModel):
     class Attrs(CustomModel):
-        height: int | float | None = Field(default=None)
+        id: str | None = Field(default_factory=lambda: generate(size=8))
+        height: Annotated[
+            int | float | None,
+            BeforeValidator(empty_to_none),
+            AfterValidator(normalize_number),
+        ] = Field(default=None)
 
         def get_css(self):
             styles: list[str] = []
@@ -443,9 +573,11 @@ class TableRow(CustomModel):
         return "| " + " | ".join(map(lambda x: x.get_markdown(), self.content)) + " |"
 
     def get_html(self, with_id: bool = True):
-        attribs = {}
+        attribs: dict[str, str] = {}
         if css := self.attrs.get_css():
-            attribs["style"] = "; ".join(css)
+            attribs["style"] = css
+        if self.attrs.id:
+            attribs["id"] = self.attrs.id
 
         return E.tr(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
@@ -460,8 +592,12 @@ class TableAttrs(CustomModel):
         inside_vertical: Border | None = None
 
     id: str | None = Field(default_factory=lambda: generate(size=8))
-    leftIndent: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
-    borders: TableBorders | None = None
+    leftIndent: Annotated[
+        int | float | None,
+        BeforeValidator(empty_to_none),
+        AfterValidator(normalize_number),
+    ] = Field(default=10)
+    borders: TableBorders | None = Field(default=None, exclude=True)
 
 
 class Table(CustomModel):
@@ -481,7 +617,7 @@ class Table(CustomModel):
         return "\n".join(markdown)
 
     def get_html(self, with_id: bool = True):
-        attribs = {}
+        attribs: dict[str, str] = {}
         if with_id and self.attrs.id:
             attribs["id"] = self.attrs.id
         if self.attrs.leftIndent:
@@ -499,7 +635,9 @@ class Heading(CustomModel):
 
     type: Literal["heading"] = Field(default="heading")
     attrs: Attrs = Field(default=Attrs(level=1))
-    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(default=[])
+    content: list[Annotated["Inline | PromptField", Field(discriminator="type")]] = Field(
+        default=[], exclude_if=lambda v: not v
+    )
 
     def get_prompt_fields(self):
         return list(filter(is_prompt_field, self.content))
@@ -514,12 +652,12 @@ class Heading(CustomModel):
 
     def get_html(self, with_id: bool = True):
         headings = [E.h1, E.h2, E.h3, E.h4, E.h5, E.h6]
-        attribs = {}
+        attribs: dict[str, str] = {}
         if with_id and self.attrs.id:
             attribs["id"] = self.attrs.id
         if css := self.attrs.get_css():
             attribs["style"] = css
-        return headings[self.attrs.level](*map(lambda x: x.get_html(), self.content), **attribs)
+        return headings[self.attrs.level - 1](*map(lambda x: x.get_html(), self.content), **attribs)
 
     def cleanup(self):
         for inline in self.content:
@@ -532,6 +670,33 @@ class Heading(CustomModel):
                     setattr(text_style.attrs, key, None)
             if not text_style.attrs.model_dump(exclude_none=True):
                 inline.marks = list(filter(lambda x: x.type != "textStyle", inline.marks))
+
+        # merge consequent text nodes with same marks
+        new_content: list[Inline | PromptField] = []
+        if self.content:
+            new_content.append(self.content[0])
+        for i in range(1, len(self.content)):
+            inline = self.content[i]
+            if inline.type != "text":
+                new_content.append(inline)
+                continue
+            prev_inline = new_content[-1]
+            if prev_inline.type != "text":
+                new_content.append(inline)
+                continue
+            if prev_inline.marks == inline.marks:
+                prev_inline.text += inline.text
+            else:
+                new_content.append(inline)
+
+        # and strip whitespace (because prosemirror does that)
+        for content in new_content:
+            if content.type == "text":
+                content.text = content.text.strip()
+
+        # and remove empty text nodes (because prosemirror does that)
+        self.content = list(filter(lambda x: x.type != "text" or x.text, new_content))
+        self.attrs = self.Attrs.model_validate(self.attrs.model_dump(exclude_none=True))
 
 
 class BlockquoteAttrs(CustomModel):
@@ -549,14 +714,14 @@ class Blockquote(CustomModel):
         prompt_fields: list[PromptField] = []
         return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
 
-    def get_markdown(self):
+    def get_markdown(self) -> str:
         return "\n".join(map(lambda x: "> " + x.get_markdown(), self.content))
 
-    def get_html(self, with_id: bool = True):
-        attribs = {}
+    def get_html(self, with_id: bool = True) -> _Element:
+        attribs: dict[str, str] = {}
         if with_id and self.attrs.id:
             attribs["id"] = self.attrs.id
-        return E.blockquote(*map(lambda x: x.get_html(), self.content), **attribs)
+        return E.blockquote(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
         for block in self.content:
@@ -598,7 +763,7 @@ class Image(CustomModel):
     def get_markdown(self):
         return f'![{self.attrs.alt}](# "{self.attrs.title}")'
 
-    def get_html(self, with_id: bool = True):
+    def get_html(self, _with_id: bool = True):
         return E.img(**self.attrs.get_html())
 
     def cleanup(self):
@@ -611,7 +776,7 @@ class HorizontalRule(CustomModel):
     def get_markdown(self):
         return "---"
 
-    def get_html(self, with_id: bool = True):
+    def get_html(self, _with_id: bool = True):
         return E.hr()
 
     def cleanup(self):
@@ -629,12 +794,12 @@ class Page(CustomModel):
 
         def get_html(self):
             return {
-                "pageHeight": str(self.pageHeight),
-                "pageWidth": str(self.pageWidth),
-                "data-margin-top": str(cm_to_pixels(self.marginTop)),
-                "data-margin-bottom": str(cm_to_pixels(self.marginBottom)),
-                "data-margin-left": str(cm_to_pixels(self.marginLeft)),
-                "data-margin-right": str(cm_to_pixels(self.marginRight)),
+                "data-page-height": str(self.pageHeight),
+                "data-page-width": str(self.pageWidth),
+                "data-margin-top": str(self.marginTop),
+                "data-margin-bottom": str(self.marginBottom),
+                "data-margin-left": str(self.marginLeft),
+                "data-margin-right": str(self.marginRight),
             }
 
     type: Literal["page"] = Field(default="page")
@@ -650,7 +815,7 @@ class Page(CustomModel):
         return "\n".join(map(lambda x: x.get_markdown(), self.content))
 
     def get_html(self, with_id: bool = True):
-        return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
+        return E.section(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
 
     def normalize_indentation(self):
         for node in self.content:

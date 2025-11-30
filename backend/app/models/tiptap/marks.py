@@ -2,10 +2,10 @@ from typing import Annotated, Any, Final, Literal, override
 
 from lxml import etree
 from lxml.builder import E
-from lxml.etree import _Element
-from pydantic import BeforeValidator, Field
+from lxml.etree import _Element  # pyright: ignore[reportPrivateUsage]
+from pydantic import AfterValidator, BeforeValidator, Field
 
-from app.utils.pydantic import CustomModel, empty_to_none
+from app.utils.pydantic import CustomModel, empty_to_none, normalize_number
 
 
 class Bold(CustomModel):
@@ -155,7 +155,7 @@ class Link(CustomModel):
         return f"({text})[{self.attrs.href}]"
 
     def get_html(self, text: str | _Element):
-        return E.a(text, href=self.attrs.href, target=self.attrs.href)
+        return E.a(text, href=self.attrs.href, target=self.attrs.target)
 
     @override
     def __hash__(self):
@@ -167,7 +167,9 @@ class TextStyle(CustomModel):
     class Attrs(CustomModel):
         color: str | None = Field(default=None, description="hex code of color")
         fontFamily: str | None = Field(default=None)
-        fontSize: Annotated[int | float | None, BeforeValidator(empty_to_none)] = Field(default=None)
+        fontSize: Annotated[int | float | None, BeforeValidator(empty_to_none), AfterValidator(normalize_number)] = (
+            Field(default=None)
+        )
 
         def get_css(self):
             styles: list[str] = []
@@ -189,7 +191,7 @@ class TextStyle(CustomModel):
         return text
 
     def get_html(self, text: str | _Element):
-        attribs = {}
+        attribs: dict[str, str] = {}
         if style := self.attrs.get_css():
             attribs["style"] = style
         return E.span(text, **attribs)

@@ -1,5 +1,6 @@
 import base64
 import zipfile
+from dataclasses import dataclass
 from logging import getLogger
 from typing import IO
 from uuid import uuid4
@@ -19,6 +20,11 @@ from app.utils.s3 import bucket
 logger = getLogger(__name__)
 
 
+@dataclass
+class DocumentParserConfig:
+    upload_images: bool = True
+
+
 @no_auto_trace
 class DocumentParser:
     _document_xml: bytes
@@ -30,8 +36,12 @@ class DocumentParser:
     styles: "styles"
     numbering: "numbering | None" = None
     theme: "theme | None" = None
+    config: DocumentParserConfig
 
-    def __init__(self, document: str | IO[bytes]) -> None:
+    def __init__(self, document: str | IO[bytes], config: DocumentParserConfig | None = None) -> None:
+        if not config:
+            config = DocumentParserConfig()
+        self.config = config
         with zipfile.ZipFile(document) as z:
             document = z.open("word/document.xml")
             self._document_xml = document.read()
@@ -74,7 +84,8 @@ class DocumentParser:
             if target_mode != "External" and mime.startswith("image"):
                 image_data = z.open("word/" + target).read()
                 target = f"doc-images/{uuid4()}.{ext}"
-                bucket.put_object(Key=target, Body=image_data)
+                if self.config.upload_images:
+                    bucket.put_object(Key=target, Body=image_data)
                 # target = f"data:{mime};base64," + base64.encodebytes(image_data).decode()
             rels[rel_id] = target
         return rels
