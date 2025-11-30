@@ -1,32 +1,51 @@
 from datetime import datetime
 from textwrap import dedent
+from typing import Any
 
 from pydantic_ai import Agent, RunContext
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
 from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.remove_old_context import remove_old_document_context
 from app.agent.tools import search_toolset
-from app.agent.toolsets.document import document_toolset
+from app.agent.toolsets.document import document_toolset, edit_document_tool
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import (
     ATTACHMENT,
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
-    MAX_TOOL_CALLS,
     TEMPLATE_DOCUMENT,
+    TOOL_USE_INSTRUCTIONS,
     USER_INSTRUCTIONS,
 )
 
-model = OpenAIChatModel(settings.MODEL)
-model_settings = OpenAIChatModelSettings(
-    parallel_tool_calls=False,
-    temperature=settings.TEMPERATURE,
-    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-    openai_service_tier=settings.OPENAI_SERVICE_TIER,
-)
+# Determine if we're using Anthropic or OpenAI model
+is_anthropic = settings.MODEL.startswith("claude-") or settings.MODEL.startswith("anthropic:")
+
+if is_anthropic:
+    model = AnthropicModel(settings.MODEL)
+    model_settings = AnthropicModelSettings(
+        parallel_tool_calls=False,
+        temperature=settings.TEMPERATURE,
+        anthropic_cache_instructions=True,
+        anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
+        anthropic_cache_messages=True,
+    )
+else:
+    model = OpenAIChatModel(settings.MODEL)
+    openai_settings: dict[str, Any] = {
+        "parallel_tool_calls": False,
+        "temperature": settings.TEMPERATURE,
+        "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
+        "openai_service_tier": settings.OPENAI_SERVICE_TIER,
+    }
+    if settings.MODEL.startswith("gpt-5.1"):
+        openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
+        openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
+    model_settings = OpenAIChatModelSettings(**openai_settings)
 
 agent = Agent(
     model,
@@ -76,7 +95,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             understand. If the response is too big try to make it readable by using lists, bullet points and
             paragraphs.
             - NEVER output JSON, HTML, CSS, or code in chat messages. UNDER NO CIRCUMSTANCES you can output JSON, HTML, CSS, or code in chat messages for any reason. These can only appear in tool calls.
-            - DO NOT mention document structure, Node IDs, or HTML tags in chat. Refer to content by its actual text. These can only appear in tool calls.
+            - NEVER mention Node IDs or HTML tags in anywhere in your responses! Node IDs and HTML tags can ONLY appear in tool calls! Instead refer to content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section").
             - DO NOT use emojis.
         </formatting_rules>
 
@@ -117,6 +136,10 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - You are an experienced, detail-oriented document writer and editor.
             - Your tool output directly modifies the document's content.
 
+            ## Input attachments
+            - Documents that can be edited are only {CURRENT_DOCUMENT}. You can't edit other {ATTACHMENT} documents.
+            - {CURRENT_DOCUMENT} has special `id` attribute in HTML tags. For example: `<tag id=nodeId />`. `nodeId` is the unique identifier for the NodeBlock, NodeBlockType is one of Tiptap/ProseMirror NodeBlock types.
+
             ## Objective
             - Create or update {CURRENT_DOCUMENT}'s content using ONLY HTML and inline CSS.
             - Generate beautiful, well-formatted documents.
@@ -144,8 +167,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - If you are not sure what style to apply, pick the most sensible style based on the context, and current document.
             - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
-            ## After Tool Response
+            ## Your response after the tool response completed
             - Provide a brief 1-3 sentence summary or explanation
+            - Write only markdown, do not output any HTML even though previous attachments and tool calls are in HTML, you still need to output markdown in assistant response.
             - DO NOT repeat or summarize the tool's HTML content because the user already sees it in the chat and editor
 
             # Detailed Tool Parameters and Rules:
