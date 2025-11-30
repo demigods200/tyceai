@@ -21,6 +21,7 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
+from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
@@ -256,12 +257,29 @@ async def send_message(
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
-            model = OpenAIChatModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
-            model_settings = OpenAIChatModelSettings(
-                temperature=settings.TEMPERATURE,
-                seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-                openai_service_tier=settings.OPENAI_SERVICE_TIER,
-            )
+
+            selected_model = chat_request.model
+            is_anthropic = selected_model.startswith("claude-") or selected_model.startswith("anthropic:")
+
+            if is_anthropic:
+                model = AnthropicModel(selected_model)
+                model_settings = AnthropicModelSettings(
+                    temperature=settings.TEMPERATURE,
+                    anthropic_cache_instructions=True,
+                    anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
+                    anthropic_cache_messages=True,
+                )
+            else:
+                model = OpenAIChatModel(selected_model, provider=OpenAIProvider(http_client=client))
+                openai_settings: dict[str, Any] = {
+                    "temperature": settings.TEMPERATURE,
+                    "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
+                    "openai_service_tier": settings.OPENAI_SERVICE_TIER,
+                }
+                if selected_model.startswith("gpt-5.1"):
+                    openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
+                    openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
+                model_settings = OpenAIChatModelSettings(**openai_settings)
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
             )
@@ -329,26 +347,28 @@ async def send_message(
                                     last_message = {}
 
                                 if message.parts[-1].get("args"):
-                                    message.parts[-1]["args"] = from_json(
-                                        message.parts[-1]["args"],  # pyright: ignore[reportAny]
-                                        allow_partial="trailing-strings",
-                                    )
+                                    args = message.parts[-1]["args"]
+                                    if isinstance(args, str):
+                                        message.parts[-1]["args"] = from_json(
+                                            args,  # pyright: ignore[reportAny]
+                                            allow_partial="trailing-strings",
+                                        )
 
-                                    if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
-                                        # Modifying edit tool arguments here
-                                        # adding document related details that doesn't need to be LLM-generated
-                                        html_doc = None
-                                        if document_context is not None:
-                                            html_doc = html.fromstring(document_context)
-                                        edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
-                                        for edit in edits:  # pyright: ignore[reportAny]
-                                            node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
-                                            if node_id and html_doc is not None:
-                                                try:
-                                                    node = html_doc.get_element_by_id(node_id)
-                                                    edit["content_to_remove"] = etree.tostring(node).decode().strip()
-                                                except KeyError:
-                                                    pass
+                                    # if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                    #     # Modifying edit tool arguments here
+                                    #     # adding document related details that doesn't need to be LLM-generated
+                                    #     html_doc = None
+                                    #     if document_context is not None:
+                                    #         html_doc = html.fromstring(document_context)
+                                    #     edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                    #     for edit in edits:  # pyright: ignore[reportAny]
+                                    #         node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
+                                    #         if node_id and html_doc is not None:
+                                    #             try:
+                                    #                 node = html_doc.get_element_by_id(node_id)
+                                    #                 edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                    #             except KeyError:
+                                    #                 pass
 
                                 message_json = to_jsonable_dict(message)
                                 patch = CustomJsonPatch.from_diff(last_message, message_json)

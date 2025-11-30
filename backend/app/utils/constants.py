@@ -24,11 +24,11 @@ TYCE_CREDIT_GRANT = 2500
 
 # prompt related "keywords", when used in prompts should be wrapped in single quotes to signify a keyword
 USER_INSTRUCTIONS = "<user_instructions>"
+TOOL_USE_INSTRUCTIONS = "<tool_use_instructions>"
 CURRENT_DOCUMENT = "<current_document>"  # opened in active tab
 TEMPLATE_DOCUMENT = "Template Document"  # has "static" and "dynamic" parts, styling should stay the same
 ATTACHMENT = "Attachment"  # uploaded / attached by the user
 CONTEXT_PROMPT = "context_prompt"
-MAX_TOOL_CALLS = 3
 
 TEST_USER_ID = "90ce065f-456e-4fc5-847e-98ffea1364a9"
 TEST_USER_EMAIL = "test@tyce.ai"
