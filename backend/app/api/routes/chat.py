@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
-from lxml import etree, html
+from lxml import html
 from pydantic_ai.messages import (
     FinalResultEvent,
     FunctionToolCallEvent,
@@ -31,7 +31,6 @@ from sqlalchemy.orm import joinedload
 
 from app.agent import agent
 from app.agent.context import Dependencies
-from app.agent.tools.edit import edit_tool
 from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session

@@ -1,82 +1,8 @@
+import { fontLoaderPluginKey } from "@/tiptap/extensions/CustomFontFamily/plugin"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Toggle } from "@/components/ui/toggle"
-
-const fontFamilies = [
-  "Andale Mono",
-  "Apple Chancery",
-  "Aptos",
-  "Arial Black",
-  "Arial Bold",
-  "Arial Bold Italic",
-  "Arial Rounded MT Bold",
-  "Arial",
-  "Arnoldboecklin",
-  "Avenir",
-  "Avant Garde",
-  "Baskerville",
-  "Big Caslon",
-  "Blippo",
-  "Bodoni MT",
-  "Book Antiqua",
-  "Bookman",
-  "Bookman Old Style",
-  "Bradley Hand",
-  "Brush Script MT",
-  "Brush Script Std",
-  "Brushstroke",
-  "Calibri",
-  "Calisto MT",
-  "Cambria",
-  "Candara",
-  "Century Gothic",
-  "Chalkduster",
-  "Comic Sans MS",
-  "Comic Sans",
-  "Consolas",
-  "Copperplate",
-  "Coronet Script",
-  "Courier New",
-  "Courier",
-  "Didot",
-  "Florence",
-  "Franklin Gothic Medium",
-  "Futura",
-  "Garamond",
-  "Geneva",
-  "Georgia",
-  "Gill Sans",
-  "Goudy Old Style",
-  "Helvetica",
-  "Hoefler Text",
-  "Impact",
-  "Inter",
-  "Lato",
-  "Lucida Bright",
-  "Lucida Console",
-  "Lucida Sans",
-  "Luminari",
-  "Marker Felt",
-  "Monaco",
-  "New Century Schoolbook",
-  "Oldtown",
-  "Optima",
-  "Oswald",
-  "Palatino",
-  "Papyrus",
-  "Parkavenue",
-  "Perpetua",
-  "Poppins",
-  "Rockwell Extra Bold",
-  "Rockwell",
-  "Segoe UI",
-  "Snell Roundhand",
-  "Times New Roman",
-  "Trattatello",
-  "Trebuchet MS",
-  "Zapfino",
-]
 
 export default function FontFamily() {
   const { editor } = useCurrentEditor()
@@ -104,15 +30,7 @@ export default function FontFamily() {
         end = -1
       }
 
-      let fonts = Array.from(
-        new Set(
-          fontFamilies.concat(
-            Array.from(document.fonts.values())
-              .map((font) => font.family)
-              .filter((family) => !family.startsWith("KaTeX")),
-          ),
-        ),
-      )
+      let fonts = fontLoaderPluginKey.getState(editor.state)?.map((font) => font.font) ?? []
       return {
         activeFont: font.slice(start, end),
         fonts: fonts.toSorted((a, b) => a.localeCompare(b)),

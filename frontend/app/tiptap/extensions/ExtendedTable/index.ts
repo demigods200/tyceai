@@ -320,7 +320,7 @@ export const extendedCommands = {
               } else if (attr === undefined) {
                 attr =
                   cell?.attrs[border] && cell?.attrs[border].width > 0 && cell?.attrs[border].style !== "none"
-                    ? null
+                    ? { ...cell?.attrs[border], width: 0 }
                     : { width: 1, style: "solid", color: "#000000" }
               }
               tr.setNodeAttribute(tablePos + pos, border, attr)
@@ -343,7 +343,9 @@ export const extendedCommands = {
                 if (attr) {
                   adjAttr = { ...adjCell?.attrs[adjBorder], ...attr }
                 } else if (attr === undefined) {
-                  adjAttr = adjCell?.attrs[adjBorder] ? null : { width: 1, style: "solid", color: "#000000" }
+                  adjAttr = adjCell?.attrs[adjBorder]
+                    ? { ...adjCell?.attrs[adjBorder], width: 0 }
+                    : { width: 1, style: "solid", color: "#000000" }
                 }
                 tr.setNodeAttribute(tablePos + adjPos, adjBorder, adjAttr)
               }
@@ -355,7 +357,7 @@ export const extendedCommands = {
               attr = { width: 1, style: "solid", color: "#000000" }
             }
             if (side === "none") {
-              attr = null
+              attr = { width: 0, style: "solid", color: "#000000" }
             }
 
             for (let i = minRow; i <= maxRow; i++) {
@@ -383,7 +385,7 @@ export const extendedCommands = {
                         (j === maxCol && border === "right")
                       ) {
                         if (side === "inner") {
-                          attr = null
+                          attr = { width: 0, style: "solid", color: "#000000" }
                         } else {
                           attr = { width: 1, style: "solid", color: "#000000" }
                         }
@@ -391,7 +393,7 @@ export const extendedCommands = {
                         if (side === "inner") {
                           attr = { width: 1, style: "solid", color: "#000000" }
                         } else {
-                          attr = null
+                          attr = { width: 0, style: "solid", color: "#000000" }
                         }
                       }
                     }

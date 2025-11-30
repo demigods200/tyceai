@@ -1,4 +1,3 @@
-import base64
 import zipfile
 from dataclasses import dataclass
 from logging import getLogger

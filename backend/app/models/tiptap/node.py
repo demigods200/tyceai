@@ -589,17 +589,36 @@ class TableRow(CustomModel):
 
 
 class TableAttrs(CustomModel):
-    class TableBorders(Borders):
-        inside_horizontal: Border | None = None
-        inside_vertical: Border | None = None
-
     id: str | None = Field(default_factory=lambda: generate(size=8))
     leftIndent: Annotated[
         int | float | None,
         BeforeValidator(empty_to_none),
         AfterValidator(normalize_number),
-    ] = Field(default=10)
-    borders: TableBorders | None = Field(default=None, exclude=True)
+    ] = Field(default=None)
+    borderTop: Border | None = Field(default=None)
+    borderBottom: Border | None = Field(default=None)
+    borderLeft: Border | None = Field(default=None)
+    borderRight: Border | None = Field(default=None)
+    borderInsideH: Border | None = Field(default=None)
+    borderInsideV: Border | None = Field(default=None)
+
+    def get_css(self):
+        styles: list[str] = []
+        if self.leftIndent:
+            styles.append(f"margin-left: {self.leftIndent}pt")
+        if self.borderTop:
+            styles.append(f"--border-top: {self.borderTop.get_html()}")
+        if self.borderBottom:
+            styles.append(f"--border-bottom: {self.borderBottom.get_html()}")
+        if self.borderLeft:
+            styles.append(f"--border-left: {self.borderLeft.get_html()}")
+        if self.borderRight:
+            styles.append(f"--border-right: {self.borderRight.get_html()}")
+        if self.borderInsideH:
+            styles.append(f"--border-inside-h: {self.borderInsideH.get_html()}")
+        if self.borderInsideV:
+            styles.append(f"--border-inside-v: {self.borderInsideV.get_html()}")
+        return "; ".join(styles)
 
 
 class Table(CustomModel):
@@ -622,9 +641,10 @@ class Table(CustomModel):
         attribs: dict[str, str] = {}
         if with_id and self.attrs.id:
             attribs["id"] = self.attrs.id
-        if self.attrs.leftIndent:
-            attribs["style"] = f"margin-left: {self.attrs.leftIndent}pt"
+        if css := self.attrs.get_css():
+            attribs["style"] = css
         return E.table(*map(lambda x: x.get_html(with_id), self.content), **attribs)
+
 
     def cleanup(self):
         self.attrs = TableAttrs.model_validate(self.attrs.model_dump(exclude_none=True))

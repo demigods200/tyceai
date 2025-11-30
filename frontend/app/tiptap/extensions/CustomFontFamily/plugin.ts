@@ -3,15 +3,26 @@ import type { Node } from "@tiptap/pm/model"
 import { Plugin, PluginKey, type PluginView } from "@tiptap/pm/state"
 import ky from "ky"
 
+import { getOS } from "@/lib/utils"
+
 type FontState = { font: string; status: "pending" | "loading" | "loaded" }
 
-const WEIGHT_MAP: Record<string, number> = { Light: 300, Medium: 500, SemiBold: 600, Bold: 700 }
+const WEIGHT_MAP: Record<string, number> = {
+  Thin: 100,
+  ExtraLight: 200,
+  Light: 300,
+  Medium: 500,
+  SemiBold: 600,
+  Bold: 700,
+  ExtraBold: 800,
+  Black: 900,
+}
 
 type FontPluginStateEvent = {
   type: "set_fonts"
   data: { fonts: FontState[] }
 }
-const fontLoaderPluginKey = new PluginKey<FontState[]>("fontLoader")
+export const fontLoaderPluginKey = new PluginKey<FontState[]>("fontLoader")
 
 const descriptorMap: Record<string, keyof FontFaceDescriptors> = {
   "font-style": "style",
@@ -20,37 +31,189 @@ const descriptorMap: Record<string, keyof FontFaceDescriptors> = {
   "unicode-range": "unicodeRange",
 }
 
+const webSafeFonts = new Set([
+  "Arial",
+  "Arial Black",
+  "Book Antiqua",
+  "Brush Script MT",
+  "Courier New",
+  "Garamond",
+  "Georgia",
+  "Impact",
+  "Lucida Bright",
+  "Palatino",
+  "Tahoma",
+  "Times New Roman",
+  "Trebuchet MS",
+  "Verdana",
+])
+
+const macFonts = new Set([
+  // Source - https://stackoverflow.com/a/62755574
+  // Posted by chris, modified by community. See post 'Timeline' for change history
+  // Retrieved 2025-11-14, License - CC BY-SA 4.0
+  "American Typewriter",
+  "Andale Mono",
+  "Arial",
+  "Arial Black",
+  "Arial Narrow",
+  "Arial Rounded MT Bold",
+  "Arial Unicode MS",
+  "Avenir",
+  "Avenir Next",
+  "Avenir Next Condensed",
+  "Baskerville",
+  "Big Caslon",
+  "Bodoni 72",
+  "Bodoni 72 Oldstyle",
+  "Bodoni 72 Smallcaps",
+  "Bradley Hand",
+  "Brush Script MT",
+  "Chalkboard",
+  "Chalkboard SE",
+  "Chalkduster",
+  "Charter",
+  "Cochin",
+  "Comic Sans MS",
+  "Copperplate",
+  "Courier",
+  "Courier New",
+  "Didot",
+  "DIN Alternate",
+  "DIN Condensed",
+  "Futura",
+  "Geneva",
+  "Georgia",
+  "Gill Sans",
+  "Helvetica",
+  "Helvetica Neue",
+  "Herculanum",
+  "Hoefler Text",
+  "Impact",
+  "Lucida Grande",
+  "Luminari",
+  "Marker Felt",
+  "Menlo",
+  "Microsoft Sans Serif",
+  "Monaco",
+  "Noteworthy",
+  "Optima",
+  "Palatino",
+  "Papyrus",
+  "Phosphate",
+  "Rockwell",
+  "Savoye LET",
+  "SignPainter",
+  "Skia",
+  "Snell Roundhand",
+  "Tahoma",
+  "Times",
+  "Times New Roman",
+  "Trattatello",
+  "Trebuchet MS",
+  "Verdana",
+  "Zapfino",
+])
+
+const windowsFonts = new Set([
+  // Source - https://stackoverflow.com/a/62755574
+  // Posted by chris, modified by community. See post 'Timeline' for change history
+  // Retrieved 2025-11-14, License - CC BY-SA 4.0
+  "Arial",
+  "Arial Black",
+  "Bahnschrift",
+  "Calibri",
+  "Cambria",
+  "Cambria Math",
+  "Candara",
+  "Comic Sans MS",
+  "Consolas",
+  "Constantia",
+  "Corbel",
+  "Courier New",
+  "Ebrima",
+  "Franklin Gothic Medium",
+  "Gabriola",
+  "Gadugi",
+  "Georgia",
+  "HoloLens MDL2 Assets",
+  "Impact",
+  "Ink Free",
+  "Javanese Text",
+  "Leelawadee UI",
+  "Lucida Console",
+  "Lucida Sans Unicode",
+  "Malgun Gothic",
+  "Marlett",
+  "Microsoft Himalaya",
+  "Microsoft JhengHei",
+  "Microsoft New Tai Lue",
+  "Microsoft PhagsPa",
+  "Microsoft Sans Serif",
+  "Microsoft Tai Le",
+  "Microsoft YaHei",
+  "Microsoft Yi Baiti",
+  "MingLiU-ExtB",
+  "Mongolian Baiti",
+  "MS Gothic",
+  "MV Boli",
+  "Myanmar Text",
+  "Nirmala UI",
+  "Palatino Linotype",
+  "Segoe MDL2 Assets",
+  "Segoe Print",
+  "Segoe Script",
+  "Segoe UI",
+  "Segoe UI Historic",
+  "Segoe UI Emoji",
+  "Segoe UI Symbol",
+  "SimSun",
+  "Sitka",
+  "Sylfaen",
+  "Symbol",
+  "Tahoma",
+  "Times New Roman",
+  "Trebuchet MS",
+  "Verdana",
+  "Webdings",
+  "Wingdings",
+  "Yu Gothic",
+])
+
+export function getSystemFonts() {
+  const os = getOS()
+  if (os === "Windows") {
+    return webSafeFonts.union(windowsFonts)
+  }
+  if (os === "MacOS") {
+    return webSafeFonts.union(macFonts)
+  }
+  return webSafeFonts
+}
+
 const setFonts = (fonts: FontState[]): FontPluginStateEvent => ({
   type: "set_fonts",
   data: { fonts },
 })
 
-function getAllFonts(doc: Node, existingFonts: FontState[] = []): FontState[] {
+function getAllFonts(doc: Node, existingFonts: string[] = []): FontState[] {
+  const existingFontName = new Set(existingFonts).union(getSystemFonts())
   const fonts: Set<string> = new Set()
-  const existingFontName = existingFonts.map((font) => font.font)
 
   doc.descendants((node) => {
     const mark = node.marks.find((mark) => mark.type.name === "textStyle")
     const markFont = mark?.attrs.fontFamily
     const nodeFont = node.attrs.fontFamily
-    if (markFont && !existingFontName.includes(markFont)) {
-      fonts.add(markFont)
-    }
-    if (nodeFont && !existingFontName.includes(nodeFont)) {
-      fonts.add(nodeFont)
-    }
+    fonts.add(markFont)
+    fonts.add(nodeFont)
   })
-  const loadedFonts = document.fonts
-    .values()
-    .map((font) => font.family)
-    .toArray()
 
-  return existingFonts.concat(
-    fonts
-      .values()
-      .map((font) => ({ font, status: loadedFonts.includes(font) ? "loaded" : "pending" }) as const)
-      .toArray(),
-  )
+  return existingFontName
+    .union(fonts)
+    .values()
+    .filter(Boolean)
+    .map((font) => ({ font, status: existingFontName.has(font) ? "loaded" : "pending" }) as const)
+    .toArray()
 }
 
 function parseFontFace(name: string, cssText: string) {
@@ -125,7 +288,10 @@ export const fontLoaderPlugin = new Plugin({
       const event: FontPluginStateEvent | undefined = tr.getMeta(fontLoaderPluginKey)
 
       if (!event) {
-        return getAllFonts(tr.doc, old)
+        return getAllFonts(
+          tr.doc,
+          old.map((font) => font.font),
+        )
       }
 
       switch (event.type) {
