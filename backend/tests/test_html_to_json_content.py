@@ -30,11 +30,7 @@ def run_backend(data: str):
     return tostring(doc.content[0].get_html(with_id=True)).decode()
 
 
-# Define multiple test cases as a list of tuples
-test_cases = [file for file in docx_files]
-
-
-@pytest.mark.parametrize("file", test_cases)
+@pytest.mark.parametrize("file", [file for file in docx_files])
 def test_parity(file: Path):
     try:
         parser = DocumentParser(BytesIO(file.read_bytes()), config=DocumentParserConfig(upload_images=False))

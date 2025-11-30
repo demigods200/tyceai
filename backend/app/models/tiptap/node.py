@@ -10,6 +10,7 @@ from nanoid import generate
 from pydantic import AfterValidator, BeforeValidator, Field
 
 from app.models.tiptap.marks import Marks, TextStyle
+from app.services.document_parser.units import cm_to_points
 from app.utils.pydantic import CustomModel, empty_to_none, normalize_number
 
 logger = getLogger(__name__)
@@ -158,14 +159,16 @@ class Text(CustomModel):
     def get_markdown(self):
         if not self.marks:
             return self.text
-        self.marks.sort(key=lambda x: x._priority)  # pyright: ignore[reportPrivateUsage]
         return reduce(lambda x, y: y.get_markdown(x), self.marks, self.text.strip()) + " "
 
     def get_html(self) -> _Element | str:
         if not self.marks:
             return self.text
-        self.marks.sort(key=lambda x: -x._priority)  # pyright: ignore[reportPrivateUsage]
         return reduce(lambda x, y: y.get_html(x), self.marks, self.text.strip())
+
+    def cleanup(self):
+        if self.marks:
+            self.marks.sort(key=lambda x: x._priority)  # pyright: ignore[reportPrivateUsage]
 
 
 class Tab(CustomModel):
@@ -243,6 +246,7 @@ class Paragraph(CustomModel):
         for content in new_content:
             if content.type == "text":
                 content.text = content.text.strip()
+                content.cleanup()
 
         # and remove empty text nodes (because prosemirror does that)
         self.content = list(filter(lambda x: x.type != "text" or x.text, new_content))
@@ -256,24 +260,24 @@ class ListItem(CustomModel):
             int | float | None,
             BeforeValidator(empty_to_none),
             AfterValidator(normalize_number),
-        ] = Field(default=None, exclude=True)
-        absoluteLeftIndent: float | int | None = Field(default=None)
-        absoluteFirstLineIndent: float | int | None = Field(default=None)
+        ] = Field(default=0, exclude=True)
+        absoluteLeftIndent: float | int | None = Field(default=0)
+        absoluteFirstLineIndent: float | int | None = Field(default=0)
         firstLineIndent: Annotated[
             int | float | None,
             BeforeValidator(empty_to_none),
             AfterValidator(normalize_number),
-        ] = Field(default=None)
+        ] = Field(default=cm_to_points(0.5))
         leftIndent: Annotated[
             int | float | None,
             BeforeValidator(empty_to_none),
             AfterValidator(normalize_number),
-        ] = Field(default=None)
+        ] = Field(default=cm_to_points(1.25))
         beforeSpacing: Annotated[
             int | float | None,
             BeforeValidator(empty_to_none),
             AfterValidator(normalize_number),
-        ] = Field(default=None)
+        ] = Field(default=0)
         lineSpacing: Annotated[
             int | float | None,
             BeforeValidator(empty_to_none),
@@ -283,7 +287,7 @@ class ListItem(CustomModel):
             int | float | None,
             BeforeValidator(empty_to_none),
             AfterValidator(normalize_number),
-        ] = Field(default=None)
+        ] = Field(default=0)
 
         def get_css(self):
             styles: list[str] = []
@@ -291,12 +295,9 @@ class ListItem(CustomModel):
                 styles.append(f"margin-top: {self.beforeSpacing}pt")
             if self.afterSpacing:
                 styles.append(f"margin-bottom: {self.afterSpacing}pt")
-            if self.firstLineIndent:
-                styles.append(f"text-indent: {self.firstLineIndent}pt")
-            if self.leftIndent:
-                styles.append(f"margin-left: {self.leftIndent}pt")
-            if self.rightIndent:
-                styles.append(f"margin-right: {self.rightIndent}pt")
+            if self.firstLineIndent and (self.leftIndent or 0) < self.firstLineIndent:
+                styles.append(f"padding-left: calc(-0.75em + {(self.leftIndent or 0) - self.firstLineIndent}pt)")
+                styles.append(f"margin-left: calc(0.75em + {self.firstLineIndent}pt)")
             if self.lineSpacing:
                 html_value = self.lineSpacing + self.lineSpacing * 0.2
                 styles.append(f"line-height: {html_value}")
@@ -347,6 +348,7 @@ class ListItem(CustomModel):
         # because editor will calculate it's own absolute indent values with indentation plugin
         self.attrs.absoluteFirstLineIndent = 0
         self.attrs.absoluteLeftIndent = 0
+        self.attrs = ListItem.Attrs.model_validate(self.attrs.model_dump(exclude_none=True))
         for block in self.content:
             block.cleanup()
 
@@ -625,6 +627,7 @@ class Table(CustomModel):
         return E.table(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
     def cleanup(self):
+        self.attrs = TableAttrs.model_validate(self.attrs.model_dump(exclude_none=True))
         for block in self.content:
             block.cleanup()
 
