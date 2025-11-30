@@ -434,6 +434,24 @@ class TableAttrs(CustomModel):
     borderInsideH: Border | None = Field(default=None)
     borderInsideV: Border | None = Field(default=None)
 
+    def get_css(self):
+        styles: list[str] = []
+        if self.leftIndent:
+            styles.append(f"margin-left: {self.leftIndent}pt")
+        if self.borderTop:
+            styles.append(f"--border-top: {self.borderTop.get_html()}")
+        if self.borderBottom:
+            styles.append(f"--border-bottom: {self.borderBottom.get_html()}")
+        if self.borderLeft:
+            styles.append(f"--border-left: {self.borderLeft.get_html()}")
+        if self.borderRight:
+            styles.append(f"--border-right: {self.borderRight.get_html()}")
+        if self.borderInsideH:
+            styles.append(f"--border-inside-h: {self.borderInsideH.get_html()}")
+        if self.borderInsideV:
+            styles.append(f"--border-inside-v: {self.borderInsideV.get_html()}")
+        return "; ".join(styles)
+
 
 class Table(CustomModel):
     type: Literal["table"] = Field(default="table")
@@ -453,7 +471,7 @@ class Table(CustomModel):
 
     def get_html(self, with_id: bool = True):
         return (
-            f'<table id="{self.attrs.id if with_id else ""}">'
+            f'<table id="{self.attrs.id if with_id else ""}" style="{self.attrs.get_css()}">'
             + "\n\t".join(map(lambda x: x.get_html(with_id), self.content))
             + "</table>"
         )

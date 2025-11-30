@@ -163,11 +163,11 @@
       border-bottom: var(--border-bottom);
     }
 
-    table td:first-child {
+    table :is(td, th):first-child {
       border-left: var(--border-left);
     }
 
-    table td:last-child {
+    table :is(td, th):last-child {
       border-right: var(--border-right);
     }
 
