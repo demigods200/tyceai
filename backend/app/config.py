@@ -13,7 +13,7 @@ class Settings(BaseSettings):
         "claude-sonnet-4-5-20250929",
         "claude-haiku-4-5-20251001",
         "claude-opus-4-5-20251101",
-        "gemini-flash-latest",
+        "gemini-2.5-flash",
         "gemini-3-pro-preview",
     ]
     OPENAI_REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"

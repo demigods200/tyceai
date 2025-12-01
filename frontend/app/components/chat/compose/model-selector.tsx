@@ -53,7 +53,7 @@ const models: Model[] = [
     isBeta: true,
   },
   {
-    id: "gemini-flash-latest",
+    id: "gemini-2.5-flash",
     name: "Gemini Flash",
     icon: <GeminiIcon className="size-4" />,
     isBeta: true,

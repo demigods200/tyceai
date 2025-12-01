@@ -55,7 +55,7 @@ class UserMessage(BaseModel):
         "gpt-5.1-2025-11-13",
         "gpt-4.1-2025-04-14",
         "gemini-3-pro-preview",
-        "gemini-flash-latest",
+        "gemini-2.5-flash",
     ]
 
 
