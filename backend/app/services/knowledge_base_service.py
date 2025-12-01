@@ -801,15 +801,30 @@ class KnowledgeBaseService:
             logger.info("No chunks found in hybrid search")
             return SearchKnowledgeBaseResponse(documents=[])
 
+        logger.info(
+            f"Hybrid search returned {len(chunk_rows)} chunk rows from {len(set(row.doc_id for row in chunk_rows))} documents"
+        )
+
         # Group chunks by document (done in SQL, just need to parse results)
         documents_with_chunks = self._parse_chunk_results(chunk_rows)
         if not documents_with_chunks:
-            logger.info("No documents with chunks found")
+            logger.warning("No documents with chunks found")
             return SearchKnowledgeBaseResponse(documents=[])
 
+        logger.info(
+            f"Parsed into {len(documents_with_chunks)} documents with chunks: {[(doc['id'], len(doc['chunks']), len(doc.get('html_chunks', []))) for doc in documents_with_chunks]}"
+        )
+
         reranked_documents = await self._llm_rerank_documents(documents_with_chunks, query.query_text)
+        logger.info(f"LLM reranking returned {len(reranked_documents)} documents")
+
         ranked_documents = reranked_documents[: query.max_num_documents]
+        logger.info(f"Taking top {query.max_num_documents} documents, got {len(ranked_documents)} documents")
+
         final_documents = self._replace_with_html_chunks(ranked_documents, documents_with_chunks)
+        logger.info(
+            f"Final documents after HTML chunk replacement: {[(doc.id, len(doc.chunks)) for doc in final_documents]}"
+        )
 
         return SearchKnowledgeBaseResponse(documents=final_documents)
 
@@ -819,7 +834,7 @@ class KnowledgeBaseService:
         """Replace markdown chunks with HTML chunks for Tyce documents after re-ranking."""
         html_chunks_map = {}
         for doc in documents_with_chunks:
-            if "html_chunks" in doc:
+            if doc.get("html_chunks"):
                 html_chunks_map[doc["id"]] = doc["html_chunks"]
 
         final_documents = []

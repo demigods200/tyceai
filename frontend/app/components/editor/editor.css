@@ -151,6 +151,30 @@
       }
     }
 
+    table tr :is(td, th) {
+      border-block: var(--border-inside-h);
+    }
+
+    table :is(td, th) {
+      border-inline: var(--border-inside-v);
+    }
+
+    table tr:is(:first-child) :is(td, th) {
+      border-top: var(--border-top);
+    }
+
+    table tr:is(:last-child) :is(td, th) {
+      border-bottom: var(--border-bottom);
+    }
+
+    table :is(td, th):first-child {
+      border-left: var(--border-left);
+    }
+
+    table :is(td, th):last-child {
+      border-right: var(--border-right);
+    }
+
     .tableWrapper {
       overflow: visible;
     }

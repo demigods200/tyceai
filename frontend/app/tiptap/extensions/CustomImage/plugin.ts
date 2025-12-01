@@ -101,12 +101,14 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
           s3ImagePluginKey,
           setImages(images.map((image) => (keys.includes(image.key) ? { ...image, status: "loading" } : image))),
         )
+        tr.setMeta("addToHistory", false)
         view.dispatch(tr)
         apiClient
           .post(`document/image-url`, { json: { keys }, signal: controller.signal })
           .json<Record<string, string>>()
           .then((response) => {
             let tr = view.state.tr.setMeta("preventSave", true)
+            tr.setMeta("addToHistory", false)
             tr.setMeta(
               s3ImagePluginKey,
               setImages(images.map((image) => (keys.includes(image.key) ? { ...image, status: "success" } : image))),
@@ -118,6 +120,7 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
               }
               tr.setNodeAttribute(image.from, "src", response[image.key])
             }
+            tr.setMeta("addToHistory", false)
             view.dispatch(tr)
           })
           .catch(() => {
@@ -125,6 +128,7 @@ export const s3ImagePlugin = new Plugin<ImagePluginState>({
               s3ImagePluginKey,
               setImages(images.map((image) => (keys.includes(image.key) ? { ...image, status: "error" } : image))),
             )
+            tr.setMeta("addToHistory", false)
             view.dispatch(tr)
           })
       },

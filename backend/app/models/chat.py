@@ -54,6 +54,8 @@ class UserMessage(BaseModel):
         "claude-opus-4-5-20251101",
         "gpt-5.1-2025-11-13",
         "gpt-4.1-2025-04-14",
+        "gemini-3-pro-preview",
+        "gemini-2.5-flash",
     ]
 
 
