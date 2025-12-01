@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timezone
+from uuid import UUID
 
 import stripe
 from fastapi import APIRouter, HTTPException
@@ -16,12 +17,12 @@ logger = logging.getLogger(__name__)
 
 @router.get("/summary/{user_id}")
 async def get_credits_summary(
-    user_id: str,
+    user_id: UUID,
     credit_type: CreditType,
     current_user: SupabaseUser,
     session: DatabaseSession,
 ):
-    if current_user.id != user_id:
+    if str(current_user.id) != str(user_id):
         raise HTTPException(status_code=403, detail="Not authorized to access this resource")
 
     # Fetch your own User model from the DB
