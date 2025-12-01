@@ -1,51 +1,20 @@
 from datetime import datetime
 from textwrap import dedent
-from typing import Any
 
 from pydantic_ai import Agent, RunContext
-from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 
 from app.agent.context import Dependencies
+from app.agent.model import get_model, get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
 from app.agent.processors.remove_old_context import remove_old_document_context
 from app.agent.tools import search_toolset
-from app.agent.toolsets.document import document_toolset, edit_document_tool
+from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
-from app.utils.constants import (
-    ATTACHMENT,
-    CONTEXT_PROMPT,
-    CURRENT_DOCUMENT,
-    TEMPLATE_DOCUMENT,
-    TOOL_USE_INSTRUCTIONS,
-    USER_INSTRUCTIONS,
-)
+from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
-# Determine if we're using Anthropic or OpenAI model
-is_anthropic = settings.MODEL.startswith("claude-") or settings.MODEL.startswith("anthropic:")
-
-if is_anthropic:
-    model = AnthropicModel(settings.MODEL)
-    model_settings = AnthropicModelSettings(
-        parallel_tool_calls=False,
-        temperature=settings.TEMPERATURE,
-        anthropic_cache_instructions=True,
-        anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
-        anthropic_cache_messages=True,
-    )
-else:
-    model = OpenAIChatModel(settings.MODEL)
-    openai_settings: dict[str, Any] = {
-        "parallel_tool_calls": False,
-        "temperature": settings.TEMPERATURE,
-        "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
-        "openai_service_tier": settings.OPENAI_SERVICE_TIER,
-    }
-    if settings.MODEL.startswith("gpt-5.1"):
-        openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
-        openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
-    model_settings = OpenAIChatModelSettings(**openai_settings)
+model = get_model(settings.MODEL)
+model_settings = get_model_settings(settings.MODEL)
 
 agent = Agent(
     model,

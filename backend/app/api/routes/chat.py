@@ -21,10 +21,6 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
-from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
-from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
 from sqlalchemy import select
@@ -32,6 +28,7 @@ from sqlalchemy.orm import joinedload
 
 from app.agent import agent
 from app.agent.context import Dependencies
+from app.agent.model import get_model, get_model_settings
 from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
@@ -257,36 +254,11 @@ async def send_message(
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
+            # **UPDATE**: I think the "Event loop is closed" error is fixed from pydantic-ai side. Trying to remove custom client from model to test it further.
 
-            selected_model = chat_request.model
-            is_anthropic = selected_model.startswith("claude-") or selected_model.startswith("anthropic:")
-            is_google = selected_model.startswith("google-gla:")
+            model = get_model(chat_request.model)
+            model_settings = get_model_settings(chat_request.model)
 
-            if is_anthropic:
-                model = AnthropicModel(selected_model)
-                model_settings = AnthropicModelSettings(
-                    temperature=settings.TEMPERATURE,
-                    anthropic_cache_instructions=True,
-                    anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
-                    anthropic_cache_messages=True,
-                )
-            elif is_google:
-                model = GoogleModel("gemini-3-pro-preview")
-                model_settings = GoogleModelSettings(
-                    temperature=settings.TEMPERATURE,
-                )
-            else:
-                model = selected_model
-                openai_settings = OpenAIChatModelSettings(
-                    temperature=settings.TEMPERATURE,
-                    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-                    openai_service_tier=settings.OPENAI_SERVICE_TIER,
-                )
-                if selected_model.startswith("gpt-5.1"):
-                    openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
-                    # need to switch to responses api for text verbosity
-                    # openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
-                model_settings = OpenAIChatModelSettings(**openai_settings)
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
             )
