@@ -87,16 +87,18 @@ turndownService.addRule("mention", {
 })
 
 type ModelOption = {
-  id: ModelId
+  id: string
   name: string
 }
 
 const AVAILABLE_MODELS: ModelOption[] = [
+  { id: "gpt-5.1-2025-11-13", name: "GPT-5.1" },
+  { id: "gpt-4.1-2025-04-14", name: "GPT-4.1" },
   // { id: "claude-sonnet-4-5-20250929", name: "Sonnet 4.5" },
   // { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
   // { id: "claude-opus-4-5-20251101", name: "Opus 4.5" },
-  { id: "gpt-5.1-2025-11-13", name: "GPT-5.1" },
-  { id: "gpt-4.1-2025-04-14", name: "GPT-4.1" },
+  { id: "google-gla:gemini-3-pro-preview", name: "Gemini 3 Pro" },
+  { id: "google-gla:gemini-flash-latest", name: "Gemini Flash" },
 ]
 
 const DEFAULT_MODEL: ModelId = "gpt-5.1-2025-11-13"

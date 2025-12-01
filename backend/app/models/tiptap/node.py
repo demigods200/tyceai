@@ -645,7 +645,6 @@ class Table(CustomModel):
             attribs["style"] = css
         return E.table(*map(lambda x: x.get_html(with_id), self.content), **attribs)
 
-
     def cleanup(self):
         self.attrs = TableAttrs.model_validate(self.attrs.model_dump(exclude_none=True))
         for block in self.content:
@@ -778,7 +777,8 @@ class Image(CustomModel):
         def get_html(self):
             attrs = {"data-key": self.key}
             for field in self.model_fields_set:
-                attrs[field.lower()] = getattr(self, field)
+                if val := getattr(self, field):
+                    attrs[field.lower()] = str(val)
             return attrs
 
     type: Literal["image"] = Field(default="image")

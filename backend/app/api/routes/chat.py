@@ -22,6 +22,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
+from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
@@ -259,6 +260,7 @@ async def send_message(
 
             selected_model = chat_request.model
             is_anthropic = selected_model.startswith("claude-") or selected_model.startswith("anthropic:")
+            is_google = selected_model.startswith("google-gla:")
 
             if is_anthropic:
                 model = AnthropicModel(selected_model)
@@ -268,16 +270,22 @@ async def send_message(
                     anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
                     anthropic_cache_messages=True,
                 )
+            elif is_google:
+                model = GoogleModel("gemini-3-pro-preview")
+                model_settings = GoogleModelSettings(
+                    temperature=settings.TEMPERATURE,
+                )
             else:
-                model = OpenAIChatModel(selected_model, provider=OpenAIProvider(http_client=client))
-                openai_settings: dict[str, Any] = {
-                    "temperature": settings.TEMPERATURE,
-                    "seed": settings.SEED if settings.ENVIRONMENT == "local" else None,
-                    "openai_service_tier": settings.OPENAI_SERVICE_TIER,
-                }
+                model = selected_model
+                openai_settings = OpenAIChatModelSettings(
+                    temperature=settings.TEMPERATURE,
+                    seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
+                    openai_service_tier=settings.OPENAI_SERVICE_TIER,
+                )
                 if selected_model.startswith("gpt-5.1"):
                     openai_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
-                    openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
+                    # need to switch to responses api for text verbosity
+                    # openai_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
                 model_settings = OpenAIChatModelSettings(**openai_settings)
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
