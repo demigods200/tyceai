@@ -76,11 +76,10 @@ export function ModelSelector({ className, model, setModel }: Props) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white border border-gray-200 hover:bg-gray-100 transition text-left text-sm cursor-pointer active:scale-[0.97]",
+          "inline-flex items-center justify-center size-8 rounded-full bg-white border border-gray-200 hover:bg-gray-100 transition cursor-pointer active:scale-[0.97]",
           className,
         )}>
         <div className="flex-shrink-0">{currentModel.icon}</div>
-        <span className="font-medium text-gray-900 text-sm text-nowrap">{currentModel.name}</span>
       </PopoverTrigger>
 
       <PopoverContent className="p-1" align="end">
