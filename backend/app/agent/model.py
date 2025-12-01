@@ -1,6 +1,6 @@
 from pydantic_ai.models.anthropic import AnthropicModel, AnthropicModelSettings
 from pydantic_ai.models.google import GoogleModel, GoogleModelSettings
-from pydantic_ai.models.openai import OpenAIResponsesModel, OpenAIResponsesModelSettings
+from pydantic_ai.models.openai import OpenAIChatModel
 
 from app.config import settings
 
@@ -14,7 +14,7 @@ def get_model(model_name: str):
     elif is_google:
         return GoogleModel(model_name)
     else:
-        return OpenAIResponsesModel(model_name)
+        return OpenAIChatModel(model_name)
 
 
 def get_model_settings(model_name: str):
@@ -35,13 +35,14 @@ def get_model_settings(model_name: str):
             temperature=settings.TEMPERATURE,
         )
     else:
-        model_settings = OpenAIResponsesModelSettings(
-            parallel_tool_calls=False,
-            temperature=settings.TEMPERATURE,
-            openai_service_tier=settings.OPENAI_SERVICE_TIER,
+        model_settings = {
+            "parallel_tool_calls": False,
+            "temperature": settings.TEMPERATURE,
+            "openai_service_tier": settings.OPENAI_SERVICE_TIER,
             # this will trim the context to fit in window instead of throwing error
-            openai_truncation="auto",
-        )
+            # only supported responses api
+            "openai_truncation": "auto",
+        }
         if settings.MODEL.startswith("gpt-5.1"):
             model_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
             model_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
