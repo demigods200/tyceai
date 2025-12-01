@@ -13,6 +13,7 @@ export type ModelId =
   | "gpt-5.1-2025-11-13"
   | "gpt-4.1-2025-04-14"
   | "google-gla:gemini-3-pro-preview"
+  | "google-gla:gemini-flash-latest"
 
 interface BaseMessage {
   id: string

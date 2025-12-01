@@ -87,18 +87,19 @@ turndownService.addRule("mention", {
 })
 
 type ModelOption = {
-  id: string
+  id: ModelId
   name: string
+  enabled: boolean
 }
 
 const AVAILABLE_MODELS: ModelOption[] = [
-  { id: "gpt-5.1-2025-11-13", name: "GPT-5.1" },
-  { id: "gpt-4.1-2025-04-14", name: "GPT-4.1" },
-  // { id: "claude-sonnet-4-5-20250929", name: "Sonnet 4.5" },
-  // { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
-  // { id: "claude-opus-4-5-20251101", name: "Opus 4.5" },
-  { id: "google-gla:gemini-3-pro-preview", name: "Gemini 3 Pro" },
-  { id: "google-gla:gemini-flash-latest", name: "Gemini Flash" },
+  { id: "gpt-5.1-2025-11-13", name: "GPT-5.1", enabled: import.meta.env.PROD },
+  { id: "gpt-4.1-2025-04-14", name: "GPT-4.1", enabled: import.meta.env.PROD },
+  { id: "claude-sonnet-4-5-20250929", name: "Sonnet 4.5", enabled: import.meta.env.DEV },
+  { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5", enabled: import.meta.env.DEV },
+  { id: "claude-opus-4-5-20251101", name: "Opus 4.5", enabled: import.meta.env.DEV },
+  { id: "google-gla:gemini-3-pro-preview", name: "Gemini 3 Pro", enabled: import.meta.env.DEV },
+  { id: "google-gla:gemini-flash-latest", name: "Gemini Flash", enabled: import.meta.env.DEV },
 ]
 
 const DEFAULT_MODEL: ModelId = "gpt-5.1-2025-11-13"
@@ -695,21 +696,24 @@ export default function ComposeMessage(props: Props) {
           </PopoverTrigger>
           <PopoverContent side="top" className="w-56 p-2" align="end">
             <div className="flex flex-col gap-1">
-              {AVAILABLE_MODELS.map((model: ModelOption) => (
-                <button
-                  key={model.id}
-                  onClick={() => {
-                    setSelectedModel(model.id)
-                    setIsModelPopoverOpen(false)
-                  }}
-                  className={cn(
-                    "flex items-center justify-between px-2 py-2 text-sm rounded-md hover:bg-neutral-100 transition-colors text-left",
-                    selectedModel === model.id && "bg-neutral-100",
-                  )}>
-                  <span className="font-medium">{model.name}</span>
-                  {selectedModel === model.id && <IconCheck className="size-4 text-primary" />}
-                </button>
-              ))}
+              {AVAILABLE_MODELS.map(
+                (model: ModelOption) =>
+                  model.enabled && (
+                    <button
+                      key={model.id}
+                      onClick={() => {
+                        setSelectedModel(model.id)
+                        setIsModelPopoverOpen(false)
+                      }}
+                      className={cn(
+                        "flex items-center justify-between px-2 py-2 text-sm rounded-md hover:bg-neutral-100 transition-colors text-left",
+                        selectedModel === model.id && "bg-neutral-100",
+                      )}>
+                      <span className="font-medium">{model.name}</span>
+                      {selectedModel === model.id && <IconCheck className="size-4 text-primary" />}
+                    </button>
+                  ),
+              )}
             </div>
           </PopoverContent>
         </Popover>
