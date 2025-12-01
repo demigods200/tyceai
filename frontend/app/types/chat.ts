@@ -42,7 +42,7 @@ export interface UserMessage extends BaseMessage {
   inline_context?: string
   search_filters?: Array<string>
   toolset_choice?: AgentTool[]
-  model: ModelId
+  model: string
   isStreaming?: boolean
 }
 
