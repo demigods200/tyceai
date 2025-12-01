@@ -277,10 +277,10 @@ class KnowledgeBaseService:
                 }
             )
             logger.info("Sending SQS message for S3 upload: %s", message_body)
-            # response = sqs_queue.send_message(
-            #     MessageBody=message_body,
-            # )
-            # logger.info("Ingestion queued! Message ID: %s", response["MessageId"])
+            response = sqs_queue.send_message(
+                MessageBody=message_body,
+            )
+            logger.info("Ingestion queued! Message ID: %s", response["MessageId"])
 
             return document
         except Exception as e:
