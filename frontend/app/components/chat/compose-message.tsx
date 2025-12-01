@@ -8,15 +8,13 @@ import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import type { AgentMode, AgentTool, ModelId, UserMessage } from "@/types/chat"
+import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import type { Prompt } from "@/types/prompt"
 import {
   IconArrowForward,
   IconArrowUp,
   IconBook,
-  IconBrain,
   IconBrandGoogleDrive,
-  IconCheck,
   IconChevronDown,
   IconCircleXFilled,
   IconEdit,
@@ -54,6 +52,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Switch } from "../ui/switch"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip"
 import ComposeInput from "./compose/input"
+import { ModelSelector } from "./compose/model-selector"
 import type { UserPromptProps } from "./pydantic-message/types"
 
 type Props = {
@@ -86,20 +85,7 @@ turndownService.addRule("mention", {
   },
 })
 
-type ModelOption = {
-  id: ModelId
-  name: string
-}
-
-const AVAILABLE_MODELS: ModelOption[] = [
-  // { id: "claude-sonnet-4-5-20250929", name: "Sonnet 4.5" },
-  // { id: "claude-haiku-4-5-20251001", name: "Haiku 4.5" },
-  // { id: "claude-opus-4-5-20251101", name: "Opus 4.5" },
-  { id: "gpt-5.1-2025-11-13", name: "GPT-5.1" },
-  { id: "gpt-4.1-2025-04-14", name: "GPT-4.1" },
-]
-
-const DEFAULT_MODEL: ModelId = "gpt-5.1-2025-11-13"
+const DEFAULT_MODEL = "gpt-5.1-2025-11-13"
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
@@ -107,7 +93,7 @@ export default function ComposeMessage(props: Props) {
   const [mode, setMode] = useState<AgentMode>("manual")
   const [tools, setTools] = useState<AgentTool[]>([])
   const [searchPaths, setSearchPaths] = useState<Array<string>>([])
-  const [selectedModel, setSelectedModel] = useState<ModelId>(DEFAULT_MODEL)
+  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL)
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -118,7 +104,6 @@ export default function ComposeMessage(props: Props) {
   const [picker, setPicker] = useState<"drive" | "knowledge-base" | "search-path" | undefined>(() =>
     searchParams.has("drive") ? "drive" : undefined,
   )
-  const [isModelPopoverOpen, setIsModelPopoverOpen] = useState(false)
 
   const { currentTab, autoApply, setAutoApply } = useWorkspaceStore((state) => state)
   const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
@@ -499,7 +484,7 @@ export default function ComposeMessage(props: Props) {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+                    className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5">
                     <IconPlus />
                     <span>Add</span>
                   </Button>
@@ -580,7 +565,7 @@ export default function ComposeMessage(props: Props) {
                   id="search-toggle"
                   variant="outline"
                   className={cn(
-                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("search") &&
                       "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                   )}
@@ -615,7 +600,7 @@ export default function ComposeMessage(props: Props) {
                     !pathname.includes("workspace")
                   }
                   className={cn(
-                    "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("edit") &&
                       virtualPath.endsWith(`.${TyceFile.Document}`) &&
                       !currentTab?.readonly &&
@@ -682,35 +667,7 @@ export default function ComposeMessage(props: Props) {
             document.getElementById("rich-compose")?.focus()
           }}
         />
-        <Popover open={isModelPopoverOpen} onOpenChange={setIsModelPopoverOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              size="icon"
-              variant="outline"
-              className="size-8 rounded-lg bg-transparent [&_svg]:size-5 text-neutral-600 hover:text-neutral-900">
-              <IconBrain />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent side="top" className="w-56 p-2" align="end">
-            <div className="flex flex-col gap-1">
-              {AVAILABLE_MODELS.map((model: ModelOption) => (
-                <button
-                  key={model.id}
-                  onClick={() => {
-                    setSelectedModel(model.id)
-                    setIsModelPopoverOpen(false)
-                  }}
-                  className={cn(
-                    "flex items-center justify-between px-2 py-2 text-sm rounded-md hover:bg-neutral-100 transition-colors text-left",
-                    selectedModel === model.id && "bg-neutral-100",
-                  )}>
-                  <span className="font-medium">{model.name}</span>
-                  {selectedModel === model.id && <IconCheck className="size-4 text-primary" />}
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
+        <ModelSelector className="mr-1" model={selectedModel} setModel={setSelectedModel} />
         <Button
           id="send-button"
           size="icon"

@@ -6,13 +6,6 @@ export type AgentMode = "agent" | "manual"
 
 export type AgentTool = "search" | "edit"
 
-export type ModelId =
-  | "claude-sonnet-4-5-20250929"
-  | "claude-haiku-4-5-20251001"
-  | "claude-opus-4-5-20251101"
-  | "gpt-5.1-2025-11-13"
-  | "gpt-4.1-2025-04-14"
-
 interface BaseMessage {
   id: string
   role: MessageRole
@@ -40,7 +33,7 @@ export interface UserMessage extends BaseMessage {
   inline_context?: string
   search_filters?: Array<string>
   toolset_choice?: AgentTool[]
-  model: ModelId
+  model: string
   isStreaming?: boolean
 }
 
