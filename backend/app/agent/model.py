@@ -19,7 +19,7 @@ def get_model(model_name: str):
 
 def get_model_settings(model_name: str):
     is_anthropic = model_name.startswith("claude-") or model_name.startswith("anthropic:")
-    is_google = model_name.startswith("google-gla:")
+    is_google = model_name.startswith("gemini")
 
     if is_anthropic:
         return AnthropicModelSettings(
