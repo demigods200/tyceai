@@ -76,7 +76,7 @@ export function ModelSelector({ className, model, setModel }: Props) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          "inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white border border-gray-200 hover:bg-gray-50 transition-colors text-left text-sm",
+          "inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-white border border-gray-200 hover:bg-gray-100 transition text-left text-sm cursor-pointer active:scale-[0.97]",
           className,
         )}>
         <div className="flex-shrink-0">{currentModel.icon}</div>
@@ -93,7 +93,7 @@ export function ModelSelector({ className, model, setModel }: Props) {
                   setModel(m.id)
                   setOpen(false)
                 }}
-                className="w-full px-2 py-1 flex items-center gap-3 hover:bg-gray-200 transition-colors rounded-md">
+                className="w-full px-2 py-1 flex items-center gap-2.5 hover:bg-gray-100 transition rounded-md cursor-pointer active:scale-[0.97]">
                 <div className="flex-shrink-0">{m.icon}</div>
 
                 <div className="flex-1 min-w-0">
