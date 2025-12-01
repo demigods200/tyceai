@@ -484,7 +484,7 @@ export default function ComposeMessage(props: Props) {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5">
+                    className="gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5">
                     <IconPlus />
                     <span>Add</span>
                   </Button>
@@ -565,7 +565,7 @@ export default function ComposeMessage(props: Props) {
                   id="search-toggle"
                   variant="outline"
                   className={cn(
-                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    "gap-1 max-h-max py-1.5 px-2 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset] border [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("search") &&
                       "bg-neutral-100 text-primary hover:text-primary [&_svg]:text-primary border-primary",
                   )}
@@ -600,7 +600,7 @@ export default function ComposeMessage(props: Props) {
                     !pathname.includes("workspace")
                   }
                   className={cn(
-                    "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @md:[&_span]:inline-block [&_svg]:size-5",
+                    "gap-1 bg-transparent max-h-max py-1.5 pl-2 pr-1 rounded-l-lg rounded-r-none border-r-0 [&_span]:hidden @lg:[&_span]:inline-block [&_svg]:size-5",
                     tools.includes("edit") &&
                       virtualPath.endsWith(`.${TyceFile.Document}`) &&
                       !currentTab?.readonly &&

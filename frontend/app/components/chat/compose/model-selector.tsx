@@ -80,7 +80,7 @@ export function ModelSelector({ className, model, setModel }: Props) {
           className,
         )}>
         <div className="flex-shrink-0">{currentModel.icon}</div>
-        <span className="font-medium text-gray-900 text-sm">{currentModel.name}</span>
+        <span className="font-medium text-gray-900 text-sm text-nowrap">{currentModel.name}</span>
       </PopoverTrigger>
 
       <PopoverContent className="p-1" align="end">
