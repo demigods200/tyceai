@@ -24,7 +24,7 @@ class CustomModel(BaseModel):
         """
         for field in other.model_fields_set:
             value = getattr(other, field)
-            if not ignore_existing_value and field not in self.model_fields_set:
+            if not ignore_existing_value and field in self.model_fields_set:
                 continue
             if value is not None:
                 setattr(self, field, value)
