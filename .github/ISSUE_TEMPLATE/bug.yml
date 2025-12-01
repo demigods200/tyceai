@@ -4,15 +4,6 @@ type: bug
 labels: [bug]
 projects: ["TyceIO/6"]
 body:
-  - type: textarea
-    id: description
-    attributes:
-      label: Description
-      description: "Describe the issue you are facing."
-      placeholder: |
-        Describe the issue you are facing.
-    validations:
-      required: true
 
   - type: textarea
     id: steps_to_reproduce
