@@ -40,7 +40,9 @@ next-env.d.ts
 test-results/
 playwright-report/
 blob-report/
-playwright/.cache/
-playwright/.auth/
+e2e/playwright/.cache/
+e2e/playwright/.auth/
+e2e/test-results/
+e2e/playwright-report/
 
 public/.well-known/
