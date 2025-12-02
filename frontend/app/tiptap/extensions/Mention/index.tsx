@@ -131,6 +131,7 @@ export const MentionExt = Mention.extend({
           clickOutsideHandler = null
         }
         if (popup) {
+          delete popup.dataset.active
           popup.classList.remove("visible")
           setTimeout(() => {
             if (popup && popup.parentNode) {
@@ -190,6 +191,7 @@ export const MentionExt = Mention.extend({
 
           popup = document.createElement("div")
           popup.className = "mention-popup"
+          popup.dataset.active = "true"
           popup.appendChild(component.element)
           document.body.appendChild(popup)
 
