@@ -242,12 +242,6 @@ class Paragraph(CustomModel):
             else:
                 new_content.append(inline)
 
-        # and strip whitespace (because prosemirror does that)
-        for content in new_content:
-            if content.type == "text":
-                content.text = content.text.strip()
-                content.cleanup()
-
         # and remove empty text nodes (because prosemirror does that)
         self.content = list(filter(lambda x: x.type != "text" or x.text, new_content))
         self.attrs = BlockStyleAttrs.model_validate(self.attrs.model_dump(exclude_none=True))
@@ -713,12 +707,6 @@ class Heading(CustomModel):
                 prev_inline.text += inline.text
             else:
                 new_content.append(inline)
-
-        # and strip whitespace (because prosemirror does that)
-        for content in new_content:
-            if content.type == "text":
-                content.text = content.text.strip()
-                content.cleanup()
 
         # and remove empty text nodes (because prosemirror does that)
         self.content = list(filter(lambda x: x.type != "text" or x.text, new_content))

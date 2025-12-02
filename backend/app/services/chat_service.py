@@ -335,7 +335,7 @@ class ChatService:
             tool_instructions += "Do NOT stop before making a tool call."
         else:
             # Empty list: user explicitly selected no tools
-            tool_instructions = "You must not call any tools under any circumstances! Make sure to output markdown only, do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            tool_instructions = "You must not call any tools under any circumstances! Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
             tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
 
         user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
