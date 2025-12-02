@@ -1,4 +1,6 @@
-import { type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
+
+import { DocumentsComponent } from "./documents.component"
 
 export class ChatComponent {
   readonly page: Page
@@ -10,10 +12,12 @@ export class ChatComponent {
   readonly searchButton: Locator
   readonly promptsButton: Locator
   readonly generateDropdownToggle: Locator
+  readonly documentsButton: Locator
+  readonly documents: DocumentsComponent
 
   constructor(page: Page) {
     this.page = page
-    this.inputArea = this.page.getByRole("paragraph")
+    this.inputArea = this.page.locator("#rich-compose")
     this.sendButton = this.page.locator("#send-button")
     this.autoApplyToggle = this.page.getByRole("switch", { name: "Auto-apply" })
     this.generateButton = this.page.getByRole("button", { name: "Generate" })
@@ -21,6 +25,8 @@ export class ChatComponent {
     this.searchButton = this.page.getByRole("button", { name: "Search" })
     this.promptsButton = this.page.getByRole("button", { name: "Prompts" })
     this.generateDropdownToggle = this.page.locator("//span[text()='Generate']/../../button").last()
+    this.documentsButton = this.page.getByTestId("upload-from-kb-button-in-compose-message")
+    this.documents = new DocumentsComponent(page)
   }
 
   async typeMessage(message: string) {
@@ -28,6 +34,7 @@ export class ChatComponent {
   }
 
   async clickSend() {
+    await expect(this.sendButton).toBeEnabled({ timeout: 10000 })
     await this.sendButton.click()
   }
 
@@ -65,8 +72,21 @@ export class ChatComponent {
     await this.promptsButton.click()
   }
 
+  async openDocumentsDialog() {
+    await this.clickAdd()
+    await this.documentsButton.click()
+    await this.documents.waitForDialog()
+  }
+
   async waitForResponse() {
     // Wait for AI response to appear
-    await this.page.locator('[data-role="assistant"]').first().waitFor({ state: "visible", timeout: 30000 })
+    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout: 60000 })
+  }
+
+  async waitForResponseComplete() {
+    // Wait for response to appear
+    await this.waitForResponse()
+    // Wait for streaming to complete by checking send button is enabled again
+    await expect(this.sendButton).toBeEnabled({ timeout: 60000 })
   }
 }
