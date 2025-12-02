@@ -56,6 +56,10 @@ class IngestionService:
             "gpt-4.1-nano",
             provider=OpenAIProvider(http_client=http_client),
         )
+        self.openai_mini_model = OpenAIChatModel(
+            "gpt-4.1-mini",
+            provider=OpenAIProvider(http_client=http_client),
+        )
         self.semaphore = semaphore
 
         s3 = boto3.resource("s3", endpoint_url=settings.s3_endpoint)
@@ -264,7 +268,7 @@ class IngestionService:
         )
         async with self.semaphore:
             response = await model_request(
-                model="gpt-4.1-mini",
+                model=self.openai_mini_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=2000,
