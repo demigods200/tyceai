@@ -78,9 +78,8 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       },
       handleKeyDown(_view, event) {
         // Don't call parent onKeyDown if mention suggestion popup is active
-        // Check for Mention popup, if it's active then only handle the event in subsequent plugin handlers
-        const mentionPopup = document.querySelector(".mention-popup[data-active]")
-        if (mentionPopup) {
+        const mentionPopup = document.querySelector(".mention-popup")
+        if (mentionPopup && mentionPopup.classList.contains("visible")) {
           event.stopPropagation()
           return false
         }
