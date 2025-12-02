@@ -10,6 +10,7 @@ import boto3
 import numpy as np
 import sentry_sdk
 from fastapi import HTTPException, UploadFile
+from httpx import AsyncClient
 from psycopg.errors import ForeignKeyViolation
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
@@ -44,15 +45,16 @@ class IngestionService:
         self,
         semaphore: asyncio.Semaphore,
         file_extraction: FileExtraction | None = None,
-        k: int = 60,
-        chunks_limit: int = 50,
+        http_client: AsyncClient | None = None,
     ):
         if not file_extraction:
             file_extraction = FileExtraction()
+        if not http_client:
+            http_client = create_retrying_client()
         self.file_extraction = file_extraction
         self.openai_model = OpenAIChatModel(
             "gpt-4.1-nano",
-            provider=OpenAIProvider(http_client=create_retrying_client()),
+            provider=OpenAIProvider(http_client=http_client),
         )
         self.semaphore = semaphore
 
