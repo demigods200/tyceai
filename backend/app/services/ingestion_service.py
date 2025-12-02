@@ -52,7 +52,7 @@ class IngestionService:
         if not http_client:
             http_client = create_retrying_client()
         self.file_extraction = file_extraction
-        self.openai_model = OpenAIChatModel(
+        self.openai_nano_model = OpenAIChatModel(
             "gpt-4.1-nano",
             provider=OpenAIProvider(http_client=http_client),
         )
@@ -212,7 +212,7 @@ class IngestionService:
             )
 
             response = await model_request(
-                model=self.openai_model,
+                model=self.openai_nano_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=1000,
@@ -306,7 +306,7 @@ class IngestionService:
             )
 
             response = await model_request(
-                model=self.openai_model,
+                model=self.openai_nano_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=2000,
@@ -360,7 +360,7 @@ class IngestionService:
             )
 
             response = await model_request(
-                model=self.openai_model,
+                model=self.openai_nano_model,
                 messages=[user_request],
                 model_settings=ModelSettings(
                     max_tokens=2000,
