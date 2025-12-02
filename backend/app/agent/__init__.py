@@ -138,8 +138,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
 
             ## Your response after the tool response completed
             - Provide a brief 1-3 sentence summary or explanation
-            - Write ONLY in plain markdown format in your response (no HTML, no code blocks with triple backticks)
-            - Even though attachments and tool outputs contain HTML, you need to assume as if it was in markdown format and therefore your assistant response must be in simple markdown format
+            - Write only markdown, do not output any HTML even though previous attachments and tool calls are in HTML, you still need to output markdown in assistant response.
             - DO NOT repeat or summarize the tool's HTML content because the user already sees it in the chat and editor
 
             # Detailed Tool Parameters and Rules:
