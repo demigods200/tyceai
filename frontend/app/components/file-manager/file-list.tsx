@@ -14,6 +14,7 @@ import {
   IconCloudUpload,
   IconDots,
   IconDownload,
+  IconExclamationCircle,
   IconFolder,
   IconLoader2,
   IconRefresh,
@@ -61,7 +62,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
   const { openTab } = useWorkspace()
   const { openDocxFile, docxPath } = useDocxFile({ callback: (documentId) => openTab({ documentId }) })
   const { download, isDownloading } = useDownloadFile()
-  const { handleDelete, handleFileUpload } = useFileOperations(path)
+  const { handleDelete, handleFileUpload, handleRetryIngestion } = useFileOperations(path)
   const { files, error, isLoading } = useFileList({ path, sort, query })
 
   // Filter selected files when files list is updated
@@ -303,12 +304,26 @@ export default function FileList({ path, selection, setSelection }: Props) {
                     </div>
 
                     <div className="flex gap-2 items-center">
-                      {file.isIngested === false ? (
+                      {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
                         <Tooltip disableHoverableContent>
                           <TooltipTrigger className="[&_svg]:size-5">
                             <IconRefresh className="animate-spin direction-reverse" />
                           </TooltipTrigger>
                           <TooltipContent>Indexing file for search...</TooltipContent>
+                        </Tooltip>
+                      ) : file.ingestionStatus === "failed" ? (
+                        <Tooltip disableHoverableContent>
+                          <TooltipTrigger asChild>
+                            <button
+                              className="[&_svg]:size-5 cursor-pointer hover:opacity-70 transition-opacity"
+                              onClick={async (e) => {
+                                e.stopPropagation()
+                                await handleRetryIngestion(file.documentId)
+                              }}>
+                              <IconExclamationCircle className="text-red-500" />
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent>Indexing failed - click to retry</TooltipContent>
                         </Tooltip>
                       ) : (
                         <span className="size-5 px-2.5" />

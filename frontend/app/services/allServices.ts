@@ -294,3 +294,11 @@ export async function renameDocument(
   }
   return await response.json()
 }
+
+export async function retryDocumentIngestion(documentId: string): Promise<void> {
+  const response = await apiClient.post(`kb-document/${documentId}/retry-ingestion`)
+
+  if (response.status !== 202) {
+    throw new Error("Failed to retry ingestion")
+  }
+}

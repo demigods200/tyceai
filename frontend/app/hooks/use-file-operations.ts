@@ -1,6 +1,7 @@
 import {
   createKnowledgeBaseFolder,
   createKnowledgeBaseFolderTree,
+  retryDocumentIngestion,
   S3Folder,
   S3FolderExtensions,
   uploadDocument,
@@ -229,6 +230,25 @@ export function useFileOperations(path: string[], query: string = "") {
     setUploadProgress([])
   }
 
+  const handleRetryIngestion = async (documentId: string) => {
+    try {
+      await retryDocumentIngestion(documentId)
+      await queryClient.invalidateQueries({ queryKey: ["files", path] })
+
+      toast.success("Retry initiated", {
+        description: "The file will be re-indexed shortly.",
+        dismissible: true,
+      })
+    } catch (error) {
+      console.error("Retry ingestion failed:", error)
+      toast.error("Retry failed", {
+        description: error instanceof Error ? error.message : "Could not retry ingestion.",
+        dismissible: true,
+      })
+      throw error
+    }
+  }
+
   return {
     resetFileProgress,
     uploadProgress,
@@ -236,5 +256,6 @@ export function useFileOperations(path: string[], query: string = "") {
     handleFileUpload,
     handleDelete,
     handleMakeCopy,
+    handleRetryIngestion,
   }
 }
