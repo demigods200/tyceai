@@ -44,13 +44,7 @@ export function makeBorderAttr(
   isTable = false,
 ): Attribute {
   return {
-    default: isTable
-      ? {
-          width: 1,
-          style: "solid",
-          color: "#000000",
-        }
-      : null,
+    default: null,
     parseHTML(element: HTMLElement) {
       const width = parseBorderProp(element, side, "Width", isTable)
       const style = parseBorderProp(element, side, "Style", isTable)

@@ -1,5 +1,7 @@
 name: E2E Tests
 
+run-name: "E2E Tests - ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'dev') }}"
+
 on:
   workflow_dispatch:
     inputs:
@@ -10,7 +12,7 @@ on:
           - dev
           - prod
         required: true
-        default: 'dev'
+        default: "dev"
 
   push:
     branches:
@@ -48,7 +50,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
-            lfs: true  # enable git-lfs
+          lfs: true # enable git-lfs
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -110,29 +112,30 @@ jobs:
       - name: Run Playwright tests
         working-directory: frontend
         env:
-          CI: true
-          TEST_USER_PASSWORD: ${{ secrets.TEST_USER_PASSWORD }}
+          TEST_USER_EMAIL: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_EMAIL_PROD || secrets.TEST_USER_EMAIL_DEV }}
+          TEST_USER_PASSWORD: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_PASSWORD_PROD || secrets.TEST_USER_PASSWORD_DEV }}
           BASE_URL: ${{ env.BASE_URL }}
-        run: |
-          echo "🎭 Starting Playwright tests against ${{ env.BASE_URL }}"
-          echo "Environment: ${{ env.ENVIRONMENT }}"
-          npx playwright test
+        run: npm run test:${{ env.ENVIRONMENT }}
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: playwright-report-${{ env.ENVIRONMENT }}-${{ github.run_id }}
-          path: frontend/playwright-report/
+          path: |
+            frontend/e2e/playwright-report/
+            frontend/e2e/test-results/
           retention-days: 30
+          if-no-files-found: warn
 
-      - name: Upload test results
+      - name: Upload test results (screenshots & traces)
         uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: test-results-${{ env.ENVIRONMENT }}-${{ github.run_id }}
-          path: frontend/test-results/
+          name: test-failures-${{ env.ENVIRONMENT }}-${{ github.run_id }}
+          path: frontend/e2e/test-results/
           retention-days: 30
+          if-no-files-found: warn
 
       - name: Post result to PR (on failure)
         if: failure() && github.event_name == 'push'

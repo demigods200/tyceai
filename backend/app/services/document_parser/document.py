@@ -543,13 +543,13 @@ class tblBorders(WordNSElement):
         border = Border()
         if color := element.attrib.get(f"{{{w}}}color"):
             if color == "auto":
-                border.color = color
+                border.color = "#000000"
             else:
                 border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
             border.width = float(width) / 8
-            if border.width == 0:
-                return None
+            # if border.width == 0:
+            #     return 0
         if type_ := element.attrib.get(f"{{{w}}}val"):
             border.style = self.border_type_map.get(type_, type_)
         return border

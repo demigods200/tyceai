@@ -31,6 +31,7 @@ services:
       - ./backend/.env
     environment:
       - WATCHFILES_FORCE_POLLING=true
+      - OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://localhost:4318/v1/traces
     develop:
       watch:
         - action: sync
@@ -72,6 +73,11 @@ services:
       - ./s3/init:/etc/localstack/init/ready.d
       - ./s3/tyce-local:/home/tyce-local
     network_mode: host
+  jaeger:
+    image: jaegertracing/jaeger:2.12.0
+    ports:
+      - 16686:16686
+      - 4318:4318
 
 volumes:
   postgres_data:

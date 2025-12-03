@@ -448,10 +448,10 @@ class TableCellAttrs(CustomModel):
         AfterValidator(normalize_number),
     ] = Field(default=0)
 
-    borderTop: Border | None = Field(default=Border())
-    borderBottom: Border | None = Field(default=Border())
-    borderLeft: Border | None = Field(default=Border())
-    borderRight: Border | None = Field(default=Border())
+    borderTop: Border | None = Field(default=None)
+    borderBottom: Border | None = Field(default=None)
+    borderLeft: Border | None = Field(default=None)
+    borderRight: Border | None = Field(default=None)
 
     def get_css(self):
         styles: list[str] = []
@@ -858,7 +858,10 @@ class Document(CustomModel):
         return markdown
 
     def get_html(self, with_id: bool = True):
-        return E.section(*map(lambda x: x.get_html(with_id), self.content))
+        if self.content:
+            return self.content[0].get_html(with_id)
+        # empty section tag so ingestion doesn't fail
+        return E.section()
 
     def normalize_indentation(self):
         for page in self.content:
