@@ -70,7 +70,7 @@ export function ModelSelector({ className, model, setModel }: Props) {
   const [open, setOpen] = useState(false)
 
   const currentModel = models.find((m) => m.id === model) || models[0]
-  const showBeta = import.meta.env.DEV
+  const showBeta = import.meta.env.VITE_ENVIRONMENT !== "prod"
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
