@@ -20,7 +20,7 @@ content_prompt = """
             - DO NOT output any Markdown anywhere, only HTML!
             - Must be valid HTML following all content generation rules:
 
-            # Supported HTML Tags and Attributes for generation
+            # Supported HTML Tags and Attributes that you are allowed to generate in the table below, DO NOT generate any other tags or attributes apart from these:
             | Tag                    | Attributes                                             | Style Attributes                                                                      |
             | ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
             | p                      | N/A                                                    | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |

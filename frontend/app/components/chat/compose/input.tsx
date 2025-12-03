@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect } from "react"
 import Placeholder from "@tiptap/extension-placeholder"
 import { EditorContent, useEditor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
@@ -78,8 +78,9 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
       },
       handleKeyDown(_view, event) {
         // Don't call parent onKeyDown if mention suggestion popup is active
-        const mentionPopup = document.querySelector(".mention-popup")
-        if (mentionPopup && mentionPopup.classList.contains("visible")) {
+        // Check for Mention popup, if it's active then only handle the event in subsequent plugin handlers
+        const mentionPopup = document.querySelector(".mention-popup[data-active]")
+        if (mentionPopup) {
           event.stopPropagation()
           return false
         }
