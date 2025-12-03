@@ -15,12 +15,12 @@ export default function GeminiIcon(props: React.ComponentProps<"svg">) {
         fill="url(#lobe-icons-gemini-fill-2)"></path>
       <defs>
         <linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-fill-0" x1="7" x2="11" y1="15.5" y2="12">
-          <stop stop-color="#08B962"></stop>
-          <stop offset="1" stop-color="#08B962" stop-opacity="0"></stop>
+          <stop stopColor="#08B962"></stop>
+          <stop offset="1" stopColor="#08B962" stopOpacity="0"></stop>
         </linearGradient>
         <linearGradient gradientUnits="userSpaceOnUse" id="lobe-icons-gemini-fill-1" x1="8" x2="11.5" y1="5.5" y2="11">
-          <stop stop-color="#F94543"></stop>
-          <stop offset="1" stop-color="#F94543" stop-opacity="0"></stop>
+          <stop stopColor="#F94543"></stop>
+          <stop offset="1" stopColor="#F94543" stopOpacity="0"></stop>
         </linearGradient>
         <linearGradient
           gradientUnits="userSpaceOnUse"
@@ -29,8 +29,8 @@ export default function GeminiIcon(props: React.ComponentProps<"svg">) {
           x2="17.5"
           y1="13.5"
           y2="12">
-          <stop stop-color="#FABC12"></stop>
-          <stop offset=".46" stop-color="#FABC12" stop-opacity="0"></stop>
+          <stop stopColor="#FABC12"></stop>
+          <stop offset=".46" stopColor="#FABC12" stopOpacity="0"></stop>
         </linearGradient>
       </defs>
     </svg>

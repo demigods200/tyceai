@@ -143,7 +143,7 @@ class FileExtraction:
             elif file_ext == f".{TyceFile.Document}":
                 try:
                     document = Document.model_validate_json(file_content)
-                    document_html = etree.tostring(document.get_html(with_id=False)).decode()
+                    document_html = etree.tostring(document.get_html(with_id=False), pretty_print=True).decode()
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse Tyce file content.")
@@ -153,7 +153,7 @@ class FileExtraction:
                 try:
                     parser = DocumentParser(BytesIO(file_content))
                     document = parser.parse()
-                    document_html = etree.tostring(document.get_html(with_id=False)).decode()
+                    document_html = etree.tostring(document.get_html(with_id=False), pretty_print=True).decode()
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse docx file content.")

@@ -16,7 +16,32 @@ export default function Table() {
         </Toggle>
       </PopoverTrigger>
       <PopoverContent className="w-max p-1">
-        <TableGrid onSelect={(rows, cols) => editor?.chain().focus().insertTable({ rows, cols }).run()} />
+        <TableGrid
+          onSelect={(rows, cols) =>
+            editor
+              ?.chain()
+              .focus()
+              .insertTable({ rows, cols })
+              .command(({ state, tr }) => {
+                // set default borders when creating new table
+                const { $anchor } = state.selection
+                const borders = [
+                  "borderTop",
+                  "borderBottom",
+                  "borderLeft",
+                  "borderRight",
+                  "borderInsideH",
+                  "borderInsideV",
+                ]
+                const pos = $anchor.before($anchor.depth - 3)
+                for (const border of borders) {
+                  tr.setNodeAttribute(pos, border, { width: 1, style: "solid", color: "#000000" })
+                }
+                return true
+              })
+              .run()
+          }
+        />
       </PopoverContent>
     </Popover>
   )
