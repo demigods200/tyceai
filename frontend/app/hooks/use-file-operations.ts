@@ -2,6 +2,7 @@ import {
   createKnowledgeBaseFolder,
   createKnowledgeBaseFolderTree,
   S3Folder,
+  S3FolderExtensions,
   uploadDocument,
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
@@ -31,7 +32,29 @@ export function useFileOperations(path: string[], query: string = "") {
 
     const currentPath = path.join("/")
 
-    const validFiles = Array.from(files).map((file) => [crypto.randomUUID(), file] as const)
+    const allowedExtensions = S3FolderExtensions[S3Folder.DOCUMENTS] || []
+    const allFiles = Array.from(files)
+    const unsupportedExtensions = new Set<string>()
+    const validFiles = allFiles
+      .filter((file) => {
+        const extension = file.name.split(".").pop()?.toLowerCase()
+        const isValid = extension && allowedExtensions.includes(extension)
+        if (!isValid && extension) {
+          unsupportedExtensions.add(`.${extension}`)
+        }
+        return isValid
+      })
+      .map((file) => [crypto.randomUUID(), file] as const)
+
+    const skippedCount = allFiles.length - validFiles.length
+    if (skippedCount > 0 && !silent) {
+      const extensions = [...unsupportedExtensions].join(", ")
+      toast.error(
+        `${skippedCount} file${skippedCount > 1 ? "s" : ""} skipped due to unsupported file extension: ${extensions}`,
+      )
+    }
+
+    if (!validFiles.length) return
 
     // Initialize progress for all files to 0
     if (!silent) {
