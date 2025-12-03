@@ -543,7 +543,7 @@ class tblBorders(WordNSElement):
         border = Border()
         if color := element.attrib.get(f"{{{w}}}color"):
             if color == "auto":
-                border.color = color
+                border.color = "#000000"
             else:
                 border.color = "#" + color
         if width := element.attrib.get(f"{{{w}}}sz"):
