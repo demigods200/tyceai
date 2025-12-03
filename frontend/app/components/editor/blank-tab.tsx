@@ -53,7 +53,7 @@ export default function BlankTab() {
           if (!documentId) {
             return
           }
-          openTab({ documentId, inPlace: true })
+          openTab({ documentId })
           setOpen(false)
         }}
       />
