@@ -1,7 +1,7 @@
 import pytest
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, ToolReturnPart, UserPromptPart
 
-from app.agent.history_processor import remove_old_document_context
+from app.agent.processors.remove_old_context import remove_old_document_context
 
 
 def test_remove_old_document_context_empty_messages():
@@ -33,9 +33,9 @@ def test_remove_old_document_context_single_user_message():
 
 
 def test_remove_old_document_context_multiple_user_messages():
-    """Test that only most recent document context is kept"""
-    doc1 = "<current_document><p>Old document</p></current_document>"
-    doc2 = "<current_document><p>New document</p></current_document>"
+    """Test that only most recent document context is kept, older ones get placeholder"""
+    doc1 = "<current_document><id>doc-123</id><filepath>/path/doc.tc</filepath><html_content><p>Old document</p></html_content></current_document>"
+    doc2 = "<current_document><id>doc-123</id><filepath>/path/doc.tc</filepath><html_content><p>New document</p></html_content></current_document>"
 
     messages = [
         ModelRequest(parts=[UserPromptPart(content=f"First: {doc1}")]),
@@ -45,73 +45,75 @@ def test_remove_old_document_context_multiple_user_messages():
 
     result = remove_old_document_context(messages)
 
-    # First message should have document removed
-    assert doc1 not in result[0].parts[0].content
-    assert "First:" in result[0].parts[0].content
+    # First message should have document replaced with placeholder
+    first_content = result[0].parts[0].content
+    assert "<p>Old document</p>" not in first_content
+    assert "First:" in first_content
+    assert "doc-123" in first_content  # metadata preserved
+    assert "/path/doc.tc" in first_content  # metadata preserved
+    assert "outdated" in first_content.lower()  # placeholder message
 
-    # Last message should keep document
+    # Last message should keep full document
     assert doc2 in result[2].parts[0].content
 
 
-def test_remove_old_document_context_tool_returns():
-    """Test that old tool returns with full document HTML are replaced with placeholders"""
+def test_remove_old_document_context_tool_returns_not_modified():
+    """Test that tool returns are not modified (edit_document_tool now returns valid_node_ids, not HTML)"""
     doc_context = "<current_document><id>doc-123</id><filepath>/docs/test.tc</filepath><html_content><p>Initial</p></html_content></current_document>"
-    old_doc_html = "<html>" + "x" * 2000 + "</html>"
-    new_doc_html = "<html>" + "y" * 2000 + "</html>"
+    tool_return_1 = '{"document_id": "doc-123", "edits": [], "valid_node_ids": ["abc123"]}'
+    tool_return_2 = '{"document_id": "doc-123", "edits": [], "valid_node_ids": ["def456"]}'
 
     messages = [
         ModelRequest(parts=[UserPromptPart(content=f"Edit document: {doc_context}")]),
         ModelResponse(
-            parts=[ToolReturnPart(tool_name="edit_document_tool", content=old_doc_html, tool_call_id="1")],
+            parts=[ToolReturnPart(tool_name="edit_document_tool", content=tool_return_1, tool_call_id="1")],
             model_name="gpt-4o",
         ),
         ModelRequest(parts=[UserPromptPart(content="Edit again")]),
         ModelResponse(
-            parts=[ToolReturnPart(tool_name="edit_document_tool", content=new_doc_html, tool_call_id="2")],
+            parts=[ToolReturnPart(tool_name="edit_document_tool", content=tool_return_2, tool_call_id="2")],
             model_name="gpt-4o",
         ),
     ]
 
     result = remove_old_document_context(messages)
 
-    # Old tool return should be replaced with placeholder containing metadata
-    old_content = result[1].parts[0].content
-    assert "doc-123" in old_content
-    assert "/docs/test.tc" in old_content
-    assert "content was removed as it was outdated" in old_content
-    assert old_doc_html not in old_content
+    # Tool returns should NOT be modified - they are kept as-is
+    assert result[1].parts[0].content == tool_return_1
+    assert result[3].parts[0].content == tool_return_2
 
-    # New tool return should keep full HTML
-    assert result[3].parts[0].content == new_doc_html
+    # But the first user message's CURRENT_DOCUMENT should be replaced with placeholder
+    # since second user message doesn't have CURRENT_DOCUMENT, first one is kept
+    assert doc_context in result[0].parts[0].content
 
 
 def test_remove_old_document_context_mixed_types():
-    """Test with mix of user messages and tool returns with documents"""
+    """Test with mix of user messages and tool returns - only user messages are checked for CURRENT_DOCUMENT"""
     doc1 = "<current_document><id>doc-456</id><filepath>/path/to/doc.tc</filepath><html_content><p>Initial document</p></html_content></current_document>"
-    doc_html = "<html>" + "x" * 2000 + "</html>"
+    tool_return = '{"document_id": "doc-456", "edits": [], "valid_node_ids": ["abc123"]}'
 
     messages = [
         ModelRequest(parts=[UserPromptPart(content=f"Start: {doc1}")]),
         ModelResponse(parts=[TextPart(content="Processing")], model_name="gpt-4o"),
         ModelResponse(
-            parts=[ToolReturnPart(tool_name="edit_document_tool", content=doc_html, tool_call_id="1")],
+            parts=[ToolReturnPart(tool_name="edit_document_tool", content=tool_return, tool_call_id="1")],
             model_name="gpt-4o",
         ),
     ]
 
     result = remove_old_document_context(messages)
 
-    # First message should have document removed (because tool return is more recent)
-    assert "<html_content>" not in result[0].parts[0].content
+    # First message should KEEP document (it's the only user message with CURRENT_DOCUMENT)
+    assert doc1 in result[0].parts[0].content
     assert "Start:" in result[0].parts[0].content
 
-    # Tool return should keep the document (it's the most recent)
-    assert result[2].parts[0].content == doc_html
+    # Tool return is not modified
+    assert result[2].parts[0].content == tool_return
 
 
 def test_remove_old_document_context_preserves_other_content():
     """Test that non-document content is preserved in all messages"""
-    doc = "<current_document><p>Doc</p></current_document>"
+    doc = "<current_document><id>doc-1</id><filepath>/doc.tc</filepath><html_content><p>Doc</p></html_content></current_document>"
 
     messages = [
         ModelRequest(parts=[UserPromptPart(content=f"Instruction 1 {doc}")]),
@@ -126,15 +128,18 @@ def test_remove_old_document_context_preserves_other_content():
     assert "Response 1" in result[1].parts[0].content
     assert "Instruction 2" in result[2].parts[0].content
 
-    # Only last document should remain
-    assert doc not in result[0].parts[0].content
+    # First document should be replaced with placeholder (metadata preserved)
+    assert "<p>Doc</p>" not in result[0].parts[0].content
+    assert "doc-1" in result[0].parts[0].content
+
+    # Only last document should have full content
     assert doc in result[2].parts[0].content
 
 
 def test_remove_old_document_context_case_insensitive():
     """Test that document matching is case-insensitive"""
-    doc_lower = "<current_document><p>Doc</p></current_document>"
-    doc_upper = "<CURRENT_DOCUMENT><p>Doc</p></CURRENT_DOCUMENT>"
+    doc_lower = "<current_document><id>doc-1</id><filepath>/doc.tc</filepath><html_content><p>Doc</p></html_content></current_document>"
+    doc_upper = "<CURRENT_DOCUMENT><id>doc-1</id><filepath>/doc.tc</filepath><html_content><p>Doc</p></html_content></CURRENT_DOCUMENT>"
 
     messages = [
         ModelRequest(parts=[UserPromptPart(content=f"First: {doc_lower}")]),
@@ -143,18 +148,22 @@ def test_remove_old_document_context_case_insensitive():
 
     result = remove_old_document_context(messages)
 
-    # First message should have document removed
-    assert "current_document" not in result[0].parts[0].content.lower()
+    # First message should have document replaced with placeholder
+    first_content = result[0].parts[0].content
+    assert "<p>Doc</p>" not in first_content
+    assert "doc-1" in first_content  # metadata preserved
+    assert "outdated" in first_content.lower()
 
-    # Second message should keep document
+    # Second message should keep full document
     assert "CURRENT_DOCUMENT" in result[1].parts[0].content
+    assert "<p>Doc</p>" in result[1].parts[0].content
 
 
-def test_remove_old_document_context_only_edit_tool():
-    """Test that only edit_document_tool returns are modified, not other tools"""
+def test_remove_old_document_context_tool_returns_untouched():
+    """Test that all tool returns are untouched - we only process user messages"""
     doc_context = "<current_document><id>doc-789</id><filepath>/docs/test.tc</filepath><html_content><p>Doc</p></html_content></current_document>"
     search_result = "<search_results>" + "x" * 2000 + "</search_results>"
-    edit_doc_html = "<html>" + "y" * 2000 + "</html>"
+    edit_tool_return = '{"document_id": "doc-789", "edits": [], "valid_node_ids": ["abc123"]}'
 
     messages = [
         ModelRequest(parts=[UserPromptPart(content=f"Start: {doc_context}")]),
@@ -163,18 +172,16 @@ def test_remove_old_document_context_only_edit_tool():
             model_name="gpt-4o",
         ),
         ModelResponse(
-            parts=[ToolReturnPart(tool_name="edit_document_tool", content=edit_doc_html, tool_call_id="2")],
+            parts=[ToolReturnPart(tool_name="edit_document_tool", content=edit_tool_return, tool_call_id="2")],
             model_name="gpt-4o",
         ),
     ]
 
     result = remove_old_document_context(messages)
 
-    # First message should have document removed
-    assert "<html_content>" not in result[0].parts[0].content
+    # First message should KEEP document (it's the only user message with CURRENT_DOCUMENT)
+    assert doc_context in result[0].parts[0].content
 
-    # search_tool return should NOT be modified (it's not edit_document_tool)
+    # All tool returns should NOT be modified
     assert result[1].parts[0].content == search_result
-
-    # edit_document_tool return should keep document (it's the most recent)
-    assert result[2].parts[0].content == edit_doc_html
+    assert result[2].parts[0].content == edit_tool_return

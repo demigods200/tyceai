@@ -137,10 +137,9 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
             ## Your response after the tool response completed
-            - Provide a brief 1-3 sentence summary or explanation
+            - DO NOT repeat or summarize the whole tool's outputs. Instead just provide a brief summary or explanation that can be a few sentences long.
             - Write ONLY in plain markdown format in your response (no HTML, no code blocks with triple backticks)
             - Even though attachments and tool outputs contain HTML, you need to assume as if it was in markdown format and therefore your assistant response must be in simple markdown format
-            - DO NOT repeat or summarize the tool's HTML content because the user already sees it in the chat and editor
 
             # Detailed Tool Parameters and Rules:
             {edit_tool_prompt}
