@@ -11,6 +11,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "cd e2e && playwright test",
+    "test:local": "cd e2e && playwright test",
     "test:dev": "cd e2e && cross-env TEST_ENV=dev playwright test",
     "test:prod": "cd e2e && cross-env TEST_ENV=prod playwright test",
     "validate:docx": "ooxml-validate",

@@ -13,7 +13,7 @@ export class HomePage {
     this.page = page
     this.sidebar = new Sidebar(page)
     this.chat = new ChatComponent(page)
-    this.greeting = this.page.getByText(/Hello, how can I help you today?/i)
+    this.greeting = this.page.getByText(/how can I help you today?/i)
   }
 
   async navigate() {

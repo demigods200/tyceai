@@ -13,8 +13,8 @@ export class Sidebar {
     this.newButton = this.page.getByTestId("new-button-in-sidebar")
     this.newChatButton = this.page.getByTestId("new-chat-button-in-sidebar")
     this.newDocumentButton = this.page.getByTestId("new-document-button-in-sidebar")
-    this.workspaceButton = this.page.getByRole("link", { name: "Workspace" })
-    this.documentsButton = this.page.getByRole("link", { name: "Documents" })
+    this.workspaceButton = this.page.getByRole("img", { name: "Workspace" })
+    this.documentsButton = this.page.getByRole("button", { name: "Documents" })
   }
 
   async clickNew() {

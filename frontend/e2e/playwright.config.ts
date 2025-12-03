@@ -7,7 +7,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Load environment-specific .env file
 // Use TEST_ENV to switch between dev/prod, defaults to local
-const envFile = process.env.TEST_ENV ? `.env.${process.env.TEST_ENV}` : "../.env.local"
+const envFile = process.env.TEST_ENV ? `.env.e2e.${process.env.TEST_ENV}` : ".env.e2e.local"
 dotenv.config({ path: path.resolve(__dirname, envFile) })
 
 /**
@@ -16,6 +16,7 @@ dotenv.config({ path: path.resolve(__dirname, envFile) })
 export default defineConfig({
   timeout: 60 * 1000,
   testDir: "./tests",
+  outputDir: "./test-results",
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -25,7 +26,9 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: process.env.CI ? [["list"], ["html"], ["github"]] : "html",
+  reporter: process.env.CI
+    ? [["list"], ["html", { outputFolder: "./playwright-report" }], ["github"]]
+    : [["html", { outputFolder: "./playwright-report" }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",

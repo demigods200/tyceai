@@ -17,14 +17,14 @@ export class DocumentsComponent {
 
   async openFolder(folderName: string) {
     await this.page.getByText(folderName).dblclick()
-    // Wait for folder contents to load
-    await this.page.waitForTimeout(1000)
+    return this
   }
 
   async selectDocument(documentName: string) {
     const documentLocator = this.dialog.getByText(new RegExp(documentName))
     await documentLocator.waitFor({ state: "visible", timeout: 10000 })
     await documentLocator.click()
+    return this
   }
 
   async confirmSelection() {

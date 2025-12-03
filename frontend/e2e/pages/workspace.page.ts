@@ -14,56 +14,60 @@ export class WorkspacePage {
     this.page = page
     this.sidebar = new Sidebar(page)
     this.chat = new ChatComponent(page)
-    // Need to revisit these:
-    this.editorSwitch = this.page.locator('button[role="switch"][data-mode="editor"]')
-    this.chatSwitch = this.page.locator('button[role="switch"][data-mode="chat"]')
+    const switchButton = this.page.getByRole("switch")
+    this.editorSwitch = switchButton.locator("svg").first() // Left icon (editor)
+    this.chatSwitch = switchButton.locator("svg").last() // Right icon (chat)
+  }
+
+  async navigate() {
+    await this.page.goto("/workspace")
+    await this.waitForWorkspaceLoad()
   }
 
   async waitForWorkspaceLoad() {
-    // Wait for workspace URL pattern
     await this.page.waitForURL(/.*workspace.*/i)
   }
 
-  async enableEditor() {
-    const isChecked = await this.editorSwitch.getAttribute("aria-checked")
-    if (isChecked === "false") {
-      await this.editorSwitch.click()
-    }
-  }
-
-  async disableEditor() {
-    const isChecked = await this.editorSwitch.getAttribute("aria-checked")
-    if (isChecked === "true") {
-      await this.editorSwitch.click()
-    }
-  }
-
-  async enableChat() {
-    const isChecked = await this.chatSwitch.getAttribute("aria-checked")
-    if (isChecked === "false") {
-      await this.chatSwitch.click()
-    }
-  }
-
-  async disableChat() {
-    const isChecked = await this.chatSwitch.getAttribute("aria-checked")
-    if (isChecked === "true") {
-      await this.chatSwitch.click()
-    }
+  async getCurrentMode(): Promise<"chat" | "editor" | "both"> {
+    const url = this.page.url()
+    return (new URL(url).searchParams.get("mode") as "chat" | "editor" | "both") || "both"
   }
 
   async selectEditorOnlyMode() {
-    await this.enableEditor()
-    await this.disableChat()
+    const mode = await this.getCurrentMode()
+    if (mode === "chat") {
+      // chat → both → editor
+      await this.editorSwitch.click()
+      await this.editorSwitch.click()
+    } else if (mode === "both") {
+      // both → editor
+      await this.editorSwitch.click()
+    }
+    // already editor, do nothing
   }
 
   async selectChatOnlyMode() {
-    await this.disableEditor()
-    await this.enableChat()
+    const mode = await this.getCurrentMode()
+    if (mode === "editor") {
+      // editor → both → chat
+      await this.chatSwitch.click()
+      await this.chatSwitch.click()
+    } else if (mode === "both") {
+      // both → chat
+      await this.chatSwitch.click()
+    }
+    // already chat, do nothing
   }
 
   async selectBothMode() {
-    await this.enableEditor()
-    await this.enableChat()
+    const mode = await this.getCurrentMode()
+    if (mode === "editor") {
+      // editor → both
+      await this.chatSwitch.click()
+    } else if (mode === "chat") {
+      // chat → both
+      await this.editorSwitch.click()
+    }
+    // already both, do nothing
   }
 }
