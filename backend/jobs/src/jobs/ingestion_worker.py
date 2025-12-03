@@ -8,6 +8,7 @@ from aws_lambda_typing.context import Context
 from aws_lambda_typing.events import SQSEvent
 from aws_lambda_typing.events.sqs import SQSMessage
 
+from app.utils.clients import create_retrying_client
 from app.utils.constants import INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT
 
 
@@ -47,33 +48,33 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
 
     failures: list[ItemFailure] = []
     semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
+    async with create_retrying_client() as http_client:
+        svc = IngestionService(semaphore, http_client=http_client)
+        for rec in records:
+            message_id = rec.get("messageId") or ""
+            logger.info(f"processing message; msg={message_id}")
 
-    for rec in records:
-        svc = IngestionService(semaphore)
-        message_id = rec.get("messageId") or ""
-        logger.info(f"processing message; msg={message_id}")
-
-        try:
-            body = json.loads(rec.get("body") or "{}")
-            doc_id = body.get("document_id")
-            user_id = body.get("user_id")
-            if not doc_id or not user_id:
-                raise ValueError("missing document_id or user_id")
-        except Exception:
-            logger.warning(f"invalid JSON body; msg={message_id}")
-            continue
-
-        try:
-            await svc.ingest_document(doc_id, user_id)
-            logger.info(f"ingestion completed; doc={doc_id} msg={message_id}")
-        except Exception as exc:
-            # treat 404 as non-retryable
-            if getattr(exc, "status_code", None) == 404:
-                logger.warning(f"not-found; doc={doc_id} msg={message_id}")
+            try:
+                body = json.loads(rec.get("body") or "{}")
+                doc_id = body.get("document_id")
+                user_id = body.get("user_id")
+                if not doc_id or not user_id:
+                    raise ValueError("missing document_id or user_id")
+            except Exception:
+                logger.warning(f"invalid JSON body; msg={message_id}")
                 continue
-            # everything else -> retry this message only
-            logger.exception(f"ingestion failed; will retry; doc={doc_id} msg={message_id}")
-            failures.append({"itemIdentifier": message_id})
+
+            try:
+                await svc.ingest_document(doc_id, user_id)
+                logger.info(f"ingestion completed; doc={doc_id} msg={message_id}")
+            except Exception as exc:
+                # treat 404 as non-retryable
+                if getattr(exc, "status_code", None) == 404:
+                    logger.warning(f"not-found; doc={doc_id} msg={message_id}")
+                    continue
+                # everything else -> retry this message only
+                logger.exception(f"ingestion failed; will retry; doc={doc_id} msg={message_id}")
+                failures.append({"itemIdentifier": message_id})
 
     return failures
 
