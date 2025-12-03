@@ -1,5 +1,7 @@
 name: E2E Tests
 
+run-name: "E2E Tests - ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'dev') }}"
+
 on:
   workflow_dispatch:
     inputs:
