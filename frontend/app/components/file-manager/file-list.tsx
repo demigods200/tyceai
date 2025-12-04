@@ -87,7 +87,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
 
-  function isValidDropTarget(targetFolder: S3File, filesToMove: S3File[]): boolean {
+  function canDropOnFolder(targetFolder: S3File, filesToMove: S3File[]): boolean {
     if (!targetFolder.isFolder) return false
     // Cannot drop a file/folder onto itself
     if (filesToMove.some((f) => f.documentId === targetFolder.documentId)) return false
@@ -131,7 +131,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
   function handleDragOver(e: React.DragEvent, folder: S3File) {
     if (!isDraggingFiles || !draggedFiles) return
-    if (!isValidDropTarget(folder, draggedFiles)) return
+    if (!canDropOnFolder(folder, draggedFiles)) return
     e.preventDefault()
     e.dataTransfer.dropEffect = "move"
     if (dragOverFolderId !== folder.documentId) {
@@ -151,7 +151,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
     setDragOverFolderId(null)
 
     if (!draggedFiles || draggedFiles.length === 0) return
-    if (!isValidDropTarget(targetFolder, draggedFiles)) return
+    if (!canDropOnFolder(targetFolder, draggedFiles)) return
 
     const destinationPath = stripTrailingSlash(targetFolder.path)
     moveFiles({ filesToMove: draggedFiles, destinationFolder: destinationPath })

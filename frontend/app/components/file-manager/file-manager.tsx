@@ -311,7 +311,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
   const isDragging = draggedFiles && draggedFiles.length > 0
 
-  function isValidDropTarget(targetPathArray: string[]): boolean {
+  function canDropOnPath(targetPathArray: string[]): boolean {
     if (!draggedFiles || draggedFiles.length === 0) return false
     const targetPath = targetPathArray.join("/")
     const currentPath = path.join("/")
@@ -331,7 +331,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
 
   function handleDragOver(e: React.DragEvent, targetPathArray: string[], index: number) {
     if (!isDragging) return
-    if (!isValidDropTarget(targetPathArray)) return
+    if (!canDropOnPath(targetPathArray)) return
     e.preventDefault()
     e.dataTransfer.dropEffect = "move"
     if (dragOverIndex !== index) {
@@ -349,7 +349,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
   function handleDrop(e: React.DragEvent, targetPathArray: string[]) {
     e.preventDefault()
     setDragOverIndex(null)
-    if (!isValidDropTarget(targetPathArray)) return
+    if (!canDropOnPath(targetPathArray)) return
     onDrop?.(targetPathArray.join("/"))
   }
 
