@@ -74,7 +74,7 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
                     continue
                 # everything else -> retry this message only
                 logger.exception(f"ingestion failed; will retry; doc={doc_id} msg={message_id}")
-                failures.append({"itemIdentifier": message_id})
+            failures.append({"itemIdentifier": message_id})
 
     return failures
 

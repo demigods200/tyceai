@@ -14,10 +14,10 @@ import {
   IconCloudUpload,
   IconDots,
   IconDownload,
-  IconExclamationCircle,
   IconFolder,
   IconLoader2,
   IconRefresh,
+  IconRestore,
   IconSelectAll,
   IconTrash,
   IconX,
@@ -320,7 +320,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                                 e.stopPropagation()
                                 await handleRetryIngestion(file.documentId)
                               }}>
-                              <IconExclamationCircle className="text-red-500" />
+                              <IconRestore className="text-red-500" />
                             </button>
                           </TooltipTrigger>
                           <TooltipContent>Indexing failed - click to retry</TooltipContent>

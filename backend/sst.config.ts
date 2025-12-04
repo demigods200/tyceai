@@ -45,8 +45,11 @@ export default $config({
 
     // Main queue
     const queue = new sst.aws.Queue("IngestionQueue", {
-      dlq: dlq.arn,
-      visibilityTimeout: "30 minutes",
+      dlq: {
+        queue: dlq.arn,
+        retry: 2,
+      },
+      visibilityTimeout: "30 seconds",
     });
 
     const buckets = ["dev", "prod"].includes($app.stage)
@@ -73,6 +76,7 @@ export default $config({
       {
         batch: {
           partialResponses: true,
+          size: 1,
         },
       }
     );
