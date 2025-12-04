@@ -80,8 +80,8 @@ turndownService.addRule("mention", {
   replacement: (_content, node: TurndownService.Node) => {
     const element = node as HTMLElement
     const id = element.getAttribute("data-id") || ""
-    const label = (element.getAttribute("data-label") || "").trim()
-    return `[${label}](tyce://mention/${encodeURIComponent(id)})`
+    const path = element.getAttribute("data-path") || ""
+    return `[${path}](tyce://mention/${encodeURIComponent(id)})`
   },
 })
 

@@ -830,7 +830,7 @@ class Page(CustomModel):
         return "\n".join(map(lambda x: x.get_markdown(), self.content))
 
     def get_html(self, with_id: bool = True):
-        return E.section(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
+        return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
 
     def normalize_indentation(self):
         for node in self.content:
@@ -860,8 +860,8 @@ class Document(CustomModel):
     def get_html(self, with_id: bool = True):
         if self.content:
             return self.content[0].get_html(with_id)
-        # empty section tag so ingestion doesn't fail
-        return E.section()
+        # empty div tag so ingestion doesn't fail
+        return E.div()
 
     def normalize_indentation(self):
         for page in self.content:
