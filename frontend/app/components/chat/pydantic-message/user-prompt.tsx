@@ -26,9 +26,8 @@ export default function UserPrompt(props: Props) {
       const a = node as HTMLAnchorElement
       const href = a.getAttribute("href") || ""
       const id = a.getAttribute("data-id") || (href.startsWith("tyce://mention/") ? href.split("/").pop() || "" : "")
-      const raw = a.getAttribute("data-label") || ""
-      const label = raw.trim().replace(/^@/, "")
-      return `[${label}](tyce://mention/${encodeURIComponent(id || "")})`
+      const path = a.getAttribute("data-path") || ""
+      return `[${path}](tyce://mention/${encodeURIComponent(id || "")})`
     },
   })
 

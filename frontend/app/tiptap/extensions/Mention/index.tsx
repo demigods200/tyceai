@@ -55,7 +55,11 @@ export const MentionExt = Mention.extend({
 
           // Then try text content (for mentions from markdown)
           if (el.tagName === "A" && el.textContent) {
-            return el.textContent
+            const text = el.textContent.trim().replace(/^@/, "")
+            if (text.includes("/")) {
+              return text.split("/").pop() || text
+            }
+            return text
           }
           return null
         },
@@ -68,6 +72,13 @@ export const MentionExt = Mention.extend({
         parseHTML: (el: HTMLElement): MentionNodeAttrs["path"] => {
           const dataPath = el.getAttribute("data-path")
           if (dataPath) return dataPath
+
+          if (el.tagName === "A" && el.textContent) {
+            const text = el.textContent.trim().replace(/^@/, "")
+            if (text.includes("/")) {
+              return text
+            }
+          }
           return null
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
