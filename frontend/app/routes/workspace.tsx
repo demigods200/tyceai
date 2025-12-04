@@ -53,7 +53,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const { isSettingUpOnboarding } = useOnboardingTour()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
-    let sizes = [70, 30]
+    let sizes = [65, 35]
     if (newMode === "chat") {
       sizes = [0, 100]
     }
