@@ -40,7 +40,7 @@ export function useMentions(editor: Editor | null) {
 
       if (removedMentions.length > 0) {
         removedMentions.forEach((mention) => {
-          setAttachments((oldAttch) => oldAttch.filter((attch) => attch.name !== mention.label))
+          setAttachments((oldAttch) => oldAttch.filter((attch) => attch.documentId !== mention.id))
           trackedMentionsRef.current = trackedMentionsRef.current.filter((m) => m.id !== mention.id)
         })
       }
@@ -53,7 +53,7 @@ export function useMentions(editor: Editor | null) {
         if (trackedMentionsRef.current.some((m) => m.id === mention.id)) {
           return false
         }
-        if (currentAttachments.some((att) => att.name === mention.label)) {
+        if (currentAttachments.some((att) => att.documentId === mention.id)) {
           return false
         }
         return true
@@ -63,15 +63,15 @@ export function useMentions(editor: Editor | null) {
         trackedMentionsRef.current.push(...mentionsToAttach)
         setAttachments((old) => [
           ...old,
-          ...mentionsToAttach.map(
-            (mention) =>
-              ({
-                documentId: mention.id,
-                name: mention.label,
-                virtual_path: mention.path,
-                status: "completed",
-              }) as Attachment,
-          ),
+          ...mentionsToAttach.map((mention) => {
+            const displayName = mention.path ? mention.path.split("/").pop() || mention.label : mention.label
+            return {
+              documentId: mention.id,
+              name: displayName,
+              virtual_path: mention.path,
+              status: "completed",
+            } as Attachment
+          }),
         ])
       }
     }, 120),
