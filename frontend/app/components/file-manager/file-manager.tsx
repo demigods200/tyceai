@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react"
 import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
+import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder, S3FolderExtensions, uploadDocument } from "@/services/allServices"
+import type { S3File } from "@/types/s3"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -23,6 +25,7 @@ import gettingStarted from "@/components/file-manager/getting-started.json"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import { Button } from "@/components/ui/button"
 import { DEFAULT_DOCUMENT_NAME } from "@/lib/constants"
+import { stripTrailingSlash } from "@/lib/fileUtils"
 import { debounce } from "@/lib/functions"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -61,7 +64,9 @@ export default function FileManager() {
   })
   const [selection, setSelection] = useState<string[]>([])
   const [isSearching, setIsSearching] = useState(Boolean(query))
+  const [draggedFiles, setDraggedFiles] = useState<S3File[]>([])
   const debouncedSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
+  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => setSelection([]) })
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -119,6 +124,13 @@ export default function FileManager() {
                 navigate("/files")
               }
               setSelection([])
+            }}
+            draggedFiles={draggedFiles}
+            onDrop={(destinationPath) => {
+              if (draggedFiles.length > 0) {
+                moveFiles({ filesToMove: draggedFiles, destinationFolder: destinationPath })
+                setDraggedFiles([])
+              }
             }}
           />
         )}
@@ -272,7 +284,13 @@ export default function FileManager() {
         )}
       </header>
 
-      <FileList path={currentPath} selection={selection} setSelection={setSelection} />
+      <FileList
+        path={currentPath}
+        selection={selection}
+        setSelection={setSelection}
+        draggedFiles={draggedFiles}
+        setDraggedFiles={setDraggedFiles}
+      />
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />
@@ -282,15 +300,70 @@ export default function FileManager() {
   )
 }
 
-function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string[]) => void }) {
+type BreadcrumbsProps = {
+  path: string[]
+  setPath: (path: string[]) => void
+  draggedFiles?: S3File[]
+  onDrop?: (destinationPath: string) => void
+}
+
+function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) {
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null)
+  const isDragging = draggedFiles && draggedFiles.length > 0
+
+  function canDropOnPath(targetPathArray: string[]): boolean {
+    if (!draggedFiles || draggedFiles.length === 0) return false
+    const targetPath = targetPathArray.join("/")
+    const currentPath = path.join("/")
+    // Cannot drop onto current folder (files are already there)
+    if (targetPath === currentPath) return false
+    // Cannot drop a folder into itself or its children
+    for (const file of draggedFiles) {
+      if (file.isFolder) {
+        const filePath = stripTrailingSlash(file.path)
+        if (targetPath === filePath || targetPath.startsWith(filePath + "/")) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+
+  function handleDragOver(e: React.DragEvent, targetPathArray: string[], index: number) {
+    if (!isDragging) return
+    if (!canDropOnPath(targetPathArray)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = "move"
+    if (dragOverIndex !== index) {
+      setDragOverIndex(index)
+    }
+  }
+
+  function handleDragLeave(e: React.DragEvent) {
+    const relatedTarget = e.relatedTarget as HTMLElement | null
+    if (!relatedTarget || !e.currentTarget.contains(relatedTarget)) {
+      setDragOverIndex(null)
+    }
+  }
+
+  function handleDrop(e: React.DragEvent, targetPathArray: string[]) {
+    e.preventDefault()
+    setDragOverIndex(null)
+    if (!canDropOnPath(targetPathArray)) return
+    onDrop?.(targetPathArray.join("/"))
+  }
+
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
       <Button
         data-testid="home-button-in-breadcrumbs"
         variant="ghost"
         size="icon"
-        className="size-9 cursor-pointer"
-        onClick={() => setPath([path.at(0)!])}>
+        className={cn("size-9 cursor-pointer", dragOverIndex === 0 && "bg-primary/20")}
+        onClick={() => setPath([path.at(0)!])}
+        onDragOver={(e) => handleDragOver(e, [path[0]], 0)}
+        onDragLeave={handleDragLeave}
+        onDrop={(e) => handleDrop(e, [path[0]])}>
         <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>
       {path.length > 5 && (
@@ -305,6 +378,7 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
             <PopoverContent className="flex flex-col max-h-min p-1 w-max rounded-xl" align="start">
               {path.slice(1, -3).map((part, idx) => (
                 <Button
+                  key={part}
                   variant="ghost"
                   size="sm"
                   className="flex-1 p-2 justify-start"
@@ -316,18 +390,29 @@ function Breadcrumbs({ path, setPath }: { path: string[]; setPath: (path: string
           </Popover>
         </>
       )}
-      {path.slice(path.length > 5 ? -3 : 1).map((part, idx) => (
-        <Fragment key={part}>
-          <IconChevronsRight className="size-6 stroke-[1.5]" />
-          <Button
-            variant="link"
-            size="sm"
-            className="font-semibold text-base w-min px-0"
-            onClick={() => setPath(path.slice(0, path.length > 5 ? path.length - 2 + idx : idx + 2))}>
-            {part}
-          </Button>
-        </Fragment>
-      ))}
+      {path.slice(path.length > 5 ? -3 : 1).map((part, idx) => {
+        const actualIndex = path.length > 5 ? path.length - 3 + idx : idx + 1
+        const targetPathArray = path.slice(0, actualIndex + 1)
+
+        return (
+          <Fragment key={part}>
+            <IconChevronsRight className="size-6 stroke-[1.5]" />
+            <Button
+              variant="link"
+              size="sm"
+              className={cn(
+                "font-semibold text-base w-min px-1 rounded",
+                dragOverIndex === actualIndex && "bg-primary/20",
+              )}
+              onClick={() => setPath(targetPathArray)}
+              onDragOver={(e) => handleDragOver(e, targetPathArray, actualIndex)}
+              onDragLeave={handleDragLeave}
+              onDrop={(e) => handleDrop(e, targetPathArray)}>
+              {part}
+            </Button>
+          </Fragment>
+        )
+      })}
     </div>
   )
 }
