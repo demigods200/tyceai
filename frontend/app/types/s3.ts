@@ -5,7 +5,7 @@ export type S3File = {
   uploadDate: string
   size: string
   isFolder: boolean
-  isIngested: boolean | null
+  ingestionStatus?: "pending" | "ingesting" | "failed" | "success"
 }
 
 export type ImportFile = {
@@ -39,7 +39,7 @@ export type FileResponse = {
   path: string
   size: number
   isFolder: boolean
-  isIngested: boolean | null // True/False for files, None for folders
+  ingestionStatus?: "pending" | "ingesting" | "failed" | "success"
   createdAt: string | null // ISO string or null for folders
   updatedAt: string | null // ISO string or null for folders
   lastOpenedAt: string | null // ISO string or null for folders

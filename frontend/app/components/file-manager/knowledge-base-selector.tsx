@@ -5,6 +5,7 @@ import { S3Folder } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import {
+  IconAlertCircle,
   IconArrowDown,
   IconArrowUp,
   IconChevronsRight,
@@ -250,12 +251,19 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     </div>
 
                     <div className="flex gap-2 items-center">
-                      {file.isIngested === false ? (
+                      {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
                         <Tooltip>
                           <TooltipTrigger className="[&_svg]:size-5">
                             <IconRefresh className="animate-spin direction-reverse" />
                           </TooltipTrigger>
                           <TooltipContent>Indexing file for search...</TooltipContent>
+                        </Tooltip>
+                      ) : file.ingestionStatus === "failed" ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <IconAlertCircle />
+                          </TooltipTrigger>
+                          <TooltipContent>Failed to index file</TooltipContent>
                         </Tooltip>
                       ) : (
                         <span className="size-5 px-2.5" />

@@ -557,6 +557,36 @@ class KnowledgeBaseService:
         )
         await session.execute(update_stmt)
 
+    async def retry_ingestion(
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        document_id: str,
+    ) -> None:
+        """Retry ingestion for a failed document by queueing it to SQS."""
+        document = await self.get_document_by_id(user_id, session, document_id)
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        if document.is_folder:
+            raise HTTPException(status_code=400, detail="Cannot retry ingestion for folders")
+
+        await session.execute(
+            update(KnowledgeBaseDocumentNew)
+            .where(KnowledgeBaseDocumentNew.id == document_id)
+            .values(ingestion_status=IngestionStatus.pending)
+        )
+        await session.commit()
+
+        message_body = json.dumps(
+            {
+                "document_id": str(document_id),
+                "user_id": str(user_id),
+            }
+        )
+        response = sqs_queue.send_message(MessageBody=message_body)
+        logger.info(f"Retry ingestion queued! Message ID: {response['MessageId']}")
+
     async def _llm_rerank_documents(
         self, documents: list[dict], query_text: str
     ) -> list[KnowledgeBaseDocumentResponse]:
@@ -982,7 +1012,7 @@ class KnowledgeBaseService:
                     path=doc.virtual_path,
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,
-                    isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                    ingestionStatus=doc.ingestion_status.value if doc.ingestion_status else None,
                     createdAt=doc.created_at,
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
@@ -1039,7 +1069,7 @@ class KnowledgeBaseService:
                     id=str(doc.id),
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,
-                    isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                    ingestionStatus=doc.ingestion_status.value if doc.ingestion_status else None,
                     createdAt=doc.created_at,
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
