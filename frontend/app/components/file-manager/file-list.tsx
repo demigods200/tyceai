@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
@@ -43,14 +43,15 @@ type Props = {
   path: string[]
   selection?: string[]
   setSelection?: React.Dispatch<React.SetStateAction<string[]>>
+  draggedFiles?: S3File[]
+  setDraggedFiles?: React.Dispatch<React.SetStateAction<S3File[]>>
 }
 
-export default function FileList({ path, selection, setSelection }: Props) {
+export default function FileList({ path, selection, setSelection, draggedFiles, setDraggedFiles }: Props) {
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [rightClickedFile, setRightClickedFile] = useState<S3File | undefined>()
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
-  const [isDraggingFiles, setIsDraggingFiles] = useState(false)
-  const draggedFilesRef = useRef<S3File[]>([])
+  const isDraggingFiles = draggedFiles && draggedFiles.length > 0
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const query = searchParams.get("q") ?? ""
@@ -106,48 +107,39 @@ export default function FileList({ path, selection, setSelection }: Props) {
       ? files.filter((f) => selection.includes(f.documentId))
       : [file]
 
-    draggedFilesRef.current = filesToDrag
-    setIsDraggingFiles(true)
+    setDraggedFiles?.(filesToDrag)
 
     // Set drag data
     e.dataTransfer.effectAllowed = "move"
     e.dataTransfer.setData("text/plain", filesToDrag.map((f) => f.documentId).join(","))
 
-    // Create custom drag image showing count
-    if (filesToDrag.length > 1) {
-      const dragPreview = document.createElement("div")
-      dragPreview.className = "bg-primary text-white px-3 py-1.5 rounded-lg text-sm font-medium shadow-lg"
-      dragPreview.textContent = `${filesToDrag.length} items`
-      dragPreview.style.position = "absolute"
-      dragPreview.style.top = "-1000px"
-      document.body.appendChild(dragPreview)
-      e.dataTransfer.setDragImage(dragPreview, 0, 0)
-      setTimeout(() => document.body.removeChild(dragPreview), 0)
-    }
+    // Create custom drag image
+    const dragPreview = document.createElement("div")
+    dragPreview.className = "bg-primary text-white px-3 py-1.5 rounded-lg text-sm font-medium shadow-lg"
+    dragPreview.textContent = filesToDrag.length > 1 ? `${filesToDrag.length} items` : filesToDrag[0].name
+    dragPreview.style.position = "absolute"
+    dragPreview.style.top = "-1000px"
+    document.body.appendChild(dragPreview)
+    e.dataTransfer.setDragImage(dragPreview, 0, 0)
+    setTimeout(() => document.body.removeChild(dragPreview), 0)
   }
 
   function handleDragEnd() {
-    setIsDraggingFiles(false)
+    setDraggedFiles?.([])
     setDragOverFolderId(null)
-    draggedFilesRef.current = []
   }
 
   function handleDragOver(e: React.DragEvent, folder: S3File) {
-    if (!isDraggingFiles) return
-    if (!isValidDropTarget(folder, draggedFilesRef.current)) return
+    if (!isDraggingFiles || !draggedFiles) return
+    if (!isValidDropTarget(folder, draggedFiles)) return
     e.preventDefault()
     e.dataTransfer.dropEffect = "move"
-  }
-
-  function handleDragEnter(e: React.DragEvent, folder: S3File) {
-    if (!isDraggingFiles) return
-    if (!isValidDropTarget(folder, draggedFilesRef.current)) return
-    e.preventDefault()
-    setDragOverFolderId(folder.documentId)
+    if (dragOverFolderId !== folder.documentId) {
+      setDragOverFolderId(folder.documentId)
+    }
   }
 
   function handleDragLeave(e: React.DragEvent) {
-    // Only clear if we're leaving the folder element entirely
     const relatedTarget = e.relatedTarget as HTMLElement | null
     if (!relatedTarget || !e.currentTarget.contains(relatedTarget)) {
       setDragOverFolderId(null)
@@ -157,15 +149,13 @@ export default function FileList({ path, selection, setSelection }: Props) {
   function handleDrop(e: React.DragEvent, targetFolder: S3File) {
     e.preventDefault()
     setDragOverFolderId(null)
-    setIsDraggingFiles(false)
 
-    const filesToMove = draggedFilesRef.current
-    if (filesToMove.length === 0) return
-    if (!isValidDropTarget(targetFolder, filesToMove)) return
+    if (!draggedFiles || draggedFiles.length === 0) return
+    if (!isValidDropTarget(targetFolder, draggedFiles)) return
 
     const destinationPath = stripTrailingSlash(targetFolder.path)
-    moveFiles({ filesToMove, destinationFolder: destinationPath })
-    draggedFilesRef.current = []
+    moveFiles({ filesToMove: draggedFiles, destinationFolder: destinationPath })
+    setDraggedFiles?.([])
   }
 
   if (error) {
@@ -298,8 +288,7 @@ export default function FileList({ path, selection, setSelection }: Props) {
                 const isPrevSelected = selection?.includes(files.at(i - 1)?.documentId ?? "") && i > 0
                 const isNextSelected = selection?.includes(files.at(i + 1)?.documentId ?? "") && i < files.length - 1
                 const isDragOver = dragOverFolderId === file.documentId
-                const isBeingDragged =
-                  isDraggingFiles && draggedFilesRef.current.some((f) => f.documentId === file.documentId)
+                const isBeingDragged = isDraggingFiles && draggedFiles?.some((f) => f.documentId === file.documentId)
 
                 return (
                   <div
@@ -310,7 +299,6 @@ export default function FileList({ path, selection, setSelection }: Props) {
                     onDragEnd={handleDragEnd}
                     {...(file.isFolder && {
                       onDragOver: (e: React.DragEvent<HTMLDivElement>) => handleDragOver(e, file),
-                      onDragEnter: (e: React.DragEvent<HTMLDivElement>) => handleDragEnter(e, file),
                       onDragLeave: handleDragLeave,
                       onDrop: (e: React.DragEvent<HTMLDivElement>) => handleDrop(e, file),
                     })}
