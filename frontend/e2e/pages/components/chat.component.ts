@@ -72,10 +72,25 @@ export class ChatComponent {
     await this.promptsButton.click()
   }
 
+  async selectPrompt(promptName: string) {
+    await this.page.getByRole("button", { name: promptName }).dblclick()
+  }
+
   async openDocumentsDialog() {
     await this.clickAdd()
     await this.documentsButton.click()
     await this.documents.waitForDialog()
+  }
+
+  async addDocumentToChat(documentName: string) {
+    await this.clickAdd()
+    await this.documents.selectDocument(documentName)
+    await this.documents.confirmSelection()
+    await expect(this.page.getByRole("button", { name: documentName })).toBeVisible()
+  }
+
+  async openAttachedDocument(documentName: string) {
+    await this.page.getByRole("button", { name: documentName }).click()
   }
 
   async waitForResponse() {

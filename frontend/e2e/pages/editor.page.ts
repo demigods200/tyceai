@@ -1,4 +1,4 @@
-import { type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 export class EditorPage {
   readonly page: Page
@@ -23,5 +23,9 @@ export class EditorPage {
 
   async getEditorText() {
     return await this.editor.textContent()
+  }
+
+  async waitForDocumentContent(expectedText: string) {
+    await expect(this.page.getByTestId("editor").locator("section")).toContainText(expectedText)
   }
 }

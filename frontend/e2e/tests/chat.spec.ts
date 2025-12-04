@@ -56,4 +56,43 @@ test.describe("AI Chat", () => {
     // Assert response contains document information
     await expect(assistantMessage).toContainText(/research-style paper|AI agents/i)
   })
+
+  test.only("Workspace - Edit existing document with auto-apply ON", async ({
+    page,
+    homePage,
+    workspacePage,
+    editorPage,
+  }) => {
+    // Open new chat workspace via sidebar
+    await homePage.sidebar.openNewChat()
+    await workspacePage.waitForWorkspaceLoad()
+
+    // Turn on Generate and auto-apply
+    await workspacePage.chat.toggleAutoApply(true)
+    await workspacePage.chat.clickGenerate()
+
+    // Add RFP document to chat
+    const rfpDocument = "Data_Migration_RFP_Questionnaire.tc"
+    await workspacePage.chat.addDocumentToChat(rfpDocument)
+    // Open the attached RFP document
+    await workspacePage.chat.openAttachedDocument(rfpDocument)
+    await editorPage.waitForDocumentContent("Request for Proposal (RFP) Questionnaire")
+
+    const mettingDocument = "Citibank meeting notes.tc"
+    await workspacePage.chat.addDocumentToChat(mettingDocument)
+
+    // Open existing prompts
+    await workspacePage.chat.openPrompts()
+    // Select "Generate RFP Answers draft" prompt
+    await workspacePage.chat.selectPrompt("P Generate RFP Answers draft")
+    await workspacePage.chat.clickSend()
+
+    await workspacePage.chat.waitForResponseComplete()
+
+    // Accept all AI-generated suggestions in editor
+    await editorPage.acceptAllSuggestions()
+
+    // Verify document content is visible in editor
+    await expect(editorPage.editor.getByText("Site Inspection Report")).toBeVisible()
+  })
 })
