@@ -1,9 +1,9 @@
 import useRename from "@/hooks/use-rename"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import { IconCircleX } from "@tabler/icons-react"
 
 export default function FilePreview() {
-  const currentTab = useTabStore((store) => store.currentTab)
+  const currentTab = useWorkspaceStore((store) => store.currentTab)
   useRename()
 
   // Get file name from tab path (should already be loaded by now)

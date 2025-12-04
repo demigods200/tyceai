@@ -23,18 +23,19 @@ from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.chat import Attachment, UserMessage
-from app.models.knowledge_base_document import (
-    KnowledgeBaseDocumentResponse,
-    SearchKnowledgeBaseRequest,
-    SearchKnowledgeBaseResponse,
-)
+from app.models.chat import UserMessage
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
-from app.utils.constants import CONTEXT_PROMPT, CURRENT_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import (
+    CONTEXT_PROMPT,
+    CURRENT_DOCUMENT,
+    INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT,
+    TOOL_USE_INSTRUCTIONS,
+    USER_INSTRUCTIONS,
+)
 from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
@@ -440,7 +441,8 @@ class ChatService:
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
             return chat_request.document_context or ""
-        ingestion_service = IngestionService()
+        semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
+        ingestion_service = IngestionService(semaphore)
         async with self.session_maker() as session:
             (
                 document_path,
@@ -533,19 +535,21 @@ class ChatService:
         user_contents.append(format_as_xml(chat_request.content, root_tag=USER_INSTRUCTIONS.strip("<>")))
 
         # 6. Tool instructions
+        tool_instructions = ""
         if toolset_choice:
-            tool_instructions = ""
             for toolset in toolset_choice:
                 if toolset == "edit":
-                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools.\n"
+                    tool_instructions += f"You MUST do at least 1 call to the '{edit_document_tool.__name__}' tool. Call it as many times as needed to complete {USER_INSTRUCTIONS}. Don't call any other tools."
+                    tool_instructions += f"After you complete all '{edit_document_tool.__name__}' tool calls, you MUST only output response in markdown format, do not output in HTML even if there is HTML in the conversation.\n"
                 elif toolset == "search":
                     tool_instructions += f"You MUST use at least 1 call to the '{search_tool.__name__}' tool. Don't call any other tools.\n"
-                else:
-                    tool_instructions += (
-                        f"You MUST use at least 1 call to the '{toolset}' tool. Don't call any other tools.\n"
-                    )
             tool_instructions += "Do NOT stop before making a tool call."
-            user_contents.append(format_as_xml(tool_instructions, root_tag="tool_use_instructions"))
+        else:
+            # Empty list: user explicitly selected no tools
+            tool_instructions = "You must not call any tools under any circumstances! Make sure to output in markdown format only (no triple backticks to show markdown block), do not output any HTML even if I gave HTML as examples, you still need to output markdown."
+            tool_instructions += f"\nIf user is asking to edit a document in '{USER_INSTRUCTIONS}', at the end of your response, suggest to user to enable 'Generate' mode to apply the changes."
+
+        user_contents.append(format_as_xml(tool_instructions, root_tag=TOOL_USE_INSTRUCTIONS.strip("<>")))
 
         return user_contents
 

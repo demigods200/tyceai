@@ -1,7 +1,5 @@
-import warnings
 from typing import Literal
 
-from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -9,7 +7,17 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
     DEBUG: bool = ENVIRONMENT == "local"
 
-    MODEL: str
+    MODEL: Literal[
+        "gpt-4.1-2025-04-14",
+        "gpt-5.1-2025-11-13",
+        "claude-sonnet-4-5-20250929",
+        "claude-haiku-4-5-20251001",
+        "claude-opus-4-5-20251101",
+        "gemini-2.5-flash",
+        "gemini-3-pro-preview",
+    ]
+    OPENAI_REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
+    OPENAI_TEXT_VERBOSITY: Literal["low", "medium", "high"] = "low"
     TEMPERATURE: float = 0.5
     SEED: int | None = None
     OPENAI_API_KEY: str
@@ -142,16 +150,6 @@ class Settings(BaseSettings):
         db_url = db_url + "?sslmode=require" if self.ENVIRONMENT != "local" else db_url
 
         return db_url
-
-    @model_validator(mode="after")
-    def validate_env_settings(self):
-        if self.ENVIRONMENT == "local" and (self.TEMPERATURE != 0.0 or self.SEED is None):
-            warnings.warn(
-                "TEMPERATURE must be 0.0 and SEED must be set to int for local environment so that we can reproduce tests and run reproducible environment btw developers."
-            )
-        if self.ENVIRONMENT != "local" and (self.TEMPERATURE == 0.0 or self.SEED is not None):
-            raise ValueError("SEED must be set to None and TEMPERATURE must be >0.0 for non-local environments.")
-        return self
 
 
 settings = Settings()  # pyright: ignore[reportCallIssue]

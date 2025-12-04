@@ -17,9 +17,10 @@ logger = getLogger(__name__)
 
 content_prompt = """
             HTML content to insert or replace with. Required for 'insert_after' and 'replace' operations, not needed for 'delete' operations.
+            - DO NOT output any Markdown anywhere, only HTML!
             - Must be valid HTML following all content generation rules:
 
-            # Supported HTML Tags and Attributes for generation
+            # Supported HTML Tags and Attributes that you are allowed to generate in the table below, DO NOT generate any other tags or attributes apart from these:
             | Tag                    | Attributes                                             | Style Attributes                                                                      |
             | ---------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------- |
             | p                      | N/A                                                    | color, font-family, font-size, line-height, margin-bottom, margin-left, margin-right, margin-top, text-align, text-indent |
@@ -61,7 +62,7 @@ content_prompt = """
             - By default, set `li` elements to `padding-left: 14.17pt; margin-left: 35.43pt`.
             - If color, font-size, or font-family need to be applied to the entire paragraph or heading, apply these attributes directly to the paragraph or heading element.
             - If color, font-size, or font-family need to be applied to specific text parts, use `<span>` with those attributes.
-            - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification, or edit a single cell if only that cell needs modification. But generally try to edit the more 'higher-level' elements in the following precedence: table > row > cell.
+            - When editing a table, always choose the most specific table element that encompasses all the changes needed, avoiding unnecessary edits to parent or child elements. For example, edit a table row (`<tr>`) rather than individual cells if the entire row changes, or edit the entire table if all rows need modification. You cannot edit individual cells in a table.
             - When editing or regenerating a table, always follow the original formatting and styling of the table as much as possible.
             - Space the document clearly and consistently using sensible spacing guidelines.
             - When you have PDF attachments, we extract the images from the PDF, follow the formatting in the extracted images as much as possible.
@@ -87,14 +88,6 @@ class Edit(BaseModel):
         )
     )
     content: str = Field(default="", description=content_prompt)
-
-
-def _validate_and_get_element(doc: html.HtmlElement, node_id: str) -> html.HtmlElement:
-    try:
-        return doc.get_element_by_id(node_id)
-    except KeyError:
-        logger.error(f"Invalid node_id: {node_id}. Use node_id from latest document")
-        raise ModelRetry(f"Invalid node_id: {node_id}. Use node_id from latest document")
 
 
 def _parse_and_add_ids(content: str) -> html.HtmlElement:
@@ -131,7 +124,10 @@ tool_prompt = f"""
         document_id (str | None): The ID of the document to edit, in UUID format.
         document_path (str | None): The path of the document to edit, in string format.
         edits (list[Edit]):
-            List of Edit objects to apply to the document. Each Edit has:
+            List of Edit objects to apply to the {CURRENT_DOCUMENT}.
+            - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document. Therefore, avoid conflicting edits with respect to each other: if you replace or delete a parent node in edit #1, do NOT edit the children nodes in subsequent edits as they were already removed.
+
+            Each Edit has:
             - operation (str): Type of operation - "insert_after", "replace", or "delete"
             - node_id (str): Single node ID to operate on from the latest {CURRENT_DOCUMENT}
             - content (str): HTML content to insert or replace (not needed for delete operations)
@@ -184,7 +180,12 @@ def edit_document_tool(
     processed_edits = []
 
     for edit in edits:
-        element = _validate_and_get_element(doc, edit.node_id)
+        try:
+            element = doc.get_element_by_id(edit.node_id)
+        except KeyError:
+            # We skip when node not found. Node could have been: 1) removed by previous edit, 2) wrongly predicted, etc...
+            logger.warning(f"Node {edit.node_id} not found. Skipping.")
+            continue
 
         edit_result = {
             "operation": edit.operation,

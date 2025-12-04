@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react"
 import { EditMessageProvider } from "@/contexts/edit-message-context"
 import { useChat } from "@/hooks/use-chat"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation } from "react-router"
@@ -48,12 +48,12 @@ export default function Workspace(_props: Route.ComponentProps) {
   const chatId = searchParams.get("chatId") ?? ""
   const ref = useRef<ImperativePanelGroupHandle>(null)
   const { sendMessage, isLoading, stopGeneration } = useChat()
-  const { setCurrentMode } = useTabStore()
+  const { setCurrentMode } = useWorkspaceStore()
 
   const { isSettingUpOnboarding } = useOnboardingTour()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
-    let sizes = [65, 35]
+    let sizes = [70, 30]
     if (newMode === "chat") {
       sizes = [0, 100]
     }

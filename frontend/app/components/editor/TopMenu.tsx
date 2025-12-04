@@ -2,7 +2,7 @@ import { useState } from "react"
 import useDocument from "@/hooks/use-document"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, uploadDocument } from "@/services/allServices"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import PageSetup from "@/tiptap/extensions/Page/PageSetup"
 import { IconCircleX, IconLoader2 } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
@@ -38,8 +38,8 @@ export default function TopMenu() {
   const [showCopyDialog, setShowCopyDialog] = useState(false)
   const [showMoveDialog, setShowMoveDialog] = useState(false)
   const { openTab } = useWorkspace()
-  const currentTab = useTabStore((store) => store.currentTab)
-  const setDocumentMeta = useTabStore((store) => store.setDocumentMeta)
+  const currentTab = useWorkspaceStore((store) => store.currentTab)
+  const setDocumentMeta = useWorkspaceStore((store) => store.setDocumentMeta)
 
   if (!editor) {
     return null
@@ -359,7 +359,7 @@ export default function TopMenu() {
           if (!documentId) {
             return
           }
-          openTab({ documentId, inPlace: true })
+          openTab({ documentId })
           setOpen(false)
         }}
       />

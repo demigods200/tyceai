@@ -54,6 +54,9 @@ export function emToPoints(em: number, emSize: number = 16) {
  * const lineHeight = convertCSSUnits("16px", "pt", fontSize)
  */
 export function convertCSSUnits(from: string, to: "px" | "cm" | "pt", emSize: number = 16) {
+  if (!from) {
+    return parseFloat(from)
+  }
   const size = parseFloat(from)
   if (from.endsWith(to)) {
     return size
@@ -99,6 +102,9 @@ export function convertCSSUnits(from: string, to: "px" | "cm" | "pt", emSize: nu
 }
 
 export function parseColor(color: string) {
+  if (!color) {
+    return null
+  }
   // When you copy content from google docs it has color in rgb(x, x, x) format, convert it to hex code
   const match = color.match(/\brgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/i)
   if (match) {

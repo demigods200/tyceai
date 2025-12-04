@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react"
-import { useTabStore } from "@/stores/workspace-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import { IconArrowDown } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 
-import PromptToggle from "@/components/chat/prompt-menu"
 import PydanticMessage from "@/components/chat/pydantic-message"
 import type { ModelMessage } from "@/components/chat/pydantic-message/types"
 import { Button } from "@/components/ui/button"
@@ -53,7 +52,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
     enabled: Boolean(chatId),
     placeholderData: [],
   })
-  const { setCurrentChatId } = useTabStore()
+  const { setCurrentChatId } = useWorkspaceStore()
   useEffect(() => {
     setShowScrollToBottom(false)
     if (isSuccess) {

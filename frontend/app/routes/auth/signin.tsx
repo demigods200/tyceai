@@ -7,7 +7,7 @@ import type { Route } from "./+types/signin"
 import GoogleAuth from "./components/google-auth"
 import SigninForm from "./components/signin-form"
 
-export async function clientLoader({ request }: Route.LoaderArgs) {
+export async function clientLoader() {
   const supabase = createClient()
   const currentUser = await supabase.auth.getUser()
   const userInfo = currentUser.data.user

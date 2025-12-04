@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
-from lxml import etree, html
+from lxml import html
 from pydantic_ai.messages import (
     FinalResultEvent,
     FunctionToolCallEvent,
@@ -21,8 +21,6 @@ from pydantic_ai.messages import (
     ToolReturnPart,
     UserPromptPart,
 )
-from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
-from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_core import from_json
 from pypdf import PdfReader
 from sqlalchemy import select
@@ -30,7 +28,7 @@ from sqlalchemy.orm import joinedload
 
 from app.agent import agent
 from app.agent.context import Dependencies
-from app.agent.tools.edit import edit_tool
+from app.agent.model import get_model, get_model_settings
 from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
@@ -271,12 +269,11 @@ async def send_message(
             # providing model here with fresh client to fix "Event loop is closed" error
             # see <https://github.com/pydantic/pydantic-ai/issues/748#issuecomment-3217249148>
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
-            model = OpenAIChatModel(settings.MODEL, provider=OpenAIProvider(http_client=client))
-            model_settings = OpenAIChatModelSettings(
-                temperature=settings.TEMPERATURE,
-                seed=settings.SEED if settings.ENVIRONMENT == "local" else None,
-                openai_service_tier=settings.OPENAI_SERVICE_TIER,
-            )
+            # **UPDATE**: I think the "Event loop is closed" error is fixed from pydantic-ai side. Trying to remove custom client from model to test it further.
+
+            model = get_model(chat_request.model)
+            model_settings = get_model_settings(chat_request.model)
+
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
             )
@@ -344,26 +341,28 @@ async def send_message(
                                     last_message = {}
 
                                 if message.parts[-1].get("args"):
-                                    message.parts[-1]["args"] = from_json(
-                                        message.parts[-1]["args"],  # pyright: ignore[reportAny]
-                                        allow_partial="trailing-strings",
-                                    )
+                                    args = message.parts[-1]["args"]
+                                    if isinstance(args, str):
+                                        message.parts[-1]["args"] = from_json(
+                                            args,  # pyright: ignore[reportAny]
+                                            allow_partial="trailing-strings",
+                                        )
 
-                                    if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
-                                        # Modifying edit tool arguments here
-                                        # adding document related details that doesn't need to be LLM-generated
-                                        html_doc = None
-                                        if document_context is not None:
-                                            html_doc = html.fromstring(document_context)
-                                        edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
-                                        for edit in edits:  # pyright: ignore[reportAny]
-                                            node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
-                                            if node_id and html_doc is not None:
-                                                try:
-                                                    node = html_doc.get_element_by_id(node_id)
-                                                    edit["content_to_remove"] = etree.tostring(node).decode().strip()
-                                                except KeyError:
-                                                    pass
+                                    # if part and part.part_kind == "tool-call" and part.tool_name == edit_tool.__name__:
+                                    #     # Modifying edit tool arguments here
+                                    #     # adding document related details that doesn't need to be LLM-generated
+                                    #     html_doc = None
+                                    #     if document_context is not None:
+                                    #         html_doc = html.fromstring(document_context)
+                                    #     edits = message.parts[-1]["args"].get("edits", [])  # pyright: ignore[reportAny]
+                                    #     for edit in edits:  # pyright: ignore[reportAny]
+                                    #         node_id: str = edit.get("node_id")  # pyright: ignore[reportAny]
+                                    #         if node_id and html_doc is not None:
+                                    #             try:
+                                    #                 node = html_doc.get_element_by_id(node_id)
+                                    #                 edit["content_to_remove"] = etree.tostring(node).decode().strip()
+                                    #             except KeyError:
+                                    #                 pass
 
                                 message_json = to_jsonable_dict(message)
                                 patch = CustomJsonPatch.from_diff(last_message, message_json)

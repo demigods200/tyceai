@@ -1,20 +1,36 @@
+import * as Sentry from "@sentry/react-router"
 import { Link, redirect } from "react-router"
 
 import TyceIcon from "@/components/icons/tyce-icon"
 import { Button } from "@/components/ui/button"
+import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
 import type { Route } from "./+types/signup"
 import GoogleAuth from "./components/google-auth"
 import SignupForm from "./components/signup-form"
 
-export async function clientLoader() {
+export async function clientLoader({ request }: Route.ClientLoaderArgs) {
+  const url = new URL(request.url)
+  const promoCode = url.searchParams.get("promoCode") ?? ""
   const supabase = createClient()
   const currentUser = await supabase.auth.getUser()
-  const userInfo = currentUser.data.user
-
-  if (userInfo) {
-    throw redirect("/")
+  if (!currentUser.data.user) {
+    return
   }
+  try {
+    await apiClient.get("user/", {
+      searchParams: {
+        promo_code: promoCode,
+      },
+    })
+  } catch (error) {
+    Sentry.captureException(error)
+    console.error("Failed to create user in database:", error)
+  }
+
+  localStorage.setItem("onboarding", "true")
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  throw redirect("/workspace?mode=both")
 }
 
 export default function SignUp(_props: Route.ComponentProps) {

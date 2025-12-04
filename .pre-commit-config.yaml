@@ -1,6 +1,15 @@
 # Root level pre-commit config
 default_install_hook_types: [pre-commit, pre-push]
 repos:
+  - repo: local
+    hooks:
+      - id: git-lfs-check
+        name: Check Git LFS is installed
+        entry: bash -c "git lfs version >/dev/null 2>&1 || { echo 'Error Git LFS is not installed. See README.md for installation instructions'; exit 1; }"
+        language: system
+        pass_filenames: false
+        always_run: true
+
   # General hooks for all files
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0

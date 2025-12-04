@@ -43,7 +43,7 @@ export const MentionExt = Mention.extend({
           return null
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
-          attrs.id ? { "data-id": String(attrs.id), "data-label": String(attrs.label) } : {},
+          attrs.id ? { "data-id": String(attrs.id) } : {},
       },
 
       label: {
@@ -55,7 +55,11 @@ export const MentionExt = Mention.extend({
 
           // Then try text content (for mentions from markdown)
           if (el.tagName === "A" && el.textContent) {
-            return el.textContent
+            const text = el.textContent.trim().replace(/^@/, "")
+            if (text.includes("/")) {
+              return text.split("/").pop() || text
+            }
+            return text
           }
           return null
         },
@@ -68,6 +72,13 @@ export const MentionExt = Mention.extend({
         parseHTML: (el: HTMLElement): MentionNodeAttrs["path"] => {
           const dataPath = el.getAttribute("data-path")
           if (dataPath) return dataPath
+
+          if (el.tagName === "A" && el.textContent) {
+            const text = el.textContent.trim().replace(/^@/, "")
+            if (text.includes("/")) {
+              return text
+            }
+          }
           return null
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
@@ -131,6 +142,7 @@ export const MentionExt = Mention.extend({
           clickOutsideHandler = null
         }
         if (popup) {
+          delete popup.dataset.active
           popup.classList.remove("visible")
           setTimeout(() => {
             if (popup && popup.parentNode) {
@@ -190,6 +202,7 @@ export const MentionExt = Mention.extend({
 
           popup = document.createElement("div")
           popup.className = "mention-popup"
+          popup.dataset.active = "true"
           popup.appendChild(component.element)
           document.body.appendChild(popup)
 

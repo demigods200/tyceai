@@ -12,6 +12,7 @@ from docling.datamodel.base_models import FormatToExtensions, InputFormat
 from docling.document_converter import DocumentConverter, WordFormatOption
 from fastapi import HTTPException, UploadFile
 from langchain.text_splitter import RecursiveCharacterTextSplitter
+from lxml import etree
 from xlsx2html import xlsx2html
 
 from app.models.tiptap.node import Document
@@ -77,8 +78,7 @@ class FileExtraction:
             elif file_ext == f".{TyceFile.Document}":
                 try:
                     if file_content:
-                        tiptap_json = json.loads(file_content.decode("utf-8"))
-                        document = Document.model_validate(tiptap_json)
+                        document = Document.model_validate_json(file_content)
                         markdown_content_str = document.get_markdown()
                     else:
                         markdown_content_str = ""
@@ -142,9 +142,8 @@ class FileExtraction:
 
             elif file_ext == f".{TyceFile.Document}":
                 try:
-                    tiptap_json = json.loads(file_content.decode("utf-8"))
-                    document = Document.model_validate(tiptap_json)
-                    document_html = document.get_html(with_id=False)
+                    document = Document.model_validate_json(file_content)
+                    document_html = etree.tostring(document.get_html(with_id=False), pretty_print=True).decode()
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse Tyce file content.")
@@ -154,7 +153,7 @@ class FileExtraction:
                 try:
                     parser = DocumentParser(BytesIO(file_content))
                     document = parser.parse()
-                    document_html = document.get_html(with_id=False)
+                    document_html = etree.tostring(document.get_html(with_id=False), pretty_print=True).decode()
                 except (json.JSONDecodeError, UnicodeDecodeError, Exception) as e:
                     logger.error(f"Error converting Tiptap file {file.filename}: {e}", exc_info=True)
                     raise HTTPException(status_code=400, detail="Failed to parse docx file content.")

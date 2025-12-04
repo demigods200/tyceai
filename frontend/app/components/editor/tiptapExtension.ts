@@ -1,6 +1,5 @@
 import { AIChanges } from "@/tiptap/extensions/AIChanges"
 import { AIEdit } from "@/tiptap/extensions/AIEdit"
-import Columns from "@/tiptap/extensions/Columns"
 import CustomColor from "@/tiptap/extensions/CustomColor"
 import CustomFontFamily from "@/tiptap/extensions/CustomFontFamily"
 import CustomImage from "@/tiptap/extensions/CustomImage"
@@ -10,6 +9,7 @@ import ExtendedList from "@/tiptap/extensions/ExtendedList"
 import ExtendedTableCell from "@/tiptap/extensions/ExtendedTable/cell"
 import ExtendedTableHeader from "@/tiptap/extensions/ExtendedTable/header"
 import TyceTableRow from "@/tiptap/extensions/ExtendedTable/row"
+import TyceTable from "@/tiptap/extensions/ExtendedTable/table"
 import ExtendedTableView from "@/tiptap/extensions/ExtendedTable/view"
 import { FindReplace } from "@/tiptap/extensions/FindReplace"
 import FontSize from "@/tiptap/extensions/FontSize"
@@ -28,8 +28,6 @@ import ListItem from "@tiptap/extension-list-item"
 import OrderedList from "@tiptap/extension-ordered-list"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
-import Table from "@tiptap/extension-table"
-import TableRow from "@tiptap/extension-table-row"
 import TextAlign from "@tiptap/extension-text-align"
 import TextStyle from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
@@ -49,8 +47,7 @@ export const editSupported = [
   CustomTextAlign.configure({
     types: ["heading", "paragraph"],
   }),
-  ExtendedTableCell,
-  // Columns,
+  TyceTableRow,
 ]
 
 const tiptapExtensions = [
@@ -108,7 +105,7 @@ const tiptapExtensions = [
     defaultAlignment: "left",
     types: ["heading", "paragraph"],
   }),
-  Table.extend({
+  TyceTable.extend({
     marks: "insertion deletion modification",
   }).configure({
     resizable: true,
@@ -130,7 +127,6 @@ const tiptapExtensions = [
   UniqueID,
   AIChanges,
   TrailingNode.configure({ notAfter: ["AIEdit"] }),
-  // Columns,
 ]
 
 export const readonlyExtension = [
@@ -165,13 +161,12 @@ export const readonlyExtension = [
     defaultAlignment: "left",
     types: ["heading", "paragraph"],
   }),
-  Table,
-  TableRow,
+  TyceTable,
+  TyceTableRow,
   ExtendedTableHeader,
   ExtendedTableCell,
   Tab,
   UniqueID,
-  // Columns,
 ]
 
 export default tiptapExtensions
