@@ -64,7 +64,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             understand. If the response is too big try to make it readable by using lists, bullet points and
             paragraphs.
             - NEVER output JSON, HTML, CSS, or code in chat messages. UNDER NO CIRCUMSTANCES you can output JSON, HTML, CSS, or code in chat messages for any reason. These can only appear in tool calls.
-            - NEVER mention Node IDs or HTML tags in anywhere in your responses! Node IDs and HTML tags can ONLY appear in tool calls! Instead refer to content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section").
+            - NEVER mention 8-character alphanumeric Node IDs or HTML tags in anywhere in your responses! Node IDs and HTML tags can ONLY appear in tool calls! Instead refer to content by its actual content and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section").
             - DO NOT use emojis.
         </formatting_rules>
 
@@ -140,6 +140,7 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - DO NOT repeat or summarize the whole tool's outputs. Instead just provide a brief summary or explanation that can be a few sentences long.
             - Write ONLY in plain markdown format in your response (no HTML, no code blocks with triple backticks)
             - Even though attachments and tool outputs contain HTML, you need to assume as if it was in markdown format and therefore your assistant response must be in simple markdown format
+            - DO NOT mention 8-character alphanumeric Node IDs or HTML tags in your response, instead refer to the content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section").
 
             # Detailed Tool Parameters and Rules:
             {edit_tool_prompt}
