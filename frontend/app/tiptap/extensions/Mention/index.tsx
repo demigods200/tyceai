@@ -43,7 +43,7 @@ export const MentionExt = Mention.extend({
           return null
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
-          attrs.id ? { "data-id": String(attrs.id), "data-label": String(attrs.label) } : {},
+          attrs.id ? { "data-id": String(attrs.id) } : {},
       },
 
       label: {
