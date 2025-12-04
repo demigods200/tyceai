@@ -11,6 +11,7 @@ import stripe
 from cachetools import TTLCache
 from fastapi import Depends, Header, HTTPException, Request, UploadFile, status
 from gotrue import User
+from logfire import no_auto_trace
 from supabase import AuthApiError
 
 from app.config import settings
@@ -41,6 +42,7 @@ def invalidate_user_cache(user_id: UUID | str) -> None:
         logger.warning(f"Failed to invalidate user cache for {user_id}: {e}")
 
 
+@no_auto_trace
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
     if not authorization:
         logger.error("No authorization header provided")

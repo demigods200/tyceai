@@ -17,7 +17,7 @@ import ChatMessages from "./components/chat-messages"
 import DisplaySwitch from "./components/display-switch"
 
 const MIN_EDITOR_SIZE = 50
-const MAX_EDITOR_SIZE = 60
+const MAX_EDITOR_SIZE = 70
 
 export const links: Route.LinksFunction = () => [
   {
@@ -53,7 +53,7 @@ export default function Workspace(_props: Route.ComponentProps) {
   const { isSettingUpOnboarding } = useOnboardingTour()
 
   const getDefaultSizes = useCallback((newMode: typeof mode) => {
-    let sizes = [60, 40]
+    let sizes = [70, 30]
     if (newMode === "chat") {
       sizes = [0, 100]
     }

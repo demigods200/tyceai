@@ -20,7 +20,7 @@ export default defineConfig((config) => ({
     host: "0.0.0.0",
     allowedHosts: [".tyce.ai"],
     watch: {
-      ignored: ["**/tests/**", "**/playwright/**", "**/playwright-report/**", "**/test-results/**"],
+      ignored: ["**/tests/**", "**/e2e/**", "**/playwright/**", "**/playwright-report/**", "**/test-results/**"],
     },
   },
   ssr: {
