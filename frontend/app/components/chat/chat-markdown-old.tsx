@@ -95,6 +95,8 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
           }
           if (href && href.startsWith("tyce://mention/")) {
             const { id } = parseTyceUrl(href)
+            const path = children?.toString()
+            const displayName = path?.split("/").pop()
 
             return (
               <a
@@ -104,11 +106,12 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   openTab({ documentId: id, mode: "editor" })
                 }}
                 className={cn("mention !no-underline", (aProps as any).className)}
-                aria-label={`Open ${children}`}
+                aria-label={`Open ${displayName}`}
                 data-id={id}
-                data-label={children}
+                data-label={displayName}
+                data-path={path}
                 rel="noopener">
-                @{children}
+                @{displayName}
               </a>
             )
           }
