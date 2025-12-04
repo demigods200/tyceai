@@ -83,7 +83,7 @@ export function useFileList({
 
         // Transform the response to match the expected S3File format
         const transformedFiles = response.documents.map((item) => {
-          const tooLongPending =
+          const isProbablyfailed =
             (item.ingestionStatus === "pending" || item.ingestionStatus === "ingesting") &&
             dayjs().diff(dayjs.utc(item.updatedAt), "minutes") > INGESTION_TIMEOUT_MINUTES
           return {
@@ -93,7 +93,7 @@ export function useFileList({
             uploadDate: item.createdAt ? dayjs.utc(item.createdAt).toISOString() : "",
             size: item.size.toString(),
             isFolder: item.isFolder,
-            ingestionStatus: tooLongPending ? "failed" : item.ingestionStatus,
+            ingestionStatus: isProbablyfailed ? "failed" : item.ingestionStatus,
           }
         })
         return sorter(sort)(transformedFiles)
