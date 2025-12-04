@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
 
-import { MAX_INGESTION_TIME_MINUTES } from "@/lib/constants"
+import { INGESTION_TIMEOUT_MINUTES } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
 import apiClient from "@/lib/ky"
 
@@ -85,7 +85,7 @@ export function useFileList({
         const transformedFiles = response.documents.map((item) => {
           const tooLongPending =
             (item.ingestionStatus === "pending" || item.ingestionStatus === "ingesting") &&
-            dayjs().diff(dayjs.utc(item.updatedAt), "minutes") > MAX_INGESTION_TIME_MINUTES
+            dayjs().diff(dayjs.utc(item.updatedAt), "minutes") > INGESTION_TIMEOUT_MINUTES
           return {
             name: item.name,
             path: item.path, // virtual_path

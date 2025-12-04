@@ -234,11 +234,6 @@ export function useFileOperations(path: string[], query: string = "") {
     try {
       await retryDocumentIngestion(documentId)
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
-
-      toast.success("Retry initiated", {
-        description: "The file will be re-indexed shortly.",
-        dismissible: true,
-      })
     } catch (error) {
       console.error("Retry ingestion failed:", error)
       toast.error("Retry failed", {

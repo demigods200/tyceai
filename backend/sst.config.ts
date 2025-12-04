@@ -35,8 +35,8 @@ export default $config({
     // Try to load stage-specific .env file first, then fall back to .env
     const envPath = [
       resolve(`.env.lambda.${$app.stage}`),
-      resolve(".env")
-    ].find(path => existsSync(path));
+      resolve(".env"),
+    ].find((path) => existsSync(path));
 
     const fileEnv = envPath ? parseEnv(readFileSync(envPath, "utf8")) : {};
 
@@ -46,7 +46,7 @@ export default $config({
     // Main queue
     const queue = new sst.aws.Queue("IngestionQueue", {
       dlq: dlq.arn,
-      visibilityTimeout: "8 hours",
+      visibilityTimeout: "30 minutes",
     });
 
     const buckets = ["dev", "prod"].includes($app.stage)
@@ -54,21 +54,28 @@ export default $config({
       : [];
 
     // Subscribe the Python container worker that lives in jobs/
-    queue.subscribe({
-      handler: "jobs/src/jobs/ingestion_worker.handler",
-      runtime: "python3.12",
-      python: {
-        container: true,
+    queue.subscribe(
+      {
+        handler: "jobs/src/jobs/ingestion_worker.handler",
+        runtime: "python3.12",
+        python: {
+          container: true,
+        },
+        environment: {
+          ...fileEnv,
+          PYTHONPYCACHEPREFIX: ".pyc",
+        },
+        link: buckets,
+        timeout: "15 minutes",
+        memory: "2048 MB", // Docling requires at least 2GB of memory
+        storage: "8 GB",
       },
-      environment: {
-        ...fileEnv,
-        PYTHONPYCACHEPREFIX: ".pyc",
-      },
-      link: buckets,
-      timeout: "15 minutes",
-      memory: "2048 MB",  // Docling requires at least 2GB of memory
-      storage: "8 GB",
-    });
+      {
+        batch: {
+          partialResponses: true,
+        },
+      }
+    );
 
     return {
       queueUrl: queue.url,
