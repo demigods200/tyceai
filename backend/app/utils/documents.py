@@ -281,9 +281,8 @@ def get_pdf_page_count(data: bytes) -> int:
 def is_pdf_likely_too_slow(
     data: bytes,
     *,
-    target_seconds: float = 20.0,
     hard_page_limit: int = 100,
-    hard_mb_limit: float = 20,
+    hard_mb_limit: float = 32,
 ) -> bool:
     """
     Very basic heuristic: decide if a PDF is likely to take 'too long'
@@ -299,23 +298,11 @@ def is_pdf_likely_too_slow(
 
     page_count = get_pdf_page_count(data)
 
-    # Hard caps: anything absurdly large is automatically "slow".
     if size_mb > hard_mb_limit:
         return True
-    if page_count is not None and page_count > hard_page_limit:
+    if page_count > hard_page_limit:
         return True
-
-    # Estimated costs based on a bunch of values.
-    # TODO: Need real data to run simple SVM/regression to find more optimal values
-    base_overhead = 5.0  # fixed cost
-    per_page_cost = 0.05  # cost per page
-    per_mb_cost = 1  # cost per MB
-
-    if page_count is None:
-        estimated_seconds = base_overhead + per_mb_cost * size_mb * 2
-    else:
-        estimated_seconds = base_overhead + per_page_cost * page_count + per_mb_cost * size_mb
-    return estimated_seconds > target_seconds
+    return False
 
 
 def is_tc_likely_too_slow(
