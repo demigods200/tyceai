@@ -246,13 +246,14 @@ class ChatService:
 
         if document.is_long_document:
             if not search_results:
+                logger.warning(f"No search results when processing long document {document.id}")
                 return dedent(
                     f"""
                     <{parent_tag}>
                         <document_id>{document.id}</document_id>
                         <name>{Path(document.virtual_path).name}</name>
                         <summary>{document.summary or ""}</summary>
-                        <note>Document could not be read because it was too long</note>
+                        <note>Document could not be read because of an error associated with a long document</note>
                     </{parent_tag}>
                     """
                 ).strip()
