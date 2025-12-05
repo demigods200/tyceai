@@ -83,7 +83,7 @@ turndownService.addRule("mention", {
     const path =
       element.getAttribute("data-path") ||
       element.getAttribute("data-label") ||
-      element.textContent?.replace(/^@/, "").trim() ||
+      element.textContent?.trim().replace(/^@/, "") ||
       ""
     return `[${path}](tyce://mention/${encodeURIComponent(id)})`
   },
