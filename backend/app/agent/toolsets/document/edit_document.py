@@ -6,11 +6,10 @@ from nanoid import generate
 from pydantic import BaseModel, Field
 from pydantic_ai import RunContext
 from pydantic_ai.exceptions import ModelRetry
-from pydantic_ai.messages import ToolReturn
 from pydantic_ai.tools import ToolDenied
 
 from app.agent.context import Dependencies
-from app.utils.constants import CURRENT_DOCUMENT, USER_INSTRUCTIONS
+from app.utils.constants import CURRENT_DOCUMENT, ID_TARGET_TAGS, USER_INSTRUCTIONS
 
 logger = getLogger(__name__)
 
@@ -82,9 +81,9 @@ class Edit(BaseModel):
     )
     node_id: str = Field(
         description=(
-            f"The ID of the node to operate on. MUST be a valid node_id only from the latest {CURRENT_DOCUMENT}. "
-            "DO NOT invent new node IDs. Select the most appropriate node for the operation "
-            "(paragraph, heading, list, table, etc.)."
+            f"The ID of the node to operate on. Use IDs from {CURRENT_DOCUMENT} if it's the first tool call, if it's subsequent tool call then use IDs from `valid_node_ids` from previous tool call."
+            "DO NOT invent new node IDs. "
+            "Select the most appropriate node for the operation (paragraph, heading, list, table, etc.)."
         )
     )
     content: str = Field(default="", description=content_prompt)
@@ -93,10 +92,20 @@ class Edit(BaseModel):
 def _parse_and_add_ids(content: str) -> html.HtmlElement:
     """Parse HTML content and add unique IDs to editable elements."""
     new_element = html.fromstring(content)
-    editable_tags = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "table"]
-    for elem in new_element.iter(editable_tags):
+    for elem in new_element.iter(ID_TARGET_TAGS):
         elem.set("id", generate(size=8))
     return new_element
+
+
+def _get_valid_node_ids(doc: html.HtmlElement) -> list[str]:
+    """Extract all valid node IDs from the document that can be used for subsequent edits."""
+    ids = []
+    for elem in doc.iter():
+        if elem.tag in ID_TARGET_TAGS:
+            node_id = elem.get("id")
+            if node_id:
+                ids.append(node_id)
+    return ids
 
 
 tool_prompt = f"""
@@ -140,6 +149,7 @@ tool_prompt = f"""
             **SELECTING NODE_IDS:**
             - Each Edit operates on exactly ONE node_id
             - Select the most appropriate node for each operation (paragraph, heading, list, table, etc.)
+            - You can select node id from: "{CURRENT_DOCUMENT}" if it's a first tool call, or "valid_node_ids" from previous tool call if it's a subsequent tool call.
             - You can edit multiple consecutive or non-consecutive nodes by creating multiple Edit objects
             - For tables: prefer editing at the table level if changing multiple rows, or at row level if changing multiple cells
 
@@ -229,14 +239,14 @@ def edit_document_tool(
     doc_html = html.tostring(doc).decode()
     ctx.deps.document = html.fromstring(doc_html)
 
-    return ToolReturn(
-        return_value={
-            "document_id": document_id,
-            "document_path": document_path,
-            "edits": processed_edits,
-        },
-        content=doc_html,
-    )
+    valid_node_ids = _get_valid_node_ids(ctx.deps.document)
+
+    return {
+        "document_id": document_id,
+        "document_path": document_path,
+        "edits": processed_edits,
+        "valid_node_ids": valid_node_ids,
+    }
 
 
 edit_document_tool.__doc__ = tool_prompt  # docstring couldn't accept f-strings, so assign manually...

@@ -31,7 +31,9 @@ _ = logfire.configure(
 )
 
 logfire.instrument_httpx(capture_all=True)
-logfire.install_auto_tracing(modules=["app"], min_duration=0.1, check_imported_modules="ignore")
+logfire.install_auto_tracing(
+    modules=["app"], min_duration=0.1, check_imported_modules="ignore"
+)
 logger = logging.getLogger()
 logger.addHandler(logfire.LogfireLoggingHandler())
 logger.setLevel(logging.INFO)
@@ -73,7 +75,9 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
                     logger.warning(f"not-found; doc={doc_id} msg={message_id}")
                     continue
                 # everything else -> retry this message only
-                logger.exception(f"ingestion failed; will retry; doc={doc_id} msg={message_id}")
+                logger.exception(
+                    f"ingestion failed; will retry; doc={doc_id} msg={message_id}"
+                )
                 failures.append({"itemIdentifier": message_id})
 
     return failures

@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
-from app.db.session import get_db_session
+from app.db.session import AsyncSessionLocal, get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.documents import extract_images, image_bytes_to_base64_uri
@@ -466,7 +466,7 @@ class IngestionService:
 
     async def _update_document_status(self, document_id: str, status: IngestionStatus):
         try:
-            async with get_db_session() as session:
+            async with AsyncSessionLocal.begin() as session:
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)

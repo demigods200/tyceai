@@ -475,6 +475,28 @@ async def get_document(
     )
 
 
+@router.post("/{document_id}/retry-ingestion")
+async def retry_document_ingestion(
+    document_id: str,
+    current_user: DBUser,
+    session: DatabaseSession,
+):
+    """Retry ingestion for a failed document."""
+    try:
+        knowledge_base_service = KnowledgeBaseService()
+        await knowledge_base_service.retry_ingestion(
+            session=session,
+            user_id=current_user.id,
+            document_id=document_id,
+        )
+        return Response(status_code=status.HTTP_202_ACCEPTED)
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error retrying ingestion: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to retry ingestion: {str(e)}")
+
+
 @router.get("/{document_id}/download-url")
 async def get_document_download_url(
     document_id: str,
