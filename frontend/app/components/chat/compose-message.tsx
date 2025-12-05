@@ -18,6 +18,7 @@ import {
   IconChevronDown,
   IconCircleXFilled,
   IconEdit,
+  IconExclamationCircle,
   IconFileTextSpark,
   IconLink,
   IconLoader2,
@@ -443,6 +444,13 @@ export default function ComposeMessage(props: Props) {
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{attachment.name}</p>
+                  {attachment.isLongDocument && (
+                    <p className="text-xs text-gray-600">
+                      {" "}
+                      <IconExclamationCircle className="inline mb-0.5" size={12} /> Partially processed due to being
+                      long
+                    </p>
+                  )}
                 </TooltipContent>
               </Tooltip>
               <Button
