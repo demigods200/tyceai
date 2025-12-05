@@ -34,6 +34,11 @@ export const MentionExt = Mention.extend({
       id: {
         default: null as MentionNodeAttrs["id"],
         parseHTML: (el: HTMLElement): MentionNodeAttrs["id"] => {
+          // First try data-id attribute (for native Tiptap mentions)
+          const dataId = el.getAttribute("data-id")
+          if (dataId) return dataId
+
+          // Then try href (for mentions from markdown)
           if (el.tagName === "A") {
             const href = el.getAttribute("href")
             if (href?.startsWith("tyce://mention/")) {
@@ -53,13 +58,13 @@ export const MentionExt = Mention.extend({
           const dataLabel = el.getAttribute("data-label")
           if (dataLabel) return dataLabel
 
-          // Then try text content (for mentions from markdown)
-          if (el.tagName === "A" && el.textContent) {
+          // Then try text content (for mentions from markdown or spans without data-label)
+          if (el.textContent) {
             const text = el.textContent.trim().replace(/^@/, "")
             if (text.includes("/")) {
               return text.split("/").pop() || text
             }
-            return text
+            return text || null
           }
           return null
         },
@@ -91,6 +96,9 @@ export const MentionExt = Mention.extend({
     return [
       {
         tag: 'a[href^="tyce://mention/"]',
+      },
+      {
+        tag: 'span[data-type="mention"]',
       },
     ]
   },

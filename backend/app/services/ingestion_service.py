@@ -478,7 +478,7 @@ class IngestionService:
 
     async def _update_document_status(self, document_id: str, status: IngestionStatus):
         try:
-            async with get_db_session() as session:
+            async with AsyncSessionLocal.begin() as session:
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)

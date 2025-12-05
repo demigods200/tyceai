@@ -6,7 +6,6 @@ from pydantic_ai import Agent, RunContext
 from app.agent.context import Dependencies
 from app.agent.model import get_model, get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
-from app.agent.processors.remove_old_context import remove_old_document_context
 from app.agent.tools import search_toolset
 from app.agent.toolsets.document import document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
@@ -21,7 +20,7 @@ agent = Agent(
     deps_type=Dependencies,
     toolsets=[search_toolset, document_toolset],
     model_settings=model_settings,
-    history_processors=[fix_tool_calls, remove_old_document_context],
+    history_processors=[fix_tool_calls],
 )
 
 

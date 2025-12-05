@@ -387,7 +387,7 @@ export default function TopMenu() {
               isFolder: currentTab?.metadata?.isFolder ?? false,
               uploadDate: "",
               size: "0",
-              isIngested: null,
+              ingestionStatus: undefined,
             },
           ]}
           onMove={(path?: string) => {

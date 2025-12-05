@@ -46,7 +46,6 @@ export default function useDocument() {
           path: metadata.virtualPath,
           size: 0,
           isFolder: metadata.isFolder,
-          isIngested: false,
           updatedAt: metadata.updatedAt!,
           createdAt: metadata.createdAt!,
           lastOpenedAt: new Date().toISOString(),

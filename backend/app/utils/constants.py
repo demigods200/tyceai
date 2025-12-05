@@ -22,6 +22,9 @@ VALID_PROMO_CODES = {
 }
 TYCE_CREDIT_GRANT = 2500
 
+# Maps to frontend's ID_TARGET_NODES in frontend/app/tiptap/extensions/UniqueID/index.ts
+ID_TARGET_TAGS = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "blockquote", "ul", "ol", "li", "tr"]
+
 # prompt related "keywords", when used in prompts should be wrapped in single quotes to signify a keyword
 USER_INSTRUCTIONS = "<user_instructions>"
 TOOL_USE_INSTRUCTIONS = "<tool_use_instructions>"
