@@ -244,8 +244,18 @@ class ChatService:
         if not document.s3_key:
             return None
 
-        # If no search results were found for a long document, default to passing whole file
-        if document.is_long_document and search_results:
+        if document.is_long_document:
+            if not search_results:
+                return dedent(
+                    f"""
+                    <{parent_tag}>
+                        <document_id>{document.id}</document_id>
+                        <name>{Path(document.virtual_path).name}</name>
+                        <summary>{document.summary or ""}</summary>
+                        <note>Document could not be read because it was too long</note>
+                    </{parent_tag}>
+                    """
+                ).strip()
             doc_id = str(document.id)
             search_doc = next((doc for doc in search_results if doc.id == doc_id), None)
             if search_doc:
