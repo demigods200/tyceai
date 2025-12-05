@@ -94,6 +94,7 @@ export function useFileList({
             size: item.size.toString(),
             isFolder: item.isFolder,
             ingestionStatus: isProbablyfailed ? "failed" : item.ingestionStatus,
+            isLongDocument: item.isLongDocument ?? false,
           }
         })
         return sorter(sort)(transformedFiles)

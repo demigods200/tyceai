@@ -1019,6 +1019,7 @@ class KnowledgeBaseService:
                     createdAt=doc.created_at,
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
+                    isLongDocument=doc.is_long_document if not doc.is_folder else False,
                 )
             )
 
@@ -1076,6 +1077,7 @@ class KnowledgeBaseService:
                     createdAt=doc.created_at,
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
+                    isLongDocument=doc.is_long_document if not doc.is_folder else False,
                 )
             )
 

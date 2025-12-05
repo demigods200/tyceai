@@ -23,8 +23,8 @@ from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.chat import UserMessage
-from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseResponse
+from app.models.chat import Attachment, UserMessage
+from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
@@ -48,10 +48,7 @@ logger = logging.getLogger(__name__)
 
 class ChatService:
     def __init__(
-        self,
-        current_user: SupabaseUser,
-        session_maker: async_sessionmaker[AsyncSession],
-        credit_used_id: str,
+        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
     ):
         self.current_user = current_user
         self.session_maker = session_maker
@@ -61,7 +58,6 @@ class ChatService:
         self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
-
         self.kb_service = KnowledgeBaseService()
 
     @deprecated
@@ -80,18 +76,14 @@ class ChatService:
 
                 return content.decode("utf-8")
             except bucket.meta.client.exceptions.NoSuchKey:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"File not found: {key}",
-                )
+                raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"File not found: {key}")
 
         except ValueError as e:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except Exception as e:
             print(f"Error processing file content: {str(e)}")
             raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Failed to process file: {str(e)}",
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to process file: {str(e)}"
             )
 
     async def _process_pdf_attachment(self, image_urls: list[str], file_path: str) -> list[dict]:
@@ -149,13 +141,10 @@ class ChatService:
             messages_history.append(ModelRequest.user_text_prompt(prompt))
 
             model_settings = OpenAIChatModelSettings(
-                temperature=settings.TEMPERATURE,
-                openai_service_tier=settings.OPENAI_SERVICE_TIER,
+                temperature=settings.TEMPERATURE, openai_service_tier=settings.OPENAI_SERVICE_TIER
             )
             result = await model_request(
-                OpenAIChatModel("gpt-4.1-mini"),
-                messages_history,
-                model_settings=model_settings,
+                OpenAIChatModel("gpt-4.1-mini"), messages_history, model_settings=model_settings
             )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None
@@ -173,10 +162,7 @@ class ChatService:
 
         except Exception as e:
             # Don't raise an error here, failure here shouldn't break the chat flow
-            logger.error(
-                f"Failed to generate or save chat title for chat_id {chat_id}: {e}",
-                exc_info=True,
-            )
+            logger.error(f"Failed to generate or save chat title for chat_id {chat_id}: {e}", exc_info=True)
 
     # TODO: Remove this function once we have migrated all the attachments to the new format
     @staticmethod

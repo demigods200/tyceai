@@ -85,7 +85,9 @@ turndownService.addRule("mention", {
       element.getAttribute("data-label") ||
       element.textContent?.trim().replace(/^@/, "") ||
       ""
-    return `[${path}](tyce://mention/${encodeURIComponent(id)})`
+    const isLongDoc = element.getAttribute("data-is-long-document") === "true"
+    const params = isLongDoc ? "?isLongDocument=true" : ""
+    return `[${path}](tyce://mention/${encodeURIComponent(id)}${params})`
   },
 })
 
@@ -778,6 +780,7 @@ export default function ComposeMessage(props: Props) {
                   name: file.path.split("/").pop() ?? "",
                   virtual_path: file.path,
                   status: "completed",
+                  isLongDocument: file.isLongDocument ?? false,
                 })) ?? [],
               ),
             )
