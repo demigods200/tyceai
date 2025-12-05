@@ -12,7 +12,7 @@ from deprecation import deprecated
 from fastapi import HTTPException, UploadFile, status
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, ToolReturnPart, UserContent
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -24,6 +24,7 @@ from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.chat import UserMessage
+from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseResponse
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService

@@ -12,6 +12,7 @@ import sentry_sdk
 from fastapi import HTTPException, UploadFile
 from httpx import AsyncClient
 from psycopg.errors import ForeignKeyViolation
+from pydantic import BaseModel, Field
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIChatModel
