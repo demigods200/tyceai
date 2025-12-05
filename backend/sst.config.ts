@@ -49,7 +49,7 @@ export default $config({
         queue: dlq.arn,
         retry: 2,
       },
-      visibilityTimeout: "30 seconds",
+      visibilityTimeout: "30 minutes",
     });
 
     const buckets = ["dev", "prod"].includes($app.stage)
