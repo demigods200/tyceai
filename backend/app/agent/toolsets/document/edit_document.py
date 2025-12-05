@@ -82,8 +82,7 @@ class Edit(BaseModel):
     node_id: str = Field(
         description=(
             f"The ID of the node to operate on. Use IDs from {CURRENT_DOCUMENT} if it's the first tool call, if it's subsequent tool call then use IDs from `valid_node_ids` from previous tool call."
-            "When the same node_id appears multiple "
-            "times in message history, always use the latest occurrence. DO NOT invent new node IDs. "
+            "DO NOT invent new node IDs. "
             "Select the most appropriate node for the operation (paragraph, heading, list, table, etc.)."
         )
     )
