@@ -227,16 +227,7 @@ async def send_message(
         messages = await session.scalars(stmt)
         messages = messages.all()
 
-    messages_were_fixed = await _fix_orphaned_tool_calls(chat_id, messages)
-    # Re-fetch if fixes were applied
-    if messages_were_fixed:
-        async with get_db_session() as session:
-            messages = await session.scalars(stmt)
-            messages = messages.all()
-
-    long_attachments_search_results = await chat_service.prepare_long_attachment_search(
-        chat_request, uuid.UUID(current_user.id)
-    )
+    long_attachments_search_results = await chat_service.prepare_long_attachment_search(chat_request)
 
     message_history = await chat_service.prepare_message_history(
         messages, long_attachments_search_results=long_attachments_search_results
