@@ -12,11 +12,11 @@ from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_p
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
-model = get_model(settings.MODEL)
-model_settings = get_model_settings(settings.MODEL)
-
+# Model and model_settings are passed at runtime in chat.py based on user selection!
+model = get_model("gpt-4.1-2025-04-14")
+model_settings = get_model_settings("gpt-4.1-2025-04-14")
 agent = Agent(
-    model,
+    "gpt-4.1-2025-04-14",  # Default model, always overridden at runtime!
     deps_type=Dependencies,
     toolsets=[search_toolset, document_toolset],
     model_settings=model_settings,

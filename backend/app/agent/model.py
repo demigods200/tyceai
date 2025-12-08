@@ -43,7 +43,7 @@ def get_model_settings(model_name: str):
             # only supported responses api
             "openai_truncation": "auto",
         }
-        if settings.MODEL.startswith("gpt-5.1"):
+        if model_name.startswith("gpt-5.1"):
             model_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT
             model_settings["openai_text_verbosity"] = settings.OPENAI_TEXT_VERBOSITY
         if settings.ENVIRONMENT == "local" and settings.SEED:
