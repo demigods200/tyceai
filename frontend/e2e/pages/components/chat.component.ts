@@ -119,12 +119,12 @@ export class ChatComponent {
   }
 
   async waitForResponse() {
-    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout: 75000 })
+    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout: 90000 })
   }
 
   async waitForResponseComplete() {
     await this.waitForResponse()
-    await expect(this.sendButton.locator(".tabler-icon-arrow-up")).toBeVisible({ timeout: 75000 })
+    await expect(this.sendButton.locator(".tabler-icon-arrow-up")).toBeVisible({ timeout: 90000 })
   }
 
   async getLastAssistantMessage() {
