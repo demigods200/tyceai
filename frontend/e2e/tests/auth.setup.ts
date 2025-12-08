@@ -2,7 +2,7 @@ import { test as setup } from "@playwright/test"
 
 import { LoginPage } from "../pages/login.page"
 
-const authFile = "playwright/.auth/user.json"
+const authFile = "../playwright/.auth/user.json"
 
 if (!process.env.TEST_USER_EMAIL || !process.env.TEST_USER_PASSWORD) {
   throw new Error("You need to set up TEST_USER_EMAIL and TEST_USER_PASSWORD in environment variables")

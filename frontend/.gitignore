@@ -42,4 +42,8 @@ e2e/playwright/.auth/
 e2e/test-results/
 e2e/playwright-report/
 
+# Old playwright paths (deprecated - should be in e2e/)
+playwright/.auth/
+playwright/.cache/
+
 public/.well-known/

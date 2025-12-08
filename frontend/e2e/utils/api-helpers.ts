@@ -1,14 +1,18 @@
 import fs from "node:fs"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import type { APIRequestContext } from "@playwright/test"
 
 import type { DeleteDocumentsOptions } from "../types/api"
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 /**
  * Reads the bearer token from the Playwright auth storage state
  */
 export function getBearerToken(): string {
-  const storagePath = path.join(process.cwd(), "playwright/.auth/user.json")
+  const storagePath = path.join(__dirname, "../playwright/.auth/user.json")
   const storageState = JSON.parse(fs.readFileSync(storagePath, "utf-8"))
   const authCookie = storageState.cookies.find((c: any) => c.name.includes("auth-token"))
   const authData = JSON.parse(Buffer.from(authCookie.value.replace("base64-", ""), "base64").toString())
