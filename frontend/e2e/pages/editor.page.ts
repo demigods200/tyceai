@@ -14,6 +14,7 @@ export class EditorPage {
   }
 
   async acceptAllSuggestions() {
+    await this.page.waitForTimeout(2000) // Give time for suggestions to appear
     await this.acceptAllButton.click()
   }
 
@@ -27,5 +28,24 @@ export class EditorPage {
 
   async waitForDocumentContent(expectedText: string) {
     await expect(this.page.getByTestId("editor").locator("section")).toContainText(expectedText)
+  }
+
+  async verifyEditorContains(text: string | RegExp) {
+    await expect(this.editor).toContainText(text)
+  }
+
+  async verifyEditorVisible() {
+    await expect(this.editor).toBeVisible()
+  }
+
+  async getEditorContent() {
+    return await this.editor.textContent()
+  }
+
+  async verifyContentIncreased(originalContent: string) {
+    const currentContent = await this.getEditorContent()
+    const originalLength = originalContent?.length || 0
+    const currentLength = currentContent?.length || 0
+    expect(currentLength).toBeGreaterThan(originalLength)
   }
 }

@@ -1,5 +1,6 @@
 import { test as base } from "@playwright/test"
 
+import { DocumentsPage } from "../pages/documents.page"
 import { EditorPage } from "../pages/editor.page"
 import { HomePage } from "../pages/home.page"
 import { LoginPage } from "../pages/login.page"
@@ -11,6 +12,7 @@ type MyFixtures = {
   workspacePage: WorkspacePage
   homePage: HomePage
   loginPage: LoginPage
+  documentsPage: DocumentsPage
 }
 
 /* Extend base test by providing page fixtures */
@@ -29,6 +31,10 @@ export const test = base.extend<MyFixtures>({
 
   loginPage: async ({ page }, use) => {
     await use(new LoginPage(page))
+  },
+
+  documentsPage: async ({ page }, use) => {
+    await use(new DocumentsPage(page))
   },
 })
 

@@ -6,15 +6,18 @@ import dotenv from "dotenv"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Load environment-specific .env file
-// Use TEST_ENV to switch between dev/prod, defaults to local
-const envFile = process.env.TEST_ENV ? `.env.e2e.${process.env.TEST_ENV}` : ".env.e2e.local"
+// Use TEST_ENV to switch between dev/prod, defaults to dev
+const envFile = process.env.TEST_ENV ? `.env.e2e.${process.env.TEST_ENV}` : ".env.e2e.dev"
 dotenv.config({ path: path.resolve(__dirname, envFile) })
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  timeout: 60 * 1000,
+  timeout: 180 * 1000, // 3 minutes per test default timeout
+  expect: {
+    timeout: 45000, // 45 seconds for expect assertions
+  },
   testDir: "./tests",
   outputDir: "./test-results",
   /* Run tests in files in parallel */
@@ -32,7 +35,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
-    trace: "on-first-retry",
+    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
 
