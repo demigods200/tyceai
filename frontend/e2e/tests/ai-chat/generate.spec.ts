@@ -9,7 +9,6 @@ const __dirname = path.dirname(__filename)
 
 // Track uploaded documents for cleanup
 const uploadedDocuments: string[] = []
-const authToken = getBearerToken()
 
 test.describe("AI Chat - Generate", () => {
   test.beforeEach(async ({ homePage }) => {
@@ -19,7 +18,8 @@ test.describe("AI Chat - Generate", () => {
 
   test.afterAll(async ({ request }) => {
     // Clean up all documents using stored auth token
-    if (uploadedDocuments.length > 0 && authToken) {
+    if (uploadedDocuments.length > 0) {
+      const authToken = getBearerToken()
       await cleanupDocuments(request, uploadedDocuments, authToken)
       uploadedDocuments.length = 0
     }
