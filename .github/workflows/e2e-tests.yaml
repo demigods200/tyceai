@@ -83,9 +83,11 @@ jobs:
           # Set URL based on environment
           if [ "$ENV" = "prod" ]; then
             echo "BASE_URL=https://app.tyce.ai" >> $GITHUB_ENV
+            echo "API_BASE_URL=https://api.tyce.ai" >> $GITHUB_ENV
             echo "ENVIRONMENT=prod" >> $GITHUB_ENV
           else
             echo "BASE_URL=https://dev.tyce.ai" >> $GITHUB_ENV
+            echo "API_BASE_URL=https://dev-api.tyce.ai" >> $GITHUB_ENV
             echo "ENVIRONMENT=dev" >> $GITHUB_ENV
           fi
 
@@ -115,6 +117,7 @@ jobs:
           TEST_USER_EMAIL: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_EMAIL_PROD || secrets.TEST_USER_EMAIL_DEV }}
           TEST_USER_PASSWORD: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_PASSWORD_PROD || secrets.TEST_USER_PASSWORD_DEV }}
           BASE_URL: ${{ env.BASE_URL }}
+          API_BASE_URL: ${{ env.API_BASE_URL }}
         run: npm run test:${{ env.ENVIRONMENT }}
 
       - name: Upload Playwright report
@@ -122,19 +125,19 @@ jobs:
         if: always()
         with:
           name: playwright-report-${{ env.ENVIRONMENT }}-${{ github.run_id }}
-          path: |
-            frontend/e2e/playwright-report/
-            frontend/e2e/test-results/
+          path: frontend/e2e/playwright-report/
           retention-days: 30
+          compression-level: 9
           if-no-files-found: warn
 
-      - name: Upload test results (screenshots & traces)
+      - name: Upload test failures (screenshots & traces)
         uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: test-failures-${{ env.ENVIRONMENT }}-${{ github.run_id }}
           path: frontend/e2e/test-results/
-          retention-days: 30
+          retention-days: 7
+          compression-level: 9
           if-no-files-found: warn
 
       - name: Post result to PR (on failure)
@@ -166,26 +169,3 @@ jobs:
                 body: message
               });
             }
-
-    #   - name: Create GitHub Check
-    #     if: always()
-    #     uses: actions/github-script@v7
-    #     with:
-    #       script: |
-    #         const conclusion = '${{ job.status }}' === 'success' ? 'success' : 'failure';
-    #         const summary = conclusion === 'success'
-    #           ? '✅ All E2E tests passed!'
-    #           : '❌ Some E2E tests failed. Check the artifacts for details.';
-
-    #         github.rest.checks.create({
-    #           owner: context.repo.owner,
-    #           repo: context.repo.repo,
-    #           name: 'E2E Tests (${{ env.ENVIRONMENT }})',
-    #           head_sha: context.sha,
-    #           conclusion: conclusion,
-    #           output: {
-    #             title: 'E2E Test Results',
-    #             summary: summary,
-    #             text: 'Environment: ${{ env.ENVIRONMENT }}\nTests run against: ${{ env.BASE_URL }}'
-    #           }
-    #         });

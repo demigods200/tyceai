@@ -20,11 +20,11 @@ export class ChatComponent {
     this.inputArea = this.page.locator("#rich-compose")
     this.sendButton = this.page.locator("#send-button")
     this.autoApplyToggle = this.page.getByRole("switch", { name: "Auto-apply" })
-    this.generateButton = this.page.getByRole("button", { name: "Generate" })
-    this.addButton = this.page.getByRole("button", { name: "Add" })
-    this.searchButton = this.page.getByRole("button", { name: "Search" })
+    this.generateButton = this.page.locator("#generate-toggle")
+    this.addButton = this.page.getByRole("button").filter({ hasText: "Add" })
+    this.searchButton = this.page.locator("#search-toggle")
     this.promptsButton = this.page.getByRole("button", { name: "Prompts" })
-    this.generateDropdownToggle = this.page.locator("//span[text()='Generate']/../../button").last()
+    this.generateDropdownToggle = this.page.locator("#generate-toggle").locator("..").locator("button").last()
     this.documentsButton = this.page.getByTestId("upload-from-kb-button-in-compose-message")
     this.documents = new DocumentsComponent(page)
   }
@@ -61,6 +61,7 @@ export class ChatComponent {
   }
 
   async clickAdd() {
+    await this.addButton.waitFor()
     await this.addButton.click()
   }
 
@@ -72,21 +73,80 @@ export class ChatComponent {
     await this.promptsButton.click()
   }
 
+  async selectPrompt(promptName: string) {
+    await this.page.getByRole("button", { name: promptName }).dblclick()
+  }
+
   async openDocumentsDialog() {
+    // Ensure chat area is visible and ready
+    await this.inputArea.scrollIntoViewIfNeeded()
     await this.clickAdd()
     await this.documentsButton.click()
     await this.documents.waitForDialog()
   }
 
+  async addDocumentToChat(documentName: string) {
+    await this.openDocumentsDialog()
+    await this.documents.selectDocument(documentName)
+    await this.documents.confirmSelection()
+    await expect(this.page.getByRole("button", { name: documentName })).toBeVisible()
+  }
+
+  async openAttachedDocument(documentName: string) {
+    await this.page.getByRole("button", { name: documentName }).click()
+  }
+
+  async uploadFile(filePath: string) {
+    const fileChooserPromise = this.page.waitForEvent("filechooser")
+
+    await this.clickAdd()
+    await this.page.getByRole("button", { name: "Upload" }).click()
+    await this.page.getByText("From My Computer").click()
+
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(filePath)
+
+    // Wait for upload to complete
+    const fileName = filePath.split(/[\\/]/).pop() || ""
+    await this.page
+      .locator('[data-testid="attachment-item"]')
+      .filter({ hasText: fileName })
+      .locator('button[data-status="completed"]')
+      .waitFor()
+
+    // Close the Add dropdown
+    await this.page.keyboard.press("Escape")
+  }
+
   async waitForResponse() {
-    // Wait for AI response to appear
-    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout: 60000 })
+    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout: 90000 })
   }
 
   async waitForResponseComplete() {
-    // Wait for response to appear
     await this.waitForResponse()
-    // Wait for streaming to complete by checking send button is enabled again
-    await expect(this.sendButton).toBeEnabled({ timeout: 60000 })
+    await expect(this.sendButton.locator(".tabler-icon-arrow-up")).toBeVisible({ timeout: 90000 })
+  }
+
+  async getLastAssistantMessage() {
+    return this.page.getByTestId("assistant-message").last()
+  }
+
+  async verifyAssistantMessageContains(textPattern: string | RegExp) {
+    const message = await this.getLastAssistantMessage()
+    await expect(message).toContainText(textPattern, { timeout: 45000 })
+  }
+
+  async verifyDocumentEdited(documentName: string) {
+    // Verify at least one "Edited" notification appeared for the document
+    await expect(
+      this.page
+        .getByText(/^Edited/i)
+        .filter({ hasText: documentName })
+        .first(),
+    ).toBeVisible({ timeout: 45000 })
+  }
+
+  async verifyDocumentCreated() {
+    await expect(this.page.getByText("Created New Document.tc")).toBeVisible({ timeout: 45000 })
   }
 }

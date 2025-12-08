@@ -6,15 +6,18 @@ import dotenv from "dotenv"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Load environment-specific .env file
-// Use TEST_ENV to switch between dev/prod, defaults to local
-const envFile = process.env.TEST_ENV ? `.env.e2e.${process.env.TEST_ENV}` : ".env.e2e.local"
+// Use TEST_ENV to switch between dev/prod, defaults to dev
+const envFile = process.env.TEST_ENV ? `.env.e2e.${process.env.TEST_ENV}` : ".env.e2e.dev"
 dotenv.config({ path: path.resolve(__dirname, envFile) })
 
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
 export default defineConfig({
-  timeout: 60 * 1000,
+  timeout: 180 * 1000, // 3 minutes per test default timeout
+  expect: {
+    timeout: 45000, // 45 seconds for expect assertions
+  },
   testDir: "./tests",
   outputDir: "./test-results",
   /* Run tests in files in parallel */
@@ -24,7 +27,7 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 1 : 0,
   /* Opt out of parallel tests on CI. */
-  workers: 1,
+  workers: process.env.CI ? 2 : 2,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: process.env.CI
     ? [["list"], ["html", { outputFolder: "./playwright-report" }], ["github"]]
@@ -32,7 +35,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
-    trace: "on-first-retry",
+    trace: process.env.CI ? "retain-on-failure" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
 
@@ -41,7 +44,7 @@ export default defineConfig({
     { name: "setup", testMatch: /.*\.setup\.ts/ },
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], storageState: "playwright/.auth/user.json" },
+      use: { ...devices["Desktop Chrome"], storageState: path.join(__dirname, "playwright/.auth/user.json") },
       dependencies: ["setup"],
     },
   ],
