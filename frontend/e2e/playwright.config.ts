@@ -25,9 +25,9 @@ export default defineConfig({
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
-  retries: process.env.CI ? 2 : 2,
+  retries: process.env.CI ? 1 : 0,
   /* Opt out of parallel tests on CI. */
-  workers: 1,
+  workers: process.env.CI ? 2 : 2,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: process.env.CI
     ? [["list"], ["html", { outputFolder: "./playwright-report" }], ["github"]]
@@ -35,7 +35,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
-    trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
+    trace: process.env.CI ? "retain-on-failure" : "retain-on-failure",
     screenshot: "only-on-failure",
   },
 
