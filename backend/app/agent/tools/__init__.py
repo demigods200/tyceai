@@ -23,7 +23,8 @@ def get_search_toolset(model_name: str) -> FunctionToolset[Dependencies]:
             Tool(
                 search_tool,
                 takes_ctx=True,
-                strict=True,
+                # strict=True is OpenAI-specific (Structured Outputs) and not supported with Claude/Gemini
+                strict=is_openai_model(model_name),
                 docstring_format="google",
                 require_parameter_descriptions=True,
                 prepare=prepare_search_tool,
@@ -37,7 +38,8 @@ def get_document_toolset(model_name: str) -> FunctionToolset[Dependencies]:
         tools=[
             Tool(
                 edit_document_tool,
-                strict=True,
+                # strict=True is OpenAI-specific (Structured Outputs) and not supported with Claude/Gemini
+                strict=is_openai_model(model_name),
                 docstring_format="google",
                 prepare=prepare_document_tools,
                 require_parameter_descriptions=True,
