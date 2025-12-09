@@ -7,9 +7,8 @@ from pydantic_ai import Agent, RunContext
 from app.agent.context import Dependencies
 from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
-from app.agent.tools import get_search_toolset
-from app.agent.toolsets.document import get_document_toolset
-from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
+from app.agent.tools import get_document_toolset, get_search_toolset
+from app.agent.tools.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
