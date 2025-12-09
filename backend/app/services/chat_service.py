@@ -58,7 +58,7 @@ class ChatService:
         self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
-        self.kb_service = KnowledgeBaseService()
+        self.kb_service = KnowledgeBaseService(chunks_limit=25)
 
     @deprecated
     async def read_markdown_content(self, file_path: str) -> str:

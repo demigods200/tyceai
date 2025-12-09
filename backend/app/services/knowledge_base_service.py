@@ -748,6 +748,7 @@ class KnowledgeBaseService:
         FROM semantic_fusion sf
         FULL OUTER JOIN keyword_chunks k ON sf.chunk_id = k.chunk_id
         ORDER BY chunk_score DESC
+        LIMIT :chunks_limit
         """
 
     def _top_documents_by_chunk_score_cte(self) -> str:
