@@ -27,7 +27,9 @@ export default function UserPrompt(props: Props) {
       const href = a.getAttribute("href") || ""
       const id = a.getAttribute("data-id") || (href.startsWith("tyce://mention/") ? href.split("/").pop() || "" : "")
       const path = a.getAttribute("data-path") || ""
-      return `[${path}](tyce://mention/${encodeURIComponent(id || "")})`
+      const isLongDoc = a.getAttribute("data-is-long-document") === "true"
+      const params = isLongDoc ? "?isLongDocument=true" : ""
+      return `[${path}](tyce://mention/${encodeURIComponent(id || "")}${params})`
     },
   })
 

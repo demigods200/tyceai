@@ -12,7 +12,7 @@ from deprecation import deprecated
 from fastapi import HTTPException, UploadFile, status
 from pydantic_ai import BinaryContent, format_as_xml
 from pydantic_ai.direct import model_request
-from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, ToolReturnPart, UserContent
+from pydantic_ai.messages import ModelMessagesTypeAdapter, ModelRequest, TextPart, UserContent
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIChatModelSettings
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -23,9 +23,11 @@ from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.chat import UserMessage
+from app.models.chat import Attachment, UserMessage
+from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, SearchKnowledgeBaseRequest
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
+from app.services.knowledge_base_service import KnowledgeBaseService
 from app.tools.knowledge_base import knowledge_base_tool
 from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import (
@@ -35,7 +37,7 @@ from app.utils.constants import (
     TOOL_USE_INSTRUCTIONS,
     USER_INSTRUCTIONS,
 )
-from app.utils.documents import extract_images_from_pdf_bytes, image_bytes_to_base64_uri
+from app.utils.documents import image_bytes_to_base64_uri
 from app.utils.files import TyceFile, ext_to_mime
 from app.utils.s3 import bucket
 from app.utils.sqlalchemy import to_jsonable_dict
@@ -45,7 +47,6 @@ logger = logging.getLogger(__name__)
 
 
 class ChatService:
-
     def __init__(
         self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
     ):
@@ -57,6 +58,7 @@ class ChatService:
         self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
+        self.kb_service = KnowledgeBaseService()
 
     @deprecated
     async def read_markdown_content(self, file_path: str) -> str:
@@ -200,11 +202,96 @@ class ChatService:
         return user_contents
 
     @staticmethod
+    def _extract_chunk_indices(chunks: list[str]) -> list[int]:
+        """
+        Extract chunk indices from XML-formatted chunk strings.
+
+        Args:
+            chunks: List of XML strings containing <chunk_index>...</chunk_index> tags
+
+        Returns:
+            List of unique chunk indices (integers), sorted
+        """
+        import re
+
+        chunk_indices = []
+        for chunk in chunks:
+            # Match <chunk_index>N</chunk_index> pattern
+            match = re.search(r"<chunk_index>(\d+)</chunk_index>", chunk)
+            if match:
+                chunk_indices.append(int(match.group(1)))
+
+        # Return unique, sorted indices
+        return sorted(set(chunk_indices))
+
     async def get_attachment_content(
-        document: KnowledgeBaseDocumentNew, parent_tag: str = "attachment"
+        self,
+        document: KnowledgeBaseDocumentNew,
+        parent_tag: str = "attachment",
+        search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> UserContent | BinaryContent | None:
+        """
+        Get the content of an attachment.
+
+        Args:
+            document: The knowledge base document
+            parent_tag: The XML parent tag (default: "attachment")
+            search_results: Optional search results to use for long documents
+
+        Returns:
+            The attachment content (full or summary), or None if unavailable
+        """
         if not document.s3_key:
             return None
+
+        if document.is_long_document:
+            if not search_results:
+                logger.warning(f"No search results when processing long document {document.id}")
+                return dedent(
+                    f"""
+                    <{parent_tag}>
+                        <document_id>{document.id}</document_id>
+                        <name>{Path(document.virtual_path).name}</name>
+                        <summary>{document.summary or ""}</summary>
+                        <note>Document could not be read because of an error associated with a long document</note>
+                    </{parent_tag}>
+                    """
+                ).strip()
+            doc_id = str(document.id)
+            search_doc = next((doc for doc in search_results if doc.id == doc_id), None)
+            if search_doc:
+                # For PDFs extract pages and return as BinaryContent
+                if document.s3_key.endswith(".pdf"):
+                    page_indices = ChatService._extract_chunk_indices(search_doc.chunks)
+                    if page_indices:
+                        pdf_bytes = await self.kb_service.extract_pdf_pages(document.s3_key, page_indices)
+                        if pdf_bytes:
+                            logger.info(
+                                f"Returning PDF subset for document {document.id} "
+                                f"with {len(page_indices)} pages (page_indices: {page_indices})"
+                            )
+                            return BinaryContent(
+                                data=pdf_bytes,
+                                media_type="application/pdf",
+                                identifier=document.s3_key,
+                            )
+
+                # For non-PDFs or if PDF extraction failed, return XML with summary + chunks
+                chunks_text = "\n".join(search_doc.chunks)
+                return dedent(
+                    f"""
+                    <{parent_tag}>
+                        <document_id>{document.id}</document_id>
+                        <name>{Path(document.virtual_path).name}</name>
+                        <summary>{search_doc.summary or document.summary or ""}</summary>
+                        <relevant_chunks>
+                            {chunks_text}
+                        </relevant_chunks>
+                        <note>Showing most relevant chunks based on your query</note>
+                    </{parent_tag}>
+                    """
+                ).strip()
+
         _, ext = document.s3_key.rsplit(".", maxsplit=1)
         media_type = ext_to_mime.get(ext.lower())
         if not media_type:
@@ -233,6 +320,61 @@ class ChatService:
             """
         ).strip()
 
+    async def prepare_long_attachment_search(
+        self, chat_request: UserMessage
+    ) -> list[KnowledgeBaseDocumentResponse] | None:
+        """
+        Filter long attachments and search them using the user's query to find relevant chunks.
+
+        Args:
+            chat_request: The user message containing attachments
+            user_id: User ID for the search
+            char_threshold: Character count threshold for determining "long" attachments
+
+        Returns:
+            Search results containing relevant chunks, or None if no long attachments
+        """
+        if not chat_request.attachments or not chat_request.content:
+            return None
+
+        attachment_ids = [uuid.UUID(attachment.document_id) for attachment in chat_request.attachments]
+        async with self.session_maker() as session:
+            documents = await session.scalars(
+                select(KnowledgeBaseDocumentNew).where(
+                    KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
+                    KnowledgeBaseDocumentNew.id.in_(attachment_ids),
+                )
+            )
+            documents_list = documents.all()
+
+        long_attachments = [
+            Attachment(documentId=str(document.id), virtual_path=document.virtual_path)
+            for document in documents_list
+            if document.is_long_document
+        ]
+
+        if not long_attachments:
+            return None
+
+        path_prefixes = [attachment.virtual_path for attachment in long_attachments]
+
+        async with AsyncSessionLocal.begin() as session:
+            search_request = SearchKnowledgeBaseRequest(
+                query_text=chat_request.content,
+                path_prefixes=path_prefixes,
+                max_num_documents=len(long_attachments),
+            )
+            search_results = await self.kb_service.search_documents(
+                uuid.UUID(self.current_user.id), session, search_request
+            )
+
+        logger.info(
+            f"Searched {len(long_attachments)} long attachments with query '{chat_request.content[:50]}...', "
+            f"found {len(search_results.documents)} documents with relevant chunks"
+        )
+
+        return search_results.documents
+
     async def prepare_context(self, chat_request: UserMessage) -> UserContent:
         # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
         if not (
@@ -245,7 +387,10 @@ class ChatService:
         semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
         ingestion_service = IngestionService(semaphore)
         async with self.session_maker() as session:
-            document_path, document_bytes = await ingestion_service.get_document_content(
+            (
+                document_path,
+                document_bytes,
+            ) = await ingestion_service.get_document_content(
                 user_id=uuid.UUID(self.current_user.id),
                 session=session,
                 document_id=str(chat_request.document_id),
@@ -283,6 +428,7 @@ class ChatService:
         chat_request: UserMessage,
         context: UserContent,
         toolset_choice: list[Literal["search", "edit"]] | None = None,
+        long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> Sequence[UserContent]:
         user_contents: Sequence[UserContent] = []
 
@@ -298,8 +444,16 @@ class ChatService:
                         KnowledgeBaseDocumentNew.id.in_(all_document_ids),
                     )
                 )
+                # Check if each document should use summary instead of full content
                 document_parts = await asyncio.gather(
-                    *[ChatService.get_attachment_content(document, "attachment") for document in documents]
+                    *[
+                        self.get_attachment_content(
+                            document,
+                            "attachment",
+                            search_results=long_attachments_search_results,
+                        )
+                        for document in documents
+                    ]
                 )
                 user_contents.extend([part for part in document_parts if part])
 
@@ -342,8 +496,18 @@ class ChatService:
 
         return user_contents
 
-    async def prepare_message_history(self, messages: Sequence[Message], *, skip_attachment: bool = False):
-        document_parts = await self.prefetch_attachments(messages, skip_attachment=skip_attachment)
+    async def prepare_message_history(
+        self,
+        messages: Sequence[Message],
+        *,
+        skip_attachment: bool = False,
+        long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
+    ):
+        document_parts = await self.prefetch_attachments(
+            messages,
+            skip_attachment=skip_attachment,
+            long_attachments_search_results=long_attachments_search_results,
+        )
         message_history: list[dict[str, Any]] = []
         for row in reversed(messages):
             row_dict = to_jsonable_dict(row)
@@ -379,8 +543,12 @@ class ChatService:
         return ModelMessagesTypeAdapter.validate_python(message_history)
 
     async def prefetch_attachments(
-        self, messages: Sequence[Message], *, skip_attachment: bool = False
-    ) -> dict[str, UserContent]:
+        self,
+        messages: Sequence[Message],
+        *,
+        skip_attachment: bool = False,
+        long_attachments_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
+    ) -> dict[str, UserContent | None]:
         document_ids = []
         for row in reversed(messages):
             row_dict = to_jsonable_dict(row)
@@ -405,8 +573,16 @@ class ChatService:
                 )
                 kb_documents = kb_results.all()
 
+        # Check if each document should use summary instead of full content
         document_parts_list = await asyncio.gather(
-            *[ChatService.get_attachment_content(document, "attachment") for document in kb_documents]
+            *[
+                self.get_attachment_content(
+                    document,
+                    "attachment",
+                    search_results=long_attachments_search_results,
+                )
+                for document in kb_documents
+            ]
         )
         # Create a map of document_id -> content
         return {str(doc.id): content for doc, content in zip(kb_documents, document_parts_list) if content}

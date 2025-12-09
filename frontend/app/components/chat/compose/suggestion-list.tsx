@@ -16,6 +16,7 @@ type MentionItem = {
   path?: string
   isFolder?: boolean
   updatedAt?: string
+  isLongDocument?: boolean
 }
 
 const toRelativeTime = (date: string) => {
@@ -34,6 +35,7 @@ function getTabItems(query: string) {
       path: tab.metadata!.virtualPath,
       isFolder: false,
       updatedAt: "Tab",
+      isLongDocument: tab.metadata!.isLongDocument ?? false,
     }))
 
   if (!useWorkspaceStore.getState().currentTab?.metadata?.id) {
@@ -63,6 +65,7 @@ function getAttachmentItems(query: string) {
       path: attachment.virtual_path,
       isFolder: false,
       updatedAt: "Attachment",
+      isLongDocument: attachment.isLongDocument ?? false,
     }))
 }
 
@@ -94,6 +97,7 @@ async function fetchMentionItems(query: string): Promise<MentionItem[]> {
     path: d.path,
     isFolder: d.isFolder,
     updatedAt: toRelativeTime(d.updatedAt ?? ""),
+    isLongDocument: d.isLongDocument ?? false,
   }))
 
   const allItems = [...tabItems, ...attachmentItems, ...apiItems]
