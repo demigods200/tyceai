@@ -20,7 +20,7 @@ const testScenarios = [
     expectedContent: /driver.*handbook|Ontario|MTO|Highway Traffic Act|licence/i,
   },
   {
-    name: "PPT presentation",
+    name: "PPTX presentation",
     folder: "Test Files",
     document: "Annual Report Template.pptx",
     expectedContent:
