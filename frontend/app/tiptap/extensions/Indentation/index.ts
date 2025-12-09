@@ -182,16 +182,16 @@ const Indentation = Extension.create({
                 return {}
               }
 
-              if (attributes.leftIndent < attributes.firstLineIndent) {
-                return {
-                  style: ``,
-                }
-              }
+              // if (attributes.leftIndent < attributes.firstLineIndent) {
+              //   return {
+              //     style: ``,
+              //   }
+              // }
 
               // for first line indent we can only set gap between list marker and text. so this calculates that gap
               // 0.75em is for minimum gap between list marker and text
               return {
-                style: `padding-left: calc(${attributes.leftIndent - attributes.firstLineIndent}pt - 0.75em)`,
+                style: `padding-left: ${attributes.firstLineIndent}pt`,
               }
             },
           },
@@ -214,13 +214,13 @@ const Indentation = Extension.create({
               return parseFloat(element.style.marginLeft)
             },
             renderHTML: (attributes) => {
-              if (!attributes.firstLineIndent) {
-                return {}
-              }
+              // if (!attributes.firstLineIndent) {
+              //   return {}
+              // }
 
               // 0.75em is for minimum gap between list marker and text
               return {
-                style: `margin-left: calc(${attributes.firstLineIndent}pt + 0.75em)`,
+                style: `margin-left: ${attributes.leftIndent - (attributes.firstLineIndent || 0)}pt`,
               }
             },
           },
@@ -334,7 +334,7 @@ function normalizeIndents(
 
       normalizeIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
 
-      firstLineIndent -= node.attrs.firstLineIndent
+      firstLineIndent = node.attrs.firstLineIndent
       leftIndent -= node.attrs.leftIndent
       return false
     }
