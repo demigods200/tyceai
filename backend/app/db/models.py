@@ -118,6 +118,12 @@ class KnowledgeBaseDocumentNew(Base):
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Original file for docx files
     original_file_key: Mapped[str | None] = mapped_column(Text, default=None, nullable=True)
+    # Long Document: should not be attached directly to context
+    is_long_document: Mapped[bool] = mapped_column(
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
 
     user: Mapped[User] = relationship("User")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")

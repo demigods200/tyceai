@@ -2,7 +2,7 @@ import { Node } from "@tiptap/pm/model"
 import { Plugin, Transaction } from "@tiptap/pm/state"
 import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
 
-import { cmToPoints, pxToPoints } from "@/lib/docx/utils"
+import { cmToPoints, convertCSSUnits, pxToPoints } from "@/lib/docx/utils"
 
 type ApplyIndentArg = {
   leftIndent?: number
@@ -165,33 +165,14 @@ const Indentation = Extension.create({
           },
           firstLineIndent: {
             default: cmToPoints(0.5),
-            parseHTML: (element) => {
-              if (!element.style.paddingLeft) {
-                return
-              }
-
-              const { paddingLeft } = parseIndent(element.style.marginLeft, element.style.paddingLeft)
-              if (paddingLeft) {
-                return paddingLeft
-              }
-
-              return parseFloat(element.style.paddingLeft)
-            },
+            parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
               }
 
-              if (attributes.leftIndent < attributes.firstLineIndent) {
-                return {
-                  style: ``,
-                }
-              }
-
-              // for first line indent we can only set gap between list marker and text. so this calculates that gap
-              // 0.75em is for minimum gap between list marker and text
               return {
-                style: `padding-left: calc(${attributes.leftIndent - attributes.firstLineIndent}pt - 0.75em)`,
+                style: `padding-left: ${attributes.firstLineIndent}pt`,
               }
             },
           },
@@ -205,22 +186,14 @@ const Indentation = Extension.create({
               if (!element.style.marginLeft) {
                 return
               }
+              const firstline = convertCSSUnits(element.style.paddingLeft, "pt")
+              const left = convertCSSUnits(element.style.marginLeft, "pt")
 
-              const { marginLeft } = parseIndent(element.style.marginLeft, element.style.paddingLeft)
-              if (marginLeft) {
-                return marginLeft
-              }
-
-              return parseFloat(element.style.marginLeft)
+              return left + firstline
             },
             renderHTML: (attributes) => {
-              if (!attributes.firstLineIndent) {
-                return {}
-              }
-
-              // 0.75em is for minimum gap between list marker and text
               return {
-                style: `margin-left: calc(${attributes.firstLineIndent}pt + 0.75em)`,
+                style: `margin-left: ${attributes.leftIndent - (attributes.firstLineIndent || 0)}pt`,
               }
             },
           },
@@ -334,7 +307,7 @@ function normalizeIndents(
 
       normalizeIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
 
-      firstLineIndent -= node.attrs.firstLineIndent
+      firstLineIndent = node.attrs.firstLineIndent
       leftIndent -= node.attrs.leftIndent
       return false
     }

@@ -126,6 +126,7 @@ class FileResponse(BaseModel):
     createdAt: datetime | None  # ISO string or None for folders, this is last updated date actually
     updatedAt: datetime | None
     lastOpenedAt: datetime | None
+    isLongDocument: bool = False
 
 
 class ListByPathResponse(BaseModel):

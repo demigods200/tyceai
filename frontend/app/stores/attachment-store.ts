@@ -7,6 +7,7 @@ export type Attachment = {
   status?: "uploading" | "completed" | "error"
   original_url?: string | null
   processed_urls?: string[] | null
+  isLongDocument?: boolean
 }
 
 export type AttachmentState = {

@@ -12,6 +12,7 @@ type MentionNodeAttrs = {
   id?: string | null
   label?: string | null
   path?: string | null
+  isLongDocument?: boolean | null
   // Allow extra attrs TipTap/parent might add:
   [key: string]: unknown
 }
@@ -42,7 +43,10 @@ export const MentionExt = Mention.extend({
           if (el.tagName === "A") {
             const href = el.getAttribute("href")
             if (href?.startsWith("tyce://mention/")) {
-              return decodeURIComponent(href.replace("tyce://mention/", ""))
+              // Strip query parameters when extracting ID
+              const urlWithoutProtocol = href.replace("tyce://mention/", "")
+              const idPart = urlWithoutProtocol.split("?")[0]
+              return decodeURIComponent(idPart)
             }
           }
           return null
@@ -88,6 +92,31 @@ export const MentionExt = Mention.extend({
         },
         renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
           attrs.path ? { "data-path": String(attrs.path) } : {},
+      },
+
+      isLongDocument: {
+        default: false as MentionNodeAttrs["isLongDocument"],
+        parseHTML: (el: HTMLElement): boolean => {
+          // Try data attribute first (for native HTML)
+          const dataAttr = el.getAttribute("data-is-long-document")
+          if (dataAttr === "true") return true
+
+          // Try URL query parameter (for markdown links)
+          if (el.tagName === "A") {
+            const href = el.getAttribute("href")
+            if (href?.startsWith("tyce://mention/")) {
+              try {
+                const url = new URL(href.replace("tyce://", "https://"))
+                return url.searchParams.get("isLongDocument") === "true"
+              } catch {
+                return false
+              }
+            }
+          }
+          return false
+        },
+        renderHTML: (attrs: MentionNodeAttrs): Record<string, string> =>
+          attrs.isLongDocument ? { "data-is-long-document": "true" } : {},
       },
     }
   },
@@ -195,7 +224,13 @@ export const MentionExt = Mention.extend({
       return {
         onStart(props) {
           currentItems = getItems(props.items)
-          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label, path: item.path } as any)
+          runCommand = (item: MentionItem) =>
+            props.command({
+              id: item.id,
+              label: item.label,
+              path: item.path,
+              isLongDocument: item.isLongDocument,
+            } as any)
 
           component = new ReactRenderer(SuggestionList, {
             props: {
@@ -250,7 +285,13 @@ export const MentionExt = Mention.extend({
             setSelectedIndex(newIndex)
           }
           component?.updateProps({ items: fuzzyItems, isLoading: true, selectedIndex })
-          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label, path: item.path } as any)
+          runCommand = (item: MentionItem) =>
+            props.command({
+              id: item.id,
+              label: item.label,
+              path: item.path,
+              isLongDocument: item.isLongDocument,
+            } as any)
           updatePosition(props.clientRect)
         },
 
@@ -259,7 +300,13 @@ export const MentionExt = Mention.extend({
             return
           }
           // Update runCommand with latest props (especially range)
-          runCommand = (item: MentionItem) => props.command({ id: item.id, label: item.label, path: item.path } as any)
+          runCommand = (item: MentionItem) =>
+            props.command({
+              id: item.id,
+              label: item.label,
+              path: item.path,
+              isLongDocument: item.isLongDocument,
+            } as any)
           const selectedDocumentId = currentItems[selectedIndex]?.id
           currentItems = getItems(props.items)
           fuzzyItems = []

@@ -124,7 +124,7 @@ class DocumentContext:
         return None
 
     def _get_list_item_attrs(self, num_level: "lvl"):
-        num_styles = ListItem.Attrs()
+        num_styles = ListItem.Attrs(leftIndent=0)
         if hasattr(num_level, "properties"):
             num_styles.merge_with(ListItem.Attrs.from_(num_level.properties.to_tiptap(self)))
         if num_styles.leftIndent:

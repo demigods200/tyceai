@@ -6,6 +6,7 @@ export type S3File = {
   size: string
   isFolder: boolean
   ingestionStatus?: "pending" | "ingesting" | "failed" | "success"
+  isLongDocument?: boolean
 }
 
 export type ImportFile = {
@@ -43,6 +44,7 @@ export type FileResponse = {
   createdAt: string | null // ISO string or null for folders
   updatedAt: string | null // ISO string or null for folders
   lastOpenedAt: string | null // ISO string or null for folders
+  isLongDocument?: boolean
 }
 
 export type FileListResponse = {
@@ -76,4 +78,5 @@ export type DocumentMetadata = {
   isFolder: boolean
   createdAt?: string
   updatedAt?: string
+  isLongDocument?: boolean
 }
