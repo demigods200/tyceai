@@ -49,7 +49,7 @@ class style(WordNSElement):
     """http://officeopenxml.com/WPstyles.php"""
 
     @property
-    def name(self):
+    def name(self) -> str:
         return self.name.attrib.get(f"{{{w}}}val")
 
     @property

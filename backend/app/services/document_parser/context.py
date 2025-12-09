@@ -3,8 +3,10 @@ from logging import getLogger
 from typing import TYPE_CHECKING, TypedDict
 
 from logfire import no_auto_trace
+from lxml import etree
 
 from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableAttrs, TableCell
+from app.services.document_parser.registry import namespaces, w
 
 if TYPE_CHECKING:
     from app.services.document_parser.numbering import lvl, numbering
@@ -14,9 +16,15 @@ if TYPE_CHECKING:
 logger = getLogger(__name__)
 
 
+class ListValue(TypedDict):
+    num_id: int
+    lvl: int
+
+
 class StyleMapValue(TypedDict):
     block: BlockStyleAttrs
     table: TableAttrs
+    list: ListValue | None
 
 
 @dataclass
@@ -139,6 +147,16 @@ class DocumentContext:
     def get_target(self, rId: str):
         return self.relationship.get(rId)
 
+    def find_level(self, num_id: int, style_id: str):
+        if not self.numbering:
+            return None
+        abstract_num = self.numbering.get_by_id(num_id)
+        if abstract_num is None:
+            return None
+        lvl: list[str] = abstract_num.xpath(f'.//w:lvl[w:pStyle[@w:val="{style_id}"]]/@w:ilvl', namespaces=namespaces)
+        if lvl:
+            return int(lvl[0])
+
     def compile_styles(self):
         default_attrs = BlockStyleAttrs()
 
@@ -153,9 +171,10 @@ class DocumentContext:
                 ignore_existing_value=False,
             )
 
-        self.style_map[None] = {"block": default_attrs, "table": TableAttrs()}
+        self.style_map[None] = {"block": default_attrs, "table": TableAttrs(), "list": None}
 
         for style in self.styles.predefined:
+            list_attr: ListValue | None = None
             attrs = BlockStyleAttrs()
             table_attrs = TableAttrs()
             if style.run is not None:
@@ -165,6 +184,10 @@ class DocumentContext:
                 )
             if style.paragraph is not None:
                 attrs.merge_with(style.paragraph.to_tiptap(self), ignore_existing_value=False)
+                if style.paragraph.list is not None and style.paragraph.list.num_id:
+                    lvl = self.find_level(style.paragraph.list.num_id, style.style_id)
+                    if lvl is not None:
+                        list_attr = {"lvl": lvl, "num_id": style.paragraph.list.num_id}
 
             if style.table is not None:
                 table_attrs.merge_with(style.table.to_tiptap(self))
@@ -183,7 +206,8 @@ class DocumentContext:
                 parent = self.styles.get_by_id(parent.based_on)
 
             attrs.merge_with(default_attrs, ignore_existing_value=False)
-            self.style_map[style.style_id] = {"block": attrs, "table": table_attrs}
+            self.style_map[style.style_id] = {"block": attrs, "table": table_attrs, "list": list_attr}
+        logger.warning(f"{self.style_map=}")
 
     def get_style(self, style_id: str | None = None):
-        return self.style_map.get(style_id, {"block": BlockStyleAttrs(), "table": TableAttrs()})
+        return self.style_map.get(style_id, StyleMapValue(block=BlockStyleAttrs(), table=TableAttrs(), list=None))
