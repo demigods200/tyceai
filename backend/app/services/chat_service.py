@@ -28,8 +28,6 @@ from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, Se
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.tools.knowledge_base import knowledge_base_tool
-from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import (
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
@@ -53,9 +51,6 @@ class ChatService:
         self.current_user = current_user
         self.session_maker = session_maker
         self.credit_used_id = credit_used_id
-
-        self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
-        self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
         self.kb_service = KnowledgeBaseService()
