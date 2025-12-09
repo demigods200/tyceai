@@ -2,77 +2,136 @@ import { useRef } from "react"
 import { IconCaretUpFilled } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
-import { cmToPixels, cmToPoints, ptToPixels, pxToCentimeters, pxToPoints } from "@/lib/docx/utils"
+import { cmToPixels, cmToPoints, ptToPixels, pxToCentimeters } from "@/lib/docx/utils"
 import { cn } from "@/lib/utils"
 import { Separator } from "../ui/separator"
 
+// We increment indentation by 0.25
+const stopWidth = 0.25 // in cm
+const rulerStart = 10 // in cm
+
+/**
+ * @returns Cms
+ */
+function toStopPoint(x: number) {
+  const diff = pxToCentimeters(x) % stopWidth
+  return pxToCentimeters(x) - diff
+}
+
+type Props = {
+  /**
+   * @param {number} delta changed value delta in cms
+   */
+  onMouseUp: (delta: number) => void
+  /**
+   * @param {number} delta changed value delta in cms
+   */
+  onMouseMove: (delta: number) => void
+  ref: React.Ref<HTMLButtonElement>
+  className?: string
+  style?: React.CSSProperties
+  children?: React.ReactNode
+}
+
+function IndentHandle({ ref, className, style, children, onMouseUp, onMouseMove }: Props) {
+  const { editor } = useCurrentEditor()
+  const { isEditable, isTable } = useEditorState({
+    editor,
+    selector({ editor }) {
+      return {
+        isEditable: editor?.isEditable,
+        isTable: editor?.isActive("table"),
+      }
+    },
+  }) ?? { isTable: false, isEditable: false }
+
+  return (
+    <button
+      ref={ref}
+      className={cn(className, isTable && "hidden")}
+      style={style}
+      onPointerDown={function (e) {
+        if (!isEditable) {
+          return
+        }
+        e.stopPropagation()
+        const startX = toStopPoint(e.clientX)
+        let delta = 0
+        document.body.style.cursor = "ew-resize"
+
+        const handlePointerMove = (pointerEvent: PointerEvent) => {
+          delta = toStopPoint(pointerEvent.clientX) - startX
+          onMouseMove(delta)
+        }
+
+        const handlePointerUp = () => {
+          document.body.style.cursor = ""
+          onMouseUp(delta)
+          document.removeEventListener("pointermove", handlePointerMove)
+        }
+
+        document.addEventListener("pointermove", handlePointerMove)
+        document.addEventListener("pointerup", handlePointerUp, { once: true })
+      }}>
+      {children}
+      <Separator
+        orientation="vertical"
+        className="hidden absolute left-1/2 top-full h-screen bg-primary -translate-x-1/2 z-1 pointer-events-none mt-2 group-focus-within:block"
+      />
+    </button>
+  )
+}
+
 export default function Ruler() {
   const { editor } = useCurrentEditor()
-  const leftRef = useRef<HTMLDivElement>(null)
-  const rightRef = useRef<HTMLDivElement>(null)
-  const hangingRef = useRef<HTMLDivElement>(null)
+  const leftRef = useRef<HTMLButtonElement>(null)
+  const rightRef = useRef<HTMLButtonElement>(null)
+  const hangingRef = useRef<HTMLButtonElement>(null)
 
-  const { pageWidth, marginLeft, marginRight, firstLineIndent, leftIndent, rightIndent, isTable, isEditable } =
-    useEditorState({
-      editor,
-      selector({ editor }) {
-        if (!editor) {
-          return { firstLineIndent: 0, leftIndent: 0, rightIndent: 0, isEditable: false }
-        }
-        const { $anchor } = editor.state.selection
-        const node = $anchor.node($anchor.depth)
-        const parentNode = $anchor.node($anchor.depth - 1)
+  const { pageWidth, marginLeft, marginRight, firstLineIndent, leftIndent, rightIndent } = useEditorState({
+    editor,
+    selector({ editor }) {
+      if (!editor) {
+        return { firstLineIndent: 0, leftIndent: 0, rightIndent: 0, isEditable: false }
+      }
+      const { $anchor } = editor.state.selection
+      const node = $anchor.node($anchor.depth)
+      const parentNode = $anchor.node($anchor.depth - 1)
 
-        // do not allow changing indentation if inside table
-        const isTable = editor.isActive("table")
+      const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
+      let firstLineIndent = 0,
+        leftIndent = 0,
+        rightIndent = 0 // in pts
 
-        const { marginLeft, marginRight, pageWidth } = editor.state.doc.firstChild?.attrs ?? {} // in cms
-        let firstLineIndent = 0,
-          leftIndent = 0,
-          rightIndent = 0 // in pts
+      if (["paragraph", "heading"].includes(node.type.name)) {
+        ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
+        // for paragraph and heading firstLineIndent is relative to leftIndent
+        firstLineIndent = leftIndent + firstLineIndent
+      }
 
-        if (["paragraph", "heading"].includes(node.type.name)) {
-          ;({ firstLineIndent = 0, leftIndent = 0, rightIndent = 0 } = node.attrs)
-          // for paragraph and heading firstLineIndent is relative to leftIndent
-          firstLineIndent += leftIndent
-        }
+      if (parentNode?.type.name === "listItem") {
+        // list items needs special care for first line and left indent
+        ;({ firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
+        firstLineIndent = leftIndent - firstLineIndent
+      }
+      return {
+        pageWidth,
+        marginLeft,
+        marginRight,
+        leftIndent,
+        firstLineIndent,
+        rightIndent,
+      }
+    },
+  }) ?? { firstLineIndent: 0, rightIndent: 0, leftIndent: 0, isEditable: false }
 
-        if (parentNode?.type.name === "listItem") {
-          // list items needs special care for first line and left indent
-          ;({ absoluteFirstLineIndent: firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
-        }
-        return {
-          pageWidth,
-          marginLeft,
-          marginRight,
-          leftIndent,
-          firstLineIndent,
-          rightIndent,
-          isTable,
-          isEditable: editor.isEditable,
-        }
-      },
-    }) ?? { firstLineIndent: 0, rightIndent: 0, leftIndent: 0, isEditable: false }
-
-  if (!editor || !isEditable) {
+  if (!editor) {
     return null
   }
 
-  // We increment by 0.25
-  const stopWidth = 0.25 // in cm
   const stops = Math.floor(pageWidth / stopWidth) * 1.5
 
-  const rulerStart = 10 // in cm
   const leftBoundary = (rulerStart + 1) / stopWidth
-
-  /**
-   * @returns Cms
-   */
-  function toStopPoint(x: number) {
-    const diff = pxToCentimeters(x) % stopWidth
-    return pxToCentimeters(x) - diff
-  }
-
   return (
     <div className="w-full bg-[#F6F7F8]">
       <div
@@ -100,181 +159,73 @@ export default function Ruler() {
         </ul>
         <div>
           {/* First Line Indent Start */}
-          <div
+          <IndentHandle
             ref={hangingRef}
-            tabIndex={0}
-            className={cn(
-              "group absolute h-1 bg-blue-500 w-2.5 top-[55%] -translate-x-1/2 rounded-[1px] cursor-ew-resize select-none z-1",
-              isTable && "hidden",
-            )}
+            className="group absolute h-1 bg-blue-500 w-2.5 top-[55%] -translate-x-1/2 rounded-[1px] cursor-ew-resize select-none z-1"
             style={{
               left: cmToPixels(marginLeft) + ptToPixels(firstLineIndent),
             }}
-            onMouseDown={function (e) {
-              e.stopPropagation()
-              const startX = toStopPoint(e.clientX)
-              const startLeft = cmToPixels(marginLeft) + ptToPixels(firstLineIndent)
-              let newPosition = startLeft
-              document.body.style.cursor = "ew-resize"
+            onMouseMove={(delta) => {
+              delta = cmToPixels(delta)
+              hangingRef.current!.style.left = cmToPixels(marginLeft) + ptToPixels(firstLineIndent) + delta + "px"
+            }}
+            onMouseUp={(delta) => {
+              let newIndent = firstLineIndent + cmToPoints(delta)
 
-              const handleMouseMove = (moveEvent: MouseEvent) => {
-                const deltaX = toStopPoint(moveEvent.clientX) - startX
-                const tempPos = Math.max(0, toStopPoint(startLeft) + deltaX)
+              const { $anchor } = editor.state.selection
+              const parentNode = $anchor.node($anchor.depth - 1)
 
-                newPosition = cmToPixels(tempPos) + 1.5
-                // updating position of ui elements
-                hangingRef.current!.style.left = newPosition + "px"
+              if (parentNode?.type.name === "listItem") {
+                newIndent = leftIndent - newIndent
+              } else {
+                newIndent -= leftIndent
               }
-
-              const handleMouseUp = () => {
-                document.body.style.cursor = ""
-                if (editor.isEditable) {
-                  let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
-
-                  const { $anchor } = editor.state.selection
-                  const parentNode = $anchor.node($anchor.depth - 1)
-
-                  if (parentNode?.type.name === "listItem") {
-                    newIndent -= firstLineIndent - parentNode.attrs.firstLineIndent
-                  } else {
-                    newIndent -= leftIndent
-                  }
-                  editor.chain().focus().setIndent({ firstLineIndent: newIndent }).run()
-                }
-                document.removeEventListener("mousemove", handleMouseMove)
-                document.removeEventListener("mouseup", handleMouseUp)
-              }
-
-              document.addEventListener("mousemove", handleMouseMove)
-              document.addEventListener("mouseup", handleMouseUp)
-            }}>
-            <Separator
-              orientation="vertical"
-              className="hidden absolute left-1/2 top-full h-screen bg-primary -translate-x-1/2 z-1 pointer-events-none mt-2 group-focus-within:block"
-            />
-          </div>
+              editor.chain().focus().setIndent({ firstLineIndent: newIndent }).run()
+            }}
+          />
           {/* First Line Indent End */}
 
           {/* Left Indent Start */}
-          <div
+          <IndentHandle
             ref={leftRef}
-            tabIndex={0}
-            className={cn(
-              "group absolute -translate-x-1/2 cursor-ew-resize select-none z-1 -mt-2",
-              isTable && "hidden",
-            )}
+            className="group absolute -translate-x-1/2 cursor-ew-resize select-none z-1 -mt-2"
             style={{
               left: cmToPixels(marginLeft) + ptToPixels(leftIndent),
             }}
-            onMouseDown={function (e) {
-              e.stopPropagation()
-              const startX = toStopPoint(e.clientX)
-              const startLeft = cmToPixels(marginLeft) + ptToPixels(leftIndent)
-              const startHanging = cmToPixels(marginLeft) + ptToPixels(firstLineIndent)
-              let newPosition = startLeft
-              let hangingNewPos = startHanging
-              document.body.style.cursor = "ew-resize"
-
-              const handleMouseMove = (moveEvent: MouseEvent) => {
-                const deltaX = toStopPoint(moveEvent.clientX) - startX
-                const tempPos = Math.max(0, toStopPoint(startLeft) + deltaX)
-                newPosition = cmToPixels(tempPos) + 2
-                // when adjusting left indent you also need to update first line indent
-                hangingNewPos = cmToPixels(Math.max(0, toStopPoint(startHanging) + deltaX)) + 2
-
-                const { $anchor } = editor.state.selection
-                const parentNode = $anchor.node($anchor.depth - 1)
-
-                if (parentNode?.type.name === "listItem") {
-                  hangingNewPos = newPosition - ptToPixels(leftIndent) + ptToPixels(firstLineIndent)
-                }
-
-                // updating position of ui elements
-                hangingRef.current!.style.left = hangingNewPos + "px"
-                leftRef.current!.style.left = newPosition + "px"
-              }
-
-              const handleMouseUp = () => {
-                document.body.style.cursor = ""
-                if (editor.isEditable) {
-                  let newIndent = pxToPoints(newPosition) - cmToPoints(marginLeft)
-                  let hangingPos: number | undefined = undefined
-
-                  const { $anchor } = editor.state.selection
-                  const parentNode = $anchor.node($anchor.depth - 1)
-
-                  if (parentNode?.type.name === "listItem") {
-                    newIndent -= leftIndent - parentNode.attrs.leftIndent
-                    hangingPos = pxToPoints(hangingNewPos) - cmToPoints(marginLeft)
-                    hangingPos -= firstLineIndent - parentNode.attrs.firstLineIndent
-                  }
-                  editor.chain().focus().setIndent({ leftIndent: newIndent, firstLineIndent: hangingPos }).run()
-                }
-                document.removeEventListener("mousemove", handleMouseMove)
-                document.removeEventListener("mouseup", handleMouseUp)
-              }
-
-              document.addEventListener("mousemove", handleMouseMove)
-              document.addEventListener("mouseup", handleMouseUp)
+            onMouseMove={(delta) => {
+              delta = cmToPixels(delta)
+              hangingRef.current!.style.left = cmToPixels(marginLeft) + ptToPixels(firstLineIndent) + delta + "px"
+              leftRef.current!.style.left = cmToPixels(marginLeft) + ptToPixels(leftIndent) + delta + "px"
+            }}
+            onMouseUp={(delta) => {
+              const newIndent = leftIndent + cmToPoints(delta)
+              editor.chain().focus().setIndent({ leftIndent: newIndent }).run()
             }}>
             <IconCaretUpFilled
               className="rotate-180 text-blue-500 fill-blue-500 pointer-events-none scale-200"
               size={8}
               preserveAspectRatio="none"
             />
-            <Separator
-              orientation="vertical"
-              className="hidden absolute left-1/2 h-screen bg-primary -translate-x-1/2 z-1 pointer-events-none group-focus-within:block"
-            />
-          </div>
+          </IndentHandle>
           {/* Left Indent End */}
 
           {/* Right Indent Start */}
-          <div
+          <IndentHandle
             ref={rightRef}
-            tabIndex={0}
-            className={cn(
-              "group absolute -translate-y-3/4 translate-x-1/2 cursor-ew-resize select-none z-50",
-              isTable && "hidden",
-            )}
+            className="group absolute -translate-y-3/4 translate-x-1/2 cursor-ew-resize select-none z-50"
             style={{
               right: cmToPixels(marginRight) + ptToPixels(rightIndent),
             }}
-            onMouseDown={function (e) {
-              e.stopPropagation()
-              const startX = toStopPoint(e.clientX)
-              const startRight = cmToPixels(marginRight) + ptToPixels(rightIndent)
-              document.body.style.cursor = "ew-resize"
-              let newPosition = startRight
-
-              const handleMouseMove = (moveEvent: MouseEvent) => {
-                const deltaX = startX - toStopPoint(moveEvent.clientX)
-                const tempPos = Math.max(0, toStopPoint(startRight) + deltaX)
-                newPosition = cmToPixels(tempPos) - 1 // 1px for guide line width
-
-                // updating position of ui elements
-                rightRef.current!.style.right = newPosition + "px"
-              }
-
-              const handleMouseUp = () => {
-                document.body.style.cursor = ""
-                if (editor.isEditable) {
-                  const newIndent = pxToPoints(newPosition) - cmToPoints(marginRight)
-                  editor.chain().focus().setIndent({ rightIndent: newIndent }).run()
-                }
-                document.removeEventListener("mousemove", handleMouseMove)
-                document.removeEventListener("mouseup", handleMouseUp)
-              }
-
-              document.addEventListener("mousemove", handleMouseMove)
-              document.addEventListener("mouseup", handleMouseUp)
+            onMouseMove={(delta) => {
+              delta = cmToPixels(delta)
+              rightRef.current!.style.right = cmToPixels(marginRight) + ptToPixels(rightIndent) - delta + "px"
+            }}
+            onMouseUp={(delta) => {
+              const newIndent = rightIndent - cmToPoints(delta)
+              editor.chain().focus().setIndent({ rightIndent: newIndent }).run()
             }}>
             <IconCaretUpFilled className="rotate-180 text-blue-500 fill-blue-500" size={16} />
-            <Separator
-              orientation="vertical"
-              className="hidden absolute left-1/2 h-screen bg-primary -translate-x-1/2 z-1 pointer-events-none group-focus-within:block -mt-1"
-            />
-          </div>
+          </IndentHandle>
           {/* Right Indent End */}
         </div>
       </div>

@@ -157,7 +157,7 @@ class p(WordNSElement):
 
         if self.properties is not None and self.properties.list is not None:
             paragraph = Paragraph(content=node.content, attrs=attrs)
-            list_attrs = ListItem.Attrs.from_(attrs)
+            list_attrs = ListItem.Attrs.from_(attrs, absoluteLeftIndent=attrs.leftIndent)
             return ListItem(attrs=list_attrs, content=[paragraph])
 
         has_content = list(filter(lambda x: x.type != "text" or bool(x.text.strip()), node.content))
@@ -261,10 +261,10 @@ class pPr(WordNSElement):
         first_line_indent = None
         if self.indentation is not None:
             first_line_indent = self.indentation.attrib.get(f"{{{w}}}hanging")
-            if first_line_indent:
-                first_line_indent = "-" + first_line_indent
             if not first_line_indent:
                 first_line_indent = self.indentation.attrib.get(f"{{{w}}}firstLine")
+                if first_line_indent:
+                    first_line_indent = "-" + first_line_indent
 
         if first_line_indent:
             return twips_to_pt(float(first_line_indent))

@@ -329,7 +329,6 @@ class ListItem(CustomModel):
         """
         # TODO: fix indentation issue when child has less absolute indentation than parent
         self.attrs.leftIndent = (self.attrs.absoluteLeftIndent or 0) - (parent_attrs.leftIndent or 0)
-        self.attrs.firstLineIndent = self.attrs.leftIndent + (self.attrs.firstLineIndent or 0)
 
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
@@ -835,7 +834,7 @@ class Page(CustomModel):
     def normalize_indentation(self):
         for node in self.content:
             if node.type == "bulletList" or node.type == "orderedList":
-                node.normalize_indentation(ListItem.Attrs())
+                node.normalize_indentation(ListItem.Attrs(leftIndent=0))
 
     def cleanup(self):
         for block in self.content:
