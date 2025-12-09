@@ -31,7 +31,7 @@ class CustomModel(BaseModel):
         return self
 
     @classmethod
-    def from_(cls, other: "CustomModel", **kwargs: dict[str, Any]) -> Self:
+    def from_(cls, other: "CustomModel", **kwargs: Any) -> Self:
         """
         Create model from other model if they have same fields
         """

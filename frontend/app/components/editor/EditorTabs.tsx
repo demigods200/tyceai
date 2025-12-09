@@ -230,7 +230,7 @@ export default function EditorTabs() {
               isFolder: moveDialogTab?.metadata?.isFolder ?? false,
               uploadDate: "",
               size: "0",
-              isIngested: null,
+              ingestionStatus: undefined,
             },
           ]}
           onMove={(path?: string) => {

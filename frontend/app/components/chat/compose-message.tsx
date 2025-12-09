@@ -18,6 +18,7 @@ import {
   IconChevronDown,
   IconCircleXFilled,
   IconEdit,
+  IconExclamationCircle,
   IconFileTextSpark,
   IconLink,
   IconLoader2,
@@ -80,8 +81,14 @@ turndownService.addRule("mention", {
   replacement: (_content, node: TurndownService.Node) => {
     const element = node as HTMLElement
     const id = element.getAttribute("data-id") || ""
-    const path = element.getAttribute("data-path") || ""
-    return `[${path}](tyce://mention/${encodeURIComponent(id)})`
+    const path =
+      element.getAttribute("data-path") ||
+      element.getAttribute("data-label") ||
+      element.textContent?.trim().replace(/^@/, "") ||
+      ""
+    const isLongDoc = element.getAttribute("data-is-long-document") === "true"
+    const params = isLongDoc ? "?isLongDocument=true" : ""
+    return `[${path}](tyce://mention/${encodeURIComponent(id)}${params})`
   },
 })
 
@@ -437,6 +444,13 @@ export default function ComposeMessage(props: Props) {
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>{attachment.name}</p>
+                  {attachment.isLongDocument && (
+                    <p className="text-xs text-gray-600">
+                      {" "}
+                      <IconExclamationCircle className="inline mb-0.5" size={12} /> Partially processed due to being
+                      long
+                    </p>
+                  )}
                 </TooltipContent>
               </Tooltip>
               <Button
@@ -774,6 +788,7 @@ export default function ComposeMessage(props: Props) {
                   name: file.path.split("/").pop() ?? "",
                   virtual_path: file.path,
                   status: "completed",
+                  isLongDocument: file.isLongDocument ?? false,
                 })) ?? [],
               ),
             )

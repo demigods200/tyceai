@@ -98,6 +98,14 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
             const path = children?.toString()
             const displayName = path?.split("/").pop()
 
+            let isLongDocument = false
+            try {
+              const url = new URL(href.replace("tyce://", "https://"))
+              isLongDocument = url.searchParams.get("isLongDocument") === "true"
+            } catch {
+              // Invalid URL, ignore
+            }
+
             return (
               <a
                 href={href}
@@ -110,6 +118,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 data-id={id}
                 data-label={displayName}
                 data-path={path}
+                data-is-long-document={isLongDocument ? "true" : undefined}
                 rel="noopener">
                 @{displayName}
               </a>

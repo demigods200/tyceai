@@ -10,8 +10,8 @@ function collectMentions(doc: any): MentionItem[] {
   const out: MentionItem[] = []
   doc.descendants((node: any) => {
     if (node.type?.name === "mention") {
-      const { id, label, path } = node.attrs ?? {}
-      out.push({ id, label, path })
+      const { id, label, path, isLongDocument } = node.attrs ?? {}
+      out.push({ id, label, path, isLongDocument })
     }
     return true
   })
@@ -70,6 +70,7 @@ export function useMentions(editor: Editor | null) {
               name: displayName,
               virtual_path: mention.path,
               status: "completed",
+              isLongDocument: mention.isLongDocument ?? false,
             } as Attachment
           }),
         ])

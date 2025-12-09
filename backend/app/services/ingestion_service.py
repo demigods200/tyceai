@@ -12,6 +12,7 @@ import sentry_sdk
 from fastapi import HTTPException, UploadFile
 from httpx import AsyncClient
 from psycopg.errors import ForeignKeyViolation
+from pydantic import BaseModel, Field
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -23,10 +24,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
-from app.db.session import get_db_session
+from app.db.session import AsyncSessionLocal, get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.documents import extract_images, image_bytes_to_base64_uri
+from app.utils.documents import extract_images, image_bytes_to_base64_uri, is_pdf_likely_too_slow, is_tc_likely_too_slow
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
 from app.utils.splitter import CustomHTMLSplitter
@@ -81,8 +82,11 @@ class IngestionService:
                     return
 
                 document_path, document_content = await self.get_document_content(
-                    user_id=user_id, session=session, document_id=document_id
+                    user_id=UUID(user_id), session=session, document_id=document_id
                 )
+                if document_content is None:
+                    raise ValueError(f"Document {document_id} has no content and cannot be ingested")
+
                 filename = Path(document_path).name
                 file = UploadFile(filename=filename, file=BytesIO(document_content))
 
@@ -96,6 +100,7 @@ class IngestionService:
             logger.info(f"Processing document {document_id}")
             summary = None
             visual_embeddings = None
+            is_long_document = False
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
@@ -105,7 +110,7 @@ class IngestionService:
                         for i, image_bytes in enumerate(extracted_contents)
                     ]
                 )
-
+                is_long_document = is_pdf_likely_too_slow(document_content)
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
@@ -123,6 +128,7 @@ class IngestionService:
                     markdown_chunk = html_splitter.convert_html_to_markdown(html_chunk)
                     markdown_chunks.append(markdown_chunk)
 
+                is_long_document = is_tc_likely_too_slow("\n".join(markdown_chunks))
                 summary = await self._generate_document_summary("\n".join(markdown_chunks), file.filename or "Unknown")
                 contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
@@ -130,7 +136,7 @@ class IngestionService:
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
-                summary = await self._generate_document_summary(extracted_markdown, file.filename)
+                summary = await self._generate_document_summary(extracted_markdown, file.filename or "Unknown")
                 contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
@@ -144,6 +150,12 @@ class IngestionService:
                 summary,
                 html_chunks_to_save,
             )
+            async with AsyncSessionLocal.begin() as session:
+                await session.execute(
+                    update(KnowledgeBaseDocumentNew)
+                    .where(KnowledgeBaseDocumentNew.id == document_id)
+                    .values(is_long_document=is_long_document)
+                )
 
         except Exception as e:
             await self._update_document_status(document_id, IngestionStatus.failed)
@@ -466,7 +478,7 @@ class IngestionService:
 
     async def _update_document_status(self, document_id: str, status: IngestionStatus):
         try:
-            async with get_db_session() as session:
+            async with AsyncSessionLocal.begin() as session:
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)

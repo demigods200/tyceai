@@ -6,12 +6,13 @@ from io import BytesIO, StringIO
 from pathlib import Path
 from typing import Tuple
 
+import tiktoken
 from fastapi import HTTPException, UploadFile
 from pdf2image import convert_from_bytes
 from pdf2image.exceptions import PDFInfoNotInstalledError, PDFPageCountError, PDFSyntaxError
 from pdfminer.high_level import extract_text_to_fp
 from PIL import Image, ImageDraw, ImageFont
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 from app.config import settings
 
@@ -243,3 +244,51 @@ def all_ancestor_dirs(paths: list[str]) -> list[str]:
                 continue
             ancestors.add(str(anc))
     return [dir + "/" for dir in ancestors]
+
+
+def get_pdf_page_count(data: bytes) -> int:
+    """
+    Return number of pages in a PDF using pypdf.
+    If parsing fails, return 0.
+    """
+    try:
+        fp = BytesIO(data)
+        reader = PdfReader(fp)
+        return len(reader.pages)
+    except Exception:
+        return 0
+
+
+def is_pdf_likely_too_slow(
+    data: bytes,
+    *,
+    hard_page_limit: int = 100,
+    hard_mb_limit: float = 32,
+) -> bool:
+    """
+    Very basic heuristic: decide if a PDF is likely to take 'too long'
+    based on file size + page count.
+
+    Returns:
+        True  -> likely too slow / should not be attached to context
+        False -> probably fine
+    """
+
+    size_bytes = len(data)
+    size_mb = size_bytes / (1024 * 1024)
+
+    page_count = get_pdf_page_count(data)
+
+    if size_mb > hard_mb_limit:
+        return True
+    if page_count > hard_page_limit:
+        return True
+    return False
+
+
+def is_tc_likely_too_slow(
+    content: str,
+    token_limit: int = 40000,
+) -> bool:
+    encoding = tiktoken.get_encoding("cl100k_base")
+    return len(encoding.encode(content)) > token_limit

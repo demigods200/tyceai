@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
 
+import { INGESTION_TIMEOUT_MINUTES } from "@/lib/constants"
 import dayjs from "@/lib/dayjs"
 import apiClient from "@/lib/ky"
 
@@ -81,15 +82,21 @@ export function useFileList({
           .json<FileListResponse>()
 
         // Transform the response to match the expected S3File format
-        const transformedFiles = response.documents.map((item) => ({
-          name: item.name,
-          path: item.path, // virtual_path
-          documentId: item.id,
-          uploadDate: item.createdAt ? dayjs.utc(item.createdAt).toISOString() : "",
-          size: item.size.toString(),
-          isFolder: item.isFolder,
-          isIngested: item.isIngested,
-        }))
+        const transformedFiles = response.documents.map((item) => {
+          const isProbablyfailed =
+            (item.ingestionStatus === "pending" || item.ingestionStatus === "ingesting") &&
+            dayjs().diff(dayjs.utc(item.updatedAt), "minutes") > INGESTION_TIMEOUT_MINUTES
+          return {
+            name: item.name,
+            path: item.path, // virtual_path
+            documentId: item.id,
+            uploadDate: item.createdAt ? dayjs.utc(item.createdAt).toISOString() : "",
+            size: item.size.toString(),
+            isFolder: item.isFolder,
+            ingestionStatus: isProbablyfailed ? "failed" : item.ingestionStatus,
+            isLongDocument: item.isLongDocument ?? false,
+          }
+        })
         return sorter(sort)(transformedFiles)
       } catch (error) {
         console.error("Error fetching files:", error)
@@ -121,7 +128,10 @@ export function useFileList({
         return 2000
       }
 
-      const ingestingFiles = context.state.data?.filter((file) => file.isIngested === false) ?? []
+      const ingestingFiles =
+        context.state.data?.filter(
+          (file) => file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending",
+        ) ?? []
       if (ingestingFiles.length) {
         return 2000 // refetch every 2 seconds
       }

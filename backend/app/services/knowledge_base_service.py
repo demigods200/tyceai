@@ -12,8 +12,9 @@ from uuid import UUID, uuid4
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
 from jinja2 import Template
-from openai import OpenAI
+from openai import AsyncOpenAI
 from pydantic import BaseModel
+from pypdf import PdfReader, PdfWriter
 from sqlalchemy import ColumnElement, asc, case, delete, desc, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +35,7 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
 from app.utils.constants import NUM_CHUNK_SENTENCES
-from app.utils.documents import all_ancestor_dirs
+from app.utils.documents import all_ancestor_dirs, compress_pdf_bytes
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -63,7 +64,7 @@ class KnowledgeBaseService:
     ):
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
-        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
+        self.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
@@ -557,6 +558,36 @@ class KnowledgeBaseService:
         )
         await session.execute(update_stmt)
 
+    async def retry_ingestion(
+        self,
+        session: AsyncSession,
+        user_id: UUID,
+        document_id: str,
+    ) -> None:
+        """Retry ingestion for a failed document by queueing it to SQS."""
+        document = await self.get_document_by_id(user_id, session, document_id)
+        if not document:
+            raise HTTPException(status_code=404, detail="Document not found")
+
+        if document.is_folder:
+            raise HTTPException(status_code=400, detail="Cannot retry ingestion for folders")
+
+        await session.execute(
+            update(KnowledgeBaseDocumentNew)
+            .where(KnowledgeBaseDocumentNew.id == document_id)
+            .values(ingestion_status=IngestionStatus.pending)
+        )
+        await session.commit()
+
+        message_body = json.dumps(
+            {
+                "document_id": str(document_id),
+                "user_id": str(user_id),
+            }
+        )
+        response = sqs_queue.send_message(MessageBody=message_body)
+        logger.info(f"Retry ingestion queued! Message ID: {response['MessageId']}")
+
     async def _llm_rerank_documents(
         self, documents: list[dict], query_text: str
     ) -> list[KnowledgeBaseDocumentResponse]:
@@ -601,7 +632,7 @@ class KnowledgeBaseService:
         )
 
         # TODO: restrict the context window size
-        response = self.openai_client.beta.chat.completions.parse(
+        response = await self.openai_client.beta.chat.completions.parse(
             model="gpt-4.1-mini",
             messages=[
                 {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
@@ -609,7 +640,9 @@ class KnowledgeBaseService:
             ],
             response_format=RankedDocuments,
         )
-        ranked_document_ids: list[str] = response.choices[0].message.parsed.final_document_ids
+        ranked_document_ids: list[str] = (
+            response.choices[0].message.parsed.final_document_ids if response.choices[0].message.parsed else []
+        )
         doc_map = {str(doc["id"]): doc for doc in documents}
 
         # Convert to the new response format
@@ -982,10 +1015,11 @@ class KnowledgeBaseService:
                     path=doc.virtual_path,
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,
-                    isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                    ingestionStatus=doc.ingestion_status.value if doc.ingestion_status else None,
                     createdAt=doc.created_at,
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
+                    isLongDocument=doc.is_long_document if not doc.is_folder else False,
                 )
             )
 
@@ -1039,10 +1073,11 @@ class KnowledgeBaseService:
                     id=str(doc.id),
                     size=0,  # We don't store file size in the database
                     isFolder=doc.is_folder,
-                    isIngested=doc.ingestion_status == IngestionStatus.success if doc.ingestion_status else None,
+                    ingestionStatus=doc.ingestion_status.value if doc.ingestion_status else None,
                     createdAt=doc.created_at,
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
+                    isLongDocument=doc.is_long_document if not doc.is_folder else False,
                 )
             )
 
@@ -1198,3 +1233,60 @@ class KnowledgeBaseService:
                     continue
 
         return buffer.getvalue(), "application/zip", "download.zip"
+
+    async def extract_pdf_pages(self, s3_key: str, page_indices: list[int]) -> bytes | None:
+        """
+        Extract specific pages from a PDF document based on page indices.
+
+        Args:
+            s3_key: S3 key of the PDF document
+            page_indices: List of page indices (0-indexed, where 0 = page 1)
+
+        Returns:
+            PDF bytes containing only the specified pages, or None if not a PDF or extraction fails
+        """
+        if not page_indices:
+            return None
+
+        if not s3_key.endswith(".pdf"):
+            logger.info(f"S3 key {s3_key} is not a PDF")
+            return None
+
+        try:
+            file_obj = bucket.Object(s3_key)
+            s3_response = file_obj.get()
+            pdf_bytes = s3_response["Body"].read()
+
+            input_pdf = PdfReader(BytesIO(pdf_bytes))
+            total_pages = len(input_pdf.pages)
+
+            output_pdf = PdfWriter()
+
+            unique_indices = sorted(set(page_indices))
+
+            for page_index in unique_indices:
+                if 0 <= page_index < total_pages:
+                    output_pdf.add_page(input_pdf.pages[page_index])
+                else:
+                    logger.warning(
+                        f"Page index {page_index} out of range for PDF {s3_key} " f"(total pages: {total_pages})"
+                    )
+
+            if len(output_pdf.pages) == 0:
+                logger.warning(f"No valid pages extracted for PDF {s3_key}")
+                return None
+
+            output_buffer = BytesIO()
+            output_pdf.write(output_buffer)
+            output_buffer.seek(0)
+            result_bytes = output_buffer.read()
+
+            logger.info(
+                f"Extracted {len(output_pdf.pages)} pages from PDF {s3_key} " f"(page_indices: {unique_indices})"
+            )
+            compressed_content, _, _ = compress_pdf_bytes(result_bytes, f"s3_key:{s3_key}", min_size_mb=3.0)
+            return compressed_content
+
+        except Exception as e:
+            logger.error(f"Error extracting PDF pages for {s3_key}: {str(e)}", exc_info=True)
+            return None

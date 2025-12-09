@@ -1,14 +1,13 @@
 import { Fragment, useEffect, useState } from "react"
 import { useFileList } from "@/hooks/use-file-list"
+import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
 import type { DialogProps } from "@radix-ui/react-dialog"
 import { IconArrowDown, IconArrowUp, IconChevronsRight, IconFolder } from "@tabler/icons-react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 
 import dayjs from "@/lib/dayjs"
-import apiClient from "@/lib/ky"
+import { stripTrailingSlash } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import { Button } from "../ui/button"
 import {
@@ -28,11 +27,6 @@ type Props = {
   onMove: (path?: string) => void
 } & DialogProps
 
-// Remove trailing slash from path
-function stripTrailingSlash(path: string): string {
-  return path.replace(/\/$/, "")
-}
-
 export default function MoveSelector({ children, sourceFiles, onMove, ...props }: Props) {
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
   const firstFile = sourceFiles[0]
@@ -41,7 +35,10 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const { files, isLoading } = useFileList({ path: currentPath, sort })
   const [open, setOpen] = useState(false)
-  const queryClient = useQueryClient()
+
+  const { mutate: moveDocumentsOrFolders, isPending: isMoving } = useMoveFiles({
+    onSuccess: (destinationFolder) => onMove(destinationFolder),
+  })
 
   // Reset currentPath when sourceFiles changes (after a move operation)
   useEffect(() => {
@@ -60,40 +57,6 @@ export default function MoveSelector({ children, sourceFiles, onMove, ...props }
       setOpen(true)
     }
   }, [props.open, firstFile?.path])
-
-  const { mutate: moveDocumentsOrFolders, isPending: isMoving } = useMutation({
-    mutationFn: async ({ filesToMove, destinationFolder }: { filesToMove: S3File[]; destinationFolder: string }) => {
-      const movePromises = filesToMove.map(async (file) => {
-        const newVirtualPath = `${destinationFolder}/${file.name}`
-        return apiClient.post("kb-document/rename", {
-          json: {
-            document_id: file.documentId,
-            new_virtual_path: newVirtualPath,
-          },
-        })
-      })
-
-      await Promise.all(movePromises)
-    },
-    onSuccess: (_, variables) => {
-      // Convert source path string to array for proper query key matching
-      if (firstFile) {
-        const sourcePathArray = stripTrailingSlash(firstFile.path).split("/").slice(0, -1)
-        queryClient.invalidateQueries({ queryKey: ["files", sourcePathArray] })
-      }
-
-      const destinationPathArray = stripTrailingSlash(variables.destinationFolder).split("/")
-      queryClient.invalidateQueries({ queryKey: ["files", destinationPathArray] })
-
-      onMove(variables.destinationFolder)
-      const itemCount = variables.filesToMove.length
-      toast.success(`${itemCount} ${itemCount === 1 ? "item" : "items"} moved successfully`)
-    },
-    onError: (error) => {
-      console.error("Move failed:", error)
-      toast.error("Failed to move items")
-    },
-  })
 
   // Filter to show only folders and exclude the source folders and their children
   const sourceDocumentIds = sourceFiles.map((f) => f.documentId)

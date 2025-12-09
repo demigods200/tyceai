@@ -122,10 +122,11 @@ class FileResponse(BaseModel):
     path: str
     size: int
     isFolder: bool
-    isIngested: bool | None  # True/False for files, None for folders
+    ingestionStatus: Literal["pending", "ingesting", "failed", "success"] | None  # None for folders
     createdAt: datetime | None  # ISO string or None for folders, this is last updated date actually
     updatedAt: datetime | None
     lastOpenedAt: datetime | None
+    isLongDocument: bool = False
 
 
 class ListByPathResponse(BaseModel):
