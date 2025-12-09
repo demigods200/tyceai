@@ -1,30 +1,19 @@
 from datetime import datetime
+from functools import lru_cache
 from textwrap import dedent
 
 from pydantic_ai import Agent, RunContext
 
 from app.agent.context import Dependencies
-from app.agent.model import get_model, get_model_settings
+from app.agent.model import get_model_settings
 from app.agent.processors.fix_tool_calls import fix_tool_calls
-from app.agent.tools import search_toolset
-from app.agent.toolsets.document import document_toolset
+from app.agent.tools import get_search_toolset
+from app.agent.toolsets.document import get_document_toolset
 from app.agent.toolsets.document.edit_document import tool_prompt as edit_tool_prompt
 from app.config import settings
 from app.utils.constants import ATTACHMENT, CONTEXT_PROMPT, CURRENT_DOCUMENT, TEMPLATE_DOCUMENT, USER_INSTRUCTIONS
 
-# Model and model_settings are passed at runtime in chat.py based on user selection!
-model = get_model("gpt-4.1-2025-04-14")
-model_settings = get_model_settings("gpt-4.1-2025-04-14")
-agent = Agent(
-    "gpt-4.1-2025-04-14",  # Default model, always overridden at runtime!
-    deps_type=Dependencies,
-    toolsets=[search_toolset, document_toolset],
-    model_settings=model_settings,
-    history_processors=[fix_tool_calls],
-)
 
-
-@agent.instructions
 def base_instructions(ctx: RunContext[Dependencies]) -> str:
     date = "2025-09-01" if settings.ENVIRONMENT == "local" else datetime.today().date()
     user_name = "test" if settings.ENVIRONMENT == "local" else ctx.deps.user_name
@@ -146,6 +135,24 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
         </edit_document_tool>
     """
     ).strip()
+
+
+@lru_cache(maxsize=8)
+def get_agent(model_name: str) -> Agent[Dependencies, str]:
+    """Get an agent configured with appropriate toolsets for the given model.
+
+    strict=True is only enabled for OpenAI models as it's an OpenAI-specific feature
+    (Structured Outputs) that causes 400 errors with Claude Sonnet/Opus 4.5.
+    """
+    model_settings = get_model_settings(model_name)
+    return Agent(
+        model_name,
+        deps_type=Dependencies,
+        instructions=[base_instructions],
+        toolsets=[get_search_toolset(model_name), get_document_toolset(model_name)],
+        model_settings=model_settings,
+        history_processors=[fix_tool_calls],
+    )
 
 
 """

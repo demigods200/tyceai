@@ -12,23 +12,29 @@ async def prepare_document_tools(ctx: RunContext[Dependencies], tool_def: ToolDe
     return tool_def
 
 
-document_toolset = FunctionToolset(
-    tools=[
-        Tool(
-            edit_document_tool,
-            strict=True,
-            docstring_format="google",
-            prepare=prepare_document_tools,
-            require_parameter_descriptions=True,
-            max_retries=2,
-        ),
-        # Tool(
-        #     style_document_tool,
-        #     strict=True,
-        #     docstring_format="google",
-        #     prepare=prepare_document_tools,
-        #     require_parameter_descriptions=True,
-        # ),
-    ],
-    sequential=True,
-)
+def is_openai_model(model_name: str) -> bool:
+    return model_name.startswith("gpt-") or model_name.startswith("openai:")
+
+
+def get_document_toolset(model_name: str) -> FunctionToolset:
+    return FunctionToolset(
+        tools=[
+            Tool(
+                edit_document_tool,
+                # strict=True is OpenAI-specific (Structured Outputs) and not supported with Claude/Gemini
+                strict=is_openai_model(model_name),
+                docstring_format="google",
+                prepare=prepare_document_tools,
+                require_parameter_descriptions=True,
+                max_retries=2,
+            ),
+            # Tool(
+            #     style_document_tool,
+            #     strict=is_openai_model(model_name),
+            #     docstring_format="google",
+            #     prepare=prepare_document_tools,
+            #     require_parameter_descriptions=True,
+            # ),
+        ],
+        sequential=True,
+    )
