@@ -29,7 +29,6 @@ from sqlalchemy.orm import joinedload
 from app.agent import get_agent
 from app.agent.context import Dependencies
 from app.agent.model import get_model, get_model_settings
-from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage

@@ -17,14 +17,13 @@ async def prepare_document_tools(ctx: RunContext[Dependencies], tool_def: ToolDe
     return tool_def
 
 
-def get_search_toolset(model_name: str) -> FunctionToolset:
+def get_search_toolset(model_name: str) -> FunctionToolset[Dependencies]:
     return FunctionToolset(
         tools=[
             Tool(
                 search_tool,
                 takes_ctx=True,
-                # strict=True is OpenAI-specific (Structured Outputs) and not supported with Claude/Gemini
-                strict=is_openai_model(model_name),
+                strict=True,
                 docstring_format="google",
                 require_parameter_descriptions=True,
                 prepare=prepare_search_tool,
@@ -33,13 +32,12 @@ def get_search_toolset(model_name: str) -> FunctionToolset:
     )
 
 
-def get_document_toolset(model_name: str) -> FunctionToolset:
+def get_document_toolset(model_name: str) -> FunctionToolset[Dependencies]:
     return FunctionToolset(
         tools=[
             Tool(
                 edit_document_tool,
-                # strict=True is OpenAI-specific (Structured Outputs) and not supported with Claude/Gemini
-                strict=is_openai_model(model_name),
+                strict=True,
                 docstring_format="google",
                 prepare=prepare_document_tools,
                 require_parameter_descriptions=True,
