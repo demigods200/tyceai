@@ -1,4 +1,10 @@
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+
 import { test } from "../../fixtures/pages"
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 const testScenarios = [
   {
@@ -12,6 +18,19 @@ const testScenarios = [
     folder: "Large Files",
     document: "Getting Your Drivers Licence_Long.pdf",
     expectedContent: /driver.*handbook|Ontario|MTO|Highway Traffic Act|licence/i,
+  },
+  {
+    name: "PPT presentation",
+    folder: "Test Files",
+    document: "Annual Report Template.pptx",
+    expectedContent:
+      /MSU Extension|county annual report|Michigan State University|4-H|impact|partnerships|success story/i,
+  },
+  {
+    name: "Excel spreadsheet - xlsx",
+    folder: "Test Files",
+    document: "98 North Dr MXL Quote 2025.xlsx",
+    expectedContent: /98 North Dr|MXL Engineering|quote|proposal|architectural|structural|permit/i,
   },
 
   //TODO: un-comment once the issue with large pdf files with images is resolved.
@@ -30,11 +49,21 @@ test.describe("AI Chat - Ask About Document", () => {
   })
 
   for (const doc of testScenarios) {
-    test(doc.name, async ({ homePage }) => {
+    test(`${doc.name} - from KB`, async ({ homePage }) => {
       await homePage.chat.openDocumentsDialog()
       await homePage.chat.documents.openFolder(doc.folder)
       await homePage.chat.documents.selectDocument(doc.document)
       await homePage.chat.documents.confirmSelection()
+
+      await homePage.chat.sendMessage("Tell me more about this document")
+      await homePage.chat.waitForResponseComplete()
+      await homePage.chat.verifyAssistantMessageContains(doc.expectedContent)
+    })
+
+    test(`${doc.name} - upload from computer`, async ({ homePage }) => {
+      const filePath = path.join(__dirname, `../../data/test-files/ask-about-document/${doc.document}`)
+
+      await homePage.chat.uploadFile(filePath)
 
       await homePage.chat.sendMessage("Tell me more about this document")
       await homePage.chat.waitForResponseComplete()
