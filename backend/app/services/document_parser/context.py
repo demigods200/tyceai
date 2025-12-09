@@ -1,10 +1,10 @@
 from dataclasses import dataclass, field
 from logging import getLogger
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from logfire import no_auto_trace
 
-from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableCell
+from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableAttrs, TableCell
 
 if TYPE_CHECKING:
     from app.services.document_parser.numbering import lvl, numbering
@@ -12,6 +12,11 @@ if TYPE_CHECKING:
     from app.services.document_parser.theme import theme
 
 logger = getLogger(__name__)
+
+
+class StyleMapValue(TypedDict):
+    block: BlockStyleAttrs
+    table: TableAttrs
 
 
 @dataclass
@@ -28,7 +33,7 @@ class DocumentContext:
     _list_start_context: dict[str, int] = field(default_factory=dict, init=False)
     _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict, init=False)
     _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict, init=False)
-    style_map: dict[str | None, BlockStyleAttrs] = field(default_factory=dict, init=False)
+    style_map: dict[str | None, StyleMapValue] = field(default_factory=dict, init=False)
 
     def _get_list(self, num_id: int, level: int):
         if self.numbering is None:
@@ -148,10 +153,11 @@ class DocumentContext:
                 ignore_existing_value=False,
             )
 
-        self.style_map[None] = default_attrs
+        self.style_map[None] = {"block": default_attrs, "table": TableAttrs()}
 
         for style in self.styles.predefined:
             attrs = BlockStyleAttrs()
+            table_attrs = TableAttrs()
             if style.run is not None:
                 attrs.merge_with(
                     BlockStyleAttrs.from_(style.run.to_tiptap(self).attrs),
@@ -159,6 +165,9 @@ class DocumentContext:
                 )
             if style.paragraph is not None:
                 attrs.merge_with(style.paragraph.to_tiptap(self), ignore_existing_value=False)
+
+            if style.table is not None:
+                table_attrs.merge_with(style.table.to_tiptap(self))
 
             parent = self.styles.get_by_id(style.based_on)
             while parent is not None:
@@ -169,10 +178,12 @@ class DocumentContext:
                     )
                 if parent.paragraph is not None:
                     attrs.merge_with(parent.paragraph.to_tiptap(self), ignore_existing_value=False)
+                if parent.table is not None:
+                    table_attrs.merge_with(parent.table.to_tiptap(self), ignore_existing_value=False)
                 parent = self.styles.get_by_id(parent.based_on)
 
             attrs.merge_with(default_attrs, ignore_existing_value=False)
-            self.style_map[style.style_id] = attrs
+            self.style_map[style.style_id] = {"block": attrs, "table": table_attrs}
 
     def get_style(self, style_id: str | None = None):
-        return self.style_map.get(style_id, BlockStyleAttrs())
+        return self.style_map.get(style_id, {"block": BlockStyleAttrs(), "table": TableAttrs()})

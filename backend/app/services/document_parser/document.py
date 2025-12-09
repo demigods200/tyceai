@@ -202,7 +202,7 @@ class pPr(WordNSElement):
             rightIndent=self.right_indent,
             firstLineIndent=self.first_line_indent,
         )
-        attrs.merge_with(context.get_style(self.style), ignore_existing_value=False)
+        attrs.merge_with(context.get_style(self.style)["block"], ignore_existing_value=False)
 
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
@@ -275,7 +275,7 @@ class pPr(WordNSElement):
             val = self.jc.attrib.get(f"{{{w}}}val")
             if not val:
                 return None
-            return self.text_align_map.get(val, val)
+            return self.text_align_map.get(val, val)  # pyright: ignore[reportReturnType]
 
     @property
     def before_spacing(self):
@@ -532,6 +532,8 @@ class tblPr(WordNSElement):
         table_attrs = TableAttrs(leftIndent=self.indentation)
         if self.borders is not None:
             table_attrs.merge_with(self.borders.to_tiptap(context))
+        if self.style:
+            table_attrs.merge_with(context.get_style(self.style)["table"], ignore_existing_value=False)
         return table_attrs
 
 
