@@ -100,9 +100,13 @@ class IngestionService:
                 if file_ext == ".pdf":
                     doc_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
                     document = await session.scalar(doc_query)
-                    if document and document.s3_key:
+                    if document and document.s3_key and not document.original_file_key:
                         compression_task = asyncio.create_task(
                             self._compress_and_store_pdf(document_content, filename, document_id, document.s3_key)
+                        )
+                    elif document and document.original_file_key:
+                        logger.info(
+                            f"Skipping compression for {document_id} - already compressed (original_file_key exists)"
                         )
 
                 file = UploadFile(filename=filename, file=BytesIO(document_content))
