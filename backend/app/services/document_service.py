@@ -51,7 +51,7 @@ class DocumentService:
 
         try:
             response = await acompletion(
-                model=settings.MODEL,
+                model="gpt-4.1-2025-04-14",
                 messages=[
                     {
                         "role": "system",

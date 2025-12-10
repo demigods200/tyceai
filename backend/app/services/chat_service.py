@@ -18,8 +18,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import joinedload
 
+from app.agent.tools.edit_document import edit_document_tool
 from app.agent.tools.search import search_tool
-from app.agent.toolsets.document.edit_document import edit_document_tool
 from app.config import settings
 from app.db.models import Chat, KnowledgeBaseDocumentNew, Message, Prompt
 from app.db.session import AsyncSessionLocal, get_db_session
@@ -28,8 +28,6 @@ from app.models.knowledge_base_document import KnowledgeBaseDocumentResponse, Se
 from app.services.file_extraction_service import FileExtraction
 from app.services.ingestion_service import IngestionService
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.tools.knowledge_base import knowledge_base_tool
-from app.tools.utils import ToolDefinition, function_to_tool_schema
 from app.utils.constants import (
     CONTEXT_PROMPT,
     CURRENT_DOCUMENT,
@@ -53,9 +51,6 @@ class ChatService:
         self.current_user = current_user
         self.session_maker = session_maker
         self.credit_used_id = credit_used_id
-
-        self.tool_registry: dict[str, Callable] = {"knowledge_base_tool": knowledge_base_tool}
-        self.tools: list[ToolDefinition] = [function_to_tool_schema(knowledge_base_tool, ignore=["user_id", "session"])]
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
         self.kb_service = KnowledgeBaseService()

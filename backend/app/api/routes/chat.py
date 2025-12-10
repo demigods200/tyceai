@@ -26,10 +26,9 @@ from pypdf import PdfReader
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.agent import agent
+from app.agent import get_agent
 from app.agent.context import Dependencies
 from app.agent.model import get_model, get_model_settings
-from app.config import settings
 from app.db.models import Chat, Message
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
@@ -262,8 +261,12 @@ async def send_message(
             # see <https://pydanticlogfire.slack.com/archives/C083V7PMHHA/p1750795419776329>
             # **UPDATE**: I think the "Event loop is closed" error is fixed from pydantic-ai side. Trying to remove custom client from model to test it further.
 
+            agent = get_agent(chat_request.model)
             model = get_model(chat_request.model)
             model_settings = get_model_settings(chat_request.model)
+            logger.info(f"Using chat request.model: {chat_request.model}")
+            logger.info(f"Using model: {model}")
+            logger.info(f"Using model settings: {model_settings}")
 
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
