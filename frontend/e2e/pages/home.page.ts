@@ -8,12 +8,14 @@ export class HomePage {
   readonly sidebar: Sidebar
   readonly chat: ChatComponent
   readonly greeting: Locator
+  readonly newDocumentBtn: Locator
 
   constructor(page: Page) {
     this.page = page
     this.sidebar = new Sidebar(page)
     this.chat = new ChatComponent(page)
     this.greeting = this.page.getByText(/how can I help you today?/i)
+    this.newDocumentBtn = this.page.getByText("New document")
   }
 
   async navigate() {
@@ -22,5 +24,9 @@ export class HomePage {
 
   async waitForPageLoad() {
     await this.greeting.waitFor({ state: "visible" })
+  }
+
+  async createNewDocument() {
+    await this.newDocumentBtn.click()
   }
 }

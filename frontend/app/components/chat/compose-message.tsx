@@ -40,7 +40,7 @@ import PromptToggle from "@/components/chat/prompt-menu"
 import GoogleDrivePicker from "@/components/file-manager/google-drive-picker.client"
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { getFormattedHTML } from "@/lib/aiEditUtils"
-import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH } from "@/lib/constants"
+import { ALLOWED_URI_REGEXP, DEFAULT_DOCUMENT_PATH, DEFAULT_MODEL } from "@/lib/constants"
 import { TyceFile } from "@/lib/fileUtils"
 import apiClient from "@/lib/ky"
 import { createClient } from "@/lib/supabase/client"
@@ -91,8 +91,6 @@ turndownService.addRule("mention", {
     return `[${path}](tyce://mention/${encodeURIComponent(id)}${params})`
   },
 })
-
-const DEFAULT_MODEL = "gpt-5.1-2025-11-13"
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)

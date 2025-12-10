@@ -1,5 +1,5 @@
 import logging
-from typing import TYPE_CHECKING, Literal, cast, override
+from typing import TYPE_CHECKING, Any, Literal, TypeGuard, cast, override
 
 from langcodes import Language, data_dicts
 from logfire import no_auto_trace
@@ -76,8 +76,11 @@ class body(WordNSElement):
     """
 
     @property
-    def children(self) -> list["p | tbl | sdt"]:
-        return list(filter(lambda x: not isinstance(x, sectPr), self.getchildren()))
+    def children(self):
+        def is_parsable_child(x: Any) -> TypeGuard["p | tbl | sdt"]:
+            return isinstance(x, (p, tbl, sdt))
+
+        return list(filter(is_parsable_child, self.getchildren()))
 
     @property
     def properties(self):
@@ -89,8 +92,6 @@ class body(WordNSElement):
         page = Page()
         context.root = page
         for child in self.children:
-            if not isinstance(child, (p, tbl, sdt)):
-                continue
             if node := child.to_tiptap(context):
                 if (
                     isinstance(node, (Paragraph, ListItem))
@@ -102,10 +103,19 @@ class body(WordNSElement):
                 if isinstance(node, list):
                     page.content.extend(node)
                 elif isinstance(node, ListItem):
-                    assert isinstance(child.properties, pPr) and child.properties.list is not None
-                    num_id = child.properties.list.num_id
-                    level = child.properties.list.level
-                    context.handle_list_item(num_id, level, node, page)
+                    assert isinstance(child.properties, pPr)
+                    num_id = level = None
+                    if child.properties.list is not None:
+                        num_id = child.properties.list.num_id
+                        level = child.properties.list.level
+                    else:
+                        list_attr = context.get_style(child.properties.style).get("list")
+                        logger.warning(f"{list_attr=}")
+                        if list_attr:
+                            num_id = list_attr["num_id"]
+                            level = list_attr["lvl"]
+                    if num_id is not None and level is not None:
+                        context.handle_list_item(num_id, level, node, page)
                 else:
                     context.clear_list_node_cache(None)
                     context.clear_list_level_cache(None)
@@ -155,10 +165,13 @@ class p(WordNSElement):
         for run in self.children:
             node.content.extend(run.to_tiptap(context))
 
-        if self.properties is not None and self.properties.list is not None:
-            paragraph = Paragraph(content=node.content, attrs=attrs)
-            list_attrs = ListItem.Attrs.from_(attrs, absoluteLeftIndent=attrs.leftIndent)
-            return ListItem(attrs=list_attrs, content=[paragraph])
+        if self.properties is not None:
+            list_attr = context.get_style(self.properties.style).get("list")
+            logger.warning(f"{self.properties.style} {list_attr=}")
+            if self.properties.list is not None or list_attr:
+                paragraph = Paragraph(content=node.content, attrs=attrs)
+                list_attrs = ListItem.Attrs.from_(attrs, absoluteLeftIndent=attrs.leftIndent)
+                return ListItem(attrs=list_attrs, content=[paragraph])
 
         has_content = list(filter(lambda x: x.type != "text" or bool(x.text.strip()), node.content))
         if not has_content:
@@ -193,16 +206,22 @@ class pPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = BlockStyleAttrs(
-            textAlign=self.text_align,
-            afterSpacing=self.after_spacing,
-            beforeSpacing=self.before_spacing,
-            lineSpacing=self.line_spacing,
-            leftIndent=self.left_indent,
-            rightIndent=self.right_indent,
-            firstLineIndent=self.first_line_indent,
-        )
-        attrs.merge_with(context.get_style(self.style), ignore_existing_value=False)
+        attrs = BlockStyleAttrs(lineSpacing=self.line_spacing)
+
+        if self.text_align is not None:
+            attrs.textAlign = self.text_align
+        if self.after_spacing is not None:
+            attrs.afterSpacing = self.after_spacing
+        if self.before_spacing is not None:
+            attrs.beforeSpacing = self.before_spacing
+        if self.left_indent is not None:
+            attrs.leftIndent = self.left_indent
+        if self.first_line_indent is not None:
+            attrs.firstLineIndent = self.first_line_indent
+        if self.right_indent is not None:
+            attrs.rightIndent = self.right_indent
+
+        attrs.merge_with(context.get_style(self.style)["block"], ignore_existing_value=False)
 
         if self.run is not None:
             run_attrs = BlockStyleAttrs.from_(self.run.to_tiptap(context).attrs)
@@ -275,7 +294,7 @@ class pPr(WordNSElement):
             val = self.jc.attrib.get(f"{{{w}}}val")
             if not val:
                 return None
-            return self.text_align_map.get(val, val)
+            return self.text_align_map.get(val, val)  # pyright: ignore[reportReturnType]
 
     @property
     def before_spacing(self):
@@ -351,8 +370,11 @@ class tbl(WordNSElement):
     """
 
     @property
-    def rows(self) -> list["tr"]:
-        return list(filter(lambda x: isinstance(x, tr), self.getchildren()))
+    def rows(self):
+        def is_table_row(x: Any) -> TypeGuard["tr"]:
+            return isinstance(x, tr)
+
+        return list(filter(is_table_row, self.getchildren()))
 
     @property
     def table_grid(self) -> list[int]:
@@ -529,9 +551,13 @@ class tblPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext") -> TableAttrs:
-        table_attrs = TableAttrs(leftIndent=self.indentation)
+        table_attrs = TableAttrs()
+        if self.indentation:
+            table_attrs.leftIndent = self.indentation
         if self.borders is not None:
             table_attrs.merge_with(self.borders.to_tiptap(context))
+        if self.style:
+            table_attrs.merge_with(context.get_style(self.style)["table"], ignore_existing_value=False)
         return table_attrs
 
 
@@ -621,8 +647,11 @@ class tr(WordNSElement):
     """
 
     @property
-    def cells(self) -> list["tc"]:
-        return list(filter(lambda x: isinstance(x, tc), self.getchildren()))
+    def cells(self):
+        def is_table_cell(x: Any) -> TypeGuard["tc"]:
+            return isinstance(x, tc)
+
+        return list(filter(is_table_cell, self.getchildren()))
 
     @property
     def properties(self):
@@ -759,7 +788,7 @@ class tcPr(WordNSElement):
             val = self.vAlign.attrib.get(f"{{{w}}}val")
             if val == "center":
                 val = "middle"
-            return val
+            return val  # pyright: ignore[reportReturnType]
 
     @property
     def borders(self):
@@ -856,11 +885,6 @@ class sdt(WordNSElement):
     def to_tiptap(self, context: "DocumentContext"):
         tiptap: list[Block] = []
         return tiptap
-        for node in self.sdtContent.getchildren():
-            assert isinstance(node, WordNSElement)
-            if tiptap_node := node.to_tiptap(context):
-                tiptap.append(tiptap_node)
-        return tiptap
 
 
 @word_element
@@ -871,15 +895,16 @@ class numPr(WordNSElement):
 
     @property
     def level(self):
-        lvl = self.ilvl.attrib.get(f"{{{w}}}val")
-        assert lvl is not None
-        return int(lvl)
+        if hasattr(self, "ilvl"):
+            lvl = self.ilvl.attrib.get(f"{{{w}}}val", "0")
+            return int(lvl)
 
     @property
     def num_id(self):
-        num_id = self.numId.attrib.get(f"{{{w}}}val")
-        assert num_id is not None
-        return int(num_id)
+        if hasattr(self, "numId"):
+            num_id = self.numId.attrib.get(f"{{{w}}}val")
+            if num_id is not None:
+                return int(num_id)
 
 
 @no_auto_trace
