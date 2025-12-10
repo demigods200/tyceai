@@ -224,14 +224,14 @@ class ChatService:
         # Return unique, sorted indices
         return sorted(set(chunk_indices))
 
-    async def get_attachment_content(
+    async def build_document_content(
         self,
         document: KnowledgeBaseDocumentNew,
         parent_tag: str = "attachment",
         search_results: list[KnowledgeBaseDocumentResponse] | None = None,
     ) -> UserContent | BinaryContent | None:
         """
-        Get the content of an attachment.
+        Get the content of a document.
 
         Args:
             document: The knowledge base document
@@ -239,7 +239,7 @@ class ChatService:
             search_results: Optional search results to use for long documents
 
         Returns:
-            The attachment content (full or summary), or None if unavailable
+            The document content (full or summary), or None if unavailable
         """
         if not document.s3_key:
             return None
@@ -320,7 +320,7 @@ class ChatService:
             """
         ).strip()
 
-    async def prepare_long_attachment_search(
+    async def prepare_long_document_search(
         self, chat_request: UserMessage
     ) -> list[KnowledgeBaseDocumentResponse] | None:
         """
@@ -404,7 +404,7 @@ class ChatService:
 
         # Handle long documents using pre-computed search results
         if document.is_long_document and long_documents_search_results:
-            content = await self.get_attachment_content(
+            content = await self.build_document_content(
                 document,
                 parent_tag=CURRENT_DOCUMENT,
                 search_results=long_documents_search_results,
@@ -475,7 +475,7 @@ class ChatService:
                 # Check if each document should use summary instead of full content
                 document_parts = await asyncio.gather(
                     *[
-                        self.get_attachment_content(
+                        self.build_document_content(
                             document,
                             "attachment",
                             search_results=long_attachments_search_results,
@@ -604,7 +604,7 @@ class ChatService:
         # Check if each document should use summary instead of full content
         document_parts_list = await asyncio.gather(
             *[
-                self.get_attachment_content(
+                self.build_document_content(
                     document,
                     "attachment",
                     search_results=long_attachments_search_results,

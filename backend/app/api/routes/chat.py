@@ -227,7 +227,7 @@ async def send_message(
         messages = await session.scalars(stmt)
         messages = messages.all()
 
-    long_documents_search_results = await chat_service.prepare_long_attachment_search(chat_request)
+    long_documents_search_results = await chat_service.prepare_long_document_search(chat_request)
 
     message_history = await chat_service.prepare_message_history(
         messages, long_attachments_search_results=long_documents_search_results
