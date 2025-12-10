@@ -1,6 +1,6 @@
 from logfire import no_auto_trace
 
-from app.services.document_parser.document import numPr, pPr, rPr
+from app.services.document_parser.document import numPr, pPr, rPr, tblPr
 from app.services.document_parser.registry import WordNSElement, namespaces, w, word_element
 
 
@@ -49,7 +49,7 @@ class style(WordNSElement):
     """http://officeopenxml.com/WPstyles.php"""
 
     @property
-    def name(self):
+    def name(self) -> str:
         return self.name.attrib.get(f"{{{w}}}val")
 
     @property
@@ -84,3 +84,9 @@ class style(WordNSElement):
         if hasattr(self, "numPr"):
             assert isinstance(self.numPr, numPr)
             return self.numPr
+
+    @property
+    def table(self):
+        if hasattr(self, "tblPr"):
+            assert isinstance(self.tblPr, tblPr)
+            return self.tblPr
