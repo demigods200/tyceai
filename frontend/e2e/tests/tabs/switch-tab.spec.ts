@@ -6,13 +6,13 @@ test.describe("Tabs", () => {
     await homePage.waitForPageLoad()
   })
 
-  test("Switch to another tab", async ({ homePage, documentsPage }) => {
+  test("Switch to another tab", async ({ homePage, editorPage }) => {
     await homePage.createNewDocument()
-    await documentsPage.waitForPageLoad()
-    await documentsPage.renameCurrentTab("Doc1")
-    await documentsPage.addNewTab()
-    await documentsPage.renameCurrentTab("Doc2")
-    await documentsPage.switchToTabByName("Doc1")
-    await documentsPage.verifyCurrentActiveTabByName("Doc1")
+    await editorPage.waitForPageLoad()
+    await editorPage.renameCurrentTab("Doc1")
+    await editorPage.addNewTab()
+    await editorPage.renameCurrentTab("Doc2")
+    await editorPage.switchToTabByName("Doc1")
+    await editorPage.verifyCurrentActiveTabByName("Doc1")
   })
 })
