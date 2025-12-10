@@ -23,6 +23,7 @@ def get_model_settings(model_name: str):
 
     if is_anthropic:
         return AnthropicModelSettings(
+            max_tokens=settings.MAX_TOKENS,
             parallel_tool_calls=False,
             temperature=settings.TEMPERATURE,
             anthropic_thinking={"type": "disabled"},
@@ -33,11 +34,13 @@ def get_model_settings(model_name: str):
         )
     elif is_google:
         return GoogleModelSettings(
+            max_tokens=settings.MAX_TOKENS,
             parallel_tool_calls=False,
             temperature=settings.TEMPERATURE,
         )
     else:
         model_settings = {
+            "max_tokens": settings.MAX_TOKENS,
             "parallel_tool_calls": False,
             "temperature": settings.TEMPERATURE,
             "openai_service_tier": settings.OPENAI_SERVICE_TIER,

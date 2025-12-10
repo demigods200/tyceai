@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["local", "dev", "prod"] = "local"
     DEBUG: bool = ENVIRONMENT == "local"
 
+    MAX_TOKENS: int = 16384
     OPENAI_REASONING_EFFORT: Literal["none", "low", "medium", "high"] = "none"
     OPENAI_TEXT_VERBOSITY: Literal["low", "medium", "high"] = "low"
     TEMPERATURE: float = 0.5
