@@ -28,7 +28,8 @@ export async function deleteDocuments(
   authToken?: string,
 ): Promise<void> {
   const { documentIds } = options
-  const apiBaseURL = process.env.API_BASE_URL || "http://localhost:8000"
+  // Removing ending with trailing splash if present
+  const apiBaseURL = (process.env.API_BASE_URL || "http://localhost:8000").replace(/\/$/, "")
 
   const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined
 
@@ -54,7 +55,8 @@ export async function getDocumentIdByName(
   fileName: string,
   authToken?: string,
 ): Promise<string | null> {
-  const apiBaseURL = process.env.API_BASE_URL || "http://localhost:8000"
+  // Removing ending with trailing splash if present
+  const apiBaseURL = (process.env.API_BASE_URL || "http://localhost:8000").replace(/\/$/, "")
 
   const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined
 
