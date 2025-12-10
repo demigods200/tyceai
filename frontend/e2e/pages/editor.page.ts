@@ -118,7 +118,7 @@ export class EditorPage {
 
   async verifyNoOpenedTab() {
     await expect(this.tabs).not.toBeVisible()
-  } 
+  }
 
   async closeTab() {
     await this.currentTab.click({ button: "right" })

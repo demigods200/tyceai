@@ -1,13 +1,14 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { test } from "../../fixtures/pages"
 import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
+
+import { test } from "../../fixtures/pages"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 // Track uploaded documents for cleanup
-const uploadedDocuments: string[] = []
+const createdDocuments: string[] = []
 
 test.describe("Tabs", () => {
   test.beforeEach(async ({ homePage }) => {
@@ -16,13 +17,13 @@ test.describe("Tabs", () => {
   })
 
   test.afterAll(async ({ request }) => {
-      // Clean up all documents using stored auth token
-      if (uploadedDocuments.length > 0) {
-        const authToken = getBearerToken()
-        await cleanupDocuments(request, uploadedDocuments, authToken)
-        uploadedDocuments.length = 0
-      }
-    })
+    // Clean up all documents using stored auth token
+    if (createdDocuments.length > 0) {
+      const authToken = getBearerToken()
+      await cleanupDocuments(request, createdDocuments, authToken)
+      createdDocuments.length = 0
+    }
+  })
 
   test("Import DOCX", async ({ homePage, editorPage }) => {
     const testFileName = "Test_doc"
@@ -34,29 +35,31 @@ test.describe("Tabs", () => {
     // Open File menu
     await editorPage.clickFileMenu()
     await editorPage.clickImportButton()
-    await editorPage.chooseImportDocxOption();
+    await editorPage.chooseImportDocxOption()
 
     // Choose file to upload
     await editorPage.docxFileInput.setInputFiles(testFilePath)
 
     // Verify the upload has finished and that the tab `testFileName.ct` is displayed.
     await editorPage.waitForPageLoad()
-    uploadedDocuments.push(testFileName + ".tc")
+    createdDocuments.push(testFileName + ".tc")
     await editorPage.verifyCurrentActiveTabByName(testFileName)
   })
 
-  test("Switch between tabs", async ({ homePage, editorPage }) => {
+  test("Switch between tabs", async ({ homePage, editorPage, page }) => {
     await homePage.createNewDocument()
     await editorPage.waitForPageLoad()
 
     // Rename first tab to Doc1
     await editorPage.renameCurrentTab("Doc1")
     await editorPage.verifyCurrentActiveTabByName("Doc1")
+    createdDocuments.push("Doc1.tc")
 
     // Add and rename second tab to Doc2
     await editorPage.addNewTab()
     await editorPage.renameCurrentTab("Doc2")
     await editorPage.verifyCurrentActiveTabByName("Doc2")
+    createdDocuments.push("Doc2.tc")
 
     // Switch back to first tab and verify
     await editorPage.switchToTabByName("Doc1")
@@ -67,7 +70,7 @@ test.describe("Tabs", () => {
     await homePage.createNewDocument()
     await editorPage.waitForPageLoad()
 
-    // Initial tab count should be 
+    // Initial tab count should be
     await editorPage.verifyNumberOfOpenedTab(1)
 
     // Add a new tab
