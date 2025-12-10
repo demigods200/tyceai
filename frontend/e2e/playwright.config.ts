@@ -37,7 +37,6 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || "http://localhost:3000",
     trace: process.env.CI ? "retain-on-failure" : "retain-on-failure",
     screenshot: "only-on-failure",
-    // headless: false, // Uncomment to see the browser UI
     /* Timeout for individual actions like click, fill, etc. */
     actionTimeout: 30000, // 30 seconds 
   },

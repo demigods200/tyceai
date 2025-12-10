@@ -68,27 +68,27 @@ test.describe("Tabs", () => {
     await editorPage.waitForPageLoad()
 
     // Initial tab count should be 
-    await editorPage.verifyTabs(1)
+    await editorPage.verifyNumberOfOpenedTab(1)
 
     // Add a new tab
     await editorPage.addNewTab()
-    await editorPage.verifyTabs(2)
+    await editorPage.verifyNumberOfOpenedTab(2)
 
     // Close current tab and verify count
     await editorPage.closeTab()
-    await editorPage.verifyTabs(1)
+    await editorPage.verifyNumberOfOpenedTab(1)
 
     // Add two new tabs
     await editorPage.addNewTab()
     await editorPage.addNewTab()
-    await editorPage.verifyTabs(3)
+    await editorPage.verifyNumberOfOpenedTab(3)
 
     // Close other tabs and verify only one remains
     await editorPage.closeOtherTabs()
-    await editorPage.verifyTabs(1)
+    await editorPage.verifyNumberOfOpenedTab(1)
 
     // Close all tabs and verify none remain
     await editorPage.closeAll()
-    await editorPage.verifyNoTabs()
+    await editorPage.verifyNoOpenedTab()
   })
 })
