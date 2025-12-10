@@ -38,6 +38,8 @@ content_prompt = """
             | em                     | N/A                                                    | N/A                                                                                   |
             | u                      | N/A                                                    | N/A                                                                                   |
             | s                      | N/A                                                    | N/A                                                                                   |
+            | sub                    | N/A                                                    | N/A                                                                                   |
+            | sup                    | N/A                                                    | N/A                                                                                   |
             | a                      | class, href, rel, target                               | N/A                                                                                   |
             | img                    | data-key, height, width, wrapstyle, margintop, marginbottom, marginleft, marginright, offsettop, offsetleft | N/A                |
 
