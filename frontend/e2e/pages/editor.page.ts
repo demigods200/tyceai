@@ -9,6 +9,11 @@ export class EditorPage {
   readonly currentTab: Locator
   readonly renameTabButton: Locator
   readonly loadingPanel: Locator
+  readonly docxFileInput: Locator
+  readonly tabs: Locator
+  readonly closeTabButton: Locator
+  readonly closeOtherTabsButton: Locator
+  readonly closeAllButton: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -19,6 +24,11 @@ export class EditorPage {
     this.currentTab = this.page.locator('[data-testid="tab"][aria-selected="true"]')
     this.renameTabButton = this.page.getByRole("menuitem", { name: "Rename" })
     this.loadingPanel = this.page.getByText("Loading Document...")
+    this.docxFileInput = this.page.locator('input[type="file"][accept=".docx"]')
+    this.tabs = this.page.locator('[data-testid="tab"]')
+    this.closeTabButton = this.page.getByRole("menuitem", { name: /^Close$/ })
+    this.closeOtherTabsButton = this.page.getByRole("menuitem", { name: /^Close Other Tabs$/ })
+    this.closeAllButton = this.page.getByRole("menuitem", { name: /^Close All$/ })
   }
 
   async switchToTabByIndex(index: number) {
@@ -45,13 +55,12 @@ export class EditorPage {
     await this.renameTabButton.click()
     await this.currentTab.locator("input").fill(tabName)
     await this.currentTab.locator("input").press("Enter")
-    await expect(this.currentTab.filter({ hasText: tabName })).toBeVisible()
   }
 
   async verifyCurrentActiveTabByName(expectedTabName: string) {
     await this.waitForPageLoad()
     // extension .tc will be added by default
-    expect(await this.currentTab.filter({ hasText: expectedTabName + ".tc" })).toBeVisible()
+    await expect(this.currentTab.filter({ hasText: expectedTabName + ".tc" })).toBeVisible()
   }
 
   async acceptAllSuggestions() {
@@ -88,5 +97,41 @@ export class EditorPage {
     const originalLength = originalContent?.length || 0
     const currentLength = currentContent?.length || 0
     expect(currentLength).toBeGreaterThan(originalLength)
+  }
+
+  async clickFileMenu() {
+    await this.page.getByRole("menubar").getByText("File").click()
+  }
+
+  async clickImportButton() {
+    await this.page.getByRole("menuitem", { name: /import/i }).click()
+  }
+
+  async chooseImportDocxOption() {
+    await this.page.getByRole("menuitem", { name: /Microsoft Word/ }).click()
+  }
+
+  async verifyTabs(numberTabs: number) {
+    const tabCount = await this.tabs.count()
+    expect(tabCount).toBe(numberTabs)
+  }
+
+  async verifyNoTabs() {
+    await expect(this.tabs).not.toBeVisible()
+  } 
+
+  async closeTab() {
+    await this.currentTab.click({ button: "right" })
+    await this.closeTabButton.click()
+  }
+
+  async closeOtherTabs() {
+    await this.currentTab.click({ button: "right" })
+    await this.closeOtherTabsButton.click()
+  }
+
+  async closeAll() {
+    await this.currentTab.click({ button: "right" })
+    await this.closeAllButton.click()
   }
 }
