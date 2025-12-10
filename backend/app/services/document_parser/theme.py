@@ -27,7 +27,7 @@ class clrScheme(ThemeNSElement):
 @theme_element
 class fontScheme(ThemeNSElement):
     def get_major_font(self, script: str | None):
-        latin_font = self.minorFont.latin.attrib.get("typeface")
+        latin_font = self.majorFont.latin.attrib.get("typeface")
         if latin_font is not None:
             return latin_font
 

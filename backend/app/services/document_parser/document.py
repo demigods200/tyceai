@@ -206,21 +206,19 @@ class pPr(WordNSElement):
 
     @override
     def to_tiptap(self, context: "DocumentContext"):
-        attrs = BlockStyleAttrs()
+        attrs = BlockStyleAttrs(lineSpacing=self.line_spacing)
 
-        if self.text_align:
+        if self.text_align is not None:
             attrs.textAlign = self.text_align
-        if self.after_spacing:
+        if self.after_spacing is not None:
             attrs.afterSpacing = self.after_spacing
-        if self.before_spacing:
+        if self.before_spacing is not None:
             attrs.beforeSpacing = self.before_spacing
-        if self.line_spacing:
-            attrs.lineSpacing = self.line_spacing
-        if self.left_indent:
+        if self.left_indent is not None:
             attrs.leftIndent = self.left_indent
-        if self.first_line_indent:
+        if self.first_line_indent is not None:
             attrs.firstLineIndent = self.first_line_indent
-        if self.right_indent:
+        if self.right_indent is not None:
             attrs.rightIndent = self.right_indent
 
         attrs.merge_with(context.get_style(self.style)["block"], ignore_existing_value=False)

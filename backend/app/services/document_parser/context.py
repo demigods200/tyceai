@@ -207,7 +207,6 @@ class DocumentContext:
 
             attrs.merge_with(default_attrs, ignore_existing_value=False)
             self.style_map[style.style_id] = {"block": attrs, "table": table_attrs, "list": list_attr}
-        logger.warning(f"{self.style_map=}")
 
     def get_style(self, style_id: str | None = None):
         return self.style_map.get(style_id, StyleMapValue(block=BlockStyleAttrs(), table=TableAttrs(), list=None))
