@@ -324,58 +324,69 @@ class ChatService:
         self, chat_request: UserMessage
     ) -> list[KnowledgeBaseDocumentResponse] | None:
         """
-        Filter long attachments and search them using the user's query to find relevant chunks.
+        Filter long attachments and current document, then search them using the user's query to find relevant chunks.
 
         Args:
-            chat_request: The user message containing attachments
-            user_id: User ID for the search
-            char_threshold: Character count threshold for determining "long" attachments
+            chat_request: The user message containing attachments and current document
 
         Returns:
-            Search results containing relevant chunks, or None if no long attachments
+            Search results containing relevant chunks, or None if no long documents
         """
-        if not chat_request.attachments or not chat_request.content:
+        if not chat_request.content:
             return None
 
-        attachment_ids = [uuid.UUID(attachment.document_id) for attachment in chat_request.attachments]
+        # Collect all document IDs to check (attachments + current document)
+        document_ids = []
+        if chat_request.attachments:
+            document_ids.extend([uuid.UUID(attachment.document_id) for attachment in chat_request.attachments])
+        if chat_request.document_id:
+            document_ids.append(uuid.UUID(chat_request.document_id))
+
+        if not document_ids:
+            return None
+
         async with self.session_maker() as session:
             documents = await session.scalars(
                 select(KnowledgeBaseDocumentNew).where(
                     KnowledgeBaseDocumentNew.user_id == uuid.UUID(self.current_user.id),
-                    KnowledgeBaseDocumentNew.id.in_(attachment_ids),
+                    KnowledgeBaseDocumentNew.id.in_(document_ids),
                 )
             )
             documents_list = documents.all()
 
-        long_attachments = [
+        long_documents = [
             Attachment(documentId=str(document.id), virtual_path=document.virtual_path)
             for document in documents_list
             if document.is_long_document
         ]
 
-        if not long_attachments:
+        if not long_documents:
             return None
 
-        path_prefixes = [attachment.virtual_path for attachment in long_attachments]
+        path_prefixes = [document.virtual_path for document in long_documents]
 
         async with AsyncSessionLocal.begin() as session:
             search_request = SearchKnowledgeBaseRequest(
                 query_text=chat_request.content,
                 path_prefixes=path_prefixes,
-                max_num_documents=len(long_attachments),
+                max_num_documents=len(long_documents),
             )
             search_results = await self.kb_service.search_documents(
                 uuid.UUID(self.current_user.id), session, search_request
             )
 
         logger.info(
-            f"Searched {len(long_attachments)} long attachments with query '{chat_request.content[:50]}...', "
+            f"Searched {len(long_documents)} long document(s) with query '{chat_request.content[:50]}...', "
             f"found {len(search_results.documents)} documents with relevant chunks"
         )
 
         return search_results.documents
 
-    async def prepare_context(self, chat_request: UserMessage) -> UserContent:
+    async def prepare_context(
+        self,
+        chat_request: UserMessage,
+        long_documents_search_results: list[KnowledgeBaseDocumentResponse] | None = None,
+    ) -> UserContent:
         # Note: .tc Tyce documents are passed in HTML from the frontend, so no need to process them here
         if not (
             chat_request.document_id
@@ -384,6 +395,23 @@ class ChatService:
             and not chat_request.document.virtual_path.endswith(TyceFile.Document)
         ):
             return chat_request.document_context or ""
+
+        async with self.session_maker() as session:
+            document = await session.get(KnowledgeBaseDocumentNew, uuid.UUID(chat_request.document_id))
+
+        if not document:
+            return chat_request.document_context or ""
+
+        # Handle long documents using pre-computed search results
+        if document.is_long_document and long_documents_search_results:
+            content = await self.get_attachment_content(
+                document,
+                parent_tag=CURRENT_DOCUMENT,
+                search_results=long_documents_search_results,
+            )
+            if content:
+                return content
+
         semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
         ingestion_service = IngestionService(semaphore)
         async with self.session_maker() as session:
