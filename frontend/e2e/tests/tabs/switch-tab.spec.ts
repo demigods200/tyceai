@@ -30,6 +30,7 @@ test.describe("Tabs", () => {
     const testFilePath = path.join(__dirname, "../../data/test-files/Test_doc.docx")
 
     await homePage.createNewDocument()
+    createdDocuments.push("New Document.tc")
     await editorPage.waitForPageLoad()
 
     // Open File menu
@@ -68,6 +69,7 @@ test.describe("Tabs", () => {
 
   test("Close Tab, Close All, Close Other", async ({ homePage, editorPage }) => {
     await homePage.createNewDocument()
+    createdDocuments.push("New Document.tc")
     await editorPage.waitForPageLoad()
 
     // Initial tab count should be
