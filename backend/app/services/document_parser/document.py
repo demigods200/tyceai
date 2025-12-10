@@ -6,7 +6,18 @@ from logfire import no_auto_trace
 from lxml import etree
 from lxml.objectify import ObjectifiedElement
 
-from app.models.tiptap.marks import Bold, Highlight, Italic, Link, Marks, Strike, TextStyle, Underline
+from app.models.tiptap.marks import (
+    Bold,
+    Highlight,
+    Italic,
+    Link,
+    Marks,
+    Strike,
+    Subscript,
+    Superscript,
+    TextStyle,
+    Underline,
+)
 from app.models.tiptap.node import (
     Block,
     BlockStyleAttrs,
@@ -1053,6 +1064,20 @@ class rPr(WordNSElement):
             return value not in {"none", "0"}
         return False
 
+    @property
+    def subscript(self):
+        if hasattr(self, "vertAlign"):
+            vert_align = self.vertAlign.attrib.get(f"{{{w}}}val")
+            return vert_align == "subscript"
+        return False
+
+    @property
+    def superscript(self):
+        if hasattr(self, "vertAlign"):
+            vert_align = self.vertAlign.attrib.get(f"{{{w}}}val")
+            return vert_align == "superscript"
+        return False
+
     @override
     def to_tiptap(self, context: "DocumentContext") -> TextStyle:
         fontFamily = self.family
@@ -1089,6 +1114,10 @@ class rPr(WordNSElement):
             marks.append(Underline())
         if self.highlight_:
             marks.append(Highlight(attrs=Highlight.Attrs(color=self.highlight_)))
+        if self.superscript:
+            marks.append(Superscript())
+        if self.subscript:
+            marks.append(Subscript())
         return marks
 
 
