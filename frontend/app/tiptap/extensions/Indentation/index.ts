@@ -2,7 +2,7 @@ import { Node } from "@tiptap/pm/model"
 import { Plugin, Transaction } from "@tiptap/pm/state"
 import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
 
-import { cmToPoints, convertCSSUnits, pxToPoints } from "@/lib/docx/utils"
+import { cmToPoints, convertCSSUnits } from "@/lib/docx/utils"
 
 type ApplyIndentArg = {
   leftIndent?: number
@@ -24,30 +24,6 @@ function setIndentAttr(tr: Transaction, pos: number, { leftIndent, rightIndent, 
   }
 
   return tr
-}
-
-function parseIndent(marginLeft: string, paddingLeft: string) {
-  const indents: Record<string, number | undefined> = { marginLeft: undefined, paddingLeft: undefined }
-  const marginMatch = marginLeft.match(/calc\(0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
-  if (marginMatch) {
-    indents.marginLeft = parseFloat(marginMatch.at(1)!)
-    if (marginMatch.at(2) === "px") {
-      indents.marginLeft = pxToPoints(indents.marginLeft)
-    }
-  }
-
-  const paddingMatch = paddingLeft?.match(/calc\(-0.75em.+(\S[0-9]+\.[0-9]+)(px|pt)\)/)
-  if (paddingMatch) {
-    indents.paddingLeft = parseFloat(paddingMatch.at(1)!)
-    if (paddingMatch.at(2) === "px") {
-      indents.paddingLeft = pxToPoints(indents.paddingLeft)
-    }
-    indents.paddingLeft = indents.marginLeft || 0 - indents.paddingLeft
-  }
-  if (indents.marginLeft) {
-    indents.marginLeft += indents.paddingLeft || 0
-  }
-  return indents
 }
 
 declare module "@tiptap/core" {
@@ -98,7 +74,7 @@ const Indentation = Extension.create({
         attributes: {
           firstLineIndent: {
             default: 0,
-            parseHTML: (element) => element.style.textIndent && parseFloat(element.style.textIndent),
+            parseHTML: (element) => element.style.textIndent && convertCSSUnits(element.style.textIndent, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
@@ -111,7 +87,7 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: 0,
-            parseHTML: (element) => element.style.marginLeft && parseFloat(element.style.marginLeft),
+            parseHTML: (element) => element.style.marginLeft && convertCSSUnits(element.style.marginLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -124,7 +100,7 @@ const Indentation = Extension.create({
           },
           rightIndent: {
             default: 0,
-            parseHTML: (element) => element.style.marginRight && parseFloat(element.style.marginRight),
+            parseHTML: (element) => element.style.marginRight && convertCSSUnits(element.style.marginRight, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
                 return {}
@@ -142,7 +118,7 @@ const Indentation = Extension.create({
         attributes: {
           leftIndent: {
             default: 10,
-            parseHTML: (element) => element.style.marginLeft && parseFloat(element.style.marginLeft),
+            parseHTML: (element) => element.style.marginLeft && convertCSSUnits(element.style.marginLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -159,10 +135,6 @@ const Indentation = Extension.create({
         // handle indentation differently for list items
         types: ["listItem"],
         attributes: {
-          absoluteFirstLineIndent: {
-            default: 0,
-            renderHTML: () => ({}),
-          },
           firstLineIndent: {
             default: cmToPoints(0.5),
             parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
@@ -274,13 +246,13 @@ const Indentation = Extension.create({
   addProseMirrorPlugins() {
     return [
       new Plugin({
-        appendTransaction(transactions, oldState, newState) {
+        appendTransaction(transactions, _, newState) {
           if (!transactions.some((tr) => tr.docChanged)) {
             return
           }
 
           const tr = newState.tr
-          normalizeIndents(tr, tr.doc)
+          calculateAbsoluleLeftIndent(tr, tr.doc)
           return tr
         },
       }),
@@ -288,27 +260,13 @@ const Indentation = Extension.create({
   },
 })
 
-function normalizeIndents(
-  tr: Transaction,
-  node: Node,
-  { firstLineIndent = 0, rightIndent = 0, leftIndent = 0 }: ApplyIndentArg = {},
-  parentPos = 0,
-  depth = 0,
-) {
+function calculateAbsoluleLeftIndent(tr: Transaction, node: Node, leftIndent = 0, parentPos = 0, depth = 0) {
   node.descendants((node, pos) => {
     if (node.type.name === "listItem") {
-      firstLineIndent += node.attrs.firstLineIndent
-      leftIndent += node.attrs.leftIndent
-
+      const absLeftIndent = leftIndent + node.attrs.leftIndent
       const absPos = parentPos + pos + depth
-
-      tr.setNodeAttribute(absPos, "absoluteFirstLineIndent", firstLineIndent)
-      tr.setNodeAttribute(absPos, "absoluteLeftIndent", leftIndent)
-
-      normalizeIndents(tr, node, { leftIndent, rightIndent, firstLineIndent: leftIndent }, parentPos + pos, depth + 1)
-
-      firstLineIndent = node.attrs.firstLineIndent
-      leftIndent -= node.attrs.leftIndent
+      tr.setNodeAttribute(absPos, "absoluteLeftIndent", absLeftIndent)
+      calculateAbsoluleLeftIndent(tr, node, absLeftIndent, parentPos + pos, depth + 1)
       return false
     }
     return ["orderedList", "bulletList", "page"].includes(node.type.name)
