@@ -226,14 +226,14 @@ async def send_message(
         messages = await session.scalars(stmt)
         messages = messages.all()
 
-    long_attachments_search_results = await chat_service.prepare_long_attachment_search(chat_request)
+    long_documents_search_results = await chat_service.prepare_long_document_search(chat_request)
 
     message_history = await chat_service.prepare_message_history(
-        messages, long_attachments_search_results=long_attachments_search_results
+        messages, long_attachments_search_results=long_documents_search_results
     )
-    context = await chat_service.prepare_context(chat_request)
+    context = await chat_service.prepare_context(chat_request, long_documents_search_results)
     user_message = await chat_service.prepare_user_message(
-        chat_request, context, chat_request.toolset_choice, long_attachments_search_results
+        chat_request, context, chat_request.toolset_choice, long_documents_search_results
     )
 
     document_context = chat_request.document_context

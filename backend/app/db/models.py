@@ -116,7 +116,7 @@ class KnowledgeBaseDocumentNew(Base):
     last_opened_at: Mapped[datetime | None] = mapped_column(nullable=True)
     # Document summary, used for contextualizing chunks (null for folders and when not ingested)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Original file for docx files
+    # Original file for docx files and PDF files
     original_file_key: Mapped[str | None] = mapped_column(Text, default=None, nullable=True)
     # Long Document: should not be attached directly to context
     is_long_document: Mapped[bool] = mapped_column(

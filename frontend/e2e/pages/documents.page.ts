@@ -4,11 +4,15 @@ export class DocumentsPage {
   readonly page: Page
   readonly uploadButton: Locator
   readonly uploadFileInput: Locator
+  readonly uploadFolderInput: Locator
+  readonly uploadedProgressBar: Locator
 
   constructor(page: Page) {
     this.page = page
     this.uploadButton = this.page.getByRole("button", { name: "Upload" })
     this.uploadFileInput = this.page.getByTestId("upload-file")
+    this.uploadFolderInput = this.page.getByTestId("upload-folder")
+    this.uploadedProgressBar = this.page.locator("text=/Uploaded \\d+ items?/")
   }
 
   async navigate() {
@@ -66,5 +70,21 @@ export class DocumentsPage {
     await expect(this.page.getByRole("listitem").filter({ hasText: uniqueName }).first()).toBeVisible()
 
     return uniqueName
+  }
+
+  async uploadFolder(folderPath: string) {
+    await this.uploadButton.click()
+    await this.uploadFolderInput.setInputFiles(folderPath)
+  }
+
+  async verifyUploadProgressCompleted(itemsCount: number) {
+    await expect(this.uploadedProgressBar).toBeVisible()
+    const uploadText = `Uploaded ${itemsCount} item${itemsCount > 1 ? "s" : ""}`
+    await expect(this.page.getByText(new RegExp(uploadText))).toBeVisible()
+  }
+
+  async verifyUploadFilesAreSkipped(skippedCount: number, unsupportedFileExtension: string[]) {
+    const skippedText = `${skippedCount} file${skippedCount > 1 ? "s" : ""} skipped due to unsupported file extension: ${unsupportedFileExtension.join(", ")}`
+    await expect(this.page.getByText(skippedText)).toBeVisible()
   }
 }

@@ -12,7 +12,6 @@ import sentry_sdk
 from fastapi import HTTPException, UploadFile
 from httpx import AsyncClient
 from psycopg.errors import ForeignKeyViolation
-from pydantic import BaseModel, Field
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -27,7 +26,13 @@ from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
-from app.utils.documents import extract_images, image_bytes_to_base64_uri, is_pdf_likely_too_slow, is_tc_likely_too_slow
+from app.utils.documents import (
+    compress_pdf_bytes,
+    extract_images,
+    image_bytes_to_base64_uri,
+    is_pdf_likely_too_slow,
+    is_tc_likely_too_slow,
+)
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
 from app.utils.splitter import CustomHTMLSplitter
@@ -72,6 +77,7 @@ class IngestionService:
 
         try:
             logger.info(f"Getting document content for document_id {document_id}")
+            compression_task = None
             # Update document status to ingesting
             async with get_db_session() as session:
                 if await self._get_ingestion_status(document_id, session) not in [
@@ -88,9 +94,23 @@ class IngestionService:
                     raise ValueError(f"Document {document_id} has no content and cannot be ingested")
 
                 filename = Path(document_path).name
+                file_ext = Path(filename).suffix.lower()
+
+                # Compress PDFs in parallel. Use the original content for ingestion
+                if file_ext == ".pdf":
+                    doc_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
+                    document = await session.scalar(doc_query)
+                    if document and document.s3_key and not document.original_file_key:
+                        compression_task = asyncio.create_task(
+                            self._compress_and_store_pdf(document_content, filename, document_id, document.s3_key)
+                        )
+                    elif document and document.original_file_key:
+                        logger.info(
+                            f"Skipping compression for {document_id} - already compressed (original_file_key exists)"
+                        )
+
                 file = UploadFile(filename=filename, file=BytesIO(document_content))
 
-                file_ext = Path(filename).suffix.lower()
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
@@ -166,6 +186,48 @@ class IngestionService:
                 return
             sentry_sdk.capture_exception(e)
             raise
+
+        finally:
+            if compression_task:
+                try:
+                    await compression_task
+                except Exception as compression_error:
+                    logger.error(
+                        f"Compression task failed for {document_id}, but ingestion succeeded: {compression_error}"
+                    )
+
+    async def _compress_and_store_pdf(
+        self, document_content: bytes, filename: str, document_id: str, s3_key: str
+    ) -> None:
+        """Background task to compress PDF and store both original and compressed versions in S3."""
+        try:
+            compressed_content, was_compressed, compression_info = compress_pdf_bytes(document_content, filename)
+            if was_compressed:
+                logger.info(f"PDF compression for {document_id}: {compression_info}")
+                original_s3_key = f"original_{s3_key}"
+                # Store original file in S3
+                orig_s3_object = self.bucket.Object(original_s3_key)
+                orig_s3_object.put(Body=document_content)
+
+                # Replace with compressed file in S3
+                s3_object = self.bucket.Object(s3_key)
+                s3_object.put(Body=compressed_content)
+
+                logger.info(f"Stored original at {original_s3_key} and compressed at {s3_key}")
+
+                # Update database with original_file_key
+                async with get_db_session() as session:
+                    await session.execute(
+                        update(KnowledgeBaseDocumentNew)
+                        .where(KnowledgeBaseDocumentNew.id == document_id)
+                        .values(original_file_key=original_s3_key)
+                    )
+            else:
+                logger.info(f"PDF compression skipped for {document_id}: {compression_info}")
+
+        except Exception as e:
+            logger.error(f"Error in background PDF compression task for {document_id}: {e}")
+            sentry_sdk.capture_exception(e)
 
     async def get_document_content(
         self, user_id: UUID, session: AsyncSession, document_id: str

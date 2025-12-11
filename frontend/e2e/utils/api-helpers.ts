@@ -61,7 +61,7 @@ export async function getDocumentIdByName(
   const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined
 
   const response = await request.get(
-    `${apiBaseURL}/kb-document/list?sort_by=last_opened_at&order=desc&limit=100&include_folders=false&include_pending=true`,
+    `${apiBaseURL}/kb-document/list?sort_by=last_opened_at&order=desc&limit=100&include_folders=true&include_pending=true`,
     { headers },
   )
 

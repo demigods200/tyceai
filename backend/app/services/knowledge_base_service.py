@@ -748,6 +748,7 @@ class KnowledgeBaseService:
         FROM semantic_fusion sf
         FULL OUTER JOIN keyword_chunks k ON sf.chunk_id = k.chunk_id
         ORDER BY chunk_score DESC
+        LIMIT :chunks_limit
         """
 
     def _top_documents_by_chunk_score_cte(self) -> str:
@@ -1284,8 +1285,7 @@ class KnowledgeBaseService:
             logger.info(
                 f"Extracted {len(output_pdf.pages)} pages from PDF {s3_key} " f"(page_indices: {unique_indices})"
             )
-            compressed_content, _, _ = compress_pdf_bytes(result_bytes, f"s3_key:{s3_key}", min_size_mb=3.0)
-            return compressed_content
+            return result_bytes
 
         except Exception as e:
             logger.error(f"Error extracting PDF pages for {s3_key}: {str(e)}", exc_info=True)
