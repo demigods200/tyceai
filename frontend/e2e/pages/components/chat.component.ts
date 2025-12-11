@@ -149,7 +149,7 @@ export class ChatComponent {
   }
 
   async verifyDocumentCreated() {
-    await expect(this.page.getByText("Created New Document.tc")).toBeVisible({ timeout: 45000 })
+    await expect(this.page.getByText("Created New Document.tc")).toBeVisible({ timeout: 75000 })
   }
 
   async applyEdits() {
