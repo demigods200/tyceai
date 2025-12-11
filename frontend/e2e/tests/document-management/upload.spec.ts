@@ -1,6 +1,6 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import { cleanupFolderDocuments, getBearerToken } from "e2e/utils/api-helpers"
+import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
 
 import { test } from "../../fixtures/pages"
 
@@ -20,7 +20,7 @@ test.describe("Document Management", () => {
     // Clean up all uploaded folders using stored auth token
     if (uploadedFolders.length > 0) {
       const authToken = getBearerToken()
-      await cleanupFolderDocuments(request, uploadedFolders, authToken)
+      await cleanupDocuments(request, uploadedFolders, authToken)
       uploadedFolders.length = 0
     }
   })
@@ -28,7 +28,7 @@ test.describe("Document Management", () => {
   test("Upload Folder With Mixed Supported/Unsupported Files", async ({ documentsPage }) => {
     const testFolderName = "document-management"
     const testFolderPath = path.join(__dirname, "../../data/test-files", testFolderName)
-    let skippedCount = 1
+    const skippedCount = 1
     const unsupportedFileExtensions = [".zip"]
 
     // Navigate to Documents page
