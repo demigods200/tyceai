@@ -17,10 +17,16 @@ async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) 
     user_contents: Sequence[UserContent] = []
 
     document_contents = []
-    for doc in kb_docs.documents:
+    for i, doc in enumerate(kb_docs.documents):
         file_path = doc.file_path
         file_name = doc.file_name or file_path.split("/")[-1]
-        document_data = {"name": file_name, "document_id": doc.id, "summary": doc.summary, "chunks": doc.chunks}
+        document_data = {
+            "document_index": i + 1,
+            "name": file_name,
+            "document_id": doc.id,
+            "summary": doc.summary,
+            "chunks": doc.chunks,
+        }
         document_contents.append(document_data)
 
     formatted_docs = format_as_xml(document_contents, root_tag="searched_documents", item_tag="document")
@@ -36,7 +42,7 @@ async def build_user_message_from_kb_docs(kb_docs: SearchKnowledgeBaseResponse) 
 
         When generating a response, you must add in-line 'Tyce Citations' (aka references) to the original documents. Tyce Citation is an inline citation that references a document. You should add citations directly after each sentence where the source information was used in. When generating citations, only use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
 
-        Use a link format ` [n](tyce://doc/<document_id>)` to cite the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the citation and `n` is the index of the citation starting from 1 and increasing by 1 for each citation afterwards, it's not related to the order of the source documents. Never output just `[n]`, it has to be the incrementing index/number like `[1]` or `[9]` that is non-repeating. The inline citation should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline citation at the end of that sentence.
+        Use a link format ` [n](tyce://doc/<document_id>)` to cite the original document, note that 'tyce://doc' is a custom and static protocol for the frontend to handle the citation and `n` is the index of the source document `document_index` from <searched_documents>...</searched_documents> starting from 1. Never output just `[n]`, it has to be the incrementing index/number like `[1]` or `[9]` that is non-repeating, and corresponds to the `document_index` of the source document. The inline citation should appear at the end of the sentence, for example if the given fact or statement or excerpt was generated you would add the inline citation at the end of that sentence.
 
         <short_example_of_citations>
         The agreement incorporates the SOW and attached terms and conditions, including warranty disclaimers and liability limitations [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a) [3](tyce://doc/03c21323-e556-47e8-8ab5-443cd6c10e4b).
