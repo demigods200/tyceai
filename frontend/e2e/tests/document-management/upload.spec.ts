@@ -31,14 +31,6 @@ test.describe("Document Management", () => {
     let skippedCount = 1
     const unsupportedFileExtensions = [".zip"]
 
-    // Check if OS is macOS and add .ds_store to unsupported files
-    if (process.platform === "darwin") {
-      unsupportedFileExtensions.push(".ds_store")
-      skippedCount += 1
-    }
-
-    console.log(`Uploading folder from path: ${testFolderPath}`)
-
     // Navigate to Documents page
     await documentsPage.navigate()
 
@@ -51,7 +43,7 @@ test.describe("Document Management", () => {
     await documentsPage.verifyUploadFilesAreSkipped(skippedCount, unsupportedFileExtensions)
 
     // Verify supported files are uploaded successfully
-    // await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyUploadProgressCompleted(1)
     uploadedFolders.push(testFolderName)
   })
 })
