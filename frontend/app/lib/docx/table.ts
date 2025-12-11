@@ -1,7 +1,7 @@
 import { createColGroup } from "@tiptap/extension-table"
 import { DOMSerializer, Node } from "@tiptap/pm/model"
 import type { IBorderOptions } from "docx"
-import type { DocxSerializerState } from "prosemirror-docx"
+import type { DocxSerializerStateAsync } from "prosemirror-docx"
 
 import { ptToTwips, pxToTwips } from "./utils"
 
@@ -29,13 +29,13 @@ function getMargin(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" |
   return ptToTwips(margin)
 }
 
-export function table(state: DocxSerializerState, node: Node, _parent: Node, _index: number) {
+export async function table(state: DocxSerializerStateAsync, node: Node, _parent: Node, _index: number) {
   const dom = DOMSerializer.renderSpec(document, createColGroup(node, 25).colgroup)
   const columnWidths = Array.from((dom.dom as HTMLElement).children).map((child) =>
     pxToTwips(parseInt((child as HTMLElement).style.width)),
   )
 
-  state.table(node, {
+  await state.table(node, {
     getCellOptions(cell) {
       const color = cell.attrs.color || undefined
       const fill = cell.attrs.background || undefined

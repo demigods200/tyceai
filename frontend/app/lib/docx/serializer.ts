@@ -1,15 +1,17 @@
 import { getSchema } from "@tiptap/core"
 import { Node } from "@tiptap/pm/model"
-import { Document, SectionType, Tab, TextRun, type IParagraphOptions, type IRunOptions } from "docx"
+import { Document, ImageRun, SectionType, Tab, TextRun, type IParagraphOptions, type IRunOptions } from "docx"
 import {
+  defaultAsyncNodes,
   defaultMarks,
-  defaultNodes,
-  DocxSerializerState,
+  DocxSerializerStateAsync,
   type MarkSerializer,
-  type NodeSerializer,
+  type NodeSerializerAsync,
 } from "prosemirror-docx"
+import type { ImageType } from "prosemirror-docx/dist/types/serializer"
 
 import tiptapExtensions from "@/components/editor/tiptapExtension"
+import apiClient from "../ky"
 import { ExtendedDocxSerializerState } from "./state"
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { createNumbering } from "./styles/numbering"
@@ -67,7 +69,7 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
   }
 }
 
-function handleList(state: DocxSerializerState, node: Node, _parent: Node, _index: number) {
+async function handleList(state: DocxSerializerStateAsync, node: Node, _parent: Node, _index: number) {
   if (node.attrs.type === "none") {
     // @ts-expect-error prosemirror-docx have wrong types
     state.currentNumbering = false
@@ -80,7 +82,7 @@ function handleList(state: DocxSerializerState, node: Node, _parent: Node, _inde
     const { reference, level } = state.currentNumbering
     state.currentNumbering = { reference, level: level + 1 }
   }
-  state.renderContent(node)
+  await state.renderContent(node)
   if (state.currentNumbering.level === 0) {
     delete state.currentNumbering
   } else {
@@ -89,24 +91,27 @@ function handleList(state: DocxSerializerState, node: Node, _parent: Node, _inde
   }
 }
 
-const nodeSerializer: NodeSerializer = {
-  ...defaultNodes,
-  heading(state, node, parent, index) {
+const nodeSerializer: NodeSerializerAsync = {
+  ...defaultAsyncNodes,
+  async heading(state, node, parent, index) {
     if (node.childCount > 0) {
       state.addParagraphOptions(getParagraphOptions(node))
     }
     if (state.nextParentParagraphOpts?.run && !state.nextRunOpts) {
       state.addRunOptions(state.nextParentParagraphOpts.run)
     }
-    defaultNodes.heading(state, node, parent, index)
+    await defaultAsyncNodes.heading(state, node, parent, index)
     state.nextRunOpts = undefined
   },
-  image(state, node) {
-    if (node.attrs.src.startsWith("data:image/")) {
-      state.image(node.attrs.src)
-    }
+  async image(state, node) {
+    const response = await apiClient
+      .post(`document/image-url`, { json: { keys: [node.attrs.key] } })
+      .json<Record<string, string>>()
+    const ext = URL.parse(response[node.attrs.key])?.pathname.split(".").at(-1)
+    // TODO: prosemirror-docx (docx.js) doesn't support crop for images.
+    await state.image(response[node.attrs.key], undefined, undefined, undefined, ext as ImageType)
   },
-  paragraph(state, node, parent, index) {
+  async paragraph(state, node, parent, index) {
     if (parent.type.name === "listItem") {
       // prosemirror allows having multiple paragraphs in single list item
       // this is only possible while generating the document
@@ -133,25 +138,25 @@ const nodeSerializer: NodeSerializer = {
     if (node.childCount > 0) {
       state.addParagraphOptions(getParagraphOptions(node, parent, state.nextParentParagraphOpts))
     }
-    defaultNodes.paragraph(state, node, parent, index)
+    await defaultAsyncNodes.paragraph(state, node, parent, index)
   },
-  page(state, node) {
-    state.renderContent(node)
+  async page(state, node) {
+    await state.renderContent(node)
   },
-  promptField(state, node) {
+  async promptField(state, node) {
     state.text(`[${node.attrs.field}]`)
-    state.renderContent(node)
+    await state.renderContent(node)
   },
-  signature(state, node) {
-    state.renderContent(node)
+  async signature(state, node) {
+    await state.renderContent(node)
   },
   orderedList: handleList,
   bulletList: handleList,
-  listItem(state, node, parent, index) {
+  async listItem(state, node, parent, index) {
     state.addParagraphOptions(getParagraphOptions(node, parent, state.nextParentParagraphOpts))
-    defaultNodes.list_item(state, node, parent, index)
+    await defaultAsyncNodes.list_item(state, node, parent, index)
   },
-  hardBreak: (state, _node, parent, index) => {
+  async hardBreak(state, _node, parent, index) {
     if (parent.children.length > 1 && index === parent.children.length - 1) {
       state.current.push(new TextRun({ break: (state.nextRunOpts?.break ?? 0) + 1 }))
       return
@@ -159,12 +164,12 @@ const nodeSerializer: NodeSerializer = {
     const opts = getParagraphOptions(parent, parent, state.nextParentParagraphOpts)
     state.addRunOptions({ break: (state.nextRunOpts?.break ?? 0) + 1, ...opts?.run })
   },
-  horizontalRule: defaultNodes.horizontal_rule,
+  horizontalRule: defaultAsyncNodes.horizontal_rule,
   table,
-  AIEdit(_state, _node) {
+  async AIEdit(_state, _node) {
     // do not serialize ai edit
   },
-  tab(state) {
+  async tab(state) {
     state.current.push(new Tab())
   },
 }
@@ -185,17 +190,14 @@ const markSerializer: MarkSerializer = {
   },
 }
 
-export default function exportToDocx(content: Node) {
+export default async function exportToDocx(content: Node) {
   const state = new ExtendedDocxSerializerState(nodeSerializer, markSerializer, {
-    getImageBuffer: (src) => {
-      if (src.startsWith("data:image/")) {
-        const base64Data = src.split(",")[1]
-        return Buffer.from(base64Data, "base64")
-      }
-      throw new Error("URL images not supported")
+    async getImageBuffer(src) {
+      const arrayBuffer = await fetch(src).then((res) => res.arrayBuffer())
+      return new Uint8Array(arrayBuffer)
     },
   })
-  state.renderContent(content)
+  await state.renderContent(content)
   const doc = new Document({
     footnotes: state.footnotes,
     numbering: createNumbering(content),

@@ -143,8 +143,8 @@ export default function TopMenu() {
                 <MenubarSubTrigger>Download</MenubarSubTrigger>
                 <MenubarSubContent>
                   <MenubarItem
-                    onSelect={() => {
-                      const doc = exportToDocx(editor.state.doc)
+                    onSelect={async () => {
+                      const doc = await exportToDocx(editor.state.doc)
                       writeDocx(doc, (buffer) => {
                         const blob = new Blob([buffer], {
                           type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
