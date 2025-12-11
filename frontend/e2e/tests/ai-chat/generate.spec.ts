@@ -45,6 +45,29 @@ test.describe("AI Chat - Generate", () => {
     await editorPage.verifyEditorContains("Site Inspection Report")
   })
 
+  test("Generate new document with auto-apply OFF", async ({ homePage, workspacePage, editorPage }) => {
+    // Open new chat workspace with auto-apply disabled
+    await homePage.sidebar.openNewChat()
+    await workspacePage.waitForWorkspaceLoad()
+    await workspacePage.chat.toggleAutoApply(false)
+
+    // Generate new document via chat
+    await workspacePage.chat.clickGenerate()
+    await workspacePage.chat.sendMessage(
+      "Create a site inspection report for the West Bridge Expansion project. Include weather conditions, safety observations, completed work, and delays.",
+    )
+
+    // Wait for document creation and apply edits from chat manually
+    await workspacePage.chat.verifyDocumentCreated()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.applyEdits()
+
+    await editorPage.acceptAllSuggestions()
+
+    // Verify document content
+    await editorPage.verifyEditorContains("Site Inspection Report")
+  })
+
   test("Edit existing RFP document with auto-apply ON", async ({
     homePage,
     documentsPage,

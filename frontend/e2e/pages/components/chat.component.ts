@@ -13,6 +13,7 @@ export class ChatComponent {
   readonly promptsButton: Locator
   readonly generateDropdownToggle: Locator
   readonly documentsButton: Locator
+  readonly applyEditsButton: Locator
   readonly documents: DocumentsComponent
 
   constructor(page: Page) {
@@ -26,6 +27,7 @@ export class ChatComponent {
     this.promptsButton = this.page.getByRole("button", { name: "Prompts" })
     this.generateDropdownToggle = this.page.locator("#generate-toggle").locator("..").locator("button").last()
     this.documentsButton = this.page.getByTestId("upload-from-kb-button-in-compose-message")
+    this.applyEditsButton = this.page.locator("button svg.tabler-icon-wand").locator("..")
     this.documents = new DocumentsComponent(page)
   }
 
@@ -148,5 +150,9 @@ export class ChatComponent {
 
   async verifyDocumentCreated() {
     await expect(this.page.getByText("Created New Document.tc")).toBeVisible({ timeout: 45000 })
+  }
+
+  async applyEdits() {
+    await this.applyEditsButton.click()
   }
 }
