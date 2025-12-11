@@ -108,15 +108,15 @@ export class EditorPage {
   }
 
   async chooseImportDocxOption() {
-    await this.page.getByRole("menuitem", { name: /Microsoft word|docx/i }).click()
+    await this.page.getByRole("menuitem", { name: /Microsoft Word/ }).click()
   }
 
-  async verifyTabs(numberTabs: number) {
+  async verifyNumberOfOpenedTab(numberTabs: number) {
     const tabCount = await this.tabs.count()
     expect(tabCount).toBe(numberTabs)
   }
 
-  async verifyNoTabs() {
+  async verifyNoOpenedTab() {
     await expect(this.tabs).not.toBeVisible()
   }
 
