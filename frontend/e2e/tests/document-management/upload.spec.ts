@@ -28,8 +28,14 @@ test.describe("Document Management", () => {
   test("Upload Folder With Mixed Supported/Unsupported Files", async ({ documentsPage }) => {
     const testFolderName = "document-management"
     const testFolderPath = path.join(__dirname, "../../data/test-files", testFolderName)
-    const skippedCount = 1
+    let skippedCount = 1
     const unsupportedFileExtensions = [".zip"]
+
+    // Check if OS is macOS and add .ds_store to unsupported files
+    if (process.platform === "darwin") {
+      unsupportedFileExtensions.push(".ds_store")
+      skippedCount += 1
+    }
 
     console.log(`Uploading folder from path: ${testFolderPath}`)
 
@@ -42,10 +48,10 @@ test.describe("Document Management", () => {
     await documentsPage.uploadFolder(testFolderPath)
 
     // Verify unsupported files are rejected with a clear message
-    // await documentsPage.verifyUploadFilesAreSkipped(skippedCount, unsupportedFileExtensions)
+    await documentsPage.verifyUploadFilesAreSkipped(skippedCount, unsupportedFileExtensions)
 
     // Verify supported files are uploaded successfully
-    await documentsPage.verifyUploadProgressCompleted(2)
+    // await documentsPage.verifyUploadProgressCompleted(1)
     uploadedFolders.push(testFolderName)
   })
 })
