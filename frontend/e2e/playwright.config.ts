@@ -35,7 +35,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
-    trace: process.env.CI ? "retain-on-failure" : "retain-on-failure",
+    trace: process.env.CI ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
     /* Timeout for individual actions like click, fill, etc. */
     actionTimeout: 30000, // 30 seconds
