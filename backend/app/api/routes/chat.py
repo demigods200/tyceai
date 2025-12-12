@@ -396,8 +396,8 @@ async def send_message(
                     elif agent.is_end_node(node):
                         pass
                 usage = run.usage()
-                logger.info(f"Cached write tokens: {usage.cache_write_tokens}")
-                logger.info(f"Cached read tokens: {usage.cache_read_tokens}")
+                logger.warning(f"Cached write tokens: {usage.cache_write_tokens}")
+                logger.warning(f"Cached read tokens: {usage.cache_read_tokens}")
             await chat_service.generate_and_save_chat_title(chat_id=chat_id)
             yield sse_event(event="close")
 
