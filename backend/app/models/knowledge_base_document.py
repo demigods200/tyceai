@@ -35,6 +35,7 @@ class SearchedDocument(BaseModel):
     document_index: int
     name: str
     document_id: str
+    path: str
     summary: str
     chunks: list[str]
 

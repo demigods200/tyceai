@@ -13,6 +13,7 @@ type SearchedDocument = {
   document_index: number
   name: string
   document_id: string
+  path: string
   summary: string
   chunks: string[]
 }
@@ -53,16 +54,23 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
       addAttachment({
         documentId: document.document_id,
         name: document.name,
-        virtual_path: document.name,
+        virtual_path: document.path,
         status: "completed",
       })
     } else {
       console.error("SourcePreview: Could not add source with invalid name or document_id:", document)
     }
   }
+
+  const getFolderPath = (path: string) => {
+    const parts = path.split("/")
+    parts.pop() // Remove the file name
+    return "/" + parts.slice(1).join("/") || "/"
+  }
+
   const handleOpen = (document: SearchedDocument) => {
     if (document.name.endsWith(".docx")) {
-      openDocxFile({ documentId: document.document_id, filePath: document.name })
+      openDocxFile({ documentId: document.document_id, filePath: document.path })
     } else {
       openTab({ documentId: document.document_id, mode: "both" })
     }
@@ -92,9 +100,14 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                 className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2">
                 <div className="flex items-center gap-3 overflow-hidden">
                   <FileTypeIcon name={document.name} className="h-5 w-5 text-gray-500 flex-shrink-0" />
-                  <span className="text-sm text-gray-700 truncate" title={document.name}>
-                    {document.name}
-                  </span>
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-sm text-gray-700 truncate" title={document.name}>
+                      {document.name}
+                    </span>
+                    <span className="text-xs text-gray-400 truncate" title={document.path}>
+                      {getFolderPath(document.path)}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
                   <Button

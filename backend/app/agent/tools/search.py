@@ -47,6 +47,7 @@ async def search_tool(ctx: RunContext[Dependencies], query_text: str, max_num_do
             document_index=i + 1,
             name=doc.file_name or doc.file_path.split("/")[-1],
             document_id=doc.id,
+            path=doc.file_path,
             summary=doc.summary,
             chunks=doc.chunks,
         )
