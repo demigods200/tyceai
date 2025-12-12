@@ -109,6 +109,7 @@ const tiptapExtensions = [
     marks: "insertion deletion modification",
   }).configure({
     resizable: true,
+    allowTableNodeSelection: true,
     View: ExtendedTableView,
   }),
   TyceTableRow.extend({
