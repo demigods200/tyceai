@@ -61,7 +61,7 @@ function addMissingColWidth(tr: Transaction, doc: Node) {
             continue
           }
           const nextCell = node.nodeAt(nextCellPos)
-          colwidth.push(nextCell?.attrs.colwidth ?? cellWidth)
+          colwidth.push(...(nextCell?.attrs.colwidth ?? [cellWidth]))
         }
 
         tr.setNodeAttribute(pos + cellPos + 1, "colwidth", colwidth)
