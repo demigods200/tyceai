@@ -110,7 +110,6 @@
       margin: 0;
       /* Can be supported via tiptap attrs */
       table-layout: auto;
-      width: 100%;
 
       td,
       th {
@@ -120,6 +119,7 @@
         vertical-align: top;
         height: 1px;
         max-width: 1px;
+        overflow: clip;
       }
 
       td:has(div:only-child),

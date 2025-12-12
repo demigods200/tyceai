@@ -117,7 +117,7 @@ const Indentation = Extension.create({
         types: ["table"],
         attributes: {
           leftIndent: {
-            default: 10,
+            default: 0,
             parseHTML: (element) => element.style.marginLeft && convertCSSUnits(element.style.marginLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {

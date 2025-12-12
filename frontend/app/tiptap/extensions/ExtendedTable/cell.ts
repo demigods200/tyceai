@@ -1,5 +1,10 @@
 import { extendedAttrs, extendedCommands } from "@/tiptap/extensions/ExtendedTable"
 import TableCell from "@tiptap/extension-table-cell"
+import type { Node } from "@tiptap/pm/model"
+import { Plugin, Transaction } from "@tiptap/pm/state"
+import { TableMap } from "@tiptap/pm/tables"
+
+import { cmToPixels, ptToPixels } from "@/lib/docx/utils"
 
 const ExtendedTableCell = TableCell.extend({
   addAttributes() {
@@ -11,6 +16,59 @@ const ExtendedTableCell = TableCell.extend({
   addCommands() {
     return extendedCommands
   },
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        appendTransaction(transactions, _, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) {
+            return
+          }
+
+          const tr = newState.tr
+          addMissingColWidth(tr, tr.doc)
+          return tr
+        },
+      }),
+    ]
+  },
 })
+
+function addMissingColWidth(tr: Transaction, doc: Node) {
+  const { pageWidth, marginLeft, marginRight } = doc.firstChild!.attrs
+  let width = cmToPixels(pageWidth - marginLeft - marginRight)
+  doc.descendants((node, pos, parent) => {
+    if (node.type.name === "table") {
+      if (parent && ["tableCell", "tableHeader"].includes(parent.type.name)) {
+        // for table inside table cell calculate the max possible width
+        width =
+          parent.attrs.colwidth.reduce((acc: number, x: number) => acc + x, 0) -
+          ptToPixels(parent.attrs.marginLeft) -
+          ptToPixels(parent.attrs.marginRight)
+      }
+
+      const tableMap = TableMap.get(node)
+      const cellWidth = width / tableMap.width
+
+      for (const cellPos of tableMap.map) {
+        const cell = node.nodeAt(cellPos)
+        if (!cell || cell.attrs.colwidth?.length) {
+          continue
+        }
+        const colwidth = [cellWidth]
+        for (let x = 1; x < cell.attrs.colspan; x++) {
+          const nextCellPos = tableMap.nextCell(cellPos, "horiz", +1)
+          if (!nextCellPos) {
+            continue
+          }
+          const nextCell = node.nodeAt(nextCellPos)
+          colwidth.push(nextCell?.attrs.colwidth ?? cellWidth)
+        }
+
+        tr.setNodeAttribute(pos + cellPos + 1, "colwidth", colwidth)
+      }
+    }
+    return true
+  })
+}
 
 export default ExtendedTableCell

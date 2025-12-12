@@ -5,7 +5,10 @@ import type { DocxSerializerStateAsync } from "prosemirror-docx"
 
 import { ptToTwips, pxToTwips } from "./utils"
 
-function getBorder(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" | "Right"): IBorderOptions | undefined {
+function getBorder(
+  attrs: Record<string, any>,
+  side: "Top" | "Bottom" | "Left" | "Right" | "InsideH" | "InsideV",
+): IBorderOptions | undefined {
   const size = attrs[`border${side}`]?.width
   const style = attrs[`border${side}`]?.style
   const color = attrs[`border${side}`]?.color
@@ -62,11 +65,26 @@ export async function table(state: DocxSerializerStateAsync, node: Node, _parent
         },
       }
     },
+    getRowOptions(row) {
+      return {
+        height: {
+          rule: "atLeast",
+          value: pxToTwips(row.attrs.height),
+        },
+      }
+    },
     tableOptions: {
       columnWidths,
-      borders: { insideHorizontal: undefined, insideVertical: undefined },
+      borders: {
+        top: getBorder(node.attrs, "Top"),
+        bottom: getBorder(node.attrs, "Bottom"),
+        left: getBorder(node.attrs, "Left"),
+        right: getBorder(node.attrs, "Right"),
+        insideHorizontal: getBorder(node.attrs, "InsideH"),
+        insideVertical: getBorder(node.attrs, "InsideV"),
+      },
       indent: { size: ptToTwips(node.attrs.leftIndent), type: "dxa" },
-      width: { size: columnWidths.reduce((acc, x) => acc + x, 0) },
+      width: { size: 0, type: "auto" },
     },
   })
 }
