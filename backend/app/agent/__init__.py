@@ -96,14 +96,14 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - When generating a response from search results, you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
             - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
             - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
-            - Use link format ` [n](tyce://doc/<document_id>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation and `n` is the `document_index` from <searched_documents>...</searched_documents> starting from 1.
+            - Use link format ` [n](tyce://doc/<document_id>?name=<url_encoded_name>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
             - Never output just `[n]`, it must be the incrementing index/number like `[1]` or `[9]` that corresponds to the `document_index` of the source document.
             - The inline citation should appear at the end of the sentence or paragraph where the fact/statement/excerpt was generated.
 
             <citation_example>
-            The agreement incorporates the SOW and attached terms and conditions, including warranty disclaimers and liability limitations [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a) [3](tyce://doc/03c21323-e556-47e8-8ab5-443cd6c10e4b).
+            The agreement incorporates the SOW and attached terms [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c?name=Master%20Agreement.pdf) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a?name=Terms%20and%20Conditions.docx).
 
-            SOW Services: This section describes the implementation services, including an executive summary of the vendor, the value of the project, and an overview of the scope. It also details the implementation fee and payment terms [4](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1).
+            SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1?name=SOW%20Document%20-%20Signed.pdf).
             </citation_example>
         </search_tool>
 
