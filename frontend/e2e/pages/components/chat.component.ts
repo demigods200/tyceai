@@ -138,6 +138,11 @@ export class ChatComponent {
     await expect(message).toContainText(textPattern, { timeout: 45000 })
   }
 
+  async verifyAssistantMessageNotContains(textPattern: string | RegExp) {
+    const message = await this.getLastAssistantMessage()
+    await expect(message).not.toContainText(textPattern)
+  }
+
   async verifyDocumentEdited(documentName: string) {
     // Verify at least one "Edited" notification appeared for the document
     await expect(
@@ -154,5 +159,14 @@ export class ChatComponent {
 
   async applyEdits() {
     await this.applyEditsButton.last().click()
+  }
+
+  async verifySearchingInFolder(folderName: string) {
+    await expect(this.page.getByText(`Searching in ${folderName}`)).toBeVisible()
+  }
+
+  async clickReference(referenceNumber: string) {
+    const lastMessage = await this.getLastAssistantMessage()
+    await lastMessage.getByRole("link", { name: referenceNumber }).first().click()
   }
 }
