@@ -88,7 +88,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
           Sources
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-2xl gap-0" aria-describedby={undefined}>
+      <DialogContent className="max-w-3xl gap-0" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Sources</DialogTitle>
         </DialogHeader>
@@ -104,7 +104,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                     <span className="text-sm text-gray-700 truncate" title={document.name}>
                       {document.name}
                     </span>
-                    <span className="text-xs text-gray-400 truncate" title={document.path}>
+                    <span className="text-xs text-gray-500 truncate" title={document.path}>
                       {getFolderPath(document.path)}
                     </span>
                   </div>
