@@ -87,4 +87,18 @@ export class DocumentsPage {
     const skippedText = `${skippedCount} file${skippedCount > 1 ? "s" : ""} skipped due to unsupported file extension: ${unsupportedFileExtension.join(", ")}`
     await expect(this.page.getByText(skippedText)).toBeVisible()
   }
+
+  async uploadMultiFiles(filesPath: string[]) {
+    await this.uploadButton.click()
+    await this.uploadFileInput.setInputFiles(filesPath)
+  }
+
+  async verifyDocumentsExists(fileNames: string[]) {
+    for (let fileName of fileNames) {
+      if (fileName.includes("docs")) {
+        fileName = fileName.replace(/\.[^/.]+$/, ".tc")
+      }
+      await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).toBeVisible
+    }
+  }
 }
