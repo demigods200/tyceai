@@ -29,7 +29,7 @@ from sqlalchemy.orm import joinedload
 from app.agent import get_agent
 from app.agent.context import Dependencies
 from app.agent.model import get_model, get_model_settings
-from app.db.models import Chat, Message
+from app.db.models import Chat, Message, TokenUsage, UsagePurpose
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
 from app.models.s3 import S3Folder
@@ -264,9 +264,6 @@ async def send_message(
             agent = get_agent(chat_request.model)
             model = get_model(chat_request.model)
             model_settings = get_model_settings(chat_request.model)
-            logger.info(f"Using chat request.model: {chat_request.model}")
-            logger.info(f"Using model: {model}")
-            logger.info(f"Using model settings: {model_settings}")
 
             result = agent.iter(
                 user_message, model=model, deps=deps, message_history=message_history, model_settings=model_settings
@@ -396,8 +393,25 @@ async def send_message(
                     elif agent.is_end_node(node):
                         pass
                 usage = run.usage()
-                logger.info(f"Cached write tokens: {usage.cache_write_tokens}")
-                logger.info(f"Cached read tokens: {usage.cache_read_tokens}")
+
+                async with AsyncSessionLocal.begin() as session:
+                    token_usage = TokenUsage(
+                        credit_used_id=credit_used_id,
+                        user_id=uuid.UUID(current_user.id),
+                        purpose=UsagePurpose.assistant,
+                        completion_api_id=None,
+                        prompt_tokens=usage.input_tokens,
+                        completion_tokens=usage.output_tokens,
+                        total_tokens=usage.total_tokens,
+                        cached_tokens=usage.cache_read_tokens,
+                    )
+                    session.add(token_usage)
+                logger.warning(
+                    f"Token usage - User: {current_user.id}, Chat: {chat_id}, "
+                    f"Prompt: {usage.input_tokens}, Completion: {usage.output_tokens}, "
+                    f"Cached: {usage.cache_read_tokens}, Cache Write: {usage.cache_write_tokens}, "
+                    f"Total: {usage.total_tokens}"
+                )
             await chat_service.generate_and_save_chat_title(chat_id=chat_id)
             yield sse_event(event="close")
 

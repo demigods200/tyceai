@@ -1,16 +1,26 @@
+import { useMemo } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
 import useWorkspace from "@/hooks/use-workspace"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import ReactMarkdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMarkdown>) {
   const { openTab } = useWorkspace()
   const setNodeHighlights = useEditorStore(({ setNodeHighlights }) => setNodeHighlights)
 
-  const parseTyceUrl = (href: string): { id: string; nodeIds: string[] } => {
+  // Hide incomplete tyce:// links while streaming (links that haven't closed with ")")
+  const processedChildren = useMemo(() => {
+    if (typeof props.children !== "string") return props.children
+    // Remove incomplete tyce://doc/ links at the end of the string (still being generated)
+    // Matches: [n](tyce://doc/... without closing )
+    return props.children.replace(/\s*\[\d+\]\(tyce:\/\/doc\/[^)]*$/g, "")
+  }, [props.children])
+
+  const parseTyceUrl = (href: string): { id: string; nodeIds: string[]; name: string | null } => {
     const [baseUrl, queryString] = href.split("?")
     const pathParts = baseUrl.split("/")
     const id = pathParts[pathParts.length - 1] // tyce://doc/{id}
@@ -18,8 +28,9 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
     const searchParams = new URLSearchParams(queryString || "")
     const nodeIdsParam = searchParams.get("node_ids")
     const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
+    const name = searchParams.get("name")
 
-    return { id, nodeIds }
+    return { id, nodeIds, name }
   }
 
   const applyHighlights = (documentId: string, nodeIds: string[]) => {
@@ -63,35 +74,49 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
           if (href && href.startsWith("tyce://doc/")) {
-            const { id, nodeIds } = parseTyceUrl(href)
+            const { id, nodeIds, name } = parseTyceUrl(href)
+            const decodedName = name ? decodeURIComponent(name) : undefined
 
-            return (
-              <>
-                {" "}
-                <a
-                  {...aProps}
-                  href={href}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    if (id) {
-                      try {
-                        openTab({ documentId: id, mode: "editor" })
-                        // applyHighlights(id, nodeIds)
-                      } catch (error) {
-                        console.error("Failed to open tab for document:", id, error)
-                      }
-                    } else {
-                      console.error("No document ID found in link:", href)
+            const anchor = (
+              <a
+                {...aProps}
+                href={href}
+                onClick={(e) => {
+                  e.preventDefault()
+                  if (id) {
+                    try {
+                      openTab({ documentId: id, mode: "editor" })
+                      // applyHighlights(id, nodeIds)
+                    } catch (error) {
+                      console.error("Failed to open tab for document:", id, error)
                     }
-                  }}
-                  className={cn(
-                    "inline-flex items-center px-1.5 py-0.5 rounded-md border border-gray-300 bg-gray-100 text-xs font-medium text-gray-800 hover:bg-gray-200 cursor-pointer",
-                    (aProps as any).className,
-                  )}>
-                  {children}
-                </a>
-              </>
+                  } else {
+                    console.error("No document ID found in link:", href)
+                  }
+                }}
+                className={cn(
+                  "inline-flex items-center px-1.5 py-0.5 rounded-md border border-gray-300 bg-gray-100 text-xs font-medium text-gray-800 hover:bg-gray-200 cursor-pointer",
+                  (aProps as any).className,
+                )}>
+                {children}
+              </a>
             )
+
+            if (decodedName) {
+              return (
+                <>
+                  {" "}
+                  <TooltipProvider delayDuration={0}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>{anchor}</TooltipTrigger>
+                      <TooltipContent className="bg-gray-900 text-white border-0 text-xs">{decodedName}</TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </>
+              )
+            }
+
+            return <> {anchor}</>
           }
           if (href && href.startsWith("tyce://mention/")) {
             const { id } = parseTyceUrl(href)
@@ -132,6 +157,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
         },
       }}
       {...props}
+      children={processedChildren}
     />
   )
 }
