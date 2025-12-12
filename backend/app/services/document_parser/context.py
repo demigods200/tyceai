@@ -6,7 +6,7 @@ from logfire import no_auto_trace
 from lxml import etree
 
 from app.models.tiptap.node import BlockStyleAttrs, BulletList, ListItem, OrderedList, Page, TableAttrs, TableCell
-from app.services.document_parser.registry import namespaces, w
+from app.services.document_parser.registry import namespaces
 
 if TYPE_CHECKING:
     from app.services.document_parser.numbering import lvl, numbering
@@ -116,7 +116,7 @@ class DocumentContext:
             level_xml = num_xml.get_level(level)
             if level_xml is not None:
                 num_styles = self._get_list_item_attrs(level_xml)
-                num_styles.merge_with(item.attrs)
+                num_styles.merge_with(item.attrs, ignore_existing_value=False)
                 item.attrs = num_styles
 
         if len(list_node.content) == 1:

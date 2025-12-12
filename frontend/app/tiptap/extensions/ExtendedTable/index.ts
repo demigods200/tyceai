@@ -114,22 +114,22 @@ export const extendedAttrs: Attributes | {} = {
     parseHTML: (element) => element.style.verticalAlign || "top",
   },
   marginTop: {
-    default: 0,
+    default: 4,
     renderHTML: ({ marginTop }) => marginTop && { style: `padding-top: ${marginTop}pt` },
     parseHTML: (element) => element.style.paddingTop && convertCSSUnits(element.style.paddingTop, "pt"),
   },
   marginBottom: {
-    default: 0,
+    default: 4,
     renderHTML: ({ marginBottom }) => marginBottom && { style: `padding-bottom: ${marginBottom}pt` },
     parseHTML: (element) => element.style.paddingBottom && convertCSSUnits(element.style.paddingBottom, "pt"),
   },
   marginLeft: {
-    default: 0,
+    default: 4,
     renderHTML: ({ marginLeft }) => marginLeft && { style: `padding-left: ${marginLeft}pt` },
     parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
   },
   marginRight: {
-    default: 0,
+    default: 4,
     renderHTML: ({ marginRight }) => marginRight && { style: `padding-right: ${marginRight}pt` },
     parseHTML: (element) => element.style.paddingRight && convertCSSUnits(element.style.paddingRight, "pt"),
   },

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import useDocument from "@/hooks/use-document"
+import { useEditorStore } from "@/hooks/use-editor-store"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, uploadDocument } from "@/services/allServices"
 import { useWorkspaceStore } from "@/stores/workspace-store"
@@ -39,6 +40,7 @@ export default function TopMenu() {
   const [showMoveDialog, setShowMoveDialog] = useState(false)
   const { openTab } = useWorkspace()
   const currentTab = useWorkspaceStore((store) => store.currentTab)
+  const setDocumentStatus = useEditorStore((store) => store.setDocumentStatus)
   const setDocumentMeta = useWorkspaceStore((store) => store.setDocumentMeta)
 
   if (!editor) {
@@ -52,13 +54,15 @@ export default function TopMenu() {
 
   return (
     <div className="flex flex-col items-start pt-0 w-full bg-white">
-      {["loading", "error"].includes(documentStatus?.status ?? "") ? (
+      {documentStatus && documentStatus?.status !== "loaded" ? (
         <div
           className="flex items-center justify-center outline-0 absolute inset-0 h-full bg-black/30 z-20 animate-in fade-in fill-mode-both delay-100"
           aria-describedby="">
           <div className="absolute inset-0" />
           <p className="flex gap-2 p-4 justify-center items-centers ring-0 bg-white max-w-max rounded-lg">
-            {documentStatus?.status === "loading" && <IconLoader2 className="animate-spin" />}
+            {["loading", "importing", "exporting"].includes(documentStatus?.status ?? "") && (
+              <IconLoader2 className="animate-spin" />
+            )}
             {documentStatus?.status === "error" && <IconCircleX />}
             {documentStatus?.message}
           </p>
@@ -97,7 +101,10 @@ export default function TopMenu() {
                         if (!blob) {
                           return
                         }
+
+                        setDocumentStatus({ status: "importing", message: `Importing ${blob.name}` })
                         const meta = await uploadDocument(blob, S3Folder.DOCUMENTS)
+                        setDocumentStatus(undefined)
                         openTab({ documentId: meta.id })
                       }}
                     />
@@ -143,16 +150,18 @@ export default function TopMenu() {
                 <MenubarSubTrigger>Download</MenubarSubTrigger>
                 <MenubarSubContent>
                   <MenubarItem
-                    onSelect={() => {
-                      const doc = exportToDocx(editor.state.doc)
+                    onSelect={async () => {
+                      const exportName = fileName.split(".").slice(0, -1).join(".") + ".docx"
+                      setDocumentStatus({ status: "exporting", message: `Exporting ${exportName}` })
+                      const doc = await exportToDocx(editor.state.doc)
+                      setDocumentStatus(undefined)
                       writeDocx(doc, (buffer) => {
                         const blob = new Blob([buffer], {
                           type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                         })
                         const link = document.createElement("a")
                         link.href = window.URL.createObjectURL(blob)
-                        const baseName = fileName.split(".").slice(0, -1).join(".")
-                        link.download = baseName + ".docx"
+                        link.download = exportName
                         link.click()
                       })
                     }}>

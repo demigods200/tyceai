@@ -1,11 +1,14 @@
 import { createColGroup } from "@tiptap/extension-table"
 import { DOMSerializer, Node } from "@tiptap/pm/model"
 import type { IBorderOptions } from "docx"
-import type { DocxSerializerState } from "prosemirror-docx"
+import type { DocxSerializerStateAsync } from "prosemirror-docx"
 
 import { ptToTwips, pxToTwips } from "./utils"
 
-function getBorder(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" | "Right"): IBorderOptions | undefined {
+function getBorder(
+  attrs: Record<string, any>,
+  side: "Top" | "Bottom" | "Left" | "Right" | "InsideH" | "InsideV",
+): IBorderOptions | undefined {
   const size = attrs[`border${side}`]?.width
   const style = attrs[`border${side}`]?.style
   const color = attrs[`border${side}`]?.color
@@ -29,13 +32,13 @@ function getMargin(attrs: Record<string, any>, side: "Top" | "Bottom" | "Left" |
   return ptToTwips(margin)
 }
 
-export function table(state: DocxSerializerState, node: Node, _parent: Node, _index: number) {
+export async function table(state: DocxSerializerStateAsync, node: Node, _parent: Node, _index: number) {
   const dom = DOMSerializer.renderSpec(document, createColGroup(node, 25).colgroup)
   const columnWidths = Array.from((dom.dom as HTMLElement).children).map((child) =>
     pxToTwips(parseInt((child as HTMLElement).style.width)),
   )
 
-  state.table(node, {
+  await state.table(node, {
     getCellOptions(cell) {
       const color = cell.attrs.color || undefined
       const fill = cell.attrs.background || undefined
@@ -62,11 +65,26 @@ export function table(state: DocxSerializerState, node: Node, _parent: Node, _in
         },
       }
     },
+    getRowOptions(row) {
+      return {
+        height: {
+          rule: "atLeast",
+          value: pxToTwips(row.attrs.height),
+        },
+      }
+    },
     tableOptions: {
       columnWidths,
-      borders: { insideHorizontal: undefined, insideVertical: undefined },
+      borders: {
+        top: getBorder(node.attrs, "Top"),
+        bottom: getBorder(node.attrs, "Bottom"),
+        left: getBorder(node.attrs, "Left"),
+        right: getBorder(node.attrs, "Right"),
+        insideHorizontal: getBorder(node.attrs, "InsideH"),
+        insideVertical: getBorder(node.attrs, "InsideV"),
+      },
       indent: { size: ptToTwips(node.attrs.leftIndent), type: "dxa" },
-      width: { size: columnWidths.reduce((acc, x) => acc + x, 0) },
+      width: { size: 0, type: "auto" },
     },
   })
 }

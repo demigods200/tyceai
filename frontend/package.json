@@ -99,7 +99,7 @@
     "p-limit": "^7.1.1",
     "posthog-js": "^1.246.0",
     "posthog-node": "^4.17.2",
-    "prosemirror-docx": "^0.2.0",
+    "prosemirror-docx": "^0.6.1",
     "prosemirror-search": "^1.1.0",
     "react": "^19.1.0",
     "react-color": "^2.19.3",
