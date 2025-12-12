@@ -121,7 +121,6 @@ class body(WordNSElement):
                         level = child.properties.list.level
                     else:
                         list_attr = context.get_style(child.properties.style).get("list")
-                        logger.warning(f"{list_attr=}")
                         if list_attr:
                             num_id = list_attr["num_id"]
                             level = list_attr["lvl"]
@@ -178,7 +177,6 @@ class p(WordNSElement):
 
         if self.properties is not None:
             list_attr = context.get_style(self.properties.style).get("list")
-            logger.warning(f"{self.properties.style} {list_attr=}")
             if self.properties.list is not None or list_attr:
                 paragraph = Paragraph(content=node.content, attrs=attrs)
                 list_attrs = ListItem.Attrs.from_(attrs, absoluteLeftIndent=attrs.leftIndent)

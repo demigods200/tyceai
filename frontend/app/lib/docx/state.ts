@@ -1,7 +1,7 @@
 import { TextRun, type IRunOptions } from "docx"
-import { DocxSerializerState } from "prosemirror-docx"
+import { DocxSerializerStateAsync } from "prosemirror-docx"
 
-export class ExtendedDocxSerializerState extends DocxSerializerState {
+export class ExtendedDocxSerializerState extends DocxSerializerStateAsync {
   text(text: string | null | undefined, opts?: IRunOptions) {
     if (!text) return
     this.nextRunOpts = { ...this.nextParentParagraphOpts?.run, ...this.nextRunOpts }
