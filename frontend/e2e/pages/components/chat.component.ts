@@ -153,6 +153,6 @@ export class ChatComponent {
   }
 
   async applyEdits() {
-    await this.applyEditsButton.click()
+    await this.applyEditsButton.last().click()
   }
 }

@@ -140,4 +140,149 @@ test.describe("AI Chat - Generate", () => {
     await editorPage.verifyEditorContains("1.1. Provide a brief overview of your company")
     await editorPage.verifyEditorContains("2.1. Describe your understanding of the project goals")
   })
+
+  test("Multiple sequential edits with auto-apply ON", async ({
+    homePage,
+    documentsPage,
+    workspacePage,
+    editorPage,
+  }) => {
+    // Upload and prepare GHG RFP document
+    const rfpDocument = "GHG_Assessment_RFP Questionnaire.docx"
+    const testFilePath = path.join(__dirname, `../../data/test-files/${rfpDocument}`)
+
+    await documentsPage.navigate()
+    await documentsPage.uploadFile(testFilePath)
+    await documentsPage.closeUploadNotification()
+
+    const uploadedDocName = rfpDocument.replace(".docx", ".tc")
+    await documentsPage.waitForNewlyUploadedFile(uploadedDocName)
+
+    const uniqueDocName = await documentsPage.renameFileWithUniqueSuffix(uploadedDocName)
+    uploadedDocuments.push(uniqueDocName)
+
+    // Setup workspace
+    await homePage.sidebar.openNewChat()
+    await workspacePage.waitForWorkspaceLoad()
+    await workspacePage.selectBothMode()
+
+    await workspacePage.chat.addDocumentToChat(uniqueDocName)
+    await workspacePage.chat.openAttachedDocument(uniqueDocName)
+    await editorPage.verifyEditorContains("Greenhouse Gas")
+
+    // Enable Generate mode and auto-apply
+    await workspacePage.chat.clickGenerate()
+    await workspacePage.chat.toggleAutoApply(true)
+
+    // First edit: Add content to Section 4 - Proposal Requirements
+    await workspacePage.chat.sendMessage("Add sample content to Section 4: Proposal Requirements")
+    const contentAfterFirstEdit = await editorPage.getEditorContent()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
+    await editorPage.acceptAllSuggestions()
+
+    // Verify first edit applied
+    await editorPage.verifyEditorContains(/firm overview|experience|methodology|work plan/i)
+    await editorPage.verifyContentIncreased(contentAfterFirstEdit!)
+
+    // Second edit: Add content to Section 3 - Scope of Work
+    await workspacePage.chat.sendMessage("Add details to Section 3.1: GHG Inventory Development")
+    const contentAfterSecondEdit = await editorPage.getEditorContent()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
+    await editorPage.acceptAllSuggestions()
+
+    // Verify second edit applied
+    await editorPage.verifyEditorContains(/emission sources|data collection|scope 1|scope 2/i)
+    await editorPage.verifyContentIncreased(contentAfterSecondEdit!)
+
+    // Third edit: Add timeline details to Section 6
+    await workspacePage.chat.sendMessage("Fill in sample dates for Section 6: Timeline table")
+    const contentAfterThirdEdit = await editorPage.getEditorContent()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
+    await editorPage.acceptAllSuggestions()
+
+    // Verify third edit applied
+    await editorPage.verifyEditorContains(/2024|2025|kickoff|deadline/i)
+    await editorPage.verifyContentIncreased(contentAfterThirdEdit!)
+
+    // Verify all original content preserved
+    await editorPage.verifyEditorContains("Greenhouse Gas")
+    await editorPage.verifyEditorContains("Proposal Requirements")
+  })
+
+  test("Multiple sequential edits with auto-apply OFF", async ({
+    homePage,
+    documentsPage,
+    workspacePage,
+    editorPage,
+  }) => {
+    // Upload and prepare Climate RFP document
+    const rfpDocument = "Climate_Adaptation__RFP Questionnaire.docx"
+    const testFilePath = path.join(__dirname, `../../data/test-files/${rfpDocument}`)
+
+    await documentsPage.navigate()
+    await documentsPage.uploadFile(testFilePath)
+    await documentsPage.closeUploadNotification()
+
+    const uploadedDocName = rfpDocument.replace(".docx", ".tc")
+    await documentsPage.waitForNewlyUploadedFile(uploadedDocName)
+
+    const uniqueDocName = await documentsPage.renameFileWithUniqueSuffix(uploadedDocName)
+    uploadedDocuments.push(uniqueDocName)
+
+    // Setup workspace
+    await homePage.sidebar.openNewChat()
+    await workspacePage.waitForWorkspaceLoad()
+    await workspacePage.selectBothMode()
+
+    await workspacePage.chat.addDocumentToChat(uniqueDocName)
+    await workspacePage.chat.openAttachedDocument(uniqueDocName)
+    await editorPage.verifyEditorContains("Climate Change Adaptation Plan")
+
+    // Enable Generate mode with auto-apply OFF
+    await workspacePage.chat.clickGenerate()
+    await workspacePage.chat.toggleAutoApply(false)
+
+    // First edit: Add answers to Section 1 - Firm Overview
+    await workspacePage.chat.sendMessage("Add sample answers to Section 1: Firm Overview and Experience")
+    const contentAfterFirstEdit = await editorPage.getEditorContent()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
+    await workspacePage.chat.applyEdits()
+    await editorPage.acceptAllSuggestions()
+
+    // Verify first edit applied
+    await editorPage.verifyEditorContains(/climate science|urban planning|climate risk/i)
+    await editorPage.verifyContentIncreased(contentAfterFirstEdit!)
+
+    // Second edit: Add answers to Section 2 - Project Understanding
+    await workspacePage.chat.sendMessage("Add answers to Section 2: Project Understanding")
+    const contentAfterSecondEdit = await editorPage.getEditorContent()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
+    await workspacePage.chat.applyEdits()
+    await editorPage.acceptAllSuggestions()
+
+    // Verify second edit applied
+    await editorPage.verifyEditorContains(/climate risks|vulnerabilities|stakeholders/i)
+    await editorPage.verifyContentIncreased(contentAfterSecondEdit!)
+
+    // Third edit: Add answers to Section 3 - Methodological Approach
+    await workspacePage.chat.sendMessage("Add answers to Section 3: Methodological Approach")
+    const contentAfterThirdEdit = await editorPage.getEditorContent()
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
+    await workspacePage.chat.applyEdits()
+    await editorPage.acceptAllSuggestions()
+
+    // Verify third edit applied
+    await editorPage.verifyEditorContains(/RCP 4.5|RCP 8.5|CMIP6|vulnerability assessment/i)
+    await editorPage.verifyContentIncreased(contentAfterThirdEdit!)
+
+    // Verify all original content preserved
+    await editorPage.verifyEditorContains("Climate Change Adaptation Plan")
+    await editorPage.verifyEditorContains("Firm Overview and Experience")
+  })
 })
