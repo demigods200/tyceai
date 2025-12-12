@@ -50,10 +50,10 @@ test.describe("Document Management", () => {
     // Navigate to Documents page
     await documentsPage.navigate()
 
-    // Upload a pdf file
+    // Upload multiple files
     await documentsPage.uploadMultiFiles(supportedDocumentsPaths)
 
-    // Verify supported files are uploaded successfully
+    // Verify (supported) multiple files are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(supportedDocuments.length)
     await documentsPage.verifyDocumentsExists(supportedDocuments)
 
