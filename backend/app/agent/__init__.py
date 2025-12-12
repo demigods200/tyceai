@@ -85,6 +85,26 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - This tool can be triggered when user is asking to "Search" or "Find" documents.
             - This tool will return the most relevant documents based on the given user's query.
             - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
+
+            ## After Search Results are Returned
+            - Use documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question. Note that pdf documents are passed as images and extracted text.
+            - Use all the markdown formatting capabilities to make the response joy to read and easy to understand. If the response is too big try to make it readable by using lists, bullet points or tables whenever possible.
+            - If the search results are empty or unhelpful, answer the query as well as you can with existing knowledge.
+            - DO NOT use any HTML in your response!
+
+            ## Tyce Citations (Required)
+            - When generating a response from search results, you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
+            - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
+            - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
+            - Use link format ` [n](tyce://doc/<document_id>?name=<url_encoded_name>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
+            - Never output just `[n]`, it must be the incrementing index/number like `[1]` or `[9]` that corresponds to the `document_index` of the source document.
+            - The inline citation should appear at the end of the sentence or paragraph where the fact/statement/excerpt was generated.
+
+            <citation_example>
+            The agreement incorporates the SOW and attached terms [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c?name=Master%20Agreement.pdf) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a?name=Terms%20and%20Conditions.docx).
+
+            SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1?name=SOW%20Document%20-%20Signed.pdf).
+            </citation_example>
         </search_tool>
 
         <edit_document_tool>
