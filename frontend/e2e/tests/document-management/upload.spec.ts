@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename)
 const uploadedDocuments: string[] = []
 const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/ask-about-document")
 const supportedDocumentsPaths = await getFilesPathInDirectory(supportedDocumentsDir)
-const supportedDocuments = (await getFilesInDirectory(supportedDocumentsDir)).filter((item) => !item.includes(".DS"))
+const supportedDocuments = await getFilesInDirectory(supportedDocumentsDir)
 
 test.describe("Document Management", () => {
   test.beforeEach(async ({ homePage }) => {
