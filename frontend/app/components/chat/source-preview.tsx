@@ -9,12 +9,12 @@ import FileTypeIcon from "../icons/file-type-icon"
 import { Button } from "../ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog"
 
-type KnowledgeBaseDocument = {
-  file_path: string
-  id: string
-  score: number
-  file_name: string
-  // content: string  // content is not provided to reduce context length of conversation!
+type SearchedDocument = {
+  document_index: number
+  name: string
+  document_id: string
+  summary: string
+  chunks: string[]
 }
 
 export default function SourcePreview({ children }: { children: React.ReactNode }) {
@@ -37,8 +37,8 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     try {
       const parsed = JSON.parse(children)
 
-      if (parsed && typeof parsed === "object" && Array.isArray(parsed.documents)) {
-        return parsed.documents as KnowledgeBaseDocument[]
+      if (parsed && typeof parsed === "object" && Array.isArray(parsed.searched_documents)) {
+        return parsed.searched_documents as SearchedDocument[]
       }
 
       return []
@@ -48,28 +48,28 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     }
   }, [children])
 
-  const handleAddSource = (document: KnowledgeBaseDocument) => {
-    if (document.file_name && document.id) {
+  const handleAddSource = (document: SearchedDocument) => {
+    if (document.name && document.document_id) {
       addAttachment({
-        documentId: document.id,
-        name: document.file_name,
-        virtual_path: document.file_path,
+        documentId: document.document_id,
+        name: document.name,
+        virtual_path: document.name,
         status: "completed",
       })
     } else {
-      console.error("SourcePreview: Could not add source with invalid file_name or id:", document)
+      console.error("SourcePreview: Could not add source with invalid name or document_id:", document)
     }
   }
-  const handleOpen = (document: KnowledgeBaseDocument) => {
-    if (document.file_name.endsWith(".docx")) {
-      openDocxFile({ documentId: document.id, filePath: document.file_path })
+  const handleOpen = (document: SearchedDocument) => {
+    if (document.name.endsWith(".docx")) {
+      openDocxFile({ documentId: document.document_id, filePath: document.name })
     } else {
-      openTab({ documentId: document.id, mode: "both" })
+      openTab({ documentId: document.document_id, mode: "both" })
     }
   }
 
-  const handleDownload = (document: KnowledgeBaseDocument) => {
-    download([document.id])
+  const handleDownload = (document: SearchedDocument) => {
+    download([document.document_id])
   }
 
   return (
@@ -88,12 +88,12 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
           {sources.length > 0 ? (
             sources.map((document, index) => (
               <div
-                key={document.id || index}
+                key={document.document_id || index}
                 className="flex items-center justify-between gap-3 rounded-md bg-white border border-gray-200 px-3 py-5 hover:bg-gray-50 m-2">
                 <div className="flex items-center gap-3 overflow-hidden">
-                  <FileTypeIcon name={document.file_name} className="h-5 w-5 text-gray-500 flex-shrink-0" />
-                  <span className="text-sm text-gray-700 truncate" title={document.file_name}>
-                    {document.file_name}
+                  <FileTypeIcon name={document.name} className="h-5 w-5 text-gray-500 flex-shrink-0" />
+                  <span className="text-sm text-gray-700 truncate" title={document.name}>
+                    {document.name}
                   </span>
                 </div>
                 <div className="flex items-center gap-1 flex-shrink-0">
@@ -101,7 +101,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                     variant="ghost"
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
-                    aria-label={`Add source ${document.file_name}`}
+                    aria-label={`Add source ${document.name}`}
                     onClick={() => handleAddSource(document)}>
                     <IconPlus className="h-4 w-4" />
                     <span>Add to chat</span>
@@ -111,8 +111,8 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
                     onClick={() => handleOpen(document)}
-                    aria-label={`Open ${document.file_name}`}>
-                    {isOpening && docxDocumentId === document.id ? (
+                    aria-label={`Open ${document.name}`}>
+                    {isOpening && docxDocumentId === document.document_id ? (
                       <IconLoader2 className="animate-spin size-4" />
                     ) : (
                       <IconFile className="size-4" />
@@ -124,9 +124,9 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
                     size="sm"
                     className="h-7 px-2 gap-1 hover:bg-gray-300"
                     onClick={() => handleDownload(document)}
-                    disabled={isDownloading && variables?.includes(document.id)}
-                    aria-label={`Download source ${document.file_name}`}>
-                    {isDownloading && variables?.includes(document.id) ? (
+                    disabled={isDownloading && variables?.includes(document.document_id)}
+                    aria-label={`Download source ${document.name}`}>
+                    {isDownloading && variables?.includes(document.document_id) ? (
                       <IconLoader2 className="animate-spin size-4" />
                     ) : (
                       <IconDownload className="size-4" />

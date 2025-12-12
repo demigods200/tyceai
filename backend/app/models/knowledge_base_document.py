@@ -29,6 +29,22 @@ class SearchKnowledgeBaseResponse(BaseModel):
     documents: list[KnowledgeBaseDocumentResponse]
 
 
+class SearchedDocument(BaseModel):
+    """A document from search results with the schema that lives in context window of AI Agent."""
+
+    document_index: int
+    name: str
+    document_id: str
+    summary: str
+    chunks: list[str]
+
+
+class SearchedDocumentsResult(BaseModel):
+    """Search results formatted for the AI agent, matches <searched_documents> in system prompt."""
+
+    searched_documents: list[SearchedDocument]
+
+
 class RankedDocuments(BaseModel):
     final_document_ids: list[str] = Field(
         ...,
