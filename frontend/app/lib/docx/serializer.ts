@@ -143,13 +143,6 @@ const nodeSerializer: NodeSerializerAsync = {
   async page(state, node) {
     await state.renderContent(node)
   },
-  async promptField(state, node) {
-    state.text(`[${node.attrs.field}]`)
-    await state.renderContent(node)
-  },
-  async signature(state, node) {
-    await state.renderContent(node)
-  },
   orderedList: handleList,
   bulletList: handleList,
   async listItem(state, node, parent, index) {
@@ -166,9 +159,6 @@ const nodeSerializer: NodeSerializerAsync = {
   },
   horizontalRule: defaultAsyncNodes.horizontal_rule,
   table,
-  async AIEdit(_state, _node) {
-    // do not serialize ai edit
-  },
   async tab(state) {
     state.current.push(new Tab())
   },
