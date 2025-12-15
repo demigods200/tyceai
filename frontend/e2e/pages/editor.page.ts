@@ -63,6 +63,11 @@ export class EditorPage {
     await expect(this.currentTab.filter({ hasText: expectedTabName + ".tc" })).toBeVisible()
   }
 
+  async verifyCurrentTabContains(text: string | RegExp) {
+    await this.waitForPageLoad()
+    await expect(this.currentTab).toContainText(text)
+  }
+
   async acceptAllSuggestions() {
     await this.page.waitForTimeout(2000) // Give time for suggestions to appear
     await this.acceptAllButton.click()
