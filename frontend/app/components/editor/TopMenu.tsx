@@ -248,7 +248,32 @@ export default function TopMenu() {
               <MenubarSub>
                 <MenubarSubTrigger>Table</MenubarSubTrigger>
                 <MenubarSubContent className="rounded-md">
-                  <TableGrid onSelect={(rows, cols) => editor?.chain().focus().insertTable({ rows, cols }).run()} />
+                  <TableGrid
+                    onSelect={(rows, cols) =>
+                      editor
+                        ?.chain()
+                        .focus()
+                        .insertTable({ rows, cols })
+                        .command(({ state, tr }) => {
+                          // set default borders when creating new table
+                          const { $anchor } = state.selection
+                          const borders = [
+                            "borderTop",
+                            "borderBottom",
+                            "borderLeft",
+                            "borderRight",
+                            "borderInsideH",
+                            "borderInsideV",
+                          ]
+                          const pos = $anchor.before($anchor.depth - 3)
+                          for (const border of borders) {
+                            tr.setNodeAttribute(pos, border, { width: 1, style: "solid", color: "#000000" })
+                          }
+                          return true
+                        })
+                        .run()
+                    }
+                  />
                 </MenubarSubContent>
               </MenubarSub>
               <MenubarItem onSelect={() => editor.chain().focus().setHorizontalRule().run()}>

@@ -116,6 +116,7 @@ class KnowledgeBaseService:
             virtual_path = str(Path(folder_path) / actual_filename)
             fixed_document_id = document_id or str(uuid4())
             s3_key = self.get_document_s3_key(fixed_document_id, virtual_path)
+            file_size = len(file_content)
 
             # 1. Upload to S3 BEFORE touching the DB to avoid holding a DB connection
             try:
@@ -141,6 +142,7 @@ class KnowledgeBaseService:
                         user_id=user_id,
                         virtual_path=virtual_path,
                         original_file_key=original_file_key,
+                        file_size=file_size,
                     )
                     # Ensure returned key matches what we uploaded
                     document.key = s3_key
@@ -215,6 +217,14 @@ class KnowledgeBaseService:
         s3_key = self.get_document_s3_key(document_id, filename)
         original_file_key: str | None = None
 
+        # Get file size from S3 object
+        file_size: int | None = None
+        try:
+            s3_object = bucket.Object(s3_key)
+            file_size = s3_object.content_length
+        except Exception as e:
+            logger.warning(f"Could not get file size from S3 for {s3_key}: {e}")
+
         # If a DOCX file is uploaded, convert it to Tyce (.tc) format
         try:
             if Path(filename).suffix.lower() == ".docx":
@@ -232,6 +242,7 @@ class KnowledgeBaseService:
 
                 s3_key = self.get_document_s3_key(document_id, filename)
                 _ = bucket.put_object(Key=s3_key, Body=file_content)
+                file_size = len(file_content)  # Update file_size to reflect the converted .tc file
 
         except Exception as conversion_error:
             logger.error(
@@ -250,6 +261,7 @@ class KnowledgeBaseService:
                     user_id=user_id,
                     virtual_path=virtual_path,
                     original_file_key=original_file_key,
+                    file_size=file_size,
                 )
                 logger.info(f"Created document from S3: {document_id}, {virtual_path}")
                 # Ensure returned key matches what we uploaded
@@ -291,58 +303,37 @@ class KnowledgeBaseService:
     async def _save_document(
         self,
         session: AsyncSession,
-        document_id: str | None,
+        document_id: str,
         user_id: UUID,
         virtual_path: str,
         original_file_key: str | None = None,
+        file_size: int | None = None,
     ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
-        if document_id:
-            s3_key = self.get_document_s3_key(document_id, virtual_path)
-            document_stmt = insert(KnowledgeBaseDocumentNew).values(
-                id=document_id,  # Explicitly set the ID
-                user_id=user_id,
-                virtual_path=virtual_path,
-                s3_key=s3_key,
-                original_file_key=original_file_key,
+        s3_key = self.get_document_s3_key(document_id, virtual_path)
+        document_stmt = insert(KnowledgeBaseDocumentNew).values(
+            id=document_id,
+            user_id=user_id,
+            virtual_path=virtual_path,
+            s3_key=s3_key,
+            original_file_key=original_file_key,
+            ingestion_status=IngestionStatus.pending,
+            file_size=file_size,
+        )
+
+        document_stmt = document_stmt.on_conflict_do_update(
+            index_elements=[KnowledgeBaseDocumentNew.id],
+            set_=dict(
+                s3_key=document_stmt.excluded.s3_key,
+                virtual_path=document_stmt.excluded.virtual_path,
                 ingestion_status=IngestionStatus.pending,
-            )
+                updated_at=datetime.now(),
+                file_size=document_stmt.excluded.file_size,
+            ),
+        ).returning(KnowledgeBaseDocumentNew.id)
 
-            document_stmt = document_stmt.on_conflict_do_update(
-                index_elements=[KnowledgeBaseDocumentNew.id],  # Conflict on primary key
-                set_=dict(
-                    s3_key=document_stmt.excluded.s3_key,
-                    virtual_path=document_stmt.excluded.virtual_path,
-                    ingestion_status=IngestionStatus.pending,
-                    updated_at=datetime.now(),
-                ),
-            ).returning(KnowledgeBaseDocumentNew.id)
-
-            result = await session.execute(document_stmt)
-            created_document_id = result.scalar()
-        else:
-            # For new documents, first insert to get auto-generated ID
-            document_stmt = (
-                insert(KnowledgeBaseDocumentNew)
-                .values(
-                    user_id=user_id,
-                    virtual_path=virtual_path,
-                    s3_key=None,  # Temporary empty value
-                    ingestion_status=IngestionStatus.pending,
-                )
-                .returning(KnowledgeBaseDocumentNew.id)
-            )
-
-            result = await session.execute(document_stmt)
-            created_document_id = result.scalar()
-
-            # Update the record with the actual S3 key
-            s3_key = self.get_document_s3_key(created_document_id, virtual_path)
-            _ = await session.execute(
-                update(KnowledgeBaseDocumentNew)
-                .where(KnowledgeBaseDocumentNew.id == created_document_id)
-                .values(s3_key=s3_key)
-            )
+        result = await session.execute(document_stmt)
+        created_document_id = result.scalar()
 
         if not created_document_id:
             raise HTTPException(status_code=500, detail="Failed to save document metadata")
@@ -1013,7 +1004,7 @@ class KnowledgeBaseService:
                     id=str(doc.id),
                     name=file_name,
                     path=doc.virtual_path,
-                    size=0,  # We don't store file size in the database
+                    size=doc.file_size,
                     isFolder=doc.is_folder,
                     ingestionStatus=doc.ingestion_status.value if doc.ingestion_status else None,
                     createdAt=doc.created_at,
@@ -1071,7 +1062,7 @@ class KnowledgeBaseService:
                     name=item_name,
                     path=doc.virtual_path,
                     id=str(doc.id),
-                    size=0,  # We don't store file size in the database
+                    size=doc.file_size,
                     isFolder=doc.is_folder,
                     ingestionStatus=doc.ingestion_status.value if doc.ingestion_status else None,
                     createdAt=doc.created_at,

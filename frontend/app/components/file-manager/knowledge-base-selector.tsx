@@ -238,7 +238,12 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                           <FileTypeIcon name={file.name} />
                         )}
                       </Button>
-                      <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="text-[#333333] truncate max-w-[100cqi]">{file.name}</span>
+                        </TooltipTrigger>
+                        <TooltipContent>{file.name}</TooltipContent>
+                      </Tooltip>
                     </div>
 
                     <div className="pl-1 text-[#08091B]">
@@ -263,7 +268,7 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                           <TooltipTrigger asChild>
                             <IconAlertCircle />
                           </TooltipTrigger>
-                          <TooltipContent>Failed to index file</TooltipContent>
+                          <TooltipContent>Failed to index file for Search</TooltipContent>
                         </Tooltip>
                       ) : (
                         <span className="size-5 px-2.5" />

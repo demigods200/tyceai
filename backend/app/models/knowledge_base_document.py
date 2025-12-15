@@ -137,7 +137,7 @@ class FileResponse(BaseModel):
     id: str  # UUID str for files and folders
     name: str
     path: str
-    size: int
+    size: int | None  # None for folders or files without size data
     isFolder: bool
     ingestionStatus: Literal["pending", "ingesting", "failed", "success"] | None  # None for folders
     createdAt: datetime | None  # ISO string or None for folders, this is last updated date actually

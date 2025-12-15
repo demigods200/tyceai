@@ -27,7 +27,7 @@ test.describe("Tabs", () => {
 
   test("Import DOCX", async ({ homePage, editorPage }) => {
     const testFileName = "Test_doc"
-    const testFilePath = path.join(__dirname, "../../data/test-files/Test_doc.docx")
+    const testFilePath = path.join(__dirname, "../../data/test-files/ask-about-document/Test_doc.docx")
 
     await homePage.createNewDocument()
     createdDocuments.push("New Document.tc")
