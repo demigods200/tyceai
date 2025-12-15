@@ -180,7 +180,6 @@ export async function uploadDocument(
           document_id,
           path,
           filename: file.name,
-          file_size: file.size,
           content_type: contentType,
           create_folders: createFolders,
           destination,

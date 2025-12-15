@@ -27,12 +27,13 @@ export const validateFiles = (files: File[] | FileList, folder: string) => {
   }
 }
 
-export function formatFileSize(bytes: number) {
+export function formatFileSize(bytes: number | null | undefined) {
+  if (bytes == null || isNaN(bytes)) return "—"
   if (bytes === 0) return "0 Bytes"
   const k = 1024
   const sizes = ["Bytes", "KB", "MB", "GB"]
   const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i]
+  return Math.round(bytes / Math.pow(k, i)) + " " + sizes[i]
 }
 
 export function stripTrailingSlash(path: string): string {

@@ -27,7 +27,7 @@ import { useDropzone } from "react-dropzone"
 import { useNavigate, useSearchParams } from "react-router"
 
 import dayjs from "@/lib/dayjs"
-import { stripTrailingSlash } from "@/lib/fileUtils"
+import { formatFileSize, stripTrailingSlash } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
 import FileTypeIcon from "../icons/file-type-icon"
@@ -207,7 +207,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
           )}
 
           {/* Table Header */}
-          <div className="grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
+          <div className="grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
             <Button
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
@@ -223,9 +223,10 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
               onClick={() => {
                 setSort((old) => ({ updateDate: old.updateDate === "desc" ? "asc" : "desc" }))
               }}>
-              Last Updated
+              Last updated
               {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
             </Button>
+            <div className="text-[#4f4f4f] text-sm font-medium">File size</div>
             <div className="w-10"></div>
           </div>
 
@@ -234,7 +235,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
               Array.from({ length: 5 })
                 .fill(null)
                 .map((_, idx) => (
-                  <div key={idx} className={cn("grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2")}>
+                  <div key={idx} className={cn("grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2")}>
                     <div className="place-items-center flex align-center gap-6">
                       <Button
                         size="icon"
@@ -247,6 +248,9 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                     </div>
                     <div className="text-[#828282]">
                       <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
+                    </div>
+                    <div className="text-[#828282]">
+                      <Skeleton className="h-5 w-16 bg-neutral-300 select-none" />
                     </div>
                     <div>
                       <Button variant="ghost" size="icon" className="text-[#828282] size-5">
@@ -311,7 +315,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                     }}
                     aria-description={file.name}
                     className={cn(
-                      "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
+                      "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-[border-radius]",
                       isSelected ? "bg-primary/10" : "hover:bg-[#f2f2f2] data-[state=open]:bg-[#f2f2f2]",
                       isSelected && isPrevSelected && "rounded-t-none",
                       isSelected && isNextSelected && "rounded-b-none",
@@ -392,6 +396,8 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                         <TooltipContent>{dayjs(file.uploadDate).tz(dayjs.tz.guess()).format("lll")}</TooltipContent>
                       </Tooltip>
                     </div>
+
+                    <div className="text-[#08091B]">{formatFileSize(file.size)}</div>
 
                     <div className="flex gap-2 items-center">
                       {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
