@@ -140,7 +140,10 @@ const Indentation = Extension.create({
             parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
-                return {}
+                return {
+                  // Microsoft word does this investigate why and how to handle it
+                  // style: `padding-left: ${cmToPoints(1.25)}pt`,
+                }
               }
 
               return {

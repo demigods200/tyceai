@@ -1,6 +1,6 @@
 import { getSchema } from "@tiptap/core"
 import { Node } from "@tiptap/pm/model"
-import { Document, ImageRun, SectionType, Tab, TextRun, type IParagraphOptions, type IRunOptions } from "docx"
+import { Document, SectionType, Tab, TextRun, type IParagraphOptions, type IRunOptions } from "docx"
 import {
   defaultAsyncNodes,
   defaultMarks,
@@ -16,27 +16,22 @@ import { ExtendedDocxSerializerState } from "./state"
 import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./styles/heading"
 import { createNumbering } from "./styles/numbering"
 import { table } from "./table"
+import Unit from "./unit"
 import { cmToTwips, ptToTwips } from "./utils"
 
 function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
-  let firstLineIndent = node.attrs.absoluteFirstLineIndent ?? node.attrs.firstLineIndent ?? undefined
-  const leftIndent = node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent ?? undefined
-  const rightIndent = node.attrs.rightIndent ?? undefined
+  let firstLineIndent = new Unit(node.attrs.firstLineIndent)
+  let leftIndent = new Unit(node.attrs.absoluteLeftIndent ?? node.attrs.leftIndent)
+  let rightIndent = new Unit(node.attrs.rightIndent)
   const textAlign = node.attrs.textAlign === "justify" ? "both" : node.attrs.textAlign || undefined
   const fontSize: number =
     node.attrs.fontSize || (defaultOptions.run?.size && (defaultOptions.run.size as number) / 2) || 12
   let { lineSpacing, beforeSpacing, afterSpacing } = node.attrs
 
-  if (node.type.name === "listItem" && firstLineIndent) {
-    firstLineIndent -= leftIndent
-  }
-
-  if (Number.isNaN(fontSize * 2)) {
-    console.error("Found NaN in fontSize: ", fontSize)
-  }
-
   if (parent?.type.name === "listItem") {
     ;({ lineSpacing, beforeSpacing, afterSpacing } = parent.attrs)
+    leftIndent = new Unit(parent.attrs.absoluteLeftIndent)
+    firstLineIndent = new Unit(parent.attrs.firstLineIndent)
   }
 
   return {
@@ -53,17 +48,13 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
       after: (afterSpacing ? ptToTwips(afterSpacing) : undefined) ?? defaultOptions.spacing?.after,
     },
     indent: {
-      left: (leftIndent && ptToTwips(leftIndent)) ?? defaultOptions.indent?.left,
-      right: (rightIndent && ptToTwips(rightIndent)) ?? defaultOptions.indent?.right,
-      firstLine: defaultOptions.indent?.firstLine,
-      hanging: defaultOptions.indent?.hanging,
-      ...(firstLineIndent &&
-        !defaultOptions.indent?.firstLine &&
-        !defaultOptions.indent?.hanging &&
-        (firstLineIndent > 0
-          ? { firstLine: ptToTwips(firstLineIndent) }
+      left: leftIndent.isValid ? leftIndent.twips : defaultOptions.indent?.left,
+      right: rightIndent.isValid ? rightIndent.twips : defaultOptions.indent?.right,
+      ...(firstLineIndent.isValid &&
+        (firstLineIndent.twips < 0
+          ? { firstLine: firstLineIndent.twips }
           : {
-              hanging: Math.abs(ptToTwips(firstLineIndent)),
+              hanging: Math.abs(firstLineIndent.twips),
             })),
     },
   }
@@ -79,7 +70,12 @@ async function handleList(state: DocxSerializerStateAsync, node: Node, _parent: 
   if (!state.currentNumbering) {
     state.currentNumbering = { reference: node.attrs.id, level: 0 }
   } else {
-    const { reference, level } = state.currentNumbering
+    let { reference, level } = state.currentNumbering
+    const newRef = state.numbering.find((num) => num.reference === node.attrs.id)
+    if (newRef) {
+      reference = newRef.reference
+      // level = 0
+    }
     state.currentNumbering = { reference, level: level + 1 }
   }
   await state.renderContent(node)

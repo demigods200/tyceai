@@ -54,18 +54,9 @@ const typeToStyleMap: Record<string, IRunStylePropertiesOptions> = {
 }
 
 export function createNumbering(doc: Node): INumberingOptions {
-  let parentList: Node | undefined
   const config: Writeable<INumberingOptions>["config"] = []
 
   doc.descendants((node, pos) => {
-    if (doc.resolve(pos).depth === 1) {
-      parentList = undefined
-    }
-
-    if (node?.type.name == "tableCell") {
-      parentList = undefined
-    }
-
     if (node.type.name == "orderedList" || node.type.name === "bulletList") {
       const start = node.attrs.start
       let runStyle = typeToStyleMap[node.attrs.type]
@@ -80,7 +71,6 @@ export function createNumbering(doc: Node): INumberingOptions {
         if (node.type.name === "orderedList") {
           format = LevelFormat.DECIMAL
           text = typeToTextMap.decimal
-          runStyle = typeToStyleMap.decimal
         } else {
           format = LevelFormat.BULLET
           text = typeToTextMap.disc
@@ -88,14 +78,45 @@ export function createNumbering(doc: Node): INumberingOptions {
         }
       }
 
-      if (!parentList) {
-        config.push({ levels: [], reference: node.attrs.id })
+      if (node.type.name === "orderedList") {
+        const paraAttr = node.child(0).children[0].attrs ?? {}
+        const span = node.child(0)?.children[0]?.children[0]?.marks.find((mark) => mark.type.name === "textStyle")
+        const spanAttr = span?.attrs ?? {}
+        let { color = paraAttr.color, fontSize = paraAttr.fontSize, fontFamily = paraAttr.fontFamily } = spanAttr
+        runStyle = {
+          color: color || undefined,
+          font: fontFamily,
+          size: fontSize ? fontSize * 2 : undefined,
+        }
       }
 
-      const level = config.at(-1)?.levels.length ?? 0
+      let ref: string = ""
+      const $node = doc.resolve(pos)
+      let depth = $node.depth
+      while (depth > 1) {
+        const n = $node.node(depth)
+        if (n && ["orderedList", "bulletList"].includes(n.type.name)) {
+          ref = n.attrs.id
+        }
+        depth--
+      }
+
+      const level = ($node.depth - 1) / 2
       text = text.replace("{}", String(level + 1))
-      config.at(-1)?.levels.push({ level, start, format, text, style: { run: runStyle } })
-      parentList = node
+
+      let existingRef = config.find((num) => num.reference === ref)
+      const existingLvl = existingRef?.levels[level]
+
+      if (!existingRef) {
+        config.push({ levels: [], reference: node.attrs.id })
+        existingRef = config.at(-1)!
+      }
+
+      if (existingLvl?.format === format && existingLvl?.text === text) {
+        return true
+      }
+
+      existingRef.levels.push({ level, start, format, text, style: { run: runStyle } })
     }
 
     return true
