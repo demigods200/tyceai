@@ -32,7 +32,9 @@ test.describe("Document Management", () => {
   // Test uploading each supported document type individually
   // ie: .pdf, .docx, .txt, .xlsx, .pptx, .tc, .md
   for (const document of supportedDocuments) {
-    test(`Upload single ${document.split(".")[1]} document`, async ({ documentsPage }) => {
+    const extension = document.split(".").pop() || ""
+    const baseName = document.replace(/\.[^/.]+$/, "")
+    test(`Upload single ${extension} document: ${baseName}`, async ({ documentsPage }) => {
       const documentPath = path.join(supportedDocumentsDir, document)
 
       // Navigate to Documents page
