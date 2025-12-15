@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from uuid import UUID
 
@@ -28,3 +29,11 @@ class ConvertDocumentRequest(BaseModel):
 
 class GetImageUrlRequest(BaseModel):
     keys: list[str]
+
+
+@dataclass
+class ExtractedPage:
+    """Result from extracting markdown from an image/page."""
+
+    content: str
+    metadata: str
