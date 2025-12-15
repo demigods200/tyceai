@@ -1,7 +1,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
-import { downloadFile, getFilesInDirectory, getFilesPathInDirectory, removeDownloadDir } from "e2e/utils/files-helpers"
+import { getFilesInDirectory, getFilesPathInDirectory } from "e2e/utils/files-helpers"
 
 import { test } from "../../fixtures/pages"
 
