@@ -212,7 +212,7 @@ export default function ImportProgress() {
           </CancelImportDialog>
         </span>
       </div>
-      <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
+      <DialogContent className={cn("rounded-xl mx-4 gap-0 max-w-2xl bg-white")}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
             {pendingFiles.length > 0 ? `Importing ${pendingFiles.length} ` : "Imported "}

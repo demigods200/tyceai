@@ -130,7 +130,7 @@ function SuggestionList({
   isLoading?: boolean
 }) {
   return (
-    <div className="min-w-56 max-w-96 max-h-64 overflow-auto">
+    <div className="min-w-56 max-w-96 max-h-84 overflow-auto">
       {items.length === 0 ? (
         <div className="min-w-56 max-w-96">
           <div className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-sm leading-5 cursor-default">

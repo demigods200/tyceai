@@ -166,7 +166,7 @@ function FileStatus({ file }: { file: UploadProgress }) {
         {stem}
       </span>
       <span className="text-sm text-neutral-500">
-        {extFinal} • {formatFileSize(file.size).replace(" ", "").toLowerCase()}
+        {extFinal} • {formatFileSize(file.size)}
       </span>
       <Button
         size="icon"
@@ -254,7 +254,7 @@ export default function UploadProgress({
           </CancelUploadDialog>
         </span>
       </div>
-      <DialogContent className={cn("rounded-xl mx-4 gap-0 w-xl bg-white")}>
+      <DialogContent className={cn("rounded-xl mx-4 gap-0 max-w-2xl bg-white")}>
         <DialogHeader className="space-y-0">
           <DialogTitle className="flex items-center gap-2">
             {uploadingItemCount > 0 ? (
