@@ -96,6 +96,8 @@
 
     p {
       font-size: 12pt;
+      font-weight: normal;
+      font-style: normal;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
       white-space-collapse: collapse;
