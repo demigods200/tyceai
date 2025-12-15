@@ -48,7 +48,7 @@ test.describe("Document Management", () => {
     })
   }
 
-  test("Upload a large document in size,", async ({ documentsPage, page }) => {
+  test("Upload a large document in size,", async ({ documentsPage }) => {
     // Set timeout to 8 minutes for this test only
     test.setTimeout(8 * 60 * 1000)
 

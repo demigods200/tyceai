@@ -95,10 +95,10 @@ export class DocumentsPage {
 
   async verifyDocumentsExists(fileNames: string[]) {
     for (let fileName of fileNames) {
-      if (fileName.includes("docs")) {
+      if (fileName.includes(".docx")) {
         fileName = fileName.replace(/\.[^/.]+$/, ".tc")
       }
-      await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).toBeVisible
+      await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).toBeVisible()
     }
   }
 }
