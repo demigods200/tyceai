@@ -35,6 +35,11 @@ export class ChatComponent {
     await this.inputArea.fill(message)
   }
 
+  async type(text: string, waitMs: number = 500) {
+    await this.inputArea.pressSequentially(text, { delay: 100 })
+    await this.page.waitForTimeout(waitMs)
+  }
+
   async clickSend() {
     await expect(this.sendButton).toBeEnabled({ timeout: 10000 })
     await this.sendButton.click()
@@ -91,7 +96,7 @@ export class ChatComponent {
     await this.openDocumentsDialog()
     await this.documents.selectDocument(documentName)
     await this.documents.confirmSelection()
-    await expect(this.page.getByRole("button", { name: documentName })).toBeVisible()
+    await this.verifyDocumentAttached(documentName)
   }
 
   async openAttachedDocument(documentName: string) {
@@ -168,5 +173,19 @@ export class ChatComponent {
   async clickReference(referenceNumber: string) {
     const lastMessage = await this.getLastAssistantMessage()
     await lastMessage.getByRole("link", { name: referenceNumber }).first().click()
+  }
+
+  async selectDocumentFromMentionDropdown(documentNamePattern: string | RegExp) {
+    await this.page.getByRole("button", { name: documentNamePattern }).click()
+  }
+
+  async verifyDocumentAttached(documentName: string) {
+    await expect(this.page.getByRole("button", { name: documentName, exact: true }).first()).toBeVisible()
+  }
+
+  async verifyDocumentClickableInMessage(documentName: string) {
+    const documentButton = this.page.getByRole("button", { name: documentName })
+    await expect(documentButton).toBeVisible()
+    await expect(documentButton).toBeEnabled()
   }
 }
