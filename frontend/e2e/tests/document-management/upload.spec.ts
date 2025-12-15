@@ -38,10 +38,10 @@ test.describe("Document Management", () => {
       // Navigate to Documents page
       await documentsPage.navigate()
 
-      // Upload a pdf file
+      // Upload a supported file
       await documentsPage.uploadFile(documentPath)
 
-      // Verify the pdf file is uploaded successfully
+      // Verify the supported file is uploaded successfully
       await documentsPage.verifyUploadProgressCompleted(1)
       await documentsPage.verifyDocumentsExists([document])
       uploadedDocuments.push(document)
@@ -84,10 +84,10 @@ test.describe("Document Management", () => {
     // Navigate to Documents page
     await documentsPage.navigate()
 
-    // Upload a pdf file
+    // Upload a long document file
     await documentsPage.uploadFile(longDocumentFilePath)
 
-    // Verify the pdf file is uploaded successfully
+    // Verify the long document file is uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
     uploadedDocuments.push(longDocumentFileName)
   })
