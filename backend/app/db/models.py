@@ -159,8 +159,8 @@ class Chunk(Base):
     # only available for PDFs
     visual_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=True)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
-    # indicates if chunk can be completely represented by its textual representation and doesn't contain complex visual elements
-    is_text_sufficient: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
+    # indicates if a chunk is visually complex and cannot be completely understood by its textual representation
+    is_visual_chunk: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 
     document: Mapped[KnowledgeBaseDocumentNew] = relationship("KnowledgeBaseDocumentNew", back_populates="chunks")
 
