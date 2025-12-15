@@ -49,15 +49,8 @@ test.describe("Document Management", () => {
   }
 
   test("Upload a large document in size,", async ({ documentsPage }) => {
-    // Set timeout to 8 minutes for this test only
-    test.setTimeout(8 * 60 * 1000)
-
-    const largeFileName = "Test_large_file_document_2.pdf"
-    const downloadUrl = "https://github.com/sang-tyce/test_tyce/releases/download/1.0/" + largeFileName
-
-    // Download file from URL using helper
-    const largeFilePath = await downloadFile(downloadUrl)
-
+    const largeFileName = "Test_large_file_document.pdf"
+    const largeFilePath = path.join(__dirname, "../../data/test-files/ask-about-document", largeFileName)
     // Navigate to Documents page
     await documentsPage.navigate()
 
@@ -68,9 +61,6 @@ test.describe("Document Management", () => {
     await documentsPage.verifyUploadProgressCompleted(1)
     await documentsPage.verifyDocumentsExists([largeFileName])
     uploadedDocuments.push(largeFileName)
-
-    // Clean up downloaded file after upload
-    await removeDownloadDir()
   })
 
   test("Upload a long document by number of pages", async ({ documentsPage }) => {
