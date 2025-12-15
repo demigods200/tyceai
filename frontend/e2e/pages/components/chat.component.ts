@@ -175,8 +175,8 @@ export class ChatComponent {
     await lastMessage.getByRole("link", { name: referenceNumber }).first().click()
   }
 
-  async selectDocumentFromMentionDropdown(documentNamePattern: string | RegExp) {
-    await this.page.getByRole("button", { name: documentNamePattern }).click()
+  async selectDocumentFromMentionDropdown(documentName: string) {
+    await this.page.getByRole("button", { name: documentName }).click()
   }
 
   async verifyDocumentAttached(documentName: string) {

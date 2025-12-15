@@ -9,7 +9,7 @@ test.describe("AI Chat - Tag Document", () => {
   test("Search and select documents using @tag mentions", async ({ homePage, workspacePage }) => {
     // Define exact document names
     const templateDoc = "Axiom Builders - Template.tc"
-    const akolaDoc = "M_akola_EOI-Pre-Qualification-CM-GC_AxiomBuilders-Proposal.pdf"
+    const proposalDoc = "M_akola_EOI-Pre-Qualification-CM-GC_AxiomBuilders-Proposal.pdf"
 
     // Open new chat workspace
     await homePage.sidebar.openNewChat()
@@ -28,12 +28,11 @@ test.describe("AI Chat - Tag Document", () => {
     await workspacePage.chat.type(" @akola")
 
     // Select the Akola document from dropdown by exact name
-    await workspacePage.chat.selectDocumentFromMentionDropdown(akolaDoc)
+    await workspacePage.chat.selectDocumentFromMentionDropdown(proposalDoc)
 
     // Verify both documents are attached
     await workspacePage.chat.verifyDocumentAttached(templateDoc)
-    await workspacePage.chat.verifyDocumentAttached(akolaDoc)
-
+    await workspacePage.chat.verifyDocumentAttached(proposalDoc)
     // Add final message text
     await workspacePage.chat.type(" tell me more about these documents")
 
@@ -45,7 +44,7 @@ test.describe("AI Chat - Tag Document", () => {
 
     // Verify both documents appear as clickable buttons in the sent message
     await workspacePage.chat.verifyDocumentClickableInMessage(templateDoc)
-    await workspacePage.chat.verifyDocumentClickableInMessage(akolaDoc)
+    await workspacePage.chat.verifyDocumentClickableInMessage(proposalDoc)
 
     // Verify assistant responds about both documents
     await workspacePage.chat.verifyAssistantMessageContains(/Axiom Builders/i)
