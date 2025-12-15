@@ -90,15 +90,6 @@ export function createNumbering(doc: Node): INumberingOptions {
           size: fontSize ? fontSize * 2 : undefined,
           bold: marks.has("bold") || undefined,
           italics: marks.has("italic") || undefined,
-          underline: marks.has("underline")
-            ? {
-                type: "single",
-                color,
-              }
-            : undefined,
-          strike: marks.has("strike") || undefined,
-          subScript: marks.has("subscript") || undefined,
-          superScript: marks.has("superscript") || undefined,
         }
       }
 
