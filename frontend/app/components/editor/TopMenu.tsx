@@ -420,7 +420,7 @@ export default function TopMenu() {
               path: currentTab?.metadata?.virtualPath ?? "",
               isFolder: currentTab?.metadata?.isFolder ?? false,
               uploadDate: "",
-              size: "0",
+              size: 0,
               ingestionStatus: undefined,
             },
           ]}
