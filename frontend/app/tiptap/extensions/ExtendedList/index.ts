@@ -3,6 +3,7 @@ import type { Node } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
+import { customAlphabet, urlAlphabet } from "nanoid"
 
 const listMap: Record<string, string> = {
   1: "decimal",
@@ -63,6 +64,13 @@ const ExtendedList = Extension.create({
               }
             },
           },
+          // ref is useful to keep track of detached (splitted) lists (and maybe export)
+          // not used anywhere else
+          ref: {
+            default: null,
+            keepOnSplit: true,
+            renderHTML: ({ ref }) => ref && { "data-ref": ref },
+          },
         },
       },
     ]
@@ -85,9 +93,9 @@ const ExtendedList = Extension.create({
 
         const { $anchor } = editor.state.selection
 
-        const { leftIndent } = $anchor.node($anchor.depth - 1).attrs
+        const { leftIndent, firstLineIndent } = $anchor.node($anchor.depth - 1).attrs
 
-        return editor.chain().liftListItem("listItem").setIndent({ firstLineIndent: 0, leftIndent: leftIndent }).run()
+        return editor.chain().liftListItem("listItem").setIndent({ firstLineIndent, leftIndent }).run()
       },
     }
   },
@@ -102,6 +110,33 @@ const ExtendedList = Extension.create({
           decorations(state) {
             return this.getState(state)
           },
+        },
+        appendTransaction(trs, _old, { tr }) {
+          if (trs.some((tr) => tr.docChanged)) {
+            return
+          }
+          // keeps track of list item count by parent
+          const counter: Record<string, number> = {}
+          tr.doc.descendants((node, pos) => {
+            if (["orderedList", "bulletList"].includes(node.type.name)) {
+              let ref = node.attrs.ref
+              if (!ref) {
+                ref = customAlphabet(urlAlphabet)(8)
+                tr.setNodeAttribute(pos, "ref", ref)
+                counter[ref] = node.childCount
+              } else {
+                counter[ref] ??= 0
+                const start = node.attrs.start
+                if (!start || start !== counter[ref] + 1) {
+                  tr.setNodeAttribute(pos, "start", counter[ref] + 1)
+                }
+                counter[ref] = counter[ref] + node.childCount
+              }
+            }
+          })
+          if (tr.docChanged) {
+            return tr
+          }
         },
       }),
     ]
@@ -139,6 +174,7 @@ function fixListMarkerStyles(doc: Node) {
           marks
             .values()
             .map((val) => markToCss[val])
+            .filter(Boolean)
             .toArray(),
         )
         decorations.push(Decoration.node(pos, pos + node.nodeSize, { style: style.join(";") }))
