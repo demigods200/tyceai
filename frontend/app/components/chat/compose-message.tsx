@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useEditMessageState } from "@/contexts/edit-message-context"
 import useAttachments from "@/hooks/use-attachment"
 import { useChat } from "@/hooks/use-chat"
@@ -6,7 +6,7 @@ import { useEditorStore } from "@/hooks/use-editor-store"
 import useGoogleToken from "@/hooks/use-google-token"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
-import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
+import { useComposeStore, type Attachment } from "@/stores/compose-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { AgentMode, AgentTool, UserMessage } from "@/types/chat"
 import type { Prompt } from "@/types/prompt"
@@ -94,11 +94,7 @@ turndownService.addRule("mention", {
 
 export default function ComposeMessage(props: Props) {
   const [isUploading, setIsUploading] = useState(false)
-  const [message, setMessage] = useState("")
   const [mode, setMode] = useState<AgentMode>("manual")
-  const [tools, setTools] = useState<AgentTool[]>([])
-  const [searchPaths, setSearchPaths] = useState<Array<string>>([])
-  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL)
   const token = useGoogleToken()
 
   const navigate = useNavigate()
@@ -114,8 +110,22 @@ export default function ComposeMessage(props: Props) {
   const { virtualPath = DEFAULT_DOCUMENT_PATH } = currentTab?.metadata ?? {}
   const pageMode = searchParams.get("mode")
   const [inlineContext, setInlineContext] = useState<{ documentId: string; context: string }>()
-  const { attachments, setAttachments, initAttachments, addDocumentContext, setAddDocumentContext } =
-    useAttachmentStore((state) => state)
+  const {
+    attachments,
+    setAttachments,
+    initAttachments,
+    addDocumentContext,
+    setAddDocumentContext,
+    message,
+    setMessage,
+    tools,
+    setTools,
+    searchPaths,
+    setSearchPaths,
+    selectedModel,
+    setSelectedModel,
+    clearCompose,
+  } = useComposeStore((state) => state)
   const { addAttachments } = useAttachments()
 
   const { editMessage, setEditMessage } = useEditMessageState()
@@ -159,16 +169,28 @@ export default function ComposeMessage(props: Props) {
     }
   }
 
+  // Track editMessage for detecting edit mode transitions and cleanup on unmount
+  const editMessageRef = useRef(editMessage)
+
+  // Clear compose state if we unmount while editing (navigating away abandons the edit)
+  useEffect(() => {
+    return () => {
+      if (editMessageRef.current) {
+        clearCompose()
+      }
+    }
+  }, [])
+
   // Handle edit message state change
   useEffect(() => {
+    const wasEditing = editMessageRef.current
+    editMessageRef.current = editMessage
+
     if (editMessage) {
       handleEditMessage(editMessage)
-    } else {
-      // Clear all states when exiting edit mode
-      setMessage("")
-      setTools([])
-      setSearchPaths([])
-      setAttachments([])
+    } else if (wasEditing) {
+      // Only clear when actually exiting edit mode (was editing, now not)
+      clearCompose()
       setInlineContext(undefined)
       setAddDocumentContext(pageMode === "both")
     }
@@ -288,9 +310,8 @@ export default function ComposeMessage(props: Props) {
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
-    setMessage("")
+    clearCompose()
     setEditMessage(null)
-    setAttachments([])
     setInlineContext(undefined)
   }
 

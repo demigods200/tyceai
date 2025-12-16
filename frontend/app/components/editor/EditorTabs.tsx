@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import useWorkspace from "@/hooks/use-workspace"
-import { useAttachmentStore } from "@/stores/attachment-store"
+import { useComposeStore } from "@/stores/compose-store"
 import { useWorkspaceStore, type Tab } from "@/stores/workspace-store"
 import { IconLock, IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
@@ -29,7 +29,7 @@ export default function EditorTabs() {
   const [moveDialogTab, setMoveDialogTab] = useState<Tab | null>(null)
   const [copyDialogTab, setCopyDialogTab] = useState<Tab | null>(null)
   const setDocumentMeta = useWorkspaceStore((store) => store.setDocumentMeta)
-  const { addAttachment } = useAttachmentStore()
+  const { addAttachment } = useComposeStore()
 
   function onRenameStart() {
     setIsRenaming(true)
