@@ -1,3 +1,4 @@
+import type { Range } from "@tiptap/core"
 import type { EditorState } from "@tiptap/pm/state"
 
 export function getChanges(state: EditorState) {
@@ -56,4 +57,31 @@ export function hasChangesInRange(state: EditorState, from: number, to: number):
   })
 
   return hasChanges
+}
+
+/**
+ * Merge overlapping ranges
+ */
+export function mergeRanges(ranges: (Range | null)[]) {
+  const sorted = ranges.filter((range): range is Range => Boolean(range)).toSorted((a, b) => a.from - b.from)
+
+  if (sorted.length <= 1) return sorted
+
+  const merged: Range[] = []
+
+  let current = { ...sorted[0] }
+
+  for (let i = 1; i < sorted.length; i++) {
+    const next = sorted[i]
+
+    if (next.from <= current.to) {
+      current.to = Math.max(current.to, next.to)
+    } else {
+      merged.push(current)
+      current = { ...next }
+    }
+  }
+
+  merged.push(current)
+  return merged
 }

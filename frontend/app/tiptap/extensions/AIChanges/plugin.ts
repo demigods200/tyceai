@@ -3,19 +3,21 @@ import { Plugin, PluginKey } from "prosemirror-state"
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view"
 
 import { applySuggestions, revertSuggestions } from "./internal"
-import { getChange, getChanges } from "./utils"
+import { getChange, getChanges, mergeRanges } from "./utils"
 
 const pluginKey = new PluginKey<{ decorations: DecorationSet }>("hoverActionPlugin")
 
 function createDecoration(view: EditorView, range: Range) {
+  const editorRect = view.dom.getBoundingClientRect()
+  const rect = (view.domAtPos(range.to - 1).node as Element).getBoundingClientRect()
   const deco = Decoration.widget(
     range.to - 1,
     () => {
       const container = document.createElement("div")
       container.className =
         "hover-actions z-100 absolute bg-transparent rounded-md text-xs flex gap-1 py-2 font-inter animate-in slide-in-from-top-20 fade-in ease-out"
-      container.style.top = `100%`
-      container.style.right = `0%`
+      container.style.top = `${rect.top - editorRect.top + rect.height}px`
+      container.style.left = `${editorRect.width - rect.left - editorRect.left}px`
       const btnClass = "tracking-tight text-xs px-2 h-6 rounded-lg"
 
       const accept = document.createElement("button")
@@ -78,14 +80,15 @@ export const acceptRejectPlugin = () =>
 
           const { pos = 0 } = view.posAtCoords({ left: event.x, top: event.y }) ?? {}
 
-          const hoveredChange = getChanges(view.state)
-            .map((id) => getChange(view.state, id))
-            .find((range) => range && range.from < pos && pos < range.to)
+          const activeChanges = getChanges(view.state).map((id) => getChange(view.state, id))
+
+          const hoveredChange = mergeRanges(activeChanges).find((range) => range && range.from < pos && pos < range.to)
 
           let decorations = DecorationSet.empty
 
           if (hoveredChange) {
-            const existingDecorations = pluginKey.getState(view.state)?.decorations.find(hoveredChange.to - 1) ?? []
+            const existingDecorations =
+              pluginKey.getState(view.state)?.decorations.find(hoveredChange.from - 1, hoveredChange.to - 1) ?? []
             if (existingDecorations?.length > 0) {
               return false
             }
