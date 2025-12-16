@@ -393,7 +393,7 @@ class IngestionService:
         if not isinstance(full_response, str):
             raise ValueError(f"Expected string response, got {type(full_response)}")
 
-        metadata_match = re.search(r"```metadata\s*(.*?)```", full_response, re.DOTALL)
+        metadata_match = re.search(r"```metadata\s*(.*)```", full_response, re.DOTALL)
         if metadata_match:
             metadata = metadata_match.group(1).strip()
             # Remove metadata block from content
