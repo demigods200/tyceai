@@ -3,6 +3,9 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi.responses import StreamingResponse
+from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
+from pydantic_ai.direct import model_request_stream
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.expression import UnaryExpression
@@ -118,6 +121,28 @@ async def create_prompt(
         await session.rollback()
         logger.error(f"Database error creating prompt: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to create prompt")
+
+
+@router.post("/extract")
+async def extract_prompt(current_user: DBUser):
+    system_prompt = ""
+
+    messages = [
+        ModelRequest.user_text_prompt(
+            "Extract all the formatting qualities from given document: ", instructions=system_prompt
+        ),
+    ]
+
+    async def content():
+        async with model_request_stream("openai:gpt-4.1-mini", messages) as stream:
+            async for chunk in stream:
+                if not isinstance(chunk, PartDeltaEvent):
+                    continue
+                if not isinstance(chunk.delta, TextPartDelta):
+                    continue
+                yield chunk.delta.content_delta
+
+    return StreamingResponse(content=content())
 
 
 @router.get("/{prompt_id}", response_model=PromptResponse)

@@ -121,7 +121,7 @@ export default function ComposeInput({ value, onValueChange, onKeyDown, placehol
 
   return (
     <EditorContent
-      className="px-3 py-2 min-h-[3lh] max-h-[10lh] overflow-scroll min-w-full text-sm text-black prose prose-li:my-0 prose-p:my-1 prose-headings:mb-2 prose-headings:mt-0 prose-ul:mt-0 prose-ol:mt-0 relative prose-li:marker:text-black"
+      className="px-3 py-2 min-h-[3lh] max-h-[10lh] overflow-y-auto min-w-full text-sm text-black prose prose-li:my-0 prose-p:my-1 prose-headings:mb-2 prose-headings:mt-0 prose-ul:mt-0 prose-ol:mt-0 relative prose-li:marker:text-black"
       editor={editor}
     />
   )

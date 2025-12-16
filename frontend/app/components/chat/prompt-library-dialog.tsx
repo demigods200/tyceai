@@ -11,6 +11,9 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import CreatePrompt from "../prompt/create-prompt"
+import StylePrompt from "../prompt/style"
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 
 export default function PromptLibraryDialog({
   open,
@@ -37,6 +40,7 @@ export default function PromptLibraryDialog({
 }) {
   const [q, setQ] = useState("")
   const [draftPrompt, setDraftPrompt] = useState<Prompt | null>(null)
+  const [selectedPrompt, setSelectedPrompt] = useState<any>()
 
   const allItems = useMemo(() => {
     if (draftPrompt) {
@@ -77,6 +81,10 @@ export default function PromptLibraryDialog({
     setDraftPrompt(null)
   }
 
+  function createStyleGuide() {
+    setSelectedPrompt({ type: "style" })
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <TooltipProvider>
@@ -92,57 +100,116 @@ export default function PromptLibraryDialog({
             </div>
           </DialogHeader>
 
-          <div className="px-6 pb-6 space-y-4 overflow-hidden">
-            <div className="text-sm text-neutral-500">Manage and select your frequently used prompts.</div>
-            <div className="flex flex-row justify-between gap-2">
-              <div className="relative w-full mr-4">
-                <IconSearch
-                  color="gray"
-                  className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
-                />
-                <Input
-                  placeholder="Search prompts"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0! h-[37px]"
-                />
-              </div>
-              <Button
-                variant="primary"
-                size="sm"
-                className="w-fit pl-2 pr-4 gap-0 rounded-lg shadow-[0px_-1.5px_2.5px_0px_#0000001A_inset]"
-                onClick={handleCreateNew}
-                disabled={loading || draftPrompt !== null}>
-                <IconPlus className="h-4 w-4 mr-2" />
-                New
-              </Button>
-            </div>
+          {selectedPrompt && (
+            <div className="p-2 pt-0 flex flex-col gap-2 h-[60vh] md:h-[420px] min-h-32">
+              {selectedPrompt.id && (
+                <StylePrompt
+                  title="Optimized Range Merging Utility"
+                  prompt="You are tasked with designing a production-grade function that merges overlapping and adjacent numeric ranges.
 
-            <ScrollArea className="h-[60vh] md:h-[420px] min-h-32">
-              <ul className="pb-2 w-[calc(100cqw_-_3rem)] max-w-none min-w-0">
-                {showSkeletons ? (
-                  <SkeletonList rows={6} />
-                ) : filtered.length > 0 ? (
-                  filtered.map((item) => (
-                    <PromptRow
-                      key={item.id}
-                      item={item}
-                      loading={isItemLoading ? isItemLoading(item.id) : false}
-                      onSave={onSave}
-                      onInsert={onInsert}
-                      onRename={onRename}
-                      onDelete={onDelete}
-                      isDraft={item.id.startsWith("draft-")}
-                      onSaveDraft={handleSaveDraft}
-                      onCancelDraft={handleCancelDraft}
-                    />
-                  ))
-                ) : (
-                  <div className="text-sm text-muted-foreground py-12 text-center">No prompts found</div>
-                )}
-              </ul>
-            </ScrollArea>
-          </div>
+Requirements:
+- Accept an array of ranges in the form `{ from: number, to: number }`
+- Handle unsorted input
+- Merge overlapping and directly adjacent ranges
+- Operate in optimal time complexity
+- Avoid unnecessary memory allocations
+- Be safe for large datasets
+
+Deliverables:
+- The function implementation
+- A short explanation of the approach
+- Time and space complexity analysis
+- At least one example showing correct input → output behavior
+
+Edge Cases to Consider:
+- Fully overlapping ranges
+- Nested ranges
+- Single-element input
+- Already merged input
+- Empty input"
+                  fileRef=""
+                />
+              )}
+              {!selectedPrompt.id && (
+                <CreatePrompt type={selectedPrompt.type} onClose={() => setSelectedPrompt(undefined)} />
+              )}
+            </div>
+          )}
+
+          {!selectedPrompt && (
+            <div className="px-6 pb-6 space-y-4 overflow-hidden">
+              <div className="text-sm text-neutral-500">Manage and select your frequently used prompts.</div>
+              <div className="flex flex-row justify-between gap-2">
+                <div className="relative w-full mr-4">
+                  <IconSearch
+                    color="gray"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground"
+                  />
+                  <Input
+                    placeholder="Search prompts"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    className="pl-8 rounded-full focus:ring-0! focus:ring-offset-0! h-[37px]"
+                  />
+                </div>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      data-testid="new-file-button"
+                      variant="primary"
+                      size="sm"
+                      className="w-fit pl-2 px-3 gap-2 rounded-lg">
+                      <IconPlus />
+                      New
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="flex flex-col p-1 w-max rounded-xl" align="end">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2 justify-start w-32"
+                      // disabled={isPending}
+                      onClick={handleCreateNew}>
+                      New Prompt
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 px-2 justify-start w-32"
+                      // disabled={isPending}
+                      onClick={createStyleGuide}>
+                      New Style Guide
+                    </Button>
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <ScrollArea className="h-[60vh] md:h-[420px] min-h-32">
+                <ul className="pb-2 w-[calc(100cqw_-_3rem)] max-w-none min-w-0">
+                  {showSkeletons ? (
+                    <SkeletonList rows={6} />
+                  ) : filtered.length > 0 ? (
+                    filtered.map((item) => (
+                      <PromptRow
+                        key={item.id}
+                        item={item}
+                        loading={isItemLoading ? isItemLoading(item.id) : false}
+                        onSave={onSave}
+                        onInsert={onInsert}
+                        onRename={onRename}
+                        onDelete={onDelete}
+                        isDraft={item.id.startsWith("draft-")}
+                        onSaveDraft={handleSaveDraft}
+                        onCancelDraft={handleCancelDraft}
+                      />
+                    ))
+                  ) : (
+                    <div className="text-sm text-muted-foreground py-12 text-center">No prompts found</div>
+                  )}
+                </ul>
+              </ScrollArea>
+            </div>
+          )}
         </DialogContent>
       </TooltipProvider>
     </Dialog>

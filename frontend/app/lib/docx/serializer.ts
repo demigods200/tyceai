@@ -192,6 +192,7 @@ export default async function exportToDocx(content: Node) {
         document: {
           run: {
             size: 12 * 2,
+            font: "Arial",
           },
         },
         heading1,
