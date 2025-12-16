@@ -229,7 +229,7 @@ export default function EditorTabs() {
               path: moveDialogTab?.metadata?.virtualPath ?? "",
               isFolder: moveDialogTab?.metadata?.isFolder ?? false,
               uploadDate: "",
-              size: "0",
+              size: null,
               ingestionStatus: undefined,
             },
           ]}
