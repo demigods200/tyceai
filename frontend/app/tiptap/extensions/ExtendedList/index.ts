@@ -111,13 +111,18 @@ const ExtendedList = Extension.create({
 // This function applies paragraph styles to list item so that marker has matching styles
 function fixListMarkerStyles(doc: Node) {
   const decorations: Decoration[] = []
+  const markToCss: Record<string, string> = {
+    bold: "font-weight: bold",
+    italic: "font-style: italic",
+  }
 
   doc.descendants((node, pos) => {
     if (node.type.name === "listItem") {
       if (node.children[0]?.type.name === "paragraph") {
-        const style = []
+        let style = []
         const paraAttr = node.children[0].attrs ?? {}
         const span = node.children[0]?.children[0]?.marks.find((mark) => mark.type.name === "textStyle")
+        const marks = new Set(node.children[0]?.children[0]?.marks.map((mark) => mark.type.name))
         const spanAttr = span?.attrs ?? {}
         let { color = paraAttr.color, fontSize = paraAttr.fontSize, fontFamily = paraAttr.fontFamily } = spanAttr
 
@@ -130,7 +135,12 @@ function fixListMarkerStyles(doc: Node) {
         if (fontSize) {
           style.push(`font-size: ${fontSize}pt`)
         }
-
+        style = style.concat(
+          marks
+            .values()
+            .map((val) => markToCss[val])
+            .toArray(),
+        )
         decorations.push(Decoration.node(pos, pos + node.nodeSize, { style: style.join(";") }))
       }
     }

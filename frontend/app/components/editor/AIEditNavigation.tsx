@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useEditorStore } from "@/hooks/use-editor-store"
-import { getChange, getChanges } from "@/tiptap/extensions/AIChanges/utils"
+import { getChange, getChanges, mergeRanges } from "@/tiptap/extensions/AIChanges/utils"
 import { IconCheck, IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react"
 import { Editor, useCurrentEditor, type Range } from "@tiptap/react"
 
@@ -18,14 +18,11 @@ export default function AIEditNavigation() {
   }
 
   function update({ editor }: { editor: Editor }) {
-    let edits = getChanges(editor.state)
-      .map((id) => getChange(editor.state, id))
-      .filter((range) => range !== null)
-
+    let edits = getChanges(editor.state).map((id) => getChange(editor.state, id))
     if (counter >= edits.length) {
       setCounter(0)
     }
-    setEdits(edits)
+    setEdits(mergeRanges(edits))
   }
 
   useEffect(() => {
@@ -45,7 +42,7 @@ export default function AIEditNavigation() {
   }, [documentStatus, editor])
 
   function scrollToEdit(index: number) {
-    const el = editor?.view.domAtPos(edits[index].from).node as Element
+    const el = editor?.view.domAtPos(edits[index].from, 1).node as Element
     el?.scrollIntoView({ behavior: "smooth" })
   }
 
