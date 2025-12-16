@@ -310,7 +310,8 @@ export default function ComposeMessage(props: Props) {
     payload.toolset_choice = args.tools
 
     props.sendMessage?.(chatId, payload, mode, editMessage?.id)
-    clearCompose()
+    setMessage("")
+    setAttachments([])
     setEditMessage(null)
     setInlineContext(undefined)
   }
