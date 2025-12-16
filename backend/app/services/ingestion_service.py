@@ -81,7 +81,7 @@ class IngestionService:
             logger.info(f"Getting document content for document_id {document_id}")
             compression_task = None
             # Update document status to ingesting
-            async with get_db_session() as session:
+            async with AsyncSessionLocal.begin() as session:
                 if await self._get_ingestion_status(document_id, session) not in [
                     IngestionStatus.pending,
                     IngestionStatus.failed,
