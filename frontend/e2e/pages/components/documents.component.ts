@@ -5,6 +5,7 @@ export class DocumentsComponent {
   readonly dialog: Locator
   readonly searchInput: Locator
   readonly selectButton: Locator
+  readonly selectFoldersButton: Locator
   readonly closeButton: Locator
 
   constructor(page: Page) {
@@ -12,12 +13,22 @@ export class DocumentsComponent {
     this.dialog = this.page.getByRole("dialog", { name: "Documents" })
     this.searchInput = this.dialog.getByPlaceholder("Search a file or folder")
     this.selectButton = this.dialog.getByRole("button", { name: "Select" })
+    this.selectFoldersButton = this.page.getByRole("button", { name: "Select Folders" })
     this.closeButton = this.dialog.getByRole("button", { name: "Close" })
   }
 
   async openFolder(folderName: string) {
     await this.page.getByText(folderName).dblclick()
     return this
+  }
+
+  async selectFolder(folderName: string) {
+    await this.page.getByText(folderName, { exact: true }).click()
+    return this
+  }
+
+  async confirmFolderSelection() {
+    await this.selectFoldersButton.click()
   }
 
   async selectDocument(documentName: string) {

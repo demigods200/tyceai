@@ -314,6 +314,9 @@ export const MentionExt = Mention.extend({
           const newIndex = currentItems.findIndex((item) => item.id === selectedDocumentId)
           if (newIndex !== -1) {
             setSelectedIndex(newIndex)
+          } else if (currentItems.length > 0) {
+            // Reset to first item if previous selection not found
+            setSelectedIndex(0)
           }
           updatePosition(props.clientRect)
         },

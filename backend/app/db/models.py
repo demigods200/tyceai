@@ -124,6 +124,8 @@ class KnowledgeBaseDocumentNew(Base):
         default=False,
         server_default="false",
     )
+    # File size in bytes (null for folders or files that don't have a size for some reason)
+    file_size: Mapped[int | None] = mapped_column(nullable=True, default=None)
 
     user: Mapped[User] = relationship("User")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")

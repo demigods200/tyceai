@@ -3,7 +3,7 @@ export type S3File = {
   path: string // aka virtual_path
   documentId: string // UUID for files and folders
   uploadDate: string
-  size: string
+  size: number | null
   isFolder: boolean
   ingestionStatus?: "pending" | "ingesting" | "failed" | "success"
   isLongDocument?: boolean

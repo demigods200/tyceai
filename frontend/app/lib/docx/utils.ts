@@ -43,7 +43,11 @@ export function emToPoints(em: number, emSize: number = 16) {
   return Math.round(em * emSize * 0.74999943307122)
 }
 
-/**
+export function twipToPoints(twip: number) {
+  return twip * 0.050000283464388
+}
+
+/*
  * @param from css string containing unit
  * @param to unit to convert to
  * @param [emSize=16] font size in points (used for calculating line heights)

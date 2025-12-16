@@ -6,7 +6,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme="light"
+      position="bottom-left"
       className="toaster group"
+      style={{
+        left: "calc(4rem + 1rem)",
+      }}
       toastOptions={{
         classNames: {
           toast:

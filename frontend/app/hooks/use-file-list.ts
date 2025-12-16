@@ -91,7 +91,7 @@ export function useFileList({
             path: item.path, // virtual_path
             documentId: item.id,
             uploadDate: item.createdAt ? dayjs.utc(item.createdAt).toISOString() : "",
-            size: item.size.toString(),
+            size: item.size,
             isFolder: item.isFolder,
             ingestionStatus: isProbablyfailed ? "failed" : item.ingestionStatus,
             isLongDocument: item.isLongDocument ?? false,
