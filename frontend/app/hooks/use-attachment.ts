@@ -1,9 +1,9 @@
 import { uploadDocument } from "@/services/allServices"
-import { useAttachmentStore } from "@/stores/attachment-store"
+import { useComposeStore } from "@/stores/compose-store"
 import { toast } from "sonner"
 
 export default function useAttachments() {
-  const { initAttachments, setAttachments } = useAttachmentStore((state) => state)
+  const { initAttachments, setAttachments } = useComposeStore((state) => state)
 
   async function addAttachments(files: File[], attachmentIds?: string[]) {
     if (!attachmentIds) {

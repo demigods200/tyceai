@@ -1,5 +1,5 @@
 import { S3Folder } from "@/services/allServices"
-import { useAttachmentStore } from "@/stores/attachment-store"
+import { useComposeStore } from "@/stores/compose-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
 import dayjs from "dayjs"
@@ -55,7 +55,7 @@ function getTabItems(query: string) {
 }
 
 function getAttachmentItems(query: string) {
-  const { attachments } = useAttachmentStore.getState()
+  const { attachments } = useComposeStore.getState()
   return attachments
     .filter((attachment) => !query || attachment.name.toLowerCase().includes(query))
     .map((attachment) => ({
