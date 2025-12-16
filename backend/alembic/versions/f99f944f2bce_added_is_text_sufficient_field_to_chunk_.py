@@ -1,7 +1,7 @@
 """added is_visual_chunk field to chunk table
 
 Revision ID: f99f944f2bce
-Revises: e90676fb15d0
+Revises: 11bf9b1f842c
 Create Date: 2025-12-15 00:31:46.764646
 
 """
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "f99f944f2bce"
-down_revision: Union[str, None] = "e90676fb15d0"
+down_revision: Union[str, None] = "11bf9b1f842c"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
