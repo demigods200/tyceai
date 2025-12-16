@@ -1,5 +1,4 @@
-import { useEffect } from "react"
-import { listDocumentsByPath, S3Folder } from "@/services/allServices"
+import { S3Folder } from "@/services/allServices"
 import type { FileListResponse, ImportProgress, S3File } from "@/types/s3"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
@@ -15,7 +14,7 @@ function sorter(sort: { [k: string]: "asc" | "desc" }) {
       return files
     }
 
-    return files.sort((a, b) => {
+    return [...files].sort((a, b) => {
       // Prioritize folders over files
       if (a.isFolder && !b.isFolder) {
         return -1
@@ -97,7 +96,7 @@ export function useFileList({
             isLongDocument: item.isLongDocument ?? false,
           }
         })
-        return sorter(sort)(transformedFiles)
+        return transformedFiles
       } catch (error) {
         console.error("Error fetching files:", error)
         toast.error("Error", {
@@ -108,6 +107,7 @@ export function useFileList({
         throw error
       }
     },
+    select: sorter(sort),
     refetchInterval: (context) => {
       if (!pathname.startsWith("/files")) {
         return false
@@ -138,10 +138,6 @@ export function useFileList({
       return false
     },
   })
-
-  useEffect(() => {
-    queryClient.setQueryData(["files", path, query], sorter(sort))
-  }, [sort, query])
 
   return {
     files: data ?? [],

@@ -1,4 +1,4 @@
-import type { Attachment } from "@/stores/attachment-store"
+import type { Attachment } from "@/stores/compose-store"
 import type { AgentTool } from "@/types/chat"
 
 type UserContent = string
