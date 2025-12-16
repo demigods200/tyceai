@@ -35,7 +35,7 @@ export class ChatComponent {
     await this.inputArea.fill(message)
   }
 
-  async type(text: string, waitMs: number = 500) {
+  async type(text: string, waitMs: number = 1000) {
     await this.inputArea.pressSequentially(text, { delay: 100 })
     await this.page.waitForTimeout(waitMs)
   }
@@ -181,6 +181,27 @@ export class ChatComponent {
 
   async verifyDocumentAttached(documentName: string) {
     await expect(this.page.getByRole("button", { name: documentName, exact: true }).first()).toBeVisible()
+  }
+
+  async getAttachedDocuments(): Promise<string[]> {
+    // Get all document mentions in the compose area
+    const mentions = this.page.locator("#rich-compose .mention")
+    const count = await mentions.count()
+    const documentNames: string[] = []
+
+    for (let i = 0; i < count; i++) {
+      const label = await mentions.nth(i).getAttribute("data-label")
+      if (label) {
+        documentNames.push(label)
+      }
+    }
+
+    return documentNames
+  }
+
+  async verifyAttachedDocumentCount(expectedCount: number) {
+    const attachedDocs = await this.getAttachedDocuments()
+    expect(attachedDocs.length).toBe(expectedCount)
   }
 
   async verifyDocumentClickableInMessage(documentName: string) {

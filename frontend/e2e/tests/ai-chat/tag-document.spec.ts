@@ -1,12 +1,12 @@
 import { expect, test } from "../../fixtures/pages"
 
-test.describe("AI Chat - Tag Document", () => {
+test.describe("AI Chat - Mention Document", () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()
   })
 
-  test("Search and select documents using @tag mentions", async ({ homePage, workspacePage }) => {
+  test("Search and select documents using @mentions", async ({ homePage, workspacePage }) => {
     // Define exact document names
     const templateDoc = "Axiom Builders - Template.tc"
     const proposalDoc = "M_akola_EOI-Pre-Qualification-CM-GC_AxiomBuilders-Proposal.pdf"
@@ -55,13 +55,13 @@ test.describe("AI Chat - Tag Document", () => {
     await workspacePage.chat.verifyAssistantMessageContains(/EOI|Expression of Interest|Pre-Qualification/i)
   })
 
-  test("Send message with only tagged document (no additional text)", async ({ homePage, workspacePage }) => {
+  test("Send message with only mentioned document (no additional text)", async ({ homePage, workspacePage }) => {
     const templateDoc = "Axiom Builders - Template.tc"
 
     await homePage.sidebar.openNewChat()
     await workspacePage.waitForWorkspaceLoad()
 
-    // Tag a document without adding any other text
+    // Mention a document without adding any other text
     await workspacePage.chat.type("@axiom bu")
     await workspacePage.chat.selectDocumentFromMentionDropdown(templateDoc)
     await workspacePage.chat.verifyDocumentAttached(templateDoc)
@@ -73,5 +73,57 @@ test.describe("AI Chat - Tag Document", () => {
     // Should still send and get response
     await workspacePage.chat.verifyDocumentClickableInMessage(templateDoc)
     await workspacePage.chat.verifyAssistantMessageContains(/Axiom Builders/i)
+  })
+
+  test("Navigate and select documents using keyboard", async ({ homePage, workspacePage }) => {
+    // Define Tag document names (already in KB)
+    const tag1Doc = "Tag 1.tc"
+    const tag2Doc = "Tag 2.tc"
+    const tag3Doc = "Tag 3.tc"
+
+    await homePage.sidebar.openNewChat()
+    await workspacePage.waitForWorkspaceLoad()
+
+    // Type @tag to trigger dropdown with Tag documents
+    await workspacePage.chat.type("@tag")
+
+    // First item is selected by default, just press Enter
+    await workspacePage.page.keyboard.press("Enter")
+
+    // Get all attached documents and verify one Tag document is attached
+    await workspacePage.chat.verifyAttachedDocumentCount(1)
+
+    // Add second document - press ArrowDown once to get to second item
+    await workspacePage.chat.type(" @tag")
+    await workspacePage.page.keyboard.press("ArrowDown") // Moves to second item
+    await workspacePage.page.keyboard.press("Enter")
+
+    // Verify two documents are attached
+    await workspacePage.chat.verifyAttachedDocumentCount(2)
+
+    // Add third document - press ArrowDown twice to get to third item
+    await workspacePage.chat.type(" @tag")
+    await workspacePage.page.keyboard.press("ArrowDown") // Moves to second item
+    await workspacePage.page.keyboard.press("ArrowDown") // Moves to third item
+    await workspacePage.page.keyboard.press("Enter")
+
+    // Verify all three Tag documents are attached
+    await workspacePage.chat.verifyAttachedDocumentCount(3)
+    const attachedDocs = await workspacePage.chat.getAttachedDocuments()
+
+    // Verify specifically that Tag 1, Tag 2, and Tag 3 are all present
+    expect(attachedDocs).toContain(tag1Doc)
+    expect(attachedDocs).toContain(tag2Doc)
+    expect(attachedDocs).toContain(tag3Doc)
+
+    // Send message and verify all three documents appear
+    await workspacePage.chat.type(" compare these")
+    await workspacePage.chat.clickSend()
+    await workspacePage.chat.waitForResponseComplete()
+
+    // Verify all three Tag documents appear in the sent message
+    await workspacePage.chat.verifyDocumentClickableInMessage(tag1Doc)
+    await workspacePage.chat.verifyDocumentClickableInMessage(tag2Doc)
+    await workspacePage.chat.verifyDocumentClickableInMessage(tag3Doc)
   })
 })
