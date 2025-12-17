@@ -59,7 +59,7 @@ export function twipToPoints(twip: number) {
  */
 export function convertCSSUnits(from: string, to: "px" | "cm" | "pt", emSize: number = 16) {
   if (!from) {
-    return parseFloat(from)
+    return null
   }
   const size = parseFloat(from)
   if (from.endsWith(to)) {
