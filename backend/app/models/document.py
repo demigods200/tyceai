@@ -32,8 +32,18 @@ class GetImageUrlRequest(BaseModel):
 
 
 @dataclass
-class ExtractedPage:
+class ChunkMetadata:
+    """Parsed metadata from LLM page extraction."""
+
+    claims: str = ""  # Extracted claims block content
+    is_visual: bool = False  # True if text_sufficient == NO
+    visual_complexity: str = ""  # LOW | MEDIUM | HIGH
+    raw: str = ""  # Original unparsed metadata block (for debugging)
+
+
+@dataclass
+class ExtractedChunk:
     """Result from extracting markdown from an image/page."""
 
-    content: str
-    metadata: str
+    content: str  # Main markdown content (without metadata/claims blocks)
+    metadata: ChunkMetadata  # All parsed metadata in one place

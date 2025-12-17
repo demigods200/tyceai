@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.document import ExtractedPage
+from app.models.document import ChunkMetadata, ExtractedChunk
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.documents import (
@@ -123,21 +123,19 @@ class IngestionService:
             summary = None
             visual_embeddings = None
             is_long_document = False
-            chunk_metadata: list[str] | None = None
+            extracted_chunks: list[ExtractedChunk] | None = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
-                extracted_pages: list[ExtractedPage] = await asyncio.gather(
+                extracted_chunks = await asyncio.gather(
                     *[
                         self._extract_markdown_from_image(image_bytes, i + 1)
                         for i, image_bytes in enumerate(extracted_contents)
                     ]
                 )
-                splitted_chunks = [page.content for page in extracted_pages]
-                chunk_metadata = [page.metadata for page in extracted_pages]
                 is_long_document = is_pdf_likely_too_slow(document_content)
                 summary = await self._generate_pdf_summary(file)
-                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
                 visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
             elif file_ext == f".{TyceFile.Document}":
@@ -155,14 +153,20 @@ class IngestionService:
 
                 is_long_document = is_tc_likely_too_slow("\n".join(markdown_chunks))
                 summary = await self._generate_document_summary("\n".join(markdown_chunks), file.filename or "Unknown")
-                contextualized_chunks = await self._contextualize_chunks(markdown_chunks, summary)
+                extracted_chunks = [
+                    ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in markdown_chunks
+                ]
+                contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
             else:  # as markdown
                 extracted_markdown = await self.file_extraction.extract_markdown_from_file(file)
                 extracted_markdown = f"# {file.filename}\n\n{extracted_markdown}"
                 splitted_chunks = await self.file_extraction.split_into_chunks(extracted_markdown)
                 summary = await self._generate_document_summary(extracted_markdown, file.filename or "Unknown")
-                contextualized_chunks = await self._contextualize_chunks(splitted_chunks, summary)
+                extracted_chunks = [
+                    ExtractedChunk(content=chunk, metadata=ChunkMetadata()) for chunk in splitted_chunks
+                ]
+                contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
 
             html_chunks_to_save = html_chunks if file_ext == f".{TyceFile.Document}" else None
@@ -174,7 +178,7 @@ class IngestionService:
                 visual_embeddings,
                 summary,
                 html_chunks_to_save,
-                chunk_metadata,
+                extracted_chunks,
             )
             async with AsyncSessionLocal.begin() as session:
                 await session.execute(
@@ -305,12 +309,54 @@ class IngestionService:
             logger.error(f"Failed to situate context for chunk: {e}")
             return chunk
 
+    def _parse_llm_response(self, response: str) -> ExtractedChunk:
+        """
+        Parse LLM response and extract all structured blocks in one place.
+
+        Extracts:
+        - ```metadata ... ``` block
+        - ```claims ... ``` block
+        - Determines is_visual from text_sufficient field
+        - Returns clean content without these blocks
+        """
+        content = response
+
+        # Extract metadata block
+        raw_metadata = ""
+        metadata_match = re.search(r"```metadata\s*(.*?)```", content, re.DOTALL)
+        if metadata_match:
+            raw_metadata = metadata_match.group(1).strip()
+            content = re.sub(r"```metadata\s*.*?```", "", content, flags=re.DOTALL)
+
+        # Extract claims block
+        claims = ""
+        claims_match = re.search(r"```claims\s*(.*?)```", content, re.DOTALL)
+        if claims_match:
+            claims = claims_match.group(1).strip()
+            content = re.sub(r"```claims\s*.*?```", "", content, flags=re.DOTALL)
+
+        # Parse fields from metadata
+        is_visual = bool(re.search(r"text_sufficient:\s*NO", raw_metadata, re.IGNORECASE))
+
+        complexity_match = re.search(r"visual_complexity:\s*(LOW|MEDIUM|HIGH)", raw_metadata, re.IGNORECASE)
+        visual_complexity = complexity_match.group(1).upper() if complexity_match else ""
+
+        return ExtractedChunk(
+            content=content.strip(),
+            metadata=ChunkMetadata(
+                claims=claims,
+                is_visual=is_visual,
+                visual_complexity=visual_complexity,
+                raw=raw_metadata,
+            ),
+        )
+
     async def _extract_markdown_from_image(
         self,
         image: bytes,
         page_number: int | None = None,
         total_pages: int | None = None,
-    ) -> ExtractedPage:
+    ) -> ExtractedChunk:
         """
         Extracts text content from an image (JPEG) using an LLM.
 
@@ -318,7 +364,7 @@ class IngestionService:
             image: Raw image bytes to analyze
 
         Returns:
-            ExtractedPage with content (markdown) and metadata (visual complexity info).
+            ExtractedChunk with content (markdown) and metadata (all parsed fields).
         """
         instructions_text = dedent(
             """
@@ -382,6 +428,14 @@ class IngestionService:
                     max_tokens=2000,
                 ),
             )
+        full_response = response.parts[0].content
+        if not isinstance(full_response, str):
+            raise ValueError(f"Expected string response, got {type(full_response)}")
+
+        # Parse all blocks in one place
+        extracted = self._parse_llm_response(full_response)
+
+        # Add page info prefix
         if page_number and total_pages:
             page_info = f"## Page {page_number}/{total_pages}:\n"
         elif page_number:
@@ -389,20 +443,10 @@ class IngestionService:
         else:
             page_info = ""
 
-        full_response = response.parts[0].content
-        if not isinstance(full_response, str):
-            raise ValueError(f"Expected string response, got {type(full_response)}")
-
-        metadata_match = re.search(r"```metadata\s*(.*)```", full_response, re.DOTALL)
-        if metadata_match:
-            metadata = metadata_match.group(1).strip()
-            # Remove metadata block from content
-            content = re.sub(r"```metadata\s*.*?```", "", full_response, flags=re.DOTALL).strip()
-        else:
-            metadata = ""
-            content = full_response
-
-        return ExtractedPage(content=f"{page_info}{content}", metadata=metadata)
+        return ExtractedChunk(
+            content=f"{page_info}{extracted.content}",
+            metadata=extracted.metadata,
+        )
 
     async def _generate_document_summary(self, content: str, filename: str) -> str:
         SUMMARY_PROMPT = dedent(
@@ -497,39 +541,30 @@ class IngestionService:
             # Return a fallback summary if generation fails
             return f"Document: {file.filename}\n\nPDF summary unavailable due to processing error."
 
-    async def _contextualize_chunks(self, chunks: list[str], summary: str | None) -> list[str]:
+    async def _contextualize_chunks(self, pages: list[ExtractedChunk], summary: str | None) -> list[str]:
         """Apply contextual retrieval to chunks if summary is available."""
         if not summary:
-            return chunks
+            return [page.content for page in pages]
 
-        async def contextualize_chunk(chunk: str) -> str:
-            if chunk and chunk.strip():
+        async def contextualize_chunk(page: ExtractedChunk) -> str:
+            if page.content and page.content.strip():
                 async with self.semaphore:
                     try:
-                        chunk_context = await self.get_chunk_context(summary, chunk)
-                        return f"<context>{chunk_context}</context>\n<content>{chunk}</content>"
+                        chunk_context = await self.get_chunk_context(summary, page.content)
+
+                        # Claims already available from metadata
+                        if page.metadata.claims:
+                            context_with_claims = f"{chunk_context}\n\nKey claims:\n{page.metadata.claims}"
+                        else:
+                            context_with_claims = chunk_context
+
+                        return f"<context>{context_with_claims}</context>\n<content>{page.content}</content>"
                     except Exception as e:
                         logger.warning(f"Failed to contextualize chunk: {e}")
-                        return chunk
-            else:
-                return chunk
+                        return page.content
+            return page.content
 
-        contextualized_chunks = await asyncio.gather(*[contextualize_chunk(chunk) for chunk in chunks])
-        return contextualized_chunks
-
-    def _is_visual_chunk(self, metadata: str) -> bool:
-        """
-        Determine if a chunk can be completely understood by the textual representation, and doesn't contain complex visuals.
-
-        Args:
-            metadata: The metadata string extracted from the page (contains text_sufficient field)
-        """
-        if not metadata:
-            return False
-        if re.search(r"text_sufficient:\s*NO", metadata, re.IGNORECASE):
-            return True
-
-        return False
+        return await asyncio.gather(*[contextualize_chunk(page) for page in pages])
 
     async def _save_chunks(
         self,
@@ -539,7 +574,7 @@ class IngestionService:
         visual_embeddings: list[np.ndarray] | list[None] | None = None,
         summary: str | None = None,
         html_contents: list[str] | None = None,
-        chunk_metadata: list[str] | None = None,
+        pages: list[ExtractedChunk] | None = None,
     ) -> None:
         """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
         async with AsyncSessionLocal.begin() as session:
@@ -550,9 +585,8 @@ class IngestionService:
                 if contents and embeddings:
                     chunk_rows = []
                     visual_embeddings = visual_embeddings or [None] * len(embeddings)
-                    chunk_metadata = chunk_metadata or [""] * len(embeddings)
-                    for i, (content_chunk, embedding_chunk, visual_embedding_chunk, metadata_chunk) in enumerate(
-                        zip(contents, embeddings, visual_embeddings, chunk_metadata)
+                    for i, (content_chunk, embedding_chunk, visual_embedding_chunk) in enumerate(
+                        zip(contents, embeddings, visual_embeddings)
                     ):
                         # Compute FTS for each chunk if content exists
                         fts_value = None
@@ -564,7 +598,7 @@ class IngestionService:
                             fts_value = fts_result.scalar()
 
                         html_content_chunk = html_contents[i] if html_contents else None
-                        is_visual_chunk = self._is_visual_chunk(metadata_chunk) if metadata_chunk else False
+                        is_visual_chunk = pages[i].metadata.is_visual if pages else False
 
                         chunk_rows.append(
                             {
