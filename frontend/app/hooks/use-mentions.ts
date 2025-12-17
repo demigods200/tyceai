@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { useAttachmentStore, type Attachment } from "@/stores/attachment-store"
+import { useComposeStore, type Attachment } from "@/stores/compose-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { Editor, EditorEvents } from "@tiptap/react"
 
@@ -27,11 +27,11 @@ export function useMentions(editor: Editor | null) {
   // We need this to ensure cursor-like behavior:
   // Removing the mention of an attachment that was added manually, should not remove the attachment.
   const trackedMentionsRef = useRef<MentionItem[]>([])
-  const { setAttachments, setAddDocumentContext } = useAttachmentStore()
+  const { setAttachments, setAddDocumentContext } = useComposeStore()
 
   const handleMentionChanges = useRef(
     debounce((currentMentions: MentionItem[]) => {
-      const currentAttachments = useAttachmentStore.getState().attachments
+      const currentAttachments = useComposeStore.getState().attachments
       const currentDocumentId = useWorkspaceStore.getState().currentTab?.metadata?.id
 
       const removedMentions = trackedMentionsRef.current.filter(

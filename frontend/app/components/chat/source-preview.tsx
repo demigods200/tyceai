@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import useWorkspace from "@/hooks/use-workspace"
-import { useAttachmentStore } from "@/stores/attachment-store"
+import { useComposeStore } from "@/stores/compose-store"
 import { IconDownload, IconFile, IconFiles, IconLoader2, IconPlus } from "@tabler/icons-react"
 
 import FileTypeIcon from "../icons/file-type-icon"
@@ -29,7 +29,7 @@ export default function SourcePreview({ children }: { children: React.ReactNode 
     },
   })
 
-  const { addAttachment } = useAttachmentStore((state) => state)
+  const { addAttachment } = useComposeStore((state) => state)
   const sources = useMemo(() => {
     if (typeof children !== "string") {
       console.error("SourcePreview: Expected children to be a JSON string, received:", typeof children)

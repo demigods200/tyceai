@@ -63,7 +63,7 @@ const models: Model[] = [
 type Props = {
   className?: string
   model: string
-  setModel: React.Dispatch<React.SetStateAction<string>>
+  setModel: (model: string) => void
 }
 
 export function ModelSelector({ className, model, setModel }: Props) {

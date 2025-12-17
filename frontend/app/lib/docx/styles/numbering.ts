@@ -81,12 +81,15 @@ export function createNumbering(doc: Node): INumberingOptions {
       if (node.type.name === "orderedList") {
         const paraAttr = node.child(0).children[0].attrs ?? {}
         const span = node.child(0)?.children[0]?.children[0]?.marks.find((mark) => mark.type.name === "textStyle")
+        const marks = new Set(node.child(0)?.children[0]?.children[0]?.marks.map((mark) => mark.type.name) ?? [])
         const spanAttr = span?.attrs ?? {}
         let { color = paraAttr.color, fontSize = paraAttr.fontSize, fontFamily = paraAttr.fontFamily } = spanAttr
         runStyle = {
           color: color || undefined,
           font: fontFamily,
           size: fontSize ? fontSize * 2 : undefined,
+          bold: marks.has("bold") || undefined,
+          italics: marks.has("italic") || undefined,
         }
       }
 
