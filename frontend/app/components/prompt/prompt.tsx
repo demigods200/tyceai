@@ -5,11 +5,12 @@ import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import Dropzone from "react-dropzone"
+import Dropzone, { type DropzoneRef } from "react-dropzone"
 import { useNavigate } from "react-router"
 
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
+import { cn } from "@/lib/utils"
 import { Checkbox } from "../ui/checkbox"
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -21,7 +22,7 @@ type Props = {
   prompt: Partial<Prompt>
 }
 
-export default function Prompt({ prompt: { id, type, title, content, is_context }, onClose }: Props) {
+export default function Prompt({ prompt: { id, type, file_ref, title, content, is_context }, onClose }: Props) {
   const [prompt, setPrompt] = useState(content ?? "")
   const queryClient = useQueryClient()
   const [error, setError] = useState<string>()
@@ -29,14 +30,17 @@ export default function Prompt({ prompt: { id, type, title, content, is_context 
   const [file, setFile] = useState<File>()
   const navigate = useNavigate()
   const controller = useRef(new AbortController())
+  const dropzoneRef = useRef<DropzoneRef>(null)
 
   const { mutate, isPending } = useMutation({
-    async mutationFn(prompt: Partial<Prompt>) {
-      return prompt.id ? updatePrompt(prompt.id!, prompt) : createPrompt(prompt as Prompt)
+    async mutationFn(prompt: FormData) {
+      const id = prompt.get("id")?.toString()
+      return id ? updatePrompt(id!, prompt) : createPrompt(prompt)
     },
-    onSuccess(data) {
+    onSuccess(data, variables) {
+      const id = variables.get("id")?.toString()
       queryClient.setQueryData(["prompts", { sort: "updated", order: "desc" }], (old: Prompt[] = []) =>
-        data.id ? old.map((d) => (d.id === data.id ? data : d)) : old.concat([data]),
+        id ? old.map((d) => (d.id === data.id ? data : d)) : old.concat([data]),
       )
       onClose()
     },
@@ -106,11 +110,11 @@ export default function Prompt({ prompt: { id, type, title, content, is_context 
         className="contents"
         onSubmit={(e) => {
           e.preventDefault()
-          const body: Record<string, any> = Object.fromEntries(new FormData(e.currentTarget).entries())
-          body.is_context = Boolean(body.is_context)
-          mutate(body)
+          const formData = new FormData(e.currentTarget)
+          mutate(formData)
         }}>
         {id && <input type="hidden" name="id" value={id} />}
+        <input type="hidden" name="type" value={type} />
         <div className="flex items-center gap-2">
           <Input name="title" defaultValue={title} placeholder="Prompt Name" />
           <Tooltip delayDuration={0}>
@@ -140,74 +144,77 @@ export default function Prompt({ prompt: { id, type, title, content, is_context 
             placeholder="Prompt"
           />
         )}
-        {type === "style" &&
-          !prompt &&
-          (!file ? (
-            <Dropzone
-              disabled={loading}
-              noClick
-              accept={{
-                "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
-              }}
-              onDrop={(acceptedFiles) => {
-                const acceptedFile = acceptedFiles.at(0)
-                if (acceptedFile) {
-                  setFile(acceptedFile)
-                }
-              }}>
-              {({ getRootProps, getInputProps, open }) => (
-                <div
-                  className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1"
-                  {...getRootProps()}>
-                  <input {...getInputProps()} />
-                  <p>Upload file from</p>
-                  <div className="space-x-2">
-                    <Button variant="secondary" size="sm" onClick={() => {}}>
+        <Dropzone
+          disabled={loading || type !== "style"}
+          noClick
+          ref={dropzoneRef}
+          accept={{
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+          }}
+          onDrop={(acceptedFiles) => {
+            const acceptedFile = acceptedFiles.at(0)
+            if (acceptedFile) {
+              setPrompt("")
+              setFile(acceptedFile)
+            }
+          }}>
+          {({ getRootProps, getInputProps, open }) => (
+            <div
+              className={cn(
+                "border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1",
+                (loading || type !== "style" || Boolean(file || file_ref)) && "hidden",
+              )}
+              {...getRootProps()}>
+              <input {...getInputProps({ name: "file" })} />
+              <p>Upload file from</p>
+              <div className="space-x-2">
+                {/*<Button variant="secondary" size="sm" onClick={() => { }}>
                       Knowledge Base
                     </Button>
-                    <span>or</span>
-                    <Button type="button" variant="secondary" size="sm" onClick={open}>
-                      Computer
-                    </Button>
-                  </div>
-                  {error && <small className="w-4/7 text-center text-red-500">{error}</small>}
-                </div>
-              )}
-            </Dropzone>
+                    <span>or</span> */}
+                <Button type="button" variant="secondary" size="sm" onClick={open}>
+                  Computer
+                </Button>
+              </div>
+              {error && <small className="w-4/7 text-center text-red-500">{error}</small>}
+            </div>
+          )}
+        </Dropzone>
+        {type === "style" &&
+          !prompt &&
+          file &&
+          (loading ? (
+            <div className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1">
+              <div className="flex gap-1 items-center">
+                <IconLoader2 className="animate-spin" />
+                Processing
+                <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>
+              </div>
+            </div>
           ) : (
-            !prompt &&
-            (loading ? (
-              <div className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1">
-                <div className="flex gap-1 items-center">
-                  <IconLoader2 className="animate-spin" />
-                  Processing
-                  <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>
-                </div>
-              </div>
-            ) : (
-              <div className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1">
-                <p className="text-center">
-                  What would you like to extract from{" "}
-                  <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>
-                  ?
-                </p>
-                <Button size="sm" variant="outline" onClick={() => extractPrompt("structure")}>
-                  Structure
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => extractPrompt("format")}>
-                  Format
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => extractPrompt("writing_style")}>
-                  Writing Style
-                </Button>
-              </div>
-            ))
+            <div className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1">
+              <p className="text-center">
+                What would you like to extract from{" "}
+                <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>?
+              </p>
+              <Button size="sm" variant="outline" onClick={() => extractPrompt("structure")}>
+                Structure
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => extractPrompt("format")}>
+                Format
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => extractPrompt("writing_style")}>
+                Writing Style
+              </Button>
+            </div>
           ))}
-        {prompt && file && (
+        {type === "style" && prompt && (file || file_ref) && (
           <small className="flex items-center text-xs gap-1">
             {loading && <IconLoader2 className="animate-spin inline size-4" />}
             Creat{loading ? "ing" : "ed"} using{" "}
-            <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>{" "}
+            <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">
+              {file?.name ?? file_ref?.split("/").at(-1)}
+            </span>{" "}
             {!loading && (
               <Popover>
                 <PopoverTrigger asChild>
@@ -220,25 +227,14 @@ export default function Prompt({ prompt: { id, type, title, content, is_context 
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="flex flex-col p-1 w-max rounded-xl" align="end">
-                  <Button variant="ghost" size="sm" className="h-8 px-2 justify-start">
+                  {/* <Button variant="ghost" size="sm" className="h-8 px-2 justify-start">
                     From Knowledge Base
-                  </Button>
-                  <Button variant="ghost" size="sm" className="h-8 px-2 justify-start">
-                    <input
-                      data-testid="upload-from-computer"
-                      type="file"
-                      multiple
-                      title=""
-                      className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
-                      accept=".docx"
-                      onChange={(e) => {
-                        const file = e.target.files?.item(0)
-                        if (file) {
-                          setPrompt("")
-                          setFile(file)
-                        }
-                      }}
-                    />
+                  </Button> */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 justify-start"
+                    onClick={() => dropzoneRef.current?.open()}>
                     From Computer
                   </Button>
                 </PopoverContent>

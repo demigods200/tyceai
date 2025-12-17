@@ -16,9 +16,9 @@ export async function listPrompts(params?: {
     .then((res) => res.prompts)
 }
 
-export async function createPrompt(data: { title: string; content: string; is_context: boolean }) {
+export async function createPrompt(data: FormData) {
   const response = await apiClient.post("prompt", {
-    json: data,
+    body: data,
   })
   return response.json<PromptResponse>()
 }
@@ -28,9 +28,9 @@ export async function getPrompt(id: string) {
   return response.json<PromptResponse>()
 }
 
-export async function updatePrompt(id: string, data: { title?: string; content?: string; is_context?: boolean }) {
+export async function updatePrompt(id: string, data: FormData) {
   const response = await apiClient.patch(`prompt/${id}`, {
-    json: data,
+    body: data,
   })
   return response.json<PromptResponse>()
 }

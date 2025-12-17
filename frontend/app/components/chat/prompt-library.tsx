@@ -19,7 +19,6 @@ export default function PromptLibrary({
     enabled: open,
     queryFn: () => listPrompts({ sort: "updated", order: "desc" }),
     staleTime: 60_000,
-    refetchOnWindowFocus: true,
   })
 
   return (

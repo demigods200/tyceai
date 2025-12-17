@@ -1,9 +1,10 @@
 import logging
+from datetime import datetime
 from textwrap import dedent
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Form, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
 from pydantic_ai.direct import model_request_stream
@@ -16,6 +17,7 @@ from app.db.models import Prompt
 from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
 from app.services.file_extraction_service import FileExtraction
+from app.utils.s3 import bucket
 from app.utils.streaming import sse_event
 from app.utils.users import DBUser
 
@@ -28,9 +30,11 @@ def _to_response(prompt: Prompt) -> PromptResponse:
     """Convert a Prompt model to a PromptResponse."""
     return PromptResponse(
         id=str(prompt.id),
+        type=prompt.type,
         title=prompt.title,
         content=prompt.content,
         is_context=prompt.is_context,
+        file_ref=prompt.file_ref,
         user_id=str(prompt.user_id),
         created_at=prompt.created_at.isoformat(),
         updated_at=prompt.updated_at.isoformat(),
@@ -67,7 +71,9 @@ async def list_prompts(
         if offset is not None:
             query_stmt = query_stmt.offset(offset)
 
-        order_cols: list[UnaryExpression] = [Prompt.is_context.desc()]
+        order_cols: list[UnaryExpression[str] | UnaryExpression[datetime] | UnaryExpression[bool]] = [
+            Prompt.is_context.desc()
+        ]
         if sort == "title":
             if order == "asc":
                 order_cols.append(Prompt.title.asc())
@@ -101,17 +107,26 @@ async def list_prompts(
 
 @router.post("", response_model=PromptResponse, status_code=status.HTTP_201_CREATED)
 async def create_prompt(
-    request: CreatePromptRequest,
+    request: Annotated[CreatePromptRequest, Form()],
     current_user: DBUser,
     session: DatabaseSession,
 ):
     """Create a new prompt for the current user."""
     try:
+        file_ref = None
+        if request.file:
+            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+            _ = bucket.put_object(
+                Key=file_ref,
+                Body=await request.file.read(),
+                ContentType=request.file.content_type or "binary/octet-stream",
+            )
         prompt = Prompt(
             user_id=current_user.id,
-            # type=request.type,
+            type=request.type,
             title=request.title,
             content=request.content,
+            file_ref=file_ref,
             is_context=request.is_context,
         )
 
@@ -194,7 +209,7 @@ async def get_prompt(
 @router.patch("/{prompt_id}", response_model=PromptResponse)
 async def update_prompt(
     prompt_id: str,
-    request: UpdatePromptRequest,
+    request: Annotated[UpdatePromptRequest, Form()],
     current_user: DBUser,
     session: DatabaseSession,
 ):
@@ -208,13 +223,23 @@ async def update_prompt(
         if not prompt:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
+        if request.file and request.file.size:
+            logger.warning(request.file)
+            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+            if file_ref != prompt.file_ref:
+                _ = bucket.put_object(
+                    Key=file_ref,
+                    Body=await request.file.read(),
+                    ContentType=request.file.content_type or "binary/octet-stream",
+                )
+                prompt.file_ref = file_ref
+
         if request.title is not None:
             prompt.title = request.title
         if request.content is not None:
             prompt.content = request.content
-        if request.is_context is not None:
-            prompt.is_context = request.is_context
-        prompt.updated_at = func.now()
+
+        prompt.is_context = bool(request.is_context)
 
         await session.commit()
         await session.refresh(prompt)
