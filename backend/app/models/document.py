@@ -35,7 +35,7 @@ class GetImageUrlRequest(BaseModel):
 class ChunkMetadata:
     """Parsed metadata from LLM page extraction."""
 
-    claims: str = ""  # Extracted claims block content
+    inferences: str = ""  # Extracted inferences block content
     is_visual: bool = False  # True if text_sufficient == NO
     visual_complexity: str = ""  # LOW | MEDIUM | HIGH
     raw: str = ""  # Original unparsed metadata block (for debugging)
@@ -45,5 +45,5 @@ class ChunkMetadata:
 class ExtractedChunk:
     """Result from extracting markdown from an image/page."""
 
-    content: str  # Main markdown content (without metadata/claims blocks)
+    content: str  # Main markdown content (without metadata/inferences blocks)
     metadata: ChunkMetadata  # All parsed metadata in one place
