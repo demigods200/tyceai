@@ -13,6 +13,14 @@ const listMap: Record<string, string> = {
   A: "upper-alpha",
 }
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    extendedList: {
+      restartNumbering: () => ReturnType
+    }
+  }
+}
+
 /**
  * This allows us to attach extra attributes (start, type) to lists for better formatting
  * It will help in future to create complex list styles
@@ -64,16 +72,40 @@ const ExtendedList = Extension.create({
               }
             },
           },
-          // ref is useful to keep track of detached (splitted) lists (and maybe export)
-          // not used anywhere else
+          // ref is useful to keep track of detached (splitted) lists (and maybe import & export)
+          // resetting ref will restart the numbering
+          // not used in generate
           ref: {
             default: null,
             keepOnSplit: true,
-            renderHTML: ({ ref }) => ref && { "data-ref": ref },
           },
         },
       },
     ]
+  },
+
+  addCommands() {
+    return {
+      restartNumbering:
+        () =>
+        ({ tr, state }) => {
+          const listItem = listHelpers.findListItemPos("listItem", state)
+          if (!listItem) {
+            return false
+          }
+          const listPos = listItem.$pos.before(listItem.depth - 1)
+          const listItemPos = listItem.$pos.before(listItem.depth)
+          if (listPos + 1 === listItemPos) {
+            // if list item is first child of list then reset ref
+            tr.setNodeAttribute(listPos, "ref", null)
+            return true
+          }
+          // else split the current list and reset ref
+          const listNode = state.doc.nodeAt(listPos)!
+          tr.split(listItemPos, 1, [{ type: listNode.type, attrs: { ref: null, type: listNode.attrs.type } }])
+          return true
+        },
+    }
   },
 
   addKeyboardShortcuts() {
@@ -115,22 +147,26 @@ const ExtendedList = Extension.create({
           if (trs.some((tr) => tr.docChanged)) {
             return
           }
-          // keeps track of list item count by parent
-          const counter: Record<string, number> = {}
+          // keeps track of list item count/type by parent list
+          // ref is used as reference to when to start the numbering and reset it
+          const counter: Record<string, { start: number; type: string }> = {}
           tr.doc.descendants((node, pos) => {
             if (["orderedList", "bulletList"].includes(node.type.name)) {
               let ref = node.attrs.ref
               if (!ref) {
                 ref = customAlphabet(urlAlphabet)(8)
                 tr.setNodeAttribute(pos, "ref", ref)
-                counter[ref] = node.childCount
+                counter[ref] = { type: node.attrs.type, start: node.childCount }
               } else {
-                counter[ref] ??= 0
+                counter[ref] ??= { type: node.attrs.type, start: 0 }
                 const start = node.attrs.start
-                if (!start || start !== counter[ref] + 1) {
-                  tr.setNodeAttribute(pos, "start", counter[ref] + 1)
+                if (!start || start !== counter[ref].start + 1) {
+                  tr.setNodeAttribute(pos, "start", counter[ref].start + 1)
                 }
-                counter[ref] = counter[ref] + node.childCount
+                if (counter[ref].type !== node.attrs.type) {
+                  tr.setNodeAttribute(pos, "type", counter[ref].type)
+                }
+                counter[ref].start = counter[ref].start + node.childCount
               }
             }
           })
