@@ -107,6 +107,10 @@
 
 @layer base {
   :root {
+    font-family: Inter, sans-serif;
+    font-feature-settings:
+      "liga" 1,
+      "calt" 1; /* fix for Chrome */
     --radius: 0.5rem;
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -171,21 +175,8 @@
   }
 }
 
-:root,
-*,
-:before,
-:after {
-  font-family: Inter, sans-serif;
-  font-feature-settings:
-    "liga" 1,
-    "calt" 1; /* fix for Chrome */
-}
-
 @supports (font-variation-settings: normal) {
-  :root,
-  *,
-  :before,
-  :after {
+  :root {
     font-family: InterVariable, sans-serif;
   }
 }

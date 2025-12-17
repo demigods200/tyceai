@@ -8,10 +8,7 @@
 #tiptap-editor,
 .editor-ui {
   .ProseMirror {
-    * {
-      font-family: "Arial", Times, serif;
-    }
-
+    font-family: "Arial";
     /* default tab size of word */
     tab-size: 0.5in;
     pointer-events: auto;

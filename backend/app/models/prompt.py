@@ -1,8 +1,11 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
 class CreatePromptRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
+    type: Literal["action", "style"] = "action"
     content: str = Field(..., max_length=10000)
     is_context: bool = Field(default=False)
 

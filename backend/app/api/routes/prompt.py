@@ -1,11 +1,13 @@
 import logging
-from typing import Annotated
+from textwrap import dedent
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
 from pydantic_ai.direct import model_request_stream
+from pydantic_ai.messages import UserPromptPart
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.expression import UnaryExpression
@@ -13,6 +15,8 @@ from sqlalchemy.sql.expression import UnaryExpression
 from app.db.models import Prompt
 from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
+from app.services.file_extraction_service import FileExtraction
+from app.utils.streaming import sse_event
 from app.utils.users import DBUser
 
 router = APIRouter(prefix="/prompt", tags=["prompts"])
@@ -105,6 +109,7 @@ async def create_prompt(
     try:
         prompt = Prompt(
             user_id=current_user.id,
+            # type=request.type,
             title=request.title,
             content=request.content,
             is_context=request.is_context,
@@ -124,25 +129,41 @@ async def create_prompt(
 
 
 @router.post("/extract")
-async def extract_prompt(current_user: DBUser):
-    system_prompt = ""
+async def extract_prompt(file: UploadFile, prompt_type: Literal["format", "structure", "writing_style"], _: DBUser):
+    extraction_service = FileExtraction()
+    file_content = await extraction_service.extract_html(file)
 
-    messages = [
-        ModelRequest.user_text_prompt(
-            "Extract all the formatting qualities from given document: ", instructions=system_prompt
-        ),
-    ]
+    # change system prompt based on type
+    system_prompt = dedent(
+        """
+    ## Role:
+        You are an expert prompter. You job is to look at given content / document and create a prompt that will yield similar formatting as the given document.
+    ## Rules:
+        - Organize the prompt in a readable markdown.
+        - Make sure the prompt is readable and understandable by LLM and Human.
+        - DO NOT use fences (```). Just output markdown itself.
+        - DO NOT output any filler text. Only the prompt.
+    """
+    ).strip()
+
+    request = ModelRequest(
+        parts=[
+            SystemPromptPart(system_prompt),
+            UserPromptPart(file_content),
+        ]
+    )
 
     async def content():
-        async with model_request_stream("openai:gpt-4.1-mini", messages) as stream:
+        async with model_request_stream("openai:gpt-4.1-mini", [request]) as stream:
             async for chunk in stream:
                 if not isinstance(chunk, PartDeltaEvent):
                     continue
                 if not isinstance(chunk.delta, TextPartDelta):
                     continue
-                yield chunk.delta.content_delta
+                yield sse_event(event="delta", data={"delta": chunk.delta.content_delta})
+            yield sse_event(event="close")
 
-    return StreamingResponse(content=content())
+    return StreamingResponse(content(), media_type="text/event-stream")
 
 
 @router.get("/{prompt_id}", response_model=PromptResponse)
