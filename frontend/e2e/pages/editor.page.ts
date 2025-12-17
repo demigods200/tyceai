@@ -139,4 +139,30 @@ export class EditorPage {
     await this.currentTab.click({ button: "right" })
     await this.closeAllButton.click()
   }
+
+  async importFileFromMenu(filePath: string) {
+    await this.page.getByRole("menuitem", { name: "File" }).click()
+    await this.page.getByRole("menuitem", { name: "Import" }).click()
+    await this.page
+      .getByRole("menuitem", { name: "Choose File Microsoft Word (." })
+      .locator('input[type="file"]')
+      .setInputFiles(filePath)
+  }
+
+  // Needed for visual validation of editor, because fullPage snapshots are not working good with our editor
+  async takeAndAssertScrollingScreenshots(screenshotBaseName: string, numberOfScreenshots = 20) {
+    await this.page.waitForTimeout(3000)
+
+    const documentEditor = this.page.locator("#tiptap-editor .ProseMirror")
+    await documentEditor.click()
+
+    for (let i = 1; i <= numberOfScreenshots; i++) {
+      await expect(this.page).toHaveScreenshot(`${screenshotBaseName}-${i}.png`, {
+        timeout: 10000,
+      })
+
+      await this.page.keyboard.press("PageDown")
+      await this.page.waitForTimeout(800)
+    }
+  }
 }
