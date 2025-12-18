@@ -25,7 +25,7 @@ export default function EditorPreview({ children, ...props }: Props) {
   }, [children])
 
   return (
-    <div className="editor-ui contents">
+    <div className="editor-ui contents [&_table]:w-full">
       <EditorContent className="editor-ui" {...props} editor={editor} />
     </div>
   )

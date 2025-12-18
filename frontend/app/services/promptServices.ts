@@ -1,4 +1,4 @@
-import { toPrompt, type ListPromptsResponse, type PromptResponse } from "@/types/prompt"
+import { type ListPromptsResponse, type PromptResponse } from "@/types/prompt"
 
 import apiClient from "@/lib/ky"
 
@@ -13,26 +13,26 @@ export async function listPrompts(params?: {
       searchParams: params as Record<string, string>,
     })
     .json<ListPromptsResponse>()
-    .then((data) => data.prompts.map((prompt) => toPrompt(prompt)))
+    .then((res) => res.prompts)
 }
 
-export async function createPrompt(data: { title: string; content: string; is_context: boolean }) {
+export async function createPrompt(data: FormData) {
   const response = await apiClient.post("prompt", {
-    json: data,
+    body: data,
   })
-  return await response.json<PromptResponse>().then((data) => toPrompt(data))
+  return response.json<PromptResponse>()
 }
 
 export async function getPrompt(id: string) {
   const response = await apiClient.get(`prompt/${id}`)
-  return await response.json<PromptResponse>().then((data) => toPrompt(data))
+  return response.json<PromptResponse>()
 }
 
-export async function updatePrompt(id: string, data: { title?: string; content?: string; is_context?: boolean }) {
+export async function updatePrompt(id: string, data: FormData) {
   const response = await apiClient.patch(`prompt/${id}`, {
-    json: data,
+    body: data,
   })
-  return await response.json<PromptResponse>().then((data) => toPrompt(data))
+  return response.json<PromptResponse>()
 }
 
 export async function deletePrompt(id: string) {

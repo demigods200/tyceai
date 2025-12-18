@@ -1,6 +1,5 @@
 import { extendedAttrs, extendedCommands } from "@/tiptap/extensions/ExtendedTable"
 import TableCell from "@tiptap/extension-table-cell"
-import type { Node } from "@tiptap/pm/model"
 import { Plugin, Transaction } from "@tiptap/pm/state"
 import { TableMap } from "@tiptap/pm/tables"
 
@@ -25,18 +24,20 @@ const ExtendedTableCell = TableCell.extend({
           }
 
           const tr = newState.tr
-          addMissingColWidth(tr, tr.doc)
-          return tr
+          addMissingColWidth(tr)
+          if (tr.docChanged) {
+            return tr
+          }
         },
       }),
     ]
   },
 })
 
-function addMissingColWidth(tr: Transaction, doc: Node) {
-  const { pageWidth, marginLeft, marginRight } = doc.firstChild!.attrs
+function addMissingColWidth(tr: Transaction) {
+  const { pageWidth, marginLeft, marginRight } = tr.doc.firstChild!.attrs
   let width = cmToPixels(pageWidth - marginLeft - marginRight)
-  doc.descendants((node, pos, parent) => {
+  tr.doc.descendants((node, pos, parent) => {
     if (node.type.name === "table") {
       if (parent && ["tableCell", "tableHeader"].includes(parent.type.name)) {
         // for table inside table cell calculate the max possible width

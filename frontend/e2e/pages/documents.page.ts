@@ -1,11 +1,14 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
+import { Sidebar } from "./components/sidebar.component"
+
 export class DocumentsPage {
   readonly page: Page
   readonly uploadButton: Locator
   readonly uploadFileInput: Locator
   readonly uploadFolderInput: Locator
   readonly uploadedProgressBar: Locator
+  readonly sidebar: Sidebar
 
   constructor(page: Page) {
     this.page = page
@@ -13,6 +16,7 @@ export class DocumentsPage {
     this.uploadFileInput = this.page.getByTestId("upload-file")
     this.uploadFolderInput = this.page.getByTestId("upload-folder")
     this.uploadedProgressBar = this.page.locator("text=/Uploaded \\d+ items?/")
+    this.sidebar = new Sidebar(page)
   }
 
   async navigate() {

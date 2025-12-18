@@ -314,8 +314,11 @@ class Prompt(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
 
+    type: Mapped[Literal["style", "action"]] = mapped_column(Text, server_default="action", nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # File Reference for style prompt
+    file_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # True = auto-applied to every user message; False = manually inserted snippet
     is_context: Mapped[bool] = mapped_column(nullable=False, default=False)

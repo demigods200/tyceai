@@ -1,4 +1,4 @@
-import { IconArrowMerge, IconArrowMergeBoth, IconPlus, IconTrash } from "@tabler/icons-react"
+import { IconArrowMerge, IconLayoutDistributeVertical, IconPlus, IconTrash } from "@tabler/icons-react"
 import { useCurrentEditor, useEditorState } from "@tiptap/react"
 
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu"
@@ -86,6 +86,14 @@ export default function TableControls({ location }: Props) {
       label: "Delete table",
       onClick: () => {
         editor.chain().focus().deleteTable().run()
+      },
+    },
+    null,
+    {
+      icon: <IconLayoutDistributeVertical />,
+      label: "Distribute Columns",
+      onClick: () => {
+        editor.chain().focus().distributeColumns().run()
       },
     },
   ]

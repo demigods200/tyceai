@@ -1,8 +1,14 @@
 import logging
-from typing import Annotated
+from datetime import datetime
+from textwrap import dedent
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
+from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
+from pydantic_ai.direct import model_request_stream
+from pydantic_ai.messages import UserPromptPart
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.sql.expression import UnaryExpression
@@ -10,6 +16,9 @@ from sqlalchemy.sql.expression import UnaryExpression
 from app.db.models import Prompt
 from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
+from app.services.file_extraction_service import FileExtraction
+from app.utils.s3 import bucket
+from app.utils.streaming import sse_event
 from app.utils.users import DBUser
 
 router = APIRouter(prefix="/prompt", tags=["prompts"])
@@ -21,13 +30,89 @@ def _to_response(prompt: Prompt) -> PromptResponse:
     """Convert a Prompt model to a PromptResponse."""
     return PromptResponse(
         id=str(prompt.id),
+        type=prompt.type,
         title=prompt.title,
         content=prompt.content,
         is_context=prompt.is_context,
+        file_ref=prompt.file_ref,
         user_id=str(prompt.user_id),
         created_at=prompt.created_at.isoformat(),
         updated_at=prompt.updated_at.isoformat(),
     )
+
+
+def get_system_prompt(prompt_type: Literal["format", "structure", "writing_style"]) -> str:
+    base_role = "You are an expert document analyst and prompt engineer."
+
+    output_requirements = dedent(
+        """
+## Output Requirements:
+- Write in clear, actionable markdown format
+- Structure the prompt so an LLM can reproduce the analyzed characteristics
+- Use specific, concrete descriptions rather than vague terms
+- DO NOT use code fences (```) - output plain markdown only
+- DO NOT include filler text, preamble, or explanations
+"""
+    ).strip()
+
+    if prompt_type == "format":
+        task = "analyze the given document and create a reusable prompt that captures its formatting characteristics."
+        analysis_section = dedent(
+            """
+## Examples of Formatting Characteristics:
+- Identify font choices and sizes (headings vs body text)
+- Note text styling patterns (bold, italic, underline usage)
+- Capture spacing patterns (line spacing, paragraph spacing, margins, indentation)
+- Document alignment preferences (left, center, right, justified) for different content types
+- Identify list styles (bullet types, numbering formats, nested list indentation)
+- Note color usage for text, headings, and emphasis
+- Observe any special formatting for quotes, callouts, or highlighted sections
+- Limit your output to maximum 2 pages
+"""
+        ).strip()
+
+    elif prompt_type == "structure":
+        task = "analyze the given document and create a reusable prompt that captures its structural organization."
+        analysis_section = dedent(
+            """
+## Analysis Guidelines:
+- Map the complete document hierarchy (title, headings, subheadings, nested levels)
+- Identify major sections in order (e.g., Executive Summary, Introduction, Body, Conclusion, Appendices)
+- Note the presence and placement of structural elements:
+  - Front matter (title page, table of contents, abstract)
+  - Body sections and their logical flow
+  - Back matter (references, appendices, glossary, index)
+- Document how tables, figures, and images are integrated
+- Capture any patterns in section length or content distribution
+- Note any recurring structural patterns (e.g., each section starts with overview, ends with summary)
+- Limit your output to approximately 1 page
+"""
+        ).strip()
+
+    elif prompt_type == "writing_style":
+        task = "analyze the given document and create a concise, reusable prompt that captures its writing style."
+        analysis_section = dedent(
+            """
+## Analysis Guidelines:
+- Identify the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
+- Note sentence structure patterns (average length, complexity, use of compound/complex sentences)
+- Capture vocabulary level and choices (technical jargon, plain language, industry terms, accessibility)
+- Observe voice and perspective (first-person, third-person, active vs passive voice)
+- Highlight any distinctive rhetorical devices (metaphors, analogies, questions, repetition)
+- Note the pacing and rhythm (short punchy sentences vs flowing prose)
+- Identify audience awareness (how technical or accessible is the language?)
+- **Limit your output to 12 sentences maximum** - be concise and specific
+"""
+        ).strip()
+
+    system_prompt = f"""## Role:
+{base_role} Your task is to {task}
+
+{analysis_section}
+
+{output_requirements}"""
+
+    return system_prompt
 
 
 @router.get("", response_model=ListPromptsResponse)
@@ -60,7 +145,9 @@ async def list_prompts(
         if offset is not None:
             query_stmt = query_stmt.offset(offset)
 
-        order_cols: list[UnaryExpression] = [Prompt.is_context.desc()]
+        order_cols: list[UnaryExpression[str] | UnaryExpression[datetime] | UnaryExpression[bool]] = [
+            Prompt.is_context.desc()
+        ]
         if sort == "title":
             if order == "asc":
                 order_cols.append(Prompt.title.asc())
@@ -94,16 +181,26 @@ async def list_prompts(
 
 @router.post("", response_model=PromptResponse, status_code=status.HTTP_201_CREATED)
 async def create_prompt(
-    request: CreatePromptRequest,
+    request: Annotated[CreatePromptRequest, Form()],
     current_user: DBUser,
     session: DatabaseSession,
 ):
     """Create a new prompt for the current user."""
     try:
+        file_ref = None
+        if request.file:
+            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+            _ = bucket.put_object(
+                Key=file_ref,
+                Body=await request.file.read(),
+                ContentType=request.file.content_type or "binary/octet-stream",
+            )
         prompt = Prompt(
             user_id=current_user.id,
+            type=request.type,
             title=request.title,
             content=request.content,
+            file_ref=file_ref,
             is_context=request.is_context,
         )
 
@@ -118,6 +215,33 @@ async def create_prompt(
         await session.rollback()
         logger.error(f"Database error creating prompt: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail="Failed to create prompt")
+
+
+@router.post("/extract")
+async def extract_prompt(file: UploadFile, prompt_type: Literal["format", "structure", "writing_style"], _: DBUser):
+    extraction_service = FileExtraction()
+    file_content = await extraction_service.extract_html(file)
+
+    system_prompt = get_system_prompt(prompt_type)
+
+    request = ModelRequest(
+        parts=[
+            SystemPromptPart(system_prompt),
+            UserPromptPart(file_content),
+        ]
+    )
+
+    async def content():
+        async with model_request_stream("openai:gpt-4.1-mini", [request]) as stream:
+            async for chunk in stream:
+                if not isinstance(chunk, PartDeltaEvent):
+                    continue
+                if not isinstance(chunk.delta, TextPartDelta):
+                    continue
+                yield sse_event(event="delta", data={"delta": chunk.delta.content_delta})
+            yield sse_event(event="close")
+
+    return StreamingResponse(content(), media_type="text/event-stream")
 
 
 @router.get("/{prompt_id}", response_model=PromptResponse)
@@ -148,7 +272,7 @@ async def get_prompt(
 @router.patch("/{prompt_id}", response_model=PromptResponse)
 async def update_prompt(
     prompt_id: str,
-    request: UpdatePromptRequest,
+    request: Annotated[UpdatePromptRequest, Form()],
     current_user: DBUser,
     session: DatabaseSession,
 ):
@@ -162,13 +286,23 @@ async def update_prompt(
         if not prompt:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
+        if request.file and request.file.size:
+            logger.warning(request.file)
+            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+            if file_ref != prompt.file_ref:
+                _ = bucket.put_object(
+                    Key=file_ref,
+                    Body=await request.file.read(),
+                    ContentType=request.file.content_type or "binary/octet-stream",
+                )
+                prompt.file_ref = file_ref
+
         if request.title is not None:
             prompt.title = request.title
         if request.content is not None:
             prompt.content = request.content
-        if request.is_context is not None:
-            prompt.is_context = request.is_context
-        prompt.updated_at = func.now()
+
+        prompt.is_context = bool(request.is_context)
 
         await session.commit()
         await session.refresh(prompt)

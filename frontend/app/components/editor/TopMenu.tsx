@@ -366,6 +366,9 @@ export default function TopMenu() {
               <MenubarSub>
                 <MenubarSubTrigger>Bullet and numbering</MenubarSubTrigger>
                 <MenubarSubContent>
+                  <MenubarItem onSelect={() => editor.chain().focus().restartNumbering().run()}>
+                    Restart numbering
+                  </MenubarItem>
                   <MenubarItem onSelect={() => editor.chain().focus().toggleOrderedList().run()} className="gap-5">
                     Ordered List
                     <MenubarShortcut>⌘+Shift+7</MenubarShortcut>
