@@ -20,8 +20,8 @@ test.describe("Document Management", () => {
     await homePage.waitForPageLoad()
   })
 
-  test.afterAll(async ({ request }) => {
-    // Clean up all uploaded folders using stored auth token
+  test.afterEach(async ({ request }) => {
+    // Clean up uploaded documents after each test to ensure cleanup even if tests fail
     if (uploadedDocuments.length > 0) {
       const authToken = getBearerToken()
       await cleanupDocuments(request, uploadedDocuments, authToken)

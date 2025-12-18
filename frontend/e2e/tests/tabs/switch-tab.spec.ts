@@ -16,8 +16,8 @@ test.describe("Tabs", () => {
     await homePage.waitForPageLoad()
   })
 
-  test.afterAll(async ({ request }) => {
-    // Clean up all documents using stored auth token
+  test.afterEach(async ({ request }) => {
+    // Clean up documents after each test to ensure cleanup even if tests fail
     if (createdDocuments.length > 0) {
       const authToken = getBearerToken()
       await cleanupDocuments(request, createdDocuments, authToken)
