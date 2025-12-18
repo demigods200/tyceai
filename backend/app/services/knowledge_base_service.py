@@ -729,21 +729,6 @@ class KnowledgeBaseService:
         LIMIT :chunks_limit
         """
 
-    def _semantic_visual_rrf_cte(self) -> str:
-        """Fuse chunks from semantic and visual search with RRF."""
-        return f"""
-        SELECT
-            COALESCE(s.chunk_id, v.chunk_id) as chunk_id,
-            COALESCE(s.doc_id, v.doc_id) as doc_id,
-            COALESCE(s.virtual_path, v.virtual_path) as virtual_path,
-            ROW_NUMBER() OVER (
-                ORDER BY (COALESCE(1.0 / ({self.k} + s.rank), 0.0) +
-                          COALESCE(1.0 / ({self.k} + v.rank), 0.0))
-            ) AS rank
-        FROM semantic_chunks s
-        FULL OUTER JOIN visual_chunks v ON s.chunk_id = v.chunk_id
-        """
-
     def _chunk_fusion_rrf_cte(self) -> str:
         """Fuse chunks from semantic, visual, and keyword search with RRF."""
         return f"""
