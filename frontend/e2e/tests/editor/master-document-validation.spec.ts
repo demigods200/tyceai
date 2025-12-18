@@ -38,7 +38,7 @@ test.describe("Editor - Master Document Validation", () => {
    * - See frontend/e2e/README.md for detailed instructions on updating screenshot baselines
    * - Platform-specific screenshots (Windows/Mac) are generated locally but not committed
    */
-  test.only("Visual: Verify editor rendering with screenshot", async ({ page, editorPage, documentsPage }) => {
+  test.only("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
     // Set viewport to full screen size in this test
     await page.setViewportSize({ width: 1920, height: 1080 })
 
