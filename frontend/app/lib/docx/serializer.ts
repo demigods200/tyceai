@@ -17,7 +17,7 @@ import { heading1, heading2, heading3, heading4, heading5, heading6 } from "./st
 import { createNumbering } from "./styles/numbering"
 import { table } from "./table"
 import Unit from "./unit"
-import { cmToTwips, ptToTwips } from "./utils"
+import { cmToPoints, cmToTwips, ptToTwips } from "./utils"
 
 function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagraphOptions = {}): IParagraphOptions {
   let firstLineIndent = new Unit(node.attrs.firstLineIndent)
@@ -31,7 +31,7 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
   if (parent?.type.name === "listItem") {
     ;({ lineSpacing, beforeSpacing, afterSpacing } = parent.attrs)
     leftIndent = new Unit(parent.attrs.absoluteLeftIndent)
-    firstLineIndent = new Unit(parent.attrs.firstLineIndent)
+    firstLineIndent = new Unit(parent.attrs.firstLineIndent ?? cmToPoints(0.5))
   }
 
   return {
@@ -192,6 +192,7 @@ export default async function exportToDocx(content: Node) {
         document: {
           run: {
             size: 12 * 2,
+            font: "Arial",
           },
         },
         heading1,

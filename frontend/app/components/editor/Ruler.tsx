@@ -112,7 +112,7 @@ export default function Ruler() {
       if (parentNode?.type.name === "listItem") {
         // list items needs special care for first line and left indent
         ;({ firstLineIndent, absoluteLeftIndent: leftIndent } = parentNode.attrs)
-        firstLineIndent = leftIndent - firstLineIndent
+        firstLineIndent = leftIndent - (firstLineIndent || cmToPoints(0.5))
       }
       return {
         pageWidth,

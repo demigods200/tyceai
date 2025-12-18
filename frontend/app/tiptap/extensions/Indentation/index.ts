@@ -141,8 +141,7 @@ const Indentation = Extension.create({
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {
-                  // Microsoft word does this investigate why and how to handle it
-                  // style: `padding-left: ${cmToPoints(1.25)}pt`,
+                  style: `padding-left: ${cmToPoints(0.5)}pt`,
                 }
               }
 
@@ -161,14 +160,14 @@ const Indentation = Extension.create({
               if (!element.style.marginLeft) {
                 return
               }
-              const firstline = convertCSSUnits(element.style.paddingLeft, "pt")
-              const left = convertCSSUnits(element.style.marginLeft, "pt")
+              const firstline = convertCSSUnits(element.style.paddingLeft, "pt") ?? cmToPoints(0.5)
+              const left = convertCSSUnits(element.style.marginLeft, "pt") ?? cmToPoints(0.5)
 
               return left + firstline
             },
             renderHTML: (attributes) => {
               return {
-                style: `margin-left: ${attributes.leftIndent - (attributes.firstLineIndent || 0)}pt`,
+                style: `margin-left: ${attributes.leftIndent - (attributes.firstLineIndent || cmToPoints(0.5))}pt`,
               }
             },
           },

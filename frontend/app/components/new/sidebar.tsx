@@ -3,7 +3,7 @@ import useUser from "@/hooks/use-user"
 import useWorkspace from "@/hooks/use-workspace"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
-import { IconEdit, IconFile, IconFolder, IconList, IconPlus } from "@tabler/icons-react"
+import { IconFile, IconFolder, IconList, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 

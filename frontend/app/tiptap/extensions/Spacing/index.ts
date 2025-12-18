@@ -30,8 +30,8 @@ function parseLineHeight(element: HTMLElement) {
     const htmlLineHeight = parseFloat(lineHeight)
     return (htmlLineHeight * 5) / 6
   }
-  const convertedFont = convertCSSUnits(fontSize, "pt")
-  return Number((convertCSSUnits(lineHeight, "pt", convertedFont) / convertedFont).toFixed(2))
+  const convertedFont = convertCSSUnits(fontSize, "pt") ?? 12
+  return Number((convertCSSUnits(lineHeight, "pt", convertedFont) ?? 1 / convertedFont).toFixed(2))
 }
 
 const Spacing = Extension.create({

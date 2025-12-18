@@ -1,11 +1,13 @@
 export type Prompt = {
   id: string
+  type: "style" | "action"
   title: string
   content: string
-  isContext: boolean
-  userId: string
-  createdAt: string
-  updatedAt: string
+  is_context: boolean
+  file_ref: string | null
+  user_id: string
+  created_at: string
+  updated_at: string
 }
 
 export type ListPromptsResponse = {
@@ -15,22 +17,12 @@ export type ListPromptsResponse = {
 
 export type PromptResponse = {
   id: string
+  type: "style" | "action"
   title: string
   content: string
   is_context: boolean
   user_id: string
+  file_ref: string | null
   created_at: string
   updated_at: string
-}
-
-export function toPrompt(response: PromptResponse): Prompt {
-  return {
-    id: response.id,
-    title: response.title,
-    content: response.content,
-    isContext: response.is_context,
-    userId: response.user_id,
-    createdAt: response.created_at,
-    updatedAt: response.updated_at,
-  }
 }

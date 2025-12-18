@@ -281,6 +281,7 @@ export default function useDocument() {
 
     setEditor(editor)
     setEditorJSONContent(rawContent)
+    const { currentTab } = useWorkspaceStore.getState() // ensure we get the most up to date state
 
     // Store content in memory so we can use it if user switches back before save completes
     if (currentTab?.id) {
