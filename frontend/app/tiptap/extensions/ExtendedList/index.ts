@@ -143,10 +143,7 @@ const ExtendedList = Extension.create({
             return this.getState(state)
           },
         },
-        appendTransaction(trs, _old, { tr }) {
-          if (trs.some((tr) => tr.docChanged)) {
-            return
-          }
+        appendTransaction(_, _old, { tr }) {
           // keeps track of list item count/type by parent list
           // ref is used as reference to when to start the numbering and reset it
           const counter: Record<string, { start: number; type: string }> = {}
