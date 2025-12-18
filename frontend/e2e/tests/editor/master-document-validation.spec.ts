@@ -1,3 +1,4 @@
+import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -38,7 +39,7 @@ test.describe("Editor - Master Document Validation", () => {
    * - See frontend/e2e/README.md for detailed instructions on updating screenshot baselines
    * - Platform-specific screenshots (Windows/Mac) are generated locally but not committed
    */
-  test.only("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
+  test("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
     // Set viewport to full screen size in this test
     await page.setViewportSize({ width: 1920, height: 1080 })
 
@@ -70,5 +71,38 @@ test.describe("Editor - Master Document Validation", () => {
 
     // Take scrolling screenshots of the document
     await editorPage.takeAndAssertScrollingScreenshots("master-doc-viewport")
+  })
+
+  test("Verify DOCX file export", async ({ editorPage, documentsPage }) => {
+    const masterDoc = "Master_Test_Document_Word_Minimal.docx" // TODO: It should be tested with "Master_Test_Document_Word.docx", but it is not working at the moment. Update when fixed.
+    const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
+
+    await documentsPage.navigate()
+    await documentsPage.uploadFile(testFilePath)
+    await documentsPage.closeUploadNotification()
+
+    const uploadedDocName = masterDoc.replace(".docx", ".tc")
+    await documentsPage.waitForNewlyUploadedFile(uploadedDocName)
+
+    const uniqueDocName = await documentsPage.renameFileWithUniqueSuffix(uploadedDocName)
+    uploadedDocuments.push(uniqueDocName)
+
+    await documentsPage.sidebar.openNewDocument()
+    await editorPage.waitForPageLoad()
+    await editorPage.editor.click()
+
+    await editorPage.importFileFromMenu(testFilePath)
+    await editorPage.verifyEditorContains("MASTER TEST DOCUMENT FOR EDITOR VALIDATION")
+
+    const download = await editorPage.exportFileFromMenu()
+    const downloadPath = await download.path()
+
+    expect(downloadPath).toBeTruthy()
+    expect(download.suggestedFilename()).toMatch(/\.docx$/)
+
+    // Additional check to ensure the file is not empty
+    const MIN_DOCX_SIZE_BYTES = 5 * 1024 // 5 KB
+    const stat = fs.statSync(downloadPath!)
+    expect(stat.size).toBeGreaterThan(MIN_DOCX_SIZE_BYTES)
   })
 })
