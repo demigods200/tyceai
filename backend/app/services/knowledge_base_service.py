@@ -656,9 +656,20 @@ class KnowledgeBaseService:
 
     @staticmethod
     def _build_fts_query(query_text: str) -> str:
-        """Build an OR-based FTS query from the search text (matches any term)."""
+        """Build an OR-based FTS query from the search text (matches any term).
+
+        Sanitizes input by extracting only word characters (letters, numbers, underscore)
+        """
         words = query_text.split()
-        return "|".join(words)
+        sanitized_words = []
+        for word in words:
+            clean_word = re.sub(r"[^\w]", "", word, flags=re.UNICODE)
+            if clean_word:
+                sanitized_words.append(clean_word)
+
+        if not sanitized_words:
+            return "xyznonexistentterm12345"
+        return " | ".join(sanitized_words)
 
     def _knowledge_base_cte(self) -> str:
         return """
