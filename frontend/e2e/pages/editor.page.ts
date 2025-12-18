@@ -14,6 +14,11 @@ export class EditorPage {
   readonly closeTabButton: Locator
   readonly closeOtherTabsButton: Locator
   readonly closeAllButton: Locator
+  readonly fileMenuButton: Locator
+  readonly importMenuItem: Locator
+  readonly downloadMenuItem: Locator
+  readonly importDocxInput: Locator
+  readonly exportDocxMenuItem: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -29,6 +34,13 @@ export class EditorPage {
     this.closeTabButton = this.page.getByRole("menuitem", { name: /^Close$/ })
     this.closeOtherTabsButton = this.page.getByRole("menuitem", { name: /^Close Other Tabs$/ })
     this.closeAllButton = this.page.getByRole("menuitem", { name: /^Close All$/ })
+    this.fileMenuButton = this.page.getByRole("menuitem", { name: "File" })
+    this.importMenuItem = this.page.getByRole("menuitem", { name: "Import" })
+    this.downloadMenuItem = this.page.getByRole("menuitem", { name: "Download" })
+    this.importDocxInput = this.page
+      .getByRole("menuitem", { name: "Choose File Microsoft Word (." })
+      .locator('input[type="file"]')
+    this.exportDocxMenuItem = this.page.getByRole("menuitem", { name: "Microsoft Word (.docx)" })
   }
 
   async switchToTabByIndex(index: number) {
@@ -138,5 +150,36 @@ export class EditorPage {
   async closeAll() {
     await this.currentTab.click({ button: "right" })
     await this.closeAllButton.click()
+  }
+
+  async importFileFromMenu(filePath: string) {
+    await this.fileMenuButton.click()
+    await this.importMenuItem.click()
+    await this.importDocxInput.setInputFiles(filePath)
+  }
+
+  async exportFileFromMenu() {
+    const downloadPromise = this.page.waitForEvent("download")
+    await this.fileMenuButton.click()
+    await this.downloadMenuItem.click()
+    await this.exportDocxMenuItem.click()
+    return await downloadPromise
+  }
+
+  // Needed for visual validation of editor, because fullPage snapshots are not working good with our editor
+  async takeAndAssertScrollingScreenshots(screenshotBaseName: string, numberOfScreenshots = 20) {
+    await this.page.waitForTimeout(3000)
+
+    const documentEditor = this.page.locator("#tiptap-editor .ProseMirror")
+    await documentEditor.click()
+
+    for (let i = 1; i <= numberOfScreenshots; i++) {
+      await expect(this.page).toHaveScreenshot(`${screenshotBaseName}-${i}.png`, {
+        timeout: 10000,
+      })
+
+      await this.page.keyboard.press("PageDown")
+      await this.page.waitForTimeout(800)
+    }
   }
 }

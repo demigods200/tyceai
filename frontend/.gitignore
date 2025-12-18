@@ -43,6 +43,10 @@ test-results/
 playwright-report/
 e2e/playwright/.auth/
 
+# Platform-specific screenshots (only commit Linux screenshots)
+**/*-darwin.png
+**/*-win32.png
+
 # Old playwright paths (deprecated - should be in e2e/)
 playwright/.auth/
 playwright/.cache/

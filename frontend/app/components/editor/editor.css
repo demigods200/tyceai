@@ -8,7 +8,7 @@
 #tiptap-editor,
 .editor-ui {
   .ProseMirror {
-    font-family: "Arial", Times, serif;
+    font-family: "Arial";
     /* default tab size of word */
     tab-size: 0.5in;
     pointer-events: auto;
@@ -46,12 +46,10 @@
 
     tbody > ins > tr {
       background-color: var(--insert-bg-color);
-      position: relative;
     }
 
     tbody > del > tr {
       background-color: var(--delete-bg-color);
-      position: relative;
     }
 
     td :is(ins, del) {
@@ -68,7 +66,6 @@
     }
 
     *:where(h1, h2, h3, h4, h5, h6) {
-      position: relative;
       line-height: 1.15;
     }
 
@@ -99,7 +96,8 @@
 
     p {
       font-size: 12pt;
-      position: relative;
+      font-weight: normal;
+      font-style: normal;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
       white-space-collapse: collapse;
@@ -210,6 +208,11 @@
       color: blue;
       text-decoration: underline;
       cursor: pointer;
+    }
+
+    li {
+      font-weight: normal;
+      font-style: normal;
     }
 
     li > p {

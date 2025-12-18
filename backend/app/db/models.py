@@ -161,6 +161,8 @@ class Chunk(Base):
     # only available for PDFs
     visual_embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIMENSION), nullable=True)
     chunk_index: Mapped[int] = mapped_column(nullable=False)
+    # indicates if a chunk is visually complex and cannot be completely understood by its textual representation
+    is_visual_chunk: Mapped[bool] = mapped_column(nullable=False, default=False, server_default="false")
 
     document: Mapped[KnowledgeBaseDocumentNew] = relationship("KnowledgeBaseDocumentNew", back_populates="chunks")
 
@@ -312,8 +314,11 @@ class Prompt(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
 
+    type: Mapped[Literal["style", "action"]] = mapped_column(Text, server_default="action", nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # File Reference for style prompt
+    file_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # True = auto-applied to every user message; False = manually inserted snippet
     is_context: Mapped[bool] = mapped_column(nullable=False, default=False)

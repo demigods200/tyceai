@@ -39,7 +39,7 @@ test.describe("Editor - Master Document Validation", () => {
    * - See frontend/e2e/README.md for detailed instructions on updating screenshot baselines
    * - Platform-specific screenshots (Windows/Mac) are generated locally but not committed
    */
-  test.only("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
+  test("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
     // Set viewport to full screen size in this test
     await page.setViewportSize({ width: 1920, height: 1080 })
 
@@ -73,7 +73,7 @@ test.describe("Editor - Master Document Validation", () => {
     await editorPage.takeAndAssertScrollingScreenshots("master-doc-viewport")
   })
 
-  test.only("Verify DOCX file export", async ({ editorPage, documentsPage }) => {
+  test("Verify DOCX file export", async ({ editorPage, documentsPage }) => {
     const masterDoc = "Master_Test_Document_Word_Minimal.docx" // TODO: It should be tested with "Master_Test_Document_Word.docx", but it is not working at the moment. Update when fixed.
     const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 

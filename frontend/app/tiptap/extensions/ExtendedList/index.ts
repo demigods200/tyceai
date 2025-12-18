@@ -3,6 +3,7 @@ import type { Node } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"
 import { Extension, isActive, isAtStartOfNode } from "@tiptap/react"
+import { customAlphabet, urlAlphabet } from "nanoid"
 
 const listMap: Record<string, string> = {
   1: "decimal",
@@ -10,6 +11,14 @@ const listMap: Record<string, string> = {
   I: "upper-roman",
   a: "lower-alpha",
   A: "upper-alpha",
+}
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    extendedList: {
+      restartNumbering: () => ReturnType
+    }
+  }
 }
 
 /**
@@ -63,9 +72,40 @@ const ExtendedList = Extension.create({
               }
             },
           },
+          // ref is useful to keep track of detached (splitted) lists (and maybe import & export)
+          // resetting ref will restart the numbering
+          // not used in generate
+          ref: {
+            default: null,
+            keepOnSplit: true,
+          },
         },
       },
     ]
+  },
+
+  addCommands() {
+    return {
+      restartNumbering:
+        () =>
+        ({ tr, state }) => {
+          const listItem = listHelpers.findListItemPos("listItem", state)
+          if (!listItem) {
+            return false
+          }
+          const listPos = listItem.$pos.before(listItem.depth - 1)
+          const listItemPos = listItem.$pos.before(listItem.depth)
+          if (listPos + 1 === listItemPos) {
+            // if list item is first child of list then reset ref
+            tr.setNodeAttribute(listPos, "ref", null)
+            return true
+          }
+          // else split the current list and reset ref
+          const listNode = state.doc.nodeAt(listPos)!
+          tr.split(listItemPos, 1, [{ type: listNode.type, attrs: { ref: null, type: listNode.attrs.type } }])
+          return true
+        },
+    }
   },
 
   addKeyboardShortcuts() {
@@ -85,9 +125,9 @@ const ExtendedList = Extension.create({
 
         const { $anchor } = editor.state.selection
 
-        const { leftIndent } = $anchor.node($anchor.depth - 1).attrs
+        const { leftIndent, firstLineIndent } = $anchor.node($anchor.depth - 1).attrs
 
-        return editor.chain().liftListItem("listItem").setIndent({ firstLineIndent: 0, leftIndent: leftIndent }).run()
+        return editor.chain().liftListItem("listItem").setIndent({ firstLineIndent, leftIndent }).run()
       },
     }
   },
@@ -103,6 +143,34 @@ const ExtendedList = Extension.create({
             return this.getState(state)
           },
         },
+        appendTransaction(_, _old, { tr }) {
+          // keeps track of list item count/type by parent list
+          // ref is used as reference to when to start the numbering and reset it
+          const counter: Record<string, { start: number; type: string }> = {}
+          tr.doc.descendants((node, pos) => {
+            if (["orderedList", "bulletList"].includes(node.type.name)) {
+              let ref = node.attrs.ref
+              if (!ref) {
+                ref = customAlphabet(urlAlphabet)(8)
+                tr.setNodeAttribute(pos, "ref", ref)
+                counter[ref] = { type: node.attrs.type, start: node.childCount }
+              } else {
+                counter[ref] ??= { type: node.attrs.type, start: 0 }
+                const start = node.attrs.start
+                if (!start || start !== counter[ref].start + 1) {
+                  tr.setNodeAttribute(pos, "start", counter[ref].start + 1)
+                }
+                if (counter[ref].type !== node.attrs.type) {
+                  tr.setNodeAttribute(pos, "type", counter[ref].type)
+                }
+                counter[ref].start = counter[ref].start + node.childCount
+              }
+            }
+          })
+          if (tr.docChanged) {
+            return tr
+          }
+        },
       }),
     ]
   },
@@ -111,13 +179,18 @@ const ExtendedList = Extension.create({
 // This function applies paragraph styles to list item so that marker has matching styles
 function fixListMarkerStyles(doc: Node) {
   const decorations: Decoration[] = []
+  const markToCss: Record<string, string> = {
+    bold: "font-weight: bold",
+    italic: "font-style: italic",
+  }
 
   doc.descendants((node, pos) => {
     if (node.type.name === "listItem") {
       if (node.children[0]?.type.name === "paragraph") {
-        const style = []
+        let style = []
         const paraAttr = node.children[0].attrs ?? {}
         const span = node.children[0]?.children[0]?.marks.find((mark) => mark.type.name === "textStyle")
+        const marks = new Set(node.children[0]?.children[0]?.marks.map((mark) => mark.type.name))
         const spanAttr = span?.attrs ?? {}
         let { color = paraAttr.color, fontSize = paraAttr.fontSize, fontFamily = paraAttr.fontFamily } = spanAttr
 
@@ -130,7 +203,13 @@ function fixListMarkerStyles(doc: Node) {
         if (fontSize) {
           style.push(`font-size: ${fontSize}pt`)
         }
-
+        style = style.concat(
+          marks
+            .values()
+            .map((val) => markToCss[val])
+            .filter(Boolean)
+            .toArray(),
+        )
         decorations.push(Decoration.node(pos, pos + node.nodeSize, { style: style.join(";") }))
       }
     }

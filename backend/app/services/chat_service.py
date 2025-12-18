@@ -139,7 +139,7 @@ class ChatService:
                 temperature=settings.TEMPERATURE, openai_service_tier=settings.OPENAI_SERVICE_TIER
             )
             result = await model_request(
-                OpenAIChatModel("gpt-4.1-mini"), messages_history, model_settings=model_settings
+                OpenAIChatModel("gpt-4.1-nano"), messages_history, model_settings=model_settings
             )
 
             title = result.parts[0].content if isinstance(result.parts[0], TextPart) else None

@@ -17,9 +17,14 @@ export default defineConfig({
   timeout: 180 * 1000, // 3 minutes per test default timeout
   expect: {
     timeout: 45000, // 45 seconds for expect assertions
+    toHaveScreenshot: {
+      maxDiffPixels: 100,
+    },
   },
   testDir: "./tests",
   outputDir: "./test-results",
+  // Screenshots: Platform-specific (linux/darwin/win32), only commit Linux screenshots
+  snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{-projectName}{-snapshotSuffix}{ext}",
   /* Run tests in files in parallel */
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
