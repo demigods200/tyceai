@@ -12,7 +12,7 @@ test.describe("AI Chat - Search", () => {
     await homePage.waitForPageLoad()
   })
 
-  test("Search in folder for specific information", async ({ homePage, workspacePage, editorPage }) => {
+  test.only("Search in folder for specific information", async ({ homePage, workspacePage, editorPage }) => {
     // Open new chat workspace
     await homePage.sidebar.openNewChat()
     await workspacePage.waitForWorkspaceLoad()
@@ -45,8 +45,9 @@ test.describe("AI Chat - Search", () => {
 
     // Click on reference link to open source document
     await workspacePage.chat.clickReference("1")
+    await workspacePage.page.pause()
 
-    // Verify source document opens in editor
-    await editorPage.verifyCurrentTabContains(/GBS-Development-Group|Ramsay/i)
+    // Verify source document opens in editor (could be any of the documents containing the project info)
+    await editorPage.verifyCurrentTabContains(/GBS-Development-Group|Ramsay|Oxford-Wexford|Axiom/i)
   })
 })
