@@ -112,7 +112,7 @@ test.describe("AI Chat - Generate", () => {
     const originalContent = await editorPage.getEditorContent()
 
     // Wait for AI completion and verify outcomes
-    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.waitForResponseComplete(120000)
     await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
 
     // Accept suggestions and verify content was added
