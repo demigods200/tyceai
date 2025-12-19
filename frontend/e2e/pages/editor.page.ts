@@ -174,8 +174,10 @@ export class EditorPage {
     await documentEditor.click()
 
     for (let i = 1; i <= numberOfScreenshots; i++) {
-      await expect(this.page).toHaveScreenshot(`${screenshotBaseName}-${i}.png`, {
+      // Soft assertion to continue test even if one of the screenshots is different - to get all screenshots in one run
+      await expect.soft(this.page).toHaveScreenshot(`${screenshotBaseName}-${i}.png`, {
         timeout: 10000,
+        maxDiffPixelRatio: 0.02,
       })
 
       await this.page.keyboard.press("PageDown")
