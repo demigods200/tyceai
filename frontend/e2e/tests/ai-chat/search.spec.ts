@@ -12,7 +12,7 @@ test.describe("AI Chat - Search", () => {
     await homePage.waitForPageLoad()
   })
 
-  test.only("Search in folder for specific information", async ({ homePage, workspacePage, editorPage }) => {
+  test("Search in folder for specific information", async ({ homePage, workspacePage, editorPage }) => {
     // Open new chat workspace
     await homePage.sidebar.openNewChat()
     await workspacePage.waitForWorkspaceLoad()
