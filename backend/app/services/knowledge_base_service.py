@@ -636,7 +636,6 @@ class KnowledgeBaseService:
         if not ranked_chunks:
             return []
 
-        # Group chunks by document, tracking max score per document
         docs_map: dict[str, dict] = {}
         for ranked in ranked_chunks:
             chunk = ranked.chunk
@@ -665,13 +664,10 @@ class KnowledgeBaseService:
                 )
                 docs_map[doc_id]["chunks"].append((ranked.relevance_score, formatted_chunk))
 
-        # Sort documents by max score (descending)
         sorted_docs = sorted(docs_map.values(), key=lambda d: d["max_score"], reverse=True)
 
-        # Build response, sorting chunks within each document by relevance
         documents = []
         for doc in sorted_docs:
-            # Sort chunks by relevance score (descending) and extract just the content
             sorted_chunks = [chunk for _, chunk in sorted(doc["chunks"], key=lambda x: x[0], reverse=True)]
             documents.append(
                 KnowledgeBaseDocumentResponse(
