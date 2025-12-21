@@ -287,7 +287,7 @@ async def list_documents(
     limit: Annotated[
         int | None,
         Query(ge=1, le=1000, description="Maximum number of documents to return."),
-    ] = 100,
+    ] = None,
     include_folders: Annotated[
         bool,
         Query(description="Whether to include folders in the results."),
@@ -363,17 +363,6 @@ async def rename_knowledge_base_document_or_folder(
         new_virtual_path=validated_new_path,
     )
     return RenameDocumentResponse(document_id=request.document_id, new_virtual_path=validated_new_path)
-
-
-@router.post("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(
-    request: SearchKnowledgeBaseRequest,
-    current_user: DBUser,
-    session: DatabaseSession,
-):
-    """Search documents in the knowledge base using hybrid search."""
-    knowledge_base_service = KnowledgeBaseService()
-    return await knowledge_base_service.search_documents(current_user.id, session, request)
 
 
 @router.post("/download")

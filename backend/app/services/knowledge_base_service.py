@@ -812,39 +812,6 @@ class KnowledgeBaseService:
         {self._final_select()}
         """
 
-    async def search_documents(
-        self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
-    ) -> SearchKnowledgeBaseResponse:
-        """
-        Hybrid search with chunk-level reranking.
-
-        Flow:
-        1) Hybrid search to get chunks (semantic + keyword + visual)
-        2) Rerank chunks with Cohere
-        3) Group reranked chunks back into documents
-        """
-        # Get raw chunks from hybrid search
-        chunks = await self.hybrid_search(user_id, session, query)
-        if not chunks:
-            return SearchKnowledgeBaseResponse(documents=[])
-
-        # Estimate max_chunks based on max_num_documents (assume ~5 chunks per doc)
-        estimated_max_chunks = query.max_num_documents * 5
-
-        # Rerank chunks with Cohere
-        reranked_chunks = self._cohere_rerank_chunks(chunks, query.query_text, top_n=estimated_max_chunks)
-
-        # Group reranked chunks back into documents
-        documents = self._group_chunks_to_documents(reranked_chunks)
-
-        # Limit to requested number of documents
-        documents = documents[: query.max_num_documents]
-
-        total_chunks = sum(len(doc.chunks) for doc in documents)
-        logger.info(f"Search returning {len(documents)} documents with {total_chunks} total chunks")
-
-        return SearchKnowledgeBaseResponse(documents=documents)
-
     async def hybrid_search(
         self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> list[ChunkSearchResult]:
@@ -887,7 +854,7 @@ class KnowledgeBaseService:
 
         return chunks
 
-    async def search_documents_multi_query(
+    async def search_documents(
         self, user_id: UUID, queries: list[str], max_chunks: int, path_prefixes: list[str]
     ) -> SearchKnowledgeBaseResponse:
         """

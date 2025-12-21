@@ -361,13 +361,11 @@ class ChatService:
         path_prefixes = [document.virtual_path for document in long_documents]
 
         async with AsyncSessionLocal.begin() as session:
-            search_request = SearchKnowledgeBaseRequest(
-                query_text=chat_request.content,
-                path_prefixes=path_prefixes,
-                max_num_documents=len(long_documents),
-            )
             search_results = await self.kb_service.search_documents(
-                uuid.UUID(self.current_user.id), session, search_request
+                user_id=uuid.UUID(self.current_user.id),
+                queries=[chat_request.content],
+                max_chunks=self.kb_service.chunks_limit,
+                path_prefixes=path_prefixes,
             )
 
         logger.info(

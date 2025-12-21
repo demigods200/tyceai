@@ -32,7 +32,7 @@ async def search_tool(ctx: RunContext[Dependencies], queries: list[str], max_chu
         paths (str): The paths to search for in the knowledge base. This is a string which contains list of paths separated by `|%TYCE%|` separator.
     """
     service = KnowledgeBaseService()
-    result = await service.search_documents_multi_query(
+    result = await service.search_documents(
         user_id=uuid.UUID(ctx.deps.user_id),
         queries=queries,
         max_chunks=max_chunks,
