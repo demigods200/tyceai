@@ -6,13 +6,11 @@ import zipfile
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from textwrap import dedent
 from uuid import UUID, uuid4
 
+import cohere
 from botocore.exceptions import ClientError
 from fastapi import HTTPException, UploadFile
-from jinja2 import Template
-from openai import AsyncOpenAI
 from pydantic import BaseModel
 from pypdf import PdfReader, PdfWriter
 from sqlalchemy import ColumnElement, asc, case, delete, desc, func, or_, select, text, update
@@ -21,21 +19,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew
-from app.db.session import get_db_session
+from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
     FileResponse,
     KnowledgeBaseDocumentResponse,
     ListDocumentsSortBy,
     OrderDirection,
-    RankedDocuments,
     SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
-from app.utils.constants import NUM_CHUNK_SENTENCES
-from app.utils.documents import all_ancestor_dirs, compress_pdf_bytes
+from app.utils.documents import all_ancestor_dirs
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
@@ -56,6 +52,13 @@ class ChunkSearchResult(BaseModel):
     chunk_index: int
 
 
+class RankedChunk(BaseModel):
+    """A chunk with its Cohere rerank relevance score."""
+
+    chunk: ChunkSearchResult
+    relevance_score: float
+
+
 class KnowledgeBaseService:
     def __init__(
         self,
@@ -64,7 +67,7 @@ class KnowledgeBaseService:
     ):
         self.k = k  # smoothing factor for hybrid search
         self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
-        self.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        self.cohere_client = cohere.ClientV2(settings.COHERE_API_KEY)
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
@@ -579,80 +582,109 @@ class KnowledgeBaseService:
         response = sqs_queue.send_message(MessageBody=message_body)
         logger.info(f"Retry ingestion queued! Message ID: {response['MessageId']}")
 
-    async def _llm_rerank_documents(
-        self, documents: list[dict], query_text: str
-    ) -> list[KnowledgeBaseDocumentResponse]:
+    def _cohere_rerank_chunks(
+        self, chunks: list[ChunkSearchResult], query_text: str, top_n: int = 50
+    ) -> list[RankedChunk]:
         """
-        Custom re-ranking step using GPT-4.1 LLM to refine the final list of documents using chunks and summaries.
+        Re-rank individual chunks using Cohere's rerank API.
 
         Args:
-            documents: List of document mappings with chunks and summaries from the hybrid search
+            chunks: List of chunks from hybrid search
             query_text: Original search query
+            top_n: Maximum number of chunks to return
 
         Returns:
-            Re-ranked list of documents with chunks
+            Re-ranked list of chunks ordered by relevance
         """
-        prompt_template = Template(
-            dedent(
-                """
-                <retrieved_documents>
-                {%- for doc in documents %}
-                    <document id="{{ doc.id }}" filename="{{ doc.file_name }}">
-                        <summary>{{ doc.summary }}</summary>
-                        {%- for chunk in doc.chunks %}
-                        <chunk>{{ chunk }}</chunk>
-                        {%- endfor %}
-                    </document>
-                {%- endfor %}
-                </retrieved_documents>
+        if not chunks:
+            return []
 
-                <query>
-                {{ query }}
-                </query>
-                I provided you with documents that have summaries and individual chunks from an external search system. Each chunk already contains contextual information in the format <context>...</context> and actual chunk content from the document as <content>...</content>. Each chunk is prefixed with <chunk_index>X</chunk_index> where X is the index of the chunk in the original document, which starts from 0 and indicates the order and position of the chunk within the original full document. Chunks are approximately of size {{num_chunk_sentences}} sentences.
+        chunks_with_content = [c for c in chunks if c.content]
+        if not chunks_with_content:
+            return []
 
-                I want you to only keep the documents that are relevant to the user's query. Return the ids of the documents that are relevant to the user's query, you can discard the rest. Even if a document has a small amount of content that is highly relevant (e.g. a sentence or even a keyword), then you should still keep it. The ids must be ordered by relevance to the user's query, the most relevant document must be in the beginning of the list and least relevant in the end.
-                """
-            ),
-        )
+        chunk_texts = [chunk.content for chunk in chunks_with_content if chunk.content]
 
-        prompt = prompt_template.render(
-            documents=documents,
-            query=query_text,
-            num_chunk_sentences=NUM_CHUNK_SENTENCES,
-        )
+        try:
+            response = self.cohere_client.rerank(
+                model="rerank-v4.0-fast",
+                query=query_text,
+                documents=chunk_texts,
+                top_n=min(top_n, len(chunks_with_content)),
+            )
+        except Exception as e:
+            logger.error(f"Cohere rerank failed: {e}", exc_info=True)
+            # Fallback: return chunks in original order with their doc_score
+            return [RankedChunk(chunk=chunk, relevance_score=chunk.doc_score) for chunk in chunks_with_content[:top_n]]
 
-        # TODO: restrict the context window size
-        response = await self.openai_client.beta.chat.completions.parse(
-            model="gpt-4.1-mini",
-            messages=[
-                {"role": "system", "content": "You are an AI Assistant. Follow user's instructions concisely."},
-                {"role": "user", "content": prompt},
-            ],
-            response_format=RankedDocuments,
-        )
-        ranked_document_ids: list[str] = (
-            response.choices[0].message.parsed.final_document_ids if response.choices[0].message.parsed else []
-        )
-        doc_map = {str(doc["id"]): doc for doc in documents}
+        ranked_chunks = []
+        for result in response.results:
+            chunk = chunks_with_content[result.index]
+            ranked_chunks.append(RankedChunk(chunk=chunk, relevance_score=result.relevance_score))
 
-        # Convert to the new response format
-        ranked_documents = []
-        for doc_id in ranked_document_ids:
-            if doc_id in doc_map:
-                doc = doc_map[doc_id]
-                ranked_documents.append(
-                    KnowledgeBaseDocumentResponse(
-                        file_path=doc["file_path"],
-                        id=doc["id"],
-                        score=doc["max_score"],
-                        file_name=doc["file_name"],
-                        summary=doc["summary"],
-                        chunks=doc["chunks"],
-                    )
+        logger.info(f"Cohere rerank returned {len(ranked_chunks)} chunks")
+        return ranked_chunks
+
+    def _group_chunks_to_documents(self, ranked_chunks: list[RankedChunk]) -> list[KnowledgeBaseDocumentResponse]:
+        """
+        Group reranked chunks back into documents.
+
+        Documents are ordered by their highest-scoring chunk.
+        Chunks within each document are ordered by relevance score (not chunk_index).
+        Uses HTML content for Tyce documents when available.
+        """
+        if not ranked_chunks:
+            return []
+
+        # Group chunks by document, tracking max score per document
+        docs_map: dict[str, dict] = {}
+        for ranked in ranked_chunks:
+            chunk = ranked.chunk
+            doc_id = chunk.doc_id
+
+            if doc_id not in docs_map:
+                docs_map[doc_id] = {
+                    "id": doc_id,
+                    "file_path": chunk.virtual_path,
+                    "file_name": Path(chunk.virtual_path).name,
+                    "summary": chunk.summary or "",
+                    "max_score": ranked.relevance_score,
+                    "chunks": [],
+                }
+
+            # Update max score if this chunk scores higher
+            if ranked.relevance_score > docs_map[doc_id]["max_score"]:
+                docs_map[doc_id]["max_score"] = ranked.relevance_score
+
+            # Use HTML content for Tyce documents, otherwise markdown
+            chunk_content = chunk.html_content if chunk.html_content else chunk.content
+            if chunk_content:
+                formatted_chunk = (
+                    f"<chunk_index>{chunk.chunk_index}</chunk_index>\n"
+                    f"<chunk_content>\n{chunk_content}\n</chunk_content>"
                 )
+                docs_map[doc_id]["chunks"].append((ranked.relevance_score, formatted_chunk))
 
-        return ranked_documents
+        # Sort documents by max score (descending)
+        sorted_docs = sorted(docs_map.values(), key=lambda d: d["max_score"], reverse=True)
+
+        # Build response, sorting chunks within each document by relevance
+        documents = []
+        for doc in sorted_docs:
+            # Sort chunks by relevance score (descending) and extract just the content
+            sorted_chunks = [chunk for _, chunk in sorted(doc["chunks"], key=lambda x: x[0], reverse=True)]
+            documents.append(
+                KnowledgeBaseDocumentResponse(
+                    file_path=doc["file_path"],
+                    id=doc["id"],
+                    score=doc["max_score"],
+                    file_name=doc["file_name"],
+                    summary=doc["summary"],
+                    chunks=sorted_chunks,
+                )
+            )
+
+        return documents
 
     @staticmethod
     def _build_fts_query(query_text: str) -> str:
@@ -666,9 +698,6 @@ class KnowledgeBaseService:
             clean_word = re.sub(r"[^\w]", "", word, flags=re.UNICODE)
             if clean_word:
                 sanitized_words.append(clean_word)
-
-        if not sanitized_words:
-            return "xyznonexistentterm12345"
         return " | ".join(sanitized_words)
 
     def _knowledge_base_cte(self) -> str:
@@ -791,13 +820,42 @@ class KnowledgeBaseService:
         self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
     ) -> SearchKnowledgeBaseResponse:
         """
-        Hybrid search with chunking and re-ranking:
-        1) Fetch n relevant documents
-          (i) Fetch k closest semantic chunks to the query embedding
-          (ii) Fetch k closest keyword chunks to the query
-          (iii) Fuse/merge chunks with RRF -> multiple chunks per document with scores
-        2) Return chunks directly with document information and summaries. document.score is the max-scoring chunk score.
-        3) Rerank documents with LLM using chunks and document summaries
+        Hybrid search with chunk-level reranking.
+
+        Flow:
+        1) Hybrid search to get chunks (semantic + keyword + visual)
+        2) Rerank chunks with Cohere
+        3) Group reranked chunks back into documents
+        """
+        # Get raw chunks from hybrid search
+        chunks = await self.hybrid_search(user_id, session, query)
+        if not chunks:
+            return SearchKnowledgeBaseResponse(documents=[])
+
+        # Estimate max_chunks based on max_num_documents (assume ~5 chunks per doc)
+        estimated_max_chunks = query.max_num_documents * 5
+
+        # Rerank chunks with Cohere
+        reranked_chunks = self._cohere_rerank_chunks(chunks, query.query_text, top_n=estimated_max_chunks)
+
+        # Group reranked chunks back into documents
+        documents = self._group_chunks_to_documents(reranked_chunks)
+
+        # Limit to requested number of documents
+        documents = documents[: query.max_num_documents]
+
+        total_chunks = sum(len(doc.chunks) for doc in documents)
+        logger.info(f"Search returning {len(documents)} documents with {total_chunks} total chunks")
+
+        return SearchKnowledgeBaseResponse(documents=documents)
+
+    async def hybrid_search(
+        self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
+    ) -> list[ChunkSearchResult]:
+        """
+        Hybrid search that returns raw chunks for reranking.
+
+        Returns list of ChunkSearchResult objects.
         """
         try:
             query_embedding = embed_with_retry(input=[query.query_text], input_type="search_query")[0]
@@ -807,7 +865,6 @@ class KnowledgeBaseService:
                 status_code=502, detail="Search service temporarily unavailable. Please try again later."
             )
 
-        # Build the hybrid query using decomposed methods
         hybrid_query = text(self._build_hybrid_search_query())
         fts_query = self._build_fts_query(query.query_text)
         chunks_result = await session.execute(
@@ -819,111 +876,80 @@ class KnowledgeBaseService:
                 "k": self.k,
                 "user_id": user_id,
                 "chunks_limit": self.chunks_limit,
-                "final_doc_limit": max(3, query.max_num_documents * 2),  # number of top documents to fetch
+                "final_doc_limit": max(3, query.max_num_documents * 2),
                 "path_prefixes": [(p + "%") for p in query.path_prefixes],
             },
         )
 
         chunk_rows = chunks_result.mappings().all()
-        chunk_rows = [ChunkSearchResult(**row) for row in chunk_rows]
-        if not chunk_rows:
+        chunks = [ChunkSearchResult(**row) for row in chunk_rows]
+        if not chunks:
             logger.info("No chunks found in hybrid search")
-            return SearchKnowledgeBaseResponse(documents=[])
-
-        logger.info(
-            f"Hybrid search returned {len(chunk_rows)} chunk rows from {len(set(row.doc_id for row in chunk_rows))} documents"
-        )
-
-        # Group chunks by document (done in SQL, just need to parse results)
-        documents_with_chunks = self._parse_chunk_results(chunk_rows)
-        if not documents_with_chunks:
-            logger.warning("No documents with chunks found")
-            return SearchKnowledgeBaseResponse(documents=[])
-
-        logger.info(
-            f"Parsed into {len(documents_with_chunks)} documents with chunks: {[(doc['id'], len(doc['chunks']), len(doc.get('html_chunks', []))) for doc in documents_with_chunks]}"
-        )
-
-        reranked_documents = await self._llm_rerank_documents(documents_with_chunks, query.query_text)
-        logger.info(f"LLM reranking returned {len(reranked_documents)} documents")
-
-        ranked_documents = reranked_documents[: query.max_num_documents]
-        logger.info(f"Taking top {query.max_num_documents} documents, got {len(ranked_documents)} documents")
-
-        final_documents = self._replace_with_html_chunks(ranked_documents, documents_with_chunks)
-        logger.info(
-            f"Final documents after HTML chunk replacement: {[(doc.id, len(doc.chunks)) for doc in final_documents]}"
-        )
-
-        return SearchKnowledgeBaseResponse(documents=final_documents)
-
-    def _replace_with_html_chunks(
-        self, ranked_documents: list[KnowledgeBaseDocumentResponse], documents_with_chunks: list[dict]
-    ) -> list[KnowledgeBaseDocumentResponse]:
-        """Replace markdown chunks with HTML chunks for Tyce documents after re-ranking."""
-        html_chunks_map = {}
-        for doc in documents_with_chunks:
-            if doc.get("html_chunks"):
-                html_chunks_map[doc["id"]] = doc["html_chunks"]
-
-        final_documents = []
-        for ranked_doc in ranked_documents:
-            if ranked_doc.id in html_chunks_map:
-                updated_doc = KnowledgeBaseDocumentResponse(
-                    file_path=ranked_doc.file_path,
-                    id=ranked_doc.id,
-                    score=ranked_doc.score,
-                    file_name=ranked_doc.file_name,
-                    summary=ranked_doc.summary,
-                    chunks=html_chunks_map[ranked_doc.id],  # Replace with HTML chunks for Tyce documents
-                )
-                final_documents.append(updated_doc)
-            else:
-                # Keep original chunks for non-Tyce documents
-                final_documents.append(ranked_doc)
-
-        return final_documents
-
-    def _parse_chunk_results(self, chunk_rows: list[ChunkSearchResult]) -> list[dict]:
-        """Parse chunk results into documents with chunks. SQL already handles grouping and sorting."""
-        if not chunk_rows:
             return []
 
-        documents_map = {}
-        for row in chunk_rows:
-            doc_id = row.doc_id
+        logger.info(f"Hybrid search returned {len(chunks)} chunks from {len(set(c.doc_id for c in chunks))} documents")
 
-            if doc_id not in documents_map:
-                documents_map[doc_id] = {
-                    "id": doc_id,
-                    "file_path": row.virtual_path,
-                    "file_name": Path(row.virtual_path).name,
-                    "summary": row.summary or "",
-                    "chunks": [],
-                    "max_score": row.doc_score,
-                }
+        return chunks
 
-            # Add chunk content with chunk_index if it exists (PDF chunks might not have content)
-            # Always use markdown content (row.content) for re-ranking, store HTML separately for tc documents
-            if row.content:
-                chunk_with_index = (
-                    f"<chunk_index>{row.chunk_index}</chunk_index>\n" f"<chunk_content>{row.content}</chunk_content>"
+    async def search_documents_multi_query(
+        self, user_id: UUID, queries: list[str], max_chunks: int, path_prefixes: list[str]
+    ) -> SearchKnowledgeBaseResponse:
+        """
+        Multi-query search with chunk-level reranking.
+
+        Flow:
+        1) Run all queries concurrently - each with its own session
+        2) Merge and deduplicate chunks by (doc_id, chunk_index)
+        3) Rerank chunks with Cohere (returns top max_chunks)
+        4) Group reranked chunks back into documents
+        """
+        import asyncio
+
+        async def run_single_query(query_text: str) -> list[ChunkSearchResult]:
+            async with AsyncSessionLocal.begin() as session:
+                return await self.hybrid_search(
+                    user_id=user_id,
+                    session=session,
+                    query=SearchKnowledgeBaseRequest(
+                        query_text=query_text,
+                        max_num_documents=10,
+                        path_prefixes=path_prefixes,
+                    ),
                 )
-                documents_map[doc_id]["chunks"].append(chunk_with_index)
 
-                if "html_chunks" not in documents_map[doc_id]:
-                    documents_map[doc_id]["html_chunks"] = []
+        all_results = await asyncio.gather(*[run_single_query(q) for q in queries])
 
-                # Store HTML chunks separately for tc documents to use after re-ranking
-                if row.html_content:
-                    html_chunk_with_index = (
-                        f"<chunk_index>{row.chunk_index}</chunk_index>\n"
-                        f"<chunk_content>\n{row.html_content}\n</chunk_content>"
-                    )
-                    documents_map[doc_id]["html_chunks"].append(html_chunk_with_index)
+        # Merge and deduplicate chunks by (doc_id, chunk_index)
+        chunks_by_key: dict[tuple[str, int], ChunkSearchResult] = {}
+        for query_chunks in all_results:
+            for chunk in query_chunks:
+                key = (chunk.doc_id, chunk.chunk_index)
+                # Keep chunk with highest doc_score if duplicate
+                if key not in chunks_by_key or chunk.doc_score > chunks_by_key[key].doc_score:
+                    chunks_by_key[key] = chunk
 
-        documents_list = list(documents_map.values())
-        return documents_list
+        merged_chunks = list(chunks_by_key.values())
+
+        if not merged_chunks:
+            logger.info("No chunks found in multi-query search")
+            return SearchKnowledgeBaseResponse(documents=[])
+
+        logger.info(
+            f"Multi-query search merged into {len(merged_chunks)} unique chunks "
+            f"from {len(set(c.doc_id for c in merged_chunks))} documents"
+        )
+
+        # Rerank chunks with Cohere (returns top max_chunks)
+        combined_query = " ".join(queries)
+        reranked_chunks = self._cohere_rerank_chunks(merged_chunks, combined_query, top_n=max_chunks)
+
+        # Group reranked chunks back into documents
+        documents = self._group_chunks_to_documents(reranked_chunks)
+
+        total_chunks = sum(len(doc.chunks) for doc in documents)
+        logger.info(f"Multi-query search returning {len(documents)} documents with {total_chunks} total chunks")
+
+        return SearchKnowledgeBaseResponse(documents=documents)
 
     async def list_documents(
         self,
@@ -1203,6 +1229,8 @@ class KnowledgeBaseService:
         if len(documents) == 1:
             doc = documents[0]
             try:
+                if not doc.s3_key:
+                    raise HTTPException(status_code=404, detail="Document not found.")
                 file_obj = bucket.Object(doc.s3_key)
                 s3_response = file_obj.get()
                 file_content = s3_response["Body"].read()
@@ -1218,6 +1246,8 @@ class KnowledgeBaseService:
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, mode="w") as archive:
             for doc in documents:
+                if not doc.s3_key:
+                    continue
                 try:
                     file_obj = bucket.Object(doc.s3_key)
                     s3_response = file_obj.get()

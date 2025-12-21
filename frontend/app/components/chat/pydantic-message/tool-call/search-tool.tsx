@@ -37,7 +37,9 @@ export default function SearchToolCall({ isLast, args, tool_name }: CommonProps 
             )}
           </AccordionTrigger>
           <AccordionContent className="mt-1 text-sm transition-opacity data-[state=closed]:animate-accordion-up data-[state=closed]:opacity-0 data-[state=open]:animate-accordion-down data-[state=open]:opacity-100 text-gray-500">
-            {String(args?.query_text)}
+            {args?.queries?.map((query: string, index: number) => (
+              <div key={index}>{query}</div>
+            ))}
           </AccordionContent>
         </AccordionItem>
       </Accordion>

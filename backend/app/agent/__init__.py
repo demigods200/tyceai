@@ -85,6 +85,15 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - This tool can be triggered when user is asking to "Search" or "Find" documents.
             - This tool will return the most relevant documents based on the given user's query.
             - It uses a hybrid search with keyword and semantic search to retrieve the most relevant documents.
+            - Results are limited by `max_chunks` (total chunks across all documents).
+
+            ## Multiple Queries
+            - ALWAYS use 2-4 queries to maximize search coverage. Single queries miss relevant documents.
+            - This tool runs multiple queries concurrently, then merges and deduplicates the results.
+            - Each query should approach the same topic from a different angle:
+              1. Use synonyms and alternative terminology (e.g., "NDA" vs "confidentiality agreement")
+              2. Use different phrasings (formal vs informal, technical vs general)
+              3. Include related concepts that might appear in relevant documents
 
             ## After Search Results are Returned
             - Use documents from <searched_documents>...</searched_documents> to answer the user's query/question. Note that the retrieved documents might be incomplete as they are searched using hybrid search RAG system that can retrieve only parts of the document (chunks). Note that chunk_index is the index of the chunk inside the document. You should also use previous messages of the conversation to get more context about the user's query/question. Note that pdf documents are passed as images and extracted text.

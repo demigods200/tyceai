@@ -16,6 +16,14 @@ class SearchKnowledgeBaseRequest(BaseModel):
     path_prefixes: list[str] = Field(default_factory=list)
 
 
+class MultiQuerySearchRequest(BaseModel):
+    """Request model for multi-query search."""
+
+    queries: list[str]
+    max_chunks: int = Field(default=50, ge=10, le=100)
+    path_prefixes: list[str] = Field(default_factory=list)
+
+
 class KnowledgeBaseDocumentResponse(BaseModel):
     file_path: str
     id: str
