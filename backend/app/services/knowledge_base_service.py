@@ -1,3 +1,4 @@
+import asyncio
 import io
 import json
 import logging
@@ -66,7 +67,6 @@ class KnowledgeBaseService:
         chunks_limit: int = 50,
     ):
         self.k = k  # smoothing factor for hybrid search
-        self.chunks_limit = chunks_limit  # number of chunks to fetch from semantic and keyword search methods
         self.cohere_client = cohere.ClientV2(settings.COHERE_API_KEY)
 
     @staticmethod
@@ -813,7 +813,7 @@ class KnowledgeBaseService:
         """
 
     async def hybrid_search(
-        self, user_id: UUID, session: AsyncSession, query: SearchKnowledgeBaseRequest
+        self, user_id: UUID, session: AsyncSession, query: str, path_prefixes: list[str], chunks_limit: int
     ) -> list[ChunkSearchResult]:
         """
         Hybrid search that returns raw chunks for reranking.
@@ -821,7 +821,7 @@ class KnowledgeBaseService:
         Returns list of ChunkSearchResult objects.
         """
         try:
-            query_embedding = embed_with_retry(input=[query.query_text], input_type="search_query")[0]
+            query_embedding = embed_with_retry(input=[query], input_type="search_query")[0]
         except Exception as e:
             logger.error(f"Failed to embed search query: {e}", exc_info=True)
             raise HTTPException(
@@ -829,18 +829,18 @@ class KnowledgeBaseService:
             )
 
         hybrid_query = text(self._build_hybrid_search_query())
-        fts_query = self._build_fts_query(query.query_text)
+        fts_query = self._build_fts_query(query)
         chunks_result = await session.execute(
             hybrid_query,
             {
-                "query": query.query_text,
+                "query": query,
                 "fts_query": fts_query,
                 "query_embedding": query_embedding,
                 "k": self.k,
                 "user_id": user_id,
-                "chunks_limit": self.chunks_limit,
-                "final_doc_limit": max(3, query.max_num_documents * 2),
-                "path_prefixes": [(p + "%") for p in query.path_prefixes],
+                "chunks_limit": chunks_limit,
+                "final_doc_limit": chunks_limit,
+                "path_prefixes": [(p + "%") for p in path_prefixes],
             },
         )
 
@@ -866,18 +866,15 @@ class KnowledgeBaseService:
         3) Rerank chunks with Cohere (returns top max_chunks)
         4) Group reranked chunks back into documents
         """
-        import asyncio
 
         async def run_single_query(query_text: str) -> list[ChunkSearchResult]:
             async with AsyncSessionLocal.begin() as session:
                 return await self.hybrid_search(
                     user_id=user_id,
                     session=session,
-                    query=SearchKnowledgeBaseRequest(
-                        query_text=query_text,
-                        max_num_documents=10,
-                        path_prefixes=path_prefixes,
-                    ),
+                    query=query_text,
+                    path_prefixes=path_prefixes,
+                    chunks_limit=max_chunks,
                 )
 
         all_results = await asyncio.gather(*[run_single_query(q) for q in queries])

@@ -287,7 +287,7 @@ async def list_documents(
     limit: Annotated[
         int | None,
         Query(ge=1, le=1000, description="Maximum number of documents to return."),
-    ] = None,
+    ] = 100,
     include_folders: Annotated[
         bool,
         Query(description="Whether to include folders in the results."),
