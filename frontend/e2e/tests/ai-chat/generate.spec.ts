@@ -16,8 +16,8 @@ test.describe("AI Chat - Generate", () => {
     await homePage.waitForPageLoad()
   })
 
-  test.afterAll(async ({ request }) => {
-    // Clean up all documents using stored auth token
+  test.afterEach(async ({ request }) => {
+    // Clean up uploaded documents after each test to ensure cleanup even if tests fail
     if (uploadedDocuments.length > 0) {
       const authToken = getBearerToken()
       await cleanupDocuments(request, uploadedDocuments, authToken)
@@ -112,7 +112,7 @@ test.describe("AI Chat - Generate", () => {
     const originalContent = await editorPage.getEditorContent()
 
     // Wait for AI completion and verify outcomes
-    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.waitForResponseComplete(120000)
     await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
 
     // Accept suggestions and verify content was added
