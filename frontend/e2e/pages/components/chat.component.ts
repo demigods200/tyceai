@@ -36,6 +36,7 @@ export class ChatComponent {
   }
 
   async type(text: string, waitMs: number = 1000) {
+    await this.inputArea.click()
     await this.inputArea.pressSequentially(text, { delay: 100 })
     await this.page.waitForTimeout(waitMs)
   }
