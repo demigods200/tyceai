@@ -36,6 +36,7 @@ export class ChatComponent {
   }
 
   async type(text: string, waitMs: number = 1000) {
+    await this.inputArea.focus()
     await this.inputArea.pressSequentially(text, { delay: 100 })
     await this.page.waitForTimeout(waitMs)
   }
@@ -208,5 +209,10 @@ export class ChatComponent {
     const documentButton = this.page.getByRole("button", { name: documentName })
     await expect(documentButton).toBeVisible()
     await expect(documentButton).toBeEnabled()
+  }
+
+  async editLastMessage() {
+    await this.page.getByTestId("edit-message-button").last().click()
+    await this.inputArea.waitFor({ state: "visible" })
   }
 }
