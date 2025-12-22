@@ -214,11 +214,6 @@ export class ChatComponent {
     await expect(documentButton).toBeEnabled()
   }
 
-  async editLastMessage() {
-    await this.page.getByTestId("edit-message-button").last().click()
-    await this.inputArea.waitFor({ state: "visible" })
-  }
-
   async stopGeneration() {
     await this.sendButton.click()
   }
