@@ -16,7 +16,7 @@ test.describe("AI Chat - Mention Document", () => {
     await workspacePage.waitForWorkspaceLoad()
 
     // Search for first document using partial @mention
-    await workspacePage.chat.type("@axiom bu")
+    await workspacePage.chat.type("@Axiom Builders - Template")
 
     // Select the Axiom Builders document from dropdown by exact name
     await workspacePage.chat.selectDocumentFromMentionDropdown(templateDoc)
