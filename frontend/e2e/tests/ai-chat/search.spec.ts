@@ -45,7 +45,6 @@ test.describe("AI Chat - Search", () => {
 
     // Click on reference link to open source document
     await workspacePage.chat.clickReference("1")
-    await workspacePage.page.pause()
 
     // Verify source document opens in editor (could be any of the documents containing the project info)
     await editorPage.verifyCurrentTabContains(/GBS-Development-Group|Ramsay|Oxford-Wexford|Axiom/i)
