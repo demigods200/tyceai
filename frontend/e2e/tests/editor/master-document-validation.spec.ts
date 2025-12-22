@@ -17,8 +17,8 @@ test.describe("Editor - Master Document Validation", () => {
     await homePage.waitForPageLoad()
   })
 
-  test.afterAll(async ({ request }) => {
-    // Clean up all uploaded documents
+  test.afterEach(async ({ request }) => {
+    // Clean up uploaded documents after each test to ensure cleanup even if tests fail
     if (uploadedDocuments.length > 0) {
       const authToken = getBearerToken()
       await cleanupDocuments(request, uploadedDocuments, authToken)
@@ -46,18 +46,8 @@ test.describe("Editor - Master Document Validation", () => {
     const masterDoc = "Master_Test_Document_Word.docx"
     const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 
-    // Navigate to documents and upload file
+    // Open new document and import file
     await documentsPage.navigate()
-    await documentsPage.uploadFile(testFilePath)
-    await documentsPage.closeUploadNotification()
-
-    const uploadedDocName = masterDoc.replace(".docx", ".tc")
-    await documentsPage.waitForNewlyUploadedFile(uploadedDocName)
-
-    const uniqueDocName = await documentsPage.renameFileWithUniqueSuffix(uploadedDocName)
-    uploadedDocuments.push(uniqueDocName)
-
-    // Open the document from sidebar
     await documentsPage.sidebar.openNewDocument()
     await editorPage.waitForPageLoad()
     await editorPage.editor.click()
@@ -69,6 +59,12 @@ test.describe("Editor - Master Document Validation", () => {
     await editorPage.verifyEditorContains("MASTER TEST DOCUMENT FOR EDITOR VALIDATION")
     await editorPage.verifyEditorContains("Appendix A")
 
+    // Rename document to unique name for cleanup
+    const uniqueSuffix = Date.now()
+    const uniqueDocName = `Master_Test_Document_Word_${uniqueSuffix}`
+    await editorPage.renameCurrentTab(uniqueDocName)
+    uploadedDocuments.push(`${uniqueDocName}.tc`)
+
     // Take scrolling screenshots of the document
     await editorPage.takeAndAssertScrollingScreenshots("master-doc-viewport")
   })
@@ -77,22 +73,20 @@ test.describe("Editor - Master Document Validation", () => {
     const masterDoc = "Master_Test_Document_Word_Minimal.docx" // TODO: It should be tested with "Master_Test_Document_Word.docx", but it is not working at the moment. Update when fixed.
     const testFilePath = path.join(__dirname, `../../data/test-files/master-documents/${masterDoc}`)
 
+    // Open new document and import file
     await documentsPage.navigate()
-    await documentsPage.uploadFile(testFilePath)
-    await documentsPage.closeUploadNotification()
-
-    const uploadedDocName = masterDoc.replace(".docx", ".tc")
-    await documentsPage.waitForNewlyUploadedFile(uploadedDocName)
-
-    const uniqueDocName = await documentsPage.renameFileWithUniqueSuffix(uploadedDocName)
-    uploadedDocuments.push(uniqueDocName)
-
     await documentsPage.sidebar.openNewDocument()
     await editorPage.waitForPageLoad()
     await editorPage.editor.click()
 
     await editorPage.importFileFromMenu(testFilePath)
     await editorPage.verifyEditorContains("MASTER TEST DOCUMENT FOR EDITOR VALIDATION")
+
+    // Rename document to unique name for cleanup
+    const uniqueSuffix = Date.now()
+    const uniqueDocName = `Master_Test_Document_Word_Minimal_${uniqueSuffix}`
+    await editorPage.renameCurrentTab(uniqueDocName)
+    uploadedDocuments.push(`${uniqueDocName}.tc`)
 
     const download = await editorPage.exportFileFromMenu()
     const downloadPath = await download.path()

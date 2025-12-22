@@ -125,13 +125,13 @@ export class ChatComponent {
     await this.page.keyboard.press("Escape")
   }
 
-  async waitForResponse() {
-    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout: 90000 })
+  async waitForResponse(timeout = 60000) {
+    await this.page.getByTestId("assistant-message").first().waitFor({ state: "visible", timeout })
   }
 
-  async waitForResponseComplete() {
-    await this.waitForResponse()
-    await expect(this.sendButton.locator(".tabler-icon-arrow-up")).toBeVisible({ timeout: 90000 })
+  async waitForResponseComplete(timeout = 60000) {
+    await this.waitForResponse(timeout)
+    await expect(this.sendButton.locator(".tabler-icon-arrow-up")).toBeVisible({ timeout })
   }
 
   async getLastAssistantMessage() {
