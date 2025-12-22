@@ -30,7 +30,7 @@ test.describe("AI Chat - Edit Previous Message", () => {
 
   test("Edit message with document attachment", async ({ homePage, workspacePage }) => {
     // Add document and send message
-    const documentName = "Axiom Builders - Template.tc"
+    const documentName = "Axiom Builders - Automation.tc"
     await workspacePage.chat.addDocumentToChat(documentName)
     await workspacePage.chat.sendMessage("Summarize this document")
     await workspacePage.chat.waitForResponseComplete()
