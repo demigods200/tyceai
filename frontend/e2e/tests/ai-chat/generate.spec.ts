@@ -285,4 +285,39 @@ test.describe("AI Chat - Generate", () => {
     await editorPage.verifyEditorContains("Climate Change Adaptation Plan")
     await editorPage.verifyEditorContains("Firm Overview and Experience")
   })
+
+  test("Pause generation and send message again", async ({ homePage, workspacePage, editorPage }) => {
+    // Open new chat workspace and enable auto-apply
+    await homePage.sidebar.openNewChat()
+    await workspacePage.waitForWorkspaceLoad()
+    await workspacePage.selectBothMode()
+
+    const message =
+      "Create a project status report with sections for progress update, budget summary, and upcoming milestones."
+
+    // Start generating a document
+    await workspacePage.chat.toggleAutoApply(true)
+    await workspacePage.chat.clickGenerate()
+    await workspacePage.chat.sendMessage(message)
+
+    // Verify generation is in progress
+    await workspacePage.chat.verifyDocumentCreating()
+    await workspacePage.chat.verifyChatEditContentContains(/Project Status Report|Progress Update/i)
+
+    // Stop the generation before document is created
+    await workspacePage.chat.stopGeneration()
+    await workspacePage.chat.waitForGenerationStopped()
+
+    // Send the same message again
+    await workspacePage.chat.sendMessage(message)
+
+    // Wait for document creation this time
+    await workspacePage.chat.waitForResponseComplete()
+    await workspacePage.chat.verifyDocumentCreated()
+    await editorPage.acceptAllSuggestions()
+
+    // Verify document was created with expected content
+    await editorPage.verifyEditorContains(/project status|status report/i)
+    await editorPage.verifyEditorContains(/progress|budget|milestone/i)
+  })
 })

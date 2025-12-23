@@ -40,7 +40,7 @@ test.describe("AI Chat - Search", () => {
 
     // Verify response contains actual project data
     await workspacePage.chat.verifyAssistantMessageContains(/First & Park|The Theodore/i)
-    await workspacePage.chat.verifyAssistantMessageContains(/\$63|\$35|project value/i)
+    await workspacePage.chat.verifyAssistantMessageContains(/\$65|\$35|project value/i)
     await workspacePage.chat.verifyAssistantMessageContains(/171,670|120,000|GSF/i)
 
     // Click on reference link to open source document

@@ -36,6 +36,7 @@ export class ChatComponent {
   }
 
   async type(text: string, waitMs: number = 1000) {
+    await this.inputArea.focus()
     await this.inputArea.pressSequentially(text, { delay: 100 })
     await this.page.waitForTimeout(waitMs)
   }
@@ -162,6 +163,10 @@ export class ChatComponent {
     await expect(this.page.getByText("Created New Document.tc")).toBeVisible({ timeout: 75000 })
   }
 
+  async verifyDocumentCreating() {
+    await expect(this.page.getByText("Creating New Document.tc")).toBeVisible({ timeout: 10000 })
+  }
+
   async applyEdits() {
     await this.applyEditsButton.last().click()
   }
@@ -208,5 +213,32 @@ export class ChatComponent {
     const documentButton = this.page.getByRole("button", { name: documentName })
     await expect(documentButton).toBeVisible()
     await expect(documentButton).toBeEnabled()
+  }
+
+  async editLastMessage() {
+    await this.page.getByTestId("edit-message-button").last().click()
+    await this.inputArea.waitFor({ state: "visible" })
+  }
+
+  async stopGeneration() {
+    await this.sendButton.click()
+  }
+
+  async waitForGenerationStopped() {
+    await expect(this.sendButton.locator(".tabler-icon-arrow-up")).toBeVisible()
+  }
+
+  // Polls all chat textbox elements during streaming/editing and asserts that
+  // the combined text content eventually contains the expected pattern.
+  async verifyChatEditContentContains(textPattern: string | RegExp, timeout = 15000) {
+    await expect
+      .poll(
+        async () => {
+          const texts = await this.page.locator('[role="textbox"]').allTextContents()
+          return texts.join(" ")
+        },
+        { timeout },
+      )
+      .toMatch(textPattern)
   }
 }
