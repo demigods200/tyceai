@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
+import { generateUniqueSuffix } from "../utils/unique"
 import { Sidebar } from "./components/sidebar.component"
 
 export class DocumentsPage {
@@ -52,7 +53,7 @@ export class DocumentsPage {
   }
 
   async renameFileWithUniqueSuffix(fileName: string): Promise<string> {
-    const uniqueSuffix = Math.floor(Math.random() * 1000000)
+    const uniqueSuffix = generateUniqueSuffix()
     const baseName = fileName.replace(/\.tc$/, "")
     const uniqueName = `${baseName}_${uniqueSuffix}.tc`
 
