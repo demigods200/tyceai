@@ -64,10 +64,11 @@ class KnowledgeBaseService:
     def __init__(
         self,
         k: int = 60,
-        chunks_limit: int = 50,
+        final_doc_limit: int = 20,
     ):
         self.k = k  # smoothing factor for hybrid search
         self.cohere_client = cohere.ClientV2(settings.COHERE_API_KEY)
+        self.final_doc_limit = final_doc_limit
 
     @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
@@ -839,7 +840,7 @@ class KnowledgeBaseService:
                 "k": self.k,
                 "user_id": user_id,
                 "chunks_limit": chunks_limit,
-                "final_doc_limit": chunks_limit,
+                "final_doc_limit": self.final_doc_limit,
                 "path_prefixes": [(p + "%") for p in path_prefixes],
             },
         )
