@@ -365,17 +365,6 @@ async def rename_knowledge_base_document_or_folder(
     return RenameDocumentResponse(document_id=request.document_id, new_virtual_path=validated_new_path)
 
 
-@router.post("/search", response_model=SearchKnowledgeBaseResponse)
-async def search_documents(
-    request: SearchKnowledgeBaseRequest,
-    current_user: DBUser,
-    session: DatabaseSession,
-):
-    """Search documents in the knowledge base using hybrid search."""
-    knowledge_base_service = KnowledgeBaseService()
-    return await knowledge_base_service.search_documents(current_user.id, session, request)
-
-
 @router.post("/download")
 async def download_document(
     request_body: DownloadDocumentRequest,

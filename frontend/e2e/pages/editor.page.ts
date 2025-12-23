@@ -177,7 +177,7 @@ export class EditorPage {
       // Soft assertion to continue test even if one of the screenshots is different - to get all screenshots in one run
       await expect.soft(this.page).toHaveScreenshot(`${screenshotBaseName}-${i}.png`, {
         timeout: 10000,
-        maxDiffPixelRatio: 0.02,
+        maxDiffPixelRatio: 0.03, // Increased to 3% to account for font rendering differences across environments
       })
 
       await this.page.keyboard.press("PageDown")
