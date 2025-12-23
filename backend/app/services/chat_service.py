@@ -46,14 +46,19 @@ logger = logging.getLogger(__name__)
 
 class ChatService:
     def __init__(
-        self, current_user: SupabaseUser, session_maker: async_sessionmaker[AsyncSession], credit_used_id: str
+        self,
+        current_user: SupabaseUser,
+        session_maker: async_sessionmaker[AsyncSession],
+        credit_used_id: str,
+        search_chunks_limit: int = 25,
     ):
         self.current_user = current_user
         self.session_maker = session_maker
         self.credit_used_id = credit_used_id
 
         self.image_detail = "high"  # Note: 'detail' param only works with OpenAI API
-        self.kb_service = KnowledgeBaseService(chunks_limit=25)
+        self.kb_service = KnowledgeBaseService()
+        self.search_chunks_limit = search_chunks_limit
 
     @deprecated
     async def read_markdown_content(self, file_path: str) -> str:
@@ -361,13 +366,11 @@ class ChatService:
         path_prefixes = [document.virtual_path for document in long_documents]
 
         async with AsyncSessionLocal.begin() as session:
-            search_request = SearchKnowledgeBaseRequest(
-                query_text=chat_request.content,
-                path_prefixes=path_prefixes,
-                max_num_documents=len(long_documents),
-            )
             search_results = await self.kb_service.search_documents(
-                uuid.UUID(self.current_user.id), session, search_request
+                user_id=uuid.UUID(self.current_user.id),
+                queries=[chat_request.content],
+                max_chunks=self.search_chunks_limit,
+                path_prefixes=path_prefixes,
             )
 
         logger.info(
