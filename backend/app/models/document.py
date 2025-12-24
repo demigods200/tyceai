@@ -83,3 +83,40 @@ class MarkdownExtractionResponse(BaseModel):
     )
 
     metadata: ImageMetadata = Field(description="Page visual characteristics metadata")
+
+
+class PageMarkdownExtractionResponse(BaseModel):
+    """Structured response for a single page in a batch extraction."""
+
+    page_index: int = Field(description="Zero-based index of this page in the batch (0, 1, 2, ...)")
+
+    markdown_content: str = Field(description="Clean Markdown transcription for this specific page")
+
+    inferences: list[str] = Field(
+        default_factory=list,
+        description="Extracted key facts from this page",
+    )
+
+    metadata: ImageMetadata = Field(description="Visual characteristics metadata for this page")
+
+
+class BatchMarkdownExtractionResponse(BaseModel):
+    """Complete structured response from batch image-to-markdown extraction."""
+
+    pages: list[PageMarkdownExtractionResponse] = Field(
+        description="Extraction results for each page in the batch, ordered by page_index"
+    )
+
+    def validate_batch_size(self, expected_size: int) -> None:
+        """Validate that all pages were processed."""
+        if len(self.pages) != expected_size:
+            raise ValueError(f"Batch extraction incomplete: expected {expected_size} pages, got {len(self.pages)}")
+
+        # Verify page indices are sequential and complete
+        indices = sorted([p.page_index for p in self.pages])
+        expected_indices = list(range(expected_size))
+        if indices != expected_indices:
+            raise ValueError(
+                f"Batch extraction has missing or duplicate pages. "
+                f"Expected indices {expected_indices}, got {indices}"
+            )
