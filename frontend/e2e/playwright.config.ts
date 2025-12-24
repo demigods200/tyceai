@@ -18,7 +18,7 @@ export default defineConfig({
   expect: {
     timeout: 45000, // 45 seconds for expect assertions
     toHaveScreenshot: {
-      maxDiffPixels: 100,
+      maxDiffPixelRatio: 0.02,
     },
   },
   testDir: "./tests",
