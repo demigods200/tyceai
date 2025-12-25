@@ -10,7 +10,7 @@ test.describe("Document Management - Create a new document", () => {
     await homePage.waitForPageLoad()
   })
 
-  test.afterAll(async ({ request }) => {
+  test.afterEach(async ({ request }) => {
     // Clean up uploaded documents after each test to ensure cleanup even if tests fail
     if (createdDocuments.length > 0) {
       const authToken = getBearerToken()
