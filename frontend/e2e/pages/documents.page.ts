@@ -9,6 +9,11 @@ export class DocumentsPage {
   readonly uploadFileInput: Locator
   readonly uploadFolderInput: Locator
   readonly uploadedProgressBar: Locator
+  readonly newButton: Locator
+  readonly newNameInput: Locator
+  readonly newFolderButton: Locator
+  readonly newDocumentButton: Locator
+  readonly createButton: Locator
   readonly sidebar: Sidebar
 
   constructor(page: Page) {
@@ -17,6 +22,11 @@ export class DocumentsPage {
     this.uploadFileInput = this.page.getByTestId("upload-file")
     this.uploadFolderInput = this.page.getByTestId("upload-folder")
     this.uploadedProgressBar = this.page.locator("text=/Uploaded \\d+ items?/")
+    this.newButton = this.page.getByTestId("new-file-button")
+    this.newNameInput = this.page.locator('input[id="name"]')
+    this.newFolderButton = this.page.getByRole("button", { name: "New Folder" })
+    this.newDocumentButton = this.page.getByRole("button", { name: "New Document" })
+    this.createButton = this.page.getByRole("button", { name: "Create" })
     this.sidebar = new Sidebar(page)
   }
 
@@ -105,5 +115,28 @@ export class DocumentsPage {
       }
       await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).toBeVisible()
     }
+  }
+
+  async createNewFolder() {
+    await this.newButton.click()
+    await this.newFolderButton.click()
+  }
+
+  async createNewDocument() {
+    await this.newButton.click()
+    await this.newDocumentButton.click()
+  }
+
+  async verifyNewFolderModalAppears() {
+    const newFolderModal = this.page.getByRole("dialog").filter({ hasText: "New folder" })
+    await expect(newFolderModal).toBeVisible()
+  }
+
+  async clickCreateButton() {
+    await this.createButton.click()
+  }
+
+  async enterFolderName(folderName: string) {
+    await this.newNameInput.fill(folderName)
   }
 }
