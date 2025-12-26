@@ -3,6 +3,7 @@ import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
 import { test } from "../../fixtures/pages"
 
 const createdDocuments: string[] = []
+const newDocumentName = "New Document.tc"
 
 test.describe("Document Management - Create a new document", () => {
   test.beforeEach(async ({ homePage }) => {
@@ -43,8 +44,6 @@ test.describe("Document Management - Create a new document", () => {
   })
 
   test("Create new document from Documents page", async ({ documentsPage }) => {
-    const newDocumentName = "New Document.tc"
-
     // Navigate to Documents page
     await documentsPage.navigate()
 
@@ -53,6 +52,26 @@ test.describe("Document Management - Create a new document", () => {
 
     // Verify the new document is created with default name 'Untitled.tc'
     await documentsPage.verifyDocumentsExists([newDocumentName])
+    createdDocuments.push(newDocumentName)
+  })
+
+  test("Create new document from Home page", async ({ homePage, editorPage }) => {
+    // From Home page, click the 'New document' button
+    await homePage.createNewDocument()
+
+    // Verify editor page loads with the new default name 'New Document.tc'
+    await editorPage.waitForPageLoad()
+    await editorPage.verifyCurrentActiveTabByName("New Document")
+    createdDocuments.push(newDocumentName)
+  })
+
+  test("Create new document from Sidebar", async ({ homePage, editorPage }) => {
+    // From Home page, use Sidebar to create a new document
+    await homePage.sidebar.openNewDocument()
+
+    // Verify editor page loads with the new default name 'New Document.tc'
+    await editorPage.waitForPageLoad()
+    await editorPage.verifyCurrentActiveTabByName("New Document")
     createdDocuments.push(newDocumentName)
   })
 })
