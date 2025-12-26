@@ -110,9 +110,7 @@ export class DocumentsPage {
 
   async verifyDocumentsExists(fileNames: string[]) {
     for (let fileName of fileNames) {
-      if (fileName.includes(".docx")) {
-        fileName = fileName.replace(/\.[^/.]+$/, ".tc")
-      }
+      fileName = this.validateDocumentFileName(fileName)
       await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).toBeVisible()
     }
   }
@@ -138,5 +136,12 @@ export class DocumentsPage {
 
   async enterFolderName(folderName: string) {
     await this.newNameInput.fill(folderName)
+  }
+
+  validateDocumentFileName(fileName: string): string {
+    if (fileName.endsWith(".docx")) {
+      fileName = fileName.replace(/\.[^/.]+$/, ".tc")
+    }
+    return fileName
   }
 }

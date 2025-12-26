@@ -87,8 +87,7 @@ export class ChatComponent {
 
   async openDocumentsDialog() {
     // Ensure chat area is visible and ready
-    await this.inputArea.waitFor({ state: "attached" })
-    await this.inputArea.scrollIntoViewIfNeeded()
+    await this.inputArea.waitFor({ state: "visible" })
     await this.clickAdd()
     await this.documentsButton.click()
     await this.documents.waitForDialog()

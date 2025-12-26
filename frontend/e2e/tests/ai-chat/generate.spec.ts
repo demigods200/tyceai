@@ -175,37 +175,37 @@ test.describe("AI Chat - Generate", () => {
     await workspacePage.chat.toggleAutoApply(true)
 
     // First edit: Add content to Section 4 - Proposal Requirements
+    const contentBeforeFirstEdit = await editorPage.getEditorContent()
     await workspacePage.chat.sendMessage("Add sample content to Section 4: Proposal Requirements")
-    const contentAfterFirstEdit = await editorPage.getEditorContent()
     await workspacePage.chat.waitForResponseComplete()
     await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
     await editorPage.acceptAllSuggestions()
 
     // Verify first edit applied
     await editorPage.verifyEditorContains(/firm overview|experience|methodology|work plan/i)
-    await editorPage.verifyContentIncreased(contentAfterFirstEdit!)
+    await editorPage.verifyContentIncreased(contentBeforeFirstEdit!)
 
     // Second edit: Add content to Section 3 - Scope of Work
+    const contentBeforeSecondEdit = await editorPage.getEditorContent()
     await workspacePage.chat.sendMessage("Add details to Section 3.1: GHG Inventory Development")
-    const contentAfterSecondEdit = await editorPage.getEditorContent()
     await workspacePage.chat.waitForResponseComplete()
     await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
     await editorPage.acceptAllSuggestions()
 
     // Verify second edit applied
     await editorPage.verifyEditorContains(/emission sources|data collection|scope 1|scope 2/i)
-    await editorPage.verifyContentIncreased(contentAfterSecondEdit!)
+    await editorPage.verifyContentIncreased(contentBeforeSecondEdit!)
 
     // Third edit: Add timeline details to Section 6
+    const contentBeforeThirdEdit = await editorPage.getEditorContent()
     await workspacePage.chat.sendMessage("Fill in sample dates for Section 6: Timeline table")
-    const contentAfterThirdEdit = await editorPage.getEditorContent()
     await workspacePage.chat.waitForResponseComplete()
     await workspacePage.chat.verifyDocumentEdited(uniqueDocName)
     await editorPage.acceptAllSuggestions()
 
     // Verify third edit applied
     await editorPage.verifyEditorContains(/2024|2025|kickoff|deadline/i)
-    await editorPage.verifyContentIncreased(contentAfterThirdEdit!)
+    await editorPage.verifyContentIncreased(contentBeforeThirdEdit!)
 
     // Verify all original content preserved
     await editorPage.verifyEditorContains("Greenhouse Gas")
