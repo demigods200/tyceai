@@ -46,7 +46,7 @@ test.describe("Document Management", () => {
       // Verify the supported file is uploaded successfully
       await documentsPage.verifyUploadProgressCompleted(1)
       await documentsPage.verifyDocumentsExists([document])
-      uploadedDocuments.push(document)
+      uploadedDocuments.push(documentsPage.validateDocumentFileName(document))
     })
   }
 
