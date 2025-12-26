@@ -103,13 +103,13 @@ test.describe("AI Chat - Generate", () => {
     await workspacePage.chat.clickGenerate()
     await workspacePage.chat.toggleAutoApply(true)
 
+    // Capture original content before AI edits
+    const originalContent = await editorPage.getEditorContent()
+
     // Select prompt and execute
     await workspacePage.chat.openPrompts()
     await workspacePage.chat.selectPrompt("P Generate RFP Answers draft")
     await workspacePage.chat.clickSend()
-
-    // Capture original content before AI edits
-    const originalContent = await editorPage.getEditorContent()
 
     // Wait for AI completion and verify outcomes
     await workspacePage.chat.waitForResponseComplete(120000)
