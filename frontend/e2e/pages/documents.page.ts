@@ -15,6 +15,8 @@ export class DocumentsPage {
   readonly newDocumentButton: Locator
   readonly createButton: Locator
   readonly sidebar: Sidebar
+  readonly fileListItems: Locator
+  readonly fileItems: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -28,6 +30,8 @@ export class DocumentsPage {
     this.newDocumentButton = this.page.getByRole("button", { name: "New Document" })
     this.createButton = this.page.getByRole("button", { name: "Create" })
     this.sidebar = new Sidebar(page)
+    this.fileListItems = this.page.locator('[role="listitem"]')
+    this.fileItems = this.page.locator('[role="listitem"][aria-description]')
   }
 
   async navigate() {
@@ -143,5 +147,42 @@ export class DocumentsPage {
       fileName = fileName.replace(/\.[^/.]+$/, ".tc")
     }
     return fileName
+  }
+
+  async verifyColumnHeaderIsVisible(columnName: string) {
+    await expect(this.page.getByText(columnName)).toBeVisible()
+  }
+
+  async verifyColumnHeadersAreVisible(columnNames: string[]) {
+    for (const columnName of columnNames) {
+      await this.verifyColumnHeaderIsVisible(columnName)
+    }
+  }
+
+  async verifyListOfFoldersFilesExist() {
+    await expect(this.fileListItems).not.toHaveCount(0)
+  }
+
+  async waitListOfFoldersFilesLoaded() {
+    await this.fileListItems.first().waitFor({ state: "visible", timeout: 10000 })
+  }
+
+  async getFileNames() {
+    const count = await this.fileItems.count()
+    const names: string[] = []
+    for (let i = 0; i < count; i++) {
+      const name = await this.fileItems.nth(i).getAttribute("aria-description")
+      if (name) names.push(name)
+    }
+    return names
+  }
+
+  async clickColumnHeader(columnName: string) {
+    await this.page.getByRole("button", { name: columnName }).click({ force: true })
+    await this.page.waitForTimeout(500)
+  }
+
+  async clickFoldersFiles(folderOrFileName: string) {
+    await this.page.getByRole("listitem").filter({ hasText: folderOrFileName }).dblclick()
   }
 }
