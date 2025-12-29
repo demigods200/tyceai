@@ -73,7 +73,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.waitDocumentsLoaded()
 
     // Click 'Tyce Sample Documents' folder
-    await documentsPage.clickFoldersFiles(folderName)
+    await documentsPage.chooseDocument(folderName)
 
     // Wait for folders/files list to load
     await documentsPage.waitDocumentsLoaded()

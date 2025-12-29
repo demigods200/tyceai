@@ -189,7 +189,7 @@ export class DocumentsPage {
     await this.page.waitForTimeout(500)
   }
 
-  async clickFoldersFiles(folderOrFileName: string) {
-    await this.page.getByRole("listitem").filter({ hasText: folderOrFileName }).dblclick()
+  async chooseDocument(fileName: string) {
+    await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
   }
 }
