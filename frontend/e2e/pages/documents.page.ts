@@ -119,6 +119,13 @@ export class DocumentsPage {
     }
   }
 
+  async verifyDocumentsDoNotExist(fileNames: string[]) {
+    for (let fileName of fileNames) {
+      fileName = this.validateDocumentFileName(fileName)
+      await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).not.toBeVisible()
+    }
+  }
+
   async createNewFolder() {
     await this.newButton.click()
     await this.newFolderButton.click()
@@ -159,11 +166,11 @@ export class DocumentsPage {
     }
   }
 
-  async verifyListOfFoldersFilesExist() {
+  async verifyListOfDocumentsExist() {
     await expect(this.fileListItems).not.toHaveCount(0)
   }
 
-  async waitListOfFoldersFilesLoaded() {
+  async waitDocumentsLoaded() {
     await this.fileListItems.first().waitFor({ state: "visible", timeout: 10000 })
   }
 

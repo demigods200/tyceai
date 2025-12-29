@@ -14,7 +14,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.verifyColumnHeadersAreVisible(["Name", "Last updated", "File size"])
 
     // Verify list of folders/files exist
-    await documentsPage.verifyListOfFoldersFilesExist()
+    await documentsPage.verifyListOfDocumentsExist()
   })
 
   test("Sort documents by Name", async ({ page, documentsPage }) => {
@@ -22,7 +22,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.navigate()
 
     // Wait for file list to load
-    await documentsPage.waitListOfFoldersFilesLoaded()
+    await documentsPage.waitDocumentsLoaded()
 
     // Verify column header 'Name' is visible
     await documentsPage.verifyColumnHeaderIsVisible("Name")
@@ -45,7 +45,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.navigate()
 
     // Wait for file list to load
-    await documentsPage.waitListOfFoldersFilesLoaded()
+    await documentsPage.waitDocumentsLoaded()
 
     // Verify column header 'Last Updated' is visible
     await documentsPage.verifyColumnHeaderIsVisible("Last Updated")
@@ -70,19 +70,22 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.navigate()
 
     // Wait for folders/files list to load
-    await documentsPage.waitListOfFoldersFilesLoaded()
+    await documentsPage.waitDocumentsLoaded()
 
     // Click 'Tyce Sample Documents' folder
     await documentsPage.clickFoldersFiles(folderName)
 
     // Wait for folders/files list to load
-    await documentsPage.waitListOfFoldersFilesLoaded()
+    await documentsPage.waitDocumentsLoaded()
+
+    // Verify navigation to 'Tyce Sample Documents' folder is successful
+    await documentsPage.verifyDocumentsDoNotExist([folderName])
 
     // Navigate back
     await page.goBack()
 
     // Verify can navigate back
-    await documentsPage.waitListOfFoldersFilesLoaded()
+    await documentsPage.waitDocumentsLoaded()
     await documentsPage.verifyDocumentsExists([folderName])
   })
 })
