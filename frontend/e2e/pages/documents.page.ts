@@ -15,6 +15,8 @@ export class DocumentsPage {
   readonly newDocumentButton: Locator
   readonly createButton: Locator
   readonly sidebar: Sidebar
+  readonly fileListItems: Locator
+  readonly fileItems: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -28,6 +30,8 @@ export class DocumentsPage {
     this.newDocumentButton = this.page.getByRole("button", { name: "New Document" })
     this.createButton = this.page.getByRole("button", { name: "Create" })
     this.sidebar = new Sidebar(page)
+    this.fileListItems = this.page.locator('[role="listitem"]')
+    this.fileItems = this.page.locator('[role="listitem"][aria-description]')
   }
 
   async navigate() {
@@ -115,6 +119,13 @@ export class DocumentsPage {
     }
   }
 
+  async verifyDocumentsDoNotExist(fileNames: string[]) {
+    for (let fileName of fileNames) {
+      fileName = this.validateDocumentFileName(fileName)
+      await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).not.toBeVisible()
+    }
+  }
+
   async createNewFolder() {
     await this.newButton.click()
     await this.newFolderButton.click()
@@ -143,5 +154,42 @@ export class DocumentsPage {
       fileName = fileName.replace(/\.[^/.]+$/, ".tc")
     }
     return fileName
+  }
+
+  async verifyColumnHeaderIsVisible(columnName: string) {
+    await expect(this.page.getByText(columnName)).toBeVisible()
+  }
+
+  async verifyColumnHeadersAreVisible(columnNames: string[]) {
+    for (const columnName of columnNames) {
+      await this.verifyColumnHeaderIsVisible(columnName)
+    }
+  }
+
+  async verifyListOfDocumentsExist() {
+    await expect(this.fileListItems).not.toHaveCount(0)
+  }
+
+  async waitDocumentsLoaded() {
+    await this.fileListItems.first().waitFor({ state: "visible", timeout: 10000 })
+  }
+
+  async getFileNames() {
+    const count = await this.fileItems.count()
+    const names: string[] = []
+    for (let i = 0; i < count; i++) {
+      const name = await this.fileItems.nth(i).getAttribute("aria-description")
+      if (name) names.push(name)
+    }
+    return names
+  }
+
+  async clickColumnHeader(columnName: string) {
+    await this.page.getByRole("button", { name: columnName }).click({ force: true })
+    await this.page.waitForTimeout(500)
+  }
+
+  async chooseDocument(fileName: string) {
+    await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
   }
 }
