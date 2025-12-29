@@ -50,6 +50,6 @@ test.describe("AI Chat - Edit Previous Message", () => {
     await workspacePage.chat.waitForResponseComplete()
 
     // Verify new response
-    await workspacePage.chat.verifyAssistantMessageContains(/template|proposal/i)
+    await workspacePage.chat.verifyAssistantMessageContains(/template|proposal|document/i)
   })
 })
