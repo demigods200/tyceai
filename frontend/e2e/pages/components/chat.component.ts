@@ -87,7 +87,7 @@ export class ChatComponent {
 
   async openDocumentsDialog() {
     // Ensure chat area is visible and ready
-    await this.inputArea.scrollIntoViewIfNeeded()
+    await this.inputArea.waitFor({ state: "visible" })
     await this.clickAdd()
     await this.documentsButton.click()
     await this.documents.waitForDialog()
@@ -240,5 +240,89 @@ export class ChatComponent {
         { timeout },
       )
       .toMatch(textPattern)
+  }
+
+  // Get the count of user messages in the conversation
+  async getUserMessageCount(): Promise<number> {
+    const userMessages = this.page.getByTestId("user-message")
+    return await userMessages.count()
+  }
+
+  // Get the count of assistant messages in the conversation
+  async getAssistantMessageCount(): Promise<number> {
+    const assistantMessages = this.page.getByTestId("assistant-message")
+    return await assistantMessages.count()
+  }
+
+  // Get the total message count (user + assistant)
+  async getTotalMessageCount(): Promise<number> {
+    const userCount = await this.getUserMessageCount()
+    const assistantCount = await this.getAssistantMessageCount()
+    return userCount + assistantCount
+  }
+
+  // Verify that the conversation has at least a certain number of exchanges
+  async verifyMinimumConversationLength(minExchanges: number) {
+    const userCount = await this.getUserMessageCount()
+    expect(userCount).toBeGreaterThanOrEqual(minExchanges)
+    const assistantCount = await this.getAssistantMessageCount()
+    expect(assistantCount).toBeGreaterThanOrEqual(minExchanges)
+  }
+
+  // Get the text of a specific user message by index (0-based)
+  async getUserMessageText(index: number): Promise<string> {
+    const userMessages = this.page.getByTestId("user-message")
+    const count = await userMessages.count()
+    if (index >= count) {
+      throw new Error(`User message index ${index} out of range (total: ${count})`)
+    }
+    return (await userMessages.nth(index).textContent()) || ""
+  }
+
+  // Get the text of a specific assistant message by index (0-based)
+  async getAssistantMessageText(index: number): Promise<string> {
+    const assistantMessages = this.page.getByTestId("assistant-message")
+    const count = await assistantMessages.count()
+    if (index >= count) {
+      throw new Error(`Assistant message index ${index} out of range (total: ${count})`)
+    }
+    return (await assistantMessages.nth(index).textContent()) || ""
+  }
+
+  // Verify a specific user message contains expected text
+  async verifyUserMessageContains(index: number, textPattern: string | RegExp) {
+    const userMessages = this.page.getByTestId("user-message")
+    await expect(userMessages.nth(index)).toContainText(textPattern)
+  }
+
+  // Verify a specific assistant message contains expected text
+  async verifyAssistantMessageByIndexContains(index: number, textPattern: string | RegExp) {
+    const assistantMessages = this.page.getByTestId("assistant-message")
+    await expect(assistantMessages.nth(index)).toContainText(textPattern)
+  }
+
+  // Scroll to top of conversation
+  async scrollToTop() {
+    await this.page.evaluate(() => {
+      const chatContainer = document.querySelector('[data-testid="chat-messages"]')
+      if (chatContainer) {
+        chatContainer.scrollTop = 0
+      }
+    })
+  }
+
+  // Scroll to bottom of conversation
+  async scrollToBottom() {
+    await this.page.evaluate(() => {
+      const chatContainer = document.querySelector('[data-testid="chat-messages"]')
+      if (chatContainer) {
+        chatContainer.scrollTop = chatContainer.scrollHeight
+      }
+    })
+  }
+
+  // Clear input area
+  async clearInput() {
+    await this.inputArea.clear()
   }
 }

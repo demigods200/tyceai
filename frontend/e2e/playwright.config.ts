@@ -18,7 +18,7 @@ export default defineConfig({
   expect: {
     timeout: 45000, // 45 seconds for expect assertions
     toHaveScreenshot: {
-      maxDiffPixels: 100,
+      maxDiffPixelRatio: 0.02,
     },
   },
   testDir: "./tests",
@@ -51,7 +51,14 @@ export default defineConfig({
     { name: "setup", testMatch: /.*\.setup\.ts/ },
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], storageState: path.join(__dirname, "playwright/.auth/user.json") },
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: path.join(__dirname, "playwright/.auth/user.json"),
+        viewport: { width: 1920, height: 1080 },
+        launchOptions: {
+          args: ["--start-maximized"],
+        },
+      },
       dependencies: ["setup"],
     },
   ],

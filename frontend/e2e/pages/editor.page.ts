@@ -69,10 +69,10 @@ export class EditorPage {
     await this.currentTab.locator("input").press("Enter")
   }
 
-  async verifyCurrentActiveTabByName(expectedTabName: string) {
+  async verifyCurrentActiveTabByName(expectedTabName: string, extension: string = ".tc") {
     await this.waitForPageLoad()
     // extension .tc will be added by default
-    await expect(this.currentTab.filter({ hasText: expectedTabName + ".tc" })).toBeVisible()
+    await expect(this.currentTab.filter({ hasText: expectedTabName + extension })).toBeVisible()
   }
 
   async verifyCurrentTabContains(text: string | RegExp) {
@@ -177,7 +177,6 @@ export class EditorPage {
       // Soft assertion to continue test even if one of the screenshots is different - to get all screenshots in one run
       await expect.soft(this.page).toHaveScreenshot(`${screenshotBaseName}-${i}.png`, {
         timeout: 10000,
-        maxDiffPixelRatio: 0.03, // Increased to 3% to account for font rendering differences across environments
       })
 
       await this.page.keyboard.press("PageDown")
