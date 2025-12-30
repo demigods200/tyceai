@@ -25,7 +25,7 @@ export default function FilePreview() {
       const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
       if (scrollCapability?.scrollToPage) {
         scrollCapability.scrollToPage({
-          pageNumber: targetChunk,
+          pageNumber: targetChunk + 1, // +1 because page numbers are 1-indexed
           behavior: "smooth",
         })
       }
