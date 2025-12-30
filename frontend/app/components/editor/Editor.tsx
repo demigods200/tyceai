@@ -14,8 +14,6 @@ import TiptapEditor from "./TiptapEditor"
 export default function Editor() {
   const [searchParams] = useSearchParams()
   const documentId = searchParams.get("documentId")
-  const chunkParam = searchParams.get("chunk")
-  const chunk = chunkParam ? parseInt(chunkParam, 10) : null
   const { tabs, currentTab } = useWorkspaceStore()
   const { openTab } = useWorkspace()
   const { isLoading, isError } = useDocumentMeta()
