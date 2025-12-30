@@ -20,17 +20,22 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
     return props.children.replace(/\s*\[\d+\]\(tyce:\/\/doc\/[^)]*$/g, "")
   }, [props.children])
 
-  const parseTyceUrl = (href: string): { id: string; nodeIds: string[]; name: string | null } => {
+  const parseTyceUrl = (
+    href: string,
+  ): { id: string; chunkIndex: number | null; nodeIds: string[]; name: string | null } => {
     const [baseUrl, queryString] = href.split("?")
     const pathParts = baseUrl.split("/")
-    const id = pathParts[pathParts.length - 1] // tyce://doc/{id}
+    // tyce://doc/<id>/<chunk_index> => ["tyce:", "", "doc", "<id>", "<chunk_index>"]
+    const id = pathParts[3] // document_id
+    const chunkIndexStr = pathParts[4]
+    const chunkIndex = chunkIndexStr ? parseInt(chunkIndexStr, 10) : null
 
     const searchParams = new URLSearchParams(queryString || "")
     const nodeIdsParam = searchParams.get("node_ids")
     const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
     const name = searchParams.get("name")
 
-    return { id, nodeIds, name }
+    return { id, chunkIndex, nodeIds, name }
   }
 
   const applyHighlights = (documentId: string, nodeIds: string[]) => {
@@ -74,7 +79,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
           if (href && href.startsWith("tyce://doc/")) {
-            const { id, nodeIds, name } = parseTyceUrl(href)
+            const { id, chunkIndex, name } = parseTyceUrl(href)
             const decodedName = name ? decodeURIComponent(name) : undefined
 
             const anchor = (
@@ -85,6 +90,9 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   e.preventDefault()
                   if (id) {
                     try {
+                      if (chunkIndex !== null && !isNaN(chunkIndex)) {
+                        useWorkspaceStore.getState().setTargetChunk(chunkIndex + 1)
+                      }
                       openTab({ documentId: id, mode: "editor" })
                       // applyHighlights(id, nodeIds)
                     } catch (error) {
