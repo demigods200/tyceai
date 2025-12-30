@@ -23,18 +23,16 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
   const parseTyceUrl = (
     href: string,
   ): { id: string; chunkIndex: number | null; nodeIds: string[]; name: string | null } => {
-    const [baseUrl, queryString] = href.split("?")
-    const pathParts = baseUrl.split("/")
-    // tyce://doc/<id>/<chunk_index> => ["tyce:", "", "doc", "<id>", "<chunk_index>"]
-    const id = pathParts[3] // document_id
-    const chunkIndexStr = pathParts[4]
+    // Replace tyce:// with https:// to make it parseable by URL API
+    const url = new URL(href.replace("tyce://", "https://"))
+    const pathParts = url.pathname.split("/").filter(Boolean)
+    // pathname: /<id>/<chunk_index> => ["<id>", "<chunk_index>"]
+    const id = pathParts[0]
+
+    const nodeIds: string[] = [] // TODO: for citation highlights
+    const name = url.searchParams.get("name")
+    const chunkIndexStr = url.searchParams.get("chunk")
     const chunkIndex = chunkIndexStr ? parseInt(chunkIndexStr, 10) : null
-
-    const searchParams = new URLSearchParams(queryString || "")
-    const nodeIdsParam = searchParams.get("node_ids")
-    const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
-    const name = searchParams.get("name")
-
     return { id, chunkIndex, nodeIds, name }
   }
 
@@ -90,11 +88,11 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   e.preventDefault()
                   if (id) {
                     try {
-                      if (chunkIndex !== null && !isNaN(chunkIndex)) {
-                        useWorkspaceStore.getState().setTargetChunk(chunkIndex)
-                      }
-                      openTab({ documentId: id, mode: "editor" })
-                      // applyHighlights(id, nodeIds)
+                      openTab({
+                        documentId: id,
+                        mode: "editor",
+                        chunk: chunkIndex !== null && !isNaN(chunkIndex) ? chunkIndex + 1 : undefined,
+                      })
                     } catch (error) {
                       console.error("Failed to open tab for document:", id, error)
                     }

@@ -4,13 +4,21 @@ import { useWorkspaceStore } from "@/stores/workspace-store"
 import { PDFViewer, type PluginRegistry, type ScrollCapability } from "@embedpdf/react-pdf-viewer"
 import { IconCircleX } from "@tabler/icons-react"
 
-export default function FilePreview() {
+type FilePreviewProps = {
+  chunk: number | null
+}
+
+export default function FilePreview({ chunk }: FilePreviewProps) {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
-  const targetChunk = useWorkspaceStore((store) => store.targetChunk)
-  const setTargetChunk = useWorkspaceStore((store) => store.setTargetChunk)
   const registryRef = useRef<PluginRegistry | null>(null)
   const unsubscribeRef = useRef<(() => void) | null>(null)
+  const hasNavigatedRef = useRef(false)
   useRename()
+
+  // Reset navigation flag when chunk changes
+  useEffect(() => {
+    hasNavigatedRef.current = false
+  }, [chunk])
 
   useEffect(() => {
     return () => {
@@ -19,19 +27,20 @@ export default function FilePreview() {
     }
   }, [])
 
+  // Navigate when chunk changes and registry is available
   useEffect(() => {
-    if (targetChunk !== null && registryRef.current) {
+    if (chunk !== null && registryRef.current && !hasNavigatedRef.current) {
       const scrollPlugin = registryRef.current.getPlugin("scroll")
       const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
       if (scrollCapability?.scrollToPage) {
         scrollCapability.scrollToPage({
-          pageNumber: targetChunk + 1, // +1 because page numbers are 1-indexed
+          pageNumber: chunk,
           behavior: "smooth",
         })
+        hasNavigatedRef.current = true
       }
-      setTargetChunk(null)
     }
-  }, [targetChunk, setTargetChunk])
+  }, [chunk])
 
   const handlePdfReady = (registry: PluginRegistry) => {
     unsubscribeRef.current?.()
@@ -43,15 +52,12 @@ export default function FilePreview() {
 
     if (scrollCapability?.onLayoutReady) {
       unsubscribeRef.current = scrollCapability.onLayoutReady(({ isInitial }) => {
-        if (isInitial) {
-          const targetPage = useWorkspaceStore.getState().targetChunk
-          if (targetPage !== null) {
-            scrollCapability.scrollToPage({
-              pageNumber: targetPage + 1, // +1 because page numbers are 1-indexed
-              behavior: "smooth",
-            })
-            setTargetChunk(null)
-          }
+        if (isInitial && chunk !== null && !hasNavigatedRef.current) {
+          scrollCapability.scrollToPage({
+            pageNumber: chunk,
+            behavior: "smooth",
+          })
+          hasNavigatedRef.current = true
         }
       })
     }
@@ -79,7 +85,7 @@ export default function FilePreview() {
             src: url,
             tabBar: "never",
             theme: { preference: "light" },
-            disabledCategories: ["annotation", "redaction"],
+            disabledCategories: ["annotation", "redaction", "spread", "panel-comment"],
           }}
           className="h-full w-full"
           onReady={handlePdfReady}

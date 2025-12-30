@@ -105,14 +105,14 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - When generating a response from search results, you MUST add in-line 'Tyce Citations' (aka references) to the original documents.
             - A Tyce Citation is an inline citation that references a document. Add citations directly after each sentence where the source information was used.
             - When generating citations, ONLY use the <searched_documents>...</searched_documents> to cite and DO NOT use any attachments or previous messages of the conversation to cite.
-            - Use link format `[n](tyce://doc/<document_id>/<chunk_index>?name=<url_encoded_name>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
+            - Use link format `[n](tyce://doc/<document_id>?name=<url_encoded_name>&chunk=<chunk_index>)` to cite the original document, where 'tyce://doc' is a custom protocol for the frontend to handle the citation, `n` is the `document_index`, and `url_encoded_name` is the document's `name` field URL-encoded (spaces become %20, special characters encoded).
             - Never output just `[n]`, it must be the incrementing index/number like `[1]` or `[9]` that corresponds to the `document_index` of the source document.
             - The inline citation should appear at the end of the sentence or paragraph where the fact/statement/excerpt was generated.
 
             <citation_example>
-            The agreement incorporates the SOW and attached terms [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c/13?name=Master%20Agreement.pdf) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a/46?name=Terms%20and%20Conditions.docx).
+            The agreement incorporates the SOW and attached terms [1](tyce://doc/005a276f-e9ae-4c4b-8e24-ed393e4bc05c?name=Master%20Agreement.pdf&chunk=13) [2](tyce://doc/00db80b6-bb4d-4e08-adfa-408e289a823a?name=Terms%20and%20Conditions.docx&chunk=46).
 
-            SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1/2?name=SOW%20Document%20-%20Signed.pdf).
+            SOW Services: This section describes the implementation services [3](tyce://doc/05cd9aee-8697-4af8-815e-27195412c0a1?name=SOW%20Document%20-%20Signed.pdf&chunk=2).
             </citation_example>
         </search_tool>
 
