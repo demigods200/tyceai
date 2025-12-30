@@ -17,6 +17,8 @@ export class DocumentsPage {
   readonly sidebar: Sidebar
   readonly fileListItems: Locator
   readonly fileItems: Locator
+  readonly searchInput: Locator
+  readonly searchButton: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -32,6 +34,8 @@ export class DocumentsPage {
     this.sidebar = new Sidebar(page)
     this.fileListItems = this.page.locator('[role="listitem"]')
     this.fileItems = this.page.locator('[role="listitem"][aria-description]')
+    this.searchInput = this.page.getByTestId("search-input")
+    this.searchButton = this.page.getByTestId("search-button")
   }
 
   async navigate() {
@@ -157,7 +161,7 @@ export class DocumentsPage {
   }
 
   async verifyColumnHeaderIsVisible(columnName: string) {
-    await expect(this.page.getByText(columnName)).toBeVisible()
+    await expect(this.page.getByText(columnName, { exact: true })).toBeVisible()
   }
 
   async verifyColumnHeadersAreVisible(columnNames: string[]) {
@@ -185,11 +189,55 @@ export class DocumentsPage {
   }
 
   async clickColumnHeader(columnName: string) {
-    await this.page.getByRole("button", { name: columnName }).click({ force: true })
+    await this.page.getByRole("button", { name: columnName, exact: true }).click({ force: true })
     await this.page.waitForTimeout(500)
   }
 
   async chooseDocument(fileName: string) {
     await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
+  }
+
+  async clickSearchButton() {
+    await this.searchButton.click()
+  }
+
+  async fillSearchInput(query: string) {
+    await this.searchInput.fill(query)
+  }
+
+  async clickDocumentOptions(documentName: string) {
+    await this.page
+      .getByRole("listitem")
+      .filter({ hasText: documentName })
+      .locator("button[data-testid='file-options']")
+      .click()
+  }
+
+  async clickDocumentOption(documentName: string, option: string) {
+    await this.clickDocumentOptions(documentName)
+    await this.page.getByRole("button", { name: option }).click()
+  }
+
+  async verifyDocumentOptionsAreVisible(options: string[]) {
+    for (const option of options) {
+      await expect(this.page.getByRole("button").filter({ hasText: option })).toBeVisible()
+      await expect(this.page.getByRole("button").filter({ hasText: option })).toBeEnabled()
+    }
+  }
+
+  async verifyRenameDialogIsVisible() {
+    const renameDialog = this.page.getByRole("dialog").filter({ hasText: "Rename File" })
+    await expect(renameDialog).toBeVisible()
+  }
+  async enterDocumentNameInput(documentNameInput: string) {
+    await this.newNameInput.fill(documentNameInput)
+  }
+
+  async clickRenameButton() {
+    await this.page.locator("button[type='submit']").filter({ hasText: "Rename" }).click()
+  }
+
+  async verifyRenameDocumentSuccessfullyToastIsVisible() {
+    await expect(this.page.getByText("File renamed successfully")).toBeVisible()
   }
 }

@@ -69,10 +69,10 @@ export class EditorPage {
     await this.currentTab.locator("input").press("Enter")
   }
 
-  async verifyCurrentActiveTabByName(expectedTabName: string) {
+  async verifyCurrentActiveTabByName(expectedTabName: string, extension: string = ".tc") {
     await this.waitForPageLoad()
     // extension .tc will be added by default
-    await expect(this.currentTab.filter({ hasText: expectedTabName + ".tc" })).toBeVisible()
+    await expect(this.currentTab.filter({ hasText: expectedTabName + extension })).toBeVisible()
   }
 
   async verifyCurrentTabContains(text: string | RegExp) {
