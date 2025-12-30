@@ -91,7 +91,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   if (id) {
                     try {
                       if (chunkIndex !== null && !isNaN(chunkIndex)) {
-                        useWorkspaceStore.getState().setTargetChunk(chunkIndex + 1)
+                        useWorkspaceStore.getState().setTargetChunk(chunkIndex)
                       }
                       openTab({ documentId: id, mode: "editor" })
                       // applyHighlights(id, nodeIds)

@@ -9,9 +9,16 @@ export default function FilePreview() {
   const targetChunk = useWorkspaceStore((store) => store.targetChunk)
   const setTargetChunk = useWorkspaceStore((store) => store.setTargetChunk)
   const registryRef = useRef<PluginRegistry | null>(null)
+  const unsubscribeRef = useRef<(() => void) | null>(null)
   useRename()
 
-  // Navigate to target page when it changes and registry is available
+  useEffect(() => {
+    return () => {
+      unsubscribeRef.current?.()
+      registryRef.current = null
+    }
+  }, [])
+
   useEffect(() => {
     if (targetChunk !== null && registryRef.current) {
       const scrollPlugin = registryRef.current.getPlugin("scroll")
@@ -27,18 +34,20 @@ export default function FilePreview() {
   }, [targetChunk, setTargetChunk])
 
   const handlePdfReady = (registry: PluginRegistry) => {
+    unsubscribeRef.current?.()
+
     registryRef.current = registry
 
     const scrollPlugin = registry.getPlugin("scroll")
     const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
 
     if (scrollCapability?.onLayoutReady) {
-      scrollCapability.onLayoutReady(({ isInitial }) => {
+      unsubscribeRef.current = scrollCapability.onLayoutReady(({ isInitial }) => {
         if (isInitial) {
           const targetPage = useWorkspaceStore.getState().targetChunk
           if (targetPage !== null) {
             scrollCapability.scrollToPage({
-              pageNumber: targetPage,
+              pageNumber: targetPage + 1, // +1 because page numbers are 1-indexed
               behavior: "smooth",
             })
             setTargetChunk(null)
@@ -62,7 +71,6 @@ export default function FilePreview() {
     </div>
   )
 
-  // Handle pdf
   if (fileName?.endsWith(".pdf")) {
     return (
       <div className="relative h-full w-full">
