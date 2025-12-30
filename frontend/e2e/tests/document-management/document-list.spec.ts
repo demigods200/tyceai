@@ -97,7 +97,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.navigate()
 
     // Click Search icon
-    await documentsPage.clickSearchIcon()
+    await documentsPage.clickSearchButton()
 
     // Fill in search input
     await documentsPage.fillSearchInput(documentName)
@@ -122,7 +122,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.navigate()
 
     // Click Search icon
-    await documentsPage.clickSearchIcon()
+    await documentsPage.clickSearchButton()
 
     // Fill in search input
     await documentsPage.fillSearchInput(documentName)
@@ -147,7 +147,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.navigate()
 
     // Click Search icon
-    await documentsPage.clickSearchIcon()
+    await documentsPage.clickSearchButton()
 
     // Fill in search input
     await documentsPage.fillSearchInput(documentName)

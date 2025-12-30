@@ -18,7 +18,7 @@ export class DocumentsPage {
   readonly fileListItems: Locator
   readonly fileItems: Locator
   readonly searchInput: Locator
-  readonly searchIcon: Locator
+  readonly searchButton: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -34,8 +34,8 @@ export class DocumentsPage {
     this.sidebar = new Sidebar(page)
     this.fileListItems = this.page.locator('[role="listitem"]')
     this.fileItems = this.page.locator('[role="listitem"][aria-description]')
-    this.searchInput = this.page.locator("form[method='get'] input")
-    this.searchIcon = this.page.locator(".tabler-icon-search")
+    this.searchInput = this.page.getByTestId("search-input")
+    this.searchButton = this.page.getByTestId("search-button")
   }
 
   async navigate() {
@@ -197,8 +197,8 @@ export class DocumentsPage {
     await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
   }
 
-  async clickSearchIcon() {
-    await this.searchIcon.click()
+  async clickSearchButton() {
+    await this.searchButton.click()
   }
 
   async fillSearchInput(query: string) {
