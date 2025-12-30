@@ -24,7 +24,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
     href: string,
   ): { id: string; chunkIndex: number | null; nodeIds: string[]; name: string | null } => {
     // Replace tyce:// with https:// to make it parseable by URL API
-    const url = new URL(href.replace("tyce://", "https://"))
+    const url = new URL(href)
     const pathParts = url.pathname.split("/").filter(Boolean)
     // pathname: /<id>/<chunk_index> => ["<id>", "<chunk_index>"]
     const id = pathParts[0]
