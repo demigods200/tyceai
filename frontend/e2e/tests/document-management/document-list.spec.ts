@@ -49,13 +49,13 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.waitDocumentsLoaded()
 
     // Verify column header 'Last Updated' is visible
-    await documentsPage.verifyColumnHeaderIsVisible("Last Updated")
+    await documentsPage.verifyColumnHeaderIsVisible("Last updated")
 
     // Get initial order of document
     const initialDocuments = await documentsPage.getFileNames()
 
     // Click on 'Last Updated' column header to trigger sort
-    await documentsPage.clickColumnHeader("Last Updated")
+    await documentsPage.clickColumnHeader("Last updated")
 
     // Get sorted order of document last updated
     const sortedDocuments = await documentsPage.getFileNames()
