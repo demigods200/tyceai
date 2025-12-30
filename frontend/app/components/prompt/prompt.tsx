@@ -137,7 +137,7 @@ export default function Prompt({
         }
       }}>
       {({ getRootProps, getInputProps, open }) => (
-        <section className="flex flex-col flex-1 gap-4" {...getRootProps()}>
+        <section className="flex flex-col flex-1 gap-6" {...getRootProps()}>
           <form
             id="prompt-form"
             className="contents"
