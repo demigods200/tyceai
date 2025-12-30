@@ -319,6 +319,8 @@ class Prompt(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     # File Reference for style prompt
     file_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # What was extracted from file
+    style_filter: Mapped[list[str] | None] = mapped_column(ARRAY(Text), nullable=True)
 
     # True = auto-applied to every user message; False = manually inserted snippet
     is_context: Mapped[bool] = mapped_column(nullable=False, default=False)

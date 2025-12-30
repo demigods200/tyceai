@@ -1,10 +1,11 @@
 import logging
 from datetime import datetime
+from io import BytesIO
 from textwrap import dedent
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Form, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
 from pydantic_ai.direct import model_request_stream
@@ -36,13 +37,15 @@ def _to_response(prompt: Prompt) -> PromptResponse:
         is_context=prompt.is_context,
         file_ref=prompt.file_ref,
         user_id=str(prompt.user_id),
+        style_filter=prompt.style_filter,
         created_at=prompt.created_at.isoformat(),
         updated_at=prompt.updated_at.isoformat(),
     )
 
 
-def get_system_prompt(prompt_type: Literal["format", "structure", "writing_style"]) -> str:
+def get_system_prompt(prompt_type: list[Literal["Formatting", "Writing Style"]]) -> str:
     base_role = "You are an expert document analyst and prompt engineer."
+    analysis_section = "## Analysis Guidelines:\n"
 
     output_requirements = dedent(
         """
@@ -55,11 +58,10 @@ def get_system_prompt(prompt_type: Literal["format", "structure", "writing_style
 """
     ).strip()
 
-    if prompt_type == "format":
+    if "Formatting" in prompt_type:
         task = "analyze the given document and create a reusable prompt that captures its formatting characteristics."
-        analysis_section = dedent(
+        analysis_section += dedent(
             """
-## Examples of Formatting Characteristics:
 - Identify font choices and sizes (headings vs body text)
 - Note text styling patterns (bold, italic, underline usage)
 - Capture spacing patterns (line spacing, paragraph spacing, margins, indentation)
@@ -69,31 +71,12 @@ def get_system_prompt(prompt_type: Literal["format", "structure", "writing_style
 - Observe any special formatting for quotes, callouts, or highlighted sections
 - Limit your output to maximum 2 pages
 """
-        ).strip()
+        ).lstrip()
 
-    elif prompt_type == "structure":
-        task = "analyze the given document and create a reusable prompt that captures its structural organization."
-        analysis_section = dedent(
-            """
-## Analysis Guidelines:
-- Map the complete document hierarchy (title, headings, subheadings, nested levels)
-- Identify major sections in order (e.g., Executive Summary, Introduction, Body, Conclusion, Appendices)
-- Note the presence and placement of structural elements:
-  - Front matter (title page, table of contents, abstract)
-  - Body sections and their logical flow
-  - Back matter (references, appendices, glossary, index)
-- Document how tables, figures, and images are integrated
-- Capture any patterns in section length or content distribution
-- Note any recurring structural patterns (e.g., each section starts with overview, ends with summary)
-- Limit your output to approximately 1 page
-"""
-        ).strip()
-
-    elif prompt_type == "writing_style":
+    if "Writing Style" in prompt_type:
         task = "analyze the given document and create a concise, reusable prompt that captures its writing style."
-        analysis_section = dedent(
+        analysis_section += dedent(
             """
-## Analysis Guidelines:
 - Identify the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
 - Note sentence structure patterns (average length, complexity, use of compound/complex sentences)
 - Capture vocabulary level and choices (technical jargon, plain language, industry terms, accessibility)
@@ -103,7 +86,7 @@ def get_system_prompt(prompt_type: Literal["format", "structure", "writing_style
 - Identify audience awareness (how technical or accessible is the language?)
 - **Limit your output to 12 sentences maximum** - be concise and specific
 """
-        ).strip()
+        ).lstrip()
 
     system_prompt = f"""## Role:
 {base_role} Your task is to {task}
@@ -195,6 +178,7 @@ async def create_prompt(
                 Body=await request.file.read(),
                 ContentType=request.file.content_type or "binary/octet-stream",
             )
+        logger.warning(f"{request=}")
         prompt = Prompt(
             user_id=current_user.id,
             type=request.type,
@@ -202,6 +186,7 @@ async def create_prompt(
             content=request.content,
             file_ref=file_ref,
             is_context=request.is_context,
+            style_filter=request.style_filter,
         )
 
         session.add(prompt)
@@ -218,22 +203,31 @@ async def create_prompt(
 
 
 @router.post("/extract")
-async def extract_prompt(file: UploadFile, prompt_type: Literal["format", "structure", "writing_style"], _: DBUser):
+async def extract_prompt(request: Request, file: UploadFile | str, prompt_type: str, _: DBUser):
     extraction_service = FileExtraction()
+    if isinstance(file, str):
+        file_obj = bucket.Object(file)
+        file_details = file_obj.get()
+        file = UploadFile(filename=file.split("/")[-1], file=BytesIO(file_details.get("Body").read()))
     file_content = await extraction_service.extract_html(file)
 
-    system_prompt = get_system_prompt(prompt_type)
+    system_prompt = get_system_prompt(prompt_type.split(","))
 
-    request = ModelRequest(
-        parts=[
-            SystemPromptPart(system_prompt),
-            UserPromptPart(file_content),
-        ]
-    )
+    messages = [
+        ModelRequest(
+            parts=[
+                SystemPromptPart(system_prompt),
+                UserPromptPart(file_content),
+            ]
+        )
+    ]
 
     async def content():
-        async with model_request_stream("openai:gpt-4.1-mini", [request]) as stream:
+        async with model_request_stream("openai:gpt-4.1-mini", messages) as stream:
             async for chunk in stream:
+                if await request.is_disconnected():
+                    yield sse_event(event="close")
+                    return
                 if not isinstance(chunk, PartDeltaEvent):
                     continue
                 if not isinstance(chunk.delta, TextPartDelta):
@@ -301,6 +295,8 @@ async def update_prompt(
             prompt.title = request.title
         if request.content is not None:
             prompt.content = request.content
+        if request.style_filter is not None:
+            prompt.style_filter = request.style_filter
 
         prompt.is_context = bool(request.is_context)
 

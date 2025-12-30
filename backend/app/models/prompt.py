@@ -9,6 +9,7 @@ class CreatePromptRequest(BaseModel):
     type: Literal["action", "style"] = "action"
     content: str = Field(..., max_length=10000)
     file: UploadFile | None = None
+    style_filter: list[str] | None = None
     is_context: bool = Field(default=False)
 
 
@@ -17,6 +18,7 @@ class UpdatePromptRequest(BaseModel):
     content: str | None = Field(None, max_length=10000)
     is_context: bool | None = None
     file: UploadFile | None = None
+    style_filter: list[str] | None = None
 
 
 class PromptResponse(BaseModel):
@@ -27,6 +29,7 @@ class PromptResponse(BaseModel):
     is_context: bool
     user_id: str
     file_ref: str | None
+    style_filter: list[str] | None
     created_at: str
     updated_at: str
 
