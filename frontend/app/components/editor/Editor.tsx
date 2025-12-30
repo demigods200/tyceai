@@ -58,7 +58,7 @@ export default function Editor() {
   if (shouldShowFilePreview) {
     return (
       <div className="relative h-full">
-        <FilePreview chunk={chunk} />
+        <FilePreview />
       </div>
     )
   }

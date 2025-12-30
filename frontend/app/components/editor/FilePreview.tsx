@@ -3,33 +3,18 @@ import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import { PDFViewer, type PluginRegistry, type ScrollCapability } from "@embedpdf/react-pdf-viewer"
 import { IconCircleX } from "@tabler/icons-react"
+import { useSearchParams } from "react-router"
 
-type FilePreviewProps = {
-  chunk: number | null
-}
-
-export default function FilePreview({ chunk }: FilePreviewProps) {
+export default function FilePreview() {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
   const registryRef = useRef<PluginRegistry | null>(null)
-  const unsubscribeRef = useRef<(() => void) | null>(null)
-  const hasNavigatedRef = useRef(false)
   useRename()
 
-  // Reset navigation flag when chunk changes
-  useEffect(() => {
-    hasNavigatedRef.current = false
-  }, [chunk])
-
-  useEffect(() => {
-    return () => {
-      unsubscribeRef.current?.()
-      registryRef.current = null
-    }
-  }, [])
-
+  const [searchParams] = useSearchParams()
+  const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
   // Navigate when chunk changes and registry is available
   useEffect(() => {
-    if (chunk !== null && registryRef.current && !hasNavigatedRef.current) {
+    if (chunk !== null && registryRef.current) {
       const scrollPlugin = registryRef.current.getPlugin("scroll")
       const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
       if (scrollCapability?.scrollToPage) {
@@ -37,27 +22,23 @@ export default function FilePreview({ chunk }: FilePreviewProps) {
           pageNumber: chunk,
           behavior: "smooth",
         })
-        hasNavigatedRef.current = true
       }
     }
   }, [chunk])
 
   const handlePdfReady = (registry: PluginRegistry) => {
-    unsubscribeRef.current?.()
-
     registryRef.current = registry
 
     const scrollPlugin = registry.getPlugin("scroll")
     const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
 
     if (scrollCapability?.onLayoutReady) {
-      unsubscribeRef.current = scrollCapability.onLayoutReady(({ isInitial }) => {
-        if (isInitial && chunk !== null && !hasNavigatedRef.current) {
+      scrollCapability.onLayoutReady(({ isInitial }) => {
+        if (isInitial && chunk !== null) {
           scrollCapability.scrollToPage({
             pageNumber: chunk,
             behavior: "smooth",
           })
-          hasNavigatedRef.current = true
         }
       })
     }
