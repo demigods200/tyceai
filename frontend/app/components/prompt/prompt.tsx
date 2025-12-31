@@ -1,6 +1,8 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { S3Folder } from "@/services/allServices"
 import { createPrompt, updatePrompt } from "@/services/promptServices"
 import type { Prompt } from "@/types/prompt"
+import type { S3File } from "@/types/s3"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
@@ -8,10 +10,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import Dropzone from "react-dropzone"
 import { useNavigate } from "react-router"
 
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Button } from "@/components/ui/button"
 import { createClient } from "@/lib/supabase/client"
 import { Checkbox } from "../ui/checkbox"
 import { Input } from "../ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import { Textarea } from "../ui/textarea"
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip"
 
@@ -35,6 +39,8 @@ export default function Prompt({
   const [error, setError] = useState<string>()
   const [isLoading, setIsLoading] = useState(false)
   const [file, setFile] = useState<File>()
+  const [kbFile, setKbFile] = useState<S3File>()
+  const [showKbSelector, setShowKbSelector] = useState(false)
   const [styleFilter, setStyleFilter] = useState(style_filter ?? [STYLE_FILTER.FORMATTING, STYLE_FILTER.WRITING_STYLE])
   const navigate = useNavigate()
   const controller = useRef(new AbortController())
@@ -50,7 +56,7 @@ export default function Prompt({
     },
   })
 
-  async function extractPrompt(file: File | string | null | undefined, type: string[]) {
+  async function extractPrompt(file: File | S3File | string | null | undefined, type: string[]) {
     if (!file || !type.length) return
 
     setIsLoading(true)
@@ -62,6 +68,15 @@ export default function Prompt({
     }
     const url = new URL(`${import.meta.env.VITE_API_URL}/prompt/extract`)
     url.searchParams.set("prompt_type", type.join(","))
+    let filename: string | undefined
+
+    if (typeof file === "object" && "documentId" in file) {
+      // It's an S3File object - use path as file reference
+      filename = (file as S3File).path
+      const ext = filename.split(".").at(-1)
+      file = `${S3Folder.DOCUMENTS}/${(file as S3File).documentId}.${ext}`
+    }
+
     const formData = new FormData()
     formData.set("file", file)
     await fetchEventSource(url.toString(), {
@@ -84,6 +99,7 @@ export default function Prompt({
         if (!response.ok) {
           // Parse error details from response if available
           setFile(undefined)
+          setKbFile(undefined)
           setIsLoading(false)
           setError("There was an error while extracting prompt. Please try again with another document.")
         }
@@ -97,6 +113,7 @@ export default function Prompt({
       onerror(err) {
         Sentry.captureException(err)
         setFile(undefined)
+        setKbFile(undefined)
         setIsLoading(false)
         setError("There was an error while extracting prompt. Please try again with another document.")
         throw err
@@ -131,6 +148,7 @@ export default function Prompt({
         if (acceptedFile) {
           setPrompt("")
           setFile(acceptedFile)
+          setKbFile(undefined)
           controller.current.abort()
           controller.current = new AbortController()
           extractPrompt(acceptedFile, styleFilter)
@@ -144,11 +162,22 @@ export default function Prompt({
             onSubmit={(e) => {
               e.preventDefault()
               const formData = new FormData(e.currentTarget)
+
+              // If using KB file, set file parameter to KB path
+              if (kbFile) {
+                const filename = kbFile.path.split("/").at(-1)!
+                const ext = filename.split(".").at(-1)
+                const file = `${S3Folder.DOCUMENTS}/${kbFile.documentId}.${ext}`
+                formData.set("file", file)
+                formData.set("filename", filename)
+              }
+
               mutate(formData)
             }}>
             {id && <input type="hidden" name="id" value={id} />}
             <input type="hidden" name="type" value={type} />
             <input {...getInputProps({ name: "file" })} />
+            {(kbFile || type === "style") && <input type="hidden" name="filename" value={kbFile?.name || ""} />}
             <div className="flex items-center gap-2">
               <Input
                 name="title"
@@ -178,19 +207,54 @@ export default function Prompt({
               <>
                 <div className="flex items-center gap-2 text-sm">
                   Document:
-                  {(file || file_ref) && (
-                    <span className="overflow-hidden text-nowrap text-ellipsis max-w-[35ch]">
-                      {file?.name || file_ref?.split("/").at(-1)}
-                    </span>
+                  {file || kbFile || file_ref ? (
+                    <>
+                      <span className="overflow-hidden text-nowrap text-ellipsis max-w-[35ch]">
+                        {file?.name || kbFile?.name || file_ref?.split("/").at(-1)}
+                      </span>
+                      <Popover>
+                        <PopoverTrigger className="underline">Change</PopoverTrigger>
+                        <PopoverContent className="flex flex-col gap-1 max-w-min p-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-sm h-min font-normal px-2 justify-start"
+                            onClick={open}>
+                            From Computer
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-sm h-min font-normal px-2 justify-start"
+                            onClick={() => setShowKbSelector(true)}>
+                            From Documents
+                          </Button>
+                        </PopoverContent>
+                      </Popover>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="underline text-sm h-min font-normal p-0 justify-start"
+                        onClick={open}>
+                        From Computer
+                      </Button>
+                      or
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="underline text-sm h-min font-normal p-0 justify-start"
+                        onClick={() => setShowKbSelector(true)}>
+                        {file || kbFile || file_ref ? "Change" : "From Documents"}
+                      </Button>
+                    </>
                   )}
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="underline text-sm h-min font-normal p-0 justify-start"
-                    onClick={open}>
-                    {file || file_ref ? "Change" : "From Computer"}
-                  </Button>
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   Style guide filters:
@@ -204,7 +268,7 @@ export default function Prompt({
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.FORMATTING, state as boolean)
                         setStyleFilter(newState)
-                        extractPrompt(file || file_ref, newState)
+                        extractPrompt(file || kbFile?.documentId || file_ref, newState)
                       }}
                     />
                     Formatting
@@ -219,7 +283,7 @@ export default function Prompt({
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.WRITING_STYLE, state as boolean)
                         setStyleFilter(newState)
-                        extractPrompt(file || file_ref, newState)
+                        extractPrompt(file || kbFile || file_ref, newState)
                       }}
                     />
                     Writing Style
@@ -236,7 +300,7 @@ export default function Prompt({
                 readOnly={isLoading}
                 placeholder={
                   isLoading
-                    ? `Extracting ${new Intl.ListFormat("en").format(styleFilter)} from ${file?.name ?? file_ref?.split("/").at(-1)}`
+                    ? `Extracting ${new Intl.ListFormat("en").format(styleFilter)} from ${file?.name ?? kbFile?.name ?? file_ref?.split("/").at(-1)}`
                     : "Prompt"
                 }
               />
@@ -263,6 +327,23 @@ export default function Prompt({
               Save
             </Button>
           </footer>
+          <KnowledgeBaseSelector
+            open={showKbSelector}
+            onOpenChange={setShowKbSelector}
+            convertDocx={true}
+            selectionMode="files"
+            onPick={(selectedFiles?: S3File[]) => {
+              const selectedFile = selectedFiles?.[0]
+              if (selectedFile) {
+                setKbFile(selectedFile)
+                setFile(undefined)
+                controller.current.abort()
+                controller.current = new AbortController()
+                extractPrompt(selectedFile, styleFilter)
+              }
+              setShowKbSelector(false)
+            }}
+          />
         </section>
       )}
     </Dropzone>

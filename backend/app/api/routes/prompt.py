@@ -2,7 +2,7 @@ import logging
 from datetime import datetime
 from io import BytesIO
 from textwrap import dedent
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response, UploadFile, status
@@ -43,9 +43,12 @@ def _to_response(prompt: Prompt) -> PromptResponse:
     )
 
 
-def get_system_prompt(prompt_type: list[Literal["Formatting", "Writing Style"]]) -> str:
+def get_system_prompt(prompt_type: list[str]) -> str:
+    # prompt_type could be "Formatting", "Writing Style"
+
     base_role = "You are an expert document analyst and prompt engineer."
     analysis_section = "## Analysis Guidelines:\n"
+    task = "analyze the given document. "  # Default task
 
     output_requirements = dedent(
         """
@@ -59,7 +62,7 @@ def get_system_prompt(prompt_type: list[Literal["Formatting", "Writing Style"]])
     ).strip()
 
     if "Formatting" in prompt_type:
-        task = "analyze the given document and create a reusable prompt that captures its formatting characteristics."
+        task += "analyze the given document and create a reusable prompt that captures its formatting characteristics. "
         analysis_section += dedent(
             """
 - Identify font choices and sizes (headings vs body text)
@@ -74,7 +77,7 @@ def get_system_prompt(prompt_type: list[Literal["Formatting", "Writing Style"]])
         ).lstrip()
 
     if "Writing Style" in prompt_type:
-        task = "analyze the given document and create a concise, reusable prompt that captures its writing style."
+        task += "analyze the given document and create a concise, reusable prompt that captures its writing style. "
         analysis_section += dedent(
             """
 - Identify the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
@@ -171,7 +174,16 @@ async def create_prompt(
     """Create a new prompt for the current user."""
     try:
         file_ref = None
-        if request.file:
+        if isinstance(request.file, str):
+            # Handle knowledge base file - copy to style-guide-ref with custom filename
+            original_key = request.file
+            filename = request.filename or original_key.split("/")[-1]
+            file_ref = f"style-guide-ref/{current_user.id}/{filename}"
+
+            new_obj = bucket.Object(file_ref)
+            new_obj.copy_from(CopySource=f"{bucket.name}/{original_key}")
+            logger.info(f"Copied KB file from {original_key} to {file_ref}")
+        elif request.file:
             file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
             _ = bucket.put_object(
                 Key=file_ref,
@@ -280,16 +292,26 @@ async def update_prompt(
         if not prompt:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
-        if request.file and request.file.size:
-            logger.warning(request.file)
-            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
-            if file_ref != prompt.file_ref:
-                _ = bucket.put_object(
-                    Key=file_ref,
-                    Body=await request.file.read(),
-                    ContentType=request.file.content_type or "binary/octet-stream",
-                )
-                prompt.file_ref = file_ref
+        if request.file:
+            if isinstance(request.file, str):
+                # Handle knowledge base file - copy to style-guide-ref with custom filename
+                original_key = request.file
+                filename = request.filename or original_key.split("/")[-1]
+                file_ref = f"style-guide-ref/{current_user.id}/{filename}"
+                if file_ref != prompt.file_ref:
+                    new_obj = bucket.Object(file_ref)
+                    new_obj.copy_from(CopySource=f"{bucket.name}/{original_key}")
+                    logger.info(f"Copied KB file from {original_key} to {file_ref}")
+                    prompt.file_ref = file_ref
+            else:
+                file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+                if file_ref != prompt.file_ref:
+                    _ = bucket.put_object(
+                        Key=file_ref,
+                        Body=await request.file.read(),
+                        ContentType=request.file.content_type or "binary/octet-stream",
+                    )
+                    prompt.file_ref = file_ref
 
         if request.title is not None:
             prompt.title = request.title

@@ -8,7 +8,8 @@ class CreatePromptRequest(BaseModel):
     title: str = Field(..., min_length=1, max_length=500)
     type: Literal["action", "style"] = "action"
     content: str = Field(..., max_length=10000)
-    file: UploadFile | None = None
+    file: UploadFile | str | None = None
+    filename: str | None = None  # Optional custom filename for KB files
     style_filter: list[str] | None = None
     is_context: bool = Field(default=False)
 
@@ -17,7 +18,8 @@ class UpdatePromptRequest(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=500)
     content: str | None = Field(None, max_length=10000)
     is_context: bool | None = None
-    file: UploadFile | None = None
+    file: UploadFile | str | None = None
+    filename: str | None = None  # Optional custom filename for KB files
     style_filter: list[str] | None = None
 
 
