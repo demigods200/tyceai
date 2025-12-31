@@ -1,6 +1,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
+import { INGESTION_LARGE_TIMEOUT, INGESTION_MEDIUM_TIMEOUT } from "e2e/utils/enums"
 import { getFilesInDirectory, getFilesPathInDirectory } from "e2e/utils/files-helpers"
 
 import { test } from "../../fixtures/pages"
@@ -34,6 +35,12 @@ test.describe("Document Management - Upload", () => {
   for (const document of supportedDocuments) {
     const extension = document.split(".").pop() || ""
     const baseName = document.replace(/\.[^/.]+$/, "")
+
+    // Skip test for large file document upload tests since we have a separate test for it
+    if (baseName.includes("Test_large_file_document")) {
+      continue
+    }
+
     test(`Upload single ${extension} document: ${baseName}`, async ({ documentsPage }) => {
       const documentPath = path.join(supportedDocumentsDir, document)
 
@@ -45,6 +52,8 @@ test.describe("Document Management - Upload", () => {
 
       // Verify the supported file is uploaded successfully
       await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompleted()
+
       await documentsPage.verifyDocumentsExists([document])
       uploadedDocuments.push(documentsPage.validateDocumentFileName(document))
     })
@@ -53,6 +62,10 @@ test.describe("Document Management - Upload", () => {
   test("Upload a large document in size,", async ({ documentsPage }) => {
     const largeFileName = "Test_large_file_document.pdf"
     const largeFilePath = path.join(__dirname, "../../data/test-files/ask-about-document", largeFileName)
+
+    // Set timeout for large file document upload tests
+    test.setTimeout(600 * 1000)
+
     // Navigate to Documents page
     await documentsPage.navigate()
 
@@ -62,6 +75,7 @@ test.describe("Document Management - Upload", () => {
     // Verify the large document is uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
     await documentsPage.verifyDocumentsExists([largeFileName])
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(largeFileName)
   })
 
@@ -72,6 +86,8 @@ test.describe("Document Management - Upload", () => {
       "../../data/test-files/document-management/nested_folder/nested_within_folder",
       longDocumentFileName,
     )
+    // Set timeout for long file document upload tests
+    test.setTimeout(600 * 1000)
 
     // Navigate to Documents page
     await documentsPage.navigate()
@@ -81,6 +97,7 @@ test.describe("Document Management - Upload", () => {
 
     // Verify the long document file is uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_MEDIUM_TIMEOUT)
     uploadedDocuments.push(longDocumentFileName)
   })
 
@@ -93,6 +110,7 @@ test.describe("Document Management - Upload", () => {
 
     // Verify (supported) multiple files are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(supportedDocuments.length)
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_LARGE_TIMEOUT)
     await documentsPage.verifyDocumentsExists(supportedDocuments)
 
     for (const doc of supportedDocuments) {
@@ -134,6 +152,7 @@ test.describe("Document Management - Upload", () => {
 
     // Verify supported files are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(testFolderName)
   })
 
@@ -149,6 +168,7 @@ test.describe("Document Management - Upload", () => {
 
     // Verify nested folders are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(testFolderName)
   })
 })
