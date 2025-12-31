@@ -131,7 +131,7 @@ export class DocumentsPage {
 
     for (const itemName of items) {
       // Get the item element to check if it's a folder or file
-      const itemElement = this.page.getByRole("listitem").filter({ hasText: itemName })
+      const itemElement = this.fileListItems.filter({ hasText: itemName })
 
       // Check if item is a folder (folders have folder icon)
       const isFolderIcon = itemElement.locator('[class*="tabler-icon-folder"]')
@@ -151,7 +151,7 @@ export class DocumentsPage {
         await this.waitDocumentsLoaded()
       } else {
         // For files, verify ingestion is completed
-        const fileRow = this.page.getByRole("listitem").filter({ hasText: itemName })
+        const fileRow = this.fileListItems.filter({ hasText: itemName })
         const spinner = fileRow.getByTestId("spinner-ingestion")
         const retryButton = fileRow.getByTestId("retry-ingestion")
 
