@@ -43,20 +43,6 @@ const Spacing = Extension.create({
     }
   },
 
-  parseHTML() {
-    return [
-      {
-        style: "margin-top",
-      },
-      {
-        style: "margin-bottom",
-      },
-      {
-        style: "line-height",
-      },
-    ]
-  },
-
   addGlobalAttributes() {
     return [
       {

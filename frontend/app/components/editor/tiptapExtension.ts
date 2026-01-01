@@ -19,17 +19,15 @@ import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
 import { TrailingNode } from "@/tiptap/extensions/TrailingNode"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
-import BulletList from "@tiptap/extension-bullet-list"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
 import Highlight from "@tiptap/extension-highlight"
 import Link from "@tiptap/extension-link"
-import ListItem from "@tiptap/extension-list-item"
-import OrderedList from "@tiptap/extension-ordered-list"
+import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list"
 import Subscript from "@tiptap/extension-subscript"
 import Superscript from "@tiptap/extension-superscript"
 import TextAlign from "@tiptap/extension-text-align"
-import TextStyle from "@tiptap/extension-text-style"
+import { TextStyle } from "@tiptap/extension-text-style"
 import Underline from "@tiptap/extension-underline"
 import StarterKit from "@tiptap/starter-kit"
 
@@ -54,11 +52,17 @@ const tiptapExtensions = [
   CustomDocument,
   StarterKit.configure({
     document: false,
+    link: {
+      openOnClick: true,
+      defaultProtocol: "https",
+      protocols: ["http", "https"],
+    },
     code: false,
     codeBlock: false,
     listItem: false,
     bulletList: false,
     orderedList: false,
+    trailingNode: false,
   }),
   Page,
   BulletList.extend({
@@ -69,12 +73,6 @@ const tiptapExtensions = [
   }),
   ListItem.extend({
     marks: "insertion deletion modification",
-  }),
-  Underline,
-  Link.configure({
-    openOnClick: true,
-    defaultProtocol: "https",
-    protocols: ["http", "https"],
   }),
   CustomImage.configure({
     inline: true,
@@ -92,7 +90,6 @@ const tiptapExtensions = [
   Spacing.configure({
     types: ["heading", "paragraph", "listItem"],
   }),
-  // NodeHighlight,
   Highlight.configure({ multicolor: true }),
   Superscript,
   Subscript,
@@ -131,8 +128,6 @@ const tiptapExtensions = [
 
 export const readonlyExtension = [
   StarterKit,
-  Underline,
-  Link,
   CustomImage.configure({
     inline: true,
     allowBase64: true,

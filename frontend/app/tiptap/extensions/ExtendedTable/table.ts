@@ -1,4 +1,4 @@
-import Table from "@tiptap/extension-table"
+import { Table } from "@tiptap/extension-table"
 import { cellAround, CellSelection, tableEditing, TableMap } from "@tiptap/pm/tables"
 
 import { cmToPixels, ptToPixels } from "@/lib/docx/utils"

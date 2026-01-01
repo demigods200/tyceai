@@ -1,4 +1,4 @@
-import { listHelpers } from "@tiptap/extension-list-keymap"
+import { listHelpers } from "@tiptap/extension-list"
 import type { Node } from "@tiptap/pm/model"
 import { Plugin } from "@tiptap/pm/state"
 import { Decoration, DecorationSet } from "@tiptap/pm/view"

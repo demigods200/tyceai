@@ -104,7 +104,7 @@ export default function TiptapEditor({ children, className }: { children?: React
                     id="tiptap-editor"
                     data-testid="editor"
                     editor={currentEditor}
-                    className={cn("max-w-full", className)}
+                    className={cn("max-w-full relative", className)}
                   />
                 )}
               </EditorConsumer>

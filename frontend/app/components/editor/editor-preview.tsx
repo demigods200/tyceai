@@ -20,7 +20,7 @@ export default function EditorPreview({ children, ...props }: Props) {
     if (!editor) {
       return
     }
-    editor.commands.setContent(children, true)
+    editor.commands.setContent(children, { emitUpdate: true })
     editor.state.doc.check()
   }, [children])
 
