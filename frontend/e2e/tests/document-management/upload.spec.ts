@@ -14,7 +14,7 @@ const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/ask-ab
 const supportedDocumentsPaths = await getFilesPathInDirectory(supportedDocumentsDir)
 const supportedDocuments = await getFilesInDirectory(supportedDocumentsDir)
 
-test.describe("Document Management - Upload", { tag: ["@document-management"] }, () => {
+test.describe("Document Management - Upload", { tag: ["@document-management", "@regression"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

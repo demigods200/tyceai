@@ -6,7 +6,7 @@ import { expect, test } from "../../fixtures/pages"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-test.describe("AI Chat - Search", { tag: ["@ai-chat"] }, () => {
+test.describe("AI Chat - Search", { tag: ["@ai-chat", "@regression"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()
