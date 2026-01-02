@@ -42,7 +42,7 @@ const testScenarios = [
   // },
 ]
 
-test.describe("AI Chat - Ask About Document", () => {
+test.describe("AI Chat - Ask About Document", { tag: ["@ai-chat"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

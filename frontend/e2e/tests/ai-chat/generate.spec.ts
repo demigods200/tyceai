@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename)
 // Track uploaded documents for cleanup
 const uploadedDocuments: string[] = []
 
-test.describe("AI Chat - Generate", () => {
+test.describe("AI Chat - Generate", { tag: ["@ai-chat"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

@@ -1,6 +1,6 @@
 import { test } from "../../fixtures/pages"
 
-test.describe("Credits & Subscription", () => {
+test.describe("Credits & Subscription", { tag: ["@credits"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

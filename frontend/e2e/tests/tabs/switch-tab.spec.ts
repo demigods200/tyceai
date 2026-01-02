@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename)
 // Track uploaded documents for cleanup
 const createdDocuments: string[] = []
 
-test.describe("Tabs", () => {
+test.describe("Tabs", { tag: ["@tabs"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

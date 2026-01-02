@@ -1,7 +1,7 @@
 import { expect, test } from "../../fixtures/pages"
 import { generateUniqueSuffix } from "../../utils/unique"
 
-test.describe("Document Management - Document list", () => {
+test.describe("Document Management - Document list", { tag: ["@document-management"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

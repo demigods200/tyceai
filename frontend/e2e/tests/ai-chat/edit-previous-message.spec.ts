@@ -1,6 +1,6 @@
 import { test } from "../../fixtures/pages"
 
-test.describe("AI Chat - Edit Previous Message", () => {
+test.describe("AI Chat - Edit Previous Message", { tag: ["@ai-chat"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()
