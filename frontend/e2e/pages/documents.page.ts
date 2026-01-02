@@ -265,6 +265,7 @@ export class DocumentsPage {
       .getByRole("listitem")
       .filter({ hasText: documentName })
       .locator("button[data-testid='file-options']")
+      .first()
       .click()
   }
 

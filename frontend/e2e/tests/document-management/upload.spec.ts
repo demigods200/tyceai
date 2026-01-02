@@ -11,7 +11,7 @@ const __dirname = path.dirname(__filename)
 
 // Track uploaded documents for cleanup
 const uploadedDocuments: string[] = []
-const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/ask-about-document")
+const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/document-management/supported_folder")
 const supportedDocumentsPaths = await getFilesPathInDirectory(supportedDocumentsDir)
 const supportedDocuments = await getFilesInDirectory(supportedDocumentsDir)
 
@@ -35,11 +35,6 @@ test.describe("Document Management - Upload", () => {
   for (const document of supportedDocuments) {
     const extension = document.split(".").pop() || ""
     const baseName = document.replace(/\.[^/.]+$/, "")
-
-    // Skip test for large file document upload tests since we have a separate test for it
-    if (baseName.includes("Test_large_file_document")) {
-      continue
-    }
 
     test(`Upload single ${extension} document: ${baseName}`, async ({ documentsPage }) => {
       const documentPath = path.join(supportedDocumentsDir, document)
@@ -110,7 +105,7 @@ test.describe("Document Management - Upload", () => {
 
     // Verify (supported) multiple files are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(supportedDocuments.length)
-    await documentsPage.verifyIngestionProgressCompleted(INGESTION_LARGE_TIMEOUT)
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_MEDIUM_TIMEOUT)
     await documentsPage.verifyDocumentsExists(supportedDocuments)
 
     for (const doc of supportedDocuments) {
@@ -120,7 +115,7 @@ test.describe("Document Management - Upload", () => {
 
   test("Upload unsupported format", async ({ documentsPage }) => {
     const zipFileName = "Test_zip.zip"
-    const zipFilePath = path.join(__dirname, "../../data/test-files/document-management", zipFileName)
+    const zipFilePath = path.join(__dirname, "../../data/test-files/document-management/mixed_supported_unsupported_folder", zipFileName)
     const unsupportedFileExtension = [".zip"]
 
     // Navigate to Documents page
