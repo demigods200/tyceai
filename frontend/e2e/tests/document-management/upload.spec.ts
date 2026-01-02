@@ -134,8 +134,8 @@ test.describe("Document Management - Upload", () => {
   })
 
   test("Upload Folder With Mixed Supported/Unsupported Files", async ({ documentsPage }) => {
-    const testFolderName = "document-management"
-    const testFolderPath = path.join(__dirname, "../../data/test-files", testFolderName)
+    const testFolderName = "mixed_supported_unsupported_folder"
+    const testFolderPath = path.join(__dirname, "../../data/test-files/document-management", testFolderName)
     const skippedCount = 1
     const unsupportedFileExtensions = [".zip"]
 
