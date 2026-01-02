@@ -62,11 +62,19 @@ export default function FilePreview() {
     return (
       <div className="relative h-full w-full">
         <PDFViewer
+          key={url}
           config={{
             src: url,
             tabBar: "never",
             theme: { preference: "light" },
-            disabledCategories: ["annotation", "redaction", "spread", "panel-comment"],
+            disabledCategories: [
+              "annotation",
+              "redaction",
+              "spread",
+              "panel-comment",
+              "document-open",
+              "document-close",
+            ],
           }}
           className="h-full w-full"
           onReady={handlePdfReady}
