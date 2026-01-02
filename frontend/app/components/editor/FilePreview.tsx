@@ -37,7 +37,7 @@ export default function FilePreview() {
         if (isInitial && chunk !== null) {
           scrollCapability.scrollToPage({
             pageNumber: chunk,
-            behavior: "smooth",
+            behavior: "instant",
           })
         }
       })
