@@ -233,6 +233,10 @@ export class DocumentsPage {
     await this.fileListItems.first().waitFor({ state: "visible", timeout: 10000 })
   }
 
+  async waitForSpecificDocument(documentName: string) {
+    await this.page.locator(`[role="listitem"][aria-description*="${documentName}"]`).waitFor({ state: "visible", timeout: 10000 })
+  }
+
   async getFileNames() {
     const count = await this.fileItems.count()
     const names: string[] = []
