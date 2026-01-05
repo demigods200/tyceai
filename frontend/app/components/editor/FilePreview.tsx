@@ -71,6 +71,7 @@ export default function FilePreview() {
               "annotation",
               "redaction",
               "spread",
+              "scroll",
               "panel-comment",
               "document-open",
               "document-close",
