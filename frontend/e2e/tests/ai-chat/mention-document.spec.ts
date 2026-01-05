@@ -1,6 +1,6 @@
 import { expect, test } from "../../fixtures/pages"
 
-test.describe("AI Chat - Mention Document", () => {
+test.describe("AI Chat - Mention Document", { tag: ["@ai-chat", "@regression"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

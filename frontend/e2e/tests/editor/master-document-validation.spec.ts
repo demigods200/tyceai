@@ -12,7 +12,7 @@ const __dirname = path.dirname(__filename)
 // Track uploaded documents for cleanup
 const uploadedDocuments: string[] = []
 
-test.describe("Editor - Master Document Validation", () => {
+test.describe("Editor - Master Document Validation", { tag: ["@editor", "@regression"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()

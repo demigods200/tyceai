@@ -5,7 +5,7 @@ import { test } from "../../fixtures/pages"
 const createdDocuments: string[] = []
 const newDocumentName = "New Document.tc"
 
-test.describe("Document Management - Create a new document", () => {
+test.describe("Document Management - Create a new document", { tag: ["@document-management", "@regression"] }, () => {
   test.beforeEach(async ({ homePage }) => {
     await homePage.navigate()
     await homePage.waitForPageLoad()
