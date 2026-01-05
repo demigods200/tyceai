@@ -403,7 +403,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                       {file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending" ? (
                         <Tooltip disableHoverableContent>
                           <TooltipTrigger className="[&_svg]:size-5">
-                            <IconRefresh className="animate-spin direction-reverse" />
+                            <IconRefresh className="animate-spin direction-reverse" data-testid="spinner-ingestion" />
                           </TooltipTrigger>
                           <TooltipContent>Indexing file for search...</TooltipContent>
                         </Tooltip>
@@ -411,6 +411,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                         <Tooltip disableHoverableContent>
                           <TooltipTrigger asChild>
                             <button
+                              data-testid="retry-ingestion"
                               className="[&_svg]:size-5 cursor-pointer hover:opacity-70 transition-opacity"
                               onClick={async (e) => {
                                 e.stopPropagation()

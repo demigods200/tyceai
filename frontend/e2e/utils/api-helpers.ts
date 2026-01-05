@@ -48,33 +48,34 @@ export async function deleteDocuments(
 }
 
 /**
- * Gets document ID by filename from the documents list
+ * Gets document IDs by filename from the documents list
+ * Returns all documents matching the given name (useful when multiple documents have the same name)
  */
-export async function getDocumentIdByName(
+export async function getDocumentIdsByName(
   request: APIRequestContext,
   fileName: string,
   authToken?: string,
-): Promise<string | null> {
+): Promise<string[]> {
   // Removing ending with trailing splash if present
   const apiBaseURL = (process.env.API_BASE_URL || "http://localhost:8000").replace(/\/$/, "")
 
   const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined
 
   const response = await request.get(
-    `${apiBaseURL}/kb-document/list?sort_by=last_opened_at&order=desc&limit=100&include_folders=true&include_pending=true`,
+    `${apiBaseURL}/kb-document/list?order=desc&limit=1000&include_folders=true&include_pending=true`,
     { headers },
   )
 
   if (!response.ok()) {
     const body = await response.text()
     console.error(`Failed to get documents: ${response.status()} ${response.statusText()} - ${body}`)
-    return null
+    return []
   }
 
   const data = await response.json()
-  const document = data.documents?.find((doc: any) => doc.name === fileName)
+  const documents = data.documents?.filter((doc: any) => doc.name === fileName) || []
 
-  return document?.id || null
+  return documents.map((doc: any) => doc.id)
 }
 
 /**
@@ -94,17 +95,17 @@ export async function cleanupDocuments(
   }
 
   console.log(`Starting cleanup for ${documentNames.length} documents:`, documentNames)
-
   const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined
 
   for (const docName of documentNames) {
     try {
       console.log(`Looking up document: ${docName}`)
-      const documentId = await getDocumentIdByName(request, docName, authToken)
-      if (documentId) {
-        console.log(`Deleting document ${docName} (ID: ${documentId})`)
-        await deleteDocuments(request, { documentIds: [documentId] }, authToken)
-        console.log(`✓ Successfully deleted: ${docName}`)
+      const documentIds = await getDocumentIdsByName(request, docName, authToken)
+      if (documentIds.length > 0) {
+        console.log(`Found ${documentIds.length} document(s) with name ${docName}`)
+        console.log(`Deleting document(s) ${docName} (IDs: ${documentIds.join(", ")})`)
+        await deleteDocuments(request, { documentIds }, authToken)
+        console.log(`✓ Successfully deleted ${documentIds.length} document(s): ${docName}`)
       } else {
         console.warn(`Document not found: ${docName}`)
       }
