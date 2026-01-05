@@ -157,7 +157,6 @@ test.describe("Document Management - Document list", () => {
 
     // Get document name before rename
     const documentNameBeforeRename = (await documentsPage.getFileNames())[0]
-    console.log("documentNameBeforeRename: ", documentNameBeforeRename)
 
     // Click Rename option
     await documentsPage.clickDocumentOption(documentNameBeforeRename, "Rename")

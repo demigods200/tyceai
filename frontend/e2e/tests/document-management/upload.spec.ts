@@ -1,7 +1,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
-import { INGESTION_LARGE_TIMEOUT, INGESTION_MEDIUM_TIMEOUT } from "e2e/utils/enums"
+import { INGESTION_LARGE_TIMEOUT, INGESTION_MEDIUM_TIMEOUT, UPLOAD_MEDIUM_TIMEOUT } from "e2e/utils/enums"
 import { getFilesInDirectory, getFilesPathInDirectory } from "e2e/utils/files-helpers"
 
 import { test } from "../../fixtures/pages"
@@ -14,6 +14,9 @@ const uploadedDocuments: string[] = []
 const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/document-management/supported_folder")
 const supportedDocumentsPaths = await getFilesPathInDirectory(supportedDocumentsDir)
 const supportedDocuments = await getFilesInDirectory(supportedDocumentsDir)
+const testAutomationFolder = "Test automation folder"
+const testAutomationFolder_2 = "Test automation folder 2"
+const IS_EXACT_MATCH = true
 
 test.describe("Document Management - Upload", () => {
   test.beforeEach(async ({ homePage }) => {
@@ -64,11 +67,14 @@ test.describe("Document Management - Upload", () => {
     // Navigate to Documents page
     await documentsPage.navigate()
 
+    // Navigate to the test automation folder
+    await documentsPage.chooseDocument(testAutomationFolder, IS_EXACT_MATCH)
+
     // Upload the large downloaded document
     await documentsPage.uploadFile(largeFilePath)
 
     // Verify the large document is uploaded successfully
-    await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyUploadProgressCompleted(1, UPLOAD_MEDIUM_TIMEOUT)
     await documentsPage.verifyDocumentsExists([largeFileName])
     await documentsPage.verifyIngestionProgressCompleted(INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(largeFileName)
@@ -86,6 +92,9 @@ test.describe("Document Management - Upload", () => {
 
     // Navigate to Documents page
     await documentsPage.navigate()
+
+    // Navigate to the test automation folder
+    await documentsPage.chooseDocument(testAutomationFolder_2, IS_EXACT_MATCH)
 
     // Upload a long document file
     await documentsPage.uploadFile(longDocumentFilePath)
