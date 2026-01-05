@@ -20,17 +20,20 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
     return props.children.replace(/\s*\[\d+\]\(tyce:\/\/doc\/[^)]*$/g, "")
   }, [props.children])
 
-  const parseTyceUrl = (href: string): { id: string; nodeIds: string[]; name: string | null } => {
-    const [baseUrl, queryString] = href.split("?")
-    const pathParts = baseUrl.split("/")
-    const id = pathParts[pathParts.length - 1] // tyce://doc/{id}
+  const parseTyceUrl = (
+    href: string,
+  ): { id: string; chunkIndex: number | null; nodeIds: string[]; name: string | null } => {
+    // Replace tyce:// with https:// to make it parseable by URL API
+    const url = new URL(href)
+    const pathParts = url.pathname.split("/").filter(Boolean)
+    // pathname: /<id>/<chunk_index> => ["<id>", "<chunk_index>"]
+    const id = pathParts[0]
 
-    const searchParams = new URLSearchParams(queryString || "")
-    const nodeIdsParam = searchParams.get("node_ids")
-    const nodeIds = nodeIdsParam ? nodeIdsParam.split(",") : []
-    const name = searchParams.get("name")
-
-    return { id, nodeIds, name }
+    const nodeIds: string[] = [] // TODO: for citation highlights
+    const name = url.searchParams.get("name")
+    const chunkIndexStr = url.searchParams.get("chunk")
+    const chunkIndex = chunkIndexStr ? parseInt(chunkIndexStr, 10) : null
+    return { id, chunkIndex, nodeIds, name }
   }
 
   const applyHighlights = (documentId: string, nodeIds: string[]) => {
@@ -74,7 +77,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
       components={{
         a: ({ node: _, href, children, ...aProps }) => {
           if (href && href.startsWith("tyce://doc/")) {
-            const { id, nodeIds, name } = parseTyceUrl(href)
+            const { id, chunkIndex, name } = parseTyceUrl(href)
             const decodedName = name ? decodeURIComponent(name) : undefined
 
             const anchor = (
@@ -85,8 +88,11 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                   e.preventDefault()
                   if (id) {
                     try {
-                      openTab({ documentId: id, mode: "editor" })
-                      // applyHighlights(id, nodeIds)
+                      openTab({
+                        documentId: id,
+                        mode: "editor",
+                        chunk: chunkIndex !== null && !isNaN(chunkIndex) ? chunkIndex + 1 : undefined,
+                      })
                     } catch (error) {
                       console.error("Failed to open tab for document:", id, error)
                     }
