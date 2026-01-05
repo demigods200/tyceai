@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@adobe/css-tools": "^4.4.4",
+    "@embedpdf/react-pdf-viewer": "^2.1.0",
     "@floating-ui/dom": "^1.7.1",
     "@googleworkspace/drive-picker-element": "^0.4.1",
     "@handlewithcare/prosemirror-suggest-changes": "^0.1.7",

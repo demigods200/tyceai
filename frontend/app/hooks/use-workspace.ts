@@ -13,6 +13,7 @@ export default function useWorkspace() {
     documentId?: string | null // specific ID, null = new/blank document, undefined = use current/recent
     chatId?: string | null // specific ID, null = new chat, undefined = use current/recent else both
     mode?: WorkspaceMode // specific mode, null = use default "both", undefined = use current/recent
+    chunk?: number // chunk index to navigate to
   }
 
   const getWorkspaceUrl = (options: WorkspaceUrlOptions = {}): string => {
@@ -69,6 +70,10 @@ export default function useWorkspace() {
       }
     }
 
+    if (options.chunk !== undefined) {
+      params.set("chunk", String(options.chunk))
+    }
+
     return `/workspace?${params.toString()}`
   }
 
@@ -80,6 +85,7 @@ export default function useWorkspace() {
   type OpenTabOptions = {
     documentId?: string | null
     mode?: WorkspaceMode
+    chunk?: number
     inPlace?: boolean
     forceNewTab?: boolean
   }
@@ -92,12 +98,12 @@ export default function useWorkspace() {
    * @param forceNewTab - if true, always open a new tab even if the current tab is a new document
    */
   function openTab(options: OpenTabOptions = { inPlace: false, forceNewTab: false }): void {
-    const { documentId, mode, inPlace, forceNewTab } = options
+    const { documentId, mode, chunk, inPlace, forceNewTab } = options
 
     // In-place navigation: do not touch tabs, just replace URL
     if (inPlace && documentId) {
       setDocumentMeta(documentId, undefined)
-      navigateWorkspace({ documentId }, true)
+      navigateWorkspace({ documentId, chunk }, true)
       return
     }
 
@@ -105,30 +111,30 @@ export default function useWorkspace() {
     if (!documentId || documentId === NEW_DOCUMENT_ID) {
       // this case: when Apply Edit on same blank document!
       if (!forceNewTab && currentTab && !currentTab.documentId) {
-        switchTab(currentTab, mode)
+        switchTab(currentTab, mode, chunk)
         return
       }
       const tab: Tab = { id: crypto.randomUUID(), documentId: undefined }
       setTabs(tabs.concat([tab]))
-      switchTab(tab, mode)
+      switchTab(tab, mode, chunk)
       return
     }
 
     // Existing document
     if (currentTab?.documentId === documentId) {
-      switchTab(currentTab, mode)
+      switchTab(currentTab, mode, chunk)
       return
     }
 
     const existing = tabs.find((t) => t.documentId === documentId)
     if (existing) {
-      switchTab(existing, mode)
+      switchTab(existing, mode, chunk)
       return
     }
 
     const tab: Tab = { id: crypto.randomUUID(), documentId }
     setTabs(tabs.concat([tab]))
-    switchTab(tab, mode)
+    switchTab(tab, mode, chunk)
   }
 
   function closeTab(tab: Tab) {
@@ -153,11 +159,11 @@ export default function useWorkspace() {
     setCurrentTab(undefined)
   }
 
-  function switchTab(tab: Tab, mode?: WorkspaceMode) {
+  function switchTab(tab: Tab, mode?: WorkspaceMode, chunk?: number) {
     setCurrentTab(tab)
     const documentId = tab.documentId ? tab.documentId : null
     const shouldReplace = location.pathname === "/workspace"
-    navigateWorkspace({ documentId, mode }, shouldReplace)
+    navigateWorkspace({ documentId, mode, chunk }, shouldReplace)
   }
 
   function closeOther(tab: Tab) {

@@ -152,8 +152,8 @@ test.describe("Document Management - Document list", () => {
     // Fill in search input
     await documentsPage.fillSearchInput(documentName)
 
-    // Wait for documents list to load
-    await documentsPage.waitDocumentsLoaded()
+    // Wait for documents with specific name to load
+    await documentsPage.waitForSpecificDocument(documentName)
 
     // Get document name before rename
     const documentNameBeforeRename = (await documentsPage.getFileNames())[0]
