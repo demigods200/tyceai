@@ -2,7 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { EditMessageProvider } from "@/contexts/edit-message-context"
 import { useChat } from "@/hooks/use-chat"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import { IconChevronRight, IconPaperclip, IconX } from "@tabler/icons-react"
+import {
+  IconBaselineDensitySmall,
+  IconChevronRight,
+  IconPaperclip,
+  IconPlus,
+  IconTable,
+  IconX,
+} from "@tabler/icons-react"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation, useNavigate } from "react-router"
@@ -73,13 +80,16 @@ export default function TabularReview(_props: Route.ComponentProps) {
             <h1 className="text-sm font-medium">Projects Tabular Review</h1>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" className="h-8 gap-1">
-                <span>Add Columns</span>
+                <IconBaselineDensitySmall className="size-4" />
+                <span className="font-normal">Add Columns</span>
               </Button>
               <Button variant="outline" size="sm" className="h-8 gap-1">
-                <span>Open</span>
+                <IconTable className="size-4" />
+                <span className="font-normal">Open</span>
               </Button>
               <Button variant="outline" size="sm" className="h-8 gap-1">
-                <span>+ New</span>
+                <IconPlus className="size-4" />
+                <span className="font-normal">New</span>
               </Button>
             </div>
           </div>
@@ -144,18 +154,68 @@ function TabularContent({ expandedRow, setExpandedRow }: TabularContentProps) {
       <div className="flex-1 overflow-auto">
         <table className="text-sm min-w-max">
           <thead className="bg-gray-50 sticky top-0">
-            <tr className="border-b border-gray-200">
+            <tr>
               <th className="w-8 px-2 py-3"></th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[200px]">Project Name</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[100px]">Project ID</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[200px]">Project Type</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[150px]">Contract Document</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[130px]">Start Date</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[130px]">End Date</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[120px]">Total Price</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[140px]">Total Square Footage</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[130px]">Total Labour Hours</th>
-              <th className="text-left px-4 py-3 font-medium text-gray-700 min-w-[100px]">+ Add Column</th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-800 min-w-[200px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Project Name</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[100px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Project ID</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[200px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Project Type</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[150px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Contract Document</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[130px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Start Date</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[130px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>End Date</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[120px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Total Price</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[160px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Total Square Footage</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[150px] border-r border-gray-200">
+                <div className="flex items-center gap-2">
+                  <IconBaselineDensitySmall className="size-4 text-gray-400" />
+                  <span>Total Labour Hours</span>
+                </div>
+              </th>
+              <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-700 min-w-[120px]">
+                <div className="flex items-center gap-2">
+                  <IconPlus className="size-4 text-gray-400" />
+                  <span>Add Column</span>
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -191,9 +251,9 @@ function ProjectRow({ project, isExpanded, onToggle }: ProjectRowProps) {
       <td className="px-2 py-3">
         <IconChevronRight className={cn("size-4 text-gray-400 transition-transform", isExpanded && "rotate-90")} />
       </td>
-      <td className="px-4 py-3 font-medium text-gray-900">{project.projectName}</td>
-      <td className="px-4 py-3 text-gray-600">{project.projectId}</td>
-      <td className="px-4 py-3">
+      <td className="pl-3 pr-4 py-3 font-medium text-gray-900 border-r border-gray-200">{project.projectName}</td>
+      <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.projectId}</td>
+      <td className="pl-3 pr-4 py-3 border-r border-gray-200">
         <div className="flex flex-wrap gap-1">
           {project.projectType.map((type) => (
             <span key={type} className="px-2 py-0.5 bg-gray-100 text-gray-700 rounded text-xs">
@@ -202,19 +262,19 @@ function ProjectRow({ project, isExpanded, onToggle }: ProjectRowProps) {
           ))}
         </div>
       </td>
-      <td className="px-4 py-3">
+      <td className="pl-3 pr-4 py-3 border-r border-gray-200">
         <div className="flex items-center gap-2 text-gray-600">
           <IconPaperclip className="size-4" />
           <span>{project.contractDocument}</span>
           <IconX className="size-4 text-gray-400 hover:text-gray-600" />
         </div>
       </td>
-      <td className="px-4 py-3 text-gray-600">{project.startDate}</td>
-      <td className="px-4 py-3 text-gray-600">{project.endDate}</td>
-      <td className="px-4 py-3 text-gray-600">{project.totalPrice}</td>
-      <td className="px-4 py-3 text-gray-600">{project.totalSquareFootage}</td>
-      <td className="px-4 py-3 text-gray-600">{project.totalLabourHours}</td>
-      <td className="px-4 py-3"></td>
+      <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.startDate}</td>
+      <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.endDate}</td>
+      <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.totalPrice}</td>
+      <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.totalSquareFootage}</td>
+      <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.totalLabourHours}</td>
+      <td className="pl-3 pr-4 py-3"></td>
     </tr>
   )
 }
