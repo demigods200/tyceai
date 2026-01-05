@@ -270,7 +270,9 @@ export default function Prompt({
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.FORMATTING, state as boolean)
                         setStylePromptType(newState)
-                        extractPrompt(file || kbFile?.documentId || style_prompt_document, newState)
+                        controller.current.abort()
+                        controller.current = new AbortController()
+                        extractPrompt(file || kbFile || style_prompt_document, newState)
                       }}
                     />
                     Formatting
@@ -285,6 +287,8 @@ export default function Prompt({
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.WRITING_STYLE, state as boolean)
                         setStylePromptType(newState)
+                        controller.current.abort()
+                        controller.current = new AbortController()
                         extractPrompt(file || kbFile || style_prompt_document, newState)
                       }}
                     />

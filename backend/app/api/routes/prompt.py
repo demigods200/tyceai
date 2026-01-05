@@ -190,7 +190,6 @@ async def create_prompt(
                 Body=await request.file.read(),
                 ContentType=request.file.content_type or "binary/octet-stream",
             )
-        logger.warning(f"{request=}")
         prompt = Prompt(
             user_id=current_user.id,
             type=request.type,
