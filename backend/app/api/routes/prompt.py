@@ -35,9 +35,9 @@ def _to_response(prompt: Prompt) -> PromptResponse:
         title=prompt.title,
         content=prompt.content,
         is_context=prompt.is_context,
-        file_ref=prompt.file_ref,
+        style_prompt_document=prompt.style_prompt_document,
         user_id=str(prompt.user_id),
-        style_filter=prompt.style_filter,
+        style_prompt_type=prompt.style_prompt_type,
         created_at=prompt.created_at.isoformat(),
         updated_at=prompt.updated_at.isoformat(),
     )
@@ -173,20 +173,20 @@ async def create_prompt(
 ):
     """Create a new prompt for the current user."""
     try:
-        file_ref = None
+        style_prompt_document = None
         if isinstance(request.file, str):
-            # Handle knowledge base file - copy to style-guide-ref with custom filename
+            # Handle knowledge base file - copy to style guide document with custom filename
             original_key = request.file
             filename = request.filename or original_key.split("/")[-1]
-            file_ref = f"style-guide-ref/{current_user.id}/{filename}"
+            style_prompt_document = f"style-prompt-document/{current_user.id}/{filename}"
 
-            new_obj = bucket.Object(file_ref)
+            new_obj = bucket.Object(style_prompt_document)
             new_obj.copy_from(CopySource=f"{bucket.name}/{original_key}")
-            logger.info(f"Copied KB file from {original_key} to {file_ref}")
+            logger.info(f"Copied KB file from {original_key} to {style_prompt_document}")
         elif request.file:
-            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+            style_prompt_document = f"style-prompt-document/{current_user.id}/{request.file.filename}"
             _ = bucket.put_object(
-                Key=file_ref,
+                Key=style_prompt_document,
                 Body=await request.file.read(),
                 ContentType=request.file.content_type or "binary/octet-stream",
             )
@@ -196,9 +196,9 @@ async def create_prompt(
             type=request.type,
             title=request.title,
             content=request.content,
-            file_ref=file_ref,
+            style_prompt_document=style_prompt_document,
             is_context=request.is_context,
-            style_filter=request.style_filter,
+            style_prompt_type=request.style_prompt_type,
         )
 
         session.add(prompt)
@@ -294,31 +294,31 @@ async def update_prompt(
 
         if request.file:
             if isinstance(request.file, str):
-                # Handle knowledge base file - copy to style-guide-ref with custom filename
+                # Handle knowledge base file - copy to style-prompt-document with custom filename
                 original_key = request.file
                 filename = request.filename or original_key.split("/")[-1]
-                file_ref = f"style-guide-ref/{current_user.id}/{filename}"
-                if file_ref != prompt.file_ref:
-                    new_obj = bucket.Object(file_ref)
+                style_prompt_document = f"style-prompt-document/{current_user.id}/{filename}"
+                if style_prompt_document != prompt.style_prompt_document:
+                    new_obj = bucket.Object(style_prompt_document)
                     new_obj.copy_from(CopySource=f"{bucket.name}/{original_key}")
-                    logger.info(f"Copied KB file from {original_key} to {file_ref}")
-                    prompt.file_ref = file_ref
-            else:
-                file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
-                if file_ref != prompt.file_ref:
+                    logger.info(f"Copied KB file from {original_key} to {style_prompt_document}")
+                    prompt.style_prompt_document = style_prompt_document
+            elif request.file.size:
+                style_prompt_document = f"style-prompt-document/{current_user.id}/{request.file.filename}"
+                if style_prompt_document != prompt.style_prompt_document:
                     _ = bucket.put_object(
-                        Key=file_ref,
+                        Key=style_prompt_document,
                         Body=await request.file.read(),
                         ContentType=request.file.content_type or "binary/octet-stream",
                     )
-                    prompt.file_ref = file_ref
+                    prompt.style_prompt_document = style_prompt_document
 
         if request.title is not None:
             prompt.title = request.title
         if request.content is not None:
             prompt.content = request.content
-        if request.style_filter is not None:
-            prompt.style_filter = request.style_filter
+        if request.style_prompt_type is not None:
+            prompt.style_prompt_type = request.style_prompt_type
 
         prompt.is_context = bool(request.is_context)
 

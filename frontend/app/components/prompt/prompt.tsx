@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { S3Folder } from "@/services/allServices"
 import { createPrompt, updatePrompt } from "@/services/promptServices"
 import type { Prompt } from "@/types/prompt"
@@ -30,18 +30,20 @@ const STYLE_FILTER = {
 }
 
 export default function Prompt({
-  prompt: { id, type, file_ref, title: defaultTitle, content, is_context, style_filter },
+  prompt: { id, type, style_prompt_document, title: defaultTitle, content, is_context, style_prompt_type },
   onClose,
 }: Props) {
   const [title, setTitle] = useState(defaultTitle ?? "")
   const [prompt, setPrompt] = useState(content ?? "")
   const queryClient = useQueryClient()
-  const [error, setError] = useState<string>()
+  const [_error, setError] = useState<string>()
   const [isLoading, setIsLoading] = useState(false)
   const [file, setFile] = useState<File>()
   const [kbFile, setKbFile] = useState<S3File>()
   const [showKbSelector, setShowKbSelector] = useState(false)
-  const [styleFilter, setStyleFilter] = useState(style_filter ?? [STYLE_FILTER.FORMATTING, STYLE_FILTER.WRITING_STYLE])
+  const [stylePromptType, setStylePromptType] = useState(
+    style_prompt_type ?? [STYLE_FILTER.FORMATTING, STYLE_FILTER.WRITING_STYLE],
+  )
   const navigate = useNavigate()
   const controller = useRef(new AbortController())
 
@@ -127,13 +129,13 @@ export default function Prompt({
 
   function updateStyle(value: string, checked: boolean) {
     if (checked) {
-      if (!styleFilter.includes(value)) {
-        return styleFilter.concat([value])
+      if (!stylePromptType.includes(value)) {
+        return stylePromptType.concat([value])
       }
     } else {
-      return styleFilter.filter((val) => val !== value)
+      return stylePromptType.filter((val) => val !== value)
     }
-    return styleFilter
+    return stylePromptType
   }
 
   return (
@@ -151,7 +153,7 @@ export default function Prompt({
           setKbFile(undefined)
           controller.current.abort()
           controller.current = new AbortController()
-          extractPrompt(acceptedFile, styleFilter)
+          extractPrompt(acceptedFile, stylePromptType)
         }
       }}>
       {({ getRootProps, getInputProps, open }) => (
@@ -207,10 +209,10 @@ export default function Prompt({
               <>
                 <div className="flex items-center gap-2 text-sm">
                   Document:
-                  {file || kbFile || file_ref ? (
+                  {file || kbFile || style_prompt_document ? (
                     <>
                       <span className="overflow-hidden text-nowrap text-ellipsis max-w-[35ch]">
-                        {file?.name || kbFile?.name || file_ref?.split("/").at(-1)}
+                        {file?.name || kbFile?.name || style_prompt_document?.split("/").at(-1)}
                       </span>
                       <Popover>
                         <PopoverTrigger className="underline">Change</PopoverTrigger>
@@ -251,24 +253,24 @@ export default function Prompt({
                         size="sm"
                         className="underline text-sm h-min font-normal p-0 justify-start"
                         onClick={() => setShowKbSelector(true)}>
-                        {file || kbFile || file_ref ? "Change" : "From Documents"}
+                        {file || kbFile || style_prompt_document ? "Change" : "From Documents"}
                       </Button>
                     </>
                   )}
                 </div>
                 <div className="flex items-center gap-2 text-sm">
-                  Style guide filters:
+                  Extract:
                   <label htmlFor="formatting" className="flex items-center gap-2">
                     <Checkbox
                       id="formatting"
-                      name="style_filter"
+                      name="style_prompt_type"
                       value={STYLE_FILTER.FORMATTING}
                       className="data-[state=checked]:bg-primary"
-                      checked={styleFilter.includes(STYLE_FILTER.FORMATTING)}
+                      checked={stylePromptType.includes(STYLE_FILTER.FORMATTING)}
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.FORMATTING, state as boolean)
-                        setStyleFilter(newState)
-                        extractPrompt(file || kbFile?.documentId || file_ref, newState)
+                        setStylePromptType(newState)
+                        extractPrompt(file || kbFile?.documentId || style_prompt_document, newState)
                       }}
                     />
                     Formatting
@@ -276,14 +278,14 @@ export default function Prompt({
                   <label htmlFor="writing_style" className="flex items-center gap-2">
                     <Checkbox
                       id="writing_style"
-                      name="style_filter"
+                      name="style_prompt_type"
                       value={STYLE_FILTER.WRITING_STYLE}
                       className="data-[state=checked]:bg-primary"
-                      checked={styleFilter.includes(STYLE_FILTER.WRITING_STYLE)}
+                      checked={stylePromptType.includes(STYLE_FILTER.WRITING_STYLE)}
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.WRITING_STYLE, state as boolean)
-                        setStyleFilter(newState)
-                        extractPrompt(file || kbFile || file_ref, newState)
+                        setStylePromptType(newState)
+                        extractPrompt(file || kbFile || style_prompt_document, newState)
                       }}
                     />
                     Writing Style
@@ -300,7 +302,7 @@ export default function Prompt({
                 readOnly={isLoading}
                 placeholder={
                   isLoading
-                    ? `Extracting ${new Intl.ListFormat("en").format(styleFilter)} from ${file?.name ?? kbFile?.name ?? file_ref?.split("/").at(-1)}`
+                    ? `Extracting ${new Intl.ListFormat("en").format(stylePromptType)} from ${file?.name ?? kbFile?.name ?? style_prompt_document?.split("/").at(-1)}`
                     : "Prompt"
                 }
               />
@@ -339,7 +341,7 @@ export default function Prompt({
                 setFile(undefined)
                 controller.current.abort()
                 controller.current = new AbortController()
-                extractPrompt(selectedFile, styleFilter)
+                extractPrompt(selectedFile, stylePromptType)
               }
               setShowKbSelector(false)
             }}
