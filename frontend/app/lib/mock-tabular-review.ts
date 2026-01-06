@@ -1,3 +1,46 @@
+export interface ProjectDocument {
+  name: string
+  category: "Estimations" | "Actuals" | "Other"
+  source?: string
+}
+
+export interface ProjectSummary {
+  description: string
+  completionDate: string
+  totalSquareFootage: string
+  totalPriceEstimated: string
+  marginEstimated: string
+  actualPrice: string
+  actualMargin: string
+  priceVariance: string
+  marginVariance: string
+}
+
+export interface ProjectEstimations {
+  source: string
+  date: string
+  estimatedPrice: string
+  estimatedCost: string
+  projectMargin: string
+  laborCost: string
+  equipmentCost: string
+  billOfMaterials: string
+  pricePerSquareFoot: string
+}
+
+export interface ProjectActuals {
+  source: string
+  date: string
+  revenue: string
+  revenueVariance: string
+  totalCost: string
+  totalCostVariance: string
+  grossProfit: string
+  grossProfitVariance: string
+  grossMargin: string
+  grossMarginVariance: string
+}
+
 export interface TabularProject {
   id: string
   projectName: string
@@ -9,7 +52,57 @@ export interface TabularProject {
   totalPrice: string
   totalSquareFootage: string
   totalLabourHours: string
+  documents: ProjectDocument[]
+  summary: ProjectSummary
+  estimations: ProjectEstimations
+  actuals: ProjectActuals
 }
+
+const createMockExpandedData = (
+  id: string,
+  projectName: string,
+): Pick<TabularProject, "documents" | "summary" | "estimations" | "actuals"> => ({
+  documents: [
+    { name: "Estimations", category: "Estimations", source: "Accubid" },
+    { name: "Pricing.pdf", category: "Other" },
+    { name: "Actuals", category: "Actuals", source: "Sage" },
+    { name: "Receipt.pdf", category: "Other" },
+  ],
+  summary: {
+    description: `Construction of ${projectName} including core & shell, electrical/mechanical infrastructure, and commissioning.`,
+    completionDate: "November 30, 2023",
+    totalSquareFootage: "385,000 sq ft",
+    totalPriceEstimated: "$182,000,000",
+    marginEstimated: "18.5%",
+    actualPrice: "$198,200,000",
+    actualMargin: "14.2%",
+    priceVariance: "+8.9%",
+    marginVariance: "-23.2%",
+  },
+  estimations: {
+    source: "Accubid",
+    date: "March 14, 2022",
+    estimatedPrice: "$182,000,000",
+    estimatedCost: "$148,300,000",
+    projectMargin: "18.5%",
+    laborCost: "$52,000,000",
+    equipmentCost: "$40,500,000",
+    billOfMaterials: "$62,500,000",
+    pricePerSquareFoot: "$473",
+  },
+  actuals: {
+    source: "Sage",
+    date: "November 30, 2023",
+    revenue: "$198,200,000",
+    revenueVariance: "+8.9%",
+    totalCost: "$170,100,000",
+    totalCostVariance: "+14.7%",
+    grossProfit: "$28,100,000",
+    grossProfitVariance: "-5.6",
+    grossMargin: "14.2%",
+    grossMarginVariance: "-23.2%",
+  },
+})
 
 export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
   {
@@ -23,6 +116,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$80,000,000",
     totalSquareFootage: "135,000 sq ft",
     totalLabourHours: "540 hours",
+    ...createMockExpandedData("1", "Data Center Data Hall N"),
   },
   {
     id: "2",
@@ -35,6 +129,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$30,000,000",
     totalSquareFootage: "43,000 sq ft",
     totalLabourHours: "213 hours",
+    ...createMockExpandedData("2", "Mass Timber School"),
   },
   {
     id: "3",
@@ -47,6 +142,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$90,000,000",
     totalSquareFootage: "110,000 sq ft",
     totalLabourHours: "300 hours",
+    ...createMockExpandedData("3", "City of Winnipeg - Police Station"),
   },
   {
     id: "4",
@@ -59,6 +155,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$80,000,000",
     totalSquareFootage: "800,000 sq ft",
     totalLabourHours: "560 hours",
+    ...createMockExpandedData("4", "Mills Hospital Redevelopment Project"),
   },
   {
     id: "5",
@@ -71,6 +168,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$11,000,000",
     totalSquareFootage: "45,000 sq ft",
     totalLabourHours: "214 hours",
+    ...createMockExpandedData("5", "Tribune Building Project"),
   },
   {
     id: "6",
@@ -83,6 +181,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$17,450,000",
     totalSquareFootage: "24,500 sq ft",
     totalLabourHours: "368 hours",
+    ...createMockExpandedData("6", "Rideau Lakes Portland Community"),
   },
   {
     id: "7",
@@ -95,6 +194,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$28,900,000",
     totalSquareFootage: "31,200 sq ft",
     totalLabourHours: "480 hours",
+    ...createMockExpandedData("7", "Canadian Center MRI Centre Addition"),
   },
   {
     id: "8",
@@ -107,6 +207,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$53,800,000",
     totalSquareFootage: "38,750 sq ft",
     totalLabourHours: "527 hours",
+    ...createMockExpandedData("8", "Swift Campus Gymnasium Design Build"),
   },
   {
     id: "9",
@@ -119,6 +220,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$67,750,000",
     totalSquareFootage: "45,900 sq ft",
     totalLabourHours: "333 hours",
+    ...createMockExpandedData("9", "Brampton Center Revitalization"),
   },
   {
     id: "10",
@@ -131,6 +233,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$182,000,000",
     totalSquareFootage: "385,000 sq ft",
     totalLabourHours: "612,000 hours",
+    ...createMockExpandedData("10", "Hyperscaler Data Center"),
   },
   {
     id: "11",
@@ -143,6 +246,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$89,325,000",
     totalSquareFootage: "59,800 sq ft",
     totalLabourHours: "587 hours",
+    ...createMockExpandedData("11", "St. Michaels Hospital Redevelopment Project"),
   },
   {
     id: "12",
@@ -155,6 +259,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$226,300,000",
     totalSquareFootage: "128,800 sq ft",
     totalLabourHours: "632 hours",
+    ...createMockExpandedData("12", "Railway Mile Bridge Replacement"),
   },
   {
     id: "13",
@@ -167,6 +272,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$176,450,000",
     totalSquareFootage: "152,300 sq ft",
     totalLabourHours: "579 hours",
+    ...createMockExpandedData("13", "Infrastructure Blueprint Development"),
   },
   {
     id: "14",
@@ -179,6 +285,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$155,800,000",
     totalSquareFootage: "144,900 sq ft",
     totalLabourHours: "508 hours",
+    ...createMockExpandedData("14", "Waterfront Wayside Infrastructure"),
   },
   {
     id: "15",
@@ -191,6 +298,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$35,600,000",
     totalSquareFootage: "67,250 sq ft",
     totalLabourHours: "439 hours",
+    ...createMockExpandedData("15", "College Health and Wellness Centre"),
   },
   {
     id: "16",
@@ -203,6 +311,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$221,750,000",
     totalSquareFootage: "166,400 sq ft",
     totalLabourHours: "387 hours",
+    ...createMockExpandedData("16", "Gateway Casino Renovations"),
   },
   {
     id: "17",
@@ -215,6 +324,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$189,800,000",
     totalSquareFootage: "198,800 sq ft",
     totalLabourHours: "474 hours",
+    ...createMockExpandedData("17", "Sheraton Hotel Renovations"),
   },
   {
     id: "18",
@@ -227,6 +337,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$74,600,000",
     totalSquareFootage: "166,400 sq ft",
     totalLabourHours: "240 hours",
+    ...createMockExpandedData("18", "21 Atlantic Avenue Commercial Building"),
   },
   {
     id: "19",
@@ -239,6 +350,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$41,275,000",
     totalSquareFootage: "104,900 sq ft",
     totalLabourHours: "492 hours",
+    ...createMockExpandedData("19", "Bayside Office Buildings"),
   },
   {
     id: "20",
@@ -251,6 +363,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$28,900,000",
     totalSquareFootage: "82,150 sq ft",
     totalLabourHours: "351 hours",
+    ...createMockExpandedData("20", "Chicago Library Renovation"),
   },
   {
     id: "21",
@@ -263,6 +376,7 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$74,600,000",
     totalSquareFootage: "67,250 sq ft",
     totalLabourHours: "298 hours",
+    ...createMockExpandedData("21", "Metro Toronto Convention Expansions"),
   },
   {
     id: "22",
@@ -275,5 +389,6 @@ export const MOCK_TABULAR_PROJECTS: TabularProject[] = [
     totalPrice: "$118,450,000",
     totalSquareFootage: "45,900 sq ft",
     totalLabourHours: "421 hours",
+    ...createMockExpandedData("22", "Broadcasting Center"),
   },
 ]

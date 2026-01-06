@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useRef, useState } from "react"
 import { EditMessageProvider } from "@/contexts/edit-message-context"
 import { useChat } from "@/hooks/use-chat"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import { IconBaselineDensitySmall, IconChevronRight, IconPaperclip, IconPlus, IconX } from "@tabler/icons-react"
+import {
+  IconBaselineDensitySmall,
+  IconChevronDown,
+  IconChevronRight,
+  IconFile,
+  IconLink,
+  IconPaperclip,
+  IconPlus,
+  IconX,
+} from "@tabler/icons-react"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation, useNavigate } from "react-router"
@@ -145,10 +154,10 @@ function TabularContent({ expandedRow, setExpandedRow }: TabularContentProps) {
   return (
     <div className="h-full flex flex-col bg-white overflow-hidden">
       <div className="flex-1 overflow-auto">
-        <table className="text-sm min-w-max">
+        <table className="text-sm min-w-max table-fixed">
           <thead className="bg-gray-50 sticky top-0">
             <tr>
-              <th className="w-8 px-2 py-3"></th>
+              <th className="w-10 px-2 py-3"></th>
               <th className="text-left pl-3 pr-4 py-3 font-medium text-gray-800 min-w-[200px] border-r border-gray-200">
                 <div className="flex items-center gap-2">
                   <IconBaselineDensitySmall className="size-4 text-gray-400" />
@@ -213,12 +222,14 @@ function TabularContent({ expandedRow, setExpandedRow }: TabularContentProps) {
           </thead>
           <tbody>
             {MOCK_TABULAR_PROJECTS.map((project) => (
-              <ProjectRow
-                key={project.id}
-                project={project}
-                isExpanded={expandedRow === project.id}
-                onToggle={() => setExpandedRow(expandedRow === project.id ? null : project.id)}
-              />
+              <Fragment key={project.id}>
+                <ProjectRow
+                  project={project}
+                  isExpanded={expandedRow === project.id}
+                  onToggle={() => setExpandedRow(expandedRow === project.id ? null : project.id)}
+                />
+                {expandedRow === project.id && <ExpandedRow project={project} />}
+              </Fragment>
             ))}
           </tbody>
         </table>
@@ -238,7 +249,7 @@ function ProjectRow({ project, isExpanded, onToggle }: ProjectRowProps) {
     <tr
       className={cn(
         "border-b border-gray-200 hover:bg-gray-50 cursor-pointer transition-colors",
-        isExpanded && "bg-gray-50",
+        isExpanded && "bg-gray-50 border-b-0",
       )}
       onClick={onToggle}>
       <td className="px-2 py-3">
@@ -269,5 +280,188 @@ function ProjectRow({ project, isExpanded, onToggle }: ProjectRowProps) {
       <td className="pl-3 pr-4 py-3 text-gray-600 border-r border-gray-200">{project.totalLabourHours}</td>
       <td className="pl-3 pr-4 py-3"></td>
     </tr>
+  )
+}
+
+function ExpandedRow({ project }: { project: TabularProject }) {
+  const { documents, summary, estimations, actuals } = project
+
+  return (
+    <tr className="bg-gray-50 border-b border-gray-200">
+      <td colSpan={11} className="p-0">
+        <div className="border-t border-gray-200 py-5 px-6">
+          <div className="grid grid-cols-4 gap-6 max-w-7xl">
+            {/* Project Documents */}
+            <div>
+              <h3 className="text-sm font-medium text-gray-900 mb-4">Project Documents</h3>
+              <div className="space-y-2">
+                {documents
+                  .filter((doc) => doc.category === "Estimations")
+                  .map((doc) => (
+                    <DocumentItem key={doc.name} name={doc.name} source={doc.source} category={doc.category} />
+                  ))}
+                {documents
+                  .filter((doc) => doc.category === "Other" && doc.name.includes("Pricing"))
+                  .map((doc) => (
+                    <DocumentItem key={doc.name} name={doc.name} category={doc.category} />
+                  ))}
+                {documents
+                  .filter((doc) => doc.category === "Actuals")
+                  .map((doc) => (
+                    <DocumentItem key={doc.name} name={doc.name} source={doc.source} category={doc.category} />
+                  ))}
+                {documents
+                  .filter((doc) => doc.category === "Other" && doc.name.includes("Receipt"))
+                  .map((doc) => (
+                    <DocumentItem key={doc.name} name={doc.name} category={doc.category} />
+                  ))}
+              </div>
+              <button className="flex items-center gap-1.5 text-sm text-gray-500 mt-4 hover:text-gray-700">
+                <IconLink className="size-4" />
+                <span>Link more Documents</span>
+              </button>
+              <Button variant="primary" size="sm" className="mt-4">
+                Apply
+              </Button>
+            </div>
+
+            {/* Summary */}
+            <div>
+              <h3 className="text-sm font-medium text-gray-900 mb-4">Summary</h3>
+              <p className="text-sm text-gray-600 mb-5 leading-relaxed">{summary.description}</p>
+              <div className="space-y-3 text-sm">
+                <DataRow label="Completion Date" value={summary.completionDate} />
+                <DataRow label="Total square footage" value={summary.totalSquareFootage} />
+                <DataRow label="Total price estimated" value={summary.totalPriceEstimated} />
+                <DataRow label="Margin estimated" value={summary.marginEstimated} />
+                <DataRow label="Actual price" value={summary.actualPrice} />
+                <DataRow label="Actual Margin" value={summary.actualMargin} />
+                <div className="pt-1">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Variance:</span>
+                    <span className={cn(summary.priceVariance.startsWith("+") ? "text-green-600" : "text-red-500")}>
+                      Price {summary.priceVariance}
+                    </span>
+                  </div>
+                  <div className="flex justify-end">
+                    <span className={cn(summary.marginVariance.startsWith("+") ? "text-green-600" : "text-red-500")}>
+                      Margin {summary.marginVariance}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Estimations Card */}
+            <DataCard
+              title="Estimations"
+              source={estimations.source}
+              rows={[
+                { label: "Date", value: estimations.date },
+                { label: "Estimated price", value: estimations.estimatedPrice },
+                { label: "Estimated cost", value: estimations.estimatedCost },
+                { label: "Project Margin", value: estimations.projectMargin },
+                { label: "Labor cost", value: estimations.laborCost },
+                { label: "Equipment cost", value: estimations.equipmentCost },
+                { label: "Bill of Materials", value: estimations.billOfMaterials },
+                { label: "Price per Square Foot", value: estimations.pricePerSquareFoot },
+              ]}
+            />
+
+            {/* Actuals Card */}
+            <DataCard
+              title="Actuals"
+              source={actuals.source}
+              rows={[
+                { label: "Date", value: actuals.date },
+                { label: "Revenue", value: actuals.revenue, variance: actuals.revenueVariance },
+                { label: "Total Cost", value: actuals.totalCost, variance: actuals.totalCostVariance },
+                { label: "Gross Profit", value: actuals.grossProfit, variance: actuals.grossProfitVariance },
+                { label: "Gross Margin", value: actuals.grossMargin, variance: actuals.grossMarginVariance },
+              ]}
+            />
+          </div>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+interface DocumentItemProps {
+  name: string
+  source?: string
+  category: "Estimations" | "Actuals" | "Other"
+}
+
+function DocumentItem({ name, source, category }: DocumentItemProps) {
+  const isSourceDocument = category === "Estimations" || category === "Actuals"
+
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-2.5 bg-white rounded-lg border border-gray-200">
+      <IconFile className="size-4 text-gray-400 shrink-0" />
+      <div className="flex items-center gap-1 flex-1 min-w-0">
+        {isSourceDocument ? (
+          <>
+            <span className="text-sm text-gray-900">{name}:</span>
+            <span className="text-sm text-gray-500">{source}</span>
+          </>
+        ) : (
+          <span className="text-sm text-gray-600 truncate">{name}</span>
+        )}
+      </div>
+      <IconChevronDown className="size-4 text-gray-400 shrink-0" />
+    </div>
+  )
+}
+
+function DataRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-4">
+      <span className="text-gray-600">{label}</span>
+      <span className="text-gray-900 font-medium text-right">{value}</span>
+    </div>
+  )
+}
+
+interface DataCardRow {
+  label: string
+  value: string
+  variance?: string
+}
+
+interface DataCardProps {
+  title: string
+  source: string
+  rows: DataCardRow[]
+}
+
+function DataCard({ title, source, rows }: DataCardProps) {
+  return (
+    <div className="bg-white rounded-lg border border-gray-200 p-4">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-gray-900">{title}:</span>
+          <span className="text-sm text-gray-600">{source}</span>
+        </div>
+        <Button variant="outline" size="sm" className="h-7 text-xs px-3">
+          Open
+        </Button>
+      </div>
+      <div className="space-y-3 text-sm">
+        {rows.map((row) => (
+          <div key={row.label} className="flex justify-between gap-4">
+            <span className="text-gray-600">{row.label}</span>
+            <span className="text-right">
+              <span className="text-gray-900 font-medium">{row.value}</span>
+              {row.variance && (
+                <span className={cn("ml-1.5", row.variance.startsWith("+") ? "text-green-600" : "text-red-500")}>
+                  ({row.variance})
+                </span>
+              )}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
