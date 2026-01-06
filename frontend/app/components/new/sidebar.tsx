@@ -218,20 +218,6 @@ export default function Sidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
 
-            {isTendersEnabled && (
-              <SidebarMenuItem id="tenders-sidebar-item">
-                <SidebarMenuButton
-                  className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
-                  isActive={location.pathname === "/tenders"}
-                  asChild>
-                  <Link to="/tenders">
-                    <IconList color="black" />
-                    Tenders
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            )}
-
             {isTabularReviewEnabled && (
               <SidebarMenuItem id="tabular-review-sidebar-item">
                 <SidebarMenuButton
@@ -241,6 +227,20 @@ export default function Sidebar() {
                   <Link to="/tabular-review">
                     <img src="/tabular-review.svg" alt="Tabular Review" className="size-[26px]" />
                     Tabular Review
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
+
+            {isTendersEnabled && (
+              <SidebarMenuItem id="tenders-sidebar-item">
+                <SidebarMenuButton
+                  className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                  isActive={location.pathname === "/tenders"}
+                  asChild>
+                  <Link to="/tenders">
+                    <IconList color="black" />
+                    Tenders
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>

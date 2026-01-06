@@ -18,6 +18,7 @@ import { useLocation, useNavigate } from "react-router"
 
 import ComposeMessage from "@/components/chat/compose-message"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable"
 import { MOCK_TABULAR_PROJECTS, type TabularProject } from "@/lib/mock-tabular-review"
 import { cn } from "@/lib/utils"
@@ -285,105 +286,118 @@ function ProjectRow({ project, isExpanded, onToggle }: ProjectRowProps) {
 
 function ExpandedRow({ project }: { project: TabularProject }) {
   const { documents, summary, estimations, actuals } = project
+  const [isPdfDialogOpen, setIsPdfDialogOpen] = useState(false)
 
   return (
-    <tr className="bg-gray-50 border-b border-gray-200">
-      <td colSpan={11} className="p-0">
-        <div className="border-t border-gray-200 py-5 px-6">
-          <div className="grid grid-cols-4 gap-6 max-w-7xl">
-            {/* Project Documents */}
-            <div>
-              <h3 className="text-sm font-medium text-gray-900 mb-4">Project Documents</h3>
-              <div className="space-y-2">
-                {documents
-                  .filter((doc) => doc.category === "Estimations")
-                  .map((doc) => (
-                    <DocumentItem key={doc.name} name={doc.name} source={doc.source} category={doc.category} />
-                  ))}
-                {documents
-                  .filter((doc) => doc.category === "Other" && doc.name.includes("Pricing"))
-                  .map((doc) => (
-                    <DocumentItem key={doc.name} name={doc.name} category={doc.category} />
-                  ))}
-                {documents
-                  .filter((doc) => doc.category === "Actuals")
-                  .map((doc) => (
-                    <DocumentItem key={doc.name} name={doc.name} source={doc.source} category={doc.category} />
-                  ))}
-                {documents
-                  .filter((doc) => doc.category === "Other" && doc.name.includes("Receipt"))
-                  .map((doc) => (
-                    <DocumentItem key={doc.name} name={doc.name} category={doc.category} />
-                  ))}
+    <>
+      <tr className="bg-gray-50 border-b border-gray-200">
+        <td colSpan={11} className="p-0">
+          <div className="border-t border-gray-200 py-5 px-6">
+            <div className="grid grid-cols-4 gap-6 max-w-7xl">
+              {/* Project Documents */}
+              <div>
+                <h3 className="text-sm font-medium text-gray-900 mb-4">Project Documents</h3>
+                <div className="space-y-2">
+                  {documents
+                    .filter((doc) => doc.category === "Estimations")
+                    .map((doc) => (
+                      <DocumentItem key={doc.name} name={doc.name} source={doc.source} category={doc.category} />
+                    ))}
+                  {documents
+                    .filter((doc) => doc.category === "Other" && doc.name.includes("Pricing"))
+                    .map((doc) => (
+                      <DocumentItem key={doc.name} name={doc.name} category={doc.category} />
+                    ))}
+                  {documents
+                    .filter((doc) => doc.category === "Actuals")
+                    .map((doc) => (
+                      <DocumentItem key={doc.name} name={doc.name} source={doc.source} category={doc.category} />
+                    ))}
+                  {documents
+                    .filter((doc) => doc.category === "Other" && doc.name.includes("Receipt"))
+                    .map((doc) => (
+                      <DocumentItem key={doc.name} name={doc.name} category={doc.category} />
+                    ))}
+                </div>
+                <button className="flex items-center gap-1.5 text-sm text-gray-500 mt-4 hover:text-gray-700">
+                  <IconLink className="size-4" />
+                  <span>Link more Documents</span>
+                </button>
+                <Button variant="primary" size="sm" className="mt-4">
+                  Apply
+                </Button>
               </div>
-              <button className="flex items-center gap-1.5 text-sm text-gray-500 mt-4 hover:text-gray-700">
-                <IconLink className="size-4" />
-                <span>Link more Documents</span>
-              </button>
-              <Button variant="primary" size="sm" className="mt-4">
-                Apply
-              </Button>
-            </div>
 
-            {/* Summary */}
-            <div>
-              <h3 className="text-sm font-medium text-gray-900 mb-4">Summary</h3>
-              <p className="text-sm text-gray-600 mb-5 leading-relaxed">{summary.description}</p>
-              <div className="space-y-3 text-sm">
-                <DataRow label="Completion Date" value={summary.completionDate} />
-                <DataRow label="Total square footage" value={summary.totalSquareFootage} />
-                <DataRow label="Total price estimated" value={summary.totalPriceEstimated} />
-                <DataRow label="Margin estimated" value={summary.marginEstimated} />
-                <DataRow label="Actual price" value={summary.actualPrice} />
-                <DataRow label="Actual Margin" value={summary.actualMargin} />
-                <div className="pt-1">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Variance:</span>
-                    <span className={cn(summary.priceVariance.startsWith("+") ? "text-green-600" : "text-red-500")}>
-                      Price {summary.priceVariance}
-                    </span>
-                  </div>
-                  <div className="flex justify-end">
-                    <span className={cn(summary.marginVariance.startsWith("+") ? "text-green-600" : "text-red-500")}>
-                      Margin {summary.marginVariance}
-                    </span>
+              {/* Summary */}
+              <div>
+                <h3 className="text-sm font-medium text-gray-900 mb-4">Summary</h3>
+                <p className="text-sm text-gray-600 mb-5 leading-relaxed">{summary.description}</p>
+                <div className="space-y-3 text-sm">
+                  <DataRow label="Completion Date" value={summary.completionDate} />
+                  <DataRow label="Total square footage" value={summary.totalSquareFootage} />
+                  <DataRow label="Total price estimated" value={summary.totalPriceEstimated} />
+                  <DataRow label="Margin estimated" value={summary.marginEstimated} />
+                  <DataRow label="Actual price" value={summary.actualPrice} />
+                  <DataRow label="Actual Margin" value={summary.actualMargin} />
+                  <div className="pt-1">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Variance:</span>
+                      <span className={cn(summary.priceVariance.startsWith("+") ? "text-green-600" : "text-red-500")}>
+                        Price {summary.priceVariance}
+                      </span>
+                    </div>
+                    <div className="flex justify-end">
+                      <span className={cn(summary.marginVariance.startsWith("+") ? "text-green-600" : "text-red-500")}>
+                        Margin {summary.marginVariance}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
+
+              {/* Estimations Card */}
+              <DataCard
+                title="Estimations"
+                source={estimations.source}
+                rows={[
+                  { label: "Date", value: estimations.date },
+                  { label: "Estimated price", value: estimations.estimatedPrice },
+                  { label: "Estimated cost", value: estimations.estimatedCost },
+                  { label: "Project Margin", value: estimations.projectMargin },
+                  { label: "Labor cost", value: estimations.laborCost },
+                  { label: "Equipment cost", value: estimations.equipmentCost },
+                  { label: "Bill of Materials", value: estimations.billOfMaterials },
+                  { label: "Price per Square Foot", value: estimations.pricePerSquareFoot },
+                ]}
+                onOpen={() => setIsPdfDialogOpen(true)}
+              />
+
+              {/* Actuals Card */}
+              <DataCard
+                title="Actuals"
+                source={actuals.source}
+                rows={[
+                  { label: "Date", value: actuals.date },
+                  { label: "Revenue", value: actuals.revenue, variance: actuals.revenueVariance },
+                  { label: "Total Cost", value: actuals.totalCost, variance: actuals.totalCostVariance },
+                  { label: "Gross Profit", value: actuals.grossProfit, variance: actuals.grossProfitVariance },
+                  { label: "Gross Margin", value: actuals.grossMargin, variance: actuals.grossMarginVariance },
+                ]}
+              />
             </div>
-
-            {/* Estimations Card */}
-            <DataCard
-              title="Estimations"
-              source={estimations.source}
-              rows={[
-                { label: "Date", value: estimations.date },
-                { label: "Estimated price", value: estimations.estimatedPrice },
-                { label: "Estimated cost", value: estimations.estimatedCost },
-                { label: "Project Margin", value: estimations.projectMargin },
-                { label: "Labor cost", value: estimations.laborCost },
-                { label: "Equipment cost", value: estimations.equipmentCost },
-                { label: "Bill of Materials", value: estimations.billOfMaterials },
-                { label: "Price per Square Foot", value: estimations.pricePerSquareFoot },
-              ]}
-            />
-
-            {/* Actuals Card */}
-            <DataCard
-              title="Actuals"
-              source={actuals.source}
-              rows={[
-                { label: "Date", value: actuals.date },
-                { label: "Revenue", value: actuals.revenue, variance: actuals.revenueVariance },
-                { label: "Total Cost", value: actuals.totalCost, variance: actuals.totalCostVariance },
-                { label: "Gross Profit", value: actuals.grossProfit, variance: actuals.grossProfitVariance },
-                { label: "Gross Margin", value: actuals.grossMargin, variance: actuals.grossMarginVariance },
-              ]}
-            />
           </div>
-        </div>
-      </td>
-    </tr>
+        </td>
+      </tr>
+
+      <Dialog open={isPdfDialogOpen} onOpenChange={setIsPdfDialogOpen}>
+        <DialogContent className="max-w-5xl h-[88vh] flex flex-col !p-0 !gap-0 overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>Pricing.pdf</DialogTitle>
+          </DialogHeader>
+          <iframe src="/Pricing.pdf" className="w-full flex-1 min-h-0" title="Estimation Document" />
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
@@ -433,9 +447,10 @@ interface DataCardProps {
   title: string
   source: string
   rows: DataCardRow[]
+  onOpen?: () => void
 }
 
-function DataCard({ title, source, rows }: DataCardProps) {
+function DataCard({ title, source, rows, onOpen }: DataCardProps) {
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4">
       <div className="flex items-center justify-between mb-4">
@@ -443,7 +458,7 @@ function DataCard({ title, source, rows }: DataCardProps) {
           <span className="text-sm font-medium text-gray-900">{title}:</span>
           <span className="text-sm text-gray-600">{source}</span>
         </div>
-        <Button variant="outline" size="sm" className="h-7 text-xs px-3">
+        <Button variant="outline" size="sm" className="h-7 text-xs px-3" onClick={onOpen}>
           Open
         </Button>
       </div>
