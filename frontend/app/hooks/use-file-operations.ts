@@ -7,6 +7,7 @@ import {
   uploadDocument,
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
@@ -17,6 +18,8 @@ import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
+  const { tabs, currentTab, setTabs } = useWorkspaceStore((state) => state)
+
   const queryClient = useQueryClient()
 
   const createFolder = async (name: string) => {
@@ -172,6 +175,10 @@ export function useFileOperations(path: string[], query: string = "") {
       })
 
       if (response.ok) {
+        // remove all the tabs that have documentIds that need to be deleted.
+        // This helps in clearing up deleted files from active workspace view.
+        const updatedTabs = tabs.filter((tab) => !(tab.documentId && documentIds.includes(tab.documentId)))
+        setTabs(updatedTabs)
         queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
           files.filter((file) => !documentIds.includes(file.documentId)),
         )
