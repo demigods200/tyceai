@@ -19,9 +19,9 @@ import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
-  const { closeTab } = useWorkspace()
+  const { switchTab } = useWorkspace()
 
-  const { tabs } = useWorkspaceStore((state) => state)
+  const { tabs, setTabs, currentTab, setCurrentTab } = useWorkspaceStore((state) => state)
 
   const queryClient = useQueryClient()
 
@@ -180,8 +180,17 @@ export function useFileOperations(path: string[], query: string = "") {
       if (response.ok) {
         // remove/close all the tabs that have documentIds that need to be deleted.
         // This helps in clearing up deleted files from active workspace view.
-        tabs.filter((tab) => tab.documentId && documentIds.includes(tab.documentId)).map((tab) => closeTab(tab))
+        const updatedTabs = tabs.filter((tab) => !(tab.documentId && documentIds.includes(tab.documentId)))
+        setTabs(updatedTabs)
 
+        // Handle current tab switching if the current tab is being closed
+        if (currentTab?.documentId && documentIds.includes(currentTab.documentId)) {
+          if (updatedTabs.length > 0) {
+            switchTab(updatedTabs[0])
+          } else {
+            setCurrentTab(undefined)
+          }
+        }
         queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
           files.filter((file) => !documentIds.includes(file.documentId)),
         )
