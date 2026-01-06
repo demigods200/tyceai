@@ -17,11 +17,11 @@ export function usePdfPageFlash(
   const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
   const hasFlashedRef = useRef<number | null>(null)
 
-  const getScrollCapability = useCallback(() => {
+  const getScrollCapability = () => {
     return registry?.getPlugin("scroll")?.provides?.() as ScrollCapability | undefined
-  }, [registry])
+  }
 
-  const clearChunkParam = useCallback(() => {
+  const clearChunkParam = () => {
     setSearchParams(
       (prev) => {
         prev.delete("chunk")
@@ -29,9 +29,9 @@ export function usePdfPageFlash(
       },
       { replace: true },
     )
-  }, [setSearchParams])
+  }
 
-  const clearFlash = useCallback(() => {
+  const clearFlash = () => {
     if (flashAnimationRef.current) {
       cancelAnimationFrame(flashAnimationRef.current)
       flashAnimationRef.current = null
@@ -41,79 +41,81 @@ export function usePdfPageFlash(
       annotationCapabilityRef.current.deleteAnnotation(pageIndex, id)
       flashAnnotationRef.current = null
     }
-  }, [])
+  }
 
-  const flashPage = useCallback(
-    (pageNumber: number) => {
-      const annotationCapability = annotationCapabilityRef.current
-      const scrollCapability = getScrollCapability()
+  const flashPage = (pageNumber: number) => {
+    const annotationCapability = annotationCapabilityRef.current
+    const scrollCapability = getScrollCapability()
 
-      if (!annotationCapability || !scrollCapability) return
+    if (!annotationCapability || !scrollCapability) return
 
-      clearFlash()
+    clearFlash()
 
-      const layout = scrollCapability.getLayout()
-      let pageLayout: { width: number; height: number } | undefined
-      for (const item of layout.virtualItems) {
-        const found = item.pageLayouts.find((pl) => pl.pageNumber === pageNumber)
-        if (found) {
-          pageLayout = found
-          break
-        }
+    const layout = scrollCapability.getLayout()
+    let pageLayout: { width: number; height: number } | undefined
+    for (const item of layout.virtualItems) {
+      const found = item.pageLayouts.find((pl) => pl.pageNumber === pageNumber)
+      if (found) {
+        pageLayout = found
+        break
       }
-      if (!pageLayout) return
+    }
+    if (!pageLayout) return
 
-      const pageIndex = pageNumber - 1
-      const annotationId = `flash-${Date.now()}`
+    const pageIndex = pageNumber - 1
+    const annotationId = `flash-${Date.now()}`
 
-      annotationCapability.createAnnotation(pageIndex, {
-        type: PdfAnnotationSubtype.SQUARE,
-        id: annotationId,
-        pageIndex: pageIndex,
-        rect: {
-          origin: { x: 0, y: 0 },
-          size: { width: pageLayout.width, height: pageLayout.height },
-        },
-        color: FLASH_COLOR,
-        opacity: 0,
-        strokeWidth: 0,
-        strokeColor: "transparent",
-        strokeStyle: PdfAnnotationBorderStyle.SOLID,
-        flags: [],
-      })
+    annotationCapability.createAnnotation(pageIndex, {
+      type: PdfAnnotationSubtype.SQUARE,
+      id: annotationId,
+      pageIndex: pageIndex,
+      rect: {
+        origin: { x: 0, y: 0 },
+        size: { width: pageLayout.width, height: pageLayout.height },
+      },
+      color: FLASH_COLOR,
+      opacity: 0,
+      strokeWidth: 0,
+      strokeColor: "transparent",
+      strokeStyle: PdfAnnotationBorderStyle.SOLID,
+      flags: [],
+    })
 
-      flashAnnotationRef.current = { pageIndex, id: annotationId }
+    flashAnnotationRef.current = { pageIndex, id: annotationId }
 
-      const startTime = performance.now()
+    const startTime = performance.now()
 
-      const animate = (currentTime: number) => {
-        const elapsed = currentTime - startTime
-        const progress = Math.min(elapsed / FLASH_DURATION_MS, 1)
+    const animate = (currentTime: number) => {
+      const elapsed = currentTime - startTime
+      const progress = Math.min(elapsed / FLASH_DURATION_MS, 1)
 
-        if (progress < 1 && flashAnnotationRef.current) {
-          const currentOpacity =
-            progress < 0.25
-              ? FLASH_OPACITY_PEAK * (progress / 0.25)
-              : FLASH_OPACITY_PEAK * (1 - (progress - 0.25) / 0.75)
+      if (progress < 1 && flashAnnotationRef.current) {
+        const currentOpacity =
+          progress < 0.25 ? FLASH_OPACITY_PEAK * (progress / 0.25) : FLASH_OPACITY_PEAK * (1 - (progress - 0.25) / 0.75)
 
-          annotationCapability.updateAnnotation(pageIndex, annotationId, {
-            opacity: currentOpacity,
-          })
+        annotationCapability.updateAnnotation(pageIndex, annotationId, {
+          opacity: currentOpacity,
+        })
 
-          flashAnimationRef.current = requestAnimationFrame(animate)
-        } else {
-          clearFlash()
-        }
+        flashAnimationRef.current = requestAnimationFrame(animate)
+      } else {
+        clearFlash()
       }
+    }
 
-      flashAnimationRef.current = requestAnimationFrame(animate)
-    },
-    [clearFlash, getScrollCapability],
-  )
+    flashAnimationRef.current = requestAnimationFrame(animate)
+  }
 
   useEffect(() => {
     return () => clearFlash()
-  }, [clearFlash])
+  }, [])
+
+  // Reset hasFlashedRef when chunk is cleared so same page can be flashed again
+  useEffect(() => {
+    if (chunk === null) {
+      hasFlashedRef.current = null
+    }
+  }, [chunk])
 
   // Navigate and flash when chunk changes
   useEffect(() => {
@@ -150,7 +152,7 @@ export function usePdfPageFlash(
       clearTimeout(fallbackTimeout)
       unsubscribe?.()
     }
-  }, [chunk, flashPage, clearChunkParam, registry, getScrollCapability])
+  }, [chunk, registry])
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
   const initializeFlash = useCallback(
@@ -175,7 +177,7 @@ export function usePdfPageFlash(
         })
       }
     },
-    [chunk, flashPage, clearChunkParam],
+    [chunk],
   )
 
   return { initializeFlash }
