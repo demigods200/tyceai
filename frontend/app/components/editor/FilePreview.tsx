@@ -11,10 +11,10 @@ export default function FilePreview() {
   const registryRef = useRef<PluginRegistry | null>(null)
   useRename()
 
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
 
-  const { initializeFlash } = usePdfPageFlash(registryRef.current, chunk)
+  const { initializeFlash } = usePdfPageFlash(registryRef.current, chunk, setSearchParams)
 
   const handlePdfReady = (registry: PluginRegistry) => {
     registryRef.current = registry

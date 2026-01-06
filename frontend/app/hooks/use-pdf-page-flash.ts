@@ -1,23 +1,35 @@
 import { useCallback, useEffect, useRef } from "react"
-import { useWorkspaceStore } from "@/stores/workspace-store"
 import { PdfAnnotationBorderStyle, PdfAnnotationSubtype } from "@embedpdf/models"
 import type { AnnotationCapability, PluginRegistry, ScrollCapability } from "@embedpdf/react-pdf-viewer"
+import type { SetURLSearchParams } from "react-router"
 
 const FLASH_DURATION_MS = 750
 const FLASH_COLOR = "#64B5F6" // Blue
 const FLASH_OPACITY_PEAK = 0.5
 
-export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number | null) {
-  const targetChunk = useWorkspaceStore((store) => store.targetChunk)
-  const setTargetChunk = useWorkspaceStore((store) => store.setTargetChunk)
-
+export function usePdfPageFlash(
+  registry: PluginRegistry | null,
+  chunk: number | null,
+  setSearchParams: SetURLSearchParams,
+) {
   const annotationCapabilityRef = useRef<AnnotationCapability | null>(null)
   const flashAnimationRef = useRef<number | null>(null)
   const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
+  const hasFlashedRef = useRef<number | null>(null)
 
   const getScrollCapability = useCallback(() => {
     return registry?.getPlugin("scroll")?.provides?.() as ScrollCapability | undefined
   }, [registry])
+
+  const clearChunkParam = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        prev.delete("chunk")
+        return prev
+      },
+      { replace: true },
+    )
+  }, [setSearchParams])
 
   const clearFlash = useCallback(() => {
     if (flashAnimationRef.current) {
@@ -79,7 +91,6 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
         const progress = Math.min(elapsed / FLASH_DURATION_MS, 1)
 
         if (progress < 1 && flashAnnotationRef.current) {
-          // Flash opacity starts goes from 0 to PEAK in the first 25% of the animation and then goes from PEAK to 0 in the last 75% of the animation
           const currentOpacity =
             progress < 0.25
               ? FLASH_OPACITY_PEAK * (progress / 0.25)
@@ -104,9 +115,9 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     return () => clearFlash()
   }, [clearFlash])
 
-  // Navigate and flash when targetChunk changes
+  // Navigate and flash when chunk changes
   useEffect(() => {
-    if (targetChunk === null || !registry) return
+    if (chunk === null || !registry || hasFlashedRef.current === chunk) return
 
     const scrollCapability = getScrollCapability()
     if (!scrollCapability?.scrollToPage) return
@@ -115,22 +126,23 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     const doFlash = () => {
       if (handled) return
       handled = true
-      flashPage(targetChunk)
-      setTargetChunk(null)
+      hasFlashedRef.current = chunk
+      flashPage(chunk)
+      clearChunkParam()
     }
 
     // If already on target page, flash immediately
     const currentPage = scrollCapability.getLayout?.()?.virtualItems?.[0]?.pageLayouts?.[0]?.pageNumber
-    if (currentPage === targetChunk) {
+    if (currentPage === chunk) {
       doFlash()
       return
     }
 
     const unsubscribe = scrollCapability.onPageChange?.(({ pageNumber }) => {
-      if (pageNumber === targetChunk) doFlash()
+      if (pageNumber === chunk) doFlash()
     })
 
-    scrollCapability.scrollToPage({ pageNumber: targetChunk, behavior: "smooth" })
+    scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth" })
 
     const fallbackTimeout = setTimeout(doFlash, 5000)
 
@@ -138,7 +150,7 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
       clearTimeout(fallbackTimeout)
       unsubscribe?.()
     }
-  }, [targetChunk, flashPage, setTargetChunk, registry, getScrollCapability])
+  }, [chunk, flashPage, clearChunkParam, registry, getScrollCapability])
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
   const initializeFlash = useCallback(
@@ -151,23 +163,19 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
 
       if (scrollCapability?.onLayoutReady) {
         scrollCapability.onLayoutReady(({ isInitial }) => {
-          const { targetChunk: storeTargetChunk, setTargetChunk: storeSetTargetChunk } = useWorkspaceStore.getState()
-          const targetPage = storeTargetChunk ?? chunk
-
-          if (isInitial && targetPage !== null) {
+          if (isInitial && chunk !== null && hasFlashedRef.current !== chunk) {
             scrollCapability.scrollToPage({
-              pageNumber: targetPage,
+              pageNumber: chunk,
               behavior: "instant",
             })
-            flashPage(targetPage)
-            if (storeTargetChunk !== null) {
-              storeSetTargetChunk(null)
-            }
+            hasFlashedRef.current = chunk
+            flashPage(chunk)
+            clearChunkParam()
           }
         })
       }
     },
-    [chunk, flashPage],
+    [chunk, flashPage, clearChunkParam],
   )
 
   return { initializeFlash }

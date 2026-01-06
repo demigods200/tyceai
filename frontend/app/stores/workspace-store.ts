@@ -16,7 +16,6 @@ export type WorkspaceState = {
   currentChatId: string | null
   currentMode: WorkspaceMode
   autoApply: boolean
-  targetChunk: number | null
 }
 
 export type WorkspaceActions = {
@@ -26,7 +25,6 @@ export type WorkspaceActions = {
   setCurrentChatId: (chatId: string | null) => void
   setCurrentMode: (mode: WorkspaceMode) => void
   setAutoApply: (autoApply: boolean) => void
-  setTargetChunk: (chunk: number | null) => void
 }
 
 export type WorkspaceStore = WorkspaceState & WorkspaceActions
@@ -37,7 +35,6 @@ const defaultState: WorkspaceState = {
   currentChatId: null,
   currentMode: null,
   autoApply: typeof window !== "undefined" ? localStorage.getItem("autoApply") !== "false" : true,
-  targetChunk: null,
 }
 
 export const useWorkspaceStore = create<WorkspaceStore>((set) => ({
@@ -74,5 +71,4 @@ export const useWorkspaceStore = create<WorkspaceStore>((set) => ({
     }
     return set(() => ({ autoApply }))
   },
-  setTargetChunk: (chunk: number | null) => set(() => ({ targetChunk: chunk })),
 }))
