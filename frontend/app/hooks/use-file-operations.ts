@@ -1,4 +1,3 @@
-import useWorkspace from "@/hooks/use-workspace"
 import {
   createKnowledgeBaseFolder,
   createKnowledgeBaseFolderTree,
@@ -19,7 +18,6 @@ import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
-  const { switchTab } = useWorkspace()
 
   const { tabs, setTabs, currentTab, setCurrentTab } = useWorkspaceStore((state) => state)
 
@@ -186,7 +184,7 @@ export function useFileOperations(path: string[], query: string = "") {
         // Handle current tab switching if the current tab is being closed
         if (currentTab?.documentId && documentIds.includes(currentTab.documentId)) {
           if (updatedTabs.length > 0) {
-            switchTab(updatedTabs[0])
+            setCurrentTab(updatedTabs[0])
           } else {
             setCurrentTab(undefined)
           }
