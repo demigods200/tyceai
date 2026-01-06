@@ -52,6 +52,7 @@ export default function Sidebar() {
   const { getWorkspaceUrl } = useWorkspace()
   const location = useLocation()
   const isTendersEnabled = localStorage.getItem("tenders_feature_flag") === "true"
+  const isTabularReviewEnabled = localStorage.getItem("tabular_review_feature_flag") === "true"
 
   const { data: allChats = [], isLoading: isLoadingChats } = useQuery<ChatListItem[]>({
     queryKey: ["chat", "list", { limit: 100, sortBy: "created_at", order: "desc" }],
@@ -216,6 +217,20 @@ export default function Sidebar() {
                 Documents
               </SidebarMenuButton>
             </SidebarMenuItem>
+
+            {isTabularReviewEnabled && (
+              <SidebarMenuItem id="tabular-review-sidebar-item">
+                <SidebarMenuButton
+                  className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
+                  isActive={location.pathname === "/tabular-review"}
+                  asChild>
+                  <Link to="/tabular-review">
+                    <img src="/tabular-review.svg" alt="Tabular Review" className="size-[26px]" />
+                    Tabular Review
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
 
             {isTendersEnabled && (
               <SidebarMenuItem id="tenders-sidebar-item">

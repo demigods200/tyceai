@@ -108,7 +108,7 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
               </a>
             )
             const tooltipText =
-              decodedName && (chunkIndex !== null && Number.isInteger(chunkIndex))
+              decodedName && chunkIndex !== null && Number.isInteger(chunkIndex)
                 ? `${decodedName} (Page ${chunkIndex + 1})`
                 : decodedName
                   ? decodedName
