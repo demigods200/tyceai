@@ -3,7 +3,7 @@ import useUser from "@/hooks/use-user"
 import useWorkspace from "@/hooks/use-workspace"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
-import { IconFile, IconFolder, IconList, IconPlus, IconTable } from "@tabler/icons-react"
+import { IconFile, IconFolder, IconList, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
@@ -239,7 +239,7 @@ export default function Sidebar() {
                   isActive={location.pathname === "/tabular-review"}
                   asChild>
                   <Link to="/tabular-review">
-                    <IconTable color="black" />
+                    <img src="/tabular-review.svg" alt="Tabular Review" className="size-[26px]" />
                     Tabular Review
                   </Link>
                 </SidebarMenuButton>

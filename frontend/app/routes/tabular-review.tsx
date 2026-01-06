@@ -2,14 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { EditMessageProvider } from "@/contexts/edit-message-context"
 import { useChat } from "@/hooks/use-chat"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import {
-  IconBaselineDensitySmall,
-  IconChevronRight,
-  IconPaperclip,
-  IconPlus,
-  IconTable,
-  IconX,
-} from "@tabler/icons-react"
+import { IconBaselineDensitySmall, IconChevronRight, IconPaperclip, IconPlus, IconX } from "@tabler/icons-react"
 import clsx from "clsx"
 import type { ImperativePanelGroupHandle } from "react-resizable-panels"
 import { useLocation, useNavigate } from "react-router"
@@ -84,7 +77,7 @@ export default function TabularReview(_props: Route.ComponentProps) {
                 <span className="font-normal">Add Columns</span>
               </Button>
               <Button variant="outline" size="sm" className="h-8 gap-1">
-                <IconTable className="size-4" />
+                <img src="/tabular-review.svg" alt="Open" className="size-4" />
                 <span className="font-normal">Open</span>
               </Button>
               <Button variant="outline" size="sm" className="h-8 gap-1">
