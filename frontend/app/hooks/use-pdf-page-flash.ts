@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useRef } from "react"
 import { PdfAnnotationBorderStyle, PdfAnnotationSubtype } from "@embedpdf/models"
 import type { AnnotationCapability, PluginRegistry, ScrollCapability } from "@embedpdf/react-pdf-viewer"
-import type { SetURLSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 
 const FLASH_DURATION_MS = 750
 const FLASH_COLOR = "#64B5F6" // Blue
 const FLASH_OPACITY_PEAK = 0.5
 
-export function usePdfPageFlash(
-  registry: PluginRegistry | null,
-  chunk: number | null,
-  setSearchParams: SetURLSearchParams,
-) {
+export function usePdfPageFlash(registry: PluginRegistry | null) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
+
   const annotationCapabilityRef = useRef<AnnotationCapability | null>(null)
   const flashAnimationRef = useRef<number | null>(null)
   const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
@@ -146,7 +145,7 @@ export function usePdfPageFlash(
 
     scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth" })
 
-    const fallbackTimeout = setTimeout(doFlash, 5000)
+    const fallbackTimeout = setTimeout(doFlash, 1500)
 
     return () => {
       clearTimeout(fallbackTimeout)

@@ -4,17 +4,13 @@ import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import { PDFViewer, type PluginRegistry } from "@embedpdf/react-pdf-viewer"
 import { IconCircleX } from "@tabler/icons-react"
-import { useSearchParams } from "react-router"
 
 export default function FilePreview() {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
   const registryRef = useRef<PluginRegistry | null>(null)
   useRename()
 
-  const [searchParams, setSearchParams] = useSearchParams()
-  const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
-
-  const { initializeFlash } = usePdfPageFlash(registryRef.current, chunk, setSearchParams)
+  const { initializeFlash } = usePdfPageFlash(registryRef.current)
 
   const handlePdfReady = (registry: PluginRegistry) => {
     registryRef.current = registry
