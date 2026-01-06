@@ -416,15 +416,16 @@ class IngestionService:
             return extracted_chunks
 
         except Exception as e:
-            logger.error(f"Batch extraction failed for {batch_size} pages: {e}. ")
+            page_numbers = [page_num for _, page_num in images_with_pages]
+            logger.error(f"Batch extraction failed for pages {page_numbers}: {e}")
 
-            logger.info(f"Falling back to individual page processing for {batch_size} pages")
-            return await asyncio.gather(
-                *[
-                    self._extract_markdown_from_image(image_bytes, page_num, total_pages)
-                    for image_bytes, page_num in images_with_pages
-                ]
-            )
+            logger.info(f"Falling back to individual page processing for pages {page_numbers}")
+            # Process sequentially to avoid overwhelming the API with concurrent requests
+            fallback_results: list[ExtractedChunk] = []
+            for image_bytes, page_num in images_with_pages:
+                result = await self._extract_markdown_from_image(image_bytes, page_num, total_pages)
+                fallback_results.append(result)
+            return fallback_results
 
     async def _extract_markdown_from_image(
         self,
@@ -450,7 +451,7 @@ class IngestionService:
             output_retries=3,
         )
         instructions_text = dedent(
-            """
+            f"""
             You are an expert OCR and document parser.
 
             {MARKDOWN_EXTRACTION_RULES}
