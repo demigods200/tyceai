@@ -1,3 +1,4 @@
+import useWorkspace from "@/hooks/use-workspace"
 import {
   createKnowledgeBaseFolder,
   createKnowledgeBaseFolderTree,
@@ -18,7 +19,9 @@ import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
-  const { tabs, setCurrentTab, currentTab, setTabs } = useWorkspaceStore((state) => state)
+  const { closeTab } = useWorkspace()
+
+  const { tabs } = useWorkspaceStore((state) => state)
 
   const queryClient = useQueryClient()
 
@@ -175,14 +178,10 @@ export function useFileOperations(path: string[], query: string = "") {
       })
 
       if (response.ok) {
-        // remove all the tabs that have documentIds that need to be deleted.
+        // remove/close all the tabs that have documentIds that need to be deleted.
         // This helps in clearing up deleted files from active workspace view.
-        const updatedTabs = tabs.filter((tab) => !(tab.documentId && documentIds.includes(tab.documentId)))
-        setTabs(updatedTabs)
-        // Can set to an adjacent tab too later
-        if (currentTab?.documentId && documentIds.includes(currentTab?.documentId)) {
-          setCurrentTab(undefined)
-        }
+        tabs.filter((tab) => tab.documentId && documentIds.includes(tab.documentId)).map((tab) => closeTab(tab))
+
         queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
           files.filter((file) => !documentIds.includes(file.documentId)),
         )
