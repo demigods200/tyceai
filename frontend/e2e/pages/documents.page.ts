@@ -39,7 +39,7 @@ export class DocumentsPage {
     this.fileItems = this.page.locator('[role="listitem"][aria-description]')
     this.searchInput = this.page.getByTestId("search-input")
     this.searchButton = this.page.getByTestId("search-button")
-    this.ingestionSpinner = this.page.getByTestId("spinner-ingestion").or(this.page.locator('.animate-spin'))
+    this.ingestionSpinner = this.page.getByTestId("spinner-ingestion").or(this.page.locator(".animate-spin"))
     this.ingestionRetryButton = this.page.getByTestId("retry-ingestion")
   }
 
@@ -235,7 +235,9 @@ export class DocumentsPage {
   }
 
   async waitForSpecificDocument(documentName: string) {
-    await this.page.locator(`[role="listitem"][aria-description*="${documentName}"]`).waitFor({ state: "visible", timeout: 10000 })
+    await this.page
+      .locator(`[role="listitem"][aria-description*="${documentName}"]`)
+      .waitFor({ state: "visible", timeout: 10000 })
   }
 
   async getFileNames() {

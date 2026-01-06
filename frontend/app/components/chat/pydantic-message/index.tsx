@@ -1,7 +1,6 @@
 import { memo } from "react"
 
-import { Shimmer } from "@/components/ui/shimmer";
-
+import { Shimmer } from "@/components/ui/shimmer"
 import { cn } from "@/lib/utils"
 import Markdown from "../chat-markdown"
 import ErrorPart from "./error-part"
@@ -71,7 +70,11 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
                 return <ThinkingPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
             }
           })}
-      {isLoading && isLast && (<div className='px-4'><Shimmer>Thinking...</Shimmer></div>)}
+      {isLoading && isLast && (
+        <div className="px-4">
+          <Shimmer>Thinking...</Shimmer>
+        </div>
+      )}
     </div>
   )
 }
