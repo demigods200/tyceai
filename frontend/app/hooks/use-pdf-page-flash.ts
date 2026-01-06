@@ -5,7 +5,7 @@ import type { AnnotationCapability, PluginRegistry, ScrollCapability } from "@em
 
 const FLASH_DURATION_MS = 750
 const FLASH_COLOR = "#64B5F6" // Blue
-const FLASH_OPACITY_START = 0.5
+const FLASH_OPACITY_PEAK = 0.5
 
 export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number | null) {
   const targetChunk = useWorkspaceStore((store) => store.targetChunk)
@@ -19,7 +19,6 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     return registry?.getPlugin("scroll")?.provides?.() as ScrollCapability | undefined
   }, [registry])
 
-  // Clear any existing flash annotation
   const clearFlash = useCallback(() => {
     if (flashAnimationRef.current) {
       cancelAnimationFrame(flashAnimationRef.current)
@@ -32,7 +31,6 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     }
   }, [])
 
-  // Create a flash effect on the specified page with fade-out animation
   const flashPage = useCallback(
     (pageNumber: number) => {
       const annotationCapability = annotationCapabilityRef.current
@@ -81,10 +79,11 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
         const progress = Math.min(elapsed / FLASH_DURATION_MS, 1)
 
         if (progress < 1 && flashAnnotationRef.current) {
+          // Flash opacity starts goes from 0 to PEAK in the first 25% of the animation and then goes from PEAK to 0 in the last 75% of the animation
           const currentOpacity =
             progress < 0.25
-              ? FLASH_OPACITY_START * (progress / 0.25)
-              : FLASH_OPACITY_START * (1 - (progress - 0.25) / 0.75)
+              ? FLASH_OPACITY_PEAK * (progress / 0.25)
+              : FLASH_OPACITY_PEAK * (1 - (progress - 0.25) / 0.75)
 
           annotationCapability.updateAnnotation(pageIndex, annotationId, {
             opacity: currentOpacity,
@@ -101,7 +100,6 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     [clearFlash, getScrollCapability],
   )
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => clearFlash()
   }, [clearFlash])
@@ -113,47 +111,31 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     const scrollCapability = getScrollCapability()
     if (!scrollCapability?.scrollToPage) return
 
-    let settleTimeout: ReturnType<typeof setTimeout> | null = null
-    let fallbackTimeout: ReturnType<typeof setTimeout> | null = null
-    let unsubscribe: (() => void) | null = null
-
-    const triggerFlash = () => {
-      settleTimeout = setTimeout(() => {
-        flashPage(targetChunk)
-        setTargetChunk(null)
-        unsubscribe?.()
-        if (fallbackTimeout) clearTimeout(fallbackTimeout)
-      }, 0)
-    }
-
-    const currentPage = scrollCapability.getLayout?.()?.virtualItems?.[0]?.pageLayouts?.[0]?.pageNumber
-    if (currentPage === targetChunk) {
+    let handled = false
+    const doFlash = () => {
+      if (handled) return
+      handled = true
       flashPage(targetChunk)
       setTargetChunk(null)
+    }
+
+    // If already on target page, flash immediately
+    const currentPage = scrollCapability.getLayout?.()?.virtualItems?.[0]?.pageLayouts?.[0]?.pageNumber
+    if (currentPage === targetChunk) {
+      doFlash()
       return
     }
 
-    unsubscribe =
-      scrollCapability.onPageChange?.(({ pageNumber }) => {
-        if (pageNumber === targetChunk) {
-          triggerFlash()
-        }
-      }) ?? null
-
-    scrollCapability.scrollToPage({
-      pageNumber: targetChunk,
-      behavior: "smooth",
+    const unsubscribe = scrollCapability.onPageChange?.(({ pageNumber }) => {
+      if (pageNumber === targetChunk) doFlash()
     })
 
-    fallbackTimeout = setTimeout(() => {
-      flashPage(targetChunk)
-      setTargetChunk(null)
-      unsubscribe?.()
-    }, 5000)
+    scrollCapability.scrollToPage({ pageNumber: targetChunk, behavior: "smooth" })
+
+    const fallbackTimeout = setTimeout(doFlash, 5000)
 
     return () => {
-      if (settleTimeout) clearTimeout(settleTimeout)
-      if (fallbackTimeout) clearTimeout(fallbackTimeout)
+      clearTimeout(fallbackTimeout)
       unsubscribe?.()
     }
   }, [targetChunk, flashPage, setTargetChunk, registry, getScrollCapability])
