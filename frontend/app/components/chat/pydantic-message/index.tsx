@@ -1,6 +1,6 @@
 import { memo } from "react"
 
-import TyceIcon from "@/components/icons/tyce-icon"
+import { Shimmer } from "@/components/ui/shimmer"
 import { cn } from "@/lib/utils"
 import Markdown from "../chat-markdown"
 import ErrorPart from "./error-part"
@@ -71,7 +71,9 @@ function PydanticMessage({ isLast, isLoading, ...props }: Props) {
             }
           })}
       {isLoading && isLast && (
-        <TyceIcon className="size-5 fill-white bg-primary p-1 rounded-full my-4 mt-3.5 mx-5.5 animate-pulse" />
+        <div className="px-4">
+          <Shimmer>Thinking...</Shimmer>
+        </div>
       )}
     </div>
   )

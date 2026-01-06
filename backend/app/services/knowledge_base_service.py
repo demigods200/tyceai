@@ -27,7 +27,6 @@ from app.models.knowledge_base_document import (
     KnowledgeBaseDocumentResponse,
     ListDocumentsSortBy,
     OrderDirection,
-    SearchKnowledgeBaseRequest,
     SearchKnowledgeBaseResponse,
 )
 from app.models.s3 import Document, S3Folder
@@ -657,11 +656,10 @@ class KnowledgeBaseService:
                 docs_map[doc_id]["max_score"] = ranked.relevance_score
 
             # Use HTML content for Tyce documents, otherwise markdown
-            chunk_content = chunk.html_content if chunk.html_content else chunk.content
-            if chunk_content:
+            if chunk.content:
                 formatted_chunk = (
                     f"<chunk_index>{chunk.chunk_index}</chunk_index>\n"
-                    f"<chunk_content>\n{chunk_content}\n</chunk_content>"
+                    f"<chunk_content>\n{chunk.content}\n</chunk_content>"
                 )
                 docs_map[doc_id]["chunks"].append((ranked.relevance_score, formatted_chunk))
 

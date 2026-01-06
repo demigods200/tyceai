@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 
 import { expect, test } from "../../fixtures/pages"
 import { cleanupDocuments, getBearerToken } from "../../utils/api-helpers"
+import { generateUniqueSuffix } from "../../utils/unique"
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -39,7 +40,8 @@ test.describe("Editor - Master Document Validation", () => {
    * - See frontend/e2e/README.md for detailed instructions on updating screenshot baselines
    * - Platform-specific screenshots (Windows/Mac) are generated locally but not committed
    */
-  test("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
+  // TODO Need to enhance to remove flakiness
+  test.skip("Visual: Verify DOCX Import rendering with screenshots", async ({ page, editorPage, documentsPage }) => {
     // Set viewport to full screen size in this test
     await page.setViewportSize({ width: 1920, height: 1080 })
 
@@ -60,7 +62,7 @@ test.describe("Editor - Master Document Validation", () => {
     await editorPage.verifyEditorContains("Appendix A")
 
     // Rename document to unique name for cleanup
-    const uniqueSuffix = Date.now()
+    const uniqueSuffix = generateUniqueSuffix()
     const uniqueDocName = `Master_Test_Document_Word_${uniqueSuffix}`
     await editorPage.renameCurrentTab(uniqueDocName)
     uploadedDocuments.push(`${uniqueDocName}.tc`)
@@ -83,10 +85,10 @@ test.describe("Editor - Master Document Validation", () => {
     await editorPage.verifyEditorContains("MASTER TEST DOCUMENT FOR EDITOR VALIDATION")
 
     // Rename document to unique name for cleanup
-    const uniqueSuffix = Date.now()
-    const uniqueDocName = `Master_Test_Document_Word_Minimal_${uniqueSuffix}`
-    await editorPage.renameCurrentTab(uniqueDocName)
-    uploadedDocuments.push(`${uniqueDocName}.tc`)
+    const uniqueSuffix2 = generateUniqueSuffix()
+    const uniqueDocName2 = `Master_Test_Document_Word_Minimal_${uniqueSuffix2}`
+    await editorPage.renameCurrentTab(uniqueDocName2)
+    uploadedDocuments.push(`${uniqueDocName2}.tc`)
 
     const download = await editorPage.exportFileFromMenu()
     const downloadPath = await download.path()

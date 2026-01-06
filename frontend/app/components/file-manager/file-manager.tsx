@@ -139,6 +139,7 @@ export default function FileManager() {
             <Form method="get">
               {isSearching && (
                 <Input
+                  data-testid="search-input"
                   name="q"
                   defaultValue={query ?? ""}
                   onBlur={(e) => {
@@ -159,6 +160,7 @@ export default function FileManager() {
                 />
               )}
               <Button
+                data-testid="search-button"
                 variant={isSearching ? "ghost" : "outline"}
                 className={cn(
                   "absolute top-1/2 -translate-y-1/2 [&>svg]:size-5 p-2",

@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
+import { INGESTION_DEFAULT_TIMEOUT, UPLOAD_DEFAULT_TIMEOUT } from "e2e/utils/enums"
 
+import { generateUniqueSuffix } from "../utils/unique"
 import { Sidebar } from "./components/sidebar.component"
 
 export class DocumentsPage {
@@ -8,7 +10,18 @@ export class DocumentsPage {
   readonly uploadFileInput: Locator
   readonly uploadFolderInput: Locator
   readonly uploadedProgressBar: Locator
+  readonly newButton: Locator
+  readonly newNameInput: Locator
+  readonly newFolderButton: Locator
+  readonly newDocumentButton: Locator
+  readonly createButton: Locator
   readonly sidebar: Sidebar
+  readonly fileListItems: Locator
+  readonly fileItems: Locator
+  readonly searchInput: Locator
+  readonly searchButton: Locator
+  readonly ingestionSpinner: Locator
+  readonly ingestionRetryButton: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -16,7 +29,18 @@ export class DocumentsPage {
     this.uploadFileInput = this.page.getByTestId("upload-file")
     this.uploadFolderInput = this.page.getByTestId("upload-folder")
     this.uploadedProgressBar = this.page.locator("text=/Uploaded \\d+ items?/")
+    this.newButton = this.page.getByTestId("new-file-button")
+    this.newNameInput = this.page.locator('input[id="name"]')
+    this.newFolderButton = this.page.getByRole("button", { name: "New Folder" })
+    this.newDocumentButton = this.page.getByRole("button", { name: "New Document" })
+    this.createButton = this.page.getByRole("button", { name: "Create" })
     this.sidebar = new Sidebar(page)
+    this.fileListItems = this.page.locator('[role="listitem"]')
+    this.fileItems = this.page.locator('[role="listitem"][aria-description]')
+    this.searchInput = this.page.getByTestId("search-input")
+    this.searchButton = this.page.getByTestId("search-button")
+    this.ingestionSpinner = this.page.getByTestId("spinner-ingestion").or(this.page.locator(".animate-spin"))
+    this.ingestionRetryButton = this.page.getByTestId("retry-ingestion")
   }
 
   async navigate() {
@@ -52,7 +76,7 @@ export class DocumentsPage {
   }
 
   async renameFileWithUniqueSuffix(fileName: string): Promise<string> {
-    const uniqueSuffix = Math.floor(Math.random() * 1000000)
+    const uniqueSuffix = generateUniqueSuffix()
     const baseName = fileName.replace(/\.tc$/, "")
     const uniqueName = `${baseName}_${uniqueSuffix}.tc`
 
@@ -81,10 +105,61 @@ export class DocumentsPage {
     await this.uploadFolderInput.setInputFiles(folderPath)
   }
 
-  async verifyUploadProgressCompleted(itemsCount: number) {
+  async verifyUploadProgressCompleted(itemsCount: number, timeout: number = UPLOAD_DEFAULT_TIMEOUT) {
     await expect(this.uploadedProgressBar).toBeVisible()
     const uploadText = `Uploaded ${itemsCount} item${itemsCount > 1 ? "s" : ""}`
-    await expect(this.page.getByText(new RegExp(uploadText))).toBeVisible()
+    await expect(this.page.getByText(new RegExp(uploadText))).toBeVisible({ timeout })
+  }
+
+  async verifyIngestionProgressCompleted(timeout: number = INGESTION_DEFAULT_TIMEOUT) {
+    await expect(this.ingestionSpinner).toBeVisible()
+    await expect(this.ingestionSpinner).not.toBeVisible({ timeout })
+    await expect(this.ingestionRetryButton).not.toBeVisible()
+  }
+
+  async verifyIngestionProgressCompletedInFolder(testFolderName: string, timeoutForIngestion: number) {
+    // Navigate into the folder
+    await this.chooseDocument(testFolderName)
+    await this.waitDocumentsLoaded()
+
+    // Process all items in the current folder
+    await this._verifyIngestionInCurrentFolder(timeoutForIngestion)
+  }
+
+  private async _verifyIngestionInCurrentFolder(timeoutForIngestion: number) {
+    // Get all items (files and folders) in the current view
+    const items = await this.getFileNames()
+
+    for (const itemName of items) {
+      // Get the item element to check if it's a folder or file
+      const itemElement = this.fileListItems.filter({ hasText: itemName })
+
+      // Check if item is a folder (folders have folder icon)
+      const isFolderIcon = itemElement.locator('[class*="tabler-icon-folder"]')
+      const isFolderCount = await isFolderIcon.count()
+      const isFolder = isFolderCount > 0
+
+      if (isFolder) {
+        // Navigate into the subfolder
+        await this.chooseDocument(itemName)
+        await this.waitDocumentsLoaded()
+
+        // Recursively process items in the subfolder
+        await this._verifyIngestionInCurrentFolder(timeoutForIngestion)
+
+        // Navigate back to parent folder
+        await this.page.goBack()
+        await this.waitDocumentsLoaded()
+      } else {
+        // For files, verify ingestion is completed
+        const fileRow = this.fileListItems.filter({ hasText: itemName })
+        const spinner = fileRow.getByTestId("spinner-ingestion")
+        const retryButton = fileRow.getByTestId("retry-ingestion")
+
+        await expect(spinner).not.toBeVisible({ timeout: timeoutForIngestion })
+        await expect(retryButton).not.toBeVisible()
+      }
+    }
   }
 
   async verifyUploadFilesAreSkipped(skippedCount: number, unsupportedFileExtension: string[]) {
@@ -99,10 +174,137 @@ export class DocumentsPage {
 
   async verifyDocumentsExists(fileNames: string[]) {
     for (let fileName of fileNames) {
-      if (fileName.includes(".docx")) {
-        fileName = fileName.replace(/\.[^/.]+$/, ".tc")
-      }
+      fileName = this.validateDocumentFileName(fileName)
       await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).toBeVisible()
     }
+  }
+
+  async verifyDocumentsDoNotExist(fileNames: string[]) {
+    for (let fileName of fileNames) {
+      fileName = this.validateDocumentFileName(fileName)
+      await expect(this.page.getByRole("listitem").filter({ hasText: fileName }).first()).not.toBeVisible()
+    }
+  }
+
+  async createNewFolder() {
+    await this.newButton.click()
+    await this.newFolderButton.click()
+  }
+
+  async createNewDocument() {
+    await this.newButton.click()
+    await this.newDocumentButton.click()
+  }
+
+  async verifyNewFolderModalAppears() {
+    const newFolderModal = this.page.getByRole("dialog").filter({ hasText: "New folder" })
+    await expect(newFolderModal).toBeVisible()
+  }
+
+  async clickCreateButton() {
+    await this.createButton.click()
+  }
+
+  async enterFolderName(folderName: string) {
+    await this.newNameInput.fill(folderName)
+  }
+
+  validateDocumentFileName(fileName: string): string {
+    if (fileName.endsWith(".docx")) {
+      fileName = fileName.replace(/\.[^/.]+$/, ".tc")
+    }
+    return fileName
+  }
+
+  async verifyColumnHeaderIsVisible(columnName: string) {
+    await expect(this.page.getByText(columnName, { exact: true })).toBeVisible()
+  }
+
+  async verifyColumnHeadersAreVisible(columnNames: string[]) {
+    for (const columnName of columnNames) {
+      await this.verifyColumnHeaderIsVisible(columnName)
+    }
+  }
+
+  async verifyListOfDocumentsExist() {
+    await expect(this.fileListItems).not.toHaveCount(0)
+  }
+
+  async waitDocumentsLoaded() {
+    await this.fileListItems.first().waitFor({ state: "visible", timeout: 10000 })
+  }
+
+  async waitForSpecificDocument(documentName: string) {
+    await this.page
+      .locator(`[role="listitem"][aria-description*="${documentName}"]`)
+      .waitFor({ state: "visible", timeout: 10000 })
+  }
+
+  async getFileNames() {
+    const count = await this.fileItems.count()
+    const names: string[] = []
+    for (let i = 0; i < count; i++) {
+      const name = await this.fileItems.nth(i).getAttribute("aria-description")
+      if (name) names.push(name)
+    }
+    return names
+  }
+
+  async clickColumnHeader(columnName: string) {
+    await this.page.getByRole("button", { name: columnName, exact: true }).click({ force: true })
+    await this.page.waitForTimeout(500)
+  }
+
+  async chooseDocument(fileName: string, exact: boolean = false) {
+    if (exact) {
+      await this.page.getByRole("listitem").getByText(fileName, { exact: true }).dblclick()
+    } else {
+      await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
+    }
+  }
+
+  async clickSearchButton() {
+    await this.searchButton.click()
+  }
+
+  async fillSearchInput(query: string) {
+    await this.searchInput.fill(query)
+  }
+
+  async clickDocumentOptions(documentName: string) {
+    await this.page
+      .getByRole("listitem")
+      .filter({ hasText: documentName })
+      .locator("button[data-testid='file-options']")
+      .first()
+      .click()
+  }
+
+  async clickDocumentOption(documentName: string, option: string) {
+    await this.clickDocumentOptions(documentName)
+    await this.page.getByRole("button", { name: option }).click()
+  }
+
+  async verifyDocumentOptionsAreVisible(options: string[]) {
+    for (const option of options) {
+      await expect(this.page.getByRole("button").filter({ hasText: option })).toBeVisible()
+      await expect(this.page.getByRole("button").filter({ hasText: option })).toBeEnabled()
+    }
+  }
+
+  async verifyRenameDialogIsVisible() {
+    const renameDialog = this.page.getByRole("dialog").filter({ hasText: "Rename File" })
+    await expect(renameDialog).toBeVisible()
+  }
+  async enterDocumentNameInput(documentNameInput: string) {
+    await this.newNameInput.fill(documentNameInput)
+  }
+
+  async clickRenameButton() {
+    await this.page.locator("button[type='submit']").filter({ hasText: "Rename" }).click()
+  }
+
+  async verifyRenameDocumentSuccessfullyToastIsVisible() {
+    await expect(this.page.getByText("File renamed successfully")).toBeVisible()
   }
 }
