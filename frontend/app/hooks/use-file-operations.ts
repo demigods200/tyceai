@@ -18,7 +18,7 @@ import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
-  const { tabs, currentTab, setTabs } = useWorkspaceStore((state) => state)
+  const { tabs, setCurrentTab, currentTab, setTabs } = useWorkspaceStore((state) => state)
 
   const queryClient = useQueryClient()
 
@@ -179,6 +179,10 @@ export function useFileOperations(path: string[], query: string = "") {
         // This helps in clearing up deleted files from active workspace view.
         const updatedTabs = tabs.filter((tab) => !(tab.documentId && documentIds.includes(tab.documentId)))
         setTabs(updatedTabs)
+        // Can set to an adjacent tab too later
+        if (currentTab?.documentId && documentIds.includes(currentTab?.documentId)) {
+          setCurrentTab(undefined)
+        }
         queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
           files.filter((file) => !documentIds.includes(file.documentId)),
         )
