@@ -17,6 +17,8 @@ const FLASH_OPACITY_START = 0.5
 
 export default function FilePreview() {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
+  const flashPageTarget = useWorkspaceStore((store) => store.flashPage)
+  const setFlashPage = useWorkspaceStore((store) => store.setFlashPage)
   const registryRef = useRef<PluginRegistry | null>(null)
   const annotationCapabilityRef = useRef<AnnotationCapability | null>(null)
   const flashAnimationRef = useRef<number | null>(null)
@@ -122,24 +124,26 @@ export default function FilePreview() {
     }
   }, [clearFlash])
 
-  // Navigate when chunk changes and registry is available
+  // Navigate and flash when flashPageTarget changes (triggered by citation clicks)
   useEffect(() => {
-    if (chunk !== null && registryRef.current) {
+    if (flashPageTarget !== null && registryRef.current) {
       const scrollPlugin = registryRef.current.getPlugin("scroll")
       const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
       if (scrollCapability?.scrollToPage) {
         scrollCapability.scrollToPage({
-          pageNumber: chunk,
+          pageNumber: flashPageTarget,
           behavior: "smooth",
         })
         // Flash after scroll animation completes (~500ms for smooth scroll)
         const scrollDelay = setTimeout(() => {
-          flashPage(chunk)
+          flashPage(flashPageTarget)
+          // Clear flash target so next click triggers again
+          setFlashPage(null)
         }, 800)
         return () => clearTimeout(scrollDelay)
       }
     }
-  }, [chunk, flashPage])
+  }, [flashPageTarget, flashPage, setFlashPage])
 
   const handlePdfReady = (registry: PluginRegistry) => {
     registryRef.current = registry
@@ -153,13 +157,21 @@ export default function FilePreview() {
 
     if (scrollCapability?.onLayoutReady) {
       scrollCapability.onLayoutReady(({ isInitial }) => {
-        if (isInitial && chunk !== null) {
+        // Check both URL chunk and store flashPage for initial navigation
+        const { flashPage: storeFlashPage, setFlashPage: storeSetFlashPage } = useWorkspaceStore.getState()
+        const targetPage = storeFlashPage ?? chunk
+
+        if (isInitial && targetPage !== null) {
           scrollCapability.scrollToPage({
-            pageNumber: chunk,
+            pageNumber: targetPage,
             behavior: "instant",
           })
           // Flash immediately for instant scroll
-          flashPage(chunk)
+          flashPage(targetPage)
+          // Clear store if it was set
+          if (storeFlashPage !== null) {
+            storeSetFlashPage(null)
+          }
         }
       })
     }
