@@ -43,9 +43,6 @@ export default function FilePreview() {
             src: url,
             tabBar: "never",
             theme: { preference: "light" },
-            export: {
-              defaultFileName: fileName,
-            },
             disabledCategories: [
               "annotation",
               "redaction",

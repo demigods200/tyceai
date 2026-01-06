@@ -8,8 +8,8 @@ const FLASH_COLOR = "#64B5F6" // Blue
 const FLASH_OPACITY_START = 0.5
 
 export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number | null) {
-  const flashPageTarget = useWorkspaceStore((store) => store.flashPage)
-  const setFlashPage = useWorkspaceStore((store) => store.setFlashPage)
+  const targetChunk = useWorkspaceStore((store) => store.targetChunk)
+  const setTargetChunk = useWorkspaceStore((store) => store.setTargetChunk)
 
   const annotationCapabilityRef = useRef<AnnotationCapability | null>(null)
   const flashAnimationRef = useRef<number | null>(null)
@@ -106,9 +106,9 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
     return () => clearFlash()
   }, [clearFlash])
 
-  // Navigate and flash when flashPageTarget changes
+  // Navigate and flash when targetChunk changes
   useEffect(() => {
-    if (flashPageTarget === null || !registry) return
+    if (targetChunk === null || !registry) return
 
     const scrollCapability = getScrollCapability()
     if (!scrollCapability?.scrollToPage) return
@@ -119,35 +119,35 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
 
     const triggerFlash = () => {
       settleTimeout = setTimeout(() => {
-        flashPage(flashPageTarget)
-        setFlashPage(null)
+        flashPage(targetChunk)
+        setTargetChunk(null)
         unsubscribe?.()
         if (fallbackTimeout) clearTimeout(fallbackTimeout)
       }, 0)
     }
 
     const currentPage = scrollCapability.getLayout?.()?.virtualItems?.[0]?.pageLayouts?.[0]?.pageNumber
-    if (currentPage === flashPageTarget) {
-      flashPage(flashPageTarget)
-      setFlashPage(null)
+    if (currentPage === targetChunk) {
+      flashPage(targetChunk)
+      setTargetChunk(null)
       return
     }
 
     unsubscribe =
       scrollCapability.onPageChange?.(({ pageNumber }) => {
-        if (pageNumber === flashPageTarget) {
+        if (pageNumber === targetChunk) {
           triggerFlash()
         }
       }) ?? null
 
     scrollCapability.scrollToPage({
-      pageNumber: flashPageTarget,
+      pageNumber: targetChunk,
       behavior: "smooth",
     })
 
     fallbackTimeout = setTimeout(() => {
-      flashPage(flashPageTarget)
-      setFlashPage(null)
+      flashPage(targetChunk)
+      setTargetChunk(null)
       unsubscribe?.()
     }, 5000)
 
@@ -156,7 +156,7 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
       if (fallbackTimeout) clearTimeout(fallbackTimeout)
       unsubscribe?.()
     }
-  }, [flashPageTarget, flashPage, setFlashPage, registry, getScrollCapability])
+  }, [targetChunk, flashPage, setTargetChunk, registry, getScrollCapability])
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
   const initializeFlash = useCallback(
@@ -169,8 +169,8 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
 
       if (scrollCapability?.onLayoutReady) {
         scrollCapability.onLayoutReady(({ isInitial }) => {
-          const { flashPage: storeFlashPage, setFlashPage: storeSetFlashPage } = useWorkspaceStore.getState()
-          const targetPage = storeFlashPage ?? chunk
+          const { targetChunk: storeTargetChunk, setTargetChunk: storeSetTargetChunk } = useWorkspaceStore.getState()
+          const targetPage = storeTargetChunk ?? chunk
 
           if (isInitial && targetPage !== null) {
             scrollCapability.scrollToPage({
@@ -178,8 +178,8 @@ export function usePdfPageFlash(registry: PluginRegistry | null, chunk: number |
               behavior: "instant",
             })
             flashPage(targetPage)
-            if (storeFlashPage !== null) {
-              storeSetFlashPage(null)
+            if (storeTargetChunk !== null) {
+              storeSetTargetChunk(null)
             }
           }
         })

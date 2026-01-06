@@ -100,9 +100,9 @@ export default function useWorkspace() {
   function openTab(options: OpenTabOptions = { inPlace: false, forceNewTab: false }): void {
     const { documentId, mode, chunk, inPlace, forceNewTab } = options
 
-    // Set flash page if chunk is provided (triggers flash in FilePreview)
+    // Set target chunk if provided (triggers flash in FilePreview)
     if (chunk !== undefined) {
-      useWorkspaceStore.getState().setFlashPage(chunk)
+      useWorkspaceStore.getState().setTargetChunk(chunk)
     }
 
     // In-place navigation: do not touch tabs, just replace URL
