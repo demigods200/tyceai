@@ -124,7 +124,11 @@ test.describe("Document Management - Upload", () => {
 
   test("Upload unsupported format", async ({ documentsPage }) => {
     const zipFileName = "Test_zip.zip"
-    const zipFilePath = path.join(__dirname, "../../data/test-files/document-management/mixed_supported_unsupported_folder", zipFileName)
+    const zipFilePath = path.join(
+      __dirname,
+      "../../data/test-files/document-management/mixed_supported_unsupported_folder",
+      zipFileName,
+    )
     const unsupportedFileExtension = [".zip"]
 
     // Navigate to Documents page
