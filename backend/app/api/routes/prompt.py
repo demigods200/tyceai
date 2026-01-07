@@ -1,10 +1,11 @@
 import logging
 from datetime import datetime
+from io import BytesIO
 from textwrap import dedent
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Form, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
 from pydantic_ai.direct import model_request_stream
@@ -17,6 +18,7 @@ from app.db.models import Prompt
 from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
 from app.services.file_extraction_service import FileExtraction
+from app.utils.documents import extract_text_from_pdf
 from app.utils.s3 import bucket
 from app.utils.streaming import sse_event
 from app.utils.users import DBUser
@@ -34,79 +36,66 @@ def _to_response(prompt: Prompt) -> PromptResponse:
         title=prompt.title,
         content=prompt.content,
         is_context=prompt.is_context,
-        file_ref=prompt.file_ref,
+        style_prompt_document=prompt.style_prompt_document,
         user_id=str(prompt.user_id),
+        style_prompt_type=prompt.style_prompt_type,
         created_at=prompt.created_at.isoformat(),
         updated_at=prompt.updated_at.isoformat(),
     )
 
 
-def get_system_prompt(prompt_type: Literal["format", "structure", "writing_style"]) -> str:
-    base_role = "You are an expert document analyst and prompt engineer."
+def get_system_prompt(prompt_type: list[str]) -> str:
+    # prompt_type could be "Formatting", "Writing Style"
+
+    base_role = "You are an expert document analyst and prompt engineer. Your job is to only output prompts nothing else. You NEVER repeat information. DO NOT repeat parts within the same prompt."
+    analysis_section = "## Analysis Guidelines:\n"
 
     output_requirements = dedent(
         """
-## Output Requirements:
-- Write in clear, actionable markdown format
-- Structure the prompt so an LLM can reproduce the analyzed characteristics
-- Use specific, concrete descriptions rather than vague terms
-- DO NOT use code fences (```) - output plain markdown only
-- DO NOT include filler text, preamble, or explanations
+## Examples:
+Example for formatting:
+
+Formatting Instructions:
+- Formatting Type
+    - Formatting Details
+
+Example for writing style:
+
+Writing Style:
+- Writing style instructions
 """
     ).strip()
 
-    if prompt_type == "format":
-        task = "analyze the given document and create a reusable prompt that captures its formatting characteristics."
-        analysis_section = dedent(
+    if "Formatting" in prompt_type:
+        analysis_section += dedent(
             """
-## Examples of Formatting Characteristics:
-- Identify font choices and sizes (headings vs body text)
-- Note text styling patterns (bold, italic, underline usage)
-- Capture spacing patterns (line spacing, paragraph spacing, margins, indentation)
-- Document alignment preferences (left, center, right, justified) for different content types
-- Identify list styles (bullet types, numbering formats, nested list indentation)
-- Note color usage for text, headings, and emphasis
-- Observe any special formatting for quotes, callouts, or highlighted sections
-- Limit your output to maximum 2 pages
+- Create a reusable prompt that captures its formatting characteristics using following guidelines:
+    - Identify font choices and sizes (headings vs body text)
+    - Note text styling patterns (bold, italic, underline usage)
+    - Capture spacing patterns (line spacing, paragraph spacing, margins, indentation)
+    - Document alignment preferences (left, center, right, justified) for different content types
+    - Identify list styles (bullet types, numbering formats, nested list indentation)
+    - Note color usage for text, headings, and emphasis
+    - Observe any special formatting for quotes, callouts, or highlighted sections
+    - Identify the length of document (in pages/words) and each section (in number of words). So the output could be the same length.
 """
-        ).strip()
+        ).lstrip()
 
-    elif prompt_type == "structure":
-        task = "analyze the given document and create a reusable prompt that captures its structural organization."
-        analysis_section = dedent(
+    if "Writing Style" in prompt_type:
+        analysis_section += dedent(
             """
-## Analysis Guidelines:
-- Map the complete document hierarchy (title, headings, subheadings, nested levels)
-- Identify major sections in order (e.g., Executive Summary, Introduction, Body, Conclusion, Appendices)
-- Note the presence and placement of structural elements:
-  - Front matter (title page, table of contents, abstract)
-  - Body sections and their logical flow
-  - Back matter (references, appendices, glossary, index)
-- Document how tables, figures, and images are integrated
-- Capture any patterns in section length or content distribution
-- Note any recurring structural patterns (e.g., each section starts with overview, ends with summary)
-- Limit your output to approximately 1 page
+- Create a concise, reusable prompt that captures its writing style using following guidelines:
+    - Analyze the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
+    - Note sentence structure patterns (average length, complexity, use of compound/complex sentences)
+    - Capture vocabulary level and choices (technical jargon, plain language, industry terms, accessibility)
+    - Observe voice and perspective (first-person, third-person, active vs passive voice)
+    - Highlight any distinctive rhetorical devices (metaphors, analogies, questions, repetition)
+    - Note the pacing and rhythm (short punchy sentences vs flowing prose)
+    - Identify audience awareness (how technical or accessible is the language?)
 """
-        ).strip()
+        ).lstrip()
 
-    elif prompt_type == "writing_style":
-        task = "analyze the given document and create a concise, reusable prompt that captures its writing style."
-        analysis_section = dedent(
-            """
-## Analysis Guidelines:
-- Identify the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
-- Note sentence structure patterns (average length, complexity, use of compound/complex sentences)
-- Capture vocabulary level and choices (technical jargon, plain language, industry terms, accessibility)
-- Observe voice and perspective (first-person, third-person, active vs passive voice)
-- Highlight any distinctive rhetorical devices (metaphors, analogies, questions, repetition)
-- Note the pacing and rhythm (short punchy sentences vs flowing prose)
-- Identify audience awareness (how technical or accessible is the language?)
-- **Limit your output to 12 sentences maximum** - be concise and specific
-"""
-        ).strip()
-
-    system_prompt = f"""## Role:
-{base_role} Your task is to {task}
+    system_prompt = f"""# Role: {base_role}
 
 {analysis_section}
 
@@ -187,11 +176,20 @@ async def create_prompt(
 ):
     """Create a new prompt for the current user."""
     try:
-        file_ref = None
-        if request.file:
-            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
+        style_prompt_document = None
+        if isinstance(request.file, str):
+            # Handle knowledge base file - copy to style guide document with custom filename
+            original_key = request.file
+            filename = request.filename or original_key.split("/")[-1]
+            style_prompt_document = f"style-prompt-document/{current_user.id}/{filename}"
+
+            new_obj = bucket.Object(style_prompt_document)
+            new_obj.copy_from(CopySource=f"{bucket.name}/{original_key}")
+            logger.info(f"Copied KB file from {original_key} to {style_prompt_document}")
+        elif request.file:
+            style_prompt_document = f"style-prompt-document/{current_user.id}/{request.file.filename}"
             _ = bucket.put_object(
-                Key=file_ref,
+                Key=style_prompt_document,
                 Body=await request.file.read(),
                 ContentType=request.file.content_type or "binary/octet-stream",
             )
@@ -200,8 +198,9 @@ async def create_prompt(
             type=request.type,
             title=request.title,
             content=request.content,
-            file_ref=file_ref,
+            style_prompt_document=style_prompt_document,
             is_context=request.is_context,
+            style_prompt_type=request.style_prompt_type,
         )
 
         session.add(prompt)
@@ -218,22 +217,35 @@ async def create_prompt(
 
 
 @router.post("/extract")
-async def extract_prompt(file: UploadFile, prompt_type: Literal["format", "structure", "writing_style"], _: DBUser):
+async def extract_prompt(request: Request, file: UploadFile | str, prompt_type: str, _: DBUser):
     extraction_service = FileExtraction()
-    file_content = await extraction_service.extract_html(file)
+    if isinstance(file, str):
+        file_obj = bucket.Object(file)
+        file_details = file_obj.get()
+        file = UploadFile(filename=file.split("/")[-1], file=BytesIO(file_details.get("Body").read()))
 
-    system_prompt = get_system_prompt(prompt_type)
+    if file.filename and file.filename.endswith(".pdf"):
+        file_content = await extract_text_from_pdf(file)
+    else:
+        file_content = await extraction_service.extract_html(file)
 
-    request = ModelRequest(
-        parts=[
-            SystemPromptPart(system_prompt),
-            UserPromptPart(file_content),
-        ]
-    )
+    system_prompt = get_system_prompt(prompt_type.split(","))
+
+    messages = [
+        ModelRequest(
+            parts=[
+                SystemPromptPart(system_prompt),
+                UserPromptPart(file_content),
+            ]
+        )
+    ]
 
     async def content():
-        async with model_request_stream("openai:gpt-4.1-mini", [request]) as stream:
+        async with model_request_stream("openai:gpt-4.1-mini", messages) as stream:
             async for chunk in stream:
+                if await request.is_disconnected():
+                    yield sse_event(event="close")
+                    return
                 if not isinstance(chunk, PartDeltaEvent):
                     continue
                 if not isinstance(chunk.delta, TextPartDelta):
@@ -286,21 +298,33 @@ async def update_prompt(
         if not prompt:
             raise HTTPException(status_code=404, detail="Prompt not found")
 
-        if request.file and request.file.size:
-            logger.warning(request.file)
-            file_ref = f"style-guide-ref/{current_user.id}/{request.file.filename}"
-            if file_ref != prompt.file_ref:
-                _ = bucket.put_object(
-                    Key=file_ref,
-                    Body=await request.file.read(),
-                    ContentType=request.file.content_type or "binary/octet-stream",
-                )
-                prompt.file_ref = file_ref
+        if request.file:
+            if isinstance(request.file, str):
+                # Handle knowledge base file - copy to style-prompt-document with custom filename
+                original_key = request.file
+                filename = request.filename or original_key.split("/")[-1]
+                style_prompt_document = f"style-prompt-document/{current_user.id}/{filename}"
+                if style_prompt_document != prompt.style_prompt_document:
+                    new_obj = bucket.Object(style_prompt_document)
+                    new_obj.copy_from(CopySource=f"{bucket.name}/{original_key}")
+                    logger.info(f"Copied KB file from {original_key} to {style_prompt_document}")
+                    prompt.style_prompt_document = style_prompt_document
+            elif request.file.size:
+                style_prompt_document = f"style-prompt-document/{current_user.id}/{request.file.filename}"
+                if style_prompt_document != prompt.style_prompt_document:
+                    _ = bucket.put_object(
+                        Key=style_prompt_document,
+                        Body=await request.file.read(),
+                        ContentType=request.file.content_type or "binary/octet-stream",
+                    )
+                    prompt.style_prompt_document = style_prompt_document
 
         if request.title is not None:
             prompt.title = request.title
         if request.content is not None:
             prompt.content = request.content
+        if request.style_prompt_type is not None:
+            prompt.style_prompt_type = request.style_prompt_type
 
         prompt.is_context = bool(request.is_context)
 

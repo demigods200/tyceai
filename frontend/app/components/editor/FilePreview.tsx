@@ -1,50 +1,22 @@
-import { useEffect, useRef } from "react"
+import { useRef } from "react"
+import { usePdfPageFlash } from "@/hooks/use-pdf-page-flash"
 import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import { PDFViewer, type PluginRegistry, type ScrollCapability } from "@embedpdf/react-pdf-viewer"
+import { PDFViewer, type PluginRegistry } from "@embedpdf/react-pdf-viewer"
 import { IconCircleX } from "@tabler/icons-react"
-import { useSearchParams } from "react-router"
 
 export default function FilePreview() {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
   const registryRef = useRef<PluginRegistry | null>(null)
   useRename()
 
-  const [searchParams] = useSearchParams()
-  const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
-  // Navigate when chunk changes and registry is available
-  useEffect(() => {
-    if (chunk !== null && registryRef.current) {
-      const scrollPlugin = registryRef.current.getPlugin("scroll")
-      const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
-      if (scrollCapability?.scrollToPage) {
-        scrollCapability.scrollToPage({
-          pageNumber: chunk,
-          behavior: "smooth",
-        })
-      }
-    }
-  }, [chunk])
+  const { initializeFlash } = usePdfPageFlash(registryRef.current)
 
   const handlePdfReady = (registry: PluginRegistry) => {
     registryRef.current = registry
-
-    const scrollPlugin = registry.getPlugin("scroll")
-    const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
-
-    if (scrollCapability?.onLayoutReady) {
-      scrollCapability.onLayoutReady(({ isInitial }) => {
-        if (isInitial && chunk !== null) {
-          scrollCapability.scrollToPage({
-            pageNumber: chunk,
-            behavior: "instant",
-          })
-        }
-      })
-    }
+    initializeFlash(registry)
   }
 
-  // Get file name from tab path (should already be loaded by now)
   const fileName = currentTab?.metadata?.virtualPath.split("/").at(-1) || "Loading..."
   const url = currentTab?.metadata?.url
 
@@ -71,6 +43,7 @@ export default function FilePreview() {
               "annotation",
               "redaction",
               "spread",
+              "scroll",
               "panel-comment",
               "document-open",
               "document-close",

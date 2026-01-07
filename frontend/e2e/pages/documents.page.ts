@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test"
+import { INGESTION_DEFAULT_TIMEOUT, UPLOAD_DEFAULT_TIMEOUT } from "e2e/utils/enums"
 
 import { generateUniqueSuffix } from "../utils/unique"
 import { Sidebar } from "./components/sidebar.component"
@@ -19,6 +20,8 @@ export class DocumentsPage {
   readonly fileItems: Locator
   readonly searchInput: Locator
   readonly searchButton: Locator
+  readonly ingestionSpinner: Locator
+  readonly ingestionRetryButton: Locator
 
   constructor(page: Page) {
     this.page = page
@@ -36,6 +39,8 @@ export class DocumentsPage {
     this.fileItems = this.page.locator('[role="listitem"][aria-description]')
     this.searchInput = this.page.getByTestId("search-input")
     this.searchButton = this.page.getByTestId("search-button")
+    this.ingestionSpinner = this.page.getByTestId("spinner-ingestion").or(this.page.locator(".animate-spin"))
+    this.ingestionRetryButton = this.page.getByTestId("retry-ingestion")
   }
 
   async navigate() {
@@ -100,10 +105,61 @@ export class DocumentsPage {
     await this.uploadFolderInput.setInputFiles(folderPath)
   }
 
-  async verifyUploadProgressCompleted(itemsCount: number) {
+  async verifyUploadProgressCompleted(itemsCount: number, timeout: number = UPLOAD_DEFAULT_TIMEOUT) {
     await expect(this.uploadedProgressBar).toBeVisible()
     const uploadText = `Uploaded ${itemsCount} item${itemsCount > 1 ? "s" : ""}`
-    await expect(this.page.getByText(new RegExp(uploadText))).toBeVisible()
+    await expect(this.page.getByText(new RegExp(uploadText))).toBeVisible({ timeout })
+  }
+
+  async verifyIngestionProgressCompleted(timeout: number = INGESTION_DEFAULT_TIMEOUT) {
+    await expect(this.ingestionSpinner).toBeVisible()
+    await expect(this.ingestionSpinner).not.toBeVisible({ timeout })
+    await expect(this.ingestionRetryButton).not.toBeVisible()
+  }
+
+  async verifyIngestionProgressCompletedInFolder(testFolderName: string, timeoutForIngestion: number) {
+    // Navigate into the folder
+    await this.chooseDocument(testFolderName)
+    await this.waitDocumentsLoaded()
+
+    // Process all items in the current folder
+    await this._verifyIngestionInCurrentFolder(timeoutForIngestion)
+  }
+
+  private async _verifyIngestionInCurrentFolder(timeoutForIngestion: number) {
+    // Get all items (files and folders) in the current view
+    const items = await this.getFileNames()
+
+    for (const itemName of items) {
+      // Get the item element to check if it's a folder or file
+      const itemElement = this.fileListItems.filter({ hasText: itemName })
+
+      // Check if item is a folder (folders have folder icon)
+      const isFolderIcon = itemElement.locator('[class*="tabler-icon-folder"]')
+      const isFolderCount = await isFolderIcon.count()
+      const isFolder = isFolderCount > 0
+
+      if (isFolder) {
+        // Navigate into the subfolder
+        await this.chooseDocument(itemName)
+        await this.waitDocumentsLoaded()
+
+        // Recursively process items in the subfolder
+        await this._verifyIngestionInCurrentFolder(timeoutForIngestion)
+
+        // Navigate back to parent folder
+        await this.page.goBack()
+        await this.waitDocumentsLoaded()
+      } else {
+        // For files, verify ingestion is completed
+        const fileRow = this.fileListItems.filter({ hasText: itemName })
+        const spinner = fileRow.getByTestId("spinner-ingestion")
+        const retryButton = fileRow.getByTestId("retry-ingestion")
+
+        await expect(spinner).not.toBeVisible({ timeout: timeoutForIngestion })
+        await expect(retryButton).not.toBeVisible()
+      }
+    }
   }
 
   async verifyUploadFilesAreSkipped(skippedCount: number, unsupportedFileExtension: string[]) {
@@ -178,6 +234,12 @@ export class DocumentsPage {
     await this.fileListItems.first().waitFor({ state: "visible", timeout: 10000 })
   }
 
+  async waitForSpecificDocument(documentName: string) {
+    await this.page
+      .locator(`[role="listitem"][aria-description*="${documentName}"]`)
+      .waitFor({ state: "visible", timeout: 10000 })
+  }
+
   async getFileNames() {
     const count = await this.fileItems.count()
     const names: string[] = []
@@ -193,8 +255,12 @@ export class DocumentsPage {
     await this.page.waitForTimeout(500)
   }
 
-  async chooseDocument(fileName: string) {
-    await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
+  async chooseDocument(fileName: string, exact: boolean = false) {
+    if (exact) {
+      await this.page.getByRole("listitem").getByText(fileName, { exact: true }).dblclick()
+    } else {
+      await this.page.getByRole("listitem").filter({ hasText: fileName }).dblclick()
+    }
   }
 
   async clickSearchButton() {
@@ -210,6 +276,7 @@ export class DocumentsPage {
       .getByRole("listitem")
       .filter({ hasText: documentName })
       .locator("button[data-testid='file-options']")
+      .first()
       .click()
   }
 

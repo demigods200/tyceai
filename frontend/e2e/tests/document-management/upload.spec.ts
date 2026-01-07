@@ -1,6 +1,7 @@
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { cleanupDocuments, getBearerToken } from "e2e/utils/api-helpers"
+import { INGESTION_LARGE_TIMEOUT, INGESTION_MEDIUM_TIMEOUT, UPLOAD_MEDIUM_TIMEOUT } from "e2e/utils/enums"
 import { getFilesInDirectory, getFilesPathInDirectory } from "e2e/utils/files-helpers"
 
 import { test } from "../../fixtures/pages"
@@ -10,9 +11,12 @@ const __dirname = path.dirname(__filename)
 
 // Track uploaded documents for cleanup
 const uploadedDocuments: string[] = []
-const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/ask-about-document")
+const supportedDocumentsDir = path.join(__dirname, "../../data/test-files/document-management/supported_folder")
 const supportedDocumentsPaths = await getFilesPathInDirectory(supportedDocumentsDir)
 const supportedDocuments = await getFilesInDirectory(supportedDocumentsDir)
+const testAutomationFolder = "Test automation folder"
+const testAutomationFolder_2 = "Test automation folder 2"
+const IS_EXACT_MATCH = true
 
 test.describe("Document Management - Upload", { tag: ["@document-management", "@regression"] }, () => {
   test.beforeEach(async ({ homePage }) => {
@@ -34,6 +38,7 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
   for (const document of supportedDocuments) {
     const extension = document.split(".").pop() || ""
     const baseName = document.replace(/\.[^/.]+$/, "")
+
     test(`Upload single ${extension} document: ${baseName}`, async ({ documentsPage }) => {
       const documentPath = path.join(supportedDocumentsDir, document)
 
@@ -45,6 +50,8 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
 
       // Verify the supported file is uploaded successfully
       await documentsPage.verifyUploadProgressCompleted(1)
+      await documentsPage.verifyIngestionProgressCompleted()
+
       await documentsPage.verifyDocumentsExists([document])
       uploadedDocuments.push(documentsPage.validateDocumentFileName(document))
     })
@@ -53,15 +60,23 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
   test("Upload a large document in size,", async ({ documentsPage }) => {
     const largeFileName = "Test_large_file_document.pdf"
     const largeFilePath = path.join(__dirname, "../../data/test-files/ask-about-document", largeFileName)
+
+    // Set timeout for large file document upload tests
+    test.setTimeout(600 * 1000)
+
     // Navigate to Documents page
     await documentsPage.navigate()
+
+    // Navigate to the test automation folder
+    await documentsPage.chooseDocument(testAutomationFolder, IS_EXACT_MATCH)
 
     // Upload the large downloaded document
     await documentsPage.uploadFile(largeFilePath)
 
     // Verify the large document is uploaded successfully
-    await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyUploadProgressCompleted(1, UPLOAD_MEDIUM_TIMEOUT)
     await documentsPage.verifyDocumentsExists([largeFileName])
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(largeFileName)
   })
 
@@ -72,15 +87,21 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
       "../../data/test-files/document-management/nested_folder/nested_within_folder",
       longDocumentFileName,
     )
+    // Set timeout for long file document upload tests
+    test.setTimeout(600 * 1000)
 
     // Navigate to Documents page
     await documentsPage.navigate()
+
+    // Navigate to the test automation folder
+    await documentsPage.chooseDocument(testAutomationFolder_2, IS_EXACT_MATCH)
 
     // Upload a long document file
     await documentsPage.uploadFile(longDocumentFilePath)
 
     // Verify the long document file is uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_MEDIUM_TIMEOUT)
     uploadedDocuments.push(longDocumentFileName)
   })
 
@@ -93,6 +114,7 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
 
     // Verify (supported) multiple files are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(supportedDocuments.length)
+    await documentsPage.verifyIngestionProgressCompleted(INGESTION_MEDIUM_TIMEOUT)
     await documentsPage.verifyDocumentsExists(supportedDocuments)
 
     for (const doc of supportedDocuments) {
@@ -102,7 +124,11 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
 
   test("Upload unsupported format", async ({ documentsPage }) => {
     const zipFileName = "Test_zip.zip"
-    const zipFilePath = path.join(__dirname, "../../data/test-files/document-management", zipFileName)
+    const zipFilePath = path.join(
+      __dirname,
+      "../../data/test-files/document-management/mixed_supported_unsupported_folder",
+      zipFileName,
+    )
     const unsupportedFileExtension = [".zip"]
 
     // Navigate to Documents page
@@ -116,8 +142,8 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
   })
 
   test("Upload Folder With Mixed Supported/Unsupported Files", async ({ documentsPage }) => {
-    const testFolderName = "document-management"
-    const testFolderPath = path.join(__dirname, "../../data/test-files", testFolderName)
+    const testFolderName = "mixed_supported_unsupported_folder"
+    const testFolderPath = path.join(__dirname, "../../data/test-files/document-management", testFolderName)
     const skippedCount = 1
     const unsupportedFileExtensions = [".zip"]
 
@@ -134,6 +160,7 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
 
     // Verify supported files are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(testFolderName)
   })
 
@@ -149,6 +176,7 @@ test.describe("Document Management - Upload", { tag: ["@document-management", "@
 
     // Verify nested folders are uploaded successfully
     await documentsPage.verifyUploadProgressCompleted(1)
+    await documentsPage.verifyIngestionProgressCompletedInFolder(testFolderName, INGESTION_LARGE_TIMEOUT)
     uploadedDocuments.push(testFolderName)
   })
 })

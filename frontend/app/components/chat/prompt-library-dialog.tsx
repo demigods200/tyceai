@@ -50,7 +50,11 @@ export default function PromptLibraryDialog({
           <DialogHeader className="px-4">
             <div className="flex items-center justify-between">
               <div>
-                <DialogTitle className="text-2xl">Prompts</DialogTitle>
+                <DialogTitle className="text-2xl">
+                  {!selectedPrompt
+                    ? "Prompts"
+                    : `${selectedPrompt.id ? "Edit" : "New"} ${selectedPrompt.type === "style" ? "Style " : ""}Prompt`}
+                </DialogTitle>
               </div>
             </div>
           </DialogHeader>
@@ -92,16 +96,16 @@ export default function PromptLibraryDialog({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2 justify-start w-32"
+                      className="h-8 px-2 justify-start w-34"
                       onClick={() => setSelectedPrompt({ type: "action" })}>
                       New Prompt
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-8 px-2 justify-start w-32"
+                      className="h-8 px-2 justify-start w-34"
                       onClick={() => setSelectedPrompt({ type: "style" })}>
-                      New Style Guide
+                      New Style Prompt
                     </Button>
                   </PopoverContent>
                 </Popover>
@@ -162,7 +166,7 @@ export function PromptRow({ item, onInsert, onEdit }: { item: PromptType; onInse
         <div className="flex items-center gap-3">
           <div className="flex flex-1 items-center gap-3 min-w-0 basis-0">
             <div className="h-7 w-7 mx-2 rounded-md flex flex-col items-center justify-center">
-              <div className="text-md font-semibold h-4 mb-1">P</div>
+              <div className="text-md font-semibold h-4 mb-1">{item.type === "style" ? "S" : "P"}</div>
               {item.is_context && <div className="text-xs font-light text-neutral-500">Context</div>}
             </div>
 

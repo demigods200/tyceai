@@ -107,15 +107,23 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 {children}
               </a>
             )
+            const tooltipText =
+              decodedName && chunkIndex !== null && Number.isInteger(chunkIndex)
+                ? `${decodedName} (Page ${chunkIndex + 1})`
+                : decodedName
+                  ? decodedName
+                  : chunkIndex !== null
+                    ? `Page ${chunkIndex + 1}`
+                    : null
 
-            if (decodedName) {
+            if (tooltipText) {
               return (
                 <>
                   {" "}
                   <TooltipProvider delayDuration={0}>
                     <Tooltip>
                       <TooltipTrigger asChild>{anchor}</TooltipTrigger>
-                      <TooltipContent className="bg-gray-900 text-white border-0 text-xs">{decodedName}</TooltipContent>
+                      <TooltipContent className="bg-gray-900 text-white border-0 text-xs">{tooltipText}</TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </>

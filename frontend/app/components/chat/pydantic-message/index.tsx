@@ -1,6 +1,7 @@
 import { memo } from "react"
 
 import TyceIcon from "@/components/icons/tyce-icon"
+// import { Shimmer } from "@/components/ui/shimmer"
 import { cn } from "@/lib/utils"
 import Markdown from "../chat-markdown"
 import ErrorPart from "./error-part"

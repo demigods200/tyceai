@@ -20,7 +20,7 @@ test.describe("Document Management - Create a new document", { tag: ["@document-
     }
   })
 
-  test("Create new folder", async ({ page, documentsPage }) => {
+  test("Create new folder", async ({ documentsPage }) => {
     const newFolderName = "Test automation folder"
 
     // Navigate to Documents page
