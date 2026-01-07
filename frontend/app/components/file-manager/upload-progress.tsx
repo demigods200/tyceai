@@ -56,10 +56,10 @@ function CancelUploadDialog({
   resetUploadProgress: () => void
 }) {
   const handleCancel = () => {
-    console.log(uploadingFiles)
+    // TODO: also handle if stale files are present in s3 since create-from-s3 requests
+    // is succesful and then the user cancels.
     for (const file of uploadingFiles) {
       file.abortController?.abort("canceled")
-      console.log("abort called", file.abortController)
     }
     resetUploadProgress()
   }
