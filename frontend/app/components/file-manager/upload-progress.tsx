@@ -55,6 +55,14 @@ function CancelUploadDialog({
   uploadingFiles: UploadProgress[]
   resetUploadProgress: () => void
 }) {
+  const handleCancel = () => {
+    // TODO: also handle if stale files are present in s3 since create-from-s3 requests
+    // is succesful and then the user cancels.
+    for (const file of uploadingFiles) {
+      file.abortController?.abort("canceled")
+    }
+    resetUploadProgress()
+  }
   return (
     <Dialog>
       <DialogTrigger
@@ -78,14 +86,7 @@ function CancelUploadDialog({
               <Button variant="primary">Continue Uploads</Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button
-                onClick={() => {
-                  for (const file of uploadingFiles) {
-                    file.abortController?.abort("canceled")
-                  }
-                  resetUploadProgress()
-                }}
-                variant="secondary">
+              <Button onClick={handleCancel} variant="secondary">
                 Cancel Uploads
               </Button>
             </DialogClose>

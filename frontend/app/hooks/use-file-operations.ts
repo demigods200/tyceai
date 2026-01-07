@@ -61,6 +61,12 @@ export function useFileOperations(path: string[], query: string = "") {
 
     if (!validFiles.length) return
 
+    // Create an AbortController for each file so uploads can be cancelled from UI
+    const controllers = new Map<string, AbortController>()
+    for (const [id] of validFiles) {
+      controllers.set(id, new AbortController())
+    }
+
     // Initialize progress for all files to 0
     if (!silent) {
       setUploadProgress((prev) => [
@@ -79,6 +85,7 @@ export function useFileOperations(path: string[], query: string = "") {
             size: file.size,
             path: currentPath,
             relativePath,
+            abortController: controllers.get(id),
           }
         }),
       ])
@@ -119,7 +126,16 @@ export function useFileOperations(path: string[], query: string = "") {
       try {
         const pathToUpload = getPathToUpload(file)
         const createFolders = false
-        await uploadDocument(file, pathToUpload, progressHandler, undefined, "documents", createFolders)
+        const controller = controllers.get(id)
+        await uploadDocument(
+          file,
+          pathToUpload,
+          progressHandler,
+          undefined,
+          "documents",
+          createFolders,
+          controller?.signal,
+        )
         filesUploaded += 1
       } catch (error) {
         if (error instanceof Error) {
