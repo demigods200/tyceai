@@ -107,14 +107,10 @@ export default function ChatMarkdown(props: React.ComponentProps<typeof ReactMar
                 {children}
               </a>
             )
-            const tooltipText =
-              decodedName && chunkIndex !== null && Number.isInteger(chunkIndex)
-                ? `${decodedName} (Page ${chunkIndex + 1})`
-                : decodedName
-                  ? decodedName
-                  : chunkIndex !== null
-                    ? `Page ${chunkIndex + 1}`
-                    : null
+            const isPDF = decodedName?.endsWith(".pdf")
+            const pageLabel =
+              isPDF && chunkIndex !== null && Number.isInteger(chunkIndex) ? `Page ${chunkIndex + 1}` : null
+            const tooltipText = decodedName && pageLabel ? `${decodedName} (${pageLabel})` : (decodedName ?? pageLabel)
 
             if (tooltipText) {
               return (
