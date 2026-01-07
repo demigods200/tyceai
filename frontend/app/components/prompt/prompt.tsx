@@ -144,16 +144,22 @@ export default function Prompt({
       noClick
       accept={{
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/pdf": [".pdf"],
       }}
       onDrop={(acceptedFiles) => {
         const acceptedFile = acceptedFiles.at(0)
         if (acceptedFile) {
+          let newState = stylePromptType
+          if (acceptedFile.name.endsWith(".pdf")) {
+            newState = [STYLE_FILTER.WRITING_STYLE]
+            setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+          }
           setPrompt("")
           setFile(acceptedFile)
           setKbFile(undefined)
           controller.current.abort()
           controller.current = new AbortController()
-          extractPrompt(acceptedFile, stylePromptType)
+          extractPrompt(acceptedFile, newState)
         }
       }}>
       {({ getRootProps, getInputProps, open }) => (
@@ -260,13 +266,14 @@ export default function Prompt({
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   Extract:
-                  <label htmlFor="formatting" className="flex items-center gap-2">
+                  <label htmlFor="formatting" className="flex items-center gap-2 has-[input:disabled]:opacity-50">
                     <Checkbox
                       id="formatting"
                       name="style_prompt_type"
                       value={STYLE_FILTER.FORMATTING}
                       className="data-[state=checked]:bg-primary"
                       checked={stylePromptType.includes(STYLE_FILTER.FORMATTING)}
+                      disabled={(file?.name || kbFile?.name || style_prompt_document)?.endsWith(".pdf")}
                       onCheckedChange={(state) => {
                         let newState = updateStyle(STYLE_FILTER.FORMATTING, state as boolean)
                         setStylePromptType(newState)
@@ -341,11 +348,16 @@ export default function Prompt({
             onPick={(selectedFiles?: S3File[]) => {
               const selectedFile = selectedFiles?.[0]
               if (selectedFile) {
+                let newState = stylePromptType
+                if (selectedFile.name.endsWith(".pdf")) {
+                  newState = [STYLE_FILTER.WRITING_STYLE]
+                  setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+                }
                 setKbFile(selectedFile)
                 setFile(undefined)
                 controller.current.abort()
                 controller.current = new AbortController()
-                extractPrompt(selectedFile, stylePromptType)
+                extractPrompt(selectedFile, newState)
               }
               setShowKbSelector(false)
             }}
