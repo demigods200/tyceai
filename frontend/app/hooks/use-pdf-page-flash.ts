@@ -1,182 +1,136 @@
 import { useCallback, useEffect, useRef } from "react"
 import { PdfAnnotationBorderStyle, PdfAnnotationSubtype } from "@embedpdf/models"
 import type { AnnotationCapability, PluginRegistry, ScrollCapability } from "@embedpdf/react-pdf-viewer"
-import { useSearchParams } from "react-router"
 
 const FLASH_DURATION_MS = 750
-const FLASH_COLOR = "#64B5F6" // Blue
+const FLASH_COLOR = "#64B5F6"
 const FLASH_OPACITY_PEAK = 0.5
 
-export function usePdfPageFlash(registry: PluginRegistry | null) {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const chunk = searchParams.get("chunk") ? parseInt(searchParams.get("chunk")!, 10) : null
+function getChunkFromUrl(): number | null {
+  const chunk = new URLSearchParams(window.location.search).get("chunk")
+  return chunk ? parseInt(chunk, 10) : null
+}
 
-  const annotationCapabilityRef = useRef<AnnotationCapability | null>(null)
-  const flashAnimationRef = useRef<number | null>(null)
-  const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
-  const hasFlashedRef = useRef<number | null>(null)
+function clearChunkFromUrl() {
+  const url = new URL(window.location.href)
+  url.searchParams.delete("chunk")
+  window.history.replaceState(null, "", url.toString())
+}
 
-  const getScrollCapability = () => {
-    return registry?.getPlugin("scroll")?.provides?.() as ScrollCapability | undefined
-  }
+export function usePdfPageFlash() {
+  const annotationRef = useRef<AnnotationCapability | null>(null)
+  const scrollRef = useRef<ScrollCapability | null>(null)
+  const animationFrameRef = useRef<number | null>(null)
+  const activeAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
+  const readyRef = useRef(false)
 
-  const clearChunkParam = () => {
-    setSearchParams(
-      (prev) => {
-        prev.delete("chunk")
-        return prev
-      },
-      { replace: true },
-    )
-  }
-
-  const clearFlash = () => {
-    if (flashAnimationRef.current) {
-      cancelAnimationFrame(flashAnimationRef.current)
-      flashAnimationRef.current = null
+  const clearFlash = useCallback(() => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current)
+      animationFrameRef.current = null
     }
-    if (flashAnnotationRef.current && annotationCapabilityRef.current) {
-      const { pageIndex, id } = flashAnnotationRef.current
-      annotationCapabilityRef.current.deleteAnnotation(pageIndex, id)
-      flashAnnotationRef.current = null
+    if (activeAnnotationRef.current && annotationRef.current) {
+      annotationRef.current.deleteAnnotation(activeAnnotationRef.current.pageIndex, activeAnnotationRef.current.id)
+      activeAnnotationRef.current = null
     }
-  }
-
-  const flashPage = (pageNumber: number, scrollCapabilityOverride?: ScrollCapability) => {
-    const annotationCapability = annotationCapabilityRef.current
-    const scrollCapability = scrollCapabilityOverride ?? getScrollCapability()
-
-    if (!annotationCapability || !scrollCapability) return
-
-    clearFlash()
-
-    const layout = scrollCapability.getLayout()
-    let pageLayout: { width: number; height: number } | undefined
-    for (const item of layout.virtualItems) {
-      const found = item.pageLayouts.find((pl) => pl.pageNumber === pageNumber)
-      if (found) {
-        pageLayout = found
-        break
-      }
-    }
-    if (!pageLayout) return
-
-    const pageIndex = pageNumber - 1
-    const annotationId = `flash-${Date.now()}`
-
-    annotationCapability.createAnnotation(pageIndex, {
-      type: PdfAnnotationSubtype.SQUARE,
-      id: annotationId,
-      pageIndex: pageIndex,
-      rect: {
-        origin: { x: 0, y: 0 },
-        size: { width: pageLayout.width, height: pageLayout.height },
-      },
-      color: FLASH_COLOR,
-      opacity: 0,
-      strokeWidth: 0,
-      strokeColor: "transparent",
-      strokeStyle: PdfAnnotationBorderStyle.SOLID,
-      flags: [],
-    })
-
-    flashAnnotationRef.current = { pageIndex, id: annotationId }
-
-    const startTime = performance.now()
-
-    const animate = (currentTime: number) => {
-      const elapsed = currentTime - startTime
-      const progress = Math.min(elapsed / FLASH_DURATION_MS, 1)
-
-      if (progress < 1 && flashAnnotationRef.current) {
-        const currentOpacity =
-          progress < 0.25 ? FLASH_OPACITY_PEAK * (progress / 0.25) : FLASH_OPACITY_PEAK * (1 - (progress - 0.25) / 0.75)
-
-        annotationCapability.updateAnnotation(pageIndex, annotationId, {
-          opacity: currentOpacity,
-        })
-
-        flashAnimationRef.current = requestAnimationFrame(animate)
-      } else {
-        clearFlash()
-      }
-    }
-
-    flashAnimationRef.current = requestAnimationFrame(animate)
-  }
-
-  useEffect(() => {
-    return () => clearFlash()
   }, [])
 
-  // Reset hasFlashedRef when chunk is cleared so same page can be flashed again
-  useEffect(() => {
-    if (chunk === null) {
-      hasFlashedRef.current = null
-    }
-  }, [chunk])
+  const flashPage = useCallback(
+    (pageNumber: number, scroll: ScrollCapability) => {
+      const annotation = annotationRef.current
+      if (!annotation) return
 
-  // Navigate and flash when chunk changes
-  useEffect(() => {
-    if (chunk === null || !registry || hasFlashedRef.current === chunk) return
+      clearFlash()
 
-    const scrollCapability = getScrollCapability()
-    if (!scrollCapability?.scrollToPage) return
+      const layout = scroll.getLayout()
+      const pageLayout = layout.virtualItems
+        .flatMap((item) => item.pageLayouts)
+        .find((pl) => pl.pageNumber === pageNumber)
+      if (!pageLayout) return
 
-    let handled = false
-    const doFlash = () => {
-      if (handled) return
-      handled = true
-      hasFlashedRef.current = chunk
-      flashPage(chunk)
-      clearChunkParam()
-    }
+      const pageIndex = pageNumber - 1
+      const id = `flash-${Date.now()}`
 
-    // If already on target page, flash immediately
-    const currentPage = scrollCapability.getLayout?.()?.virtualItems?.[0]?.pageLayouts?.[0]?.pageNumber
-    if (currentPage === chunk) {
-      doFlash()
-      return
-    }
+      annotation.createAnnotation(pageIndex, {
+        type: PdfAnnotationSubtype.SQUARE,
+        id,
+        pageIndex,
+        rect: { origin: { x: 0, y: 0 }, size: { width: pageLayout.width, height: pageLayout.height } },
+        color: FLASH_COLOR,
+        opacity: 0,
+        strokeWidth: 0,
+        strokeColor: "transparent",
+        strokeStyle: PdfAnnotationBorderStyle.SOLID,
+        flags: [],
+      })
 
-    const unsubscribe = scrollCapability.onPageChange?.(({ pageNumber }) => {
-      if (pageNumber === chunk) doFlash()
-    })
+      activeAnnotationRef.current = { pageIndex, id }
+      const startTime = performance.now()
 
-    scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth" })
-
-    const fallbackTimeout = setTimeout(doFlash, 1500)
-
-    return () => {
-      clearTimeout(fallbackTimeout)
-      unsubscribe?.()
-    }
-  }, [chunk, registry])
-
-  // Called from handlePdfReady to set up annotation capability and initial navigation
-  const initializeFlash = useCallback(
-    (pluginRegistry: PluginRegistry) => {
-      const annotationPlugin = pluginRegistry.getPlugin("annotation")
-      annotationCapabilityRef.current = annotationPlugin?.provides?.() as AnnotationCapability | null
-
-      const scrollPlugin = pluginRegistry.getPlugin("scroll")
-      const scrollCapability = scrollPlugin?.provides?.() as ScrollCapability | undefined
-
-      if (scrollCapability?.onLayoutReady) {
-        scrollCapability.onLayoutReady(({ isInitial }) => {
-          if (isInitial && chunk !== null && hasFlashedRef.current !== chunk) {
-            scrollCapability.scrollToPage({
-              pageNumber: chunk,
-              behavior: "instant",
-            })
-            hasFlashedRef.current = chunk
-            flashPage(chunk, scrollCapability)
-            clearChunkParam()
-          }
-        })
+      const animate = (now: number) => {
+        const progress = Math.min((now - startTime) / FLASH_DURATION_MS, 1)
+        if (progress < 1 && activeAnnotationRef.current) {
+          const opacity =
+            progress < 0.25
+              ? FLASH_OPACITY_PEAK * (progress / 0.25)
+              : FLASH_OPACITY_PEAK * (1 - (progress - 0.25) / 0.75)
+          annotation.updateAnnotation(pageIndex, id, { opacity })
+          animationFrameRef.current = requestAnimationFrame(animate)
+        } else {
+          clearFlash()
+        }
       }
+
+      animationFrameRef.current = requestAnimationFrame(animate)
     },
-    [chunk],
+    [clearFlash],
+  )
+
+  const scrollAndFlash = useCallback(
+    (chunk: number, scroll: ScrollCapability, behavior: "instant" | "smooth") => {
+      clearChunkFromUrl()
+      scroll.scrollToPage({ pageNumber: chunk, behavior })
+
+      if (behavior === "instant") {
+        flashPage(chunk, scroll)
+        return
+      }
+
+      // For smooth scroll, wait until page is visible
+      const unsubscribe = scroll.onPageChange?.((page) => {
+        if (page.pageNumber === chunk) {
+          unsubscribe?.()
+          flashPage(chunk, scroll)
+        }
+      })
+    },
+    [flashPage],
+  )
+
+  useEffect(() => clearFlash, [clearFlash])
+
+  // Handle same-PDF navigation (after initial load)
+  useEffect(() => {
+    const chunk = getChunkFromUrl()
+    if (!readyRef.current || !chunk || !scrollRef.current) return
+    scrollAndFlash(chunk, scrollRef.current, "smooth")
+  })
+
+  const initializeFlash = useCallback(
+    (registry: PluginRegistry) => {
+      readyRef.current = false
+      annotationRef.current = registry.getPlugin("annotation")?.provides?.() as AnnotationCapability | null
+      const scroll = registry.getPlugin("scroll")?.provides?.() as ScrollCapability | undefined
+      scrollRef.current = scroll ?? null
+
+      scroll?.onLayoutReady?.(({ isInitial }) => {
+        if (!isInitial) return
+        readyRef.current = true
+        const chunk = getChunkFromUrl()
+        if (chunk && scroll) scrollAndFlash(chunk, scroll, "instant")
+      })
+    },
+    [scrollAndFlash],
   )
 
   return { initializeFlash }
