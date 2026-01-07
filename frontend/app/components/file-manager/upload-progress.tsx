@@ -55,6 +55,14 @@ function CancelUploadDialog({
   uploadingFiles: UploadProgress[]
   resetUploadProgress: () => void
 }) {
+  const handleCancel = () => {
+    console.log(uploadingFiles)
+    for (const file of uploadingFiles) {
+      file.abortController?.abort("canceled")
+      console.log("abort called", file.abortController)
+    }
+    resetUploadProgress()
+  }
   return (
     <Dialog>
       <DialogTrigger
@@ -78,14 +86,7 @@ function CancelUploadDialog({
               <Button variant="primary">Continue Uploads</Button>
             </DialogClose>
             <DialogClose asChild>
-              <Button
-                onClick={() => {
-                  for (const file of uploadingFiles) {
-                    file.abortController?.abort("canceled")
-                  }
-                  resetUploadProgress()
-                }}
-                variant="secondary">
+              <Button onClick={handleCancel} variant="secondary">
                 Cancel Uploads
               </Button>
             </DialogClose>
