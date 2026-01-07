@@ -13,6 +13,11 @@ on:
           - prod
         required: true
         default: "dev"
+      test_tags:
+        description: "Playwright tags to run (e.g. @regression or @regression|@ai-chat)"
+        type: string
+        required: false
+        default: "@regression"
       runner:
         description: "Runner to use"
         type: choice
@@ -126,7 +131,7 @@ jobs:
           TEST_USER_PASSWORD: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_PASSWORD_PROD || secrets.TEST_USER_PASSWORD_DEV }}
           BASE_URL: ${{ env.BASE_URL }}
           API_BASE_URL: ${{ env.API_BASE_URL }}
-        run: npm run test:${{ env.ENVIRONMENT }}
+        run: npm run test:${{ env.ENVIRONMENT }} --grep ${{ github.event.inputs.test_tags }}
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
