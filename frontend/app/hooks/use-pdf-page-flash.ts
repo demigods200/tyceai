@@ -11,7 +11,7 @@ export function usePdfPageFlash() {
   const scrollCapabilityRef = useRef<ScrollCapability | null>(null)
   const flashAnimationRef = useRef<number | null>(null)
   const flashAnnotationRef = useRef<{ pageIndex: number; id: string } | null>(null)
-  const isInitialLoadCompleteRef = useRef(false)
+  const pageChangeUnsubscribeRef = useRef<(() => void) | null>(null)
 
   // Read chunk fresh from URL to avoid stale closures
   const getChunkFromUrl = () => {
@@ -106,28 +106,29 @@ export function usePdfPageFlash() {
 
   // Handle same-PDF navigation (after initial load)
   useEffect(() => {
-    if (!isInitialLoadCompleteRef.current) return
-
     const chunk = getChunkFromUrl()
     const scrollCapability = scrollCapabilityRef.current
     if (!chunk || !scrollCapability) return
 
-    clearChunkParam()
     scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth" })
 
     // Wait for page to be visible before flashing
-    const unsubscribe = scrollCapability.onPageChange?.(({ pageNumber }) => {
-      if (pageNumber === chunk) {
-        unsubscribe?.()
-        flashPage(chunk, scrollCapability)
-      }
-    })
+    pageChangeUnsubscribeRef.current =
+      scrollCapability.onPageChange?.(({ pageNumber }) => {
+        if (pageNumber === chunk) {
+          pageChangeUnsubscribeRef.current?.()
+          pageChangeUnsubscribeRef.current = null
+          flashPage(chunk, scrollCapability)
+          clearChunkParam()
+        }
+      }) ?? null
   })
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
   const initializeFlash = useCallback((pluginRegistry: PluginRegistry) => {
-    // Reset for new PDF load
-    isInitialLoadCompleteRef.current = false
+    // Cleanup previous document's subscription
+    pageChangeUnsubscribeRef.current?.()
+    pageChangeUnsubscribeRef.current = null
 
     const annotationPlugin = pluginRegistry.getPlugin("annotation")
     annotationCapabilityRef.current = annotationPlugin?.provides?.() as AnnotationCapability | null
@@ -139,8 +140,6 @@ export function usePdfPageFlash() {
     if (scrollCapability?.onLayoutReady) {
       scrollCapability.onLayoutReady(({ isInitial }) => {
         if (isInitial) {
-          isInitialLoadCompleteRef.current = true
-
           const chunk = getChunkFromUrl()
           if (chunk !== null) {
             scrollCapability.scrollToPage({
