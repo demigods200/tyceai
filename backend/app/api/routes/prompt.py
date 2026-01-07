@@ -18,6 +18,7 @@ from app.db.models import Prompt
 from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
 from app.services.file_extraction_service import FileExtraction
+from app.utils.documents import extract_text_from_pdf
 from app.utils.s3 import bucket
 from app.utils.streaming import sse_event
 from app.utils.users import DBUser
@@ -46,53 +47,55 @@ def _to_response(prompt: Prompt) -> PromptResponse:
 def get_system_prompt(prompt_type: list[str]) -> str:
     # prompt_type could be "Formatting", "Writing Style"
 
-    base_role = "You are an expert document analyst and prompt engineer."
+    base_role = "You are an expert document analyst and prompt engineer. Your job is to only output prompts nothing else. You NEVER repeat information. DO NOT repeat parts within the same prompt."
     analysis_section = "## Analysis Guidelines:\n"
-    task = "analyze the given document. "  # Default task
 
     output_requirements = dedent(
         """
-## Output Requirements:
-- Write in clear, actionable markdown format
-- Structure the prompt so an LLM can reproduce the analyzed characteristics
-- Use specific, concrete descriptions rather than vague terms
-- DO NOT use code fences (```) - output plain markdown only
-- DO NOT include filler text, preamble, or explanations
+## Examples:
+Example for formatting:
+
+Formatting Instructions:
+- Formatting Type
+    - Formatting Details
+
+Example for writing style:
+
+Writing Style:
+- Writing style instructions
 """
     ).strip()
 
     if "Formatting" in prompt_type:
-        task += "analyze the given document and create a reusable prompt that captures its formatting characteristics. "
         analysis_section += dedent(
             """
-- Identify font choices and sizes (headings vs body text)
-- Note text styling patterns (bold, italic, underline usage)
-- Capture spacing patterns (line spacing, paragraph spacing, margins, indentation)
-- Document alignment preferences (left, center, right, justified) for different content types
-- Identify list styles (bullet types, numbering formats, nested list indentation)
-- Note color usage for text, headings, and emphasis
-- Observe any special formatting for quotes, callouts, or highlighted sections
-- Limit your output to maximum 2 pages
+- Create a reusable prompt that captures its formatting characteristics using following guidelines:
+    - Identify font choices and sizes (headings vs body text)
+    - Note text styling patterns (bold, italic, underline usage)
+    - Capture spacing patterns (line spacing, paragraph spacing, margins, indentation)
+    - Document alignment preferences (left, center, right, justified) for different content types
+    - Identify list styles (bullet types, numbering formats, nested list indentation)
+    - Note color usage for text, headings, and emphasis
+    - Observe any special formatting for quotes, callouts, or highlighted sections
+    - Identify the length of document (in pages/words) and each section (in number of words). So the output could be the same length.
 """
         ).lstrip()
 
     if "Writing Style" in prompt_type:
-        task += "analyze the given document and create a concise, reusable prompt that captures its writing style. "
         analysis_section += dedent(
             """
-- Identify the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
-- Note sentence structure patterns (average length, complexity, use of compound/complex sentences)
-- Capture vocabulary level and choices (technical jargon, plain language, industry terms, accessibility)
-- Observe voice and perspective (first-person, third-person, active vs passive voice)
-- Highlight any distinctive rhetorical devices (metaphors, analogies, questions, repetition)
-- Note the pacing and rhythm (short punchy sentences vs flowing prose)
-- Identify audience awareness (how technical or accessible is the language?)
-- **Limit your output to 12 sentences maximum** - be concise and specific
+- Create a concise, reusable prompt that captures its writing style using following guidelines:
+    - Analyze the overall tone (formal, casual, technical, persuasive, authoritative, friendly, etc.)
+    - Note sentence structure patterns (average length, complexity, use of compound/complex sentences)
+    - Capture vocabulary level and choices (technical jargon, plain language, industry terms, accessibility)
+    - Observe voice and perspective (first-person, third-person, active vs passive voice)
+    - Highlight any distinctive rhetorical devices (metaphors, analogies, questions, repetition)
+    - Note the pacing and rhythm (short punchy sentences vs flowing prose)
+    - Identify audience awareness (how technical or accessible is the language?)
 """
         ).lstrip()
 
-    system_prompt = f"""## Role:
-{base_role} Your task is to {task}
+    system_prompt = f"""# Role: {base_role}
 
 {analysis_section}
 
@@ -220,7 +223,11 @@ async def extract_prompt(request: Request, file: UploadFile | str, prompt_type: 
         file_obj = bucket.Object(file)
         file_details = file_obj.get()
         file = UploadFile(filename=file.split("/")[-1], file=BytesIO(file_details.get("Body").read()))
-    file_content = await extraction_service.extract_html(file)
+
+    if file.filename and file.filename.endswith(".pdf"):
+        file_content = await extract_text_from_pdf(file)
+    else:
+        file_content = await extraction_service.extract_html(file)
 
     system_prompt = get_system_prompt(prompt_type.split(","))
 
