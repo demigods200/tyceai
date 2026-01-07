@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useUploadStore } from "@/stores/upload-store"
 import { type UploadProgress } from "@/types/s3"
 import { IconCheck, IconChevronUp, IconExclamationCircle, IconFolder, IconLoader2, IconX } from "@tabler/icons-react"
 
@@ -97,7 +98,15 @@ function CancelUploadDialog({
   )
 }
 
-function FolderStatus({ folderName, files = [] }: { folderName: string; files: UploadProgress[] }) {
+function FolderStatus({
+  folderName,
+  files = [],
+  onRemoveFile,
+}: {
+  folderName: string
+  files: UploadProgress[]
+  onRemoveFile: (fileId: string) => void
+}) {
   const uploaded = files.filter((file) => file.progress === 100)
   const failed = files.filter((file) => file.error)
   const isLoading = uploaded.length + failed.length !== files.length
@@ -124,6 +133,7 @@ function FolderStatus({ folderName, files = [] }: { folderName: string; files: U
             if (isLoading) {
               for (const file of files) {
                 file.abortController?.abort("canceled")
+                onRemoveFile(file.id)
               }
             }
           }}>
@@ -150,7 +160,7 @@ function FolderStatus({ folderName, files = [] }: { folderName: string; files: U
   )
 }
 
-function FileStatus({ file }: { file: UploadProgress }) {
+function FileStatus({ file, onRemoveFile }: { file: UploadProgress; onRemoveFile: (fileId: string) => void }) {
   const ext = file.name.split(".").at(-1)
   const extFinal = ext === "docx" ? `docx -> ${TyceFile.Document}` : ext
   const stem = file.name.split(".").slice(0, -1).join(".")
@@ -176,6 +186,7 @@ function FileStatus({ file }: { file: UploadProgress }) {
         onClick={() => {
           if (isLoading) {
             file.abortController?.abort("canceled")
+            onRemoveFile(file.id)
           }
         }}>
         {isLoading ? (
@@ -201,7 +212,12 @@ export default function UploadProgress({
   resetUploadProgress: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const { setUploadProgress } = useUploadStore()
   const uploadingFiles = fileProgress.filter((file) => file.progress < 100 && !file.error)
+
+  const removeFile = (fileId: string) => {
+    setUploadProgress((prev) => prev.filter((f) => f.id !== fileId))
+  }
 
   const grouped = Object.groupBy?.(fileProgress, (obj) => obj.relativePath?.split("/").at(0) ?? "")
   const uploadingGrouped = Object.groupBy?.(uploadingFiles, (obj) => obj.relativePath?.split("/").at(0) ?? "")
@@ -275,10 +291,10 @@ export default function UploadProgress({
         <ScrollArea viewportClassName="p-4 max-h-[80vh] [&>div]:flex! [&>div]:flex-col [&>div]:gap-2">
           {Object.entries(grouped).map(([path, files], idx) =>
             path ? (
-              <FolderStatus folderName={path} files={files ?? []} key={path + idx} />
+              <FolderStatus folderName={path} files={files ?? []} onRemoveFile={removeFile} key={path + idx} />
             ) : (
               files?.map((file, jdx) => {
-                return <FileStatus file={file} key={file.name + jdx} />
+                return <FileStatus file={file} onRemoveFile={removeFile} key={file.name + jdx} />
               })
             ),
           )}
