@@ -42,9 +42,9 @@ export function usePdfPageFlash(registry: PluginRegistry | null) {
     }
   }
 
-  const flashPage = (pageNumber: number) => {
+  const flashPage = (pageNumber: number, scrollCapabilityOverride?: ScrollCapability) => {
     const annotationCapability = annotationCapabilityRef.current
-    const scrollCapability = getScrollCapability()
+    const scrollCapability = scrollCapabilityOverride ?? getScrollCapability()
 
     if (!annotationCapability || !scrollCapability) return
 
@@ -170,7 +170,7 @@ export function usePdfPageFlash(registry: PluginRegistry | null) {
               behavior: "instant",
             })
             hasFlashedRef.current = chunk
-            flashPage(chunk)
+            flashPage(chunk, scrollCapability)
             clearChunkParam()
           }
         })
