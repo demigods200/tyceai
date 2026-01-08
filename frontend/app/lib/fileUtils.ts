@@ -45,12 +45,12 @@ export function stripTrailingSlash(path: string): string {
 }
 
 export async function validatePdf(file: File) {
-  if (file.size > MAX_PDF_SIZE_BYTES) {
+  if (file.size > LARGE_PDF_SIZE_BYTES) {
     return true
   }
 
   const pdf = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
-  if (pdf.getPageCount() > MAX_PDF_PAGES) {
+  if (pdf.getPageCount() > LONG_PDF_PAGES) {
     return true
   }
 

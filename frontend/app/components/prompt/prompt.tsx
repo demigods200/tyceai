@@ -353,7 +353,7 @@ export default function Prompt({
             onOpenChange={setShowKbSelector}
             convertDocx={true}
             selectionMode="files"
-            accept={["docx", "pdf", "tc"]}
+            accept={["pdf", "tc"]}
             onPick={(selectedFiles?: S3File[]) => {
               const selectedFile = selectedFiles?.[0]
               if (selectedFile) {
