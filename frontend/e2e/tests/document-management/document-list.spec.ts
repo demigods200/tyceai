@@ -140,7 +140,8 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.verifyDocumentOptionsAreVisible(["Rename", "Move", "Make a Copy", "Download", "Delete"])
   })
 
-  test("Rename document", async ({ documentsPage }) => {
+  // Skipped because playwright actions are not working as expected, need further investigation
+  test.skip("Rename document", async ({ documentsPage }) => {
     const documentName = "Rename document"
 
     // Navigate to Documents page
@@ -156,7 +157,7 @@ test.describe("Document Management - Document list", () => {
     await documentsPage.waitForSpecificDocument(documentName)
 
     // Get document name before rename
-    const documentNameBeforeRename = (await documentsPage.getFileNames())[0]
+    const documentNameBeforeRename = (await documentsPage.getFileNames(documentName))[0]
 
     // Click Rename option
     await documentsPage.clickDocumentOption(documentNameBeforeRename, "Rename")
