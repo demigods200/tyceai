@@ -6,8 +6,8 @@ export const TyceFile = {
   DocumentTemplate: "tct",
 }
 
-export const MAX_PDF_PAGES = 100
-export const MAX_PDF_SIZE_BYTES = 32 * 1024 * 1024
+export const LONG_PDF_PAGES = 100
+export const LARGE_PDF_SIZE_BYTES = 32 * 1024 * 1024
 
 export const validateFiles = (files: File[] | FileList, folder: string) => {
   const validFiles: File[] = []
