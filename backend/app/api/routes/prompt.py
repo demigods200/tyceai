@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Form, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
-from pydantic_ai import ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
+from pydantic_ai import BinaryContent, ModelRequest, PartDeltaEvent, SystemPromptPart, TextPartDelta
 from pydantic_ai.direct import model_request_stream
 from pydantic_ai.messages import UserPromptPart
 from sqlalchemy import delete, func, or_, select
@@ -18,7 +18,6 @@ from app.db.models import Prompt
 from app.db.session import DatabaseSession
 from app.models.prompt import CreatePromptRequest, ListPromptsResponse, PromptResponse, UpdatePromptRequest
 from app.services.file_extraction_service import FileExtraction
-from app.utils.documents import extract_text_from_pdf
 from app.utils.s3 import bucket
 from app.utils.streaming import sse_event
 from app.utils.users import DBUser
@@ -225,7 +224,7 @@ async def extract_prompt(request: Request, file: UploadFile | str, prompt_type: 
         file = UploadFile(filename=file.split("/")[-1], file=BytesIO(file_details.get("Body").read()))
 
     if file.filename and file.filename.endswith(".pdf"):
-        file_content = await extract_text_from_pdf(file)
+        file_content = [BinaryContent(await file.read(), media_type="application/pdf")]
     else:
         file_content = await extraction_service.extract_html(file)
 

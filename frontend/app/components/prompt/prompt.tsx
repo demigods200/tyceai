@@ -7,11 +7,12 @@ import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import Dropzone from "react-dropzone"
+import Dropzone, { ErrorCode } from "react-dropzone"
 import { useNavigate } from "react-router"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Button } from "@/components/ui/button"
+import { validatePdf } from "@/lib/fileUtils"
 import { createClient } from "@/lib/supabase/client"
 import { Checkbox } from "../ui/checkbox"
 import { Input } from "../ui/input"
@@ -36,7 +37,7 @@ export default function Prompt({
   const [title, setTitle] = useState(defaultTitle ?? "")
   const [prompt, setPrompt] = useState(content ?? "")
   const queryClient = useQueryClient()
-  const [_error, setError] = useState<string>()
+  const [error, setError] = useState<string>()
   const [isLoading, setIsLoading] = useState(false)
   const [file, setFile] = useState<File>()
   const [kbFile, setKbFile] = useState<S3File>()
@@ -63,6 +64,7 @@ export default function Prompt({
 
     setIsLoading(true)
     setPrompt("")
+    setError(undefined)
     const supabase = createClient()
     const session = await supabase.auth.getSession()
     if (!session.data.session) {
@@ -146,11 +148,16 @@ export default function Prompt({
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
         "application/pdf": [".pdf"],
       }}
-      onDrop={(acceptedFiles) => {
+      onDrop={async (acceptedFiles) => {
         const acceptedFile = acceptedFiles.at(0)
         if (acceptedFile) {
           let newState = stylePromptType
           if (acceptedFile.name.endsWith(".pdf")) {
+            if (await validatePdf(acceptedFile)) {
+              setError("File is too large in size or has too many pages to process. Please try with different file.")
+              return
+            }
+
             newState = [STYLE_FILTER.WRITING_STYLE]
             setStylePromptType([STYLE_FILTER.WRITING_STYLE])
           }
@@ -319,6 +326,7 @@ export default function Prompt({
               />
               {isLoading && <IconLoader2 className="animate-spin absolute bottom-0 right-0 m-2 text-primary" />}
             </div>
+            {error && <small className="text-red-600 -my-4">{error}</small>}
           </form>
           <footer className="flex justify-end gap-2">
             <Button
@@ -345,6 +353,7 @@ export default function Prompt({
             onOpenChange={setShowKbSelector}
             convertDocx={true}
             selectionMode="files"
+            accept={["pdf", "tc"]}
             onPick={(selectedFiles?: S3File[]) => {
               const selectedFile = selectedFiles?.[0]
               if (selectedFile) {
