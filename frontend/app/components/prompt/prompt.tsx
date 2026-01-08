@@ -154,7 +154,7 @@ export default function Prompt({
           let newState = stylePromptType
           if (acceptedFile.name.endsWith(".pdf")) {
             if (await validatePdf(acceptedFile)) {
-              setError("File is too large to process. Please try with different file.")
+              setError("File is too large in size or has too many pages to process. Please try with different file.")
               return
             }
 
