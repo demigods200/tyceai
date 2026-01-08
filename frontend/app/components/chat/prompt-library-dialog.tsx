@@ -60,7 +60,7 @@ export default function PromptLibraryDialog({
           </DialogHeader>
 
           {selectedPrompt && (
-            <div className="px-6 pb-4 pt-0 flex flex-col gap-2 h-[60vh] md:h-[533px] min-h-32">
+            <div className="px-6 pb-4 pt-0 flex flex-col gap-2 h-[60vh] md:max-h-[533px] min-h-32">
               <Prompt prompt={selectedPrompt} onClose={() => setSelectedPrompt(undefined)} />
             </div>
           )}

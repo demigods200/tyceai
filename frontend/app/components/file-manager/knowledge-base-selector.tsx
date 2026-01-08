@@ -36,10 +36,18 @@ type Props = {
   multiple?: boolean
   convertDocx?: boolean
   selectionMode: SelectionMode
+  accept?: string[]
   onPick: (files?: S3File[], paths?: string[], meta?: { kind: SelectionMode }) => void
 } & DialogProps
 
-export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, selectionMode, ...props }: Props) {
+export default function KnowledgeBaseSelector({
+  multiple,
+  onPick,
+  convertDocx,
+  selectionMode,
+  accept,
+  ...props
+}: Props) {
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [currentPath, setCurrentPath] = useState([S3Folder.DOCUMENTS])
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
@@ -167,9 +175,13 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     className={cn(
                       "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
                       selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
+                      accept && !accept.includes(file.name.split(".").at(-1)!) && "opacity-50",
                     )}
                     onDoubleClick={(e) => {
                       e.preventDefault()
+                      if (accept && !accept.includes(file.name.split(".").at(-1)!)) {
+                        return
+                      }
                       if (file.isFolder) {
                         setSelectedFiles([])
                         setCurrentPath(file.path.split("/").slice(0, -1))
@@ -186,6 +198,9 @@ export default function KnowledgeBaseSelector({ multiple, onPick, convertDocx, s
                     }}
                     onClick={(e) => {
                       e.preventDefault()
+                      if (accept && !accept.includes(file.name.split(".").at(-1)!)) {
+                        return
+                      }
                       if (
                         (selectionMode == "files" && file.isFolder) ||
                         (selectionMode == "folders" && !file.isFolder)

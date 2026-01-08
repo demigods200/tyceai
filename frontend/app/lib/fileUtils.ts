@@ -1,9 +1,13 @@
 import { S3FolderExtensions } from "@/services/allServices"
+import { PDFDocument } from "pdf-lib"
 
 export const TyceFile = {
   Document: "tc",
   DocumentTemplate: "tct",
 }
+
+export const MAX_PDF_PAGES = 100
+export const MAX_PDF_SIZE_BYTES = 32 * 1024 * 1024
 
 export const validateFiles = (files: File[] | FileList, folder: string) => {
   const validFiles: File[] = []
@@ -38,4 +42,17 @@ export function formatFileSize(bytes: number | null | undefined) {
 
 export function stripTrailingSlash(path: string): string {
   return path.replace(/\/$/, "")
+}
+
+export async function validatePdf(file: File) {
+  if (file.size > MAX_PDF_SIZE_BYTES) {
+    return true
+  }
+
+  const pdf = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: true })
+  if (pdf.getPageCount() > MAX_PDF_PAGES) {
+    return true
+  }
+
+  return false
 }
