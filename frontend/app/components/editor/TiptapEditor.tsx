@@ -1,4 +1,11 @@
-import { EditorConsumer, EditorContent, EditorContext, useEditor } from "@tiptap/react"
+import {
+  EditorConsumer,
+  EditorContent,
+  EditorContext,
+  getAttributesFromExtensions,
+  mergeAttributes,
+  useEditor,
+} from "@tiptap/react"
 
 import { cn } from "@/lib/utils"
 import Toolbar from "./toolbar"
@@ -7,6 +14,7 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
+import { Pages } from "@/tiptap/extensions/TiptapPages"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -61,8 +69,11 @@ export default function TiptapEditor({ children, className }: { children?: React
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: {
-        class: "focus:outline-hidden max-w-full h-full",
+      attributes: (state) => {
+        const attrs = getAttributesFromExtensions([Pages])
+          .map((attr) => attr.attribute.renderHTML?.(state.doc.attrs))
+          .filter(Boolean) as Record<string, unknown>[]
+        return mergeAttributes(...attrs, { class: "focus:outline-hidden max-w-full h-full" })
       },
       // Overriding Prosemirror events to allow selection while editable=false
       handleDOMEvents: {
@@ -97,14 +108,14 @@ export default function TiptapEditor({ children, className }: { children?: React
         </div>
         <ContextMenu onOpenChange={setContextOpen} modal>
           <ContextMenuTrigger>
-            <ScrollArea className={editor.isEditable ? "h-[calc(100dvh_-_146px)]" : "h-[calc(100dvh_-_42px)]"}>
+            <ScrollArea className={editor.isEditable ? "h-[calc(100dvh_-_125px)]" : "h-[calc(100dvh_-_42px)]"}>
               <EditorConsumer>
                 {({ editor: currentEditor }) => (
                   <EditorContent
                     id="tiptap-editor"
                     data-testid="editor"
                     editor={currentEditor}
-                    className={cn("max-w-full relative", className)}
+                    className={cn("flex flex-col items-center max-w-full relative py-12", className)}
                   />
                 )}
               </EditorConsumer>

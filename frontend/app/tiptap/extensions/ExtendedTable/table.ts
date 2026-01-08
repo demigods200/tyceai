@@ -1,4 +1,6 @@
-import { Table } from "@tiptap/extension-table"
+import { mergeAttributes } from "@tiptap/core"
+import { createColGroup, Table } from "@tiptap/extension-table"
+import type { DOMOutputSpec } from "@tiptap/pm/model"
 import { cellAround, CellSelection, tableEditing, TableMap } from "@tiptap/pm/tables"
 
 import { cmToPixels, ptToPixels } from "@/lib/docx/utils"
@@ -13,6 +15,7 @@ declare module "@tiptap/core" {
   }
 }
 const TyceTable = Table.extend({
+  content: "tableRow+",
   addAttributes() {
     const isTable = this.name === "table"
     return {
@@ -80,6 +83,9 @@ const TyceTable = Table.extend({
           return true
         },
     }
+  },
+  renderHTML({ HTMLAttributes: attrs }) {
+    return ["table", mergeAttributes(this.options.HTMLAttributes, attrs, {}), 0]
   },
   addProseMirrorPlugins() {
     const isResizable = this.options.resizable && this.editor.isEditable

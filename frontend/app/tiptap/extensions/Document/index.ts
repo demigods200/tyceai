@@ -18,10 +18,6 @@ declare module "@tiptap/core" {
 }
 
 const CustomDocument = Document.extend({
-  content: "page+",
-  topNode: true,
-  selectable: false,
-
   addCommands() {
     return {
       setTextStyleAndAttr(attrs) {

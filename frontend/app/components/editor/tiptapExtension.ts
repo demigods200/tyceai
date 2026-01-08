@@ -14,10 +14,10 @@ import ExtendedTableView from "@/tiptap/extensions/ExtendedTable/view"
 import { FindReplace } from "@/tiptap/extensions/FindReplace"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
-import Page from "@/tiptap/extensions/Page"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
-import { TrailingNode } from "@/tiptap/extensions/TrailingNode"
+import { PageKit } from "@/tiptap/extensions/TiptapPages"
+import { threeColumnHeaderFooter } from "@/tiptap/extensions/TiptapPages/utils"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
@@ -50,6 +50,21 @@ export const editSupported = [
 
 const tiptapExtensions = [
   CustomDocument,
+  PageKit.configure({
+    pages: {
+      header: threeColumnHeaderFooter({
+        left: "Page header",
+        center: "",
+        right: "",
+      }),
+      footer: threeColumnHeaderFooter({
+        left: "Page footer",
+        center: "",
+        right: "{page} of {total}",
+      }),
+      pageBreakBackground: "#f7f7f7",
+    },
+  }),
   StarterKit.configure({
     document: false,
     link: {
@@ -62,9 +77,9 @@ const tiptapExtensions = [
     listItem: false,
     bulletList: false,
     orderedList: false,
-    trailingNode: false,
+    // trailingNode: false,
   }),
-  Page,
+  // Page,
   BulletList.extend({
     marks: "insertion deletion modification",
   }),
@@ -105,9 +120,10 @@ const tiptapExtensions = [
   TyceTable.extend({
     marks: "insertion deletion modification",
   }).configure({
-    resizable: true,
+    resizable: false,
     allowTableNodeSelection: true,
-    View: ExtendedTableView,
+    View: null,
+    renderWrapper: false,
   }),
   TyceTableRow.extend({
     marks: "insertion deletion modification",
@@ -123,7 +139,7 @@ const tiptapExtensions = [
   FindReplace,
   UniqueID,
   AIChanges,
-  TrailingNode.configure({ notAfter: ["AIEdit"] }),
+  // TrailingNode.configure({ notAfter: ["AIEdit"] }),
 ]
 
 export const readonlyExtension = [

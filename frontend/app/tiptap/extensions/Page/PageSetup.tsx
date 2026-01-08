@@ -11,7 +11,8 @@ export default function PageSetup() {
     useEditorState({
       editor,
       selector({ editor }) {
-        return editor?.getAttributes("page") ?? {}
+        console.log({ attrs: editor?.state.doc.attrs })
+        return editor?.state.doc.attrs ?? {}
       },
     }) ?? {}
 
@@ -24,7 +25,7 @@ export default function PageSetup() {
         for (const [key, val] of formData.entries()) {
           data[key] = +val.toString()
         }
-        editor?.chain().focus().updatePadding(data).run()
+        editor?.chain().focus().setMargin(data).run()
       }}>
       <DialogHeader>
         <DialogTitle>Page Setup</DialogTitle>

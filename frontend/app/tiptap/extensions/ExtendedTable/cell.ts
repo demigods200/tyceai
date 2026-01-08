@@ -35,8 +35,9 @@ const ExtendedTableCell = TableCell.extend({
 })
 
 function addMissingColWidth(tr: Transaction) {
-  const { pageWidth, marginLeft, marginRight } = tr.doc.firstChild!.attrs
+  const { pageWidth, marginLeft, marginRight } = tr.doc.attrs
   let width = cmToPixels(pageWidth - marginLeft - marginRight)
+
   tr.doc.descendants((node, pos, parent) => {
     if (node.type.name === "table") {
       if (parent && ["tableCell", "tableHeader"].includes(parent.type.name)) {
@@ -64,6 +65,7 @@ function addMissingColWidth(tr: Transaction) {
           const nextCell = node.nodeAt(nextCellPos)
           colwidth.push(...(nextCell?.attrs.colwidth ?? [cellWidth]))
         }
+        console.log({ colwidth })
 
         tr.setNodeAttribute(pos + cellPos + 1, "colwidth", colwidth)
       }
