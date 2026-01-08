@@ -1,4 +1,3 @@
-import { useRef } from "react"
 import { usePdfPageFlash } from "@/hooks/use-pdf-page-flash"
 import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
@@ -7,13 +6,11 @@ import { IconCircleX } from "@tabler/icons-react"
 
 export default function FilePreview() {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
-  const registryRef = useRef<PluginRegistry | null>(null)
   useRename()
 
-  const { initializeFlash } = usePdfPageFlash(registryRef.current)
+  const { initializeFlash } = usePdfPageFlash()
 
   const handlePdfReady = (registry: PluginRegistry) => {
-    registryRef.current = registry
     initializeFlash(registry)
   }
 

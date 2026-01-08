@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test"
-import { INGESTION_DEFAULT_TIMEOUT, UPLOAD_DEFAULT_TIMEOUT } from "e2e/utils/enums"
+import { INGESTION_DEFAULT_TIMEOUT, INGESTION_MEDIUM_TIMEOUT, UPLOAD_DEFAULT_TIMEOUT } from "e2e/utils/enums"
 
 import { generateUniqueSuffix } from "../utils/unique"
 import { Sidebar } from "./components/sidebar.component"
@@ -106,15 +106,25 @@ export class DocumentsPage {
   }
 
   async verifyUploadProgressCompleted(itemsCount: number, timeout: number = UPLOAD_DEFAULT_TIMEOUT) {
-    await expect(this.uploadedProgressBar).toBeVisible()
+    await expect(this.uploadedProgressBar).toBeVisible({ timeout })
     const uploadText = `Uploaded ${itemsCount} item${itemsCount > 1 ? "s" : ""}`
     await expect(this.page.getByText(new RegExp(uploadText))).toBeVisible({ timeout })
   }
 
-  async verifyIngestionProgressCompleted(timeout: number = INGESTION_DEFAULT_TIMEOUT) {
-    await expect(this.ingestionSpinner).toBeVisible()
-    await expect(this.ingestionSpinner).not.toBeVisible({ timeout })
-    await expect(this.ingestionRetryButton).not.toBeVisible()
+  async verifyIngestionProgressCompletedForDocument(documentName: string, timeout: number = INGESTION_MEDIUM_TIMEOUT) {
+    const fileRow = this.fileListItems.filter({ hasText: documentName })
+    const spinner = fileRow.getByTestId("spinner-ingestion")
+    const retryButton = fileRow.getByTestId("retry-ingestion")
+
+    await expect(spinner).toBeVisible()
+    await expect(spinner).not.toBeVisible({ timeout })
+    await expect(retryButton).not.toBeVisible()
+  }
+
+  async verifyIngestionProgressCompletedForMultipleDocuments(timeout: number = INGESTION_DEFAULT_TIMEOUT) {
+    await expect(this.ingestionSpinner.first()).toBeVisible()
+    await expect(this.ingestionSpinner).toHaveCount(0, { timeout })
+    await expect(this.ingestionRetryButton).toHaveCount(0)
   }
 
   async verifyIngestionProgressCompletedInFolder(testFolderName: string, timeoutForIngestion: number) {
@@ -240,11 +250,13 @@ export class DocumentsPage {
       .waitFor({ state: "visible", timeout: 10000 })
   }
 
-  async getFileNames() {
-    const count = await this.fileItems.count()
+  async getFileNames(fileName?: string) {
+    const items = fileName ? this.fileItems.filter({ hasText: fileName }) : this.fileItems
+    await items.first().waitFor({ state: "visible", timeout: 10000 })
+    const count = await items.count()
     const names: string[] = []
     for (let i = 0; i < count; i++) {
-      const name = await this.fileItems.nth(i).getAttribute("aria-description")
+      const name = await items.nth(i).getAttribute("aria-description")
       if (name) names.push(name)
     }
     return names

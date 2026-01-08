@@ -2,6 +2,11 @@ name: E2E Tests
 
 run-name: "E2E Tests - ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'dev') }}"
 
+# Ensure only one E2E test run at a time
+concurrency:
+  group: e2e-tests
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
     inputs:

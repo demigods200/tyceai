@@ -99,6 +99,7 @@
     "motion": "^12.23.28",
     "nanoid": "^5.1.5",
     "p-limit": "^7.1.1",
+    "pdf-lib": "^1.17.1",
     "posthog-js": "^1.246.0",
     "posthog-node": "^4.17.2",
     "prosemirror-docx": "^0.6.1",
