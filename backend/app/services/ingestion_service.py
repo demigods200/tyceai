@@ -26,12 +26,7 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.document import (
-    BatchMarkdownExtractionResponse,
-    ChunkMetadata,
-    ExtractedChunk,
-    MarkdownExtractionResponse,
-)
+from app.models.document import ChunkMetadata, ExtractedChunk, MarkdownExtractionResponse, create_batch_extraction_model
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import PDF_PAGE_BATCH_SIZE
@@ -44,7 +39,6 @@ from app.utils.documents import (
 )
 from app.utils.embedding import embed_with_batching
 from app.utils.files import TyceFile
-from app.utils.prompts import MARKDOWN_EXTRACTION_RULES
 from app.utils.splitter import CustomHTMLSplitter
 
 logging.basicConfig(level=logging.INFO)
@@ -330,18 +324,19 @@ class IngestionService:
             logger.error(f"Failed to situate context for chunk: {e}")
             return chunk
 
-    @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(ValueError))
+    @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(Exception))
     async def _run_batch_extraction(
         self,
         user_prompt_content: list[BinaryContent],
         batch_instructions: str,
         batch_size: int,
-    ) -> BatchMarkdownExtractionResponse:
-        """Run batch extraction with retry on validation failure."""
+    ) -> list[MarkdownExtractionResponse]:
+        """Run batch extraction with retry on failure."""
+        BatchModel = create_batch_extraction_model(batch_size)
         batch_agent = Agent(
             model=self.openai_mini_model,
-            model_settings=ModelSettings(max_tokens=4000 * PDF_PAGE_BATCH_SIZE),
-            output_type=BatchMarkdownExtractionResponse,
+            model_settings=ModelSettings(max_tokens=4000 * PDF_PAGE_BATCH_SIZE, parallel_tool_calls=False),
+            output_type=BatchModel,
             output_retries=3,
         )
         try:
@@ -350,11 +345,12 @@ class IngestionService:
                     user_prompt=[f"Extract from ALL {batch_size} pages.", *user_prompt_content],
                     instructions=batch_instructions,
                 )
-            result.output.validate_batch_size(batch_size)
+            # Extract pages from dynamic model fields
+            pages = [getattr(result.output, f"page_{i}") for i in range(batch_size)]
         except Exception as e:
             logger.error(f"{type(e).__name__}: Failed to run batch extraction: {e}")
             raise
-        return result.output
+        return pages
 
     async def _extract_markdown_from_images_batch(
         self,
@@ -374,23 +370,9 @@ class IngestionService:
 
         batch_size = len(images_with_pages)
 
-        # Build the batch prompt
-        batch_instructions = dedent(
-            f"""
-            You are an expert OCR and document parser processing a BATCH of {batch_size} pages.
-
-            CRITICAL: You will receive {batch_size} images. Process each image INDEPENDENTLY and return results for ALL pages.
-
-            For each page (0-indexed from 0 to {batch_size - 1}):
-            - Provide a page_index matching the image order (first image = 0, second = 1, etc.)
-            - Extract markdown_content following the rules below
-            - Extract inferences as individual key facts
-            - Assess metadata (visual_complexity, reason, text_sufficient)
-
-            {MARKDOWN_EXTRACTION_RULES}
-
-            Additional instruction: Return structured data for ALL {batch_size} pages - no preface, no explanations.
-            """
+        batch_instructions = (
+            f"Processing BATCH of {batch_size} pages. "
+            f"Return results for ALL {batch_size} pages: page_0 through page_{batch_size - 1}."
         )
 
         user_prompt_content: list[BinaryContent] = [
@@ -398,12 +380,10 @@ class IngestionService:
         ]
 
         try:
-            batch_response = await self._run_batch_extraction(user_prompt_content, batch_instructions, batch_size)
-
-            sorted_pages = sorted(batch_response.pages, key=lambda p: p.page_index)
+            pages = await self._run_batch_extraction(user_prompt_content, batch_instructions, batch_size)
 
             extracted_chunks: list[ExtractedChunk] = []
-            for page_result, (_, page_number) in zip(sorted_pages, images_with_pages):
+            for page_result, (_, page_number) in zip(pages, images_with_pages):
                 inferences_text = ""
                 if page_result.inferences:
                     inferences_text = "- " + "\n- ".join(page_result.inferences)
@@ -462,22 +442,13 @@ class IngestionService:
         """
         image_extraction_agent = Agent(
             model=self.openai_mini_model,
-            model_settings=ModelSettings(max_tokens=4000),
+            model_settings=ModelSettings(max_tokens=4000, parallel_tool_calls=False),
             output_type=MarkdownExtractionResponse,
             output_retries=3,
         )
-        instructions_text = dedent(
-            f"""
-            You are an expert OCR and document parser.
-
-            {MARKDOWN_EXTRACTION_RULES}
-            """
-        )
-
         async with self.semaphore:
             result = await image_extraction_agent.run(
                 user_prompt=["Extract from this image.", BinaryContent(data=image, media_type="image/jpeg")],
-                instructions=instructions_text,
             )
 
         response: MarkdownExtractionResponse = result.output
@@ -650,12 +621,15 @@ class IngestionService:
                     for i, (content_chunk, embedding_chunk, visual_embedding_chunk) in enumerate(
                         zip(contents, embeddings, visual_embeddings)
                     ):
+                        # Sanitize content to remove NUL bytes (PostgreSQL text fields cannot contain them)
+                        sanitized_content = content_chunk.replace("\x00", "") if content_chunk else None
+
                         # Compute FTS for each chunk if content exists
                         fts_value = None
-                        if content_chunk:
+                        if sanitized_content:
                             fts_result = await session.execute(
                                 text("SELECT to_tsvector('english', :content)"),
-                                {"content": content_chunk},
+                                {"content": sanitized_content},
                             )
                             fts_value = fts_result.scalar()
 
@@ -665,7 +639,7 @@ class IngestionService:
                         chunk_rows.append(
                             {
                                 "knowledge_base_document_id": document_id,
-                                "content": content_chunk,
+                                "content": sanitized_content,
                                 "html_content": html_content_chunk,
                                 "fts": fts_value,
                                 "embedding": embedding_chunk,
@@ -680,7 +654,7 @@ class IngestionService:
                 # Update document status to success and save summary if provided
                 update_values: dict[str, Any] = {"ingestion_status": IngestionStatus.success}
                 if summary is not None:
-                    update_values["summary"] = summary
+                    update_values["summary"] = summary.replace("\x00", "")
 
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
