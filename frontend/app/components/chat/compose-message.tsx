@@ -398,7 +398,8 @@ export default function ComposeMessage(props: Props) {
           <Button variant="ghost" className="px-1 h-6">
             <IconArrowForward />
             <span className="max-w-[calc(100cqi_-_24px_-_16px_-_16px_-_12px)] overflow-ellipsis truncate">
-              {virtualPath.split("/").at(-1)}
+              {/* MOCK: hardcoded name for tabular-review page */}
+              {pathname === "/tabular-review" ? "Projects Tabular Review" : virtualPath.split("/").at(-1)}
             </span>
           </Button>
           <Button

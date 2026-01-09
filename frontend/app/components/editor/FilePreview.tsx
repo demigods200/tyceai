@@ -1,12 +1,19 @@
+import { usePdfPageFlash } from "@/hooks/use-pdf-page-flash"
 import useRename from "@/hooks/use-rename"
 import { useWorkspaceStore } from "@/stores/workspace-store"
+import { PDFViewer, type PluginRegistry } from "@embedpdf/react-pdf-viewer"
 import { IconCircleX } from "@tabler/icons-react"
 
 export default function FilePreview() {
   const currentTab = useWorkspaceStore((store) => store.currentTab)
   useRename()
 
-  // Get file name from tab path (should already be loaded by now)
+  const { initializeFlash } = usePdfPageFlash()
+
+  const handlePdfReady = (registry: PluginRegistry) => {
+    initializeFlash(registry)
+  }
+
   const fileName = currentTab?.metadata?.virtualPath.split("/").at(-1) || "Loading..."
   const url = currentTab?.metadata?.url
 
@@ -20,17 +27,29 @@ export default function FilePreview() {
     </div>
   )
 
-  // Handle pdf
   if (fileName?.endsWith(".pdf")) {
     return (
-      <iframe
-        className="w-full min-h-[100%]"
-        src={url}
-        title={`Preview: ${fileName}`}
-        aria-label={`File preview of ${fileName}`}
-        allow="fullscreen">
-        {ErrorComponent}
-      </iframe>
+      <div className="relative h-full w-full">
+        <PDFViewer
+          key={url}
+          config={{
+            src: url,
+            tabBar: "never",
+            theme: { preference: "light" },
+            disabledCategories: [
+              "annotation",
+              "redaction",
+              "spread",
+              "scroll",
+              "panel-comment",
+              "document-open",
+              "document-close",
+            ],
+          }}
+          className="h-full w-full"
+          onReady={handlePdfReady}
+        />
+      </div>
     )
   }
 

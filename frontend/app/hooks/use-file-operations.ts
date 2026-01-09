@@ -7,6 +7,7 @@ import {
   uploadDocument,
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
+import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import { HTTPError } from "ky"
@@ -17,6 +18,9 @@ import apiClient from "@/lib/ky"
 
 export function useFileOperations(path: string[], query: string = "") {
   const { uploadProgress, setUploadProgress } = useUploadStore()
+
+  const { tabs, setTabs, currentTab, setCurrentTab } = useWorkspaceStore((state) => state)
+
   const queryClient = useQueryClient()
 
   const createFolder = async (name: string) => {
@@ -57,6 +61,12 @@ export function useFileOperations(path: string[], query: string = "") {
 
     if (!validFiles.length) return
 
+    // Create an AbortController for each file so uploads can be cancelled from UI
+    const controllers = new Map<string, AbortController>()
+    for (const [id] of validFiles) {
+      controllers.set(id, new AbortController())
+    }
+
     // Initialize progress for all files to 0
     if (!silent) {
       setUploadProgress((prev) => [
@@ -75,6 +85,7 @@ export function useFileOperations(path: string[], query: string = "") {
             size: file.size,
             path: currentPath,
             relativePath,
+            abortController: controllers.get(id),
           }
         }),
       ])
@@ -115,7 +126,16 @@ export function useFileOperations(path: string[], query: string = "") {
       try {
         const pathToUpload = getPathToUpload(file)
         const createFolders = false
-        await uploadDocument(file, pathToUpload, progressHandler, undefined, "documents", createFolders)
+        const controller = controllers.get(id)
+        await uploadDocument(
+          file,
+          pathToUpload,
+          progressHandler,
+          undefined,
+          "documents",
+          createFolders,
+          controller?.signal,
+        )
         filesUploaded += 1
       } catch (error) {
         if (error instanceof Error) {
@@ -172,6 +192,19 @@ export function useFileOperations(path: string[], query: string = "") {
       })
 
       if (response.ok) {
+        // remove/close all the tabs that have documentIds that need to be deleted.
+        // This helps in clearing up deleted files from active workspace view.
+        const updatedTabs = tabs.filter((tab) => !(tab.documentId && documentIds.includes(tab.documentId)))
+        setTabs(updatedTabs)
+
+        // Handle current tab switching if the current tab is being closed
+        if (currentTab?.documentId && documentIds.includes(currentTab.documentId)) {
+          if (updatedTabs.length > 0) {
+            setCurrentTab(updatedTabs[0])
+          } else {
+            setCurrentTab(undefined)
+          }
+        }
         queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
           files.filter((file) => !documentIds.includes(file.documentId)),
         )

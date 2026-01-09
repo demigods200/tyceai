@@ -1,16 +1,19 @@
 import { useRef, useState } from "react"
+import { S3Folder } from "@/services/allServices"
 import { createPrompt, updatePrompt } from "@/services/promptServices"
 import type { Prompt } from "@/types/prompt"
+import type { S3File } from "@/types/s3"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import Dropzone, { type DropzoneRef } from "react-dropzone"
+import Dropzone from "react-dropzone"
 import { useNavigate } from "react-router"
 
+import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
 import { Button } from "@/components/ui/button"
+import { validatePdf } from "@/lib/fileUtils"
 import { createClient } from "@/lib/supabase/client"
-import { cn } from "@/lib/utils"
 import { Checkbox } from "../ui/checkbox"
 import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
@@ -22,41 +25,62 @@ type Props = {
   prompt: Partial<Prompt>
 }
 
-export default function Prompt({ prompt: { id, type, file_ref, title, content, is_context }, onClose }: Props) {
+const STYLE_FILTER = {
+  FORMATTING: "Formatting",
+  WRITING_STYLE: "Writing Style",
+}
+
+export default function Prompt({
+  prompt: { id, type, style_prompt_document, title: defaultTitle, content, is_context, style_prompt_type },
+  onClose,
+}: Props) {
+  const [title, setTitle] = useState(defaultTitle ?? "")
   const [prompt, setPrompt] = useState(content ?? "")
   const queryClient = useQueryClient()
   const [error, setError] = useState<string>()
-  const [loading, setLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
   const [file, setFile] = useState<File>()
+  const [kbFile, setKbFile] = useState<S3File>()
+  const [showKbSelector, setShowKbSelector] = useState(false)
+  const [stylePromptType, setStylePromptType] = useState(
+    style_prompt_type ?? [STYLE_FILTER.FORMATTING, STYLE_FILTER.WRITING_STYLE],
+  )
   const navigate = useNavigate()
   const controller = useRef(new AbortController())
-  const dropzoneRef = useRef<DropzoneRef>(null)
 
   const { mutate, isPending } = useMutation({
     async mutationFn(prompt: FormData) {
       const id = prompt.get("id")?.toString()
       return id ? updatePrompt(id!, prompt) : createPrompt(prompt)
     },
-    onSuccess(data, variables) {
-      const id = variables.get("id")?.toString()
-      queryClient.setQueryData(["prompts", { sort: "updated", order: "desc" }], (old: Prompt[] = []) =>
-        id ? old.map((d) => (d.id === data.id ? data : d)) : old.concat([data]),
-      )
+    onSuccess() {
+      queryClient.invalidateQueries({ queryKey: ["prompts", { sort: "updated", order: "desc" }] })
       onClose()
     },
   })
 
-  async function extractPrompt(type: "format" | "structure" | "writing_style") {
-    if (!file) return
+  async function extractPrompt(file: File | S3File | string | null | undefined, type: string[]) {
+    if (!file || !type.length) return
 
-    setLoading(true)
+    setIsLoading(true)
+    setPrompt("")
+    setError(undefined)
     const supabase = createClient()
     const session = await supabase.auth.getSession()
     if (!session.data.session) {
       return navigate("/signin")
     }
     const url = new URL(`${import.meta.env.VITE_API_URL}/prompt/extract`)
-    url.searchParams.set("prompt_type", type)
+    url.searchParams.set("prompt_type", type.join(","))
+    let filename: string | undefined
+
+    if (typeof file === "object" && "documentId" in file) {
+      // It's an S3File object - use path as file reference
+      filename = (file as S3File).path
+      const ext = filename.split(".").at(-1)
+      file = `${S3Folder.DOCUMENTS}/${(file as S3File).documentId}.${ext}`
+    }
+
     const formData = new FormData()
     formData.set("file", file)
     await fetchEventSource(url.toString(), {
@@ -79,8 +103,12 @@ export default function Prompt({ prompt: { id, type, file_ref, title, content, i
         if (!response.ok) {
           // Parse error details from response if available
           setFile(undefined)
-          setLoading(false)
-          setError("There was an error while extracting prompt. Please try again with another document.")
+          setKbFile(undefined)
+          setIsLoading(false)
+
+          const error: string = (await response.json()).detail
+          setError(error ?? "There was an error while extracting prompt. Please try again with another document.")
+          controller.current.abort()
         }
       },
       onmessage(message) {
@@ -92,166 +120,262 @@ export default function Prompt({ prompt: { id, type, file_ref, title, content, i
       onerror(err) {
         Sentry.captureException(err)
         setFile(undefined)
-        setLoading(false)
+        setKbFile(undefined)
+        setIsLoading(false)
         setError("There was an error while extracting prompt. Please try again with another document.")
         throw err
       },
       onclose() {
-        setLoading(false)
+        setIsLoading(false)
       },
       signal: controller.current.signal,
     })
   }
 
+  function updateStyle(value: string, checked: boolean) {
+    if (checked) {
+      if (!stylePromptType.includes(value)) {
+        return stylePromptType.concat([value])
+      }
+    } else {
+      return stylePromptType.filter((val) => val !== value)
+    }
+    return stylePromptType
+  }
+
   return (
-    <section className="flex flex-col flex-1 gap-4">
-      <form
-        id="prompt-form"
-        className="contents"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const formData = new FormData(e.currentTarget)
-          mutate(formData)
-        }}>
-        {id && <input type="hidden" name="id" value={id} />}
-        <input type="hidden" name="type" value={type} />
-        <div className="flex items-center gap-2">
-          <Input name="title" defaultValue={title} placeholder="Prompt Name" />
-          <Tooltip delayDuration={0}>
-            <label htmlFor="is_context" className="flex items-center gap-2 cursor-pointer">
-              <TooltipTrigger asChild>
-                <IconInfoCircle className="h-4 w-4 text-muted-foreground cursor-default" />
-              </TooltipTrigger>
-              <span className="text-sm select-none">Context</span>
-              <Checkbox
-                name="is_context"
-                id="is_context"
-                className="data-[state=checked]:bg-primary"
-                defaultChecked={is_context}
-              />
-            </label>
-            <TooltipContent>
-              <p>Applies the prompt to every message</p>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-        {(type === "action" || prompt) && (
-          <Textarea
-            name="content"
-            className="flex-1"
-            value={prompt}
-            onChange={(e) => setPrompt(e.currentTarget.value)}
-            placeholder="Prompt"
-          />
-        )}
-        <Dropzone
-          disabled={loading || type !== "style"}
-          noClick
-          ref={dropzoneRef}
-          accept={{
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
-          }}
-          onDrop={(acceptedFiles) => {
-            const acceptedFile = acceptedFiles.at(0)
-            if (acceptedFile) {
-              setPrompt("")
-              setFile(acceptedFile)
+    <Dropzone
+      disabled={isLoading || type !== "style"}
+      noClick
+      accept={{
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+        "application/pdf": [".pdf"],
+      }}
+      onDrop={async (acceptedFiles) => {
+        const acceptedFile = acceptedFiles.at(0)
+        if (acceptedFile) {
+          let newState = stylePromptType
+          if (acceptedFile.name.endsWith(".pdf")) {
+            if (await validatePdf(acceptedFile)) {
+              setError("File is too large in size or has too many pages to process. Please try with different file.")
+              return
             }
-          }}>
-          {({ getRootProps, getInputProps, open }) => (
-            <div
-              className={cn(
-                "border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1",
-                (loading || type !== "style" || Boolean(file || file_ref)) && "hidden",
-              )}
-              {...getRootProps()}>
-              <input {...getInputProps({ name: "file" })} />
-              <p>Upload file from</p>
-              <div className="space-x-2">
-                {/*<Button variant="secondary" size="sm" onClick={() => { }}>
-                      Knowledge Base
-                    </Button>
-                    <span>or</span> */}
-                <Button type="button" variant="secondary" size="sm" onClick={open}>
-                  Computer
-                </Button>
-              </div>
-              {error && <small className="w-4/7 text-center text-red-500">{error}</small>}
+
+            newState = [STYLE_FILTER.WRITING_STYLE]
+            setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+          }
+          setPrompt("")
+          setFile(acceptedFile)
+          setKbFile(undefined)
+          controller.current.abort()
+          controller.current = new AbortController()
+          extractPrompt(acceptedFile, newState)
+        }
+      }}>
+      {({ getRootProps, getInputProps, open }) => (
+        <section className="flex flex-col flex-1 gap-6" {...getRootProps()}>
+          <form
+            id="prompt-form"
+            className="contents"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const formData = new FormData(e.currentTarget)
+
+              // If using KB file, set file parameter to KB path
+              if (kbFile) {
+                const filename = kbFile.path.split("/").at(-1)!
+                const ext = filename.split(".").at(-1)
+                const file = `${S3Folder.DOCUMENTS}/${kbFile.documentId}.${ext}`
+                formData.set("file", file)
+                formData.set("filename", filename)
+              }
+
+              mutate(formData)
+            }}>
+            {id && <input type="hidden" name="id" value={id} />}
+            <input type="hidden" name="type" value={type} />
+            <input {...getInputProps({ name: "file" })} />
+            {(kbFile || type === "style") && <input type="hidden" name="filename" value={kbFile?.name || ""} />}
+            <div className="flex items-center gap-2">
+              <Input
+                name="title"
+                value={title}
+                onChange={(e) => setTitle(e.currentTarget.value)}
+                placeholder="Prompt Name"
+              />
+              <Tooltip delayDuration={0}>
+                <label htmlFor="is_context" className="flex items-center gap-2 cursor-pointer">
+                  <Checkbox
+                    name="is_context"
+                    id="is_context"
+                    className="data-[state=checked]:bg-primary"
+                    defaultChecked={is_context}
+                  />
+                  <span className="text-sm select-none">Context</span>
+                  <TooltipTrigger asChild>
+                    <IconInfoCircle className="h-4 w-4 text-muted-foreground cursor-default" />
+                  </TooltipTrigger>
+                </label>
+                <TooltipContent>
+                  <p>Applies the prompt to every message</p>
+                </TooltipContent>
+              </Tooltip>
             </div>
-          )}
-        </Dropzone>
-        {type === "style" &&
-          !prompt &&
-          file &&
-          (loading ? (
-            <div className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1">
-              <div className="flex gap-1 items-center">
-                <IconLoader2 className="animate-spin" />
-                Processing
-                <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>
-              </div>
-            </div>
-          ) : (
-            <div className="border-1 border-neutral-200 border-dashed flex flex-col items-center justify-center gap-2 flex-1">
-              <p className="text-center">
-                What would you like to extract from{" "}
-                <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">{file.name}</span>?
-              </p>
-              <Button size="sm" variant="outline" onClick={() => extractPrompt("structure")}>
-                Structure
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => extractPrompt("format")}>
-                Format
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => extractPrompt("writing_style")}>
-                Writing Style
-              </Button>
-            </div>
-          ))}
-        {type === "style" && prompt && (file || file_ref) && (
-          <small className="flex items-center text-xs gap-1">
-            {loading && <IconLoader2 className="animate-spin inline size-4" />}
-            Creat{loading ? "ing" : "ed"} using{" "}
-            <span className="inline-block max-w-[30ch] text-nowrap text-ellipsis overflow-clip">
-              {file?.name ?? file_ref?.split("/").at(-1)}
-            </span>{" "}
-            {!loading && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    data-testid="new-file-button"
-                    variant="link"
-                    size="sm"
-                    className="text-xs text-blue-500 underline p-0 size-min gap-2 rounded-lg active:scale-100">
-                    Change
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="flex flex-col p-1 w-max rounded-xl" align="end">
-                  {/* <Button variant="ghost" size="sm" className="h-8 px-2 justify-start">
-                    From Knowledge Base
-                  </Button> */}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 px-2 justify-start"
-                    onClick={() => dropzoneRef.current?.open()}>
-                    From Computer
-                  </Button>
-                </PopoverContent>
-              </Popover>
+            {type === "style" && (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  Document:
+                  {file || kbFile || style_prompt_document ? (
+                    <>
+                      <span className="overflow-hidden text-nowrap text-ellipsis max-w-[35ch]">
+                        {file?.name || kbFile?.name || style_prompt_document?.split("/").at(-1)}
+                      </span>
+                      <Popover>
+                        <PopoverTrigger className="underline">Change</PopoverTrigger>
+                        <PopoverContent className="flex flex-col gap-1 max-w-min p-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-sm h-min font-normal px-2 justify-start"
+                            onClick={open}>
+                            From Computer
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-sm h-min font-normal px-2 justify-start"
+                            onClick={() => setShowKbSelector(true)}>
+                            From Documents
+                          </Button>
+                        </PopoverContent>
+                      </Popover>
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="underline text-sm h-min font-normal p-0 justify-start"
+                        onClick={open}>
+                        From Computer
+                      </Button>
+                      or
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="underline text-sm h-min font-normal p-0 justify-start"
+                        onClick={() => setShowKbSelector(true)}>
+                        {file || kbFile || style_prompt_document ? "Change" : "From Documents"}
+                      </Button>
+                    </>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  Extract:
+                  <label htmlFor="formatting" className="flex items-center gap-2 has-[input:disabled]:opacity-50">
+                    <Checkbox
+                      id="formatting"
+                      name="style_prompt_type"
+                      value={STYLE_FILTER.FORMATTING}
+                      className="data-[state=checked]:bg-primary"
+                      checked={stylePromptType.includes(STYLE_FILTER.FORMATTING)}
+                      disabled={(file?.name || kbFile?.name || style_prompt_document)?.endsWith(".pdf")}
+                      onCheckedChange={(state) => {
+                        let newState = updateStyle(STYLE_FILTER.FORMATTING, state as boolean)
+                        setStylePromptType(newState)
+                        controller.current.abort()
+                        controller.current = new AbortController()
+                        extractPrompt(file || kbFile || style_prompt_document, newState)
+                      }}
+                    />
+                    Formatting
+                  </label>
+                  <label htmlFor="writing_style" className="flex items-center gap-2">
+                    <Checkbox
+                      id="writing_style"
+                      name="style_prompt_type"
+                      value={STYLE_FILTER.WRITING_STYLE}
+                      className="data-[state=checked]:bg-primary"
+                      checked={stylePromptType.includes(STYLE_FILTER.WRITING_STYLE)}
+                      onCheckedChange={(state) => {
+                        let newState = updateStyle(STYLE_FILTER.WRITING_STYLE, state as boolean)
+                        setStylePromptType(newState)
+                        controller.current.abort()
+                        controller.current = new AbortController()
+                        extractPrompt(file || kbFile || style_prompt_document, newState)
+                      }}
+                    />
+                    Writing Style
+                  </label>
+                </div>
+              </>
             )}
-          </small>
-        )}
-      </form>
-      <footer className="flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={() => onClose()}>
-          Cancel
-        </Button>
-        <Button type="submit" form="prompt-form" variant="primary" size="sm">
-          {isPending && <IconLoader2 className="animate-spin" />}
-          Save
-        </Button>
-      </footer>
-    </section>
+            <div className="relative flex-1">
+              <Textarea
+                name="content"
+                className="h-full resize-none"
+                value={prompt}
+                onChange={(e) => setPrompt(e.currentTarget.value)}
+                readOnly={isLoading}
+                placeholder={
+                  isLoading
+                    ? `Extracting ${new Intl.ListFormat("en").format(stylePromptType)} from ${file?.name ?? kbFile?.name ?? style_prompt_document?.split("/").at(-1)}`
+                    : "Prompt"
+                }
+              />
+              {isLoading && <IconLoader2 className="animate-spin absolute bottom-0 right-0 m-2 text-primary" />}
+            </div>
+            {error && <small className="text-red-600 -my-4">{error}</small>}
+          </form>
+          <footer className="flex justify-end gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                onClose()
+                controller.current.abort()
+              }}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="prompt-form"
+              variant="primary"
+              size="sm"
+              disabled={!title || !prompt || isLoading || isPending}>
+              {isPending && <IconLoader2 className="animate-spin" />}
+              Save
+            </Button>
+          </footer>
+          <KnowledgeBaseSelector
+            open={showKbSelector}
+            onOpenChange={setShowKbSelector}
+            convertDocx={true}
+            selectionMode="files"
+            accept={["pdf", "tc"]}
+            onPick={(selectedFiles?: S3File[]) => {
+              const selectedFile = selectedFiles?.[0]
+              if (selectedFile) {
+                let newState = stylePromptType
+                if (selectedFile.name.endsWith(".pdf")) {
+                  newState = [STYLE_FILTER.WRITING_STYLE]
+                  setStylePromptType([STYLE_FILTER.WRITING_STYLE])
+                }
+                setKbFile(selectedFile)
+                setFile(undefined)
+                controller.current.abort()
+                controller.current = new AbortController()
+                extractPrompt(selectedFile, newState)
+              }
+              setShowKbSelector(false)
+            }}
+          />
+        </section>
+      )}
+    </Dropzone>
   )
 }
