@@ -95,6 +95,7 @@ export default function ChatMessages({ chatId, isStreaming }: { chatId: string; 
               key={message.id}
               isLast={messages.length - 1 === index}
               isLoading={isStreaming}
+              messageIndex={index}
               {...{ ...message, parentMessage: messages[index - 1] }}
             />
           ))
