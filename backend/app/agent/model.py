@@ -36,7 +36,7 @@ def get_model_settings(model_name: str):
             anthropic_cache_instructions=True,
             anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
             anthropic_cache_messages=True,
-            extra_headers={"anthropic-beta": beta_headers},
+            extra_headers={"anthropic-beta": ",".join(beta_headers)},
         )
     elif is_google:
         return GoogleModelSettings(
