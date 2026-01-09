@@ -21,7 +21,6 @@ from pydantic_ai.settings import ModelSettings
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
@@ -324,7 +323,6 @@ class IngestionService:
             logger.error(f"Failed to situate context for chunk: {e}")
             return chunk
 
-    @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(Exception))
     async def _run_batch_extraction(
         self,
         user_prompt_content: list[BinaryContent],
