@@ -12,7 +12,7 @@ import sentry_sdk
 from fastapi import HTTPException, UploadFile
 from httpx import AsyncClient
 from psycopg.errors import ForeignKeyViolation
-from pydantic_ai import Agent
+from pydantic_ai import Agent, TextPart
 from pydantic_ai.direct import model_request
 from pydantic_ai.messages import BinaryContent, ModelRequest, UserPromptPart
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -21,6 +21,7 @@ from pydantic_ai.settings import ModelSettings
 from sqlalchemy import delete, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from tenacity import retry, retry_if_exception_type, stop_after_attempt
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
@@ -321,11 +322,39 @@ class IngestionService:
                     temperature=0.3,
                 ),
             )
-            return response.parts[0].content.strip()
+            if isinstance(response.parts[0], TextPart):
+                return response.parts[0].content.strip()
+            raise ValueError(f"Unexpected response type: {type(response.parts[0])}")
 
         except Exception as e:
             logger.error(f"Failed to situate context for chunk: {e}")
             return chunk
+
+    @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(ValueError))
+    async def _run_batch_extraction(
+        self,
+        user_prompt_content: list[BinaryContent],
+        batch_instructions: str,
+        batch_size: int,
+    ) -> BatchMarkdownExtractionResponse:
+        """Run batch extraction with retry on validation failure."""
+        batch_agent = Agent(
+            model=self.openai_mini_model,
+            model_settings=ModelSettings(max_tokens=4000 * PDF_PAGE_BATCH_SIZE),
+            output_type=BatchMarkdownExtractionResponse,
+            output_retries=3,
+        )
+        try:
+            async with self.semaphore:
+                result = await batch_agent.run(
+                    user_prompt=[f"Extract from ALL {batch_size} pages.", *user_prompt_content],
+                    instructions=batch_instructions,
+                )
+            result.output.validate_batch_size(batch_size)
+        except Exception as e:
+            logger.error(f"{type(e).__name__}: Failed to run batch extraction: {e}")
+            raise
+        return result.output
 
     async def _extract_markdown_from_images_batch(
         self,
@@ -364,26 +393,12 @@ class IngestionService:
             """
         )
 
-        batch_agent = Agent(
-            model=self.openai_mini_model,
-            model_settings=ModelSettings(max_tokens=4000 * PDF_PAGE_BATCH_SIZE),
-            output_type=BatchMarkdownExtractionResponse,
-            output_retries=3,
-        )
-
         user_prompt_content: list[BinaryContent] = [
             BinaryContent(data=image_bytes, media_type="image/jpeg") for image_bytes, _ in images_with_pages
         ]
 
         try:
-            async with self.semaphore:
-                result = await batch_agent.run(
-                    user_prompt=user_prompt_content,
-                    instructions=batch_instructions,
-                )
-
-            batch_response: BatchMarkdownExtractionResponse = result.output
-            batch_response.validate_batch_size(batch_size)
+            batch_response = await self._run_batch_extraction(user_prompt_content, batch_instructions, batch_size)
 
             sorted_pages = sorted(batch_response.pages, key=lambda p: p.page_index)
 
@@ -417,9 +432,10 @@ class IngestionService:
 
         except Exception as e:
             page_numbers = [page_num for _, page_num in images_with_pages]
-            logger.error(f"Batch extraction failed for pages {page_numbers}: {e}")
+            logger.warning(
+                f"Batch extraction failed for pages {page_numbers}: {e}\n" "Falling back to individual page processing"
+            )
 
-            logger.info(f"Falling back to individual page processing for pages {page_numbers}")
             # Process sequentially to avoid overwhelming the API with concurrent requests
             fallback_results: list[ExtractedChunk] = []
             for image_bytes, page_num in images_with_pages:
@@ -460,7 +476,7 @@ class IngestionService:
 
         async with self.semaphore:
             result = await image_extraction_agent.run(
-                user_prompt=[BinaryContent(data=image, media_type="image/jpeg")],
+                user_prompt=["Extract from this image.", BinaryContent(data=image, media_type="image/jpeg")],
                 instructions=instructions_text,
             )
 
@@ -520,8 +536,11 @@ class IngestionService:
                     temperature=0.3,
                 ),
             )
-            summary = response.parts[0].content
-            return summary
+            if isinstance(response.parts[0], TextPart):
+                summary = response.parts[0].content
+                return summary
+
+            raise ValueError(f"Unexpected response type: {type(response.parts[0])}")
 
         except Exception as e:
             logger.error(f"Failed to generate summary for {filename}: {e}")
@@ -574,9 +593,11 @@ class IngestionService:
                     temperature=0.3,
                 ),
             )
+            if isinstance(response.parts[0], TextPart):
+                summary = response.parts[0].content
+                return summary
 
-            summary = response.parts[0].content
-            return summary
+            raise ValueError(f"Unexpected response type: {type(response.parts[0])}")
 
         except Exception as e:
             logger.error(f"Failed to generate PDF summary for {file.filename}: {e}")

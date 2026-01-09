@@ -53,59 +53,32 @@ class ExtractedChunk:
 class ImageMetadata(BaseModel):
     """Structured metadata about the page's visual complexity."""
 
-    visual_complexity: Literal["LOW", "MEDIUM", "HIGH"] = Field(
-        description=(
-            "Assessment of visual complexity:\n"
-            "- LOW: Primarily text, simple tables. Text captures 90%+ information.\n"
-            "- MEDIUM: Mix of text and visuals. Text captures 60-90%.\n"
-            "- HIGH: Visuals essential, spatial relationships critical. Text captures <60%."
-        )
-    )
-
-    reason: str = Field(description="One-line explanation for the visual_complexity rating")
-
-    text_sufficient: Literal["YES", "NO"] = Field(
-        description="Can this page be fully understood from text/inferences alone?"
-    )
+    visual_complexity: Literal["LOW", "MEDIUM", "HIGH"]
+    reason: str
+    text_sufficient: Literal["YES", "NO"]
 
 
 class MarkdownExtractionResponse(BaseModel):
     """Complete structured response from image-to-markdown extraction."""
 
-    markdown_content: str = Field(description="Clean Markdown transcription (without metadata/inferences blocks)")
-
-    inferences: list[str] = Field(
-        default_factory=list,
-        description=(
-            "Extracted key facts: quantitative, specifications, requirements, "
-            "temporal, responsibilities, spatial/layout, risk/legal"
-        ),
-    )
-
-    metadata: ImageMetadata = Field(description="Page visual characteristics metadata")
+    markdown_content: str
+    inferences: list[str] = Field(default_factory=list)
+    metadata: ImageMetadata
 
 
 class PageMarkdownExtractionResponse(BaseModel):
     """Structured response for a single page in a batch extraction."""
 
-    page_index: int = Field(description="Zero-based index of this page in the batch (0, 1, 2, ...)")
-
-    markdown_content: str = Field(description="Clean Markdown transcription for this specific page")
-
-    inferences: list[str] = Field(
-        default_factory=list,
-        description="Extracted key facts from this page",
-    )
-
-    metadata: ImageMetadata = Field(description="Visual characteristics metadata for this page")
+    page_index: int
+    markdown_content: str
+    inferences: list[str] = Field(default_factory=list)
+    metadata: ImageMetadata
 
 
 class BatchMarkdownExtractionResponse(BaseModel):
     """Complete structured response from batch image-to-markdown extraction."""
 
-    pages: list[PageMarkdownExtractionResponse] = Field(
-        description="Extraction results for each page in the batch, ordered by page_index"
-    )
+    pages: list[PageMarkdownExtractionResponse]
 
     def validate_batch_size(self, expected_size: int) -> None:
         """Validate that all pages were processed."""
