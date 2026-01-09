@@ -620,7 +620,7 @@ class IngestionService:
                         zip(contents, embeddings, visual_embeddings)
                     ):
                         # Sanitize content to remove NUL bytes (PostgreSQL text fields cannot contain them)
-                        sanitized_content = content_chunk.replace("\x00", "") if content_chunk else None
+                        sanitized_content = content_chunk.replace("\x00", "")
 
                         # Compute FTS for each chunk if content exists
                         fts_value = None
