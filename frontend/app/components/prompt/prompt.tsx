@@ -7,7 +7,7 @@ import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import Dropzone, { ErrorCode } from "react-dropzone"
+import Dropzone from "react-dropzone"
 import { useNavigate } from "react-router"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
@@ -105,7 +105,10 @@ export default function Prompt({
           setFile(undefined)
           setKbFile(undefined)
           setIsLoading(false)
-          setError("There was an error while extracting prompt. Please try again with another document.")
+
+          const error: string = (await response.json()).detail
+          setError(error ?? "There was an error while extracting prompt. Please try again with another document.")
+          controller.current.abort()
         }
       },
       onmessage(message) {
