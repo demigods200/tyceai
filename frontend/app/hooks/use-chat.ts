@@ -166,7 +166,6 @@ export function useChat() {
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
-          console.log("Received error event from backend:", message.data)
           let errorData
           let errorMessage = "Something went wrong while generating your response. Try again."
           try {
@@ -192,15 +191,7 @@ export function useChat() {
             errorMessage.includes("had errors") &&
             (errorMessage.includes("Switch to a different model") || errorMessage.includes("Try Again"))
 
-          console.log("Is model provider error:", isModelProviderError, "Error message:", errorMessage)
-
           const error = isModelProviderError ? new ModelProviderError(errorMessage) : new Error(errorMessage)
-          console.log(
-            "Error type:",
-            error.constructor.name,
-            "Is ModelProviderError:",
-            error instanceof ModelProviderError,
-          )
           Sentry.captureException(error)
           addError(chatId, error)
         }

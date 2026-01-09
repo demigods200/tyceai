@@ -243,17 +243,6 @@ async def send_message(
     document_path = chat_request.document.virtual_path if chat_request.document else None
     inline_context = chat_request.inline_context
 
-    def get_model_provider_name(model_name: str) -> str:
-        """Extract the model provider name from the model name."""
-        if model_name.startswith("claude-") or model_name.startswith("anthropic:"):
-            return "Anthropic"
-        elif model_name.startswith("gemini"):
-            return "Google"
-        elif model_name.startswith("gpt-") or model_name.startswith("openai:"):
-            return "OpenAI"
-        else:
-            return "OpenAI"
-
     async def message_stream():
         # timeout defaults taken from openai constants
         # see <https://github.com/openai/openai-python/blob/v1.54.4/src/openai/_constants.py#L9>
@@ -435,8 +424,7 @@ async def send_message(
                 )
                 sentry_sdk.capture_exception(e)
 
-                provider_name = get_model_provider_name(chat_request.model)
-                error_message = f"{provider_name} had errors. Try Again or Switch to a different model."
+                error_message = f"{chat_request.model} had errors. Try Again or Switch to a different model."
 
                 yield sse_event(event="error", data={"message": error_message})
                 yield sse_event(event="close")
