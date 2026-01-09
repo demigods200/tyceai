@@ -173,7 +173,7 @@ export default function KnowledgeBaseSelector({
               {/* Table Rows */}
               {!isLoading &&
                 files.map((file, i) => {
-                  const isAccepted = accept && !accept.includes(file.name.split(".").at(-1)!)
+                  const isAccepted = file.isFolder || !accept || accept.includes(file.name.split(".").at(-1)!)
                   return (
                     <div
                       data-testid="kb-selector-file-item"
@@ -181,17 +181,14 @@ export default function KnowledgeBaseSelector({
                       className={cn(
                         "grid grid-cols-[3fr_1fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer",
                         selectedFiles.includes(file.documentId) ? "bg-primary/10" : "hover:bg-[#f2f2f2]",
-                        isAccepted && "opacity-50",
+                        !isAccepted && "opacity-50",
                       )}
                       onDoubleClick={(e) => {
                         e.preventDefault()
-                        if (isAccepted) {
-                          return
-                        }
                         if (file.isFolder) {
                           setSelectedFiles([])
                           setCurrentPath(file.path.split("/").slice(0, -1))
-                        } else if (!multiple) {
+                        } else if (!multiple && isAccepted) {
                           if (file.path.endsWith(".docx") && convertDocx) {
                             openDocxFile({ documentId: file.documentId, filePath: file.path })
                           } else {
@@ -204,7 +201,7 @@ export default function KnowledgeBaseSelector({
                       }}
                       onClick={(e) => {
                         e.preventDefault()
-                        if (isAccepted) {
+                        if (!isAccepted) {
                           return
                         }
                         if (
