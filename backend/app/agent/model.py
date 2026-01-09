@@ -60,3 +60,13 @@ def get_model_settings(model_name: str):
         if settings.ENVIRONMENT == "local" and settings.SEED:
             model_settings["seed"] = settings.SEED
         return model_settings
+
+
+def get_provider_name(model_name: str) -> str:
+    """Extract provider name from model name for user-friendly error messages."""
+    if model_name.startswith("claude-") or model_name.startswith("anthropic:"):
+        return "Claude"
+    elif model_name.startswith("gemini"):
+        return "Gemini"
+    else:
+        return "OpenAI"
