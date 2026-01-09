@@ -138,7 +138,7 @@ function LoadingStatus({ status }: { status: LoadingStatus }) {
 }
 
 function PydanticMessage({ isLast, isLoading, messageIndex, ...props }: Props) {
-  const loadingStatus = getLoadingStatus(props, props.parentMessage, isLoading, isLast, messageIndex)
+  const loadingStatusType = getLoadingStatus(props, props.parentMessage, isLoading, isLast, messageIndex)
 
   return (
     <div className={cn(isLast && "min-h-[calc(100dvh_-_220px)]")}>
@@ -195,7 +195,7 @@ function PydanticMessage({ isLast, isLoading, messageIndex, ...props }: Props) {
                 return <ThinkingPart key={key} {...part} isLast={isLast && isLastPart} isLoading={isLoading} />
             }
           })}
-      {loadingStatus && <LoadingStatus status={loadingStatus} />}
+      {loadingStatusType && <LoadingStatus status={loadingStatusType} />}
     </div>
   )
 }
