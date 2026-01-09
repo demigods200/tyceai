@@ -166,31 +166,19 @@ export function useChat() {
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
-          let errorData
           let errorMessage = "Something went wrong while generating your response. Try again."
           try {
-            errorData = JSON.parse(message.data)
-            // Extract error message from backend response
+            const errorData = JSON.parse(message.data)
             if (errorData?.message) {
               errorMessage = errorData.message
-            } else if (errorData?.error) {
-              errorMessage = errorData.error
-            } else if (typeof errorData === "string") {
-              errorMessage = errorData
             }
           } catch (e) {
             console.error("Failed to parse error data:", e, "Raw data:", message.data)
-            // If parsing fails, use the raw data as error message
             errorMessage = message.data || errorMessage
           }
-          console.log("Final error message:", errorMessage)
 
-          // Check if this is a model provider error
           // Model provider errors have format: "{provider_name} had errors. Try Again or Switch to a different model."
-          const isModelProviderError =
-            errorMessage.includes("had errors") &&
-            (errorMessage.includes("Switch to a different model") || errorMessage.includes("Try Again"))
-
+          const isModelProviderError = errorMessage.includes("had errors")
           const error = isModelProviderError ? new ModelProviderError(errorMessage) : new Error(errorMessage)
           Sentry.captureException(error)
           addError(chatId, error)

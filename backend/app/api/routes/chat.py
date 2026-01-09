@@ -54,6 +54,16 @@ router = APIRouter(prefix="/chat", tags=["chat"], redirect_slashes=False)
 logger = logging.getLogger(__name__)
 
 
+def get_provider_name(model_name: str) -> str:
+    """Extract provider name from model name for user-friendly error messages."""
+    if model_name.startswith("claude-") or model_name.startswith("anthropic:"):
+        return "Claude/Anthropic"
+    elif model_name.startswith("gemini"):
+        return "Google"
+    else:
+        return "OpenAI"
+
+
 @router.get("/")
 async def get_chats(
     session: DatabaseSession,
@@ -424,37 +434,18 @@ async def send_message(
                 )
                 sentry_sdk.capture_exception(e)
 
-                error_message = f"{chat_request.model} had errors. Try Again or Switch to a different model."
+                provider_name = get_provider_name(chat_request.model)
+                error_message = f"{provider_name} had errors. Try Again or Switch to a different model."
 
                 yield sse_event(event="error", data={"message": error_message})
                 yield sse_event(event="close")
             except Exception as e:
                 # Default error message for all other errors (network errors, connection errors, etc.)
+                # Note: Model provider errors will be HTTPStatusError and caught above
                 logger.error(f"Error in message stream for chat {chat_id}: {e}", exc_info=True)
                 sentry_sdk.capture_exception(e)
 
-                # Check if this might be a model provider error even though it's not HTTPStatusError
-                # This can happen if the error occurs during model initialization or in a different way
-                error_str = str(e).lower()
-                is_likely_model_error = any(
-                    keyword in error_str
-                    for keyword in [
-                        "model",
-                        "api",
-                        "openai",
-                        "anthropic",
-                        "google",
-                        "invalid",
-                        "not found",
-                        "404",
-                        "400",
-                    ]
-                )
-
-                if is_likely_model_error:
-                    error_message = f"{chat_request.model} API had errors. Try Again or Switch to a different model."
-                else:
-                    error_message = "Something went wrong while generating your response. Try again."
+                error_message = "Something went wrong while generating your response. Try again."
 
                 yield sse_event(event="error", data={"message": error_message})
                 yield sse_event(event="close")
