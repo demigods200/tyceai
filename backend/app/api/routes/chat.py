@@ -30,7 +30,7 @@ from sqlalchemy.orm import joinedload
 
 from app.agent import get_agent
 from app.agent.context import Dependencies
-from app.agent.model import get_model, get_model_settings
+from app.agent.model import get_model, get_model_settings, get_provider_name
 from app.db.models import Chat, Message, TokenUsage, UsagePurpose
 from app.db.session import AsyncSessionLocal, DatabaseSession, get_db_session
 from app.models.chat import ChatAttachmentUploadResponse, FilterParams, UserMessage
@@ -52,16 +52,6 @@ from app.utils.users import DBUser, SupabaseUser
 router = APIRouter(prefix="/chat", tags=["chat"], redirect_slashes=False)
 
 logger = logging.getLogger(__name__)
-
-
-def get_provider_name(model_name: str) -> str:
-    """Extract provider name from model name for user-friendly error messages."""
-    if model_name.startswith("claude-") or model_name.startswith("anthropic:"):
-        return "Claude/Anthropic"
-    elif model_name.startswith("gemini"):
-        return "Google"
-    else:
-        return "OpenAI"
 
 
 @router.get("/")
@@ -435,7 +425,7 @@ async def send_message(
                 sentry_sdk.capture_exception(e)
 
                 provider_name = get_provider_name(chat_request.model)
-                error_message = f"{provider_name} had errors. Try Again or Switch to a different model."
+                error_message = f"{provider_name} had errors. Try again or switch to a different model."
 
                 yield sse_event(event="error", data={"message": error_message})
                 yield sse_event(event="close")
