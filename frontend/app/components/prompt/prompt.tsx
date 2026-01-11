@@ -7,7 +7,7 @@ import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
 import { IconInfoCircle, IconLoader2 } from "@tabler/icons-react"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import Dropzone from "react-dropzone"
+import Dropzone, { ErrorCode } from "react-dropzone"
 import { useNavigate } from "react-router"
 
 import KnowledgeBaseSelector from "@/components/file-manager/knowledge-base-selector"
