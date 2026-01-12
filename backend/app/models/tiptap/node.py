@@ -797,7 +797,51 @@ class HorizontalRule(CustomModel):
         pass
 
 
-class Page(CustomModel):
+# class Page(CustomModel):
+#     class Attrs(CustomModel):
+#         pageHeight: float = Field(default=29.7)
+#         pageWidth: float = Field(default=21)
+#         marginTop: float = Field(default=2.54)
+#         marginBottom: float = Field(default=2.54)
+#         marginLeft: float = Field(default=2.54)
+#         marginRight: float = Field(default=2.54)
+#
+#         def get_html(self):
+#             return {
+#                 "data-page-height": str(self.pageHeight),
+#                 "data-page-width": str(self.pageWidth),
+#                 "data-margin-top": str(self.marginTop),
+#                 "data-margin-bottom": str(self.marginBottom),
+#                 "data-margin-left": str(self.marginLeft),
+#                 "data-margin-right": str(self.marginRight),
+#             }
+#
+#     type: Literal["page"] = Field(default="page")
+#     attrs: Attrs = Field(default=Attrs())
+#     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
+#
+#     def get_prompt_fields(self):
+#         paragraphs = filter(is_paragraph, self.content)
+#         prompt_fields: list[PromptField] = []
+#         return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
+#
+#     def get_markdown(self):
+#         return "\n".join(map(lambda x: x.get_markdown(), self.content))
+#
+#     def get_html(self, with_id: bool = True):
+#         return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
+#
+#     def normalize_indentation(self):
+#         for node in self.content:
+#             if node.type == "bulletList" or node.type == "orderedList":
+#                 node.normalize_indentation(ListItem.Attrs(leftIndent=0))
+#
+#     def cleanup(self):
+#         for block in self.content:
+#             block.cleanup()
+
+
+class Document(CustomModel):
     class Attrs(CustomModel):
         pageHeight: float = Field(default=29.7)
         pageWidth: float = Field(default=21)
@@ -816,17 +860,18 @@ class Page(CustomModel):
                 "data-margin-right": str(self.marginRight),
             }
 
-    type: Literal["page"] = Field(default="page")
+    type: Literal["doc"] = Field(default="doc")
     attrs: Attrs = Field(default=Attrs())
     content: list[Annotated["Block", Field(discriminator="type")]] = Field(default=[])
 
     def get_prompt_fields(self):
-        paragraphs = filter(is_paragraph, self.content)
         prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), paragraphs, prompt_fields)
+        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
 
     def get_markdown(self):
-        return "\n".join(map(lambda x: x.get_markdown(), self.content))
+        if self.content:
+            return "\n".join(map(lambda x: x.get_markdown(), self.content))
+        return "empty content"
 
     def get_html(self, with_id: bool = True):
         return E.div(*map(lambda x: x.get_html(with_id), self.content), **self.attrs.get_html())
@@ -837,38 +882,8 @@ class Page(CustomModel):
                 node.normalize_indentation(ListItem.Attrs(leftIndent=0))
 
     def cleanup(self):
-        for block in self.content:
-            block.cleanup()
-
-
-class Document(CustomModel):
-    type: Literal["doc"] = Field(default="doc")
-    content: list[Page] = Field(default=[])
-
-    def get_prompt_fields(self):
-        prompt_fields: list[PromptField] = []
-        return reduce(lambda x, y: x + y.get_prompt_fields(), self.content, prompt_fields)
-
-    def get_markdown(self):
-        markdown = "\n".join(map(lambda x: x.get_markdown(), self.content))
-        if markdown == "":
-            # Embedding model requires non-empty content but we need to save empty documents in the knowledge base too
-            return "empty content"
-        return markdown
-
-    def get_html(self, with_id: bool = True):
-        if self.content:
-            return self.content[0].get_html(with_id)
-        # empty div tag so ingestion doesn't fail
-        return E.div()
-
-    def normalize_indentation(self):
-        for page in self.content:
-            page.normalize_indentation()
-
-    def cleanup(self):
-        for page in self.content:
-            page.cleanup()
+        for node in self.content:
+            node.cleanup()
 
 
 class Generation(CustomModel):

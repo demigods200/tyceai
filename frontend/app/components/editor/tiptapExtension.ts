@@ -52,16 +52,10 @@ const tiptapExtensions = [
   CustomDocument,
   PageKit.configure({
     pages: {
-      header: threeColumnHeaderFooter({
-        left: "Page header",
-        center: "",
-        right: "",
-      }),
-      footer: threeColumnHeaderFooter({
-        left: "Page footer",
-        center: "",
-        right: "{page} of {total}",
-      }),
+      headerHeight: 0,
+      footerHeight: 0,
+      header: undefined,
+      footer: undefined,
       pageBreakBackground: "#f7f7f7",
     },
   }),
@@ -77,7 +71,6 @@ const tiptapExtensions = [
     listItem: false,
     bulletList: false,
     orderedList: false,
-    // trailingNode: false,
   }),
   // Page,
   BulletList.extend({

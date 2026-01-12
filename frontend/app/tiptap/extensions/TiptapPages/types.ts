@@ -10,12 +10,6 @@ export interface Margins {
 }
 
 export interface PagesOptions {
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-  marginLeft: number
-  pageHeight: number
-  pageWidth: number
   headerHeight: number
   footerHeight: number
   pageGap: number
@@ -26,12 +20,6 @@ export interface PagesOptions {
 }
 
 export interface PagesStorage {
-  marginTop: number
-  marginRight: number
-  marginBottom: number
-  marginLeft: number
-  pageHeight: number
-  pageWidth: number
   footer: string | ((pageNumber: number, totalPages: number) => string)
   header: string | ((pageNumber: number, totalPages: number) => string)
   pageGap: number

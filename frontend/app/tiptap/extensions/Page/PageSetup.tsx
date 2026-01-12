@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { DialogClose, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import type { Margins } from "../TiptapPages/types"
 
 export default function PageSetup() {
   const { editor } = useCurrentEditor()
@@ -21,11 +22,15 @@ export default function PageSetup() {
       onSubmit={(e) => {
         e.preventDefault()
         const formData = new FormData(e.currentTarget)
-        const data: Record<string, number> = {}
+        const data: Partial<Margins> = {}
         for (const [key, val] of formData.entries()) {
-          data[key] = +val.toString()
+          data[key as keyof Margins] = +val.toString()
         }
-        editor?.chain().focus().setMargin(data).run()
+        editor
+          ?.chain()
+          .focus()
+          .setMargin(data as Margins)
+          .run()
       }}>
       <DialogHeader>
         <DialogTitle>Page Setup</DialogTitle>

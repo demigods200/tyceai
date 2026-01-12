@@ -167,11 +167,11 @@ const Indentation = Extension.create({
         return ({ chain }) => {
           return chain()
             .command(({ state, tr }) => {
-              let { from, to, $anchor, $from, $to } = state.selection
+              let { from, to, $anchor } = state.selection
 
               function applyIndents(node: Node | null, pos: number) {
                 if (["paragraph", "heading", "listItem"].includes(node?.type.name ?? "")) {
-                  const parentNode = state.doc.nodeAt(pos - 1)
+                  const parentNode = state.doc.nodeAt(pos)
                   if (parentNode?.type.name === "listItem") {
                     // set right indent of paragraph
                     tr = setIndentAttr(tr, pos, { rightIndent: options.rightIndent })
@@ -189,7 +189,7 @@ const Indentation = Extension.create({
               }
 
               state.doc.slice(from, to, false).content.descendants((node, pos) => {
-                const absPos = from + pos - 1
+                const absPos = state.doc.resolve(from + pos).before()
                 const absNode = state.doc.nodeAt(absPos)
                 if (node.isText) {
                   return applyIndents(absNode, absPos)

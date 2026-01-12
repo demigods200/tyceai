@@ -54,6 +54,7 @@ const macFonts = new Set([
   // Retrieved 2025-11-14, License - CC BY-SA 4.0
   "American Typewriter",
   "Andale Mono",
+  "Aptos",
   "Arial",
   "Arial Black",
   "Arial Narrow",
@@ -119,6 +120,7 @@ const windowsFonts = new Set([
   // Source - https://stackoverflow.com/a/62755574
   // Posted by chris, modified by community. See post 'Timeline' for change history
   // Retrieved 2025-11-14, License - CC BY-SA 4.0
+  "Aptos",
   "Arial",
   "Arial Black",
   "Bahnschrift",
