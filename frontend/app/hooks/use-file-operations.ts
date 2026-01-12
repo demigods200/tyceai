@@ -164,7 +164,7 @@ export function useFileOperations(path: string[], query: string = "") {
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 
     const concurrency_limit = pLimit(10)
-    await Promise.all(
+    await Promise.allSettled(
       validFiles.map(([id, file]) => {
         if (failedFolders.includes(getPathToUpload(file))) {
           setUploadProgress((prev) =>
@@ -176,7 +176,13 @@ export function useFileOperations(path: string[], query: string = "") {
       }),
     )
 
-    if (filesUploaded > 0) {
+    // Always invalidate queries after uploads complete to ensure UI is up to date
+    // This handles cases where files are canceled but others succeed
+    // Get current state from store after all uploads settle
+    const currentProgress = useUploadStore.getState().uploadProgress
+    const hasSuccessfulUploads = filesUploaded > 0 || currentProgress.some((f) => f.progress === 100 && !f.error)
+
+    if (hasSuccessfulUploads) {
       await queryClient.invalidateQueries({ queryKey: ["files", path] })
       await queryClient.invalidateQueries({ queryKey: ["documents", "list"] })
     }
