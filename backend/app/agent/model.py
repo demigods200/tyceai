@@ -22,6 +22,12 @@ def get_model_settings(model_name: str):
     is_google = model_name.startswith("gemini")
 
     if is_anthropic:
+        beta_headers = ["fine-grained-tool-streaming-2025-05-14"]
+
+        # Claude Sonnet 4.x long context requests (>200K tokens) require and extra header
+        if "sonnet-4" in model_name:
+            beta_headers.append("context-1m-2025-08-07")
+
         return AnthropicModelSettings(
             max_tokens=settings.MAX_TOKENS,
             parallel_tool_calls=False,
@@ -30,7 +36,7 @@ def get_model_settings(model_name: str):
             anthropic_cache_instructions=True,
             anthropic_cache_tool_definitions="5m",  # 5m or 1h TTL options
             anthropic_cache_messages=True,
-            extra_headers={"anthropic-beta": "fine-grained-tool-streaming-2025-05-14"},
+            extra_headers={"anthropic-beta": ",".join(beta_headers)},
         )
     elif is_google:
         return GoogleModelSettings(
@@ -54,3 +60,13 @@ def get_model_settings(model_name: str):
         if settings.ENVIRONMENT == "local" and settings.SEED:
             model_settings["seed"] = settings.SEED
         return model_settings
+
+
+def get_provider_name(model_name: str) -> str:
+    """Extract provider name from model name for user-friendly error messages."""
+    if model_name.startswith("claude-") or model_name.startswith("anthropic:"):
+        return "Claude"
+    elif model_name.startswith("gemini"):
+        return "Gemini"
+    else:
+        return "OpenAI"

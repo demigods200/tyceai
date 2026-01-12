@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { PaymentError } from "@/errors/chat-errors"
+import { ModelProviderError, PaymentError } from "@/errors/chat-errors"
 import type { AgentMode, AgentTool, ChatMessage, UserMessage } from "@/types/chat"
 import { fetchEventSource } from "@microsoft/fetch-event-source"
 import * as Sentry from "@sentry/react-router"
@@ -150,7 +150,12 @@ export function useChat() {
         if (!response.ok) {
           // Parse error details from response if available
           let errorMessage = "There was an error processing your request. Please try again."
-
+          const errorData = await response.json()
+          if (errorData?.detail) {
+            errorMessage = errorData.detail
+          } else if (errorData?.message) {
+            errorMessage = errorData.message
+          }
           addError(chatId, new Error(errorMessage))
           stopGeneration()
         }
@@ -161,14 +166,22 @@ export function useChat() {
           queryClient.setQueryData<ChatMessage[]>(["chat", chatId], patchMessage(message.id, patches))
         }
         if (message.event === "error") {
-          let error
+          let errorMessage = "Something went wrong while generating your response. Try again."
           try {
-            error = JSON.parse(message.data)
-          } catch {
-            error = new Error(message.data)
+            const errorData = JSON.parse(message.data)
+            if (errorData?.message) {
+              errorMessage = errorData.message
+            }
+          } catch (e) {
+            console.error("Failed to parse error data:", e, "Raw data:", message.data)
+            errorMessage = message.data || errorMessage
           }
+
+          // Model provider errors have format: "{provider_name} had errors. Try Again or Switch to a different model."
+          const isModelProviderError = errorMessage.includes("had errors")
+          const error = isModelProviderError ? new ModelProviderError(errorMessage) : new Error(errorMessage)
           Sentry.captureException(error)
-          addError(chatId, new Error("Something went wrong while generating your response. Try again."))
+          addError(chatId, error)
         }
       },
       onerror(err) {

@@ -105,7 +105,10 @@ export default function Prompt({
           setFile(undefined)
           setKbFile(undefined)
           setIsLoading(false)
-          setError("There was an error while extracting prompt. Please try again with another document.")
+
+          const error: string = (await response.json()).detail
+          setError(error ?? "There was an error while extracting prompt. Please try again with another document.")
+          controller.current.abort()
         }
       },
       onmessage(message) {
