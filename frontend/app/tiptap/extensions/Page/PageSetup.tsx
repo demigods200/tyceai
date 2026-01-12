@@ -34,19 +34,19 @@ export default function PageSetup() {
       <div className="flex gap-4 p-4">
         <div className="grid items-center gap-4">
           <Label htmlFor="marginTop">Top</Label>
-          <Input id="marginTop" name="marginTop" defaultValue={defaultValues.marginTop} />
+          <Input id="marginTop" name="top" defaultValue={defaultValues.marginTop} />
         </div>
         <div className="grid items-center gap-4">
           <Label htmlFor="marginBottom">Bottom</Label>
-          <Input id="marginBottom" name="marginBottom" defaultValue={defaultValues.marginBottom} />
+          <Input id="marginBottom" name="bottom" defaultValue={defaultValues.marginBottom} />
         </div>
         <div className="grid items-center gap-4">
           <Label htmlFor="marginLeft">Left</Label>
-          <Input id="marginLeft" name="marginLeft" defaultValue={defaultValues.marginLeft} />
+          <Input id="marginLeft" name="left" defaultValue={defaultValues.marginLeft} />
         </div>
         <div className="grid items-center gap-4">
           <Label htmlFor="marginRight">Right</Label>
-          <Input id="marginRight" name="marginRight" defaultValue={defaultValues.marginRight} />
+          <Input id="marginRight" name="right" defaultValue={defaultValues.marginRight} />
         </div>
       </div>
       <DialogFooter>

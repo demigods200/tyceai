@@ -115,7 +115,7 @@ export default function TiptapEditor({ children, className }: { children?: React
                     id="tiptap-editor"
                     data-testid="editor"
                     editor={currentEditor}
-                    className={cn("flex flex-col items-center max-w-full relative py-12", className)}
+                    className={cn("flex flex-col items-center max-w-full relative", className)}
                   />
                 )}
               </EditorConsumer>

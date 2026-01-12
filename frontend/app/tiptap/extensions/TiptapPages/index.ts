@@ -1,90 +1,11 @@
 import { Extension } from "@tiptap/core"
-import type { Node } from "@tiptap/pm/model"
 import type { Transaction } from "@tiptap/pm/state"
 import { Plugin as ProsemirrorPlugin, PluginKey as ProsemirrorPluginKey } from "@tiptap/pm/state"
 import { Decoration, DecorationSet, EditorView } from "@tiptap/pm/view"
 
-interface Margins {
-  top: number
-  right: number
-  bottom: number
-  left: number
-}
-
-interface PageFormat {
-  id: string
-  width: number
-  height: number
-  margins: Margins
-}
-
-type PageFormatPreset = keyof typeof PAGE_FORMATS
-type PageFormatInput = PageFormatPreset | PageFormat
-
-interface PagesOptions {
-  pageFormat: PageFormatInput
-  headerHeight: number
-  footerHeight: number
-  pageGap: number
-  footer: string | ((pageNumber: number, totalPages: number) => string)
-  header: string | ((pageNumber: number, totalPages: number) => string)
-  onPageFormatChange?: (format: PageFormatInput) => void
-  pageBreakBackground: string
-}
-
-interface PagesStorage {
-  pageFormat: PageFormatInput
-  footer: string | ((pageNumber: number, totalPages: number) => string)
-  header: string | ((pageNumber: number, totalPages: number) => string)
-  pageGap: number
-  headerHeight: number
-  footerHeight: number
-  pageBreakBackground: string
-  uniqueId: string
-  styleElement: HTMLStyleElement | null
-  pageTracker: PageTracker
-  getCurrentPage?: (debugMode?: boolean) => number
-  getPageForPosition?: (position: number) => number
-  getNodesOnPage?: (pageNumber: number) => Array<{ node: Node; pos: number; page: number }>
-  getPageStats?: () => PageStats
-  doesRangeSpanPages?: (fromPos: number, toPos: number) => { spans: boolean; pages: number[] }
-  getPageCount?: () => number
-}
-
-interface PageConfig {
-  width: number
-  height: number
-  margins: Margins
-  headerHeight: number
-  footerHeight: number
-  pageGap: number
-  footer: string | ((pageNumber: number, totalPages: number) => string)
-  header: string | ((pageNumber: number, totalPages: number) => string)
-  pageBreakBackground: string
-}
-
-interface NodeWithPage {
-  node: Node
-  pos: number
-  page: number
-}
-
-interface PageStats {
-  totalPages: number
-  totalNodes: number
-  nodesPerPage: Record<number, number>
-  averageNodesPerPage: number
-}
-
-interface RangeSpanPagesResult {
-  spans: boolean
-  pages: number[]
-}
-
-interface PageStabilityCheck {
-  stop: boolean
-  stablePageCount?: number
-}
+import { PageTracker } from "./tracker"
+import type { Margins, PagesOptions, PagesStorage, PageStabilityCheck } from "./types"
+import { convertCmToPixels, PAGE_FORMATS } from "./utils"
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -93,7 +14,7 @@ declare module "@tiptap/core" {
        * Set page format
        * @example editor.commands.setPageFormat('A4')
        */
-      setPageFormat: (format: PageFormatInput) => ReturnType
+      setMargin: (format: Margins) => ReturnType
       /**
        * Set footer content
        * @example editor.commands.setFooter('{page}')
@@ -186,119 +107,18 @@ function getRenderedPageCount(editorView: EditorView): number {
   return paginationContainer ? paginationContainer.children.length : 0
 }
 
-const DPI = 96
-const CM_PER_INCH = 2.54
-
-function getDPI(): number {
-  return typeof window !== "undefined" && window.devicePixelRatio ? Math.round(DPI * window.devicePixelRatio) : DPI
-}
-
-function convertCmToPixels(cm: number, dpi: number = getDPI()): number {
-  return (cm * dpi) / CM_PER_INCH
-}
-
-const PAGE_FORMATS = {
-  A4: {
-    id: "A4",
-    width: convertCmToPixels(21, 96),
-    height: convertCmToPixels(29.7, 96),
-    margins: {
-      top: convertCmToPixels(2.5, 96),
-      right: convertCmToPixels(2, 96),
-      bottom: convertCmToPixels(2.5, 96),
-      left: convertCmToPixels(2, 96),
-    },
-  },
-  A3: {
-    id: "A3",
-    width: convertCmToPixels(29.7, 96),
-    height: convertCmToPixels(42, 96),
-    margins: {
-      top: convertCmToPixels(2.5, 96),
-      right: convertCmToPixels(2, 96),
-      bottom: convertCmToPixels(2.5, 96),
-      left: convertCmToPixels(2, 96),
-    },
-  },
-  A5: {
-    id: "A5",
-    width: convertCmToPixels(14.8, 96),
-    height: convertCmToPixels(21, 96),
-    margins: {
-      top: convertCmToPixels(2, 96),
-      right: convertCmToPixels(1.5, 96),
-      bottom: convertCmToPixels(2, 96),
-      left: convertCmToPixels(1.5, 96),
-    },
-  },
-  Letter: {
-    id: "Letter",
-    width: convertCmToPixels(21.59, 96),
-    height: convertCmToPixels(27.94, 96),
-    margins: {
-      top: convertCmToPixels(2.54, 96),
-      right: convertCmToPixels(2.54, 96),
-      bottom: convertCmToPixels(2.54, 96),
-      left: convertCmToPixels(2.54, 96),
-    },
-  },
-  Legal: {
-    id: "Legal",
-    width: convertCmToPixels(21.59, 96),
-    height: convertCmToPixels(35.56, 96),
-    margins: {
-      top: convertCmToPixels(2.54, 96),
-      right: convertCmToPixels(2.54, 96),
-      bottom: convertCmToPixels(2.54, 96),
-      left: convertCmToPixels(2.54, 96),
-    },
-  },
-  Tabloid: {
-    id: "Tabloid",
-    width: convertCmToPixels(27.94, 96),
-    height: convertCmToPixels(43.18, 96),
-    margins: {
-      top: convertCmToPixels(2.54, 96),
-      right: convertCmToPixels(2.54, 96),
-      bottom: convertCmToPixels(2.54, 96),
-      left: convertCmToPixels(2.54, 96),
-    },
-  },
-}
-
-function getPageConfig(config: PagesOptions & { pageFormat: PageFormatInput }): PageConfig {
-  const format = typeof config.pageFormat === "string" ? PAGE_FORMATS[config.pageFormat] : config.pageFormat
-
-  return {
-    width: format.width,
-    height: format.height,
-    margins: format.margins,
-    headerHeight: config.headerHeight ?? 50,
-    footerHeight: config.footerHeight ?? 50,
-    pageGap: config.pageGap ?? 50,
-    footer: config.footer,
-    header: config.header,
-    pageBreakBackground: config.pageBreakBackground ?? "#fff",
-  }
-}
-
 function calculatePageCount({
   view: editorView,
-  options: extensionOptions,
   storage: extensionStorage,
 }: {
   view: EditorView
-  options: PagesOptions
   storage: PagesStorage
 }): number {
-  const config = getPageConfig({
-    ...extensionOptions,
-    pageFormat: extensionStorage.pageFormat,
-  })
+  const config = extensionStorage
 
   const editorDom = editorView.dom
   const availableHeight =
-    config.height - config.margins.top - config.margins.bottom - config.headerHeight - config.footerHeight
+    config.pageHeight - config.marginTop - config.marginBottom - config.headerHeight - config.footerHeight
 
   const paginationContainer = editorDom.querySelector("[data-tiptap-pagination]")
   const currentPageCount = getRenderedPageCount(editorView)
@@ -328,14 +148,14 @@ Read more about non-floating elements here: https://developer.mozilla.org/en-US/
       }
 
       const OVERFLOW_TOLERANCE = -10
-      const UNDERFLOW_THRESHOLD = -(config.height - 10)
+      const UNDERFLOW_THRESHOLD = -(config.pageHeight - 10)
 
       if (overflow > UNDERFLOW_THRESHOLD && overflow < OVERFLOW_TOLERANCE) {
         return Math.max(1, currentPageCount)
       }
 
       if (overflow < UNDERFLOW_THRESHOLD) {
-        const pageHeightWithGap = config.height + 50
+        const pageHeightWithGap = config.pageHeight + 50
         const pagesToRemove = Math.floor(overflow / pageHeightWithGap)
         return Math.max(1, currentPageCount + pagesToRemove)
       }
@@ -370,11 +190,9 @@ let mutationObserver: MutationObserver | null = null
 
 function setupMutationObserver({
   view: editorView,
-  options: extensionOptions,
   storage: extensionStorage,
 }: {
   view: EditorView
-  options: PagesOptions
   storage: PagesStorage
 }): void {
   const mutationHandler: MutationCallback = (mutations) => {
@@ -385,7 +203,6 @@ function setupMutationObserver({
         const currentPages = getRenderedPageCount(editorView)
         const requiredPages = calculatePageCount({
           view: editorView,
-          options: extensionOptions,
           storage: extensionStorage,
         })
 
@@ -414,11 +231,9 @@ function cleanupMutationObserver(): void {
 
 function applyPaginationStyles({
   view: editorView,
-  options: extensionOptions,
   storage: extensionStorage,
 }: {
   view: EditorView
-  options: PagesOptions
   storage: PagesStorage
 }): void {
   const editorDom = editorView.dom
@@ -427,16 +242,7 @@ function applyPaginationStyles({
     editorDom.classList.add(extensionStorage.uniqueId)
   }
 
-  const config = getPageConfig({
-    ...extensionOptions,
-    pageFormat: extensionStorage.pageFormat,
-    pageGap: extensionStorage.pageGap,
-    headerHeight: extensionStorage.headerHeight,
-    footerHeight: extensionStorage.footerHeight,
-    footer: extensionStorage.footer,
-    header: extensionStorage.header,
-    pageBreakBackground: extensionStorage.pageBreakBackground,
-  })
+  const config = extensionStorage
 
   if (extensionStorage.styleElement && extensionStorage.styleElement.parentNode) {
     extensionStorage.styleElement.parentNode.removeChild(extensionStorage.styleElement)
@@ -447,17 +253,17 @@ function applyPaginationStyles({
 
   const uniqueClassSelector = `.${extensionStorage.uniqueId}`
   const pageMaxHeight =
-    config.height - config.margins.top - config.margins.bottom - config.headerHeight - config.footerHeight - 20
+    config.pageHeight - config.marginTop - config.marginBottom - config.headerHeight - config.footerHeight - 20
 
   editorDom.style.setProperty("--page-max-height", `${pageMaxHeight}px`)
 
   styleElement.textContent = `
     ${uniqueClassSelector} {
-      width: ${config.width}px;
+      width: ${config.pageWidth}px;
       margin: 50px auto;
       background-color: #fff;
       border: 1px solid #e5e5e5;
-      padding: 0px ${config.margins.right}px 0px ${config.margins.left}px;
+      padding: 0px ${config.marginRight}px 0px ${config.marginLeft}px;
     }
 
     ${uniqueClassSelector} .collaboration-carets__caret {
@@ -501,7 +307,7 @@ function applyPaginationStyles({
       justify-content: space-between;
       align-items: center;
       width: 100%;
-      padding: 0 ${config.margins.right}px 0 ${config.margins.left}px;
+      padding: 0 ${config.marginRight}px 0 ${config.marginLeft}px;
     }
 
     ${uniqueClassSelector} .tiptap-page-header-center,
@@ -581,30 +387,14 @@ function applyPaginationStyles({
 
   setupMutationObserver({
     view: editorView,
-    options: extensionOptions,
     storage: extensionStorage,
   })
 
   updateMinHeight(editorView.dom)
 }
 
-function createPaginationDecorations({
-  options: extensionOptions,
-  storage: extensionStorage,
-}: {
-  options: PagesOptions
-  storage: PagesStorage
-}): Decoration[] {
-  const config = getPageConfig({
-    ...extensionOptions,
-    pageFormat: extensionStorage.pageFormat,
-    pageGap: extensionStorage.pageGap,
-    headerHeight: extensionStorage.headerHeight,
-    footerHeight: extensionStorage.footerHeight,
-    footer: extensionStorage.footer,
-    header: extensionStorage.header,
-    pageBreakBackground: extensionStorage.pageBreakBackground,
-  })
+function createPaginationDecorations({ storage: extensionStorage }: { storage: PagesStorage }): Decoration[] {
+  const config = extensionStorage
 
   return [
     Decoration.widget(
@@ -613,9 +403,9 @@ function createPaginationDecorations({
         const pageGap = config.pageGap
         const headerHeight = config.headerHeight
         const footerHeight = config.footerHeight
-        const contentHeight = config.height - config.margins.top - config.margins.bottom - headerHeight - footerHeight
+        const contentHeight = config.pageHeight - config.marginTop - config.marginBottom - headerHeight - footerHeight
         const pageBreakBackgroundColor = config.pageBreakBackground ?? "#ffffff"
-        const pageWidth = config.width
+        const pageWidth = config.pageWidth
 
         const paginationContainer = document.createElement("div")
         paginationContainer.dataset.tiptapPagination = "true"
@@ -645,7 +435,7 @@ function createPaginationDecorations({
           const breakerDiv = document.createElement("div")
           breakerDiv.classList.add("breaker")
           breakerDiv.style.width = `calc(${pageWidth}px)`
-          breakerDiv.style.marginLeft = `-${config.margins.left}px`
+          breakerDiv.style.marginLeft = `-${config.marginLeft}px`
           breakerDiv.style.position = "relative"
           breakerDiv.style.float = "left"
           breakerDiv.style.clear = "both"
@@ -657,8 +447,8 @@ function createPaginationDecorations({
           if (!firstPage) {
             footerDiv = document.createElement("div")
             footerDiv.classList.add("tiptap-page-footer")
-            footerDiv.style.height = `${footerHeight + config.margins.bottom}px`
-            footerDiv.style.padding = `0 ${config.margins.right}px 0 ${config.margins.left}px`
+            footerDiv.style.height = `${footerHeight + config.marginBottom}px`
+            footerDiv.style.padding = `0 ${config.marginRight}px 0 ${config.marginLeft}px`
 
             const footerContent =
               typeof config.footer === "function"
@@ -672,7 +462,7 @@ function createPaginationDecorations({
             gapDiv.style.borderLeft = "1px solid"
             gapDiv.style.borderRight = "1px solid"
             gapDiv.style.position = "relative"
-            gapDiv.style.setProperty("width", "calc(100% + 2px)", "important")
+            gapDiv.style.width = "100%"
             gapDiv.style.left = "-1px"
             gapDiv.style.backgroundColor = pageBreakBackgroundColor
             gapDiv.style.borderLeftColor = pageBreakBackgroundColor
@@ -681,8 +471,8 @@ function createPaginationDecorations({
 
           headerDiv = document.createElement("div")
           headerDiv.classList.add("tiptap-page-header")
-          headerDiv.style.height = `${headerHeight + config.margins.top}px`
-          headerDiv.style.padding = `0 ${config.margins.right}px 0 ${config.margins.left}px`
+          headerDiv.style.height = `${headerHeight + config.marginTop}px`
+          headerDiv.style.padding = `0 ${config.marginRight}px 0 ${config.marginLeft}px`
 
           const headerContent =
             typeof config.header === "function"
@@ -705,7 +495,6 @@ function createPaginationDecorations({
         const documentFragment = document.createDocumentFragment()
         const totalPageCount = calculatePageCount({
           view: view,
-          options: extensionOptions,
           storage: extensionStorage,
         })
 
@@ -733,376 +522,10 @@ function createPaginationDecorations({
   ]
 }
 
-class PageTracker {
-  getNodesOnPage(pageNumber: number, editorView: EditorView): NodeWithPage[] {
-    const editorDom = editorView.dom
-    const paginationContainer = editorDom.querySelector("[data-tiptap-pagination]") as HTMLElement
-
-    if (!paginationContainer) {
-      return pageNumber === 1 ? this.getAllNodesOnSinglePage(editorView, 1) : []
-    }
-
-    const pageBreakPositions = this.getPageBreakPositions(editorDom, paginationContainer)
-
-    if (!pageBreakPositions.length) {
-      return pageNumber === 1 ? this.getAllNodesOnSinglePage(editorView, 1) : []
-    }
-
-    const nodesOnPage: {
-      node: Node
-      pos: number
-      page: number
-    }[] = []
-
-    editorView.state.doc.descendants((node, pos) => {
-      if (!node.isBlock) return true
-
-      const nodePage = this.calculateNodePage(node, pos, pageBreakPositions, editorView, editorDom)
-
-      if (nodePage === pageNumber) {
-        nodesOnPage.push({
-          node,
-          pos,
-          page: nodePage,
-        })
-        return false
-      }
-
-      return true
-    })
-
-    return nodesOnPage
-  }
-
-  getPageForPosition(position: number, editorView: EditorView, debugMode: boolean = false): number {
-    const editorDom = editorView.dom
-    const paginationContainer = editorDom.querySelector("[data-tiptap-pagination]") as HTMLElement
-
-    if (debugMode) {
-      console.log(
-        `[PageTracker] getPageForPosition - pos: ${position}, paginationContainer found:`,
-        !!paginationContainer,
-      )
-    }
-
-    if (!paginationContainer) {
-      if (debugMode) {
-        console.log("[PageTracker] No pagination container, returning page 1")
-      }
-      return 1
-    }
-
-    const pageBreakPositions = this.getPageBreakPositions(editorDom, paginationContainer)
-
-    if (debugMode) {
-      console.log("[PageTracker] Page break positions:", pageBreakPositions)
-    }
-
-    if (!pageBreakPositions.length) {
-      if (debugMode) {
-        console.log("[PageTracker] No page breaks, returning page 1")
-      }
-      return 1
-    }
-
-    const calculatedPage = this.calculatePageForPosition(position, pageBreakPositions, editorView, editorDom, debugMode)
-
-    if (debugMode) {
-      console.log(`[PageTracker] Calculated page: ${calculatedPage}`)
-    }
-
-    return calculatedPage
-  }
-
-  getCurrentPage(editorView: EditorView, debugMode: boolean = false): number {
-    const { from } = editorView.state.selection
-
-    if (debugMode) {
-      console.log(`[PageTracker] getCurrentPage - cursor position: ${from}`)
-    }
-
-    const pageNumber = this.getPageForPosition(from, editorView, debugMode)
-
-    if (debugMode) {
-      console.log(`[PageTracker] getCurrentPage - calculated page: ${pageNumber}`)
-    }
-
-    return pageNumber
-  }
-
-  getPageCount(editorView: EditorView): number {
-    const paginationContainer = editorView.dom.querySelector("[data-tiptap-pagination]")
-    return paginationContainer ? Array.from(paginationContainer.querySelectorAll(".breaker")).length + 1 : 1
-  }
-
-  getPages(editorView: EditorView): number[] {
-    const totalPages = this.getPageCount(editorView)
-    const pagesWithContent = []
-
-    for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
-      if (this.getNodesOnPage(pageNum, editorView).length > 0) {
-        pagesWithContent.push(pageNum)
-      }
-    }
-
-    return pagesWithContent
-  }
-
-  doesRangeSpanPages(fromPos: number, toPos: number, editorView: EditorView): RangeSpanPagesResult {
-    const fromPage = this.getPageForPosition(fromPos, editorView)
-    const toPage = this.getPageForPosition(toPos, editorView)
-
-    if (fromPage === toPage) {
-      return {
-        spans: false,
-        pages: [fromPage],
-      }
-    }
-
-    const pagesInRange = []
-
-    for (let pageNum = fromPage; pageNum <= toPage; pageNum++) {
-      pagesInRange.push(pageNum)
-    }
-
-    return {
-      spans: true,
-      pages: pagesInRange,
-    }
-  }
-
-  getPageStats(editorView: EditorView): PageStats {
-    const totalPages = this.getPageCount(editorView)
-    const pagesWithContent = this.getPages(editorView)
-    const nodesPerPage: Record<number, number> = {}
-    let totalNodes = 0
-
-    for (const pageNum of pagesWithContent) {
-      const nodesOnPage = this.getNodesOnPage(pageNum, editorView).length
-      nodesPerPage[pageNum] = nodesOnPage
-      totalNodes += nodesOnPage
-    }
-
-    const averageNodesPerPage = totalPages > 0 ? totalNodes / totalPages : 0
-
-    return {
-      totalPages,
-      totalNodes,
-      nodesPerPage,
-      averageNodesPerPage: Math.round(averageNodesPerPage * 100) / 100,
-    }
-  }
-
-  getAllNodesWithPages(editorView: EditorView): NodeWithPage[] {
-    const allNodes = []
-    const pagesWithContent = this.getPages(editorView)
-
-    for (const pageNum of pagesWithContent) {
-      const nodesOnPage = this.getNodesOnPage(pageNum, editorView)
-      allNodes.push(...nodesOnPage)
-    }
-
-    return allNodes.sort((a, b) => a.pos - b.pos)
-  }
-
-  getClosestNodeOnSamePage(position: number, editorView: EditorView): NodeWithPage | undefined {
-    const currentPage = this.getPageForPosition(position, editorView)
-    const nodesOnPage = this.getNodesOnPage(currentPage, editorView)
-
-    if (nodesOnPage.length === 0) {
-      return undefined
-    }
-
-    let closestNode = nodesOnPage[0]
-    let minDistance = Math.abs(closestNode.pos - position)
-
-    for (const nodeInfo of nodesOnPage) {
-      const distance = Math.abs(nodeInfo.pos - position)
-
-      if (distance < minDistance) {
-        minDistance = distance
-        closestNode = nodeInfo
-      }
-    }
-
-    return closestNode
-  }
-
-  getPageBreakPositions(editorDom: HTMLElement, paginationContainer: HTMLElement): number[] {
-    const breakers = Array.from(paginationContainer.querySelectorAll('.breaker:not([data-page-number="0"])'))
-
-    if ((console.log({ pageBreaks: breakers }), !breakers.length)) {
-      return []
-    }
-
-    const editorRect = editorDom.getBoundingClientRect()
-
-    return breakers.map((breaker) => breaker.getBoundingClientRect().bottom - editorRect.top + editorDom.scrollTop)
-  }
-
-  calculatePageForPosition(
-    position: number,
-    pageBreakPositions: number[],
-    editorView: EditorView,
-    editorDom: HTMLElement,
-    debugMode: boolean = false,
-  ): number {
-    try {
-      const coords = editorView.coordsAtPos(position)
-      const editorRect = editorDom.getBoundingClientRect()
-      const positionTop = coords.top - editorRect.top + editorDom.scrollTop
-
-      if (debugMode) {
-        console.log(
-          `[PageTracker] calculatePageForPosition - pos: ${position}, positionTop: ${positionTop}, pageBreakBottoms:`,
-          pageBreakPositions,
-        )
-      }
-
-      let currentPage = 1
-
-      for (let i = 0; i < pageBreakPositions.length; i++) {
-        if (positionTop >= pageBreakPositions[i]) {
-          currentPage = i + 2
-
-          if (debugMode) {
-            console.log(
-              `[PageTracker] positionTop ${positionTop} >= pageBreakBottom[${i}] ${pageBreakPositions[i]}, page = ${currentPage}`,
-            )
-          }
-        } else {
-          if (debugMode) {
-            console.log(
-              `[PageTracker] positionTop ${positionTop} < pageBreakBottom[${i}] ${pageBreakPositions[i]}, stopping at page ${currentPage}`,
-            )
-          }
-          break
-        }
-      }
-
-      if (debugMode) {
-        console.log(`[PageTracker] Final calculated page: ${currentPage}`)
-      }
-
-      return currentPage
-    } catch (error) {
-      if (debugMode) {
-        console.log(`[PageTracker] Error getting coordinates for pos ${position}, using fallback:`, error)
-      }
-      return this.estimatePageForPosition(position, pageBreakPositions, editorView)
-    }
-  }
-
-  calculateNodePage(
-    node: Node,
-    pos: number,
-    pageBreakPositions: number[],
-    editorView: EditorView,
-    editorDom: HTMLElement,
-    debugMode: boolean = false,
-  ): number {
-    try {
-      const coords = editorView.coordsAtPos(pos)
-      const editorRect = editorDom.getBoundingClientRect()
-      const nodeTop = coords.top - editorRect.top + editorDom.scrollTop
-
-      if (debugMode) {
-        console.log(
-          `[PageTracker] calculateNodePage - pos: ${pos}, nodeTop: ${nodeTop}, pageBreakBottoms:`,
-          pageBreakPositions,
-        )
-      }
-
-      let nodePage = 1
-
-      for (let i = 0; i < pageBreakPositions.length; i++) {
-        if (nodeTop >= pageBreakPositions[i]) {
-          nodePage = i + 2
-
-          if (debugMode) {
-            console.log(
-              `[PageTracker] nodeTop ${nodeTop} >= pageBreakBottom[${i}] ${pageBreakPositions[i]}, page = ${nodePage}`,
-            )
-          }
-        } else {
-          if (debugMode) {
-            console.log(
-              `[PageTracker] nodeTop ${nodeTop} < pageBreakBottom[${i}] ${pageBreakPositions[i]}, stopping at page ${nodePage}`,
-            )
-          }
-          break
-        }
-      }
-
-      if (debugMode) {
-        console.log(`[PageTracker] Final calculated page: ${nodePage}`)
-      }
-
-      return nodePage
-    } catch (error) {
-      if (debugMode) {
-        console.log(`[PageTracker] Error getting coordinates for pos ${pos}, using fallback:`, error)
-      }
-      return this.estimateNodePage(node, pos, pageBreakPositions, editorView)
-    }
-  }
-
-  estimatePageForPosition(position: number, pageBreakPositions: number[], editorView: EditorView): number {
-    const totalScrollHeight = editorView.dom.scrollHeight
-    const estimatedTop = (position / editorView.state.doc.content.size) * totalScrollHeight
-
-    let estimatedPage = 1
-
-    for (let i = 0; i < pageBreakPositions.length && estimatedTop >= pageBreakPositions[i]; i++) {
-      estimatedPage = i + 2
-    }
-
-    return estimatedPage
-  }
-
-  estimateNodePage(node: Node, pos: number, pageBreakPositions: number[], editorView: EditorView): number {
-    const totalScrollHeight = editorView.dom.scrollHeight
-    const estimatedTop = (pos / editorView.state.doc.content.size) * totalScrollHeight
-
-    let estimatedPage = 1
-
-    for (let i = 0; i < pageBreakPositions.length && estimatedTop >= pageBreakPositions[i]; i++) {
-      estimatedPage = i + 2
-    }
-
-    return estimatedPage
-  }
-
-  getAllNodesOnSinglePage(editorView: EditorView, pageNum: number): NodeWithPage[] {
-    const nodes: {
-      node: Node
-      pos: number
-      page: number
-    }[] = []
-
-    editorView.state.doc.descendants((node, pos) => {
-      if (node.isBlock) {
-        nodes.push({
-          node,
-          pos,
-          page: pageNum,
-        })
-      }
-      return true
-    })
-
-    return nodes
-  }
-}
-
 function generateUniqueId(): string {
   const timestamp = Date.now().toString(36)
   const randomStr = Math.random().toString(36).substring(2, 9)
   return `tiptap-pages-${timestamp}-${randomStr}`
-}
-
-function isValidPageFormat(input: string): input is PageFormatPreset {
-  return Object.prototype.hasOwnProperty.call(PAGE_FORMATS, input)
 }
 
 const hasPageRelatedMetadata = (transaction: Transaction): boolean => {
@@ -1118,12 +541,17 @@ const hasPageRelatedMetadata = (transaction: Transaction): boolean => {
   )
 }
 
-const Pages = Extension.create<PagesOptions>({
+const Pages = Extension.create<PagesOptions, PagesStorage>({
   name: "pages",
 
   addOptions(): PagesOptions {
     return {
-      pageFormat: "A4",
+      marginTop: convertCmToPixels(2.5, 96),
+      marginRight: convertCmToPixels(2, 96),
+      marginBottom: convertCmToPixels(2.5, 96),
+      marginLeft: convertCmToPixels(2, 96),
+      pageWidth: convertCmToPixels(21, 96),
+      pageHeight: convertCmToPixels(29.7, 96),
       headerHeight: 50,
       footerHeight: 50,
       pageGap: 50,
@@ -1136,7 +564,12 @@ const Pages = Extension.create<PagesOptions>({
 
   addStorage(): PagesStorage {
     return {
-      pageFormat: this.options.pageFormat,
+      marginTop: this.options.marginTop,
+      marginRight: this.options.marginRight,
+      marginBottom: this.options.marginBottom,
+      marginLeft: this.options.marginLeft,
+      pageHeight: this.options.pageHeight,
+      pageWidth: this.options.pageWidth,
       footer: this.options.footer,
       header: this.options.header,
       pageGap: this.options.pageGap ?? 50,
@@ -1149,17 +582,70 @@ const Pages = Extension.create<PagesOptions>({
     }
   },
 
+  addGlobalAttributes() {
+    return [
+      {
+        types: ["doc"],
+        attributes: {
+          pageHeight: {
+            default: 29.7,
+          },
+          pageWidth: {
+            default: 21,
+          },
+          marginTop: {
+            default: 2.54,
+          },
+          marginBottom: {
+            default: 2.54,
+          },
+          marginLeft: {
+            default: 2.54,
+          },
+          marginRight: {
+            default: 2.54,
+          },
+        },
+      },
+    ]
+  },
+  onUpdate(event) {
+    const { marginTop, marginBottom, marginLeft, marginRight, pageHeight, pageWidth } = event.editor.state.doc.attrs
+    this.storage = {
+      ...this.storage,
+      marginTop: convertCmToPixels(marginTop, 96),
+      marginBottom: convertCmToPixels(marginBottom, 96),
+      marginLeft: convertCmToPixels(marginLeft, 96),
+      marginRight: convertCmToPixels(marginRight, 96),
+      pageHeight: convertCmToPixels(pageHeight, 96),
+      pageWidth: convertCmToPixels(pageWidth, 96),
+    }
+    applyPaginationStyles({
+      view: this.editor.view,
+      storage: this.storage,
+    })
+  },
+
   onCreate() {
+    const { marginTop, marginBottom, marginLeft, marginRight, pageHeight, pageWidth } = this.editor.state.doc.attrs
     const transaction = this.editor.view.state.tr.setMeta("unique-id-change", Date.now())
     this.editor.view.dispatch(transaction)
+    this.storage = {
+      ...this.storage,
+      marginTop: convertCmToPixels(marginTop, 96),
+      marginBottom: convertCmToPixels(marginBottom, 96),
+      marginLeft: convertCmToPixels(marginLeft, 96),
+      marginRight: convertCmToPixels(marginRight, 96),
+      pageHeight: convertCmToPixels(pageHeight, 96),
+      pageWidth: convertCmToPixels(pageWidth, 96),
+    }
 
     applyPaginationStyles({
       view: this.editor.view,
-      options: this.options,
       storage: this.storage,
     })
 
-    this.storage.getCurrentPage = (debugMode: boolean) =>
+    this.storage.getCurrentPage = (debugMode?: boolean) =>
       this.storage.pageTracker.getCurrentPage(this.editor.view, debugMode)
     this.storage.getPageForPosition = (position: number) =>
       this.storage.pageTracker.getPageForPosition(position, this.editor.view)
@@ -1173,27 +659,48 @@ const Pages = Extension.create<PagesOptions>({
 
   addCommands() {
     return {
-      setPageFormat: (format: PageFormatInput) => () => {
-        if (typeof format === "string" && !isValidPageFormat(format)) {
-          console.warn("Rejected invalid page format input. No change applied.")
-          return false
-        }
-
-        this.storage.pageFormat = format
+      setPageSize: (height: number, width: number) => () => {
+        this.storage.pageHeight = convertCmToPixels(height, 96)
+        this.storage.pageWidth = convertCmToPixels(width, 96)
 
         const transaction = this.editor.view.state.tr.setMeta("page-format-change", Date.now())
+        transaction.setDocAttribute("pageHeight", height)
+        transaction.setDocAttribute("pageWidth", width)
         this.editor.view.dispatch(transaction)
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
-        this.options.onPageFormatChange?.(format)
+        // this.options.onPageFormatChange?.();
 
         return true
       },
+      setMargin:
+        ({ top, left, right, bottom }: Margins) =>
+        () => {
+          this.storage.marginTop = convertCmToPixels(top, 96)
+          this.storage.marginBottom = convertCmToPixels(bottom, 96)
+          this.storage.marginLeft = convertCmToPixels(left, 96)
+          this.storage.marginRight = convertCmToPixels(right, 96)
+
+          const transaction = this.editor.view.state.tr.setMeta("page-format-change", Date.now())
+          transaction.setDocAttribute("marginTop", top)
+          transaction.setDocAttribute("marginBottom", bottom)
+          transaction.setDocAttribute("marginLeft", left)
+          transaction.setDocAttribute("marginRight", right)
+          this.editor.view.dispatch(transaction)
+
+          applyPaginationStyles({
+            view: this.editor.view,
+            storage: this.storage,
+          })
+
+          this.options.onPageFormatChange?.({ top, left, right, bottom })
+
+          return true
+        },
 
       setFooter: (footer: string | ((pageNumber: number, totalPages: number) => string)) => () => {
         this.storage.footer = footer
@@ -1203,7 +710,6 @@ const Pages = Extension.create<PagesOptions>({
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
@@ -1218,7 +724,6 @@ const Pages = Extension.create<PagesOptions>({
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
@@ -1238,7 +743,6 @@ const Pages = Extension.create<PagesOptions>({
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
@@ -1258,7 +762,6 @@ const Pages = Extension.create<PagesOptions>({
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
@@ -1278,7 +781,6 @@ const Pages = Extension.create<PagesOptions>({
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
@@ -1293,7 +795,6 @@ const Pages = Extension.create<PagesOptions>({
 
         applyPaginationStyles({
           view: this.editor.view,
-          options: this.options,
           storage: this.storage,
         })
 
@@ -1312,7 +813,6 @@ const Pages = Extension.create<PagesOptions>({
   },
 
   addProseMirrorPlugins() {
-    const options = this.options
     const editor = this.editor
     const storage = this.storage
 
@@ -1323,7 +823,6 @@ const Pages = Extension.create<PagesOptions>({
         state: {
           init() {
             const decorations = createPaginationDecorations({
-              options,
               storage,
             })
             return DecorationSet.create(editor.state.doc, decorations)
@@ -1332,7 +831,6 @@ const Pages = Extension.create<PagesOptions>({
           apply(transaction: Transaction, oldState: DecorationSet) {
             const requiredPages = calculatePageCount({
               view: editor.view,
-              options,
               storage,
             })
 
@@ -1340,7 +838,6 @@ const Pages = Extension.create<PagesOptions>({
 
             if (requiredPages !== currentPages || hasPageRelatedMetadata(transaction)) {
               const decorations = createPaginationDecorations({
-                options,
                 storage,
               })
               return DecorationSet.create(transaction.doc, [...decorations])
@@ -1360,4 +857,4 @@ const Pages = Extension.create<PagesOptions>({
   },
 })
 
-export { Pages, PAGE_FORMATS, PageKit, convertCmToPixels }
+export { Pages, PAGE_FORMATS, PageKit }
