@@ -10,6 +10,7 @@ import { useUploadStore } from "@/stores/upload-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
+import type { InfiniteData } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import pLimit from "p-limit"
 import { toast } from "sonner"
@@ -190,8 +191,13 @@ export function useFileOperations(path: string[], query: string = "") {
 
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      const files = queryClient.getQueryData<S3File[]>(["files", path, query])!
-      const filesToDelete = files.filter((file) => file.documentId && documentIds.includes(file.documentId))
+      // Get infinite query data structure
+      type PageData = { files: S3File[]; has_more: boolean; last_cursor?: string }
+      const infiniteData = queryClient.getQueryData<InfiniteData<PageData>>(["files", path, query])
+
+      // Flatten all pages to find files to delete
+      const allFiles = infiniteData?.pages.flatMap((page) => page.files) ?? []
+      const filesToDelete = allFiles.filter((file) => file.documentId && documentIds.includes(file.documentId))
 
       const response = await apiClient.post("kb-document/bulk", {
         json: { operation: "delete", document_ids: documentIds },
@@ -211,9 +217,20 @@ export function useFileOperations(path: string[], query: string = "") {
             setCurrentTab(undefined)
           }
         }
-        queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
-          files.filter((file) => !documentIds.includes(file.documentId)),
-        )
+
+        // Update infinite query cache by filtering deleted files from each page
+        queryClient.setQueryData<InfiniteData<PageData>>(["files", path, query], (data) => {
+          if (!data) return data
+
+          return {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              files: page.files.filter((file) => !documentIds.includes(file.documentId)),
+            })),
+          }
+        })
+
         await queryClient.invalidateQueries({
           queryKey: ["documents", "list"],
         })

@@ -71,7 +71,7 @@ export default function Sidebar() {
   })
 
   const {
-    data: documentsResponse = { documents: [] },
+    data: documentsResponse = { documents: [], has_more: false },
     isLoading: isLoadingDocuments,
     error: documentsError,
   } = useQuery<FileListResponse>({
@@ -89,7 +89,7 @@ export default function Sidebar() {
         })
         .json<FileListResponse>(),
     enabled: !!user,
-    placeholderData: { documents: [] },
+    placeholderData: { documents: [], has_more: false },
   })
 
   const documentsToShow = documentsResponse.documents.slice(0, displayedDocCount)
