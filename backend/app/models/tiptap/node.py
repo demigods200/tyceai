@@ -420,7 +420,7 @@ class TableCellAttrs(CustomModel):
     colspan: int = Field(default=1)
     rowspan: int = Field(default=1)
 
-    colwidth: list[int] | None = Field(default=None)
+    colwidth: list[int | float] | None = Field(default=None)
     verticalAlign: Literal["top", "middle", "bottom"] | None = Field(default="top")
 
     background: str | None = Field(default=None)
