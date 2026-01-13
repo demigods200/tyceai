@@ -52,10 +52,10 @@ function getParagraphOptions(node: Node, parent?: Node, defaultOptions: IParagra
       right: rightIndent.isValid ? rightIndent.twips : defaultOptions.indent?.right,
       ...(firstLineIndent.isValid &&
         (firstLineIndent.twips < 0
-          ? { firstLine: firstLineIndent.twips }
-          : {
+          ? {
               hanging: Math.abs(firstLineIndent.twips),
-            })),
+            }
+          : { firstLine: firstLineIndent.twips })),
     },
   }
 }
