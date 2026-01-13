@@ -46,10 +46,9 @@ async def read_tool(ctx: RunContext[Dependencies], document_id: str):
     semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
     ingestion_service = IngestionService(semaphore)
     try:
-        async with get_db_session() as session:
-            document_path, document_bytes = await ingestion_service.get_document_content(
-                user_id=uuid.UUID(user_id), session=session, document_id=document_id
-            )
+        document_path, document_bytes = await ingestion_service.get_document_content(
+            user_id=uuid.UUID(user_id), document_id=document_id
+        )
     except HTTPException as e:
         if e.status_code == 404:
             return ToolReturn({"found": False})
