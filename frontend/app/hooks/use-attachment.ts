@@ -2,15 +2,49 @@ import { uploadDocument } from "@/services/allServices"
 import { useComposeStore } from "@/stores/compose-store"
 import { toast } from "sonner"
 
+import { LARGE_PDF_SIZE_BYTES, LONG_PDF_PAGES, validatePdf } from "@/lib/fileUtils"
+
 export default function useAttachments() {
   const { initAttachments, setAttachments } = useComposeStore((state) => state)
 
   async function addAttachments(files: File[], attachmentIds?: string[]) {
-    if (!attachmentIds) {
-      attachmentIds = initAttachments(files.map((file) => `attachments/${file.name}`))
+    const validFiles: File[] = []
+    const oversizedPdfs: File[] = []
+
+    for (const file of files) {
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        const isOversized = await validatePdf(file)
+        if (isOversized) {
+          oversizedPdfs.push(file)
+        } else {
+          validFiles.push(file)
+        }
+      } else {
+        validFiles.push(file)
+      }
     }
 
-    const uploadPromises = files.map(async (file, index) => {
+    if (oversizedPdfs.length > 0) {
+      const sizeMB = Math.round(LARGE_PDF_SIZE_BYTES / (1024 * 1024))
+      toast.error(
+        `Documents above ${sizeMB} MB or ${LONG_PDF_PAGES} pages cannot be attached. Upload to Documents instead.`,
+      )
+    }
+
+    if (validFiles.length === 0) {
+      return
+    }
+
+    if (!attachmentIds) {
+      attachmentIds = initAttachments(validFiles.map((file) => `attachments/${file.name}`))
+    } else {
+      // Filter attachment IDs to match valid files only
+      const validFileNames = new Set(validFiles.map((f) => f.name))
+      const originalFiles = files
+      attachmentIds = attachmentIds.filter((_, index) => validFileNames.has(originalFiles[index].name))
+    }
+
+    const uploadPromises = validFiles.map(async (file, index) => {
       const attachmentId = attachmentIds[index]
       try {
         const document = await uploadDocument(file, `attachments/`, undefined, undefined, "attachments")
