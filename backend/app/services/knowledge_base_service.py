@@ -922,7 +922,7 @@ class KnowledgeBaseService:
         query: str | None = None,
         path: str | None = None,
         depth: int | None = 1,
-        cursor: datetime | str | None = None,
+        cursor: str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
 
@@ -994,26 +994,18 @@ class KnowledgeBaseService:
         if cursor is not None:
             # Parse cursor based on sort_by type
             if sort_by == ListDocumentsSortBy.FILE_NAME:
-                # For FILE_NAME sorting, cursor must be a string (virtual_path)
-                if not isinstance(cursor, str):
-                    raise ValueError("Cursor must be a string (virtual_path) when sorting by FILE_NAME")
+                # For FILE_NAME sorting, cursor is a string (virtual_path)
                 cursor_value = cursor
             else:
-                # For datetime-based sorting, cursor must be a datetime
-                if isinstance(cursor, str):
-                    # Try to parse string as datetime for backward compatibility
-                    # Handle common ISO 8601 formats including 'Z' suffix for UTC
-                    try:
-                        # Replace 'Z' with '+00:00' for UTC timezone
-                        cursor_str = cursor.replace("Z", "+00:00")
-                        cursor_value = datetime.fromisoformat(cursor_str)
-                    except (ValueError, AttributeError):
-                        raise ValueError(
-                            f"Cursor must be a valid ISO 8601 datetime string when sorting by {sort_by}. "
-                            f"Received: {cursor}"
-                        )
-                else:
-                    cursor_value = cursor
+                # For datetime-based sorting
+                try:
+                    cursor_str = cursor.replace("Z", "+00:00")
+                    cursor_value = datetime.fromisoformat(cursor_str)
+                except (ValueError, AttributeError):
+                    raise ValueError(
+                        f"Cursor must be a valid ISO 8601 datetime string when sorting by {sort_by}. "
+                        f"Received: {cursor}"
+                    )
 
             if order == OrderDirection.DESC:
                 # For DESC, get items where sort_column < cursor
