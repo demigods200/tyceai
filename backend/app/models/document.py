@@ -118,3 +118,34 @@ def create_batch_extraction_model(batch_size: int) -> type[BaseModel]:
         __doc__=f"Expert OCR response for {batch_size} pages. Return ALL pages: page_0 through page_{batch_size - 1}.",
         **fields,
     )
+
+
+class TocEntry(BaseModel):
+    """A section in the document's table of contents."""
+
+    title: str = Field(description="Section or chapter title as it appears in the document")
+    start_chunk: int = Field(
+        description="The chunk index (0-indexed) where this section begins. " "The first section must start at chunk 0."
+    )
+    level: int = Field(
+        description="Hierarchy level: 1 for main sections, 2 for subsections, 3 for sub-subsections. "
+        "Subsections should appear after their parent section."
+    )
+
+
+class TableOfContentsResponse(BaseModel):
+    """Hierarchical table of contents extracted from document chunks."""
+
+    entries: list[TocEntry] = Field(
+        description="All sections in document order. Must cover all chunks - "
+        "every chunk should belong to at least one section."
+    )
+
+
+class TocEntryWithRange(BaseModel):
+    """Computed TOC entry with range and nested children."""
+
+    title: str
+    start_chunk: int
+    end_chunk: int
+    children: list["TocEntryWithRange"] = Field(default_factory=list)

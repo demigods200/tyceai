@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from io import BytesIO
 from pathlib import Path
 from textwrap import dedent
@@ -25,7 +26,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal, get_db_session
-from app.models.document import ChunkMetadata, ExtractedChunk, MarkdownExtractionResponse, create_batch_extraction_model
+from app.models.document import (
+    ChunkMetadata,
+    ExtractedChunk,
+    MarkdownExtractionResponse,
+    TableOfContentsResponse,
+    TocEntryWithRange,
+    create_batch_extraction_model,
+)
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
 from app.utils.constants import PDF_PAGE_BATCH_SIZE
@@ -596,6 +604,145 @@ class IngestionService:
             return page.content
 
         return await asyncio.gather(*[contextualize_chunk(page) for page in pages])
+
+    async def _generate_structured_toc(
+        self,
+        chunk_contexts: list[str],
+    ) -> list[dict[str, Any]] | None:
+        """
+        Generate a structured table of contents from chunk contexts.
+
+        Args:
+            chunk_contexts: List of contextualized chunk strings (already generated)
+
+        Returns:
+            Nested TOC entries as dicts, or None if generation fails
+        """
+        if not chunk_contexts or len(chunk_contexts) < 2:
+            return None
+
+        # Build context list with indices
+        indexed_contexts = [f"Chunk {i}: {self._extract_context_summary(ctx)}" for i, ctx in enumerate(chunk_contexts)]
+        contexts_text = "\n".join(indexed_contexts)
+        total_chunks = len(chunk_contexts)
+
+        prompt = dedent(
+            f"""
+            Analyze these {total_chunks} chunk contexts and create a table of contents.
+
+            <chunk_contexts>
+            {contexts_text}
+            </chunk_contexts>
+            """
+        )
+
+        toc_agent = Agent(
+            model=self.openai_nano_model,
+            model_settings=ModelSettings(max_tokens=2000, temperature=0.2),
+            output_type=TableOfContentsResponse,
+            output_retries=2,
+        )
+
+        try:
+            result = await toc_agent.run(user_prompt=prompt)
+            flat_entries = [entry.model_dump() for entry in result.output.entries]
+
+            # Compute end_chunk for each entry and build nested structure
+            entries_with_ranges = self._compute_toc_ranges(flat_entries, total_chunks)
+            nested_toc = self._build_nested_toc(entries_with_ranges)
+
+            return [entry.model_dump() for entry in nested_toc]
+        except Exception as e:
+            logger.warning(f"Failed to generate structured TOC: {e}")
+            return None
+
+    def _compute_toc_ranges(self, entries: list[dict[str, Any]], total_chunks: int) -> list[dict[str, Any]]:
+        """
+        Compute end_chunk for each entry based on when the next same-or-higher level section starts.
+
+        A section ends when:
+        - The next section at the same or higher level (lower number) begins
+        - Or at the document end if it's the last section at that level
+        """
+        if not entries:
+            return []
+
+        # Sort by start_chunk to ensure document order
+        sorted_entries = sorted(entries, key=lambda e: e["start_chunk"])
+
+        result = []
+        for i, entry in enumerate(sorted_entries):
+            level = entry["level"]
+            start = entry["start_chunk"]
+
+            # Find end: look for next entry at same or higher level (lower number)
+            end = total_chunks - 1  # Default to document end
+            for j in range(i + 1, len(sorted_entries)):
+                next_entry = sorted_entries[j]
+                if next_entry["level"] <= level:
+                    # Next section at same or higher level starts
+                    end = next_entry["start_chunk"] - 1
+                    break
+
+            result.append(
+                {
+                    "title": entry["title"],
+                    "start_chunk": start,
+                    "end_chunk": max(start, end),  # Ensure end >= start
+                    "level": level,
+                }
+            )
+
+        return result
+
+    def _build_nested_toc(self, entries: list[dict[str, Any]]) -> list[TocEntryWithRange]:
+        """
+        Build nested tree structure from flat entries with levels.
+
+        Entries are nested based on their level - level 2 entries become children
+        of the preceding level 1 entry, etc.
+        """
+        if not entries:
+            return []
+
+        # Sort by start_chunk
+        sorted_entries = sorted(entries, key=lambda e: e["start_chunk"])
+
+        root_entries: list[TocEntryWithRange] = []
+        stack: list[tuple[int, TocEntryWithRange]] = []  # (level, entry)
+
+        for entry in sorted_entries:
+            node = TocEntryWithRange(
+                title=entry["title"],
+                start_chunk=entry["start_chunk"],
+                end_chunk=entry["end_chunk"],
+                children=[],
+            )
+            level = entry["level"]
+
+            # Pop entries from stack that are at same or lower level (higher number)
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+
+            if stack:
+                # Add as child of the top of stack
+                stack[-1][1].children.append(node)
+            else:
+                # No parent, add to root
+                root_entries.append(node)
+
+            # Push current entry to stack
+            stack.append((level, node))
+
+        return root_entries
+
+    def _extract_context_summary(self, contextualized_chunk: str) -> str:
+        """Extract just the context portion from a contextualized chunk."""
+        # Contextualized chunks have format: <context>...</context><content>...</content>
+        match = re.search(r"<context>\s*(.*?)\s*</context>", contextualized_chunk, re.DOTALL)
+        if match:
+            return match.group(1).strip()[:200]  # Limit length
+        return contextualized_chunk[:200]
 
     async def _save_chunks(
         self,
