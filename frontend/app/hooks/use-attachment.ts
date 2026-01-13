@@ -32,8 +32,9 @@ export default function useAttachments() {
 
     if (oversizedPdfs.length > 0) {
       const sizeMB = Math.round(LARGE_PDF_SIZE_BYTES / (1024 * 1024))
+      const count = oversizedPdfs.length
       toast.error(
-        `Documents above ${sizeMB} MB or ${LONG_PDF_PAGES} pages cannot be attached. Upload to Documents instead.`,
+        `${count} document${count > 1 ? "s" : ""} skipped. Documents above ${sizeMB} MB or ${LONG_PDF_PAGES} pages cannot be attached. Upload to Documents instead.`,
       )
 
       // Remove placeholders for oversized PDFs (Google Drive flow)
