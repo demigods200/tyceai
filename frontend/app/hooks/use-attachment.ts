@@ -9,18 +9,24 @@ export default function useAttachments() {
 
   async function addExternalAttachments(files: File[], attachmentIds?: string[]) {
     const validFiles: File[] = []
+    const validIndices: number[] = []
     const oversizedPdfs: File[] = []
+    const oversizedIndices: number[] = []
 
-    for (const file of files) {
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i]
       if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
         const isOversized = await validatePdf(file)
         if (isOversized) {
           oversizedPdfs.push(file)
+          oversizedIndices.push(i)
         } else {
           validFiles.push(file)
+          validIndices.push(i)
         }
       } else {
         validFiles.push(file)
+        validIndices.push(i)
       }
     }
 
@@ -29,6 +35,12 @@ export default function useAttachments() {
       toast.error(
         `Documents above ${sizeMB} MB or ${LONG_PDF_PAGES} pages cannot be attached. Upload to Documents instead.`,
       )
+
+      // Remove placeholders for oversized PDFs (Google Drive flow)
+      if (attachmentIds && oversizedIndices.length > 0) {
+        const idsToRemove = oversizedIndices.map((i) => attachmentIds![i])
+        setAttachments((old) => old.filter((a) => !idsToRemove.includes(a.documentId ?? "")))
+      }
     }
 
     if (validFiles.length === 0) {
@@ -38,10 +50,8 @@ export default function useAttachments() {
     if (!attachmentIds) {
       attachmentIds = initAttachments(validFiles.map((file) => `attachments/${file.name}`))
     } else {
-      // Filter attachment IDs to match valid files only
-      const validFileNames = new Set(validFiles.map((f) => f.name))
-      const originalFiles = files
-      attachmentIds = attachmentIds.filter((_, index) => validFileNames.has(originalFiles[index].name))
+      // Filter attachment IDs by valid indices
+      attachmentIds = validIndices.map((i) => attachmentIds![i])
     }
 
     const uploadPromises = validFiles.map(async (file, index) => {
