@@ -65,7 +65,7 @@ export function useFileList({
   const queryClient = useQueryClient()
 
   const { data, error, isFetching, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ["files", path, query],
+    queryKey: ["files", path, query, sort],
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")

@@ -916,13 +916,13 @@ class KnowledgeBaseService:
         session: AsyncSession,
         sort_by: ListDocumentsSortBy | None = None,
         order: OrderDirection = OrderDirection.DESC,
-        limit: int | None = None,
+        limit: int | None = 100,
         include_folders: bool = True,
         include_pending: bool = True,
         query: str | None = None,
         path: str | None = None,
         depth: int | None = 1,
-        cursor: datetime | None = None,
+        cursor: datetime | str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
 
@@ -992,6 +992,29 @@ class KnowledgeBaseService:
 
         # Apply cursor-based pagination
         if cursor is not None:
+            # Parse cursor based on sort_by type
+            if sort_by == ListDocumentsSortBy.FILE_NAME:
+                # For FILE_NAME sorting, cursor must be a string (virtual_path)
+                if not isinstance(cursor, str):
+                    raise ValueError("Cursor must be a string (virtual_path) when sorting by FILE_NAME")
+                cursor_value = cursor
+            else:
+                # For datetime-based sorting, cursor must be a datetime
+                if isinstance(cursor, str):
+                    # Try to parse string as datetime for backward compatibility
+                    # Handle common ISO 8601 formats including 'Z' suffix for UTC
+                    try:
+                        # Replace 'Z' with '+00:00' for UTC timezone
+                        cursor_str = cursor.replace("Z", "+00:00")
+                        cursor_value = datetime.fromisoformat(cursor_str)
+                    except (ValueError, AttributeError):
+                        raise ValueError(
+                            f"Cursor must be a valid ISO 8601 datetime string when sorting by {sort_by}. "
+                            f"Received: {cursor}"
+                        )
+                else:
+                    cursor_value = cursor
+
             if order == OrderDirection.DESC:
                 # For DESC, get items where sort_column < cursor
                 if sort_by == ListDocumentsSortBy.MOST_RECENT:
@@ -1001,10 +1024,10 @@ class KnowledgeBaseService:
                             KnowledgeBaseDocumentNew.updated_at,
                             KnowledgeBaseDocumentNew.created_at,
                         )
-                        < cursor
+                        < cursor_value
                     )
                 else:
-                    stmt = stmt.where(sort_column < cursor)
+                    stmt = stmt.where(sort_column < cursor_value)
             else:
                 # For ASC, get items where sort_column > cursor
                 if sort_by == ListDocumentsSortBy.MOST_RECENT:
@@ -1014,13 +1037,13 @@ class KnowledgeBaseService:
                             KnowledgeBaseDocumentNew.updated_at,
                             KnowledgeBaseDocumentNew.created_at,
                         )
-                        > cursor
+                        > cursor_value
                     )
                 else:
-                    stmt = stmt.where(sort_column > cursor)
+                    stmt = stmt.where(sort_column > cursor_value)
 
         # Fetch limit + 1 to check if there are more items
-        fetch_limit = (limit or 100) + 1
+        fetch_limit = limit + 1
         stmt = stmt.limit(fetch_limit)
 
         result = await session.execute(stmt)

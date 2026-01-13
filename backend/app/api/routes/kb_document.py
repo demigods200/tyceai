@@ -301,8 +301,10 @@ async def list_documents(
     query: Annotated[str | None, Query(description="Search query")] = None,
     depth: Annotated[int | None, Query(description="Max traversal depth. 0 = full tree")] = 1,
     cursor: Annotated[
-        datetime | None,
-        Query(description="Cursor for pagination (updated_at timestamp of last item from previous page)."),
+        str | None,
+        Query(
+            description="Cursor for pagination. For datetime-based sorts (updated_at, created_at, etc.), use ISO 8601 datetime string. For FILE_NAME sort, use the virtual_path string of the last item from previous page."
+        ),
     ] = None,
 ):
     if path:

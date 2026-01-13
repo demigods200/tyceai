@@ -79,7 +79,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
   const scrollContainerRef = useRef<React.ComponentRef<typeof ScrollAreaPrimitive.Viewport>>(null)
   const scrollPositionRef = useRef<number>(0)
-  const prevIsRefetchingRef = useRef<boolean>(false)
+  const prevPathRef = useRef<string[]>(path)
 
   // Filter selected files when files list is updated
   useEffect(() => {
@@ -93,15 +93,27 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
     }
   }, [files, selection, setSelection])
 
+  // Reset scroll position when path changes
+  useEffect(() => {
+    scrollPositionRef.current = 0
+    prevPathRef.current = path
+    const el = scrollContainerRef.current
+    if (el) {
+      el.scrollTo({ top: 0, behavior: "instant" })
+    }
+  }, [path])
+
   useLayoutEffect(() => {
     const el = scrollContainerRef.current
     if (!el) return
 
-    // Restore scroll position when refetch completes and files have updated
-    if (!isRefetching && scrollPositionRef.current > 0) {
+    // Only restore scroll position if we're refetching the same folder (not a new query)
+    // Check that path hasn't changed to avoid restoring scroll from previous folder
+    const pathUnchanged = JSON.stringify(prevPathRef.current) === JSON.stringify(path)
+    if (!isRefetching && scrollPositionRef.current > 0 && pathUnchanged) {
       el.scrollTo({ top: scrollPositionRef.current, behavior: "instant" })
     }
-  }, [isRefetching, files])
+  }, [isRefetching, files, path])
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
