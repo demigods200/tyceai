@@ -74,7 +74,7 @@ export function useFileList({
           include_folders: true,
           query: query || "",
           depth: !query ? 1 : 0,
-          limit: 10,
+          limit: 100,
           sort_by: "updated_at",
           order: "desc",
         }

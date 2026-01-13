@@ -34,7 +34,7 @@ export default function useDocument() {
 
   function updateFileList(metadata?: DocumentMetadata) {
     queryClient.setQueryData<FileListResponse>(
-      ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 10 }],
+      ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
       (response) => {
         if (!metadata) {
           return response
@@ -52,7 +52,7 @@ export default function useDocument() {
         }
 
         if (!response) {
-          return { documents: [fileObj] }
+          return { documents: [fileObj], has_more: false }
         }
         const currDoc = response.documents.findIndex((doc) => doc.id === metadata?.id)
         if (currDoc === 0) {
@@ -62,11 +62,13 @@ export default function useDocument() {
         if (currDoc === -1) {
           return {
             documents: [fileObj, ...response.documents],
+            has_more: response.has_more,
           }
         }
 
         return {
           documents: [fileObj, ...response.documents.filter((doc) => doc.id !== metadata?.id)],
+          has_more: response.has_more,
         }
       },
     )
