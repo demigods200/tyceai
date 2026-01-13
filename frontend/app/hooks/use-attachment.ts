@@ -7,7 +7,7 @@ import { LARGE_PDF_SIZE_BYTES, LONG_PDF_PAGES, validatePdf } from "@/lib/fileUti
 export default function useAttachments() {
   const { initAttachments, setAttachments } = useComposeStore((state) => state)
 
-  async function addAttachments(files: File[], attachmentIds?: string[]) {
+  async function addExternalAttachments(files: File[], attachmentIds?: string[]) {
     const validFiles: File[] = []
     const oversizedPdfs: File[] = []
 
@@ -71,6 +71,6 @@ export default function useAttachments() {
   }
 
   return {
-    addAttachments,
+    addExternalAttachments,
   }
 }
