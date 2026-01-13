@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
@@ -7,6 +7,7 @@ import { useMoveFiles } from "@/hooks/use-move-files"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
+import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 import * as Sentry from "@sentry/react-router"
 import {
   IconArrowDown,
@@ -69,8 +70,16 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
   const { openDocxFile, docxPath } = useDocxFile({ callback: (documentId) => openTab({ documentId }) })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload, handleRetryIngestion } = useFileOperations(path)
-  const { files, error, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useFileList({ path, sort, query })
+  const { files, error, isLoading, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useFileList({
+    path,
+    sort,
+    query,
+  })
   const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => setSelection?.([]) })
+
+  const scrollContainerRef = useRef<React.ComponentRef<typeof ScrollAreaPrimitive.Viewport>>(null)
+  const scrollPositionRef = useRef<number>(0)
+  const prevIsRefetchingRef = useRef<boolean>(false)
 
   // Filter selected files when files list is updated
   useEffect(() => {
@@ -83,6 +92,16 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
       }
     }
   }, [files, selection, setSelection])
+
+  useLayoutEffect(() => {
+    const el = scrollContainerRef.current
+    if (!el) return
+
+    // Restore scroll position when refetch completes and files have updated
+    if (!isRefetching && scrollPositionRef.current > 0) {
+      el.scrollTo({ top: scrollPositionRef.current, behavior: "instant" })
+    }
+  }, [isRefetching, files])
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
@@ -231,9 +250,13 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
           </div>
 
           <ScrollArea
+            ref={scrollContainerRef}
             className="h-[calc(100dvh_-_200px)] px-6"
             viewportClassName="[&>div]:h-full"
             onScroll={(e) => {
+              if (e.currentTarget.scrollTop > 0) {
+                scrollPositionRef.current = e.currentTarget.scrollTop
+              }
               if (!hasNextPage || isFetchingNextPage) return
               const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
               // Load more when user is within 200px of bottom

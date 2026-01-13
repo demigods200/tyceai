@@ -178,6 +178,7 @@ export function useFileList({
     files: data ?? [],
     error,
     isLoading: isFetching && !isRefetching,
+    isRefetching,
     fetchNextPage,
     hasNextPage: hasNextPage ?? false,
     isFetchingNextPage,
