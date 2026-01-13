@@ -922,8 +922,13 @@ class KnowledgeBaseService:
         query: str | None = None,
         path: str | None = None,
         depth: int | None = 1,
-    ) -> list[FileResponse]:
-        """Lists documents for a user with sorting, ordering, and limiting."""
+        cursor: datetime | None = None,
+    ) -> tuple[list[FileResponse], bool]:
+        """Lists documents for a user with sorting, ordering, and limiting.
+
+        Returns:
+            Tuple of (documents, has_more) where has_more indicates if there are more documents to fetch.
+        """
         stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
 
         if path:
@@ -955,34 +960,76 @@ class KnowledgeBaseService:
                 )
             )
 
+        # Determine sort column
+        sort_column = None
         if sort_by:
             if sort_by == ListDocumentsSortBy.LAST_OPENED_AT:
                 stmt = stmt.where(KnowledgeBaseDocumentNew.last_opened_at != None)
-
-            # Handle sorting - need to map sort_by to the correct column
-            if sort_by == ListDocumentsSortBy.FILE_NAME:
-                # For virtual_path, we'll sort by the virtual_path itself since file_name is derived
+                sort_column = KnowledgeBaseDocumentNew.last_opened_at
+            elif sort_by == ListDocumentsSortBy.FILE_NAME:
                 sort_column = KnowledgeBaseDocumentNew.virtual_path
             elif sort_by == ListDocumentsSortBy.MOST_RECENT:
-                # Use most recent out of all
                 sort_column = func.greatest(
                     KnowledgeBaseDocumentNew.last_opened_at,
                     KnowledgeBaseDocumentNew.updated_at,
                     KnowledgeBaseDocumentNew.created_at,
                 )
+            elif sort_by == ListDocumentsSortBy.UPDATED_AT:
+                sort_column = KnowledgeBaseDocumentNew.updated_at
+            elif sort_by == ListDocumentsSortBy.CREATED_AT:
+                sort_column = KnowledgeBaseDocumentNew.created_at
             else:
-                sort_column = getattr(KnowledgeBaseDocumentNew, sort_by.value)
+                sort_column = getattr(KnowledgeBaseDocumentNew, sort_by.value, KnowledgeBaseDocumentNew.updated_at)
+        else:
+            # Default to updated_at for most recent first
+            sort_column = KnowledgeBaseDocumentNew.updated_at
 
+        # Apply sorting
+        if order == OrderDirection.DESC:
+            stmt = stmt.order_by(desc(sort_column))
+        else:
+            stmt = stmt.order_by(asc(sort_column))
+
+        # Apply cursor-based pagination
+        if cursor is not None:
             if order == OrderDirection.DESC:
-                stmt = stmt.order_by(desc(sort_column))
+                # For DESC, get items where sort_column < cursor
+                if sort_by == ListDocumentsSortBy.MOST_RECENT:
+                    stmt = stmt.where(
+                        func.greatest(
+                            KnowledgeBaseDocumentNew.last_opened_at,
+                            KnowledgeBaseDocumentNew.updated_at,
+                            KnowledgeBaseDocumentNew.created_at,
+                        )
+                        < cursor
+                    )
+                else:
+                    stmt = stmt.where(sort_column < cursor)
             else:
-                stmt = stmt.order_by(asc(sort_column))
+                # For ASC, get items where sort_column > cursor
+                if sort_by == ListDocumentsSortBy.MOST_RECENT:
+                    stmt = stmt.where(
+                        func.greatest(
+                            KnowledgeBaseDocumentNew.last_opened_at,
+                            KnowledgeBaseDocumentNew.updated_at,
+                            KnowledgeBaseDocumentNew.created_at,
+                        )
+                        > cursor
+                    )
+                else:
+                    stmt = stmt.where(sort_column > cursor)
 
-        if limit is not None:
-            stmt = stmt.limit(limit)
+        # Fetch limit + 1 to check if there are more items
+        fetch_limit = (limit or 100) + 1
+        stmt = stmt.limit(fetch_limit)
 
         result = await session.execute(stmt)
         documents_orm = list(result.scalars().all())
+
+        # Check if there are more items
+        has_more = len(documents_orm) > (limit or 100)
+        if has_more:
+            documents_orm = documents_orm[: (limit or 100)]
 
         # Convert ORM objects to Pydantic models with derived file_name
         documents: list[FileResponse] = []
@@ -1004,7 +1051,7 @@ class KnowledgeBaseService:
                 )
             )
 
-        return documents
+        return documents, has_more
 
     async def list_by_path(
         self,

@@ -34,7 +34,7 @@ export default function useDocument() {
 
   function updateFileList(metadata?: DocumentMetadata) {
     queryClient.setQueryData<FileListResponse>(
-      ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 100 }],
+      ["documents", "list", { sortBy: "last_opened_at", order: "desc", limit: 10 }],
       (response) => {
         if (!metadata) {
           return response

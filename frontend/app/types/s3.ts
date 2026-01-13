@@ -49,6 +49,7 @@ export type FileResponse = {
 
 export type FileListResponse = {
   documents: FileResponse[]
+  has_more: boolean
 }
 
 export type CreateFolderResponse = {

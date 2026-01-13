@@ -1,5 +1,6 @@
 import logging
 import mimetypes
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
@@ -299,13 +300,22 @@ async def list_documents(
     path: Annotated[str | None, Query(description="The folder path to list")] = None,
     query: Annotated[str | None, Query(description="Search query")] = None,
     depth: Annotated[int | None, Query(description="Max traversal depth. 0 = full tree")] = 1,
+    cursor: Annotated[
+        datetime | None,
+        Query(description="Cursor for pagination (updated_at timestamp of last item from previous page)."),
+    ] = None,
 ):
     if path:
         path = validate_documents_path(path)
 
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
-    documents = await knowledge_base_service.list_documents(
+
+    # Default to most recent first (updated_at DESC) if no sort_by specified
+    if sort_by is None:
+        sort_by = ListDocumentsSortBy.UPDATED_AT
+
+    documents, has_more = await knowledge_base_service.list_documents(
         user_id=current_user.id,
         session=session,
         sort_by=sort_by,
@@ -316,9 +326,10 @@ async def list_documents(
         query=query,
         path=path,
         depth=depth,
+        cursor=cursor,
     )
 
-    return ListDocumentsResponse(documents=documents)
+    return ListDocumentsResponse(documents=documents, has_more=has_more)
 
 
 @router.get("/list-by-path", response_model=ListByPathResponse)

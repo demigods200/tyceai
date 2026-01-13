@@ -1,6 +1,6 @@
 import { S3Folder } from "@/services/allServices"
 import type { FileListResponse, ImportProgress, S3File } from "@/types/s3"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query"
 import { useLocation } from "react-router"
 import { toast } from "sonner"
 
@@ -64,19 +64,28 @@ export function useFileList({
   const pathname = location.pathname
   const queryClient = useQueryClient()
 
-  const { data, error, isFetching, isRefetching } = useQuery({
+  const { data, error, isFetching, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["files", path, query],
-    queryFn: async () => {
+    queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")
+        const searchParams: Record<string, string | number | boolean> = {
+          path: !query ? fullPath : S3Folder.DOCUMENTS,
+          include_folders: true,
+          query: query || "",
+          depth: !query ? 1 : 0,
+          limit: 10,
+          sort_by: "updated_at",
+          order: "desc",
+        }
+
+        if (pageParam) {
+          searchParams.cursor = pageParam
+        }
+
         const response = await apiClient
           .get("kb-document/list", {
-            searchParams: {
-              path: !query ? fullPath : S3Folder.DOCUMENTS,
-              include_folders: true,
-              query,
-              depth: !query ? 1 : 0,
-            },
+            searchParams,
           })
           .json<FileListResponse>()
 
@@ -87,16 +96,29 @@ export function useFileList({
             dayjs().diff(dayjs.utc(item.updatedAt), "minutes") > INGESTION_TIMEOUT_MINUTES
           return {
             name: item.name,
-            path: item.path, // virtual_path
+            path: item.path,
             documentId: item.id,
-            uploadDate: item.createdAt ? dayjs.utc(item.createdAt).toISOString() : "",
+            uploadDate: item.updatedAt
+              ? dayjs.utc(item.updatedAt).toISOString()
+              : item.createdAt
+                ? dayjs.utc(item.createdAt).toISOString()
+                : "",
             size: item.size,
             isFolder: item.isFolder,
             ingestionStatus: isProbablyfailed ? "failed" : item.ingestionStatus,
             isLongDocument: item.isLongDocument ?? false,
           }
         })
-        return transformedFiles
+
+        // Get cursor from the last item's updatedAt (the field we're sorting by)
+        const lastItem = response.documents[response.documents.length - 1]
+        const lastCursor = lastItem?.updatedAt ? dayjs.utc(lastItem.updatedAt).toISOString() : undefined
+
+        return {
+          files: transformedFiles,
+          has_more: response.has_more,
+          last_cursor: lastCursor,
+        }
       } catch (error) {
         console.error("Error fetching files:", error)
         toast.error("Error", {
@@ -107,7 +129,19 @@ export function useFileList({
         throw error
       }
     },
-    select: sorter(sort),
+    getNextPageParam: (lastPage) => {
+      if (lastPage.has_more && lastPage.last_cursor) {
+        return lastPage.last_cursor
+      }
+      return undefined
+    },
+    initialPageParam: undefined,
+    select: (data) => {
+      // Flatten all pages into a single array
+      const allFiles = data.pages.flatMap((page) => page.files)
+      // Apply sorting
+      return sorter(sort)(allFiles) ?? []
+    },
     refetchInterval: (context) => {
       if (!pathname.startsWith("/files")) {
         return false
@@ -128,12 +162,13 @@ export function useFileList({
         return 2000
       }
 
-      const ingestingFiles =
-        context.state.data?.filter(
-          (file) => file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending",
-        ) ?? []
+      // Check ingesting files from all pages
+      const allFiles = context.state.data?.pages.flatMap((page) => page.files) ?? []
+      const ingestingFiles = allFiles.filter(
+        (file) => file.ingestionStatus === "ingesting" || file.ingestionStatus === "pending",
+      )
       if (ingestingFiles.length) {
-        return 2000 // refetch every 2 seconds
+        return 2000
       }
       return false
     },
@@ -143,5 +178,8 @@ export function useFileList({
     files: data ?? [],
     error,
     isLoading: isFetching && !isRefetching,
+    fetchNextPage,
+    hasNextPage: hasNextPage ?? false,
+    isFetchingNextPage,
   }
 }
