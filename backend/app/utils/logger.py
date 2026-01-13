@@ -23,7 +23,7 @@ async def credit_used_logger(
     current_user: DBUser,
 ):
     # 1. Fetch current subscription's start and end dates
-    subscriptions = stripe.Subscription.list(customer=current_user.stripe_customer_id, status="active")
+    subscriptions = await stripe.Subscription.list_async(customer=current_user.stripe_customer_id, status="active")
     if not subscriptions.data:
         # Handle no active subscription (maybe fallback to free plan logic)
         raise HTTPException(status_code=402, detail="No active subscription found.")
