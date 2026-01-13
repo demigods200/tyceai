@@ -44,7 +44,7 @@ async def credit_used_logger(
             CreditGranted.period_end > period_start,
         )
         total_credits_granted = await session.scalar(credit_grant_stmt)
-        if total_credits_granted and total_credits_granted <= 0:
+        if total_credits_granted is None or total_credits_granted <= 0:
             logger.error(f"Error, there should be a credit grant for user {current_user.id}.")
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
@@ -62,7 +62,7 @@ async def credit_used_logger(
         total_credits_used = await session.scalar(credits_used_stmt)
 
         # 4. Check if user has enough credits
-        if total_credits_used and total_credits_used >= total_credits_granted:  # type: ignore
+        if total_credits_used is not None and total_credits_used >= total_credits_granted:  # type: ignore
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
                 detail="You have used all your available credits for this month. Please upgrade your plan to get more credits.",
