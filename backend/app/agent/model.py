@@ -50,7 +50,6 @@ def get_model_settings(model_name: str):
             "parallel_tool_calls": False,
             "temperature": settings.TEMPERATURE,
             "openai_service_tier": settings.OPENAI_SERVICE_TIER,
-            "openai_truncation": "auto",
         }
         if model_name.startswith("gpt-5.1"):
             model_settings["openai_reasoning_effort"] = settings.OPENAI_REASONING_EFFORT

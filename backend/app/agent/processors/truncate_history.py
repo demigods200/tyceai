@@ -1,0 +1,73 @@
+from logging import getLogger
+
+from pydantic_ai.messages import ModelMessage
+
+from app.agent.model import get_model
+
+logger = getLogger(__name__)
+
+# Context limits per model (input limit - output reserve buffer)
+MODEL_MAX_INPUT_TOKENS = {
+    "claude-sonnet-4-5-20250929": 900_000,  # 1M - 100K buffer
+    "claude-haiku-4-5-20251001": 900_000,  # 1M - 100K buffer
+    "claude-opus-4-5-20251101": 900_000,  # 1M - 100K buffer
+    "gpt-5.1-2025-11-13": 256_000,  # 272K - 16K buffer
+    "gpt-4.1-2025-04-14": 900_000,  # 1M - 100K buffer
+}
+
+DEFAULT_MAX_INPUT_TOKENS = 100_000  # Conservative default
+
+
+def create_truncate_history_processor(model_name: str):
+    """Factory function to create a history processor that truncates messages to fit context window."""
+
+    max_tokens = MODEL_MAX_INPUT_TOKENS.get(model_name, DEFAULT_MAX_INPUT_TOKENS)
+    model = get_model(model_name)
+
+    async def truncate_history(messages: list[ModelMessage]) -> list[ModelMessage]:
+        """Truncate message history to fit within model's context window."""
+        if not messages:
+            return messages
+
+        try:
+            total_tokens = await model.count_tokens(messages)
+        except Exception as e:
+            logger.error(f"Failed to count tokens for {model_name}: {e}")
+            return messages  # Fail open - let the API handle it
+
+        if total_tokens <= max_tokens:
+            return messages  # No truncation needed
+
+        logger.info(f"Context exceeds limit for {model_name}: {total_tokens} > {max_tokens} tokens. Truncating...")
+
+        # Binary search to find how many messages to keep from the end
+        # Always keep at least the last message (current user message)
+        left, right = 1, len(messages)
+        result_count = 1
+
+        while left <= right:
+            mid = (left + right) // 2
+            # Take the last `mid` messages
+            subset = messages[-mid:]
+            try:
+                subset_tokens = await model.count_tokens(subset)
+                if subset_tokens <= max_tokens:
+                    result_count = mid
+                    left = mid + 1  # Try to keep more
+                else:
+                    right = mid - 1  # Need to trim more
+            except Exception:
+                right = mid - 1  # On error, be conservative
+
+        trimmed = messages[-result_count:]
+        removed_count = len(messages) - result_count
+
+        if removed_count > 0:
+            logger.warning(
+                f"Truncated {removed_count} messages from history for {model_name}. "
+                f"Original: ~{total_tokens} tokens, keeping {result_count} messages"
+            )
+
+        return trimmed
+
+    return truncate_history
