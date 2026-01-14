@@ -182,7 +182,7 @@ const Indentation = Extension.create({
         return ({ chain }) => {
           return chain()
             .command(({ state, tr }) => {
-              let { from, to, $anchor, $from, $to } = state.selection
+              let { from, to, $anchor } = state.selection
 
               function applyIndents(node: Node | null, pos: number) {
                 if (["paragraph", "heading", "listItem"].includes(node?.type.name ?? "")) {
