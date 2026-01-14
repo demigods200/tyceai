@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 const LARGE_PDF_WARNING_MESSAGE = "Documents above 32 MB or 100 pages cannot be attached. Upload to Documents instead."
-const ONLY_UPLOAD = true
+const ATTACH_FILE_ONLY = true
 
 const testScenarios = [
   {
@@ -68,7 +68,7 @@ test.describe("AI Chat - Ask About Document", () => {
 
       // Large files should show warning message about size/page limits
       if (doc.folder === "Large Files") {
-        await homePage.chat.uploadFile(filePath, ONLY_UPLOAD)
+        await homePage.chat.uploadFile(filePath, ATTACH_FILE_ONLY)
         await homePage.chat.verifyMessageContains(LARGE_PDF_WARNING_MESSAGE)
         return
       }

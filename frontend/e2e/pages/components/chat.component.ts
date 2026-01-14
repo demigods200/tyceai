@@ -100,7 +100,7 @@ export class ChatComponent {
     await this.page.getByRole("button", { name: documentName }).click()
   }
 
-  async uploadFile(filePath: string, onlyUpload: boolean = false) {
+  async uploadFile(filePath: string, attachFileOnly: boolean = false) {
     const fileChooserPromise = this.page.waitForEvent("filechooser")
 
     await this.clickAdd()
@@ -110,7 +110,7 @@ export class ChatComponent {
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(filePath)
 
-    if (onlyUpload) {
+    if (attachFileOnly) {
       return
     }
 
