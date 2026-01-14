@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, statu
 from mypy_boto3_s3.type_defs import GetObjectRequestRequestTypeDef
 
 from app.config import settings
+from app.db.models import DriveType
 from app.db.session import DatabaseSession, get_db_session
 from app.models.knowledge_base_document import (
     BulkDocumentOperationRequest,
@@ -36,7 +37,7 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
 from app.utils.s3 import bucket
-from app.utils.users import DBUser
+from app.utils.users import DBUser, extract_domain
 
 router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes=False)
 
@@ -135,6 +136,7 @@ async def create_document_from_s3(
             user_id=current_user.id,
             document_id=request.document_id,
             virtual_path=f"{validated_path.rstrip('/')}/{request.filename}",
+            user_email=current_user.email,
         )
         return await get_document(str(document.id), current_user, session)
     except HTTPException as e:
@@ -225,6 +227,7 @@ async def copy_document(current_user: DBUser, document_id: str, request: CopyDoc
         folder_path=str(parent) + "/",
         file=file,
         create_folders=False,
+        user_email=current_user.email,
     )
 
 
@@ -306,12 +309,29 @@ async def list_documents(
             description="Cursor for pagination. For datetime-based sorts (updated_at, created_at, etc.), use ISO 8601 datetime string. For FILE_NAME sort, use the virtual_path string of the last item from previous page."
         ),
     ] = None,
+    drive_type: Annotated[
+        str | None,
+        Query(description="Filter by drive type: 'personal' or 'team'"),
+    ] = None,
 ):
     if path:
         path = validate_documents_path(path)
 
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()
+
+    # Parse drive_type
+    drive_type_enum = None
+    if drive_type:
+        try:
+            drive_type_enum = DriveType(drive_type)
+        except ValueError:
+            raise HTTPException(
+                status_code=400, detail=f"Invalid drive_type: {drive_type}. Must be 'personal' or 'team'"
+            )
+
+    # Extract user domain
+    user_domain = extract_domain(current_user.email) if current_user.email else None
 
     # Default to most recent first (updated_at DESC) if no sort_by specified
     if sort_by is None:
@@ -326,6 +346,8 @@ async def list_documents(
         include_folders=include_folders,
         include_pending=include_pending,
         query=query,
+        drive_type=drive_type_enum,
+        user_domain=user_domain,
         path=path,
         depth=depth,
         cursor=cursor,

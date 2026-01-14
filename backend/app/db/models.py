@@ -4,7 +4,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import ARRAY, JSON, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func
+from sqlalchemy import ARRAY, JSON, DateTime, Enum, ForeignKey, Identity, Index, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, column_property, mapped_column, relationship
 
@@ -89,6 +89,11 @@ class IngestionStatus(enum.Enum):
     success = "success"
 
 
+class DriveType(enum.Enum):
+    personal = "personal"
+    team = "team"
+
+
 class KnowledgeBaseDocumentNew(Base):
     """
     Metadata table that represents both files and folders in the knowledge base.
@@ -126,6 +131,17 @@ class KnowledgeBaseDocumentNew(Base):
     )
     # File size in bytes (null for folders or files that don't have a size for some reason)
     file_size: Mapped[int | None] = mapped_column(nullable=True, default=None)
+    # Drive type and domain for sharing
+    drive_type: Mapped[DriveType] = mapped_column(
+        Enum(DriveType),
+        nullable=False,
+        default=DriveType.personal,
+        index=True,
+    )
+    domain: Mapped[str | None] = mapped_column(
+        nullable=True,
+        index=True,
+    )
 
     user: Mapped[User] = relationship("User")
     chunks: Mapped[list["Chunk"]] = relationship("Chunk", back_populates="document", cascade="delete")
@@ -139,6 +155,11 @@ class KnowledgeBaseDocumentNew(Base):
             "virtual_path",
             postgresql_ops={"virtual_path": "text_pattern_ops"},
         ),
+        # Composite indexes for drive type queries
+        Index("kb_doc_user_drive_idx", "user_id", "drive_type"),
+        Index("kb_doc_domain_drive_idx", "domain", "drive_type"),
+        # Index for case-insensitive domain queries
+        Index("kb_doc_domain_lower_idx", func.lower(text("domain")), postgresql_where=text("domain IS NOT NULL")),
     )
 
 

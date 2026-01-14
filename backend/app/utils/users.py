@@ -42,6 +42,13 @@ def invalidate_user_cache(user_id: UUID | str) -> None:
         logger.warning(f"Failed to invalidate user cache for {user_id}: {e}")
 
 
+def extract_domain(email: str) -> str | None:
+    """Extract and normalize domain from email address."""
+    if not email or "@" not in email:
+        return None
+    return email.split("@")[1].lower()
+
+
 @no_auto_trace
 async def get_supabase_user(authorization: Annotated[str | None, Header()] = None):
     if not authorization:

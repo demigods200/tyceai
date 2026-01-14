@@ -19,7 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.db.models import IngestionStatus, KnowledgeBaseDocumentNew
+from app.db.models import DriveType, IngestionStatus, KnowledgeBaseDocumentNew
 from app.db.session import AsyncSessionLocal, get_db_session
 from app.models.knowledge_base_document import (
     CreateFolderResponse,
@@ -36,6 +36,7 @@ from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.sqs import sqs_queue
+from app.utils.users import extract_domain
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +71,15 @@ class KnowledgeBaseService:
         self.final_doc_limit = final_doc_limit
 
     @staticmethod
+    def _determine_drive_type_and_domain(virtual_path: str, user_email: str) -> tuple[DriveType, str | None]:
+        """Determine drive_type and domain based on virtual_path prefix."""
+        if virtual_path.startswith("team-drives/"):
+            domain = extract_domain(user_email)
+            return DriveType.team, domain
+        else:
+            return DriveType.personal, None
+
+    @staticmethod
     def get_document_s3_key(document_id: str, filename: str) -> str:
         dot_extension = Path(filename).suffix.lower()
         if dot_extension == ".docx":
@@ -83,6 +93,7 @@ class KnowledgeBaseService:
         folder_path: str,
         file: UploadFile,
         create_folders: bool = True,
+        user_email: str | None = None,
     ) -> Document:
         """Upload to S3 first, then write DB metadata, then schedule ingestion."""
 
@@ -137,7 +148,7 @@ class KnowledgeBaseService:
             try:
                 async with get_db_session() as session:
                     if create_folders:
-                        await self._create_folders_recursive(session, user_id, folder_path)
+                        await self._create_folders_recursive(session, user_id, folder_path, user_email)
 
                     document = await self._save_document(
                         session=session,
@@ -146,6 +157,7 @@ class KnowledgeBaseService:
                         virtual_path=virtual_path,
                         original_file_key=original_file_key,
                         file_size=file_size,
+                        user_email=user_email,
                     )
                     # Ensure returned key matches what we uploaded
                     document.key = s3_key
@@ -213,6 +225,7 @@ class KnowledgeBaseService:
         user_id: UUID,
         document_id: str,
         virtual_path: str,
+        user_email: str | None = None,
     ) -> Document:
         """Create a document entry in the database for a file that was uploaded directly to S3."""
 
@@ -265,6 +278,7 @@ class KnowledgeBaseService:
                     virtual_path=virtual_path,
                     original_file_key=original_file_key,
                     file_size=file_size,
+                    user_email=user_email,
                 )
                 logger.info(f"Created document from S3: {document_id}, {virtual_path}")
                 # Ensure returned key matches what we uploaded
@@ -311,9 +325,18 @@ class KnowledgeBaseService:
         virtual_path: str,
         original_file_key: str | None = None,
         file_size: int | None = None,
+        user_email: str | None = None,
     ) -> Document:
         """Save document metadata to the knowledge base document table and return document_id and s3_key."""
         s3_key = self.get_document_s3_key(document_id, virtual_path)
+
+        # Determine drive_type and domain from path
+        drive_type, domain = self._determine_drive_type_and_domain(virtual_path, user_email or "")
+
+        # If creating a team drive, validate user has a valid email domain
+        if drive_type == DriveType.team and not domain:
+            raise HTTPException(status_code=400, detail="Cannot create team drive: user email is invalid")
+
         document_stmt = insert(KnowledgeBaseDocumentNew).values(
             id=document_id,
             user_id=user_id,
@@ -322,6 +345,8 @@ class KnowledgeBaseService:
             original_file_key=original_file_key,
             ingestion_status=IngestionStatus.pending,
             file_size=file_size,
+            drive_type=drive_type,
+            domain=domain,
         )
 
         document_stmt = document_stmt.on_conflict_do_update(
@@ -332,6 +357,8 @@ class KnowledgeBaseService:
                 ingestion_status=IngestionStatus.pending,
                 updated_at=datetime.now(),
                 file_size=document_stmt.excluded.file_size,
+                drive_type=document_stmt.excluded.drive_type,
+                domain=document_stmt.excluded.domain,
             ),
         ).returning(KnowledgeBaseDocumentNew.id)
 
@@ -458,9 +485,21 @@ class KnowledgeBaseService:
             result = result.mappings().all()
         return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
 
-    async def _create_folders_recursive(self, session: AsyncSession, user_id: UUID, target_path: str) -> None:
+    async def _create_folders_recursive(
+        self, session: AsyncSession, user_id: UUID, target_path: str, user_email: str | None = None
+    ) -> None:
         """Create all folders in the path recursively, including the target folder."""
-        if not target_path or target_path == S3Folder.DOCUMENTS.value or target_path == f"{S3Folder.DOCUMENTS.value}/":
+        # Check if path is under documents or team-drives
+        is_team_drive = target_path.startswith("team-drives/")
+        is_documents = (
+            target_path.startswith(S3Folder.DOCUMENTS.value)
+            or target_path == S3Folder.DOCUMENTS.value
+            or target_path == f"{S3Folder.DOCUMENTS.value}/"
+        )
+
+        if not target_path or (
+            is_documents and (target_path == S3Folder.DOCUMENTS.value or target_path == f"{S3Folder.DOCUMENTS.value}/")
+        ):
             return
 
         # Ensure target_path ends with "/" for folder
@@ -469,17 +508,20 @@ class KnowledgeBaseService:
 
         path_obj = Path(target_path.rstrip("/"))
 
-        # Safety check: ensure the path is actually under the documents folder
-        if not path_obj.is_relative_to(S3Folder.DOCUMENTS.value):
-            raise HTTPException(status_code=400, detail=f"Path '{target_path}' is not within the documents folder")
+        # Safety check: ensure the path is actually under documents or team-drives folder
+        if not (is_team_drive or path_obj.is_relative_to(S3Folder.DOCUMENTS.value)):
+            raise HTTPException(
+                status_code=400, detail=f"Path '{target_path}' is not within the documents or team-drives folder"
+            )
 
         folders_to_create = []
         max_iterations = 20  # Safety limit to prevent infinite loops
         iterations = 0
 
         # Build list of all folder paths that need to exist
+        root_path = Path("team-drives") if is_team_drive else Path(S3Folder.DOCUMENTS.value)
         current_path = path_obj
-        while current_path != Path(S3Folder.DOCUMENTS.value):
+        while current_path != root_path:
             iterations += 1
             if iterations > max_iterations:
                 raise HTTPException(
@@ -492,9 +534,11 @@ class KnowledgeBaseService:
 
         folders_to_create.reverse()
         for folder_virtual_path in folders_to_create:
-            await self._create_single_folder(session, user_id, folder_virtual_path)
+            await self._create_single_folder(session, user_id, folder_virtual_path, user_email)
 
-    async def _create_single_folder(self, session: AsyncSession, user_id: UUID, virtual_path: str) -> str:
+    async def _create_single_folder(
+        self, session: AsyncSession, user_id: UUID, virtual_path: str, user_email: str | None = None
+    ) -> str:
         """Create a single folder if it doesn't exist. Returns folder_id."""
         existing_folder_query = select(KnowledgeBaseDocumentNew).where(
             KnowledgeBaseDocumentNew.user_id == user_id,
@@ -506,6 +550,9 @@ class KnowledgeBaseService:
         if existing_folder:
             return str(existing_folder.id)
 
+        # Determine drive_type and domain from path
+        drive_type, domain = self._determine_drive_type_and_domain(virtual_path, user_email or "")
+
         try:
             folder_stmt = (
                 insert(KnowledgeBaseDocumentNew)
@@ -514,6 +561,8 @@ class KnowledgeBaseService:
                     virtual_path=virtual_path,
                     s3_key=None,  # folders are not stored in S3
                     ingestion_status=None,  # Folders don't get ingested
+                    drive_type=drive_type,
+                    domain=domain,
                 )
                 .returning(KnowledgeBaseDocumentNew.id)
             )
@@ -923,13 +972,47 @@ class KnowledgeBaseService:
         path: str | None = None,
         depth: int | None = 1,
         cursor: str | None = None,
+        drive_type: DriveType | None = None,
+        user_domain: str | None = None,
     ) -> tuple[list[FileResponse], bool]:
         """Lists documents for a user with sorting, ordering, and limiting.
 
         Returns:
             Tuple of (documents, has_more) where has_more indicates if there are more documents to fetch.
         """
-        stmt = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.user_id == user_id)
+        # Base access control: user owns OR has team access
+        conditions = []
+
+        if drive_type == DriveType.personal:
+            # My Documents: personal drives owned by user
+            conditions.append(
+                (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
+                & (KnowledgeBaseDocumentNew.user_id == user_id)
+            )
+        elif drive_type == DriveType.team:
+            # Team Drives: team drives in user's domain
+            if user_domain:
+                conditions.append(
+                    (KnowledgeBaseDocumentNew.drive_type == DriveType.team)
+                    & (func.lower(KnowledgeBaseDocumentNew.domain) == user_domain.lower())
+                )
+            else:
+                # User has no domain, return empty
+                return [], False
+        else:
+            # Default: show all accessible (for search, etc.)
+            conditions.append(
+                (KnowledgeBaseDocumentNew.drive_type == DriveType.personal)
+                & (KnowledgeBaseDocumentNew.user_id == user_id)
+            )
+            # Team drives in user's domain
+            if user_domain:
+                conditions.append(
+                    (KnowledgeBaseDocumentNew.drive_type == DriveType.team)
+                    & (func.lower(KnowledgeBaseDocumentNew.domain) == user_domain.lower())
+                )
+
+        stmt = select(KnowledgeBaseDocumentNew).where(or_(*conditions) if len(conditions) > 1 else conditions[0])
 
         if path:
             stmt = stmt.where(KnowledgeBaseDocumentNew.virtual_path.regexp_match(f"^{re.escape(str(Path(path)))}/"))
@@ -1035,7 +1118,7 @@ class KnowledgeBaseService:
                     stmt = stmt.where(sort_column > cursor_value)
 
         # Fetch limit + 1 to check if there are more items
-        fetch_limit = limit + 1
+        fetch_limit = (limit or 100) + 1
         stmt = stmt.limit(fetch_limit)
 
         result = await session.execute(stmt)
