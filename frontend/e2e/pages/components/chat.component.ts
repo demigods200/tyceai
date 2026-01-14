@@ -100,7 +100,7 @@ export class ChatComponent {
     await this.page.getByRole("button", { name: documentName }).click()
   }
 
-  async uploadFile(filePath: string) {
+  async uploadFile(filePath: string, onlyUpload: boolean = false) {
     const fileChooserPromise = this.page.waitForEvent("filechooser")
 
     await this.clickAdd()
@@ -109,6 +109,10 @@ export class ChatComponent {
 
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(filePath)
+
+    if (onlyUpload) {
+      return
+    }
 
     // Wait for upload to complete
     const fileName = filePath.split(/[\\/]/).pop() || ""
@@ -338,5 +342,9 @@ export class ChatComponent {
 
   async verifyPromptInsertedInChat(promptComposeMessage: string) {
     await expect(this.inputArea).toContainText(promptComposeMessage)
+  }
+
+  async verifyMessageContains(text: string) {
+    await expect(this.page.getByText(text)).toBeVisible({ timeout: 10000 })
   }
 }

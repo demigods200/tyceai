@@ -6,6 +6,9 @@ import { test } from "../../fixtures/pages"
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+const LARGE_PDF_WARNING_MESSAGE = "Documents above 32 MB or 100 pages cannot be attached. Upload to Documents instead."
+const ONLY_UPLOAD = true
+
 const testScenarios = [
   {
     name: "Small tc document",
@@ -63,7 +66,13 @@ test.describe("AI Chat - Ask About Document", () => {
     test(`${doc.name} - upload from computer`, async ({ homePage }) => {
       const filePath = path.join(__dirname, `../../data/test-files/ask-about-document/${doc.document}`)
 
-      await homePage.chat.uploadFile(filePath)
+      await homePage.chat.uploadFile(filePath, ONLY_UPLOAD)
+
+      // Large files should show warning message about size/page limits
+      if (doc.folder === "Large Files") {
+        await homePage.chat.verifyMessageContains(LARGE_PDF_WARNING_MESSAGE)
+        return
+      }
 
       await homePage.chat.sendMessage("Tell me more about this document")
       await homePage.chat.waitForResponseComplete()
