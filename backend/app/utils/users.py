@@ -19,7 +19,6 @@ from app.db.models import CreditGranted, CreditType, GrantType, Prompt
 from app.db.models import User as DBUserModel
 from app.db.session import DatabaseSession
 from app.models.s3 import S3Folder
-from app.services.knowledge_base_service import KnowledgeBaseService
 from app.utils.clients import get_supabase_client
 from app.utils.constants import TYCE_CREDIT_GRANT, VALID_PROMO_CODES
 
@@ -40,13 +39,6 @@ def invalidate_user_cache(user_id: UUID | str) -> None:
         logger.debug(f"Invalidated cache for user {user_id}")
     except Exception as e:
         logger.warning(f"Failed to invalidate user cache for {user_id}: {e}")
-
-
-def extract_domain(email: str) -> str | None:
-    """Extract and normalize domain from email address."""
-    if not email or "@" not in email:
-        return None
-    return email.split("@")[1].lower()
 
 
 @no_auto_trace
@@ -95,6 +87,9 @@ async def create_predefined_prompts(session: DatabaseSession, db_user: DBUserMod
 
 
 async def upload_onboarding_documents(db_user):
+    # Import here to avoid circular import
+    from app.services.knowledge_base_service import KnowledgeBaseService
+
     s3_client = boto3.client(
         "s3",
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -136,6 +131,7 @@ async def upload_onboarding_documents(db_user):
                 user_id=user_id,
                 folder_path=folder_path,
                 file=upload_file,
+                user_email=db_user.email,
             )
             logger.info(
                 f"Uploaded and scheduled ingestion for onboarding file: {key} -> {document.id} ({document.virtual_path})"

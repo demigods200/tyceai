@@ -32,11 +32,11 @@ from app.models.knowledge_base_document import (
 from app.models.s3 import Document, S3Folder
 from app.services.document_parser.parser import DocumentParser
 from app.utils.documents import all_ancestor_dirs
+from app.utils.email import extract_domain
 from app.utils.embedding import embed_with_retry
 from app.utils.files import TyceFile
 from app.utils.s3 import bucket
 from app.utils.sqs import sqs_queue
-from app.utils.users import extract_domain
 
 logger = logging.getLogger(__name__)
 
@@ -1146,6 +1146,7 @@ class KnowledgeBaseService:
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
                     isLongDocument=doc.is_long_document if not doc.is_folder else False,
+                    driveType=doc.drive_type.value,
                 )
             )
 
@@ -1204,6 +1205,7 @@ class KnowledgeBaseService:
                     updatedAt=doc.updated_at,
                     lastOpenedAt=doc.last_opened_at,
                     isLongDocument=doc.is_long_document if not doc.is_folder else False,
+                    driveType=doc.drive_type.value,
                 )
             )
 

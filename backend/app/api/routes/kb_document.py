@@ -36,8 +36,9 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
+from app.utils.email import extract_domain
 from app.utils.s3 import bucket
-from app.utils.users import DBUser, extract_domain
+from app.utils.users import DBUser
 
 router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes=False)
 
@@ -312,7 +313,7 @@ async def list_documents(
     drive_type: Annotated[
         str | None,
         Query(description="Filter by drive type: 'personal' or 'team'"),
-    ] = None,
+    ] = "personal",  # since for now all drives are personal
 ):
     if path:
         path = validate_documents_path(path)
