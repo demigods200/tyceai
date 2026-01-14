@@ -74,7 +74,7 @@ const Indentation = Extension.create({
         attributes: {
           firstLineIndent: {
             default: 0,
-            parseHTML: (element) => element.style.textIndent && convertCSSUnits(element.style.textIndent, "pt"),
+            parseHTML: (element) => convertCSSUnits(element.style.textIndent, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {}
@@ -87,7 +87,8 @@ const Indentation = Extension.create({
           },
           leftIndent: {
             default: 0,
-            parseHTML: (element) => element.style.marginLeft && convertCSSUnits(element.style.marginLeft, "pt"),
+            validate() {},
+            parseHTML: (element) => convertCSSUnits(element.style.marginLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -100,7 +101,7 @@ const Indentation = Extension.create({
           },
           rightIndent: {
             default: 0,
-            parseHTML: (element) => element.style.marginRight && convertCSSUnits(element.style.marginRight, "pt"),
+            parseHTML: (element) => convertCSSUnits(element.style.marginRight, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.rightIndent) {
                 return {}
@@ -118,7 +119,7 @@ const Indentation = Extension.create({
         attributes: {
           leftIndent: {
             default: 0,
-            parseHTML: (element) => element.style.marginLeft && convertCSSUnits(element.style.marginLeft, "pt"),
+            parseHTML: (element) => convertCSSUnits(element.style.marginLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.leftIndent) {
                 return {}
@@ -137,7 +138,7 @@ const Indentation = Extension.create({
         attributes: {
           firstLineIndent: {
             default: cmToPoints(0.5),
-            parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
+            parseHTML: (element) => convertCSSUnits(element.style.paddingLeft, "pt"),
             renderHTML: (attributes) => {
               if (!attributes.firstLineIndent) {
                 return {
@@ -203,7 +204,7 @@ const Indentation = Extension.create({
               }
 
               state.doc.slice(from, to, false).content.descendants((node, pos) => {
-                const absPos = from + pos - 1
+                const absPos = state.doc.resolve(from + pos).before()
                 const absNode = state.doc.nodeAt(absPos)
                 if (node.isText) {
                   return applyIndents(absNode, absPos)
