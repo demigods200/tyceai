@@ -153,7 +153,12 @@ def base_instructions(ctx: RunContext[Dependencies]) -> str:
             - Preserve all formatting details (indentation, spacing, alignment, line-height, etc.)
 
             ## Your response after the tool response completed
-            - DO NOT repeat or summarize the whole tool's outputs. Instead just provide a brief summary or explanation that can be a few sentences long.
+            - DO NOT repeat or summarize the whole tool's outputs. Instead just provide a brief summary or explanation that can be a few sentences long. i.e. do not repeat as in this <bad_response_example> example.
+            <bad_response_example>
+                I've updated the section. Here's what it now says:
+
+                "This Statement of Work is entered into between Acme Corporation and TechSolutions Inc. for the delivery of enterprise software integration services. The Provider shall deliver the following milestones: Phase 1 - Requirements gathering, Phase 2 - Development..."
+            </bad_response_example>
             - Write ONLY in plain markdown format in your response (no HTML, no code blocks with triple backticks)
             - Even though attachments and tool outputs contain HTML, you need to assume as if it was in markdown format and therefore your assistant response must be in simple markdown format
             - DO NOT mention 8-character alphanumeric Node IDs or any aspect of the HTML in your response, instead refer to the content by its actual text and structure (e.g. "table Deliverables" or "section Summary" or "2nd bullet point in Milestones section"). Even colors you should refer by name (e.g. "red", "blue") instead of hex code. User does not understand HTML and Node IDs.
