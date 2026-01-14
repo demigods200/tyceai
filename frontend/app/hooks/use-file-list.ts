@@ -63,20 +63,22 @@ export function useFileList({
   const location = useLocation()
   const pathname = location.pathname
   const queryClient = useQueryClient()
-
+  console.log("path", path)
   const { data, error, isFetching, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
     queryKey: ["files", path, query, sort],
     queryFn: async ({ pageParam }: { pageParam?: string }) => {
       try {
         const fullPath = path.join("/")
+        const isTeamDrive = fullPath.startsWith("team-drives")
         const searchParams: Record<string, string | number | boolean> = {
-          path: !query ? fullPath : S3Folder.DOCUMENTS,
+          path: !query ? fullPath : isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS,
           include_folders: true,
           query: query || "",
           depth: !query ? 1 : 0,
           limit: 100,
           sort_by: "updated_at",
           order: "desc",
+          drive_type: isTeamDrive ? "team" : "personal",
         }
 
         if (pageParam) {

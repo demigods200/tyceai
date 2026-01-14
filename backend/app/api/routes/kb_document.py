@@ -45,12 +45,12 @@ router = APIRouter(prefix="/kb-document", tags=["kb-document"], redirect_slashes
 logger = logging.getLogger(__name__)
 
 
-def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOCUMENTS.value) -> str:
+def validate_documents_path(path: str, allowed_parent_folder: str | None = None) -> str:
     """
     Validate and normalize a knowledge base path.
 
     This function ensures that:
-    1. The path is within the allowed parent folder
+    1. The path is within the allowed parent folder (documents or team-drives)
     2. No path traversal attacks (../, /)
     3. Proper path normalization
     """
@@ -61,7 +61,8 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     # Check for absolute paths (security risk)
     if path.startswith("/"):
         raise HTTPException(
-            status_code=400, detail="Absolute paths are not allowed. Use relative paths within the documents folder."
+            status_code=400,
+            detail="Absolute paths are not allowed. Use relative paths within the documents or team-drives folder.",
         )
 
     # Normalize the path
@@ -86,6 +87,13 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
     if len(parts) > 20:
         raise HTTPException(status_code=400, detail="Path depth exceeds maximum of 20 levels")
 
+    # Determine allowed parent folder if not specified
+    if allowed_parent_folder is None:
+        if path_str.startswith("team-drives"):
+            allowed_parent_folder = "team-drives"
+        else:
+            allowed_parent_folder = S3Folder.DOCUMENTS.value
+
     # Ensure path is within the allowed parent folder
     if not path_str.startswith(allowed_parent_folder):
         if path_str == "." or not path_str:
@@ -97,9 +105,14 @@ def validate_documents_path(path: str, allowed_parent_folder: str = S3Folder.DOC
 
 @router.post("/presigned-upload", response_model=PresignedUploadResponse)
 async def generate_presigned_upload_url(request: PresignedUploadRequest, current_user: DBUser):
-    allowed_parent_folder = (
-        S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
-    )
+    # Determine allowed parent folder based on path or destination
+    if request.destination == "attachments":
+        allowed_parent_folder = S3Folder.ATTACHMENTS.value
+    elif request.path.startswith("team-drives"):
+        allowed_parent_folder = "team-drives"
+    else:
+        allowed_parent_folder = S3Folder.DOCUMENTS.value
+
     if not S3Folder.validate_extension(request.filename, allowed_parent_folder):
         raise HTTPException(status_code=415, detail="Unsupported file format")
     validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
@@ -125,9 +138,14 @@ async def create_document_from_s3(
     session: DatabaseSession,
 ):
     """Create a database entry for a file that was uploaded directly to S3."""
-    allowed_parent_folder = (
-        S3Folder.ATTACHMENTS.value if request.destination == "attachments" else S3Folder.DOCUMENTS.value
-    )
+    # Determine allowed parent folder based on path or destination
+    if request.destination == "attachments":
+        allowed_parent_folder = S3Folder.ATTACHMENTS.value
+    elif request.path.startswith("team-drives"):
+        allowed_parent_folder = "team-drives"
+    else:
+        allowed_parent_folder = S3Folder.DOCUMENTS.value
+
     if not S3Folder.validate_extension(request.filename, allowed_parent_folder):
         raise HTTPException(status_code=415, detail="Unsupported file format")
     validated_path = validate_documents_path(request.path, allowed_parent_folder=allowed_parent_folder)
@@ -316,7 +334,9 @@ async def list_documents(
     ] = "personal",  # since for now all drives are personal
 ):
     if path:
-        path = validate_documents_path(path)
+        # Determine allowed parent folder based on path
+        allowed_parent = "team-drives" if path.startswith("team-drives") else S3Folder.DOCUMENTS.value
+        path = validate_documents_path(path, allowed_parent_folder=allowed_parent)
 
     """Lists documents for the current user with optional sorting, ordering, and limiting."""
     knowledge_base_service = KnowledgeBaseService()

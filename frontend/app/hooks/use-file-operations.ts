@@ -28,9 +28,13 @@ export function useFileOperations(path: string[], query: string = "") {
     if (name.includes("/") || name.includes("\\")) {
       throw new Error(`Folder name cannot contain "/" or "\\"`)
     }
-    let fullPath = query ? [S3Folder.DOCUMENTS, name].join("/") : [...path, name].join("/")
+    const isTeamDrive = path[0] === "team-drives"
+    const rootPath = isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS
+    let fullPath = query ? [rootPath, name].join("/") : [...path, name].join("/")
     await createKnowledgeBaseFolder(fullPath)
-    queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : path] })
+    queryClient.invalidateQueries({
+      queryKey: ["files", query ? (isTeamDrive ? ["team-drives"] : ["documents"]) : path],
+    })
   }
 
   const handleFileUpload = async (files: FileList | File[], path: string[], silent = false) => {
@@ -120,7 +124,18 @@ export function useFileOperations(path: string[], query: string = "") {
       else if ((file as any).path) {
         extraPath = (file as any).path.split("/").slice(1, -1).join("/")
       }
-      return currentPath + (extraPath ? "/" + extraPath : "")
+
+      // Build the full path
+      let fullPath = currentPath
+      if (extraPath) {
+        // Ensure currentPath ends with / if it's a folder path
+        if (!fullPath.endsWith("/")) {
+          fullPath += "/"
+        }
+        fullPath += extraPath
+      }
+
+      return fullPath
     }
 
     async function upload(id: string, file: File) {

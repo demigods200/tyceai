@@ -41,10 +41,29 @@ export default function FileManager() {
   const location = useLocation()
   const pathname = location.pathname
   const queryClient = useQueryClient()
-  const currentPath = decodeURI(pathname).split("/")
+  const pathParts = decodeURI(pathname).split("/").filter(Boolean) // Remove empty strings
   const [searchParams, setSearchParams] = useSearchParams()
-  sessionStorage.setItem("latestDocumentsPath", currentPath.join("/"))
-  currentPath.splice(0, 2, S3Folder.DOCUMENTS)
+  sessionStorage.setItem("latestDocumentsPath", pathname)
+
+  // Determine drive type from path
+  const isTeamDrive = pathParts[0] === "files" && pathParts[1] === "team-drives"
+  const rootPath = isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS
+
+  // Build currentPath: remove "files" and optionally "team-drives", then prepend root
+  const currentPath: string[] = []
+  if (isTeamDrive) {
+    // For team-drives: ["files", "team-drives", "folder1", ...] -> ["team-drives", "folder1", ...]
+    currentPath.push("team-drives")
+    if (pathParts.length > 2) {
+      currentPath.push(...pathParts.slice(2))
+    }
+  } else {
+    // For documents: ["files", "folder1", ...] -> ["documents", "folder1", ...]
+    currentPath.push(S3Folder.DOCUMENTS)
+    if (pathParts.length > 1) {
+      currentPath.push(...pathParts.slice(1))
+    }
+  }
   const query = searchParams.get("q")
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
@@ -119,9 +138,18 @@ export default function FileManager() {
             path={currentPath}
             setPath={(path) => {
               if (path.length > 1) {
-                navigate("/files/" + path.slice(1).join("/"))
+                const pathStr = path.slice(1).join("/")
+                if (path[0] === "team-drives") {
+                  navigate("/files/team-drives/" + pathStr)
+                } else {
+                  navigate("/files/" + pathStr)
+                }
               } else {
-                navigate("/files")
+                if (path[0] === "team-drives") {
+                  navigate("/files/team-drives")
+                } else {
+                  navigate("/files")
+                }
               }
               setSelection([])
             }}
@@ -275,12 +303,14 @@ export default function FileManager() {
               const filesToImport = files.map((file) => ({
                 file_id: file.id,
                 file_name: file.name,
-                file_path: query ? S3Folder.DOCUMENTS : currentPath.join("/"),
+                file_path: query ? (isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS) : currentPath.join("/"),
                 mime_type: file.mimeType,
               }))
               await apiClient.post("google/files/import", { json: filesToImport })
               await queryClient.refetchQueries({ queryKey: ["import", "progress"] })
-              await queryClient.invalidateQueries({ queryKey: ["files", query ? ["documents"] : currentPath] })
+              await queryClient.invalidateQueries({
+                queryKey: ["files", query ? (isTeamDrive ? ["team-drives"] : ["documents"]) : currentPath],
+              })
             }}
           />
         )}
@@ -355,6 +385,8 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
     onDrop?.(targetPathArray.join("/"))
   }
 
+  const rootLabel = path[0] === "team-drives" ? "Team Drives" : "My Documents"
+
   return (
     <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">
       <Button
@@ -368,6 +400,7 @@ function Breadcrumbs({ path, setPath, draggedFiles, onDrop }: BreadcrumbsProps) 
         onDrop={(e) => handleDrop(e, [path[0]])}>
         <IconHome style={{ width: "1.75rem", height: "1.75rem" }} />
       </Button>
+      {path.length === 1 && <span className="ml-2">{rootLabel}</span>}
       {path.length > 5 && (
         <>
           <IconChevronsRight className="size-6 stroke-[1.5]" />

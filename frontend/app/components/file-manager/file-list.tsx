@@ -374,7 +374,12 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                       }
                       if (file.isFolder) {
                         setSelection?.([])
-                        navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
+                        const folderPath = file.path.split("/").slice(1, -1).join("/")
+                        if (file.path.startsWith("team-drives/")) {
+                          navigate("/files/team-drives/" + folderPath)
+                        } else {
+                          navigate("/files/" + folderPath)
+                        }
                       } else if (file.name.endsWith(".docx")) {
                         openDocxFile({ documentId: file.documentId, filePath: file.path })
                       } else {
