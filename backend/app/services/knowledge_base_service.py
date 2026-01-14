@@ -1118,7 +1118,7 @@ class KnowledgeBaseService:
                     stmt = stmt.where(sort_column > cursor_value)
 
         # Fetch limit + 1 to check if there are more items
-        fetch_limit = (limit or 100) + 1
+        fetch_limit = limit + 1
         stmt = stmt.limit(fetch_limit)
 
         result = await session.execute(stmt)
