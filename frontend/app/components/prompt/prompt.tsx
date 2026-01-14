@@ -198,6 +198,7 @@ export default function Prompt({
             {(kbFile || type === "style") && <input type="hidden" name="filename" value={kbFile?.name || ""} />}
             <div className="flex items-center gap-2">
               <Input
+                data-testid="prompt-name-input"
                 name="title"
                 value={title}
                 onChange={(e) => setTitle(e.currentTarget.value)}
