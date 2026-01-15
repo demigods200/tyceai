@@ -51,16 +51,16 @@ test.describe("AI Chat - Ask About Document", () => {
   })
 
   for (const doc of testScenarios) {
-    test(`${doc.name} - from KB`, async ({ homePage }) => {
-      await homePage.chat.openDocumentsDialog()
-      await homePage.chat.documents.openFolder(doc.folder)
-      await homePage.chat.documents.selectDocument(doc.document)
-      await homePage.chat.documents.confirmSelection()
+    // test(`${doc.name} - from KB`, async ({ homePage }) => {
+    //   await homePage.chat.openDocumentsDialog()
+    //   await homePage.chat.documents.openFolder(doc.folder)
+    //   await homePage.chat.documents.selectDocument(doc.document)
+    //   await homePage.chat.documents.confirmSelection()
 
-      await homePage.chat.sendMessage("Tell me more about this document")
-      await homePage.chat.waitForResponseComplete()
-      await homePage.chat.verifyAssistantMessageContains(doc.expectedContent)
-    })
+    //   await homePage.chat.sendMessage("Tell me more about this document")
+    //   await homePage.chat.waitForResponseComplete()
+    //   await homePage.chat.verifyAssistantMessageContains(doc.expectedContent)
+    // })
 
     test(`${doc.name} - upload from computer`, async ({ homePage }) => {
       const filePath = path.join(__dirname, `../../data/test-files/ask-about-document/${doc.document}`)

@@ -117,7 +117,8 @@ export class ChatComponent {
     await this.page.keyboard.press("Escape")
   }
 
-  async verifyAttachmentComplete(fileName: string) {
+  async verifyAttachmentComplete(filePath: string) {
+    const fileName = filePath.split(/[\\/]/).pop() || ""
     await expect(
       this.page
         .locator('[data-testid="attachment-item"]')
@@ -126,7 +127,8 @@ export class ChatComponent {
     ).toBeVisible()
   }
 
-  async verifyAttachmentNotComplete(fileName: string) {
+  async verifyAttachmentNotComplete(filePath: string) {
+    const fileName = filePath.split(/[\\/]/).pop() || ""
     await expect(
       this.page
         .locator('[data-testid="attachment-item"]')
