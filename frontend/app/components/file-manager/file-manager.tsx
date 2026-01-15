@@ -3,6 +3,7 @@ import { useFileOperations } from "@/hooks/use-file-operations"
 import useGoogleToken from "@/hooks/use-google-token"
 import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder, S3FolderExtensions, uploadDocument } from "@/services/allServices"
+import { useFileStore } from "@/stores/file-store"
 import type { S3File } from "@/types/s3"
 import {
   IconBrandGoogleDrive,
@@ -40,8 +41,8 @@ import UploadProgress from "./upload-progress"
 
 export default function FileManager() {
   const location = useLocation()
-  const pathname = location.pathname
   const queryClient = useQueryClient()
+  const pathname = location.pathname
   const pathParts = decodeURI(pathname).split("/").filter(Boolean) // Remove empty strings
   const [searchParams, setSearchParams] = useSearchParams()
   sessionStorage.setItem("latestDocumentsPath", pathname)
@@ -86,11 +87,10 @@ export default function FileManager() {
       await queryClient.invalidateQueries({ queryKey: ["files", query ? "" : currentPath] })
     },
   })
-  const [selection, setSelection] = useState<string[]>([])
+  const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection } = useFileStore()
   const [isSearching, setIsSearching] = useState(Boolean(query))
-  const [draggedFiles, setDraggedFiles] = useState<S3File[]>([])
   const debouncedSetSearchParams = useMemo(() => debounce(setSearchParams, 500), [])
-  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => setSelection([]) })
+  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => clearSelection() })
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -111,7 +111,7 @@ export default function FileManager() {
       if (e.key === "Escape") {
         if (selection.length > 0) {
           e.preventDefault()
-          setSelection([])
+          clearSelection()
         }
       }
     }
@@ -158,7 +158,7 @@ export default function FileManager() {
                   navigate("/files")
                 }
               }
-              setSelection([])
+              clearSelection()
             }}
             draggedFiles={draggedFiles}
             onDrop={(destinationPath) => {
