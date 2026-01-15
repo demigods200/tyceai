@@ -25,5 +25,5 @@ export const useFileStore = create<FileStore>((set) => ({
     }
   },
   setDraggedFiles: (draggedFiles) => set({ draggedFiles }),
-  clearSelection: () => set({ selection: [] }),
+  clearSelection: () => set({ selection: [], draggedFiles: [] }),
 }))
