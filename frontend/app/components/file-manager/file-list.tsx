@@ -15,7 +15,6 @@ import {
   IconArrowForward,
   IconArrowUp,
   IconCloudUpload,
-  IconDots,
   IconDownload,
   IconLoader2,
   IconSelectAll,
@@ -27,15 +26,13 @@ import { useLocation, useSearchParams } from "react-router"
 import { useShallow } from "zustand/react/shallow"
 
 import { stripTrailingSlash } from "@/lib/fileUtils"
-import { cn } from "@/lib/utils"
 import DeleteConfirmation from "../file-manager/delete-confirmation"
 import TyceIcon from "../icons/tyce-icon"
 import { Button } from "../ui/button"
 import { ScrollArea } from "../ui/scroll-area"
-import { Skeleton } from "../ui/skeleton"
-import { FileActions } from "./file-action"
 import FileContextMenu from "./file-context-menu"
 import { FileListItem } from "./file-list-item"
+import { FileListLoading } from "./file-list-loading"
 import MoveSelector from "./move-selector"
 
 function FileList() {
@@ -59,7 +56,6 @@ function FileList() {
     })),
   )
 
-  console.log("re-render")
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [rightClickedFile, setRightClickedFile] = useState<S3File | undefined>()
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
@@ -102,7 +98,6 @@ function FileList() {
 
   // Reset scroll position when path changes
   useEffect(() => {
-    console.log("path", path)
     scrollPositionRef.current = 0
     prevPathRef.current = path
     const el = scrollContainerRef.current
@@ -283,34 +278,7 @@ function FileList() {
                 fetchNextPage()
               }
             }}>
-            {isLoading &&
-              Array.from({ length: 5 })
-                .fill(null)
-                .map((_, idx) => (
-                  <div key={idx} className={cn("grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2")}>
-                    <div className="place-items-center flex align-center gap-6">
-                      <Button
-                        size="icon"
-                        variant="secondary"
-                        className="rounded-lg [&_svg]:size-5 pointer-events-none"
-                        asChild>
-                        <Skeleton className="rounded-md bg-neutral-300! select-none" />
-                      </Button>
-                      <Skeleton className="h-5 w-2/3 bg-neutral-300 select-none" />
-                    </div>
-                    <div className="text-[#828282]">
-                      <Skeleton className="h-5 w-1/4 bg-neutral-300 select-none" />
-                    </div>
-                    <div className="text-[#828282]">
-                      <Skeleton className="h-5 w-16 bg-neutral-300 select-none" />
-                    </div>
-                    <div>
-                      <Button variant="ghost" size="icon" className="text-[#828282] size-5">
-                        <IconDots className="size-5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+            {isLoading && <FileListLoading />}
             {!isLoading &&
               files.length === 0 &&
               !isDragActive &&

@@ -73,7 +73,7 @@ function FileListItemComponent({
   const isNextSelected = selection.includes(files.at(index + 1)?.documentId ?? "") && index < files.length - 1
   const isDragOver = dragOverFolderId === file.documentId
   const isBeingDragged = isDraggingFiles && draggedFiles?.some((f) => f.documentId === file.documentId)
-  console.log("Rerender")
+
   return (
     <div
       role="listitem"
