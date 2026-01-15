@@ -35,6 +35,7 @@ import { Input } from "../ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover"
 import FileList from "./file-list"
 import ImportProgress from "./import-progress"
+import RootFolderView from "./root-folder-view"
 import UploadProgress from "./upload-progress"
 
 export default function FileManager() {
@@ -44,6 +45,10 @@ export default function FileManager() {
   const pathParts = decodeURI(pathname).split("/").filter(Boolean) // Remove empty strings
   const [searchParams, setSearchParams] = useSearchParams()
   sessionStorage.setItem("latestDocumentsPath", pathname)
+
+  // Check if we're at the root level (just /files) and no view is selected
+  const viewParam = searchParams.get("view")
+  const isRootLevel = pathParts.length === 1 && pathParts[0] === "files" && !viewParam
 
   // Determine drive type from path
   const isTeamDrive = pathParts[0] === "files" && pathParts[1] === "team-drives"
@@ -133,6 +138,8 @@ export default function FileManager() {
             </Button>
             Search Results
           </div>
+        ) : isRootLevel ? (
+          <div className="flex items-center gap-2 text-xl font-semibold text-[#333333] capitalize">Files</div>
         ) : (
           <Breadcrumbs
             path={currentPath}
@@ -316,13 +323,17 @@ export default function FileManager() {
         )}
       </header>
 
-      <FileList
-        path={currentPath}
-        selection={selection}
-        setSelection={setSelection}
-        draggedFiles={draggedFiles}
-        setDraggedFiles={setDraggedFiles}
-      />
+      {isRootLevel && !query ? (
+        <RootFolderView navigate={navigate} />
+      ) : (
+        <FileList
+          path={currentPath}
+          selection={selection}
+          setSelection={setSelection}
+          draggedFiles={draggedFiles}
+          setDraggedFiles={setDraggedFiles}
+        />
+      )}
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />

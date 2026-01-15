@@ -3,7 +3,7 @@ import useUser from "@/hooks/use-user"
 import useWorkspace from "@/hooks/use-workspace"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { FileListResponse } from "@/types/s3"
-import { IconFile, IconFolder, IconList, IconPlus, IconUsers } from "@tabler/icons-react"
+import { IconFile, IconFolder, IconList, IconPlus } from "@tabler/icons-react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 
@@ -201,32 +201,20 @@ export default function Sidebar() {
             <SidebarMenuItem id="documents-sidebar-item">
               <SidebarMenuButton
                 className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
-                isActive={location.pathname.startsWith("/files") && !location.pathname.startsWith("/files/team-drives")}
+                isActive={location.pathname.startsWith("/files")}
                 onClick={() => {
                   const lastPath = sessionStorage.getItem("latestDocumentsPath")
                   // If already in "files", go to root
-                  if (location.pathname.startsWith("/files") && !location.pathname.startsWith("/files/team-drives")) {
+                  if (location.pathname.startsWith("/files")) {
                     navigate("/files")
-                  } else if (lastPath && lastPath.trim() !== "" && !lastPath.startsWith("/files/team-drives")) {
+                  } else if (lastPath && lastPath.trim() !== "") {
                     navigate(lastPath)
                   } else {
                     navigate("/files")
                   }
                 }}>
                 <IconFolder color="black" />
-                My Documents
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-
-            <SidebarMenuItem id="team-drives-sidebar-item">
-              <SidebarMenuButton
-                className="h-[42px] group-data-[collapsible=icon]:size-[42px]! [&>svg]:size-[26px]"
-                isActive={location.pathname.startsWith("/files/team-drives")}
-                onClick={() => {
-                  navigate("/files/team-drives")
-                }}>
-                <IconUsers color="black" />
-                Team Drives
+                Documents
               </SidebarMenuButton>
             </SidebarMenuItem>
 
