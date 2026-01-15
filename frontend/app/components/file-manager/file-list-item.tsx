@@ -1,8 +1,10 @@
 import { memo } from "react"
+import { useFileStore } from "@/stores/file-store"
 import type { WorkspaceMode } from "@/stores/workspace-store"
 import type { S3File } from "@/types/s3"
 import { IconFolder, IconLoader2, IconRefresh, IconRestore } from "@tabler/icons-react"
 import { useNavigate } from "react-router"
+import { useShallow } from "zustand/react/shallow"
 
 import dayjs from "@/lib/dayjs"
 import { formatFileSize } from "@/lib/fileUtils"
@@ -23,11 +25,7 @@ type Props = {
   file: S3File
   index: number
   files: S3File[]
-  selection: string[]
-  setSelection: (selection: string[] | ((selection: string[]) => string[])) => void
   dragOverFolderId: string | null
-  isDraggingFiles: boolean
-  draggedFiles?: S3File[]
   path: string[]
   docxPath?: string
   openDocxFile: (params: { documentId: string; filePath: string }) => void
@@ -38,8 +36,6 @@ type Props = {
   onDragLeave: (e: React.DragEvent) => void
   onDrop: (e: React.DragEvent, folder: S3File) => void
   setRightClickedFile: (file: S3File | undefined) => void
-  selectedFiles: (S3File | undefined)[]
-  removeFromSelected: (documentId: string) => void
   handleRetryIngestion: (documentId: string) => Promise<void>
 }
 
@@ -47,11 +43,7 @@ function FileListItemComponent({
   file,
   index,
   files,
-  selection,
-  setSelection,
   dragOverFolderId,
-  isDraggingFiles,
-  draggedFiles,
   path,
   docxPath,
   openDocxFile,
@@ -62,17 +54,29 @@ function FileListItemComponent({
   onDragLeave,
   onDrop,
   setRightClickedFile,
-  selectedFiles,
-  removeFromSelected,
   handleRetryIngestion,
 }: Props) {
   const navigate = useNavigate()
+
+  const { selection, setSelection, draggedFiles } = useFileStore(
+    useShallow((state) => ({
+      selection: state.selection,
+      setSelection: state.setSelection,
+      draggedFiles: state.draggedFiles,
+    })),
+  )
+
+  const isDraggingFiles = draggedFiles.length > 0
+  const selectedFiles = selection.map((id) => files.find((f) => f.documentId === id)) as (S3File | undefined)[]
+  const removeFromSelected = (documentId: string) => {
+    setSelection((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
+  }
 
   const isSelected = selection.includes(file.documentId)
   const isPrevSelected = selection.includes(files.at(index - 1)?.documentId ?? "") && index > 0
   const isNextSelected = selection.includes(files.at(index + 1)?.documentId ?? "") && index < files.length - 1
   const isDragOver = dragOverFolderId === file.documentId
-  const isBeingDragged = isDraggingFiles && draggedFiles?.some((f) => f.documentId === file.documentId)
+  const isBeingDragged = isDraggingFiles && draggedFiles.some((f) => f.documentId === file.documentId)
 
   return (
     <div
@@ -205,58 +209,4 @@ function FileListItemComponent({
   )
 }
 
-function areEqual(prev: Props, next: Props) {
-  // Compare file properties
-  const filePropsEqual =
-    prev.file.documentId === next.file.documentId &&
-    prev.file.name === next.file.name &&
-    prev.file.uploadDate === next.file.uploadDate &&
-    prev.file.size === next.file.size &&
-    prev.file.ingestionStatus === next.file.ingestionStatus &&
-    prev.file.path === next.file.path &&
-    prev.file.isFolder === next.file.isFolder
-
-  // Compare index (affects isPrevSelected/isNextSelected and shift-click logic)
-  const indexEqual = prev.index === next.index
-
-  // Compare files array - check if files at relevant positions (index-1, index, index+1) are the same
-  const prevFile = prev.files[prev.index]
-  const nextFile = next.files[next.index]
-  const filesAtIndexEqual = prevFile?.documentId === nextFile?.documentId
-
-  const prevFileBefore = prev.files[prev.index - 1]
-  const nextFileBefore = next.files[next.index - 1]
-  const fileBeforeEqual = prevFileBefore?.documentId === nextFileBefore?.documentId
-
-  const prevFileAfter = prev.files[prev.index + 1]
-  const nextFileAfter = next.files[next.index + 1]
-  const fileAfterEqual = prevFileAfter?.documentId === nextFileAfter?.documentId
-
-  // Compare selection - need full array comparison since isPrevSelected/isNextSelected depend on adjacent files
-  const selectionEqual =
-    prev.selection.length === next.selection.length &&
-    prev.selection.every((id) => next.selection.includes(id)) &&
-    next.selection.every((id) => prev.selection.includes(id))
-
-  // Compare docxPath (affects loading spinner display)
-  const docxPathEqual = prev.docxPath === next.docxPath
-
-  // Compare drag-related props
-  const dragPropsEqual =
-    prev.dragOverFolderId === next.dragOverFolderId &&
-    prev.isDraggingFiles === next.isDraggingFiles &&
-    prev.draggedFiles?.length === next.draggedFiles?.length &&
-    (prev.draggedFiles?.every((f) => next.draggedFiles?.some((nf) => nf.documentId === f.documentId)) ?? true)
-
-  return (
-    filePropsEqual &&
-    indexEqual &&
-    filesAtIndexEqual &&
-    fileBeforeEqual &&
-    fileAfterEqual &&
-    selectionEqual &&
-    docxPathEqual &&
-    dragPropsEqual
-  )
-}
-export const FileListItem = memo(FileListItemComponent, areEqual)
+export const FileListItem = memo(FileListItemComponent)

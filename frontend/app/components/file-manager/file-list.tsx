@@ -314,11 +314,7 @@ function FileList() {
                   file={file}
                   index={i}
                   files={files}
-                  selection={selection}
-                  setSelection={setSelection}
                   dragOverFolderId={dragOverFolderId}
-                  isDraggingFiles={isDraggingFiles}
-                  draggedFiles={draggedFiles}
                   path={path}
                   docxPath={docxPath}
                   openDocxFile={openDocxFile}
@@ -329,8 +325,6 @@ function FileList() {
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   setRightClickedFile={setRightClickedFile}
-                  selectedFiles={selectedFiles}
-                  removeFromSelected={removeFromSelected}
                   handleRetryIngestion={handleRetryIngestion}
                 />
               ))}
