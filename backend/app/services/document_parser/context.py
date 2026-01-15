@@ -116,8 +116,7 @@ class DocumentContext:
             level_xml = num_xml.get_level(level)
             if level_xml is not None:
                 num_styles = self._get_list_item_attrs(level_xml)
-                num_styles.merge_with(item.attrs, ignore_existing_value=False)
-                item.attrs = num_styles
+                item.attrs.merge_with(num_styles, ignore_existing_value=False)
 
         if len(list_node.content) == 1:
             if parent := self._get_parent(level):
@@ -158,18 +157,14 @@ class DocumentContext:
             return int(lvl[0])
 
     def compile_styles(self):
-        default_attrs = BlockStyleAttrs()
+        default_attrs = BlockStyleAttrs(fontFamily="Times New Roman", fontSize=10)
 
         if self.styles.run_defaults is not None:
             default_attrs.merge_with(
                 BlockStyleAttrs.from_(self.styles.run_defaults.to_tiptap(self).attrs),
-                ignore_existing_value=False,
             )
         if self.styles.paragraph_defaults is not None:
-            default_attrs.merge_with(
-                self.styles.paragraph_defaults.to_tiptap(self),
-                ignore_existing_value=False,
-            )
+            default_attrs.merge_with(self.styles.paragraph_defaults.to_tiptap(self))
 
         self.style_map[None] = {"block": default_attrs, "table": TableAttrs(), "list": None}
 

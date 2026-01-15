@@ -95,6 +95,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
   // Reset scroll position when path changes
   useEffect(() => {
+    if (!hasNextPage) return
     scrollPositionRef.current = 0
     prevPathRef.current = path
     const el = scrollContainerRef.current
@@ -104,9 +105,9 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
   }, [path])
 
   useLayoutEffect(() => {
+    if (!hasNextPage) return
     const el = scrollContainerRef.current
     if (!el) return
-
     // Only restore scroll position if we're refetching the same folder (not a new query)
     // Check that path hasn't changed to avoid restoring scroll from previous folder
     const pathUnchanged = JSON.stringify(prevPathRef.current) === JSON.stringify(path)
@@ -266,10 +267,10 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
             className="h-[calc(100dvh_-_200px)] px-6"
             viewportClassName="[&>div]:h-full"
             onScroll={(e) => {
+              if (!hasNextPage || isFetchingNextPage) return
               if (e.currentTarget.scrollTop > 0) {
                 scrollPositionRef.current = e.currentTarget.scrollTop
               }
-              if (!hasNextPage || isFetchingNextPage) return
               const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
               // Load more when user is within 200px of bottom
               if (scrollHeight - scrollTop - clientHeight < 200) {

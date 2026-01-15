@@ -233,17 +233,10 @@ export function useFileOperations(path: string[], query: string = "") {
           }
         }
 
-        // Update infinite query cache by filtering deleted files from each page
-        queryClient.setQueryData<InfiniteData<PageData>>(["files", path, query], (data) => {
-          if (!data) return data
-
-          return {
-            ...data,
-            pages: data.pages.map((page) => ({
-              ...page,
-              files: page.files.filter((file) => !documentIds.includes(file.documentId)),
-            })),
-          }
+        // Invalidate all file list queries (including all sort variations)
+        // This ensures the UI updates immediately after deletion
+        await queryClient.invalidateQueries({
+          queryKey: ["files", path, query],
         })
 
         await queryClient.invalidateQueries({

@@ -81,10 +81,6 @@ export class ChatComponent {
     await this.promptsButton.click()
   }
 
-  async selectPrompt(promptName: string) {
-    await this.page.getByRole("button", { name: promptName }).dblclick()
-  }
-
   async openDocumentsDialog() {
     // Ensure chat area is visible and ready
     await this.inputArea.waitFor({ state: "visible" })
@@ -324,5 +320,23 @@ export class ChatComponent {
   // Clear input area
   async clearInput() {
     await this.inputArea.clear()
+  }
+
+  async verifyChatMode() {
+    await expect(this.page).toHaveURL(/mode=chat/)
+    await this.verifyComposeMessageContainerIsVisible()
+  }
+
+  async verifyComposeMessageContainerIsVisible() {
+    await expect(this.inputArea).toBeVisible()
+    await expect(this.sendButton).toBeVisible()
+    await expect(this.generateButton).toBeVisible()
+    await expect(this.addButton).toBeVisible()
+    await expect(this.searchButton).toBeVisible()
+    await expect(this.promptsButton).toBeVisible()
+  }
+
+  async verifyPromptInsertedInChat(promptComposeMessage: string) {
+    await expect(this.inputArea).toContainText(promptComposeMessage)
   }
 }
