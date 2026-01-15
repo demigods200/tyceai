@@ -58,11 +58,12 @@ function FileListItemComponent({
 }: Props) {
   const navigate = useNavigate()
 
-  const { selection, setSelection, draggedFiles } = useFileStore(
+  const { selection, setSelection, draggedFiles, clearSelection } = useFileStore(
     useShallow((state) => ({
       selection: state.selection,
       setSelection: state.setSelection,
       draggedFiles: state.draggedFiles,
+      clearSelection: state.clearSelection,
     })),
   )
 
@@ -110,7 +111,7 @@ function FileListItemComponent({
           return
         }
         if (file.isFolder) {
-          setSelection([])
+          clearSelection()
           navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
         } else if (file.name.endsWith(".docx")) {
           openDocxFile({ documentId: file.documentId, filePath: file.path })
