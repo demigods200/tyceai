@@ -270,7 +270,7 @@ class pPr(WordNSElement):
             left_indent = self.indentation.attrib.get(f"{{{w}}}left")
             if not left_indent:
                 left_indent = self.indentation.attrib.get(f"{{{w}}}start")
-            if left_indent:
+            if left_indent is not None:
                 return twips_to_pt(float(left_indent))
 
     @property
@@ -279,7 +279,7 @@ class pPr(WordNSElement):
             right_indent = self.indentation.attrib.get(f"{{{w}}}right")
             if not right_indent:
                 right_indent = self.indentation.attrib.get(f"{{{w}}}end")
-            if right_indent:
+            if right_indent is not None:
                 return twips_to_pt(float(right_indent))
 
     @property
@@ -289,12 +289,12 @@ class pPr(WordNSElement):
         first_line_indent = None
         if self.indentation is not None:
             first_line_indent = self.indentation.attrib.get(f"{{{w}}}hanging")
-            if not first_line_indent:
+            if first_line_indent is None:
                 first_line_indent = self.indentation.attrib.get(f"{{{w}}}firstLine")
-                if first_line_indent:
+                if first_line_indent is not None:
                     first_line_indent = "-" + first_line_indent
 
-        if first_line_indent:
+        if first_line_indent is not None:
             return twips_to_pt(float(first_line_indent))
 
     @property

@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import type { APIRequestContext } from "@playwright/test"
+import type { APIRequestContext, Page } from "@playwright/test"
 
 import type { DeleteDocumentsOptions } from "../types/api"
 
@@ -115,4 +115,50 @@ export async function cleanupDocuments(
   }
 
   console.log("Cleanup complete")
+}
+
+/**
+ * Intercepts a POST request to /prompt and returns the created prompt ID from the response
+ * @param page - The Playwright Page object
+ * @param action - The action that triggers the POST request (e.g., clicking save button)
+ * @returns The prompt ID from the response
+ */
+export async function interceptPromptCreation(page: Page, action: () => Promise<void>): Promise<string> {
+  const responsePromise = page.waitForResponse(
+    (response) => response.url().includes("/prompt") && response.request().method() === "POST" && response.ok(),
+  )
+
+  await action()
+
+  const response = await responsePromise
+  const data = await response.json()
+
+  if (!data.id) {
+    console.error("Prompt ID not found in response")
+    throw new Error("Prompt ID not found in response")
+  } else {
+    console.log(`Created prompt with ID: ${data.id}`)
+  }
+
+  return data.id
+}
+
+/**
+ * Deletes a prompt by ID via the API
+ * @param request - The APIRequestContext
+ * @param promptId - The prompt ID to delete
+ * @param authToken - Optional bearer token for authentication
+ */
+export async function deletePrompt(request: APIRequestContext, promptId: string, authToken?: string): Promise<void> {
+  const apiBaseURL = (process.env.API_BASE_URL || "http://localhost:8000").replace(/\/$/, "")
+  const headers = authToken ? { Authorization: `Bearer ${authToken}` } : undefined
+
+  const response = await request.delete(`${apiBaseURL}/prompt/${promptId}`, { headers })
+
+  if (!response.ok()) {
+    const body = await response.text()
+    console.error(`Failed to delete prompt: ${response.status()} ${response.statusText()} - ${body}`)
+  } else {
+    console.log(`Deleted prompt with ID: ${promptId}`)
+  }
 }

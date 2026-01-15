@@ -128,7 +128,7 @@ export default function ComposeMessage(props: Props) {
     setSelectedModel,
     clearCompose,
   } = useComposeStore((state) => state)
-  const { addAttachments } = useAttachments()
+  const { addExternalAttachments } = useAttachments()
 
   const { editMessage, setEditMessage } = useEditMessageState()
   const { openTab } = useWorkspace()
@@ -581,7 +581,7 @@ export default function ComposeMessage(props: Props) {
                       title=""
                       className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                       accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
-                      onChange={(e) => addAttachments(Array.from(e.target.files ?? []))}
+                      onChange={(e) => addExternalAttachments(Array.from(e.target.files ?? []))}
                     />
                     <IconUpload />
                     From My Computer
@@ -791,7 +791,7 @@ export default function ComposeMessage(props: Props) {
               return new File([content], file.name, { type: content.type })
             })
             const processedFiles = await Promise.all(files)
-            addAttachments(processedFiles, attachmentIds)
+            addExternalAttachments(processedFiles, attachmentIds)
           }}
         />
       )}

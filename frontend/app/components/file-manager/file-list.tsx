@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
@@ -7,6 +7,7 @@ import { useMoveFiles } from "@/hooks/use-move-files"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
 import type { S3File } from "@/types/s3"
+import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 import * as Sentry from "@sentry/react-router"
 import {
   IconArrowDown,
@@ -69,8 +70,16 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
   const { openDocxFile, docxPath } = useDocxFile({ callback: (documentId) => openTab({ documentId }) })
   const { download, isDownloading } = useDownloadFile()
   const { handleDelete, handleFileUpload, handleRetryIngestion } = useFileOperations(path)
-  const { files, error, isLoading } = useFileList({ path, sort, query })
+  const { files, error, isLoading, isRefetching, fetchNextPage, hasNextPage, isFetchingNextPage } = useFileList({
+    path,
+    sort,
+    query,
+  })
   const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => setSelection?.([]) })
+
+  const scrollContainerRef = useRef<React.ComponentRef<typeof ScrollAreaPrimitive.Viewport>>(null)
+  const scrollPositionRef = useRef<number>(0)
+  const prevPathRef = useRef<string[]>(path)
 
   // Filter selected files when files list is updated
   useEffect(() => {
@@ -83,6 +92,29 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
       }
     }
   }, [files, selection, setSelection])
+
+  // Reset scroll position when path changes
+  useEffect(() => {
+    if (!hasNextPage) return
+    scrollPositionRef.current = 0
+    prevPathRef.current = path
+    const el = scrollContainerRef.current
+    if (el) {
+      el.scrollTo({ top: 0, behavior: "instant" })
+    }
+  }, [path])
+
+  useLayoutEffect(() => {
+    if (!hasNextPage) return
+    const el = scrollContainerRef.current
+    if (!el) return
+    // Only restore scroll position if we're refetching the same folder (not a new query)
+    // Check that path hasn't changed to avoid restoring scroll from previous folder
+    const pathUnchanged = JSON.stringify(prevPathRef.current) === JSON.stringify(path)
+    if (!isRefetching && scrollPositionRef.current > 0 && pathUnchanged) {
+      el.scrollTo({ top: scrollPositionRef.current, behavior: "instant" })
+    }
+  }, [isRefetching, files, path])
 
   function removeFromSelected(documentId: string) {
     setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
@@ -230,7 +262,21 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
             <div className="w-10"></div>
           </div>
 
-          <ScrollArea className="h-[calc(100dvh_-_200px)] px-6" viewportClassName="[&>div]:h-full">
+          <ScrollArea
+            ref={scrollContainerRef}
+            className="h-[calc(100dvh_-_200px)] px-6"
+            viewportClassName="[&>div]:h-full"
+            onScroll={(e) => {
+              if (!hasNextPage || isFetchingNextPage) return
+              if (e.currentTarget.scrollTop > 0) {
+                scrollPositionRef.current = e.currentTarget.scrollTop
+              }
+              const { scrollTop, scrollHeight, clientHeight } = e.currentTarget
+              // Load more when user is within 200px of bottom
+              if (scrollHeight - scrollTop - clientHeight < 200) {
+                fetchNextPage()
+              }
+            }}>
             {isLoading &&
               Array.from({ length: 5 })
                 .fill(null)
@@ -430,6 +476,11 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
                   </div>
                 )
               })}
+            {isFetchingNextPage && (
+              <div className="flex justify-center items-center py-4">
+                <IconLoader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            )}
           </ScrollArea>
         </div>
       </FileContextMenu>

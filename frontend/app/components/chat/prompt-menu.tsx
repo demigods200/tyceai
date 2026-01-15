@@ -17,6 +17,7 @@ export default function PromptMenuToggle({
     <div className={className}>
       <div className="flex items-end justify-end gap-2">
         <Button
+          data-testid="prompts-button"
           variant={open ? "secondary" : "ghost"}
           size="sm"
           className="gap-1 max-h-max py-1.5 px-2 rounded-lg"
