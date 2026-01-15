@@ -206,16 +206,57 @@ function FileListItemComponent({
 }
 
 function areEqual(prev: Props, next: Props) {
-  return (
+  // Compare file properties
+  const filePropsEqual =
     prev.file.documentId === next.file.documentId &&
     prev.file.name === next.file.name &&
     prev.file.uploadDate === next.file.uploadDate &&
     prev.file.size === next.file.size &&
     prev.file.ingestionStatus === next.file.ingestionStatus &&
     prev.file.path === next.file.path &&
+    prev.file.isFolder === next.file.isFolder
+
+  // Compare index (affects isPrevSelected/isNextSelected and shift-click logic)
+  const indexEqual = prev.index === next.index
+
+  // Compare files array - check if files at relevant positions (index-1, index, index+1) are the same
+  const prevFile = prev.files[prev.index]
+  const nextFile = next.files[next.index]
+  const filesAtIndexEqual = prevFile?.documentId === nextFile?.documentId
+
+  const prevFileBefore = prev.files[prev.index - 1]
+  const nextFileBefore = next.files[next.index - 1]
+  const fileBeforeEqual = prevFileBefore?.documentId === nextFileBefore?.documentId
+
+  const prevFileAfter = prev.files[prev.index + 1]
+  const nextFileAfter = next.files[next.index + 1]
+  const fileAfterEqual = prevFileAfter?.documentId === nextFileAfter?.documentId
+
+  // Compare selection - need full array comparison since isPrevSelected/isNextSelected depend on adjacent files
+  const selectionEqual =
+    prev.selection.length === next.selection.length &&
+    prev.selection.every((id) => next.selection.includes(id)) &&
+    next.selection.every((id) => prev.selection.includes(id))
+
+  // Compare docxPath (affects loading spinner display)
+  const docxPathEqual = prev.docxPath === next.docxPath
+
+  // Compare drag-related props
+  const dragPropsEqual =
     prev.dragOverFolderId === next.dragOverFolderId &&
     prev.isDraggingFiles === next.isDraggingFiles &&
-    prev.selection.includes(prev.file.documentId) === next.selection.includes(next.file.documentId)
+    prev.draggedFiles?.length === next.draggedFiles?.length &&
+    (prev.draggedFiles?.every((f) => next.draggedFiles?.some((nf) => nf.documentId === f.documentId)) ?? true)
+
+  return (
+    filePropsEqual &&
+    indexEqual &&
+    filesAtIndexEqual &&
+    fileBeforeEqual &&
+    fileAfterEqual &&
+    selectionEqual &&
+    docxPathEqual &&
+    dragPropsEqual
   )
 }
 export const FileListItem = memo(FileListItemComponent, areEqual)
