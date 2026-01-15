@@ -136,7 +136,7 @@ tool_prompt = f"""
         document_path (str | None): The path of the document to edit, in string format.
         edits (list[Edit]):
             List of Edit objects to apply to the {CURRENT_DOCUMENT}.
-            - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document. Therefore, avoid conflicting edits with respect to each other: if you replace or delete a parent node in edit #1, do NOT edit the children nodes in subsequent edits as they were already removed. Each edit must target a DIFFERENT node_id - do not use the same node_id in multiple list of edits within the same tool call, as the first edit will modify or remove that node.
+            - Edits are processed SEQUENTIALLY in order you generate them - each edit modifies the document, and the next edit operates on the modified document. Therefore, avoid conflicting edits with respect to each other: if you replace or delete a parent node in edit #1, do NOT edit the children nodes in subsequent edits as they were already removed.
 
             Each Edit has:
             - operation (str): Type of operation - "insert_after", "replace", or "delete"
