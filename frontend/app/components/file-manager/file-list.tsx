@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import useDocxFile from "@/hooks/use-docx-file"
 import useDownloadFile from "@/hooks/use-download-file"
 import { useFileList } from "@/hooks/use-file-list"
@@ -6,6 +6,7 @@ import { useFileOperations } from "@/hooks/use-file-operations"
 import { useMoveFiles } from "@/hooks/use-move-files"
 import useWorkspace from "@/hooks/use-workspace"
 import { S3Folder, S3FolderExtensions } from "@/services/allServices"
+import { useFileStore } from "@/stores/file-store"
 import type { S3File } from "@/types/s3"
 import * as ScrollAreaPrimitive from "@radix-ui/react-scroll-area"
 import * as Sentry from "@sentry/react-router"
@@ -22,7 +23,8 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { useDropzone } from "react-dropzone"
-import { useSearchParams } from "react-router"
+import { useLocation, useSearchParams } from "react-router"
+import { useShallow } from "zustand/react/shallow"
 
 import { stripTrailingSlash } from "@/lib/fileUtils"
 import { cn } from "@/lib/utils"
@@ -36,15 +38,28 @@ import FileContextMenu from "./file-context-menu"
 import { FileListItem } from "./file-list-item"
 import MoveSelector from "./move-selector"
 
-type Props = {
-  path: string[]
-  selection?: string[]
-  setSelection?: React.Dispatch<React.SetStateAction<string[]>>
-  draggedFiles?: S3File[]
-  setDraggedFiles?: React.Dispatch<React.SetStateAction<S3File[]>>
-}
+function FileList() {
+  const location = useLocation()
+  const pathname = location.pathname
+  // Memoize path to prevent unnecessary re-renders and effect triggers
+  const path = useMemo(() => {
+    const decoded = decodeURI(pathname).split("/")
+    decoded.splice(0, 2, S3Folder.DOCUMENTS)
+    return decoded
+  }, [pathname])
 
-export default function FileList({ path, selection, setSelection, draggedFiles, setDraggedFiles }: Props) {
+  // Use a single selector with shallow comparison to prevent unnecessary re-renders
+  const { selection, setSelection, draggedFiles, setDraggedFiles, clearSelection } = useFileStore(
+    useShallow((state) => ({
+      selection: state.selection,
+      setSelection: state.setSelection,
+      draggedFiles: state.draggedFiles,
+      setDraggedFiles: state.setDraggedFiles,
+      clearSelection: state.clearSelection,
+    })),
+  )
+
+  console.log("re-render")
   const [sort, setSort] = useState<{ [k: string]: "asc" | "desc" }>({ updateDate: "desc" })
   const [rightClickedFile, setRightClickedFile] = useState<S3File | undefined>()
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null)
@@ -69,7 +84,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
     sort,
     query,
   })
-  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => setSelection?.([]) })
+  const { mutate: moveFiles } = useMoveFiles({ onSuccess: () => clearSelection() })
 
   const scrollContainerRef = useRef<React.ComponentRef<typeof ScrollAreaPrimitive.Viewport>>(null)
   const scrollPositionRef = useRef<number>(0)
@@ -77,18 +92,17 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
   // Filter selected files when files list is updated
   useEffect(() => {
-    if (selection && setSelection) {
-      const availableDocumentIds = files.map((file) => file.documentId)
-      const filteredSelection = selection.filter((documentId) => availableDocumentIds.includes(documentId))
+    const availableDocumentIds = files.map((file) => file.documentId)
+    const filteredSelection = selection.filter((documentId) => availableDocumentIds.includes(documentId))
 
-      if (filteredSelection.length !== selection.length) {
-        setSelection(filteredSelection)
-      }
+    if (filteredSelection.length !== selection.length) {
+      setSelection(filteredSelection)
     }
   }, [files, selection, setSelection])
 
   // Reset scroll position when path changes
   useEffect(() => {
+    console.log("path", path)
     scrollPositionRef.current = 0
     prevPathRef.current = path
     const el = scrollContainerRef.current
@@ -109,7 +123,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
   }, [isRefetching, files, path])
 
   function removeFromSelected(documentId: string) {
-    setSelection?.((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
+    setSelection((old) => old.filter((oldDocumentId) => oldDocumentId !== documentId))
   }
 
   function canDropOnFolder(targetFolder: S3File, filesToMove: S3File[]): boolean {
@@ -128,7 +142,7 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
 
   function handleDragStart(e: React.DragEvent, file: S3File) {
     // If the dragged file is in selection, drag all selected files; otherwise drag just this file
-    const filesToDrag = selection?.includes(file.documentId)
+    const filesToDrag = selection.includes(file.documentId)
       ? files.filter((f) => selection.includes(f.documentId))
       : [file]
 
@@ -361,20 +375,20 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
         </div>
       </FileContextMenu>
 
-      {selection && selection.length > 0 && (
+      {selection.length > 0 && (
         <div className="flex items-center gap-2 fixed bottom-0 mb-12 left-1/2 -translate-x-1/2 bg-primary text-white rounded-xl p-2 tabular-nums animate-in slide-in-from-bottom fade-in transition-all">
-          <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => setSelection?.([])}>
+          <Button size="icon" variant="ghost" className="size-8 hover:text-primary" onClick={() => clearSelection()}>
             <IconX />
           </Button>
           <Button
             size="icon"
             variant="ghost"
             className="size-8 hover:text-primary mr-2"
-            onClick={() => setSelection?.(files.map((file) => file.documentId))}>
+            onClick={() => setSelection(files.map((file) => file.documentId))}>
             <IconSelectAll />
           </Button>
           {selection.length} item{selection.length > 1 && "s"} selected
-          <MoveSelector sourceFiles={selectedFiles.filter(Boolean) as S3File[]} onMove={() => setSelection?.([])}>
+          <MoveSelector sourceFiles={selectedFiles.filter(Boolean) as S3File[]} onMove={() => clearSelection()}>
             <Button size="icon" variant="ghost" disabled={isDownloading} className="size-8 hover:text-primary ml-2">
               <IconArrowForward />
             </Button>
@@ -400,3 +414,5 @@ export default function FileList({ path, selection, setSelection, draggedFiles, 
     </main>
   )
 }
+
+export default memo(FileList)

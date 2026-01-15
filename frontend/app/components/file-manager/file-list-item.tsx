@@ -23,8 +23,8 @@ type Props = {
   file: S3File
   index: number
   files: S3File[]
-  selection?: string[]
-  setSelection?: React.Dispatch<React.SetStateAction<string[]>>
+  selection: string[]
+  setSelection: (selection: string[] | ((selection: string[]) => string[])) => void
   dragOverFolderId: string | null
   isDraggingFiles: boolean
   draggedFiles?: S3File[]
@@ -68,9 +68,9 @@ function FileListItemComponent({
 }: Props) {
   const navigate = useNavigate()
 
-  const isSelected = selection?.includes(file.documentId)
-  const isPrevSelected = selection?.includes(files.at(index - 1)?.documentId ?? "") && index > 0
-  const isNextSelected = selection?.includes(files.at(index + 1)?.documentId ?? "") && index < files.length - 1
+  const isSelected = selection.includes(file.documentId)
+  const isPrevSelected = selection.includes(files.at(index - 1)?.documentId ?? "") && index > 0
+  const isNextSelected = selection.includes(files.at(index + 1)?.documentId ?? "") && index < files.length - 1
   const isDragOver = dragOverFolderId === file.documentId
   const isBeingDragged = isDraggingFiles && draggedFiles?.some((f) => f.documentId === file.documentId)
   console.log("Rerender")
@@ -106,7 +106,7 @@ function FileListItemComponent({
           return
         }
         if (file.isFolder) {
-          setSelection?.([])
+          setSelection([])
           navigate("/files/" + file.path.split("/").slice(1, -1).join("/"))
         } else if (file.name.endsWith(".docx")) {
           openDocxFile({ documentId: file.documentId, filePath: file.path })
@@ -116,9 +116,6 @@ function FileListItemComponent({
       }}
       onClick={(e) => {
         e.preventDefault()
-        if (!selection || !setSelection) {
-          return
-        }
         if (!e.shiftKey && !e.metaKey) {
           if (selection.includes(file.documentId)) {
             removeFromSelected(file.documentId)
@@ -208,4 +205,17 @@ function FileListItemComponent({
   )
 }
 
-export const FileListItem = memo(FileListItemComponent)
+function areEqual(prev: Props, next: Props) {
+  return (
+    prev.file.documentId === next.file.documentId &&
+    prev.file.name === next.file.name &&
+    prev.file.uploadDate === next.file.uploadDate &&
+    prev.file.size === next.file.size &&
+    prev.file.ingestionStatus === next.file.ingestionStatus &&
+    prev.file.path === next.file.path &&
+    prev.dragOverFolderId === next.dragOverFolderId &&
+    prev.isDraggingFiles === next.isDraggingFiles &&
+    prev.selection.includes(prev.file.documentId) === next.selection.includes(next.file.documentId)
+  )
+}
+export const FileListItem = memo(FileListItemComponent, areEqual)
