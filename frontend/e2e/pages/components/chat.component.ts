@@ -111,15 +111,41 @@ export class ChatComponent {
     await fileChooser.setFiles(filePath)
 
     // Wait for upload to complete
-    const fileName = filePath.split(/[\\/]/).pop() || ""
-    await this.page
-      .locator('[data-testid="attachment-item"]')
-      .filter({ hasText: fileName })
-      .locator('button[data-status="completed"]')
-      .waitFor()
+    await this.verifyAttachmentComplete(filePath)
 
     // Close the Add dropdown
     await this.page.keyboard.press("Escape")
+  }
+
+  async verifyAttachmentComplete(filePath: string) {
+    const fileName = filePath.split(/[\\/]/).pop() || ""
+    await expect(
+      this.page
+        .locator('[data-testid="attachment-item"]')
+        .filter({ hasText: fileName })
+        .locator('button[data-status="completed"]'),
+    ).toBeVisible()
+  }
+
+  async verifyAttachmentNotComplete(filePath: string) {
+    const fileName = filePath.split(/[\\/]/).pop() || ""
+    await expect(
+      this.page
+        .locator('[data-testid="attachment-item"]')
+        .filter({ hasText: fileName })
+        .locator('button[data-status="completed"]'),
+    ).not.toBeVisible()
+  }
+
+  async selectFileToUpload(filePath: string) {
+    const fileChooserPromise = this.page.waitForEvent("filechooser")
+
+    await this.clickAdd()
+    await this.page.getByRole("button", { name: "Upload" }).click()
+    await this.page.getByText("From My Computer").click()
+
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(filePath)
   }
 
   async waitForResponse(timeout = 60000) {
@@ -338,5 +364,9 @@ export class ChatComponent {
 
   async verifyPromptInsertedInChat(promptComposeMessage: string) {
     await expect(this.inputArea).toContainText(promptComposeMessage)
+  }
+
+  async verifyAttachmentWarningMessage(text: string) {
+    await expect(this.page.locator('[data-type="error"]').getByText(text)).toBeVisible({ timeout: 10000 })
   }
 }
