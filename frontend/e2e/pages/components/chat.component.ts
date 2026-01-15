@@ -100,7 +100,7 @@ export class ChatComponent {
     await this.page.getByRole("button", { name: documentName }).click()
   }
 
-  async uploadFile(filePath: string, attachFileOnly: boolean = false) {
+  async uploadFile(filePath: string) {
     const fileChooserPromise = this.page.waitForEvent("filechooser")
 
     await this.clickAdd()
@@ -110,20 +110,40 @@ export class ChatComponent {
     const fileChooser = await fileChooserPromise
     await fileChooser.setFiles(filePath)
 
-    if (attachFileOnly) {
-      return
-    }
-
     // Wait for upload to complete
-    const fileName = filePath.split(/[\\/]/).pop() || ""
-    await this.page
-      .locator('[data-testid="attachment-item"]')
-      .filter({ hasText: fileName })
-      .locator('button[data-status="completed"]')
-      .waitFor()
+    await this.verifyAttachmentComplete(filePath)
 
     // Close the Add dropdown
     await this.page.keyboard.press("Escape")
+  }
+
+  async verifyAttachmentComplete(fileName: string) {
+    await expect(
+      this.page
+        .locator('[data-testid="attachment-item"]')
+        .filter({ hasText: fileName })
+        .locator('button[data-status="completed"]'),
+    ).toBeVisible()
+  }
+
+  async verifyAttachmentNotComplete(fileName: string) {
+    await expect(
+      this.page
+        .locator('[data-testid="attachment-item"]')
+        .filter({ hasText: fileName })
+        .locator('button[data-status="completed"]'),
+    ).not.toBeVisible()
+  }
+
+  async selectFileToUpload(filePath: string) {
+    const fileChooserPromise = this.page.waitForEvent("filechooser")
+
+    await this.clickAdd()
+    await this.page.getByRole("button", { name: "Upload" }).click()
+    await this.page.getByText("From My Computer").click()
+
+    const fileChooser = await fileChooserPromise
+    await fileChooser.setFiles(filePath)
   }
 
   async waitForResponse(timeout = 60000) {
@@ -344,7 +364,7 @@ export class ChatComponent {
     await expect(this.inputArea).toContainText(promptComposeMessage)
   }
 
-  async verifyMessageContains(text: string) {
-    await expect(this.page.getByText(text)).toBeVisible({ timeout: 10000 })
+  async verifyAttachmentWarningMessage(text: string) {
+    await expect(this.page.locator('[data-type="error"]').getByText(text)).toBeVisible({ timeout: 10000 })
   }
 }

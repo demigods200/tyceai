@@ -66,10 +66,11 @@ test.describe("AI Chat - Ask About Document", () => {
     test(`${doc.name} - upload from computer`, async ({ homePage }) => {
       const filePath = path.join(__dirname, `../../data/test-files/ask-about-document/${doc.document}`)
 
-      // Large files should show warning message about size/page limits
+      // Verify Large files should show warning message about size/page limits
       if (doc.folder === "Large Files") {
-        await homePage.chat.uploadFile(filePath, ATTACH_FILE_ONLY)
-        await homePage.chat.verifyMessageContains(LARGE_PDF_WARNING_MESSAGE)
+        await homePage.chat.selectFileToUpload(filePath)
+        await homePage.chat.verifyAttachmentWarningMessage(LARGE_PDF_WARNING_MESSAGE)
+        await homePage.chat.verifyAttachmentNotComplete(doc.document)
         return
       }
 
