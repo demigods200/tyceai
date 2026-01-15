@@ -7,7 +7,6 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 const LARGE_PDF_WARNING_MESSAGE = "Documents above 32 MB or 100 pages cannot be attached. Upload to Documents instead."
-const ATTACH_FILE_ONLY = true
 
 const testScenarios = [
   {
