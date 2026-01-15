@@ -148,6 +148,17 @@ tool_prompt = f"""
             - replace: Replace the content of the `node_id` with the new `content`
             - delete: Delete the existing content of the `node_id` (no content needed)
 
+            **CHOOSING THE RIGHT OPERATION:**
+            1. **Use insert_after when:**
+                - You need to ADD NEW content after an existing node (keywords: "add", "append", "insert", "create")
+            2. **Use replace when:**
+                - You need to MODIFY EXISTING content of an existing node (keywords: "edit", "update", "modify", "rewrite", etc...)
+                - Changing formatting (font, color, spacing, etc...)
+            3. **Use delete when:**
+                - You need to REMOVE EXISTING content of an existing node (keywords: "remove", "delete", "erase", "get rid of", etc...)
+
+
+
             **SELECTING NODE_IDS:**
             - Each Edit operates on exactly ONE node_id
             - Select the most appropriate node for each operation (paragraph, heading, list, table, etc.)
@@ -221,6 +232,8 @@ def edit_document_tool(
                 content_to_remove = html.tostring(element).decode()
 
                 new_element = _parse_and_add_ids(edit.content)
+                # Preserve the original node's ID so subsequent edits on the same node_id will still work
+                new_element.set("id", edit.node_id)
                 parent = element.getparent()
                 if parent is not None:
                     parent.replace(element, new_element)
