@@ -35,7 +35,6 @@ export default function UserPrompt(props: Props) {
 
   const handleCopyToClipboard = async () => {
     try {
-      console.log("CONTENT", content)
       await navigator.clipboard.writeText(content)
       toast.success("Message copied to clipboard", { id: "copy-message" })
     } catch (error) {
@@ -54,7 +53,6 @@ export default function UserPrompt(props: Props) {
       const frag = range.cloneContents()
       const tmp = window.document.createElement("div")
 
-      // Find the anchor parent of the selection
       const findAnchorParent = (node: Node | null): HTMLAnchorElement | null => {
         while (node && node !== e.currentTarget) {
           if (node.nodeName === "A") return node as HTMLAnchorElement
