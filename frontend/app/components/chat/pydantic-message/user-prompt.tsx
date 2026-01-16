@@ -35,6 +35,7 @@ export default function UserPrompt(props: Props) {
 
   const handleCopyToClipboard = async () => {
     try {
+      console.log("CONTENT", content)
       await navigator.clipboard.writeText(content)
       toast.success("Message copied to clipboard", { id: "copy-message" })
     } catch (error) {
@@ -52,7 +53,26 @@ export default function UserPrompt(props: Props) {
       const range = sel.getRangeAt(0)
       const frag = range.cloneContents()
       const tmp = window.document.createElement("div")
-      tmp.appendChild(frag)
+
+      // Find the anchor parent of the selection
+      const findAnchorParent = (node: Node | null): HTMLAnchorElement | null => {
+        while (node && node !== e.currentTarget) {
+          if (node.nodeName === "A") return node as HTMLAnchorElement
+          node = node.parentNode
+        }
+        return null
+      }
+
+      const startAnchor = findAnchorParent(range.startContainer)
+      const endAnchor = findAnchorParent(range.endContainer)
+
+      if (startAnchor && startAnchor === endAnchor) {
+        const anchorClone = startAnchor.cloneNode(false) as HTMLAnchorElement
+        anchorClone.appendChild(frag)
+        tmp.appendChild(anchorClone)
+      } else {
+        tmp.appendChild(frag)
+      }
 
       const html = tmp.innerHTML
       const md = turndownService.turndown(html).trim()
