@@ -156,7 +156,7 @@ jobs:
           TEST_USER_PASSWORD: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_PASSWORD_PROD || secrets.TEST_USER_PASSWORD_DEV }}
           BASE_URL: ${{ env.BASE_URL }}
           API_BASE_URL: ${{ env.API_BASE_URL }}
-        run: npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }} master-document-formatting.spec.ts
+        run: npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }}
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
