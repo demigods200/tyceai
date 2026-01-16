@@ -147,7 +147,7 @@ class DocumentContext:
         return self.relationship.get(rId)
 
     def find_level(self, num_id: int, style_id: str):
-        if not self.numbering:
+        if self.numbering is None:
             return None
         abstract_num = self.numbering.get_by_id(num_id)
         if abstract_num is None:

@@ -1,8 +1,11 @@
+from logfire import no_auto_trace
+
 from app.services.document_parser.document import pPr
 from app.services.document_parser.registry import WordNSElement, namespaces, w, word_element
 
 
 @word_element
+@no_auto_trace
 class numbering(WordNSElement):
     """http://officeopenxml.com/WPnumbering.php"""
 
