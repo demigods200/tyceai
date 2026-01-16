@@ -35,7 +35,7 @@ class DocumentContext:
     theme: "theme | None"
     merge_styles: bool = field(default=True, init=False)
     root: Page | None = field(default=None, init=False)
-    table_grid: list[int] | None = field(default=None, init=False)
+    table_grid: list[int | float] | None = field(default=None, init=False)
     no_defaults: bool = field(default=False, init=False)
     relationship: dict[str, str] = field(default_factory=dict)
     _list_start_context: dict[str, int] = field(default_factory=dict, init=False)

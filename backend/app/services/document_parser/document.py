@@ -577,6 +577,12 @@ class tblPr(WordNSElement):
 
 @no_auto_trace
 @word_element
+class tblPrEx(tblPr):
+    pass
+
+
+@no_auto_trace
+@word_element
 class tblBorders(WordNSElement):
     border_type_map: dict[str, str] = {"single": "solid", "nil": "none"}
 
@@ -675,17 +681,28 @@ class tr(WordNSElement):
             assert isinstance(self.trPr, trPr)
             return self.trPr
 
+    @property
+    def table_properties(self):
+        if hasattr(self, "tblPrEx") and isinstance(self.tblPrEx, tblPrEx):
+            return self.tblPrEx
+
     @override
     def to_tiptap(self, context: "DocumentContext"):
         table_row = TableRow()
+        table_attrs = TableAttrs()
         if self.properties is not None:
             table_row.attrs = self.properties.to_tiptap(context)
-        for idx, cell in enumerate(self.cells):
+        if self.table_properties is not None:
+            table_attrs = self.table_properties.to_tiptap(context)
+        cell_idx = 0
+        for cell in self.cells:
             if cell.properties.vertical_merge == "continue":
                 continue
             node = cell.to_tiptap(context)
             if context.table_grid:
-                node.attrs.colwidth = context.table_grid[idx : idx + node.attrs.colspan]
+                node.attrs.colwidth = context.table_grid[cell_idx : cell_idx + node.attrs.colspan]
+                cell_idx += node.attrs.colspan
+            node.attrs.merge_with(TableCellAttrs.from_(table_attrs), ignore_existing_value=False)
             table_row.content.append(node)
         return table_row
 
