@@ -332,17 +332,7 @@ export default function FileManager() {
         )}
       </header>
 
-      {isRootLevel && !query ? (
-        <RootFolderView navigate={navigate} />
-      ) : (
-        <FileList
-          path={currentPath}
-          selection={selection}
-          setSelection={setSelection}
-          draggedFiles={draggedFiles}
-          setDraggedFiles={setDraggedFiles}
-        />
-      )}
+      {isRootLevel && !query ? <RootFolderView navigate={navigate} /> : <FileList />}
 
       <div className="flex flex-col gap-2 fixed bottom-[1%] right-0 p-4">
         <ImportProgress />
