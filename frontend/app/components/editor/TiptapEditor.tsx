@@ -1,11 +1,4 @@
-import {
-  EditorConsumer,
-  EditorContent,
-  EditorContext,
-  getAttributesFromExtensions,
-  mergeAttributes,
-  useEditor,
-} from "@tiptap/react"
+import { EditorConsumer, EditorContent, EditorContext, useEditor } from "@tiptap/react"
 
 import { cn } from "@/lib/utils"
 import Toolbar from "./toolbar"
@@ -14,7 +7,6 @@ import TopMenu from "./TopMenu"
 import "./editor.css"
 
 import { useState } from "react"
-import { Pages } from "@/tiptap/extensions/TiptapPages"
 import { Slice } from "@tiptap/pm/model"
 import { EditorView } from "@tiptap/pm/view"
 import DOMPurify from "dompurify"
@@ -69,11 +61,9 @@ export default function TiptapEditor({ children, className }: { children?: React
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editorProps: {
-      attributes: (state) => {
-        const attrs = getAttributesFromExtensions([Pages])
-          .map((attr) => attr.attribute.renderHTML?.(state.doc.attrs))
-          .filter(Boolean) as Record<string, unknown>[]
-        return mergeAttributes(...attrs, { class: "focus:outline-hidden max-w-full h-full" })
+      attributes: {
+        class: "focus:outline-hidden max-w-full h-full",
+        spellCheck: "false",
       },
       // Overriding Prosemirror events to allow selection while editable=false
       handleDOMEvents: {
