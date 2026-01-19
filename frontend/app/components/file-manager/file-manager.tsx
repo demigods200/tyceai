@@ -20,6 +20,7 @@ import {
   IconSearch,
 } from "@tabler/icons-react"
 import { isServer, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
+import { usePostHog } from "posthog-js/react"
 import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
@@ -50,6 +51,7 @@ export default function FileManager() {
   const [isUploadOpen, setIsUploadOpen] = useState(false)
   const [showGoogleDrive, setShowGoogleDrive] = useState(searchParams.has("drive"))
   const token = useGoogleToken()
+  const posthog = usePostHog()
   const { createFolder, uploadProgress, handleFileUpload, resetFileProgress } = useFileOperations(
     currentPath,
     query ?? "",
@@ -202,8 +204,15 @@ export default function FileManager() {
                   // @ts-expect-error input element doesn't have types for this
                   webkitdirectory=""
                   onChange={(e) => {
-                    handleFileUpload(e.target.files ?? [], query ? [] : currentPath)
+                    const files = e.target.files ?? []
+                    handleFileUpload(files, query ? [] : currentPath)
                     setIsUploadOpen(false)
+
+                    posthog?.capture("folder_upload", {
+                      files_count: files.length,
+                      current_path: currentPath.join("/"),
+                      is_search: !!query,
+                    })
                   }}
                 />
                 <IconFolder />
@@ -216,8 +225,15 @@ export default function FileManager() {
                   className="absolute inset-0 opacity-0 cursor-pointer file:cursor-pointer"
                   title=""
                   onChange={(e) => {
-                    handleFileUpload(e.target.files ?? [], query ? [] : currentPath)
+                    const files = e.target.files ?? []
+                    handleFileUpload(files, query ? [] : currentPath)
                     setIsUploadOpen(false)
+
+                    posthog?.capture("file_upload", {
+                      files_count: files.length,
+                      current_path: currentPath.join("/"),
+                      is_search: !!query,
+                    })
                   }}
                   multiple
                   accept={S3FolderExtensions[S3Folder.DOCUMENTS]?.map((ext) => `.${ext}`).join(",")}
