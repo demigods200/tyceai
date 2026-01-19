@@ -245,7 +245,7 @@ function FileList() {
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
               onClick={() => {
-                setSort({ name: sort.name === "desc" ? "asc" : "desc" })
+                setSort((oldSort) => ({ name: oldSort.name === "desc" ? "asc" : "desc" }))
               }}>
               Name
               {sort.name && (sort.name === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
@@ -254,7 +254,7 @@ function FileList() {
               className="text-[#4f4f4f] font-medium flex items-center gap-2 max-w-min p-0"
               variant="link"
               onClick={() => {
-                setSort({ updateDate: sort.updateDate === "desc" ? "asc" : "desc" })
+                setSort((oldSort) => ({ updateDate: oldSort.updateDate === "desc" ? "asc" : "desc" }))
               }}>
               Last updated
               {sort.updateDate && (sort.updateDate === "asc" ? <IconArrowUp /> : <IconArrowDown />)}
