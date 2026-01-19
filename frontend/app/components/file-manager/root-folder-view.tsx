@@ -1,7 +1,7 @@
 import { IconFolder, IconUsers } from "@tabler/icons-react"
 import { useNavigate } from "react-router"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
 
 type RootFolderViewProps = {
   navigate: ReturnType<typeof useNavigate>
@@ -9,48 +9,66 @@ type RootFolderViewProps = {
 
 export default function RootFolderView({ navigate }: RootFolderViewProps) {
   return (
-    <div className="flex gap-6">
-      <Card
-        className="flex-1 cursor-pointer transition-all hover:shadow-md hover:border-primary/50"
-        onClick={() => {
-          // Navigate with a query param to indicate we want to show documents
-          // The file-manager will use this to show FileList instead of RootFolderView
-          navigate("/files?view=documents", { replace: true })
-        }}>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-3">
-              <IconFolder className="size-6 text-primary" />
-            </div>
-            <div>
-              <CardTitle className="text-xl">My Documents</CardTitle>
-              <CardDescription>Your personal documents and folders</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-neutral-600">Access and manage your personal files</p>
-        </CardContent>
-      </Card>
+    <main>
+      <div
+        role="list"
+        className="flex flex-col relative rounded-2xl bg-white py-2 border border-zinc-200 gap-3 focus-visible:outline-none">
+        {/* Table Header */}
+        <div className="grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-1 px-3 border-b border-neutral-200 mx-6">
+          <div className="text-[#4f4f4f] font-medium">Name</div>
+          <div className="text-[#4f4f4f] font-medium">Last updated</div>
+          <div className="text-[#4f4f4f] text-sm font-medium">File size</div>
+          <div className="w-10"></div>
+        </div>
 
-      <Card
-        className="flex-1 cursor-pointer transition-all hover:shadow-md hover:border-primary/50"
-        onClick={() => navigate("/files/team-drives")}>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-primary/10 p-3">
-              <IconUsers className="size-6 text-primary" />
+        {/* My Documents Folder */}
+        <div
+          role="listitem"
+          className={cn(
+            "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
+          )}
+          onClick={() => {
+            navigate("/files?view=documents", { replace: true })
+          }}>
+          <div className="place-items-center flex align-center gap-6 @container">
+            <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
+              <IconFolder />
             </div>
-            <div>
-              <CardTitle className="text-xl">Team Drives</CardTitle>
-              <CardDescription>Shared documents and folders with your team</CardDescription>
-            </div>
+            <span className="text-[#08091B] truncate max-w-[100cqi]" title="My Documents">
+              My Documents
+            </span>
           </div>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-neutral-600">Collaborate on shared team files</p>
-        </CardContent>
-      </Card>
-    </div>
+          <div className="text-[#08091B]">—</div>
+          <div className="text-[#08091B]">—</div>
+          <div className="flex gap-2 items-center">
+            <span className="size-5 px-2.5" />
+          </div>
+        </div>
+
+        {/* Team Drives Folder */}
+        <div
+          role="listitem"
+          className={cn(
+            "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
+          )}
+          onClick={() => {
+            navigate("/files/team-drives")
+          }}>
+          <div className="place-items-center flex align-center gap-6 @container">
+            <div className="size-12 min-w-12 flex items-center justify-center rounded-md [&_svg]:size-5 [&_svg]:text-primary bg-[#EAF2FF]">
+              <IconUsers />
+            </div>
+            <span className="text-[#08091B] truncate max-w-[100cqi]" title="Team Drives">
+              Team Drives
+            </span>
+          </div>
+          <div className="text-[#08091B]">—</div>
+          <div className="text-[#08091B]">—</div>
+          <div className="flex gap-2 items-center">
+            <span className="size-5 px-2.5" />
+          </div>
+        </div>
+      </div>
+    </main>
   )
 }
