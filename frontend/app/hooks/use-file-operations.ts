@@ -6,6 +6,7 @@ import {
   S3FolderExtensions,
   uploadDocument,
 } from "@/services/allServices"
+import { useFileStore } from "@/stores/file-store"
 import { useUploadStore } from "@/stores/upload-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
 import type { DocumentMetadata, FileListPageData, S3File, UploadProgress } from "@/types/s3"
@@ -191,8 +192,9 @@ export function useFileOperations(path: string[], query: string = "") {
 
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      // Get infinite query data structure
-      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", path, query])
+      // Get infinite query data structure - need sort to match the query key
+      const { sort } = useFileStore.getState()
+      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", path, query, sort])
 
       // Flatten all pages to find files to delete
       const allFiles = infiniteData?.pages.flatMap((page) => page.files) ?? []
