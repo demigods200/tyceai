@@ -31,7 +31,6 @@ from app.models.document import (
     ExtractedChunk,
     MarkdownExtractionResponse,
     TableOfContentsResponse,
-    TocEntryWithRange,
     create_batch_extraction_model,
 )
 from app.services.file_extraction_service import FileExtraction
@@ -135,6 +134,7 @@ class IngestionService:
             visual_embeddings = None
             is_long_document = False
             extracted_chunks: list[ExtractedChunk] | None = None
+            table_of_contents = None
             if file_ext == ".pdf":  # as images and extracted text
                 extracted_contents = await extract_images(file)
                 base64_uris = [image_bytes_to_base64_uri(image_bytes) for image_bytes in extracted_contents]
@@ -158,6 +158,7 @@ class IngestionService:
                 is_long_document = is_pdf_likely_too_slow(document_content)
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
+                table_of_contents = await self._generate_structured_toc(contextualized_chunks)
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
                 visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
             elif file_ext == f".{TyceFile.Document}":
@@ -201,6 +202,7 @@ class IngestionService:
                 summary,
                 html_chunks_to_save,
                 extracted_chunks,
+                table_of_contents,
             )
             async with AsyncSessionLocal.begin() as session:
                 await session.execute(
@@ -611,13 +613,13 @@ class IngestionService:
         chunk_contexts: list[str],
     ) -> list[dict[str, Any]] | None:
         """
-        Generate a structured table of contents from chunk contexts.
+        Generate a flat table of contents with levels from chunk contexts.
 
         Args:
             chunk_contexts: List of contextualized chunk strings (already generated)
 
         Returns:
-            Nested TOC entries as dicts, or None if generation fails
+            Flat list of TOC entries with title, start_chunk, level, or None if generation fails
         """
         if not chunk_contexts or len(chunk_contexts) < 2:
             return None
@@ -646,96 +648,12 @@ class IngestionService:
 
         try:
             result = await toc_agent.run(user_prompt=prompt)
-            flat_entries = [entry.model_dump() for entry in result.output.entries]
-
-            # Compute end_chunk for each entry and build nested structure
-            entries_with_ranges = self._compute_toc_ranges(flat_entries, total_chunks)
-            nested_toc = self._build_nested_toc(entries_with_ranges)
-
-            return [entry.model_dump() for entry in nested_toc]
+            # Return flat entries sorted by start_chunk
+            entries = [entry.model_dump() for entry in result.output.entries]
+            return sorted(entries, key=lambda e: e["start_chunk"])
         except Exception as e:
             logger.warning(f"Failed to generate structured TOC: {e}")
             return None
-
-    def _compute_toc_ranges(self, entries: list[dict[str, Any]], total_chunks: int) -> list[dict[str, Any]]:
-        """
-        Compute end_chunk for each entry based on when the next same-or-higher level section starts.
-
-        A section ends when:
-        - The next section at the same or higher level (lower number) begins
-        - Or at the document end if it's the last section at that level
-        """
-        if not entries:
-            return []
-
-        # Sort by start_chunk to ensure document order
-        sorted_entries = sorted(entries, key=lambda e: e["start_chunk"])
-
-        result = []
-        for i, entry in enumerate(sorted_entries):
-            level = entry["level"]
-            start = entry["start_chunk"]
-
-            # Find end: look for next entry at same or higher level (lower number)
-            end = total_chunks - 1  # Default to document end
-            for j in range(i + 1, len(sorted_entries)):
-                next_entry = sorted_entries[j]
-                if next_entry["level"] <= level:
-                    # Next section at same or higher level starts
-                    end = next_entry["start_chunk"] - 1
-                    break
-
-            result.append(
-                {
-                    "title": entry["title"],
-                    "start_chunk": start,
-                    "end_chunk": max(start, end),  # Ensure end >= start
-                    "level": level,
-                }
-            )
-
-        return result
-
-    def _build_nested_toc(self, entries: list[dict[str, Any]]) -> list[TocEntryWithRange]:
-        """
-        Build nested tree structure from flat entries with levels.
-
-        Entries are nested based on their level - level 2 entries become children
-        of the preceding level 1 entry, etc.
-        """
-        if not entries:
-            return []
-
-        # Sort by start_chunk
-        sorted_entries = sorted(entries, key=lambda e: e["start_chunk"])
-
-        root_entries: list[TocEntryWithRange] = []
-        stack: list[tuple[int, TocEntryWithRange]] = []  # (level, entry)
-
-        for entry in sorted_entries:
-            node = TocEntryWithRange(
-                title=entry["title"],
-                start_chunk=entry["start_chunk"],
-                end_chunk=entry["end_chunk"],
-                children=[],
-            )
-            level = entry["level"]
-
-            # Pop entries from stack that are at same or lower level (higher number)
-            while stack and stack[-1][0] >= level:
-                stack.pop()
-
-            if stack:
-                # Add as child of the top of stack
-                stack[-1][1].children.append(node)
-            else:
-                # No parent, add to root
-                root_entries.append(node)
-
-            # Push current entry to stack
-            stack.append((level, node))
-
-        return root_entries
 
     def _extract_context_summary(self, contextualized_chunk: str) -> str:
         """Extract just the context portion from a contextualized chunk."""
@@ -754,8 +672,9 @@ class IngestionService:
         summary: str | None = None,
         html_contents: list[str] | None = None,
         pages: list[ExtractedChunk] | None = None,
+        table_of_contents: list[dict[str, Any]] | None = None,
     ) -> None:
-        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary."""
+        """Save document chunks with embeddings, FTS, and optional node IDs to the chunk table, and optionally save document summary and TOC."""
         async with AsyncSessionLocal.begin() as session:
             try:
                 # Delete existing chunks for this document
@@ -795,10 +714,12 @@ class IngestionService:
 
                     await session.execute(insert(Chunk).values(chunk_rows))
 
-                # Update document status to success and save summary if provided
+                # Update document status to success and save summary/TOC if provided
                 update_values: dict[str, Any] = {"ingestion_status": IngestionStatus.success}
                 if summary is not None:
                     update_values["summary"] = summary.replace("\x00", "")
+                if table_of_contents is not None:
+                    update_values["table_of_contents"] = table_of_contents
 
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
