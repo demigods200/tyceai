@@ -22,20 +22,20 @@ async def credit_used_logger(
     chat_id: str,
     current_user: DBUser,
 ):
-    async with AsyncSessionLocal() as session:
-        # 1. Fetch current subscription's start and end dates
-        subscriptions = stripe.Subscription.list(customer=current_user.stripe_customer_id, status="active")
-        if not subscriptions.data:
-            # Handle no active subscription (maybe fallback to free plan logic)
-            raise HTTPException(status_code=402, detail="No active subscription found.")
-        if len(subscriptions.data) > 1:
-            logger.error(f"Error, there should be only one active subscription for user {current_user.id}.")
+    # 1. Fetch current subscription's start and end dates
+    subscriptions = await stripe.Subscription.list_async(customer=current_user.stripe_customer_id, status="active")
+    if not subscriptions.data:
+        # Handle no active subscription (maybe fallback to free plan logic)
+        raise HTTPException(status_code=402, detail="No active subscription found.")
+    if len(subscriptions.data) > 1:
+        logger.error(f"Error, there should be only one active subscription for user {current_user.id}.")
 
-        subscription = subscriptions.data[0]
-        item = subscription["items"]["data"][0]
-        period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
-        period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
+    subscription = subscriptions.data[0]
+    item = subscription["items"]["data"][0]
+    period_start = datetime.fromtimestamp(item["current_period_start"], tz=timezone.utc)
+    period_end = datetime.fromtimestamp(item["current_period_end"], tz=timezone.utc)
 
+    async with AsyncSessionLocal.begin() as session:
         # 2. Get total credits granted in current subscription period
         credit_grant_stmt = select(func.coalesce(func.sum(CreditGranted.amount), 0)).where(
             CreditGranted.user_id == current_user.id,
@@ -44,8 +44,7 @@ async def credit_used_logger(
             CreditGranted.period_end > period_start,
         )
         total_credits_granted = await session.scalar(credit_grant_stmt)
-
-        if total_credits_granted <= 0:
+        if total_credits_granted is None or total_credits_granted <= 0:
             logger.error(f"Error, there should be a credit grant for user {current_user.id}.")
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
@@ -63,7 +62,7 @@ async def credit_used_logger(
         total_credits_used = await session.scalar(credits_used_stmt)
 
         # 4. Check if user has enough credits
-        if total_credits_used >= total_credits_granted:
+        if total_credits_used is not None and total_credits_used >= total_credits_granted:  # type: ignore
             raise HTTPException(
                 status_code=status.HTTP_402_PAYMENT_REQUIRED,
                 detail="You have used all your available credits for this month. Please upgrade your plan to get more credits.",
@@ -77,26 +76,23 @@ async def credit_used_logger(
             credit_type=CreditType.chat,
         )
         session.add(credit_used)
-        await session.commit()
-        await session.refresh(credit_used)
+        await session.flush()
         credit_used_id = credit_used.id
 
     try:
         yield credit_used_id
         # After request: mark as completed
-        async with AsyncSessionLocal() as session:
+        async with AsyncSessionLocal.begin() as session:
             db_credit_used = await session.get(CreditUsed, credit_used_id)
             if db_credit_used:
                 db_credit_used.status = CreditStatus.completed
-                await session.commit()
     except Exception as e:
         # After request: mark as error
-        async with AsyncSessionLocal() as session:
+        async with AsyncSessionLocal.begin() as session:
             db_credit_used = await session.get(CreditUsed, credit_used_id)
             if db_credit_used:
                 db_credit_used.status = CreditStatus.error
                 db_credit_used.error_message = str(e)
-                await session.commit()
         raise  # re-raise so FastAPI handles the error as usual
 
 

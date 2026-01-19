@@ -1,6 +1,7 @@
-import { type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { ChatComponent } from "./components/chat.component"
+import { PromptDialogComponent } from "./components/prompts-dialog.component"
 import { Sidebar } from "./components/sidebar.component"
 
 export class WorkspacePage {
@@ -9,6 +10,7 @@ export class WorkspacePage {
   readonly chat: ChatComponent
   readonly editorSwitch: Locator
   readonly chatSwitch: Locator
+  readonly promptDialog: PromptDialogComponent
 
   constructor(page: Page) {
     this.page = page
@@ -17,6 +19,7 @@ export class WorkspacePage {
     const switchButton = this.page.getByRole("switch")
     this.editorSwitch = switchButton.locator("svg").first() // Left icon (editor)
     this.chatSwitch = switchButton.locator("svg").last() // Right icon (chat)
+    this.promptDialog = new PromptDialogComponent(page)
   }
 
   async navigate() {
@@ -69,5 +72,18 @@ export class WorkspacePage {
       await this.editorSwitch.click()
     }
     // already both, do nothing
+  }
+
+  async verifyWorkspaceIsVisible() {
+    await expect(this.page).toHaveURL(/workspace/)
+  }
+
+  async openPromptsDialog() {
+    await this.sidebar.openNewChat()
+    await this.waitForWorkspaceLoad()
+    await this.selectBothMode()
+
+    await this.chat.openPrompts()
+    await this.promptDialog.verifyPromptsDialogIsVisible()
   }
 }

@@ -72,6 +72,11 @@ export default $config({
         timeout: "15 minutes",
         memory: "3000 MB", // Docling requires at least 2GB of memory
         storage: "8 GB",
+        versioning: true, // Required for provisioned concurrency
+        concurrency: {
+          provisioned: 2,
+          reserved: 40,
+        },
       },
       {
         batch: {

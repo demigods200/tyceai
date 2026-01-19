@@ -35,9 +35,10 @@ class DocumentContext:
     theme: "theme | None"
     merge_styles: bool = field(default=True, init=False)
     root: Page | None = field(default=None, init=False)
-    table_grid: list[int] | None = field(default=None, init=False)
+    table_grid: list[int | float] | None = field(default=None, init=False)
     no_defaults: bool = field(default=False, init=False)
     relationship: dict[str, str] = field(default_factory=dict)
+    _list_ref: dict[str, str] = field(default_factory=dict, init=False)
     _list_start_context: dict[str, int] = field(default_factory=dict, init=False)
     _list_node_cache: dict[int, dict[int, BulletList | OrderedList]] = field(default_factory=dict, init=False)
     _list_level_cache: dict[int, list[BulletList | OrderedList]] = field(default_factory=dict, init=False)
@@ -49,9 +50,12 @@ class DocumentContext:
 
         # we need to delete next levels cache so we can create new list again that starts with 1
         for next_lvl in range(level + 1, 10):
+            key = f"{num_id}-{next_lvl}"
             self.clear_list_node_cache(next_lvl)
             self.clear_list_level_cache(next_lvl)
-            self._list_start_context[f"{num_id}-{next_lvl}"] = 1
+            self._list_start_context[key] = 1
+            if key in self._list_ref:
+                del self._list_ref[key]
 
         level_dict = self._list_node_cache.get(level, {})
         list_node = level_dict.get(num_id)
@@ -68,11 +72,16 @@ class DocumentContext:
         if abstract_num is not None:
             lvl = abstract_num.get_level(level)
             level_start = self._list_start_context.get(f"{num_id}-{level}", 1)
+            level_ref = self._list_ref.get(f"{num_id}-{level}")
             level_start = max(lvl.start, level_start)
 
             list_node = BulletList() if lvl.type == "bullet" else OrderedList()
             list_node.attrs.type = lvl.format
             list_node.attrs.start = level_start
+            if level_ref:
+                list_node.attrs.ref = level_ref
+            else:
+                self._list_ref[f"{num_id}-{level}"] = list_node.attrs.ref
             self._list_start_context[f"{num_id}-{level}"] = level_start + 1
         else:
             list_node = BulletList()
@@ -116,8 +125,7 @@ class DocumentContext:
             level_xml = num_xml.get_level(level)
             if level_xml is not None:
                 num_styles = self._get_list_item_attrs(level_xml)
-                num_styles.merge_with(item.attrs, ignore_existing_value=False)
-                item.attrs = num_styles
+                item.attrs.merge_with(num_styles, ignore_existing_value=False)
 
         if len(list_node.content) == 1:
             if parent := self._get_parent(level):
@@ -148,7 +156,7 @@ class DocumentContext:
         return self.relationship.get(rId)
 
     def find_level(self, num_id: int, style_id: str):
-        if not self.numbering:
+        if self.numbering is None:
             return None
         abstract_num = self.numbering.get_by_id(num_id)
         if abstract_num is None:
@@ -158,18 +166,14 @@ class DocumentContext:
             return int(lvl[0])
 
     def compile_styles(self):
-        default_attrs = BlockStyleAttrs()
+        default_attrs = BlockStyleAttrs(fontFamily="Times New Roman", fontSize=10)
 
         if self.styles.run_defaults is not None:
             default_attrs.merge_with(
                 BlockStyleAttrs.from_(self.styles.run_defaults.to_tiptap(self).attrs),
-                ignore_existing_value=False,
             )
         if self.styles.paragraph_defaults is not None:
-            default_attrs.merge_with(
-                self.styles.paragraph_defaults.to_tiptap(self),
-                ignore_existing_value=False,
-            )
+            default_attrs.merge_with(self.styles.paragraph_defaults.to_tiptap(self))
 
         self.style_map[None] = {"block": default_attrs, "table": TableAttrs(), "list": None}
 
