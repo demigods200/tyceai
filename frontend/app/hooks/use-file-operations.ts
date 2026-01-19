@@ -240,15 +240,15 @@ export function useFileOperations(path: string[], query: string = "") {
 
       if (!silent) {
         toast.success("Success", {
-          description: `File${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
+          description: `Item${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
           dismissible: true,
         })
       }
     } catch (error) {
-      console.error("Error deleting file:", error)
+      console.error("Error deleting Item:", error)
       if (!silent && error instanceof Error) {
         toast.error("Delete failed", {
-          description: error.message || "Could not delete the file.",
+          description: error.message || "Could not delete the item.",
           dismissible: true,
         })
       }
