@@ -4,7 +4,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder, S3FolderExtensions, uploadDocument } from "@/services/allServices"
 import { useFileStore } from "@/stores/file-store"
-import type { S3File } from "@/types/s3"
+import type { FileListPageData, S3File } from "@/types/s3"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -19,7 +19,7 @@ import {
   IconPlus,
   IconSearch,
 } from "@tabler/icons-react"
-import { isServer, useMutation, useQueryClient } from "@tanstack/react-query"
+import { isServer, useMutation, useQueryClient, type InfiniteData } from "@tanstack/react-query"
 import { Form, useLocation, useNavigate, useSearchParams } from "react-router"
 
 import gettingStarted from "@/components/file-manager/getting-started.json"
@@ -101,8 +101,17 @@ export default function FileManager() {
           return
         }
         e.preventDefault()
-        const files = queryClient.getQueryData<Array<{ documentId: string }>>(["files", currentPath, query ?? ""])
-        if (files) {
+        // Get current sort from store to match the exact query key
+        const { sort } = useFileStore.getState()
+        const queryData = queryClient.getQueryData<InfiniteData<FileListPageData>>([
+          "files",
+          currentPath,
+          query ?? "",
+          sort,
+        ])
+        // Flatten all pages into a single array (matching use-file-list.ts select function)
+        const files = queryData?.pages.flatMap((page) => page.files) ?? []
+        if (files.length > 0) {
           setSelection(files.map((file) => file.documentId))
         }
       }

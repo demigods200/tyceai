@@ -6,9 +6,10 @@ import {
   S3FolderExtensions,
   uploadDocument,
 } from "@/services/allServices"
+import { useFileStore } from "@/stores/file-store"
 import { useUploadStore } from "@/stores/upload-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
+import type { DocumentMetadata, FileListPageData, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import type { InfiniteData } from "@tanstack/react-query"
 import { HTTPError } from "ky"
@@ -206,9 +207,9 @@ export function useFileOperations(path: string[], query: string = "") {
 
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      // Get infinite query data structure
-      type PageData = { files: S3File[]; has_more: boolean; last_cursor?: string }
-      const infiniteData = queryClient.getQueryData<InfiniteData<PageData>>(["files", path, query])
+      // Get infinite query data structure - need sort to match the query key
+      const { sort } = useFileStore.getState()
+      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", path, query, sort])
 
       // Flatten all pages to find files to delete
       const allFiles = infiniteData?.pages.flatMap((page) => page.files) ?? []
@@ -254,15 +255,15 @@ export function useFileOperations(path: string[], query: string = "") {
 
       if (!silent) {
         toast.success("Success", {
-          description: `File${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
+          description: `Item${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
           dismissible: true,
         })
       }
     } catch (error) {
-      console.error("Error deleting file:", error)
+      console.error("Error deleting Item:", error)
       if (!silent && error instanceof Error) {
         toast.error("Delete failed", {
-          description: error.message || "Could not delete the file.",
+          description: error.message || "Could not delete the item.",
           dismissible: true,
         })
       }
