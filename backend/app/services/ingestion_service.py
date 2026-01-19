@@ -158,9 +158,12 @@ class IngestionService:
                 is_long_document = is_pdf_likely_too_slow(document_content)
                 summary = await self._generate_pdf_summary(file)
                 contextualized_chunks = await self._contextualize_chunks(extracted_chunks, summary)
-                table_of_contents = await self._generate_structured_toc(contextualized_chunks)
+                toc_task = asyncio.create_task(
+                    self._generate_structured_toc(contextualized_chunks)
+                )  # run in parallel with embeddings
                 embeddings = await embed_with_batching(input=contextualized_chunks, input_type="search_document")
                 visual_embeddings = await embed_with_batching(input=base64_uris, input_type="image")
+                await toc_task
             elif file_ext == f".{TyceFile.Document}":
                 extracted_html = await self.file_extraction.extract_html(file)
                 extracted_html = f"<h1>{file.filename}</h1>\n\n{extracted_html}"
