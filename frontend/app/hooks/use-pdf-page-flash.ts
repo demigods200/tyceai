@@ -150,6 +150,8 @@ export function usePdfPageFlash() {
     })
 
     pageChangeUnsubscribeRef.current = cleanup
+
+    return cleanup
   })
 
   // Called from handlePdfReady to set up annotation capability and initial navigation
