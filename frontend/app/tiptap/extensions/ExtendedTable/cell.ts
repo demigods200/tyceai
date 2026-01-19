@@ -6,9 +6,19 @@ import { TableMap } from "@tiptap/pm/tables"
 import { cmToPixels, ptToPixels } from "@/lib/docx/utils"
 
 const ExtendedTableCell = TableCell.extend({
+  selectable: false,
   addAttributes() {
     return {
       ...this.parent?.(),
+      rowspan: {
+        default: 1,
+        renderHTML({ rowspan }) {
+          if (!rowspan) {
+            return {}
+          }
+          return { style: `grid-row: span ${rowspan}` }
+        },
+      },
       ...extendedAttrs,
     }
   },
@@ -65,7 +75,6 @@ function addMissingColWidth(tr: Transaction) {
           const nextCell = node.nodeAt(nextCellPos)
           colwidth.push(...(nextCell?.attrs.colwidth ?? [cellWidth]))
         }
-        console.log({ colwidth })
 
         tr.setNodeAttribute(pos + cellPos + 1, "colwidth", colwidth)
       }

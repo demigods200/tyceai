@@ -10,14 +10,12 @@ import ExtendedTableCell from "@/tiptap/extensions/ExtendedTable/cell"
 import ExtendedTableHeader from "@/tiptap/extensions/ExtendedTable/header"
 import TyceTableRow from "@/tiptap/extensions/ExtendedTable/row"
 import TyceTable from "@/tiptap/extensions/ExtendedTable/table"
-import ExtendedTableView from "@/tiptap/extensions/ExtendedTable/view"
 import { FindReplace } from "@/tiptap/extensions/FindReplace"
 import FontSize from "@/tiptap/extensions/FontSize"
 import Indentation from "@/tiptap/extensions/Indentation"
 import Spacing from "@/tiptap/extensions/Spacing"
 import Tab from "@/tiptap/extensions/Tab"
 import { PageKit } from "@/tiptap/extensions/TiptapPages"
-import { threeColumnHeaderFooter } from "@/tiptap/extensions/TiptapPages/utils"
 import { UniqueID } from "@/tiptap/extensions/UniqueID"
 import Color from "@tiptap/extension-color"
 import FontFamily from "@tiptap/extension-font-family"
@@ -72,7 +70,6 @@ const tiptapExtensions = [
     bulletList: false,
     orderedList: false,
   }),
-  // Page,
   BulletList.extend({
     marks: "insertion deletion modification",
   }),
@@ -132,7 +129,6 @@ const tiptapExtensions = [
   FindReplace,
   UniqueID,
   AIChanges,
-  // TrailingNode.configure({ notAfter: ["AIEdit"] }),
 ]
 
 export const readonlyExtension = [
