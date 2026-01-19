@@ -27,7 +27,7 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
           className={cn(
             "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
           )}
-          onClick={() => {
+          onDoubleClick={() => {
             navigate("/files?view=documents", { replace: true })
           }}>
           <div className="place-items-center flex align-center gap-6 @container">
@@ -51,7 +51,7 @@ export default function RootFolderView({ navigate }: RootFolderViewProps) {
           className={cn(
             "grid grid-cols-[3fr_1fr_0.5fr_50px] gap-6 items-center py-3 px-2 rounded-lg select-none cursor-pointer transition-colors hover:bg-[#f2f2f2]",
           )}
-          onClick={() => {
+          onDoubleClick={() => {
             navigate("/files/team-drives")
           }}>
           <div className="place-items-center flex align-center gap-6 @container">
