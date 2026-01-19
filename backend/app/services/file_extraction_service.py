@@ -135,7 +135,6 @@ class FileExtraction:
         file_content = await file.read()
 
         document_html: str = "Couldn't process this document"
-        logger.warning(file_ext)
         try:
             if file_ext in self.non_convertible_extensions:
                 document_html = file_content.decode("utf-8")
