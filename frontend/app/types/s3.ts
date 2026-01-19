@@ -52,6 +52,12 @@ export type FileListResponse = {
   has_more: boolean
 }
 
+export type FileListPageData = {
+  files: S3File[]
+  has_more: boolean
+  last_cursor?: string
+}
+
 export type CreateFolderResponse = {
   folder_id: string
   virtual_path: string

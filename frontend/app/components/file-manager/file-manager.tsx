@@ -4,7 +4,7 @@ import useGoogleToken from "@/hooks/use-google-token"
 import { useMoveFiles } from "@/hooks/use-move-files"
 import { S3Folder, S3FolderExtensions, uploadDocument } from "@/services/allServices"
 import { useFileStore } from "@/stores/file-store"
-import type { S3File } from "@/types/s3"
+import type { FileListPageData, S3File } from "@/types/s3"
 import {
   IconBrandGoogleDrive,
   IconCaretDownFilled,
@@ -79,8 +79,12 @@ export default function FileManager() {
         e.preventDefault()
         // Get current sort from store to match the exact query key
         const { sort } = useFileStore.getState()
-        type PageData = { files: S3File[]; has_more: boolean; last_cursor?: string }
-        const queryData = queryClient.getQueryData<InfiniteData<PageData>>(["files", currentPath, query ?? "", sort])
+        const queryData = queryClient.getQueryData<InfiniteData<FileListPageData>>([
+          "files",
+          currentPath,
+          query ?? "",
+          sort,
+        ])
         // Flatten all pages into a single array (matching use-file-list.ts select function)
         const files = queryData?.pages.flatMap((page) => page.files) ?? []
         if (files.length > 0) {

@@ -8,7 +8,7 @@ import {
 } from "@/services/allServices"
 import { useUploadStore } from "@/stores/upload-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
+import type { DocumentMetadata, FileListPageData, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
 import type { InfiniteData } from "@tanstack/react-query"
 import { HTTPError } from "ky"
@@ -192,8 +192,7 @@ export function useFileOperations(path: string[], query: string = "") {
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
       // Get infinite query data structure
-      type PageData = { files: S3File[]; has_more: boolean; last_cursor?: string }
-      const infiniteData = queryClient.getQueryData<InfiniteData<PageData>>(["files", path, query])
+      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", path, query])
 
       // Flatten all pages to find files to delete
       const allFiles = infiniteData?.pages.flatMap((page) => page.files) ?? []
