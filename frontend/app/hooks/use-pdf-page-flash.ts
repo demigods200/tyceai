@@ -109,6 +109,11 @@ export function usePdfPageFlash() {
     const chunk = getChunkFromUrl()
     const scrollCapability = scrollCapabilityRef.current
     if (!chunk || !scrollCapability) return
+
+    // Clean up any previous subscriptions
+    pageChangeUnsubscribeRef.current?.()
+    pageChangeUnsubscribeRef.current = null
+
     // If target page is already visible, flash immediately
     const visiblePages = scrollCapability.getMetrics().visiblePages
     scrollCapability.scrollToPage({ pageNumber: chunk, behavior: "smooth", alignY: 0 })
