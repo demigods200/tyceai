@@ -33,17 +33,6 @@ def upgrade() -> None:
     )
     op.add_column("knowledge_base_document_new", sa.Column("domain", sa.Text(), nullable=True))
 
-    # Migrate existing data: all existing documents are personal drives
-    # Extract domain from user email for future team drive support
-    op.execute(
-        """
-        UPDATE knowledge_base_document_new
-        SET
-            domain = LOWER(SPLIT_PART((SELECT email FROM "user" WHERE "user".id = knowledge_base_document_new.user_id), '@', 2)),
-            drive_type = 'personal'::drivetype
-    """
-    )
-
     # Create indexes
     op.create_index(
         op.f("ix_knowledge_base_document_new_domain"), "knowledge_base_document_new", ["domain"], unique=False

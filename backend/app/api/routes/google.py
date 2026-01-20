@@ -17,6 +17,7 @@ from app.models.drive import ImportedFile
 from app.scheduler import scheduler
 from app.services.google_drive import GoogleDriveService
 from app.utils.clients import get_supabase_client
+from app.utils.email import validate_team_drive_access
 from app.utils.users import SupabaseUser
 
 router = APIRouter(prefix="/google", tags=["Google"], redirect_slashes=False)
@@ -125,6 +126,10 @@ async def get_access_token(session: Annotated[AsyncSession, Depends(get_db)], cu
 
 @router.post("/files/import")
 async def import_files(files: list[ImportedFile], current_user: SupabaseUser, session: DatabaseSession):
+    # Check if user is trying to import to team-drives with a public email domain
+    for file in files:
+        validate_team_drive_access(current_user.email, file.file_path)
+
     _ = await clear_progress(session, current_user)
     for file in files:
         if office_mime := GoogleDriveService.MIME_MAP.get(file.mime_type):

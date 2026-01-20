@@ -53,7 +53,6 @@ export default function FileManager() {
 
   // Determine drive type from path
   const isTeamDrive = pathParts[0] === "files" && pathParts[1] === "team-drives"
-  const rootPath = isTeamDrive ? "team-drives" : S3Folder.DOCUMENTS
 
   // Build currentPath: remove "files" and optionally "team-drives", then prepend root
   const currentPath: string[] = []

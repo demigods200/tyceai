@@ -176,7 +176,33 @@ export function useFileOperations(path: string[], query: string = "") {
     }
 
     const uniqueFolders = [...new Set(Array.from(files).map((file) => getPathToUpload(file)))]
-    const folderCreationResponse = await createKnowledgeBaseFolderTree(uniqueFolders)
+    let folderCreationResponse
+    try {
+      folderCreationResponse = await createKnowledgeBaseFolderTree(uniqueFolders)
+    } catch (error) {
+      // Handle folder creation errors (e.g., permission denied for team-drives)
+      if (error instanceof HTTPError) {
+        try {
+          const data = await error.response.json()
+          toast.error(data.detail || "Failed to create folders")
+        } catch {
+          toast.error("Failed to create folders")
+        }
+      } else if (error instanceof Error) {
+        toast.error(error.message)
+      } else {
+        toast.error("Failed to create folders")
+      }
+      // Mark all files as failed
+      if (!silent) {
+        setUploadProgress((prev) =>
+          prev.map((f) =>
+            validFiles.some(([id]) => id === f.id) ? { ...f, error: new Error("Failed to create parent folder") } : f,
+          ),
+        )
+      }
+      return
+    }
     const failedFolders = folderCreationResponse.failed_paths.map((failedPath) => failedPath.path)
     await queryClient.invalidateQueries({ queryKey: ["files", path] })
 

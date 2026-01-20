@@ -36,7 +36,7 @@ from app.models.knowledge_base_document import (
 )
 from app.models.s3 import Document, S3Folder
 from app.services.knowledge_base_service import KnowledgeBaseService
-from app.utils.email import extract_domain
+from app.utils.email import extract_domain, validate_team_drive_access
 from app.utils.s3 import bucket
 from app.utils.users import DBUser
 
@@ -110,6 +110,7 @@ async def generate_presigned_upload_url(request: PresignedUploadRequest, current
         allowed_parent_folder = S3Folder.ATTACHMENTS.value
     elif request.path.startswith("team-drives"):
         allowed_parent_folder = "team-drives"
+        validate_team_drive_access(current_user.email, request.path)
     else:
         allowed_parent_folder = S3Folder.DOCUMENTS.value
 
@@ -143,6 +144,7 @@ async def create_document_from_s3(
         allowed_parent_folder = S3Folder.ATTACHMENTS.value
     elif request.path.startswith("team-drives"):
         allowed_parent_folder = "team-drives"
+        validate_team_drive_access(current_user.email, request.path)
     else:
         allowed_parent_folder = S3Folder.DOCUMENTS.value
 
@@ -176,12 +178,14 @@ async def create_folder(
     """Create a folder in the knowledge base.
     If recursive=True, creates all parent folders if they don't exist."""
     validated_path = validate_documents_path(request.path)
+    validate_team_drive_access(current_user.email, validated_path)
 
     knowledge_base_service = KnowledgeBaseService()
     folder_id, virtual_path = await knowledge_base_service.create_folder(
         user_id=current_user.id,
         path=validated_path,
         recursive=request.recursive,
+        user_email=current_user.email,
     )
 
     return CreateFolderResponse(folder_id=folder_id, virtual_path=virtual_path)
@@ -198,8 +202,13 @@ async def create_bulk_folder(
     # Validate and normalize each requested path
     for raw_path in request.paths:
         try:
-            normalized_paths.append(validate_documents_path(raw_path))
+            normalized_path = validate_documents_path(raw_path)
+            validate_team_drive_access(current_user.email, normalized_path)
+            normalized_paths.append(normalized_path)
         except HTTPException as e:
+            if e.status_code == 403:
+                # Security violations should fail the entire request
+                raise e
             if e.status_code == 400:
                 failed_paths.append(FailedPath(path=raw_path, reason=str(e.detail)))
                 continue
@@ -210,6 +219,7 @@ async def create_bulk_folder(
         service_result = await knowledge_base_service.create_bulk_folders(
             user_id=current_user.id,
             folders=normalized_paths,
+            user_email=current_user.email,
         )
     except Exception as e:
         logger.error(f"Error creating bulk folder: {str(e)}", exc_info=True)
@@ -234,6 +244,8 @@ async def copy_document(current_user: DBUser, document_id: str, request: CopyDoc
 
         file_path = Path(kb_document.virtual_path)
         parent = file_path.parent
+
+    validate_team_drive_access(current_user.email, str(parent))
 
     file = UploadFile(
         filename=request.new_name,
@@ -410,6 +422,7 @@ async def rename_knowledge_base_document_or_folder(
     Renames a knowledge base document file (including extension) or folder by updating the database record(s).
     """
     validated_new_path = validate_documents_path(request.new_virtual_path)
+    validate_team_drive_access(current_user.email, validated_new_path)
 
     knowledge_base_service = KnowledgeBaseService()
     await knowledge_base_service.rename_document_or_folder(

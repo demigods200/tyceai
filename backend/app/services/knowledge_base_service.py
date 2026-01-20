@@ -431,7 +431,9 @@ class KnowledgeBaseService:
             logger.error(f"Error deleting from database for document_ids {document_ids}: {e}", exc_info=True)
             raise e
 
-    async def create_folder(self, user_id: UUID, path: str, recursive: bool = False) -> tuple[str, str]:
+    async def create_folder(
+        self, user_id: UUID, path: str, recursive: bool = False, user_email: str | None = None
+    ) -> tuple[str, str]:
         # Ensure the path ends with "/" to indicate it's a folder
         if not path.endswith("/"):
             path += "/"
@@ -439,7 +441,7 @@ class KnowledgeBaseService:
         async with get_db_session() as session:
             if recursive:
                 # Create all folders in the path (including the target folder)
-                await self._create_folders_recursive(session, user_id, path)
+                await self._create_folders_recursive(session, user_id, path, user_email)
 
                 # Get the target folder ID (it was just created)
                 folder_query = select(KnowledgeBaseDocumentNew).where(
@@ -453,7 +455,7 @@ class KnowledgeBaseService:
                 else:
                     raise HTTPException(status_code=500, detail="Failed to create folder")
             else:
-                folder_id = await self._create_single_folder(session, user_id, path)
+                folder_id = await self._create_single_folder(session, user_id, path, user_email)
                 return folder_id, path
 
     def _build_bulk_folder_insert_stmt(self):
@@ -463,8 +465,22 @@ class KnowledgeBaseService:
         ),
         ins AS (
             INSERT INTO knowledge_base_document_new
-                (user_id, virtual_path, s3_key, ingestion_status, created_at, updated_at)
-            SELECT :user_id, p.virtual_path, NULL, NULL, now(), now()
+                (user_id, virtual_path, s3_key, ingestion_status, drive_type, domain, created_at, updated_at)
+            SELECT
+                :user_id,
+                p.virtual_path,
+                NULL,
+                NULL,
+                CASE
+                    WHEN p.virtual_path LIKE 'team-drives%' THEN 'team'::drivetype
+                    ELSE 'personal'::drivetype
+                END,
+                CASE
+                    WHEN p.virtual_path LIKE 'team-drives%' THEN :user_domain
+                    ELSE NULL
+                END,
+                now(),
+                now()
             FROM input_paths p
             WHERE NOT EXISTS (
                 SELECT 1
@@ -477,11 +493,16 @@ class KnowledgeBaseService:
         SELECT id, virtual_path FROM ins;
         """
 
-    async def create_bulk_folders(self, user_id: UUID, folders: list[str]) -> list[CreateFolderResponse]:
+    async def create_bulk_folders(
+        self, user_id: UUID, folders: list[str], user_email: str | None = None
+    ) -> list[CreateFolderResponse]:
         paths_to_create = all_ancestor_dirs(folders)
+        user_domain = extract_domain(user_email) if user_email else None
         async with get_db_session() as session:
             insert_stmt = text(self._build_bulk_folder_insert_stmt())
-            result = await session.execute(insert_stmt, {"paths": paths_to_create, "user_id": user_id})
+            result = await session.execute(
+                insert_stmt, {"paths": paths_to_create, "user_id": user_id, "user_domain": user_domain}
+            )
             result = result.mappings().all()
         return [CreateFolderResponse(folder_id=str(row.id), virtual_path=row.virtual_path) for row in result]
 
