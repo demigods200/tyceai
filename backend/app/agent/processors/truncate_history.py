@@ -9,17 +9,25 @@ logger = getLogger(__name__)
 # Context limits per model (input limit - output reserve buffer)
 MODEL_MAX_INPUT_TOKENS = {
     "claude-sonnet-4-5-20250929": 900_000,  # 1M - 100K buffer
-    "claude-haiku-4-5-20251001": 900_000,  # 1M - 100K buffer
-    "claude-opus-4-5-20251101": 900_000,  # 1M - 100K buffer
+    "claude-haiku-4-5-20251001": 190_000,  # 200K - 10K buffer
+    "claude-opus-4-5-20251101": 190_000,  # 200K - 10K buffer
     "gpt-5.1-2025-11-13": 256_000,  # 272K - 16K buffer
     "gpt-4.1-2025-04-14": 900_000,  # 1M - 100K buffer
 }
 
-DEFAULT_MAX_INPUT_TOKENS = 100_000  # Conservative default
+DEFAULT_MAX_INPUT_TOKENS = 190_000  # Conservative default
 
 
 def create_truncate_history_processor(model_name: str):
     """Factory function to create a history processor that truncates messages to fit context window."""
+
+    # OpenAI models don't have count_tokens() implemented in pydantic-ai yet, so skip truncation
+    if model_name.startswith("openai:") or model_name.startswith("gpt-"):
+
+        async def passthrough(messages: list[ModelMessage]) -> list[ModelMessage]:
+            return messages
+
+        return passthrough
 
     max_tokens = MODEL_MAX_INPUT_TOKENS.get(model_name, DEFAULT_MAX_INPUT_TOKENS)
     model = get_model(model_name)
