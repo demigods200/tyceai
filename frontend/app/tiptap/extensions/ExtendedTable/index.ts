@@ -116,22 +116,22 @@ export const extendedAttrs: Attributes | {} = {
   marginTop: {
     default: 4,
     renderHTML: ({ marginTop }) => marginTop && { style: `padding-top: ${marginTop}pt` },
-    parseHTML: (element) => element.style.paddingTop && convertCSSUnits(element.style.paddingTop, "pt"),
+    parseHTML: (element) => convertCSSUnits(element.style.paddingTop, "pt"),
   },
   marginBottom: {
     default: 4,
     renderHTML: ({ marginBottom }) => marginBottom && { style: `padding-bottom: ${marginBottom}pt` },
-    parseHTML: (element) => element.style.paddingBottom && convertCSSUnits(element.style.paddingBottom, "pt"),
+    parseHTML: (element) => convertCSSUnits(element.style.paddingBottom, "pt"),
   },
   marginLeft: {
     default: 4,
     renderHTML: ({ marginLeft }) => marginLeft && { style: `padding-left: ${marginLeft}pt` },
-    parseHTML: (element) => element.style.paddingLeft && convertCSSUnits(element.style.paddingLeft, "pt"),
+    parseHTML: (element) => convertCSSUnits(element.style.paddingLeft, "pt"),
   },
   marginRight: {
     default: 4,
     renderHTML: ({ marginRight }) => marginRight && { style: `padding-right: ${marginRight}pt` },
-    parseHTML: (element) => element.style.paddingRight && convertCSSUnits(element.style.paddingRight, "pt"),
+    parseHTML: (element) => convertCSSUnits(element.style.paddingRight, "pt"),
   },
   borderTop: makeBorderAttr("Top"),
   borderBottom: makeBorderAttr("Bottom"),

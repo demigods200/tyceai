@@ -108,7 +108,7 @@ test.describe("AI Chat - Generate", () => {
 
     // Select prompt and execute
     await workspacePage.chat.openPrompts()
-    await workspacePage.chat.selectPrompt("P Generate RFP Answers draft")
+    await workspacePage.promptDialog.selectPrompt("P Generate RFP Answers draft")
     await workspacePage.chat.clickSend()
 
     // Wait for AI completion and verify outcomes

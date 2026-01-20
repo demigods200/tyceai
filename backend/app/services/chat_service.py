@@ -412,15 +412,10 @@ class ChatService:
 
         semaphore = asyncio.Semaphore(INGESTION_MODEL_REQUEST_CONCURRENCY_LIMIT)
         ingestion_service = IngestionService(semaphore)
-        async with self.session_maker() as session:
-            (
-                document_path,
-                document_bytes,
-            ) = await ingestion_service.get_document_content(
-                user_id=uuid.UUID(self.current_user.id),
-                session=session,
-                document_id=str(chat_request.document_id),
-            )
+        document_path, document_bytes = await ingestion_service.get_document_content(
+            user_id=uuid.UUID(self.current_user.id),
+            document_id=str(chat_request.document_id),
+        )
         if not document_bytes:
             document_bytes = b""
         document_name = document_path.split("/")[-1]

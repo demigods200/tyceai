@@ -49,6 +49,13 @@ export type FileResponse = {
 
 export type FileListResponse = {
   documents: FileResponse[]
+  has_more: boolean
+}
+
+export type FileListPageData = {
+  files: S3File[]
+  has_more: boolean
+  last_cursor?: string
 }
 
 export type CreateFolderResponse = {

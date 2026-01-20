@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db.models import Chunk, IngestionStatus, KnowledgeBaseDocumentNew
-from app.db.session import AsyncSessionLocal, get_db_session
+from app.db.session import AsyncSessionLocal
 from app.models.document import ChunkMetadata, ExtractedChunk, MarkdownExtractionResponse, create_batch_extraction_model
 from app.services.file_extraction_service import FileExtraction
 from app.utils.clients import create_retrying_client
@@ -81,7 +81,7 @@ class IngestionService:
         try:
             logger.info(f"Getting document content for document_id {document_id}")
             compression_task = None
-            # Update document status to ingesting
+
             async with AsyncSessionLocal.begin() as session:
                 if await self._get_ingestion_status(document_id, session) not in [
                     IngestionStatus.pending,
@@ -90,35 +90,37 @@ class IngestionService:
                     logger.info(f"Document {document_id} is already ingested.")
                     return
 
-                document_path, document_content = await self.get_document_content(
-                    user_id=UUID(user_id), session=session, document_id=document_id
-                )
-                if document_content is None:
-                    raise ValueError(f"Document {document_id} has no content and cannot be ingested")
-
-                filename = Path(document_path).name
-                file_ext = Path(filename).suffix.lower()
-
-                # Compress PDFs in parallel. Use the original content for ingestion
-                if file_ext == ".pdf":
-                    doc_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
-                    document = await session.scalar(doc_query)
-                    if document and document.s3_key and not document.original_file_key:
-                        compression_task = asyncio.create_task(
-                            self._compress_and_store_pdf(document_content, filename, document_id, document.s3_key)
-                        )
-                    elif document and document.original_file_key:
-                        logger.info(
-                            f"Skipping compression for {document_id} - already compressed (original_file_key exists)"
-                        )
-
-                file = UploadFile(filename=filename, file=BytesIO(document_content))
-
                 await session.execute(
                     update(KnowledgeBaseDocumentNew)
                     .where(KnowledgeBaseDocumentNew.id == document_id)
                     .values(ingestion_status=IngestionStatus.ingesting)
                 )
+
+            document_path, document_content = await self.get_document_content(
+                user_id=UUID(user_id), document_id=document_id
+            )
+
+            if document_content is None:
+                raise ValueError(f"Document {document_id} has no content and cannot be ingested")
+
+            filename = Path(document_path).name
+            file_ext = Path(filename).suffix.lower()
+
+            # Compress PDFs in parallel (outside transaction). Use the original content for ingestion
+            if file_ext == ".pdf":
+                async with AsyncSessionLocal.begin() as session:
+                    doc_query = select(KnowledgeBaseDocumentNew).where(KnowledgeBaseDocumentNew.id == document_id)
+                    document = await session.scalar(doc_query)
+                if document and document.s3_key and not document.original_file_key:
+                    compression_task = asyncio.create_task(
+                        self._compress_and_store_pdf(document_content, filename, document_id, document.s3_key)
+                    )
+                elif document and document.original_file_key:
+                    logger.info(
+                        f"Skipping compression for {document_id} - already compressed (original_file_key exists)"
+                    )
+
+            file = UploadFile(filename=filename, file=BytesIO(document_content))
 
             logger.info(f"Processing document {document_id}")
             summary = None
@@ -238,7 +240,7 @@ class IngestionService:
                 logger.info(f"Stored original at {original_s3_key} and compressed at {s3_key}")
 
                 # Update database with original_file_key
-                async with get_db_session() as session:
+                async with AsyncSessionLocal.begin() as session:
                     await session.execute(
                         update(KnowledgeBaseDocumentNew)
                         .where(KnowledgeBaseDocumentNew.id == document_id)
@@ -251,16 +253,15 @@ class IngestionService:
             logger.error(f"Error in background PDF compression task for {document_id}: {e}")
             sentry_sdk.capture_exception(e)
 
-    async def get_document_content(
-        self, user_id: UUID, session: AsyncSession, document_id: str
-    ) -> tuple[str, bytes | None]:
+    async def get_document_content(self, user_id: UUID, document_id: str) -> tuple[str, bytes | None]:
         """Get document name and content bytes by document ID."""
-        query = select(KnowledgeBaseDocumentNew).where(
-            KnowledgeBaseDocumentNew.id == document_id,
-            KnowledgeBaseDocumentNew.user_id == user_id,
-            KnowledgeBaseDocumentNew.is_folder == False,
-        )
-        document = await session.scalar(query)
+        async with AsyncSessionLocal.begin() as session:
+            query = select(KnowledgeBaseDocumentNew).where(
+                KnowledgeBaseDocumentNew.id == document_id,
+                KnowledgeBaseDocumentNew.user_id == user_id,
+                KnowledgeBaseDocumentNew.is_folder == False,
+            )
+            document = await session.scalar(query)
 
         if not document:
             raise HTTPException(
@@ -614,38 +615,36 @@ class IngestionService:
                 await session.execute(delete(Chunk).where(Chunk.knowledge_base_document_id == document_id))
 
                 if contents and embeddings:
-                    chunk_rows = []
                     visual_embeddings = visual_embeddings or [None] * len(embeddings)
-                    for i, (content_chunk, embedding_chunk, visual_embedding_chunk) in enumerate(
-                        zip(contents, embeddings, visual_embeddings)
-                    ):
-                        # Sanitize content to remove NUL bytes (PostgreSQL text fields cannot contain them)
-                        sanitized_content = content_chunk.replace("\x00", "")
 
-                        # Compute FTS for each chunk if content exists
-                        fts_value = None
-                        if sanitized_content:
-                            fts_result = await session.execute(
-                                text("SELECT to_tsvector('english', :content)"),
-                                {"content": sanitized_content},
-                            )
-                            fts_value = fts_result.scalar()
+                    # Sanitize all content (remove NUL bytes that PostgreSQL text fields cannot contain)
+                    sanitized_contents = [c.replace("\x00", "") for c in contents]
 
-                        html_content_chunk = html_contents[i] if html_contents else None
-                        is_visual_chunk = pages[i].metadata.is_visual if pages else False
+                    # Compute all tsvectors in a single query using unnest
+                    fts_query = text(
+                        """
+                        SELECT to_tsvector('english', content)
+                        FROM unnest(CAST(:contents AS text[])) WITH ORDINALITY AS t(content, ord)
+                        ORDER BY ord
+                    """
+                    )
+                    fts_result = await session.execute(fts_query, {"contents": sanitized_contents})
+                    fts_values = [row[0] for row in fts_result.fetchall()]
 
-                        chunk_rows.append(
-                            {
-                                "knowledge_base_document_id": document_id,
-                                "content": sanitized_content,
-                                "html_content": html_content_chunk,
-                                "fts": fts_value,
-                                "embedding": embedding_chunk,
-                                "visual_embedding": visual_embedding_chunk,
-                                "chunk_index": i,
-                                "is_visual_chunk": is_visual_chunk,
-                            }
-                        )
+                    # Build chunk rows with pre-computed values
+                    chunk_rows = [
+                        {
+                            "knowledge_base_document_id": document_id,
+                            "content": sanitized_contents[i],
+                            "html_content": html_contents[i] if html_contents else None,
+                            "fts": fts_values[i] if sanitized_contents[i] else None,
+                            "embedding": embeddings[i],
+                            "visual_embedding": visual_embeddings[i],
+                            "chunk_index": i,
+                            "is_visual_chunk": pages[i].metadata.is_visual if pages else False,
+                        }
+                        for i in range(len(contents))
+                    ]
 
                     await session.execute(insert(Chunk).values(chunk_rows))
 

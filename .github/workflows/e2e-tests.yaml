@@ -1,6 +1,6 @@
 name: E2E Tests
 
-run-name: "E2E Tests - ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'dev') }}"
+run-name: "E2E Tests - ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.environment || (github.ref == 'refs/heads/main' && 'prod' || 'dev') }} - ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.browser || 'chromium' }}"
 
 # Ensure only one E2E test run at a time
 concurrency:
@@ -18,6 +18,15 @@ on:
           - prod
         required: true
         default: "dev"
+      browser:
+        description: "Browser to test"
+        type: choice
+        options:
+          - chromium
+          - webkit
+          - edge
+        required: true
+        default: "chromium"
       runner:
         description: "Runner to use"
         type: choice
@@ -76,9 +85,25 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Install Playwright browsers
+      - name: Determine browser
+        id: set-browser
+        run: |
+          # Manual trigger - use input, automatic trigger - default to chromium
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            BROWSER="${{ github.event.inputs.browser }}"
+          else
+            BROWSER="chromium"
+          fi
+          echo "BROWSER=$BROWSER" >> $GITHUB_ENV
+          echo "🌐 Browser: $BROWSER"
+
+      - name: Install Playwright CI dependencies
         working-directory: frontend
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps
+
+      - name: Install Playwright Browsers
+        working-directory: frontend
+        run: npx playwright install
 
       - name: Determine environment URL
         id: set-env
@@ -131,13 +156,13 @@ jobs:
           TEST_USER_PASSWORD: ${{ env.ENVIRONMENT == 'prod' && secrets.TEST_USER_PASSWORD_PROD || secrets.TEST_USER_PASSWORD_DEV }}
           BASE_URL: ${{ env.BASE_URL }}
           API_BASE_URL: ${{ env.API_BASE_URL }}
-        run: npm run test:${{ env.ENVIRONMENT }}
+        run: npm run test:${{ env.ENVIRONMENT }} -- --project=${{ env.BROWSER }}
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playwright-report-${{ env.ENVIRONMENT }}-${{ github.run_id }}
+          name: playwright-report-${{ env.ENVIRONMENT }}-${{ env.BROWSER }}-${{ github.run_id }}
           path: frontend/e2e/playwright-report/
           retention-days: 30
           compression-level: 9
@@ -147,7 +172,7 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: test-failures-${{ env.ENVIRONMENT }}-${{ github.run_id }}
+          name: test-failures-${{ env.ENVIRONMENT }}-${{ env.BROWSER }}-${{ github.run_id }}
           path: frontend/e2e/test-results/
           retention-days: 7
           compression-level: 9
@@ -158,9 +183,10 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const message = `❌ E2E tests failed on **${{ env.ENVIRONMENT }}** environment after merge
+            const message = `❌ E2E tests failed on **${{ env.ENVIRONMENT }}** environment (**${{ env.BROWSER }}**) after merge
 
             - **Branch**: \`${{ github.ref_name }}\`
+            - **Browser**: ${{ env.BROWSER }}
             - **Commit**: ${{ github.sha }}
             - **View Report**: [Test Results](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
 

@@ -6,10 +6,12 @@ import {
   S3FolderExtensions,
   uploadDocument,
 } from "@/services/allServices"
+import { useFileStore } from "@/stores/file-store"
 import { useUploadStore } from "@/stores/upload-store"
 import { useWorkspaceStore } from "@/stores/workspace-store"
-import type { DocumentMetadata, S3File, UploadProgress } from "@/types/s3"
+import type { DocumentMetadata, FileListPageData, S3File, UploadProgress } from "@/types/s3"
 import { useQueryClient } from "@tanstack/react-query"
+import type { InfiniteData } from "@tanstack/react-query"
 import { HTTPError } from "ky"
 import pLimit from "p-limit"
 import { toast } from "sonner"
@@ -190,8 +192,13 @@ export function useFileOperations(path: string[], query: string = "") {
 
   const handleDelete = async (documentIds: string[], callback?: (documentId: string) => void, silent = false) => {
     try {
-      const files = queryClient.getQueryData<S3File[]>(["files", path, query])!
-      const filesToDelete = files.filter((file) => file.documentId && documentIds.includes(file.documentId))
+      // Get infinite query data structure - need sort to match the query key
+      const { sort } = useFileStore.getState()
+      const infiniteData = queryClient.getQueryData<InfiniteData<FileListPageData>>(["files", path, query, sort])
+
+      // Flatten all pages to find files to delete
+      const allFiles = infiniteData?.pages.flatMap((page) => page.files) ?? []
+      const filesToDelete = allFiles.filter((file) => file.documentId && documentIds.includes(file.documentId))
 
       const response = await apiClient.post("kb-document/bulk", {
         json: { operation: "delete", document_ids: documentIds },
@@ -211,9 +218,13 @@ export function useFileOperations(path: string[], query: string = "") {
             setCurrentTab(undefined)
           }
         }
-        queryClient.setQueryData(["files", path, query], (files: S3File[] = []) =>
-          files.filter((file) => !documentIds.includes(file.documentId)),
-        )
+
+        // Invalidate all file list queries (including all sort variations)
+        // This ensures the UI updates immediately after deletion
+        await queryClient.invalidateQueries({
+          queryKey: ["files", path, query],
+        })
+
         await queryClient.invalidateQueries({
           queryKey: ["documents", "list"],
         })
@@ -229,15 +240,15 @@ export function useFileOperations(path: string[], query: string = "") {
 
       if (!silent) {
         toast.success("Success", {
-          description: `File${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
+          description: `Item${filesToDelete.length > 1 ? "s" : ""} deleted successfully`,
           dismissible: true,
         })
       }
     } catch (error) {
-      console.error("Error deleting file:", error)
+      console.error("Error deleting Item:", error)
       if (!silent && error instanceof Error) {
         toast.error("Delete failed", {
-          description: error.message || "Could not delete the file.",
+          description: error.message || "Could not delete the item.",
           dismissible: true,
         })
       }

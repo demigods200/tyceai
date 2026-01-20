@@ -23,6 +23,11 @@ class SQSReturnType(TypedDict):
 _ = logfire.configure(
     send_to_logfire="if-token-present",
     service_name="ingestion_worker",
+    sampling=logfire.SamplingOptions.level_or_duration(
+        level_threshold="warning",
+        duration_threshold=120.0,  # Only keep if a job takes longer than 2 minutes
+        background_rate=0.1,
+    ),
     code_source=logfire.CodeSource(
         repository="https://github.com/TyceIO/tyce",
         revision="main",
@@ -54,7 +59,7 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
         svc = IngestionService(semaphore, http_client=http_client)
         for rec in records:
             message_id = rec.get("messageId") or ""
-            logger.info(f"processing message; msg={message_id}")
+            logger.info("processing message", extra={"message_id": message_id})
 
             try:
                 body = json.loads(rec.get("body") or "{}")
@@ -63,20 +68,27 @@ async def process_batch(records: list[SQSMessage]) -> list[ItemFailure]:
                 if not doc_id or not user_id:
                     raise ValueError("missing document_id or user_id")
             except Exception:
-                logger.warning(f"invalid JSON body; msg={message_id}")
+                logger.warning("invalid JSON body", extra={"message_id": message_id})
                 continue
 
             try:
                 await svc.ingest_document(doc_id, user_id)
-                logger.info(f"ingestion completed; doc={doc_id} msg={message_id}")
+                logger.info(
+                    "ingestion completed",
+                    extra={"document_id": doc_id, "message_id": message_id},
+                )
             except Exception as exc:
                 # treat 404 as non-retryable
                 if getattr(exc, "status_code", None) == 404:
-                    logger.warning(f"not-found; doc={doc_id} msg={message_id}")
+                    logger.warning(
+                        "not-found",
+                        extra={"document_id": doc_id, "message_id": message_id},
+                    )
                     continue
                 # everything else -> retry this message only
                 logger.exception(
-                    f"ingestion failed; will retry; doc={doc_id} msg={message_id}"
+                    "ingestion failed; will retry",
+                    extra={"document_id": doc_id, "message_id": message_id},
                 )
                 failures.append({"itemIdentifier": message_id})
 
