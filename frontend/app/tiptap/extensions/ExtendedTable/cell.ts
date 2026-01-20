@@ -10,6 +10,7 @@ const ExtendedTableCell = TableCell.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      ...extendedAttrs,
       rowspan: {
         default: 1,
         renderHTML({ rowspan }) {
@@ -19,7 +20,6 @@ const ExtendedTableCell = TableCell.extend({
           return { style: `grid-row: span ${rowspan}` }
         },
       },
-      ...extendedAttrs,
     }
   },
   addCommands() {
