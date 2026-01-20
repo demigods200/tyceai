@@ -7,6 +7,13 @@ from app.agent.model import get_model, get_model_settings
 
 logger = getLogger(__name__)
 
+
+class ContextExceededError(Exception):
+    """Raised when context exceeds the model's limit and cannot be truncated further."""
+
+    pass
+
+
 # Context limits per model (input limit - output reserve buffer)
 MODEL_MAX_INPUT_TOKENS = {
     "claude-sonnet-4-5-20250929": 900_000,  # 1M - 100K buffer
@@ -51,6 +58,21 @@ def create_truncate_history_processor(model_name: str):
             return messages  # No truncation needed
 
         logger.info(f"Context exceeds limit for {model_name}: {total_tokens} > {max_tokens} tokens. Truncating...")
+
+        # Check if even the last message alone exceeds the limit - if so, we can't truncate
+        last_message = messages[-1:]
+        try:
+            last_usage = await model.count_tokens(last_message, model_settings, request_params)
+            last_tokens = last_usage.input_tokens or 0
+            if last_tokens > max_tokens:
+                raise ContextExceededError(
+                    f"Your message and attachments are too long exceeding the model's context limit. "
+                    f"Please shorten your message or start a new chat."
+                )
+        except ContextExceededError:
+            raise
+        except Exception:
+            pass  # If token counting fails, proceed with truncation and let the API handle it
 
         # Binary search to find how many messages to keep from the end
         # Always keep at least the last message (current user message)

@@ -23,6 +23,12 @@ const models: Model[] = [
     isBeta: false,
   },
   {
+    id: "claude-haiku-4-5-20251001",
+    name: "Haiku 4.5",
+    icon: <ClaudeIcon className="size-4" />,
+    isBeta: false,
+  },
+  {
     id: "gpt-5.1-2025-11-13",
     name: "GPT-5.1",
     icon: <OpenAIIcon className="size-4" />,
@@ -32,12 +38,6 @@ const models: Model[] = [
     id: "gpt-4.1-2025-04-14",
     name: "GPT-4.1",
     icon: <OpenAIIcon className="size-4" />,
-    isBeta: false,
-  },
-  {
-    id: "claude-haiku-4-5-20251001",
-    name: "Haiku 4.5",
-    icon: <ClaudeIcon className="size-4" />,
     isBeta: false,
   },
   {
